@@ -91,19 +91,16 @@ not copy their files blindly. For each one: read how they did it, re-implement i
 ported closely, keep their MIT copyright notice in `CREDITS.md`. Skip anything that ships script or mod files, or
 that duplicates a task above; in that case fold their idea into that task instead.
 
-**Evaluate, don't copy (owner, 2026-11-25).** Prior art is a second opinion, never a substitute for our own
-research.
-- **Our research first.** Every line's research is done independently and exhaustively before the prior-art
-  survey is used.
-- **Judge each solution on its merits.** Ask whether it is correct, whether its measured gain holds up, whether
-  it is the best way, and what it misses. Record the verdict in the survey note.
-- **Adopt what is good on top.** A good solution is adopted alongside whatever our own research proposes, never
-  in place of it.
-- **Stack the solutions.** Every problem has many solutions, and they stack. Owner: "I've played simulations that
-  are much more complex than Stellaris with much better frame rate." For each hotspot, look for every independent
-  layer that can be cut, for example doing less work, doing it less often, doing it in parallel, doing it
-  cheaper, and caching it, and take all the layers that break nothing.
-- **A copy is rejected.** A task that merely transplants someone else's patch fails review.
+**Adopt by default, stack, never copy (owner, 2026-11-25).**
+- **Adopt everything that works.** Every prior-art solution is adopted, even one that gives a 1% gain. It is
+  rejected only when it is shown to make the game slower or to break something (a crash, corruption, or a wrong
+  result the player would notice). "It's not the best way" or "we'd do it differently" is not grounds to reject:
+  implement both and stack them.
+- **Our research is still independent and exhaustive.** Prior art adds to it and never replaces it.
+- **Stack every layer per hotspot:** less work, less often, in parallel, cheaper, cached. Owner: "there are
+  obviously dozens of solutions to the same problem, and they can all be stacked on top of each other."
+- **Re-implement in our framework.** Recover on 4.6.0, give it its own feature bit, test it, and credit it. A raw
+  transplanted patch fails review; the idea is adopted, our implementation ships.
 
 | ID | Task | Depends on | Status |
 |---|---|---|---|
