@@ -1,0 +1,426 @@
+{
+  "schema": 1,
+  "build_id": "4_4_6_bc451c72",
+  "game_label": "Pegasus v4.4.6 (fdde)",
+  "executable": {
+    "sha256": "bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a",
+    "file_size": 46418552,
+    "machine": "0x8664",
+    "image_size": 60096512,
+    "timestamp": 1783514653
+  },
+  "routines": {
+    "byte_compare": {
+      "rva": "0x21a9c90",
+      "size": 199,
+      "sha256": "bb25b7df06bab2dbc8b2d54fb1df15e7b5cb1e9edcb553b06a82dde63998f27d",
+      "externals": []
+    },
+    "string_equal": {
+      "rva": "0x160470",
+      "size": 68,
+      "sha256": "248abcd0575300ffea3b8ee553161e4ae84314d22acbacb5d91b41ae0deb08ff",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x2d",
+          "target": "0x21a9c90"
+        }
+      ]
+    },
+    "economic_container_pass": {
+      "rva": "0x18012d0",
+      "size": 201,
+      "sha256": "bf960df7de4110e451b76cf7142778ac7a1a4f11234583eec4cced6a98e5fea3",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x94",
+          "target": "0x17de350"
+        }
+      ],
+      "callback_rva": "0x17de350"
+    },
+    "resource_scale": {
+      "rva": "0x3db080",
+      "size": 297,
+      "sha256": "587cad6faf5fddfdb004ed4397c3000ac7205cd7dbb8665ea478ba0ff73aba39",
+      "externals": []
+    },
+    "task_context_getter": {
+      "rva": "0x1cc3940",
+      "size": 182,
+      "sha256": "7dbfe6f9d776f42494e63f1b73b34f0c3d6d315653b39710ba7d1eea61a43f35",
+      "externals": [
+        {
+          "kind": "gs",
+          "offset": "0xf",
+          "target": "0x58"
+        },
+        {
+          "kind": "call",
+          "offset": "0x4f",
+          "target": "0x21a6b98"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x54",
+          "target": "0x2700ca0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x9b",
+          "target": "0x22e480"
+        }
+      ],
+      "flags_offset": "0x10650",
+      "pointer_offset": "0x10658"
+    },
+    "modifier_scratch_getter": {
+      "rva": "0x2b96e0",
+      "size": 503,
+      "sha256": "03c63e30493d8ca9cb7df17f0b2eb37f80eefced9c36edfae1fbe523ddbd60b6",
+      "externals": [
+        {
+          "kind": "gs",
+          "offset": "0x15",
+          "target": "0x58"
+        },
+        {
+          "kind": "call",
+          "offset": "0x4f",
+          "target": "0x21a9af0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x78",
+          "target": "0x22ed750"
+        },
+        {
+          "kind": "call",
+          "offset": "0x7f",
+          "target": "0x21a73b8"
+        },
+        {
+          "kind": "call",
+          "offset": "0xb3",
+          "target": "0x21a6b98"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xbd",
+          "target": "0x2992990"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xd7",
+          "target": "0x2a29b00"
+        },
+        {
+          "kind": "call",
+          "offset": "0x117",
+          "target": "0x21a6bd4"
+        },
+        {
+          "kind": "call",
+          "offset": "0x160",
+          "target": "0x2e8e60"
+        },
+        {
+          "kind": "call",
+          "offset": "0x19e",
+          "target": "0x21a3868"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1f1",
+          "target": "0x21a3484"
+        }
+      ],
+      "flags_offset": "0x10404",
+      "entries_offset": "0x10410",
+      "inline_count": 30
+    }
+  },
+  "trace": {
+    "targets": [
+      {
+        "id": 1,
+        "name": "economic_containers",
+        "arguments": 1,
+        "rva": "0x18012d0",
+        "size": 201,
+        "sha256": "bf960df7de4110e451b76cf7142778ac7a1a4f11234583eec4cced6a98e5fea3",
+        "externals": [
+          {
+            "kind": "call",
+            "offset": "0x94",
+            "target": "0x17de350"
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "name": "modifier_pass_a",
+        "arguments": 1,
+        "rva": "0x3056f0",
+        "size": 155,
+        "sha256": "cbaeffe8ac7058b38265bd8cab2f7d5e7c0511fb71ba1b9ee761590f364cc16f",
+        "externals": [
+          {
+            "kind": "call",
+            "offset": "0x40",
+            "target": "0x1cc4900"
+          },
+          {
+            "kind": "call",
+            "offset": "0x48",
+            "target": "0x1cc3940"
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "name": "modifier_pass_b",
+        "arguments": 1,
+        "rva": "0x3057c0",
+        "size": 322,
+        "sha256": "5c38dba1434e47498ed7e7f39cbd45998006c565cebadb02254c648598d0c8ea",
+        "externals": [
+          {
+            "kind": "call",
+            "offset": "0x55",
+            "target": "0x1cc4900"
+          },
+          {
+            "kind": "call",
+            "offset": "0x5d",
+            "target": "0x1cc3940"
+          },
+          {
+            "kind": "call",
+            "offset": "0x76",
+            "target": "0x1cc4900"
+          },
+          {
+            "kind": "call",
+            "offset": "0x7e",
+            "target": "0x1cc3940"
+          },
+          {
+            "kind": "call",
+            "offset": "0x8e",
+            "target": "0x2b96e0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x13c",
+            "target": "0x21a3484"
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "name": "pathfinding_lookup",
+        "arguments": 1,
+        "rva": "0xac04c0",
+        "size": 9,
+        "sha256": "131d89b6640b61d1446c7475a3dfd8c9a7a0d2360b2359dc655569998b3b53c9",
+        "externals": [
+          {
+            "kind": "jump",
+            "offset": "0x4",
+            "target": "0xac04f0"
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "name": "ai_update",
+        "arguments": 1,
+        "rva": "0xbf90c0",
+        "size": 145,
+        "sha256": "da60328b8451971428838b15b5506465864e0f9c06f4bfff0fdd552e30852bf5",
+        "externals": [
+          {
+            "kind": "call",
+            "offset": "0x43",
+            "target": "0x1cc4900"
+          },
+          {
+            "kind": "call",
+            "offset": "0x4b",
+            "target": "0x1cc3940"
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "name": "modifier_range_b",
+        "arguments": 2,
+        "rva": "0x2c2c40",
+        "size": 255,
+        "sha256": "b74a7537d5f0c3542d4a5e5af4c4d6de92b4411105001fed98dcea94d5fa8ebf",
+        "externals": [
+          {
+            "kind": "call",
+            "offset": "0x30",
+            "target": "0x1cc4900"
+          },
+          {
+            "kind": "call",
+            "offset": "0x38",
+            "target": "0x1cc3940"
+          },
+          {
+            "kind": "call",
+            "offset": "0x50",
+            "target": "0x1cc4900"
+          },
+          {
+            "kind": "call",
+            "offset": "0x58",
+            "target": "0x1cc3940"
+          },
+          {
+            "kind": "call",
+            "offset": "0x68",
+            "target": "0x2b96e0"
+          },
+          {
+            "kind": "call",
+            "offset": "0xf9",
+            "target": "0x21a3484"
+          }
+        ]
+      },
+      {
+        "id": 7,
+        "name": "modifier_flush",
+        "arguments": 1,
+        "rva": "0x2a6460",
+        "size": 405,
+        "sha256": "e794213acb7391c2253a4f593a996803ce0c720d29973d0b53512cf012a2d61a",
+        "externals": [
+          {
+            "kind": "rip",
+            "offset": "0x63",
+            "target": "0x299f064"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x71",
+            "target": "0x299f064"
+          },
+          {
+            "kind": "call",
+            "offset": "0x78",
+            "target": "0x1cc4900"
+          },
+          {
+            "kind": "call",
+            "offset": "0x8a",
+            "target": "0x1cc4900"
+          },
+          {
+            "kind": "call",
+            "offset": "0x96",
+            "target": "0x1cca820"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x108",
+            "target": "0x375cd90"
+          },
+          {
+            "kind": "call",
+            "offset": "0x10f",
+            "target": "0x2ced10"
+          },
+          {
+            "kind": "call",
+            "offset": "0x13e",
+            "target": "0x1cc4900"
+          },
+          {
+            "kind": "call",
+            "offset": "0x15b",
+            "target": "0x1cc3f50"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x16b",
+            "target": "0x299f064"
+          }
+        ]
+      }
+    ],
+    "dependencies": [
+      {
+        "name": "pathfinding_lookup_body",
+        "rva": "0xac04f0",
+        "size": 355,
+        "sha256": "967a414deae56e7872b2b97b8aefbfe6c5689ab50dd8acfd9ba6701c48470bc9",
+        "externals": [
+          {
+            "kind": "rip",
+            "offset": "0x37",
+            "target": "0x24e6400"
+          },
+          {
+            "kind": "call",
+            "offset": "0x11b",
+            "target": "0xabede0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x12e",
+            "target": "0x24e6400"
+          }
+        ]
+      }
+    ],
+    "flush_gates": {
+      "disabled": "0x949",
+      "busy": "0x900",
+      "pending": "0x901"
+    }
+  },
+  "features": {
+    "byte_compare": {
+      "bit": 1,
+      "state": "standalone passed",
+      "note": "Prototype build; see research/validation.json."
+    },
+    "string_equal": {
+      "bit": 2,
+      "state": "standalone passed",
+      "note": "Prototype build."
+    },
+    "economic_batch": {
+      "bit": 4,
+      "state": "standalone passed",
+      "note": "Chunk cap 0 only; see research/Economic Batch Contract.md."
+    },
+    "task_context": {
+      "bit": 8,
+      "state": "standalone passed",
+      "note": "See research/Engine Investigation.md."
+    },
+    "task_trace": {
+      "bit": 16,
+      "state": "standalone passed",
+      "note": "Seven targets and one forwarding dependency."
+    },
+    "modifier_scratch": {
+      "bit": 32,
+      "state": "standalone passed",
+      "note": "Inline cache hits only; see research/Modifier Lifecycle.md."
+    },
+    "resource_scale": {
+      "bit": 64,
+      "state": "standalone passed",
+      "note": "See research/Resource Scaling.md."
+    }
+  }
+}

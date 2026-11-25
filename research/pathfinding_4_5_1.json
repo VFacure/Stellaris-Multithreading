@@ -1,0 +1,216 @@
+{
+  "sha256": "6fe06709f265e726722dc23f617c5fc4e5557629e2d43fe312016aba547c83e4",
+  "file_size": 44942968,
+  "machine": "0x8664",
+  "timestamp": 1790253085,
+  "image_size": 58654720,
+  "launcher_version": "Cygnus v4.5.1 (358e)",
+  "status": "static recovery only; runtime unsupported",
+  "game_launched": false,
+  "candidate_parallel_tables": 184,
+  "comparison_method": "Reconstruct contiguous old bytes from saved disassembly; decode both complete supplied spans; mask only RIP displacement fields and external direct call/jump immediate fields. Preserve internal relative branch encodings, all other immediates and memory offsets. This compares instruction encoding shape, not dependency semantics.",
+  "routines": [
+    {
+      "name": "worker",
+      "old_rva": "0xac04f0",
+      "new_rva": "0xa56ce0",
+      "size": 355,
+      "old_sha256": "967a414deae56e7872b2b97b8aefbfe6c5689ab50dd8acfd9ba6701c48470bc9",
+      "new_sha256": "b09c57c10ced799380a999a5ae63ab6aae01107ed93c47eb4eee1d295ad4b0c7",
+      "instruction_count_old": 96,
+      "instruction_count_new": 96,
+      "same_encoding_except_external_branch_and_rip_displacements": true
+    },
+    {
+      "name": "range",
+      "old_rva": "0xabeb00",
+      "new_rva": "0xa552f0",
+      "size": 280,
+      "old_sha256": "45400c55ad172632e144dffd1c865c3873833506392a4664e3ba00f12b4ee1ae",
+      "new_sha256": "cd9985d5d2f79fcfa48aa62bd22e7c2a11fdb5c95d25926439a2d99c418ddddd",
+      "instruction_count_old": 75,
+      "instruction_count_new": 75,
+      "same_encoding_except_external_branch_and_rip_displacements": true
+    },
+    {
+      "name": "calculate",
+      "old_rva": "0xabede0",
+      "new_rva": "0xa555d0",
+      "size": 2497,
+      "old_sha256": "07327f7b3858b68ccb1321cf6bcdb06ab0ba3f4b040e496986f2c294972b2891",
+      "new_sha256": "e08e1f7f790b4de6c4170feb53ee7e914d82d8f525326d2b2fcef188de8be8dd",
+      "instruction_count_old": 662,
+      "instruction_count_new": 662,
+      "same_encoding_except_external_branch_and_rip_displacements": true
+    },
+    {
+      "name": "estimate",
+      "old_rva": "0xabfa30",
+      "new_rva": "0xa56220",
+      "size": 284,
+      "old_sha256": "c06ec97db622f4247caecdc099375c3d9a2c50738127769cc629eb6180f0e905",
+      "new_sha256": "7bce62cebdb0bf3f5db601c5f194529dd830a2bd6b23d1c0caf62e012272873b",
+      "instruction_count_old": 76,
+      "instruction_count_new": 76,
+      "same_encoding_except_external_branch_and_rip_displacements": true
+    },
+    {
+      "name": "commit",
+      "old_rva": "0xabfb50",
+      "new_rva": "0xa56340",
+      "size": 1059,
+      "old_sha256": "9cd15b390d1efe16e2295752fc3d34ebc7725859c6e5321d345efa3de3ba64ab",
+      "new_sha256": "8b96ee9db852c1538b3379e4e7cee8e3b49d73f99514de153ef37773df8cf07a",
+      "instruction_count_old": 279,
+      "instruction_count_new": 279,
+      "same_encoding_except_external_branch_and_rip_displacements": true
+    },
+    {
+      "name": "launch_a",
+      "old_rva": "0xabff80",
+      "new_rva": "0xa56770",
+      "size": 716,
+      "old_sha256": "326311d64b69e043798c827f092be3aebb965c7585c273e7124937d1338a5d01",
+      "new_sha256": "f0e63f7383d303208af96468917390acbe75779dc8564d427a0bcd065b16145f",
+      "instruction_count_old": 187,
+      "instruction_count_new": 187,
+      "same_encoding_except_external_branch_and_rip_displacements": true
+    },
+    {
+      "name": "launch_b",
+      "old_rva": "0xac0250",
+      "new_rva": "0xa56a40",
+      "size": 600,
+      "old_sha256": "39133623714d89bda8537a7901feb117e4445402e058cef120b9db5105c49570",
+      "new_sha256": "77e0c0032c01d86d4ca9cd2a8d89bc3d1af4d78db7d73cd5a892aec1a315aa8a",
+      "instruction_count_old": 160,
+      "instruction_count_new": 160,
+      "same_encoding_except_external_branch_and_rip_displacements": true
+    }
+  ],
+  "additional_routines": [
+    {
+      "name": "forwarding_entry",
+      "rva": "0xa56cb0",
+      "size": 9,
+      "sha256": "131d89b6640b61d1446c7475a3dfd8c9a7a0d2360b2359dc655569998b3b53c9",
+      "instruction_count": 2,
+      "unwind_spans": []
+    },
+    {
+      "name": "table_builder",
+      "rva": "0xa54790",
+      "size": 912,
+      "sha256": "f816ef9b863d600e360c0214cce457411f0d05de74e156a7736661cfbba2906d",
+      "instruction_count": 225,
+      "unwind_spans": [
+        [
+          "0xa54790",
+          "0xa54b20"
+        ]
+      ]
+    },
+    {
+      "name": "row_dispatch",
+      "rva": "0xa550b0",
+      "size": 574,
+      "sha256": "8e0bde4504ef0c8d300efbfd500e380da19e2e3a689e0248f4a085feba691668",
+      "instruction_count": 142,
+      "unwind_spans": [
+        [
+          "0xa550b0",
+          "0xa552ee"
+        ]
+      ]
+    },
+    {
+      "name": "rebuild_gate",
+      "rva": "0x8fd9e0",
+      "size": 153,
+      "sha256": "9605ea202e6d953c1495ad4b861e6512c47bf34823987c73be1a2887d1e23a29",
+      "instruction_count": 36,
+      "unwind_spans": [
+        [
+          "0x8fd9e0",
+          "0x8fda2d"
+        ],
+        [
+          "0x8fda2d",
+          "0x8fda6a"
+        ],
+        [
+          "0x8fda6a",
+          "0x8fda79"
+        ]
+      ]
+    },
+    {
+      "name": "distance_copy",
+      "rva": "0x1fbb30",
+      "size": 323,
+      "sha256": "5c4700da88db3616e5a6278981666c7710d972f4818a97fc2fe515f542fd9403",
+      "instruction_count": 83,
+      "unwind_spans": [
+        [
+          "0x1fbb30",
+          "0x1fbb6a"
+        ],
+        [
+          "0x1fbb6a",
+          "0x1fbc21"
+        ],
+        [
+          "0x1fbc21",
+          "0x1fbc73"
+        ]
+      ]
+    },
+    {
+      "name": "offsets_copy",
+      "rva": "0x152af0",
+      "size": 323,
+      "sha256": "8910310d38a309fcd55becf8b042ae55fc85d3610a937eb4efe318a54d49ac5e",
+      "instruction_count": 83,
+      "unwind_spans": [
+        [
+          "0x152af0",
+          "0x152b2a"
+        ],
+        [
+          "0x152b2a",
+          "0x152be1"
+        ],
+        [
+          "0x152be1",
+          "0x152c33"
+        ]
+      ]
+    },
+    {
+      "name": "distance_fill",
+      "rva": "0x2735b0",
+      "size": 106,
+      "sha256": "fedcd0fe3b6578f17db5cf4f2b453c02571ac632c5840349ca9eb986c4c38ed3",
+      "instruction_count": 31,
+      "unwind_spans": [
+        [
+          "0x2735b0",
+          "0x27361a"
+        ]
+      ]
+    },
+    {
+      "name": "row_offsets",
+      "rva": "0xa55020",
+      "size": 132,
+      "sha256": "6dc394a1bba1f7558495356ca9d42c1d4bd9d4abfe9fedaf08e60bec4a6bd7fc",
+      "instruction_count": 42,
+      "unwind_spans": [
+        [
+          "0xa55020",
+          "0xa550a4"
+        ]
+      ]
+    }
+  ]
+}

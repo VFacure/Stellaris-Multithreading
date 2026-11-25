@@ -1,0 +1,10 @@
+.venv/
+.tools/
+build/
+build-*/
+runtime/
+research/private/
+__pycache__/
+*.etl
+*.dmp
+

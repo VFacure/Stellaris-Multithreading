@@ -1,0 +1,55 @@
+#pragma once
+#include <cstddef>
+#include <cstdint>
+
+namespace smt {
+// One reviewed routine of one executable. size==0 means the build does not use it.
+struct Routine { std::uintptr_t rva=0; std::size_t size=0; const char* sha256=nullptr; };
+// `body` indexes the trace dependency a forwarding entry jumps to, or is -1 for an entry with its own body.
+struct TraceTarget { std::uint32_t id; const char* name; std::uintptr_t rva; std::size_t size; const char* sha256; std::int32_t body; };
+// Private TLS layout read by the task-context fast path. Not a Windows TLS API contract.
+struct TaskContextLayout { std::size_t flags_offset=0; std::size_t pointer_offset=0; };
+// Private TLS layout of the per-thread modifier scratch cache: initialized flag (bit 0), then inline
+// 16-byte {token, value} entries indexed by descriptor +16.
+struct ModifierScratchLayout { std::size_t flags_offset=0; std::size_t entries_offset=0; std::uint32_t inline_count=0; };
+// Modifier-manager byte flags the whole-flush trace target gates on. Standalone tests only; no hook reads them.
+struct TraceFlushLayout { std::size_t disabled=0; std::size_t busy=0; std::size_t pending=0; };
+
+// Everything version-specific about one exact executable, generated from its
+// reviewed manifest (research/builds/<id>/manifest.json). A feature bit absent
+// from `features` is unavailable on that build and is never hooked.
+struct BuildAdapter {
+    const char* id;
+    const char* game_label;
+    const char* executable_sha256;
+    std::uint32_t image_size;
+    std::uint32_t image_timestamp;
+    std::uint32_t features;
+    Routine byte_compare;
+    Routine string_equal;
+    Routine economic_batch;
+    std::uintptr_t economic_callback_rva;
+    Routine task_context;
+    TaskContextLayout task_context_layout;
+    Routine modifier_scratch;
+    ModifierScratchLayout modifier_scratch_layout;
+    Routine resource_scale;
+    const TraceTarget* trace_targets;
+    const TraceTarget* trace_dependencies;
+    std::size_t trace_target_count;
+    std::size_t trace_dependency_count;
+    TraceFlushLayout trace_flush;
+};
+
+// The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.
+const BuildAdapter* find_build(const char* executable_sha256) noexcept;
+// The adapter with this build id, or nullptr.
+const BuildAdapter* find_build_id(const char* id) noexcept;
+// True when `code` holds exactly the reviewed routine. Identical routines can recur
+// across builds, so a fixture is bound to a build by name, then checked with this.
+bool routine_matches(const Routine& routine,const void* code,std::size_t available) noexcept;
+// Requested bits the build does not support; zero means every requested feature is available.
+constexpr std::uint32_t unavailable_features(const BuildAdapter& build,std::uint32_t requested) noexcept {
+    return requested & ~build.features;
+}
+}

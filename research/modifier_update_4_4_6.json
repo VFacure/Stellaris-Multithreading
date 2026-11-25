@@ -1,0 +1,55 @@
+{
+  "executable_sha256": "bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a",
+  "evidence": "Static inspection; labels are inferred, no game execution. This is an investigation manifest, not a patch allowlist.",
+  "routines": [
+    {
+      "name": "modifier_flush",
+      "rva": "0x2a6460",
+      "size": 405,
+      "sha256": "e794213acb7391c2253a4f593a996803ce0c720d29973d0b53512cf012a2d61a",
+      "last_instruction": "ret"
+    },
+    {
+      "name": "graph_executor_reset",
+      "rva": "0x1cca820",
+      "size": 1028,
+      "sha256": "02b7a65b9a7ae794e8cf58641175a43c4959a74794360d52c9e2fcc0942ed18d",
+      "last_instruction": "nop"
+    },
+    {
+      "name": "graph_ready_batch",
+      "rva": "0x1ccb880",
+      "size": 385,
+      "sha256": "341107179a9b90b9b73d5778648cf9864b1fe5a32c4a7d41a1a161035b8af853",
+      "last_instruction": "ret"
+    },
+    {
+      "name": "dependent_mark",
+      "rva": "0x23f250",
+      "size": 99,
+      "sha256": "4a65bc03ab10b74f487e11bb6e413525fa6d604203bc1c6ed68f8ef26cce9cfa",
+      "last_instruction": "ret"
+    },
+    {
+      "name": "dirty_propagate",
+      "rva": "0x23e050",
+      "size": 884,
+      "sha256": "e04552dc22b9b3c851f620063a1e9674d6b233cbaa8048fd85804b96be62d146",
+      "last_instruction": "ret"
+    },
+    {
+      "name": "dirty_enqueue",
+      "rva": "0x23f1d0",
+      "size": 126,
+      "sha256": "29d8fe33c43e32547cc5665bf8bf8dd2231bb2cedb601590ba394abdc18878aa",
+      "last_instruction": "ret"
+    },
+    {
+      "name": "result_processing_dispatch",
+      "rva": "0x2ced10",
+      "size": 424,
+      "sha256": "f4370af50221b5f86674e30f5fa4c346d1aa3cd2c87cd285eb246a3006bb8628",
+      "last_instruction": "ret"
+    }
+  ]
+}

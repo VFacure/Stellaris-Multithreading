@@ -1,0 +1,48 @@
+param(
+    [string]$Toolchain = "$PSScriptRoot\..\.tools\llvm-mingw-20260826-ucrt-x86_64",
+    # Every binary and object goes here. A separate folder leaves a build under live test untouched.
+    [string]$OutputDirectory = "$PSScriptRoot\..\build"
+)
+$ErrorActionPreference = 'Stop'
+$projectRoot = (Resolve-Path -LiteralPath "$PSScriptRoot\..").Path
+$compiler = Join-Path $Toolchain 'bin\clang++.exe'
+if (-not (Test-Path -LiteralPath $compiler)) { throw 'Portable LLVM-MinGW toolchain is missing.' }
+New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
+$out = (Resolve-Path -LiteralPath $OutputDirectory).Path
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode "$projectRoot\src\sampler.cpp" -ldbghelp -o "$out\smt_sample.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Sampler build failed' }
+$cCompiler = Join-Path $Toolchain 'bin\clang.exe'
+$minhook = Join-Path $projectRoot 'third_party\minhook-1.3.4'
+$objects = @()
+foreach ($source in @('buffer.c','hook.c','trampoline.c','hde\hde64.c')) {
+    $object = Join-Path $out ((Split-Path $source -Leaf) + '.o')
+    & $cCompiler --target=x86_64-w64-mingw32 -O2 -c "$minhook\src\$source" -o $object
+    if ($LASTEXITCODE -ne 0) { throw "MinHook build failed: $source" }
+    $objects += $object
+}
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\kernels_test.cpp" "$projectRoot\src\kernels.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\kernels_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Kernel test build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -shared -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\src\extension.cpp" "$projectRoot\src\kernels.cpp" "$projectRoot\src\economic_batch.cpp" "$projectRoot\src\resource_scale.cpp" "$projectRoot\src\task_context.cpp" "$projectRoot\src\modifier_scratch.cpp" "$projectRoot\src\task_trace.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\stellaris_mt.dll"
+if ($LASTEXITCODE -ne 0) { throw 'Extension build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode -I "$projectRoot\src" "$projectRoot\tests\guard_test.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\guard_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Guard test build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\adapter_test.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\adapter_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Adapter test build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode -I "$projectRoot\src" "$projectRoot\src\inject_main.cpp" "$projectRoot\src\inject.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\smt_inject.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Injector build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -Wall -Wextra -static -municode "$projectRoot\tests\injection_fixture.cpp" -o "$out\smt_injection_fixture.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Injection fixture build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -Wall -Wextra -static -shared "$projectRoot\tests\injection_payload.cpp" -o "$out\smt_injection_payload.dll"
+if ($LASTEXITCODE -ne 0) { throw 'Injection payload build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -Wall -Wextra -static -municode -I "$projectRoot\src" "$projectRoot\tests\injection_test.cpp" "$projectRoot\src\inject.cpp" -o "$out\injection_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Injection test build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\economic_batch_test.cpp" "$projectRoot\src\economic_batch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\economic_batch_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Economic batch test build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\resource_scale_test.cpp" "$projectRoot\src\resource_scale.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\resource_scale_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Resource scale test build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\task_context_test.cpp" "$projectRoot\src\task_context.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\task_context_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Task-context test build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\task_trace_test.cpp" "$projectRoot\src\task_trace.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\task_trace_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Task trace test build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\modifier_scratch_test.cpp" "$projectRoot\src\modifier_scratch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\modifier_scratch_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Modifier scratch test build failed' }

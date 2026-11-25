@@ -1,0 +1,73 @@
+// Build adapter table: exact-hash selection, per-build feature availability and internal consistency.
+#include "build_adapter.hpp"
+#include "adapters/build_adapters.generated.hpp"
+#include "smt_api.hpp"
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+static void check(bool ok,const char* why){if(!ok){std::fprintf(stderr,"FAIL: %s\n",why);std::exit(1);}}
+
+int main() {
+    unsigned builds=0;
+    for(const auto* build:smt::supported_builds) {
+        ++builds;
+        check(smt::find_build(build->executable_sha256)==build,"exact hash selects its own adapter");
+        check(smt::find_build_id(build->id)==build,"build id selects its own adapter");
+        check((build->features&~smt::all_features)==0,"adapter offers only known feature bits");
+        check(smt::unavailable_features(*build,build->features)==0,"every offered feature is available");
+        check(std::strlen(build->executable_sha256)==64 &&
+              std::string(build->id).ends_with(std::string(build->executable_sha256,8)),"build id carries the hash prefix");
+        // A routine is present exactly when a qualified feature needs it.
+        const bool compare=build->features&(smt::byte_compare|smt::string_equal);
+        check((build->byte_compare.size!=0)==compare,"comparator present iff used");
+        check((build->string_equal.size!=0)==((build->features&smt::string_equal)!=0),"equality present iff used");
+        check((build->economic_batch.size!=0)==((build->features&(smt::economic_batch|smt::task_trace))!=0),"economic wrapper present iff used");
+        check((build->economic_callback_rva!=0)==((build->features&smt::economic_batch)!=0),"economic callback present iff used");
+        check((build->task_context.size!=0)==((build->features&smt::task_context)!=0),"task context present iff used");
+        check((build->task_context_layout.pointer_offset!=0)==((build->features&smt::task_context)!=0),"task-context layout present iff used");
+        check((build->modifier_scratch.size!=0)==((build->features&smt::modifier_scratch)!=0),"modifier scratch present iff used");
+        check((build->modifier_scratch_layout.inline_count!=0)==((build->features&smt::modifier_scratch)!=0),"modifier-scratch layout present iff used");
+        check((build->trace_flush.busy!=0)==((build->features&smt::task_trace)!=0),"flush gate layout present iff tracing offered");
+        check((build->resource_scale.size!=0)==((build->features&smt::resource_scale)!=0),"resource scaling present iff used");
+        check((build->trace_target_count==7)==((build->features&smt::task_trace)!=0),"seven trace targets iff tracing offered");
+        for(std::size_t i=0;i<build->trace_target_count;++i)check(build->trace_targets[i].id==i+1,"trace ids are 1..7 in order");
+        std::size_t forwarded=0;
+        for(std::size_t i=0;i<build->trace_target_count;++i) {
+            const auto body=build->trace_targets[i].body;
+            check(body<static_cast<std::int32_t>(build->trace_dependency_count),"forwarding entry names a reviewed body");
+            if(body>=0) {
+                ++forwarded;
+                check(build->trace_dependencies[body].rva>build->trace_targets[i].rva,"forwarded body follows its entry");
+            }
+        }
+        check(forwarded==build->trace_dependency_count,"each trace dependency is one entry's forwarded body");
+        if(build->trace_target_count)check(build->trace_targets[0].rva==build->economic_batch.rva &&
+                                           !std::strcmp(build->trace_targets[0].sha256,build->economic_batch.sha256),"trace target 1 is the economic wrapper");
+    }
+    check(builds>=2,"adapter table lists the reviewed builds");
+    check(!smt::find_build("0000000000000000000000000000000000000000000000000000000000000000"),"unknown hash selects nothing");
+    check(!smt::find_build_id("4_6_0"),"partial build id selects nothing");
+    check(!smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173"),"truncated hash selects nothing");
+
+    // The reviewed decisions for the installed 4.6.0 build (research/builds/4_6_0_6b23d65a/manifest.json).
+    const auto* current=smt::find_build("6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c");
+    check(current && !std::strcmp(current->id,"4_6_0_6b23d65a"),"installed 4.6.0 executable is recognised");
+    check(current->features==smt::all_features,"4.6.0 offers every offline-qualified feature");
+    check(smt::unavailable_features(*current,smt::all_features)==0,"4.6.0 refuses no known bit");
+    check(current->task_context_layout.flags_offset==0x10658 && current->task_context_layout.pointer_offset==0x10660,"4.6.0 TLS layout moved by 8");
+    const auto& scratch=current->modifier_scratch_layout;
+    check(scratch.flags_offset==0x10404 && scratch.entries_offset==0x10410 && scratch.inline_count==30,"4.6.0 scratch layout as 4.4.6");
+    check(current->trace_flush.disabled==0x989 && current->trace_flush.busy==0x940 && current->trace_flush.pending==0x941,"4.6.0 flush gates moved by 0x40");
+    check(current->trace_dependency_count==2 && current->trace_targets[2].body==0 && current->trace_targets[3].body==1,
+          "4.6.0 modifier pass B and pathfinding forward to their bodies");
+    const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
+    check(prototype && prototype->features==smt::all_features,"4.4.6 prototype keeps every feature");
+    check(prototype->task_context_layout.flags_offset==0x10650 && prototype->task_context_layout.pointer_offset==0x10658,"4.4.6 TLS layout unchanged");
+    check(prototype->modifier_scratch_layout.flags_offset==0x10404 && prototype->modifier_scratch_layout.entries_offset==0x10410 &&
+          prototype->modifier_scratch_layout.inline_count==30,"4.4.6 scratch layout unchanged");
+    check(prototype->trace_flush.disabled==0x949 && prototype->trace_flush.busy==0x900 && prototype->trace_flush.pending==0x901,"4.4.6 flush gates unchanged");
+    check(prototype->trace_dependency_count==1 && prototype->trace_targets[3].body==0,"4.4.6 pathfinding forwards to its body");
+    std::printf("PASS: %u build adapters; exact-hash selection, unknown and truncated hashes refused, per-build feature sets consistent.\n",builds);
+}

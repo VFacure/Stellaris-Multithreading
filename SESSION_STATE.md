@@ -1,0 +1,190 @@
+# Current session state
+
+Updated 2026-11-25.
+
+## 2026-11-25 (M-51): features 16 and 32 qualified offline on 4.6.0
+
+Both disabled features are now `standalone passed` in `research/builds/4_6_0_6b23d65a/manifest.json`. Identities,
+layouts and the reasoning are in that build's `RECOVERY.md`. In short:
+
+- **32, modifier scratch:** getter `0x34ef50` (548 bytes). Its hit path and TLS layout are unchanged from 4.4.6; only
+  initialization and overflow were recompiled. The layout now comes from the adapter (`ModifierScratchLayout`) instead
+  of 4.4.6 constants.
+- **16, task tracing:** all seven entries found by behaviour. Pass A is `ClearInvalid` `0x39c760`. Pass B is
+  `UpdateInvalid` `0x39c980`, which forwards to `0x39fdd0`, the only node pass that calls the scratch getter. The
+  pathfinding forwarder is `0xb4bb70` → `0xb4bba0`, the AI update `0xc93860`, range B `0x3585b0`, and the flush
+  `0x33be00`, whose manager flags moved by +0x40. Forwarding entries name their body (`TraceTarget::body`); the flush
+  gate offsets are in the adapter (`TraceFlushLayout`) for the test.
+
+Tooling: `tools\build.ps1 -OutputDirectory` and `tools\test.ps1 -BuildDirectory` (both default to `build`). The
+extractor's `HARNESS` table has one variant per fixture size, the C++ scratch test binds each variant to the reviewed
+routine hash, and trace fixtures use 16 KiB slots.
+
+Evidence, all in `research/private/4_6_0_6b23d65a/`:
+
+- `validation_build-m51.json`: 4.6.0, `passed`, all ten groups, DLL `2bb0c2f3…3bf602` in `build-m51\`.
+- `regression_4_4_6_direct_build-m51.json`: the 4.4.6 fixtures through the new code, nine groups passed. The
+  owned-process injection test was not run: Windows Defender deleted `build-m51\smt_injection_payload.dll` during the
+  4.6.0 run, after that run's injection test had passed (`DECISIONS.md`). `tools\test.ps1` stopped at that test, and its
+  own record, `regression_4_4_6_validation_build-m51.json`, says `failed`. The other groups were run directly with the
+  same commands.
+
+Nine deliberate mutations were each seen to fail or be refused; the list is in `RECOVERY.md`.
+
+`build\` was not rebuilt or changed: the owner is live-testing features 1, 2, 4, 8 and 64 with it, and its report stays
+`validation.json`. `build-m51\` is swapped in only after that test. `build-m51\` lacks the deleted test payload, which
+the game does not need. Not done: anything at runtime (no game launched or injected), timing overhead of feature 16 in
+the game, and real allocator, map and exception behaviour for feature 32.
+
+## 2026-11-25: testable build for the installed 4.6.0
+
+The installation is now Corona Borealis v4.6.0 (3d1a), SHA-256 `6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c` (47,317,112 bytes). 4.5.1 was never qualified and is gone. The no-execution restriction still stands: Stellaris was not launched, injected into or benchmarked.
+
+The project now supports several exact executables through reviewed build adapters, as `VERSION_MAINTENANCE.md` proposed:
+
+- `research/builds/<build-id>/manifest.json` holds each build's identity, routines (address, size, hash, external references, layouts) and per-feature state. `research/builds/4_4_6_bc451c72/` is the prototype and `research/builds/4_6_0_6b23d65a/` the installed build, with its record in `RECOVERY.md`. The 4.4.6 external-reference lists were derived from the verified private fixtures, because that executable is no longer installed.
+- `tools/generate_build_adapters.py` validates the manifests and generates `src/adapters/`. `src/build_adapter.*` selects an adapter by exact executable hash. The DLL and the injector both refuse an unknown executable or a feature the build does not offer (new DLL status 7 `unavailable_feature`; injector exit 8). The task-context TLS offsets come from the adapter. `src/trace_targets.generated.hpp` and `tools/generate_trace_targets.py` were retired (deleted by plan, 4,701 bytes).
+- `tools/recover_build_routines.py` (new) finds the previous build's routines by masked instruction shape and writes a discovery report only. `tools/extract_test_kernels.py` is now manifest-driven and checks every external reference against the manifest and the harness patch points.
+- Each fixture test takes the build ID and refuses a fixture that does not match that build's routine. This was needed because the comparator and resource-scaling routines are byte-identical across builds, so "find the build from the bytes" was ambiguous. That first design was caught by the test run and replaced. `test.ps1 -BuildId` runs only the tests of qualified features and records the others as `not applicable`. A new `adapter_test` pins each build's feature set.
+
+4.6.0 decisions: features 1, 2, 4, 8 and 64 are standalone passed (16 and 32 followed in M-51, above). Reasons and addresses are in `research/builds/4_6_0_6b23d65a/RECOVERY.md`. In short: the comparator and resource scaling are byte-identical; equality differs only in its call displacement. The economic wrapper was told apart from its identical twin by RTTI (`SCalcUnitsParallel<1, CEconomicContainer>` at `0x1840ce0`). The task-context getter differs only in the two TLS offsets (+8).
+
+Evidence in `research/private/4_6_0_6b23d65a/`:
+
+- `installation.json`, `routine_recovery.json`, `parallel_tasks.json`;
+- the four fixtures and `fixtures.json`;
+- `validation.json`: 4.6.0, passed, with modifier scratch and native task observation not applicable;
+- `regression_4_4_6_validation.json`: the prototype fixtures through the new code, every test passed;
+- `baseline_4_4_6_validation.json`: the old code before the refactor.
+
+Both reports name the same DLL hash. Deliberate mutations were seen to fail:
+
+- the 4.4.6 TLS layout in the 4.6.0 adapter, caught by the differential test and the adapter test;
+- a fixture under the wrong build name;
+- an unknown build name;
+- the extractor on the wrong executable.
+
+The first live test is described in `TESTING.md`. Most important is feature 8, since its engine layout moved in 4.6.0.
+
+## Resumption on 2026-09-29
+
+The user asked to resume, requested a reference guide for maintaining future-version compatibility, and then asked to continue. `VERSION_MAINTENANCE.md` now covers adapter design, update detection, contract recovery, staged qualification, release evidence and rollback. The no-game-execution restriction remains in force.
+
+The installed executable has changed: launcher metadata reports Cygnus v4.5.1 (358e), SHA-256 `6fe06709f265e726722dc23f617c5fc4e5557629e2d43fe312016aba547c83e4`. The supported prototype remains 4.4.6, hash `bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a`. Old RVAs now address unrelated code. Do not run old extraction/generation tools on the new installation or treat historical installation metadata as current.
+
+`tools/binary_query.py` now validates the input hash before parsing/inspection, defaulting to the supported 4.4.6 hash. Explicit `--expected-sha256` or the constructor keyword selects another input for static investigation only. Five checks passed: default mismatch rejection, explicit matching hash, malformed hash rejection, CLI output preservation on mismatch, and explicit-hash entry-point disassembly. Evidence is in `research/private/unsupported_2026_09_29/guard_validation.json`. DLL/injector allowlists were not changed; no game process ran and no native suite was rerun for this Python/doc change.
+
+Initial new-build reads made with historical addresses were moved to `research/private/unsupported_2026_09_29/`. Their pathfinding filenames are invalid semantic labels; they are evidence of the mismatch only. Original 4.4.6 disassembly and fixtures are retained. The historical estimate slice `0xabfa30..0xabfabe` is incomplete; its saved `path_lookup_estimate_window.asm` contains the remaining normal body through `0xabfb4c`. It lazily writes an estimate derived from virtual position getters on a missing entry, whereas the success commit populates intermediate-pair distances and hop counts in its supplied tables. Table identity and lifecycle still need recovery; do not conflate heuristic and distance tables.
+
+Separate 4.5.1 static recovery is continuing in `research/private/4_5_1_6fe06709/`. The task mapper now accepts an explicit executable hash and requires an output path to avoid its previous hardcoded 4.4.6 destination. This does not qualify any new-build hook.
+
+The new inventory found 184 candidate parallel callable tables. RTTI locates the pathfinding forwarder at `0xa56cb0`, body `0xa56ce0` and calculation `0xa555d0`. Seven pathfinding bodies (worker, direct range, calculation, complete estimate, commit and two launchers) match the historical instruction encodings after masking external direct-branch targets and RIP displacements. All internal branches, other constants and field offsets match. This is structural evidence only: dependencies and lifecycle are not automatically equivalent. Fingerprints and limits are in `research/pathfinding_4_5_1.json`; detailed findings are in `research/Pathfinding Lifecycle.md`.
+
+Recovered new-build table builder `0xa54790..0xa54b20` resets global distance table `0x284af98` to -100000, prepares word table `0x284afc8`, constructs an ID-indexed system list, creates a separate local estimate table from distance/offset copies, and dispatches rows through `0xa550b0`. The normal gate `0x8fd9e0..0x8fda79` tests bits 1/0 at `0x28069c8`, conditionally rebuilds and restores flags to 2. Two inspected neighbor insertion routines set bit 0. A focused scan found 24 flag-reference candidates, including 17 OR-with-1 sites; this is not exhaustive. Several helper/gate routines span three unwind entries; full normal bodies were saved separately from initial slices.
+
+This weakens the earlier failed-pair-cache hypothesis: the normal upper-triangular traversal schedules each pair once per build under the existing range/claim contract, while later builds reset the table. The sentinel alone does not demonstrate redundant retries. No negative cache or optimization was added. Next offline work: inspect the remaining topology/removal flag writers, word-fill helper `0x75a260`, downstream helper `0xa54b70`, table consumers and completion/reentrancy contracts. Measure build frequency and cost only after game execution is permitted. The old pause instructions below are historical; use the new-build evidence directory for current reads.
+
+The mapper's default mismatch path was also checked to reject 4.5.1 without replacing `research/parallel_tasks_4_4_6.json`. The native DLL hash remains `19cb36dafaf52e7acdf8b21ee5b186e855fd1cf6fea1f61f1afd0cf9623e2fde`; no runtime support or native binary was changed.
+
+## Work resumed offline
+
+The user paused to conserve tokens, then explicitly said "please continue". Project work has resumed from the saved pathfinding investigation.
+
+Preserve the full objective; it is not complete. The earlier restriction against launching/injecting into Stellaris remains in force unless the user lifts it. Continue static analysis, implementation and brief standalone tests.
+
+## User constraint
+
+The user said: "you can't run the game for now, I'm working on other things. Please continue with what you can".
+
+Do not launch Stellaris, inject into it, or run a game benchmark until the user lifts that restriction. Continue static binary analysis, implementation, and brief standalone tests. No permission question is pending.
+
+## Objective and actual completion state
+
+The full objective remains to investigate and implement engine improvements and injections across the areas in Project Conception.md. It has **not** been achieved or reduced to the six current optimization candidates. No production runtime change has been verified in Stellaris.
+
+The installation is `D:\SteamLibrary\steamapps\common\Stellaris`, version 4.4.6. No source files or executable bytes in that installation were changed by this project. A separate game profile and copied save were created under `runtime/baseline` before the no-execution instruction. Its game process ended. The only samples captured were from startup, not late-game simulation.
+
+Current source builds: native DLL with six independently selectable optimization candidates and optional task tracing (bit 16); guarded injector; external diagnostic sampler; eight native test programs and a Python trace suite. All nine validation groups passed on 2026-09-04. Test evidence, DLL/test/input hashes, and source hashes at test time are recorded in `research/validation.json`. The test runner records failures and interrupted runs rather than leaving an old passing report.
+
+Previous offline change: opt-in feature 8 shortens the task-context getter at `0x1cc3940`, validates all 182 original bytes and retains initialization through a MinHook trampoline. The production function's compiled fast path is a leaf; no stack setup or pointer cache is introduced. Its helper passed 204 sequential differential cases and 256 across four worker models, with original initializer instructions executing against redirected TLS/allocation/registration dependencies. Pointer replacement, flag clearing, guarded reads, and fixture hook/restoration also pass. Actual game TLS, allocation, registry contention, and exceptions remain unqualified. Private source/replacement disassembly is in `research/private/task_context_*.asm`.
+
+An earlier continuation added task observation for economic containers, modifier passes A/B, pathfinding lookup and AI. `src/task_trace.cpp` exports a fixed append-only buffer of 16,384 records; it preserves callback arguments, call count and LastError, and does not catch/translate exceptions. A normal return completes a record; unfinished records are not valid duration measurements. `tools/capture_task_trace.py` reads this data from an already-loaded module without target execution, writes or suspension. Two snapshots prevent accepting partially published records. `tools/analyze_task_trace.py` unions nested/overlapping intervals and explicitly avoids calling span overlap CPU utilization. A 400-event cross-process capture used only `task_trace_test.exe`.
+
+`tools/generate_trace_targets.py` (retired 2026-11-25; its data now lives in the 4.4.6 manifest) created `src/trace_targets.generated.hpp`, `research/trace_targets_4_4_6.json` and private `trace_entries.bin`. All five actual entry-point fixtures, including the pathfinding forwarding body, passed grouped hook/trampoline/restoration tests with total=0. Nonempty game callbacks were not run. Native trace tests also cover 2,000 concurrent events, nested calls, standard C++ exception propagation and capacity overflow. Header feature bits are requested configuration, not proof that game hook activation succeeded.
+
+Feature 32 shortens initialized inline hits in the modifier scratch getter at `0x2b96e0` (503 bytes). It checks TLS slot 0 flag bit 0 at `+0x10404`, descriptor index `+16` below 30, and matching opaque 64-bit tokens in descriptor `+8` and TLS entry `+0x10410 + index*16`. It returns entry `+8`, including null, without writing state. All misses, initialization and overflow indices delegate to the original trampoline. The compiled hit path has no stack frame. It passed 444 differential scenarios and 192 across four independent worker models, including actual original initializer/miss instructions with redirected dependencies, guarded reads and hooks. Tests do not qualify real allocation/map implementations, reentrant map replacement, exception paths or game performance.
+
+Private artifacts: `modifier_scratch_getter.asm`, `modifier_scratch_replacement.asm`, `modifier_scratch_kernel.bin`, `modifier_scratch_callers.json`, and `modifier_scratch_caller.asm`. Two call sites were found and decoded: `0x30584e` in the known parallel modifier wrapper and `0x2c2ca8` in range routine `0x2c2c40`. The latter takes an explicit range in a second argument and is now traced separately as task ID 6. This is a scratch-list registry, not modifier-result memoization. The original stamp helper `0x21a3868` is an import thunk for `KERNEL32!GetCurrentThreadId`.
+
+An earlier continuation added the two-argument modifier B direct-range observer at `0x2c2c40`, size 255, SHA-256 `b74a7537d5f0c3542d4a5e5af4c4d6de92b4411105001fed98dcea94d5fa8ebf`, as task ID 6. `observe_range_task` forwards both pointers once and leaves exceptions unfinished. Five guarded native empty-range values, signed extremes, distinct/aliased/null pointer spies, LastError, inactive/full buffers and exceptions pass. No game process ran.
+
+The same continuation recovered the modifier category graph, dirty filtering and scratch token/index lifetime. Detailed evidence is in `research/Modifier Lifecycle.md`. Manager constructor `0x2a67d0` (542 bytes) creates two descriptors at `+0x30`/`+0x48`, assigns recycled/new indices through `0x30b440`, and tokens through per-registry 64-bit `lock xadd` counters at registry `+0xa8`. These are construction-time lifetime tokens, not established per-cycle invalidation epochs. The scratch descriptor used by B is manager `+0x48`.
+
+Graph builder `0x2a9ee0` (1,369 bytes) creates collect(C)->A(C)->B(C). For a dependency D listed by C, it links A(C)->A(D) and B(D)->B(C); edge helper `0x1ccbf30` (360 bytes) confirms source/destination links, while executor semantics still require inspection. Tasks use invocation tables `0x24e5c48` (collector `0x2c2bf0`), `0x24e5c78` (A `0x2c2b20`) and `0x24e5c18` (B `0x2c2a40`). The graph builder is called during construction; its linear dependency-ID searches are not established tick work. Dirty collector `0x2ae5e0` validates low-20-bit slot bounds, full ID, node pointer and dirty flag before appending. Dispatchers `0x2c22e0`/`0x2c1fe0` choose direct or worker paths and consume futures.
+
+Normal teardown `0x2a6680` (321 bytes) destroys scratch owners and releases indices through `0x30b7c0`. Output-list destructor `0x2db190` (187 bytes, split unwind spans) destroys linked results and frees 32-byte records. It does not establish caller quiescence or in-cycle result consumption. Private `modifier_begin_cycle.asm` is a historical investigation filename: its contents are the manager constructor, not a discovered per-cycle boundary. Do not infer semantics from that filename.
+
+An earlier continuation added task ID 7 for the complete modifier flush at `0x2a6460` (405 bytes), SHA-256 `e794213acb7391c2253a4f593a996803ce0c720d29973d0b53512cf012a2d61a`. Generated metadata/DLL/analyzer now support seven trace entries; only ID 6 has two arguments. Native flush-entry checks cover seven disabled/busy/no-dirty states through original, hook, trampoline and restoration, including noncanonical flag bytes. They do not run dirty graph work. The analyzer test includes a whole-flush parent span and nested direct-range span.
+
+New evidence in `research/Modifier Lifecycle.md` and `research/modifier_update_4_4_6.json`: flush gates on manager `+0x949`, exchanges 1 into busy `+0x900`, consumes pending `+0x901` with exchange 0, saves/clears `+0x948`, changes context mode `+0x38`, runs graph via manager `+0x28`, concatenates/clears scratch result lists, dispatches them through `0x2ced10`, destroys remaining nodes and restores modes. It does not loop to consume new pending writes. Two call sites were decoded in daily update; 13 direct reference candidates overall are static leads.
+
+Executor `0x1cca820` (1,028 bytes) allocates a task-pointer vector, schedules ready nodes through `0x1ccb880` (385 bytes), assists queued work before waiting, then resets node `+0x85/+0x84` and dependency count `+0x80` from incoming-edge count `+0xb0`. Do not classify its entire time as waiting. The ready helper preserves relative order of retained nodes and checks an optional readiness object. Temporary-vector allocation is a lead, but replacing the whole executor requires recovered mutation/exception contracts and measured cost.
+
+Invalidation `0x23e050` (884 bytes) locks node `+0x124`, walks its dependency set, resolves full IDs, calls dependent marker `0x23f250` (99 bytes), and removes stale/successfully marked edges. The marker applies node mask `+0xfc`, sets dirty, recursively propagates and enqueues through `0x23f1d0` (126 bytes), which inserts into the thread/category set and sets manager pending. An already-dirty shortcut cannot simply discard this bookkeeping. Counts in private `modifier_update_refs.json` are unverified byte-reference leads: propagation 357, enqueue 249, dependent marker 2. Full dependency creation, mask semantics, worker completion and result-dispatch effects remain unfinished. Files `modifier_batch_end.asm` and `modifier_manager_switch.asm` have provisional names and must not be treated as established semantics.
+
+Latest continuation revised `src/kernels.cpp`: scalar paths through 32 bytes, unrolled ordered SSE2 for 33–64 bytes, and bounded overlapping tails after the large loop. An attempted vector-only mismatch-sign path measured worse and was discarded. No new feature bit or runtime routing policy was added. Both byte comparison and long-string equality use the revised comparator. The expanded suite passed 102,944 byte/string cases, including exhaustive mismatch positions for lengths 0–192, independently guarded placements, partial overlap and unchanged inputs. Full build and all eight validation groups passed at `2026-09-04T21:55:39.4639173Z`; DLL SHA-256 `37e8d6761db85199fad8d20ecc1735281bc5c635109d10545987e0f181d9b281`.
+
+New standalone `tests/kernels_benchmark.cpp`, `tools/benchmark_kernels.ps1` and `tools/analyze_kernel_benchmark.py` record 341 synthetic scenarios, seven paired trials and 8,192 calls per sample through a common indirect call site. They include the installed MinHook path on a private copy. Optional `-ReferenceSource` compiles prior project comparator code under another namespace. The current evidence is `research/private/byte_comparison_matrix_final.*`; `byte_comparison_before.cpp` is a private copy of the pre-revision project source. Selected results and hashes are in `research/Comparator Evaluation.md`. Earlier matrix variants are historical experiments. Source hashes in the evidence report are selected inputs, not complete build provenance.
+
+The revised direct path improves equal 32/63-byte cases against its predecessor, but several medium inputs and early mismatches still regress once hooked. Even 17/32-byte direct improvements do not reliably survive hook overhead. The comparator remains disabled by default and unqualified; no game call distribution or late-game speedup was measured. Local CPU was reverified as i7-7700, four cores/eight logical processors. No game process ran.
+
+The economic production entry was moved, with its selection policy unchanged, from the private `economic_work` in `extension.cpp` into shared `economic_batch_entry` in `src/economic_batch.cpp`. Original trampoline and policy are initialized before activation and then left immutable. The test now verifies the native fixture fingerprint and exercises the same entry. It passes 96 worker scenarios (including direct production calls with native/capped policies), 16 guarded selection cases, 32 callback-mutation scenarios through direct/hooked/trampoline/restored paths and four native fallbacks. Two additional witnesses deliberately demonstrate non-equivalence: with six items, native chunk 8, and a first callback changing ledger count to zero, native performs six callbacks while caps 1/5 perform one/five. This is constructed evidence, not a finding that actual game callbacks mutate that field.
+
+Latest full build and all eight validation groups passed at `2026-09-04T22:04:46.1883788Z`; DLL SHA-256 `a3a3becb4d91edb939d603e8af60979fb461c2d551b4e0f00ebab387a8f19f4f`. No game ran. `research/Economic Batch Contract.md` records the read cadence, guard limits and new qualification requirement. Normal calculation body `0x17de350` was statically verified through `0x17dedb5`, 2,661 bytes, SHA-256 `735fd5bf2727eae400a550c66f26e1002a0f3eb46bade7d398fde8c9fbc46d3e`. Private `economic_compute_metadata.json` records 586 decoded instructions, direct/virtual call sites and atomic additions at `0x17debb3` / `0x17debf3`. Its nested calculation at `0x18068c0`, conditional call `0x3d75b0`, virtual targets, output aliasing and exception semantics remain unfinished. Output entries reference further arrays; distinct entries do not establish exclusive ownership.
+
+Latest continuation recovered complete normal bodies for nested economic routines `0x18068c0` (718 bytes, SHA-256 `e95fe75a40df78c003d5629ea7547837604d4d78d8a0624725020c8a8adf6c39`) and `0x3d75b0` (799 bytes, SHA-256 `537925c824aba6a583a43f569834ed6e294f5c5c6314fd996fa15dd5c7591495`). Each spans three unwind entries. Record calculations include virtual condition checks, dynamic weight helper `0x3538c0`, fixed-point scaling and local vector accumulation. Conditional resource work invokes `0x3d8190`, `0x3d83f0`, `0x3d8840` and final scaling `0x3db080`; nested effects, virtual targets and output ownership remain unfinished.
+
+New opt-in bit 64 replaces the self-contained resource-scaling helper at `0x3db080`, 297 bytes, SHA-256 `587cad6faf5fddfdb004ed4397c3000ac7205cd7dbb8665ea478ba0ff73aba39`. `src/resource_scale.cpp` preserves captured signed count, per-item pointer reloads, scalar overlap order, zero/unity skipped accesses, nonpositive-factor clamping and wrapping fixed-point products. The positive larger operand allows unsigned quotient/remainder division in the overflow path. Full feature mask is now 127; StartConfig remains 16 bytes and defaults to zero features. Build guards, injector usage, extraction and test runner include the new feature. No engine condition callback, dynamic weight or atomic accumulation is replaced.
+
+The new fixture suite passes 122,500 scalar cases, 10,738 vector/overlap cases and 24 guarded skip cases, plus private hooks/trampolines/restoration and a witness against naive 128-bit multiplication. All nine validation groups passed at `2026-09-04T22:21:12.5326493Z`; DLL SHA-256 `19cb36dafaf52e7acdf8b21ee5b186e855fd1cf6fea1f61f1afd0cf9623e2fde`. No game process ran. Details are in `research/Resource Scaling.md`.
+
+Private `resource_scale_benchmark.csv/.json` contains 36 synthetic scenarios, seven rotating trials and 1,024 calls per sample, including MinHook overhead. Each destination is scaled once per sample and reset outside the timer. Results favor some zero/unity arrays but include tiny-input and arithmetic regressions; there is no measured game distribution or late-game benefit. Exact benchmark executable/test source are archived as `resource_scale_benchmark_run.exe` and `resource_scale_benchmark_test_source.cpp`, matching recorded hashes; the benchmark predates the final test expansion but uses unchanged helper source. No repeated timing run was needed after test-only additions. Seven static references in `resource_scale_callers.json` are leads; only the call in the inspected conditional routine is established here.
+
+## Pathfinding investigation at pause
+
+The latest pass began static pathfinding analysis only. No source, hook, fixture or test changes were made during this pass. The last passing build remains the nine-group validation at `2026-09-04T22:21:12.5326493Z`, DLL SHA-256 `19cb36dafaf52e7acdf8b21ee5b186e855fd1cf6fea1f61f1afd0cf9623e2fde`.
+
+Existing task ID 4 observes the forwarding entry `0xac04c0` and body `0xac04f0` (355 bytes). The body uses the existing worker claims and a strictly upper-triangular lookup row. It checks target `+0x59c`, derives IDs from low 24 bits at `+8`, and calls `0xabede0` only for entries equal to `-100000`. The original private `pathfind_parallel_candidate.asm` also includes neighboring routines; only the recovered 355-byte body belongs to this worker.
+
+New private files prepared for continuation:
+
+- `path_lookup_calculate.asm`: `0xabede0..0xabf7a1`, 2,497 bytes. It allocates temporary arrays based on registry `0x3287348` count `+0x24` plus one, initializes per-node state, and performs a heap-based graph search. Neighbor records are reached through system `+0x590`, count `+0x59c`, stride 32. Full-ID validation uses the registry; several internal indices are signed 16-bit values. Equal-cost predecessor tie handling appears around `0xabf310`; do not replace it with arbitrary priority-queue tie order.
+- `path_lookup_query.asm`: `0xabeb00..0xabec18`, 280 bytes. Saved but not yet reviewed.
+- `path_lookup_launch_a.asm`: `0xabff80..0xac024c`, 716 bytes, and `path_lookup_launch_b.asm`: `0xac0250..0xac04a8`, 600 bytes. Saved but not yet reviewed; these reference the known task invocation table.
+- `path_lookup_estimate.asm`: `0xabfa30..0xabfabe`, 142 bytes, and `path_lookup_commit.asm`: `0xabfb50..0xabff73`, 1,059 bytes. Saved but not yet reviewed.
+- `path_lookup_calculate_refs.json`: two byte-scanned call candidates, `0xabebf6` and the decoded worker call `0xac060b`. `path_lookup_task_refs.json` contains six reference candidates to invocation table `0x2554470`; `path_lookup_worker_refs.json` contains the forwarding jump.
+- `fleet_path_worker.asm` contains only the first 39-byte unwind span at `0x3065d0`, with a branch to `0x3066f0`. It is NOT the whole function and must be expanded before interpreting or extracting it.
+
+Potential finding to investigate, not an implemented optimization: the search failure path writes `-100000`, also the worker's missing-entry sentinel. This may cause repeated searches for unreachable pairs, but caller scheduling, initialization/invalidation semantics and whether failure is intentionally retried are still unknown. Recover query/launch/commit behavior before proposing a negative-result cache. Search scratch reuse likewise requires the complete lifetime and reentrancy contract. No pathfinding speedup or safe cache lifetime has been established.
+
+When the user resumes, read the saved query, launch, estimate and commit routines first, then trace cache creation/invalidation and consumers. Do not repeat the completed resource-scaling benchmarks or launch the game without authorization.
+
+## Next useful offline work
+
+0. Items 1 to 7 below were written for 4.4.6; check each address against the 4.6.0 executable before using it.
+1. Decide whether further comparator work is justified by a concrete hypothesis; the new matrix already establishes mixed results including hook costs. A narrower policy or call-site hook requires new contract and timing evidence. Avoid repeated synthetic tuning without a reason, and do not enable it globally based on long-input wins.
+2. Extend the task-context investigation to its lifetime and exceptional paths; the initialized fast path is implemented, but its in-game cost and compatibility are unknown. The 226 byte-scanned call-site candidates in `research/private/task_context_callers.json` are investigation leads, not a dynamic call count or verified hot sites.
+3. Finish modifier-node callback analysis at RVAs `0x3056f0` and `0x3057c0`. The second wrapper writes a loop index to task context, then fetches context again and replaces it with node identity before invoking a callback. Do not remove either write without proving consumers and exceptional paths.
+4. Use the 185 callback mappings to recover additional economic, demographic, pathfinding, AI, and fleet interfaces. Inspect complete control flow: `.pdata` entries can cover only portions of a routine.
+5. Recover economic dynamic weight helper `0x3538c0`, the virtual condition predicates, conditional resource helpers and output-array ownership/phase stability. Nested normal bodies and the final self-contained scaling helper are now recovered; the latter has feature 64. Positive-cap non-equivalence still has a constructed witness. Do not treat changing claim granularity or replacing atomic writes as behavior-preserving until the actual phase contract is established.
+6. Extend task observation where recovered interfaces justify it; current timing covers five callbacks, the direct B range and the whole modifier flush. It does not isolate queue delay or barrier waits. The finite buffer needs a new process for a fresh capture. Avoid adding a reset that can race with active writers/readers.
+7. Recover modifier dependency creation, worker completion and downstream result processing (`0x2ced10` -> `0x2da610` / `0x2da3d0`). Normal graph execution/reset, propagation, descriptor lifetime and scratch list gathering are mapped; complete invalidation rules, caller quiescence and exceptional paths remain unknown. Broader scratch reuse and modifier-result caching remain unimplemented.
+
+## Runtime work still required after the restriction is lifted
+
+- Follow `TESTING.md`: copied 4.6.0 save, one feature per game session, starting with a validate-only run. Live testing is the owner's job.
+- Profile representative developed galaxies and identify critical-path costs and worker waits.
+- Test DLL initialization and each hook against the actual game; establish instrumentation overhead. Qualify bit 16 alone before combining it with optimization bits, and distinguish incomplete/dropped trace records from elapsed simulation time.
+- Compare authoritative state and RNG progression, save/load behavior, cache invalidations, and long runs.
+- Run alternating repeated baseline/modified benchmarks. Keep microbenchmark results separate from game performance claims.
+- Implement and qualify remaining engine areas; maintain the original full scope.

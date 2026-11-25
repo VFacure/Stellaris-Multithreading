@@ -1,0 +1,98 @@
+param(
+    [string]$BuildId = '4_4_6_bc451c72',
+    [string]$FixtureDirectory = "$PSScriptRoot\..\research\private",
+    [string]$ReportPath = "$PSScriptRoot\..\research\validation.json",
+    # The folder tools\build.ps1 -OutputDirectory wrote; its DLL is the one the report names.
+    [string]$BuildDirectory = "$PSScriptRoot\..\build"
+)
+$ErrorActionPreference = 'Stop'
+$projectRoot = (Resolve-Path -LiteralPath "$PSScriptRoot\..").Path
+$out = (Resolve-Path -LiteralPath $BuildDirectory).Path
+# The reviewed manifest decides which feature tests apply to this build.
+$manifest = Get-Content -LiteralPath "$projectRoot\research\builds\$BuildId\manifest.json" -Raw | ConvertFrom-Json
+$qualifiedStates = @('contract reviewed','standalone passed','runtime passed','performance accepted')
+$results = @()
+$report = [ordered]@{
+    timestamp_utc=[DateTime]::UtcNow.ToString('o')
+    status='running'
+    build_id=$BuildId
+    game_label=$manifest.game_label
+    game_launched=$false
+    build_directory=$out.Substring($projectRoot.Length).TrimStart('\')
+    dll_sha256=$null
+    source_hashes_at_test_time=@()
+    tests=@()
+    error=$null
+    limits='Standalone fixtures of the named build only. No Stellaris injection, actual game TLS, authoritative economic arithmetic, exception-path qualification, save validation, or late-game performance qualification. Source hashes identify files at test time, not build provenance.'
+}
+function Save-Report {
+    $script:report.tests=$script:results
+    $script:report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $ReportPath -Encoding utf8
+}
+function File-Evidence([string]$Path) {
+    [ordered]@{file=[IO.Path]::GetFileName($Path); sha256=(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
+}
+function Invoke-RecordedTest([string]$Name, [string]$Executable, [string[]]$Arguments, [string]$Feature = '') {
+    $entry=[ordered]@{name=$Name; feature=$Feature; status='running'; exit_code=$null; executable=$null; inputs=@(); output=''}
+    $script:results += $entry
+    Save-Report
+    if ($Feature) {
+        $state = $script:manifest.features.$Feature.state
+        if ($state -notin $script:qualifiedStates) {
+            $entry.status='not applicable'
+            $entry.output="Feature $Feature is '$state' for $($script:BuildId); its fixture is not extracted and nothing is tested."
+            Write-Output $entry.output
+            Save-Report
+            return
+        }
+    }
+    try {
+        $entry.executable=File-Evidence $Executable
+        $entry.inputs=@($Arguments | Where-Object { $_ -ne $script:BuildId } | ForEach-Object { File-Evidence $_ })
+        $output = & $Executable @Arguments 2>&1 | Out-String
+        $code = $LASTEXITCODE
+        $entry.exit_code=$code
+        $entry.output=$output.Trim()
+        Write-Output $entry.output
+        if ($code -ne 0) { throw "Test failed: $Name (exit $code)" }
+        $entry.status='passed'
+    } catch {
+        $entry.status='failed'
+        $entry.error=$_.Exception.Message
+        throw
+    } finally {
+        Save-Report
+    }
+}
+# Invalidate the previous report before invoking any executable. An interrupted
+# run stays 'running'; a caught failure becomes 'failed', never stale 'passed'.
+Save-Report
+try {
+    $report.dll_sha256=(File-Evidence "$out\stellaris_mt.dll").sha256
+    $report.source_hashes_at_test_time=@(
+        Get-ChildItem -LiteralPath "$projectRoot\src","$projectRoot\tests","$projectRoot\tools" -File |
+            Where-Object { $_.Extension -in '.cpp','.hpp','.ps1','.py' } |
+            Sort-Object FullName | ForEach-Object {
+                [ordered]@{file=$_.FullName.Substring($projectRoot.Length+1).Replace('\','/'); sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}
+            }
+    )
+    Invoke-RecordedTest 'build adapter table' "$out\adapter_test.exe" @()
+    Invoke-RecordedTest 'isolated native byte/string kernels' "$out\kernels_test.exe" @($BuildId, "$FixtureDirectory\kernels.bin") 'string_equal'
+    Invoke-RecordedTest 'DLL build guards' "$out\guard_test.exe" @("$out\stellaris_mt.dll")
+    Invoke-RecordedTest 'owned-process injection' "$out\injection_test.exe" @("$out\smt_injection_fixture.exe", "$out\smt_injection_payload.dll")
+    Invoke-RecordedTest 'economic outer-loop model' "$out\economic_batch_test.exe" @($BuildId, "$FixtureDirectory\economic_kernel.bin") 'economic_batch'
+    Invoke-RecordedTest 'native resource fixed-point scaling' "$out\resource_scale_test.exe" @($BuildId, "$FixtureDirectory\resource_scale_kernel.bin") 'resource_scale'
+    Invoke-RecordedTest 'task-context lookup and initializer model' "$out\task_context_test.exe" @($BuildId, "$FixtureDirectory\task_context_kernel.bin") 'task_context'
+    Invoke-RecordedTest 'modifier scratch cache and original miss-path model' "$out\modifier_scratch_test.exe" @($BuildId, "$FixtureDirectory\modifier_scratch_kernel.bin") 'modifier_scratch'
+    Invoke-RecordedTest 'native task observation' "$out\task_trace_test.exe" @($BuildId, "$FixtureDirectory\trace_entries.bin") 'task_trace'
+    # Build-independent: protocol and analysis tests plus a capture from an owned test process.
+    Invoke-RecordedTest 'trace protocol, overlap analysis and owned-process capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_task_trace.py", "$out\task_trace_test.exe")
+    $report.status='passed'
+} catch {
+    $report.status='failed'
+    $report.error=$_.Exception.Message
+    throw
+} finally {
+    $report.finished_utc=[DateTime]::UtcNow.ToString('o')
+    Save-Report
+}

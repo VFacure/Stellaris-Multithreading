@@ -1,0 +1,80 @@
+# Testing the build on Stellaris 4.6.0
+
+This build has passed every offline check, but it has never run inside the game. The first live session is about
+whether it loads and stays stable, not about speed. Nothing is installed into the game folder: the DLL is loaded into a
+running game from this project folder, and closing the game removes it.
+
+## Before you start
+
+- The game must be the 4.6.0 executable this build was qualified for, SHA-256 `6b23d65a…ef0971c`. After any Stellaris
+  update, the injector refuses the new executable and loads nothing.
+- Build and test first: `.\tools\build.ps1`, then
+  `.\tools\test.ps1 -BuildId 4_6_0_6b23d65a -FixtureDirectory research\private\4_6_0_6b23d65a -ReportPath research\private\4_6_0_6b23d65a\validation.json`.
+  The report must say `passed`.
+- Use a **copy** of a non-Ironman single-player save made on 4.6.0, ideally a developed mid- or late-game galaxy. Keep the
+  original untouched. No multiplayer, no Ironman, no achievements runs.
+
+## How to load it
+
+1. Start Stellaris normally and load the copied save. Pause the game.
+2. In PowerShell, from this folder:
+
+   ```powershell
+   $game = (Get-Process stellaris).Id
+   .\build\smt_inject.exe $game "$PWD\build\stellaris_mt.dll" <FEATURES>
+   ```
+
+3. Success prints `"completed":true` and `"initialization_status":0`. Anything else means no hooks are active. Note the
+   output and close the game. The injector itself refuses an unknown executable ("Unsupported executable") or a feature
+   this build does not offer ("not qualified") before loading anything. Inside the game, status 3 means the hooked game
+   code is not what was reviewed.
+
+The DLL initializes once per game process. To change features, **close the game and start it again**.
+
+## Which features to enable first
+
+The binaries in `build\` offer `1`, `2`, `4`, `8`, `64` on 4.6.0 (all five together: `79`) and refuse bits `16` and
+`32`. Those two are in the binaries in `build-m51\`; see [Features 16 and 32](#features-16-and-32) below. Go one step per
+game session:
+
+| Step | FEATURES | What it changes |
+| --- | --- | --- |
+| 1 | `0` | Nothing. Checks that the game is recognised and every hooked routine is intact |
+| 2 | `64` | Resource scaling helper (exact arithmetic replacement) |
+| 3 | `1` | Byte comparison |
+| 4 | `2` | String equality |
+| 5 | `8` | Task-context lookup. This is the one whose engine layout changed in 4.6.0, so it is the most important live check |
+| 6 | `4` | Economic batching (chunk cap left at native) |
+| 7 | `79` | All five together |
+
+## Features 16 and 32
+
+`build-m51\` holds the same five features plus `16` (task timing; it observes and changes no calculation) and `32`
+(modifier scratch-cache hits). Its standalone report is
+`research\private\4_6_0_6b23d65a\validation_build-m51.json`. Use it only after the steps above are done, and load it
+the same way, with `build-m51` in place of `build` in both paths. Continue one step per session:
+
+| Step | FEATURES | What it changes |
+| --- | --- | --- |
+| 8 | `16` | Timing only. Then read the spans with `tools\capture_task_trace.py ... --module build-m51\stellaris_mt.dll` (see the README's task timing section) |
+| 9 | `32` | Modifier scratch-cache hits |
+| 10 | `127` | Everything |
+
+## What to measure
+
+For each step, unpause at the fastest speed and let the save run for about ten in-game years:
+
+- **Stability:** no crash, freeze or error popup. If the game crashes, write down the step and the in-game date.
+- **Sanity:** economy, pops and fleets look the same as without the DLL. Make a save at a fixed date, for example
+  1 January of a chosen year, in both a baseline session (no DLL) and the feature session. Then compare stockpiles,
+  income and planet counts. Any difference is a finding to report, not something to assume is harmless.
+- **Speed, only after steps 1 to 7 are stable:** time how long ten in-game years take, with the same save and settings.
+  Alternate baseline and feature runs, at least five of each. Close other heavy programs. Report the median of each.
+
+Save the injector output line from every run. Note the time, the step and what happened.
+
+## How to roll back
+
+Close the game and start it again without running the injector. Nothing in `D:\SteamLibrary\steamapps\common\Stellaris`
+or in your documents was changed, so there is nothing to restore except the save copies you tested on. Never load a save
+made during a test session into your real campaign.

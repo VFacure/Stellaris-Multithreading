@@ -1,0 +1,70 @@
+{
+  "executable_sha256": "bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a",
+  "targets": [
+    {
+      "id": 1,
+      "name": "economic_containers",
+      "rva": "0x18012d0",
+      "size": 201,
+      "arguments": 1,
+      "sha256": "bf960df7de4110e451b76cf7142778ac7a1a4f11234583eec4cced6a98e5fea3"
+    },
+    {
+      "id": 2,
+      "name": "modifier_pass_a",
+      "rva": "0x3056f0",
+      "size": 155,
+      "arguments": 1,
+      "sha256": "cbaeffe8ac7058b38265bd8cab2f7d5e7c0511fb71ba1b9ee761590f364cc16f"
+    },
+    {
+      "id": 3,
+      "name": "modifier_pass_b",
+      "rva": "0x3057c0",
+      "size": 322,
+      "arguments": 1,
+      "sha256": "5c38dba1434e47498ed7e7f39cbd45998006c565cebadb02254c648598d0c8ea"
+    },
+    {
+      "id": 4,
+      "name": "pathfinding_lookup",
+      "rva": "0xac04c0",
+      "size": 9,
+      "arguments": 1,
+      "sha256": "131d89b6640b61d1446c7475a3dfd8c9a7a0d2360b2359dc655569998b3b53c9"
+    },
+    {
+      "id": 5,
+      "name": "ai_update",
+      "rva": "0xbf90c0",
+      "size": 145,
+      "arguments": 1,
+      "sha256": "da60328b8451971428838b15b5506465864e0f9c06f4bfff0fdd552e30852bf5"
+    },
+    {
+      "id": 6,
+      "name": "modifier_range_b",
+      "rva": "0x2c2c40",
+      "size": 255,
+      "arguments": 2,
+      "sha256": "b74a7537d5f0c3542d4a5e5af4c4d6de92b4411105001fed98dcea94d5fa8ebf"
+    },
+    {
+      "id": 7,
+      "name": "modifier_flush",
+      "rva": "0x2a6460",
+      "size": 405,
+      "arguments": 1,
+      "sha256": "e794213acb7391c2253a4f593a996803ce0c720d29973d0b53512cf012a2d61a"
+    }
+  ],
+  "dependencies": [
+    {
+      "name": "pathfinding_lookup_body",
+      "rva": "0xac04f0",
+      "size": 355,
+      "sha256": "967a414deae56e7872b2b97b8aefbfe6c5689ab50dd8acfd9ba6701c48470bc9"
+    }
+  ],
+  "status": "Static ABI inspection only; observation hooks not yet qualified in Stellaris"
+}

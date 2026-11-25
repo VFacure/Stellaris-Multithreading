@@ -1,0 +1,79 @@
+{
+  "sha256": "bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a",
+  "file_size": 46418552,
+  "machine": "0x8664",
+  "image_size": 60096512,
+  "timestamp": 1783514653,
+  "launcher_version": "Pegasus v4.4.6 (fdde)",
+  "routines": {
+    "byte_compare": {
+      "rva": "0x21a9c90",
+      "size": 199,
+      "sha256": "bb25b7df06bab2dbc8b2d54fb1df15e7b5cb1e9edcb553b06a82dde63998f27d",
+      "prologue": "482bd14983f8087222f6c107741466908a013a0411752c48",
+      "status": "static contract recovered; runtime qualification pending"
+    },
+    "string_equal": {
+      "rva": "0x160470",
+      "size": 68,
+      "sha256": "248abcd0575300ffea3b8ee553161e4ae84314d22acbacb5d91b41ae0deb08ff",
+      "prologue": "4883ec28488b42204883c21048837a18107203488b124c8b",
+      "status": "static contract recovered; runtime qualification pending"
+    },
+    "economic_container_pass": {
+      "rva": "0x18012d0",
+      "size": 201,
+      "sha256": "bf960df7de4110e451b76cf7142778ac7a1a4f11234583eec4cced6a98e5fea3",
+      "prologue": "405355415441564883ec284c8b7108458b6620418bdc418b",
+      "compute_rva": "0x17de350",
+      "status": "outer loop recovered; authoritative callback and runtime qualification pending"
+    },
+    "resource_scale": {
+      "rva": "0x3db080",
+      "size": 297,
+      "sha256": "587cad6faf5fddfdb004ed4397c3000ac7205cd7dbb8665ea478ba0ff73aba39",
+      "prologue": "40535657488b01488bf2488bf94863580c4885db0f8e0b01",
+      "unwind_spans": [
+        [
+          "0x3db080",
+          "0x3db09a"
+        ],
+        [
+          "0x3db09a",
+          "0x3db1a5"
+        ],
+        [
+          "0x3db1a5",
+          "0x3db1a9"
+        ]
+      ],
+      "status": "self-contained fixed-point scaling; standalone arithmetic/aliasing qualification; runtime performance pending"
+    },
+    "task_context_getter": {
+      "rva": "0x1cc3940",
+      "size": 182,
+      "sha256": "7dbfe6f9d776f42494e63f1b73b34f0c3d6d315653b39710ba7d1eea61a43f35",
+      "prologue": "48895c24084889742418574883ec2065488b042558000000",
+      "tls_vector_gs_offset": "0x58",
+      "tls_slot": 0,
+      "flags_offset": "0x10650",
+      "pointer_offset": "0x10658",
+      "status": "initialized fast path recovered; original initialization retained; runtime qualification pending"
+    },
+    "modifier_scratch_getter": {
+      "rva": "0x2b96e0",
+      "size": 503,
+      "sha256": "03c63e30493d8ca9cb7df17f0b2eb37f80eefced9c36edfae1fbe523ddbd60b6",
+      "prologue": "48895c241848896c2420565741564883ec404c8bf165488b",
+      "tls_vector_gs_offset": "0x58",
+      "tls_slot": 0,
+      "flags_offset": "0x10404",
+      "entries_offset": "0x10410",
+      "inline_entries": 30,
+      "entry_size": 16,
+      "descriptor_token_offset": 8,
+      "descriptor_index_offset": 16,
+      "status": "initialized inline cache-hit contract recovered; misses/overflow/initialization retain original; runtime qualification pending"
+    }
+  }
+}

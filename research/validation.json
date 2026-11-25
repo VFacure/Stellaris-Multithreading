@@ -1,0 +1,353 @@
+{
+  "timestamp_utc": "2026-09-04T22:21:12.5326493Z",
+  "status": "passed",
+  "game_launched": false,
+  "dll_sha256": "19cb36dafaf52e7acdf8b21ee5b186e855fd1cf6fea1f61f1afd0cf9623e2fde",
+  "source_hashes_at_test_time": [
+    {
+      "file": "src/build_guard.cpp",
+      "sha256": "3e466f6e0a07e0342bf51fa795a84b8a7a9db762aacd7b400a32d1dc85aee3cf"
+    },
+    {
+      "file": "src/build_guard.hpp",
+      "sha256": "75f45862a3fc1b31e059992470f4c63f78e850b93e3136345e5c147e657028f3"
+    },
+    {
+      "file": "src/economic_batch.cpp",
+      "sha256": "505d3c902c0c541621049f7a865b47fdeaa042404ea9025d2d2b2ca60cdbf170"
+    },
+    {
+      "file": "src/economic_batch.hpp",
+      "sha256": "18406c0f37a3040874dd47446ab2b18b6d5a60284f771ce520144d9f9ac82aa8"
+    },
+    {
+      "file": "src/extension.cpp",
+      "sha256": "435d85488513976de9143bea096f5cc6be5733854da1d70605ebcae81df6c0a9"
+    },
+    {
+      "file": "src/inject_main.cpp",
+      "sha256": "94387967d1b63fb6c5d93a459dc20723bb9eab92a1952b192808ca60d184eb0c"
+    },
+    {
+      "file": "src/inject.cpp",
+      "sha256": "cb363057b549ecee1f24930db7c58939a78ae5e325e1c786e684cf177d2297d1"
+    },
+    {
+      "file": "src/inject.hpp",
+      "sha256": "c50e6d143b6feeb77561a69cd428c84e79ac43731a182cfd409dbb39c8bd5ffa"
+    },
+    {
+      "file": "src/kernels.cpp",
+      "sha256": "10c8e957c92b62055f833b9aac02b63e5f37ec3b886dcdd1a692fe5e37242c88"
+    },
+    {
+      "file": "src/kernels.hpp",
+      "sha256": "5b01daeabddc5de5c0323f8989b43a0d7628e80c13e0a051d2965ec4cb624456"
+    },
+    {
+      "file": "src/modifier_scratch.cpp",
+      "sha256": "b28e20d6ec16d442e02fefe9f81be01b0e965ce09173f01cf2269ad636e500a5"
+    },
+    {
+      "file": "src/modifier_scratch.hpp",
+      "sha256": "8ff6ad7ca2d6df8cd512ed36deafe801c4c3c901e41ca4c1cc6c885b7a89e4d7"
+    },
+    {
+      "file": "src/resource_scale.cpp",
+      "sha256": "bebe96e4ad7a7590752aca3a327842669cf983915eaefbe5db12f2c56ba729ab"
+    },
+    {
+      "file": "src/resource_scale.hpp",
+      "sha256": "7b1ccbf267c545d0251b9084984bb083fd0d876e7c925c295036bd774d8ddf85"
+    },
+    {
+      "file": "src/sampler.cpp",
+      "sha256": "21245ace15b6c741f1da41aab1f0cfd5fd68fbcb52cd9cb42a6702e7577a25d3"
+    },
+    {
+      "file": "src/smt_api.hpp",
+      "sha256": "f792d7c54e89b098275a08a730505c3c6d011cd0dcd7caf76da898aa81764acc"
+    },
+    {
+      "file": "src/task_context.cpp",
+      "sha256": "1bb16634a18a5be85e3e7af7b12d025fc272607d10bc7e5d2530d53c110b3691"
+    },
+    {
+      "file": "src/task_context.hpp",
+      "sha256": "54720bbc63a3508fac46e6c5748e13e222b57810943664053df023c13b8d4a9a"
+    },
+    {
+      "file": "src/task_trace.cpp",
+      "sha256": "f0b373b829210430a4e6b1124f8391f07b9ff700166b1bf783325410c2e9d148"
+    },
+    {
+      "file": "src/task_trace.hpp",
+      "sha256": "e7bb6408e8087e8e56a83af603ae0f786f220722257f8e96436ad81716501645"
+    },
+    {
+      "file": "src/trace_targets.generated.hpp",
+      "sha256": "08b21b72bcfb69b13c1fa321495d2da17252b2de11485dfa802907d2f3b5e0c9"
+    },
+    {
+      "file": "tests/economic_batch_test.cpp",
+      "sha256": "e412d4fab86316a26e985006f9d7e1fd8b205eea93c4dab0c034311fae55181d"
+    },
+    {
+      "file": "tests/guard_test.cpp",
+      "sha256": "a4f8643f6d0d0f6d7386f3f1c82024c99b8dbed4d90348d82ded74506db32654"
+    },
+    {
+      "file": "tests/injection_fixture.cpp",
+      "sha256": "c2b61359afa93fe82da5c3a22cc40f65e7a52036a5bdcbff05d392985352738c"
+    },
+    {
+      "file": "tests/injection_payload.cpp",
+      "sha256": "86a63daf0cf7a9c2717019fcfefe5edbdae8ef8fcbf3164f70e66bcc5dd3b68d"
+    },
+    {
+      "file": "tests/injection_test.cpp",
+      "sha256": "d8f8b44afb14303a590b761933a2519a198020060a4417f8a7fa7713d478dbf0"
+    },
+    {
+      "file": "tests/kernels_benchmark.cpp",
+      "sha256": "dadb274ce280bbfa862807713863901165e4bc83d98085f1ee894e2e35704d1c"
+    },
+    {
+      "file": "tests/kernels_test.cpp",
+      "sha256": "1af5a3021aaa536dca39f121c76e6367c7fb59d104b4e0796761c870c27ba8e9"
+    },
+    {
+      "file": "tests/modifier_scratch_test.cpp",
+      "sha256": "39c9e756e8e2aff46e64ad38ecd253f4b44396f44ac4e71bd772b79f06368b01"
+    },
+    {
+      "file": "tests/resource_scale_test.cpp",
+      "sha256": "abfc03fac17dc78e690f972466e8a5dbcafec57cba9e761dae345534e16775b3"
+    },
+    {
+      "file": "tests/task_context_test.cpp",
+      "sha256": "4898445afb60b4360771f8645d9ee1128376fa941ac3c23b6a6b76895501a69a"
+    },
+    {
+      "file": "tests/task_trace_test.cpp",
+      "sha256": "1237cf539957555cbdcdc7f2cdfc1a52e1cf45463ffddce2ae6ce8eaa289801f"
+    },
+    {
+      "file": "tests/test_task_trace.py",
+      "sha256": "862f66c5c3792f3966072082f7b2eb1abe03fff48605662b2434d90f92830ae8"
+    },
+    {
+      "file": "tools/analyze_kernel_benchmark.py",
+      "sha256": "53702413e8b9ea5ca148080930d5fdf912368a3e8f75c3efeaa343969b54cde3"
+    },
+    {
+      "file": "tools/analyze_samples.py",
+      "sha256": "390c007ac6a44c8f8fe3ac334a9d7735c72589f19f624454848bf5747f1baf9e"
+    },
+    {
+      "file": "tools/analyze_task_trace.py",
+      "sha256": "eaf82828969afbf56c6a6fdd6f9df01fc89d581abdb116993ba73e444c43dbff"
+    },
+    {
+      "file": "tools/benchmark_kernels.ps1",
+      "sha256": "982409d82101f66e98960d255e106d1b4a99478d2a94819ac9437be140526b7a"
+    },
+    {
+      "file": "tools/binary_query.py",
+      "sha256": "867de82949396974a24654882d2b0008322ea96b226792ef49266666db8ab68e"
+    },
+    {
+      "file": "tools/bootstrap.ps1",
+      "sha256": "739fc14cadef52f89ce43c9369baaf1234e335d3fb2f4124b5caaafc9352e9c3"
+    },
+    {
+      "file": "tools/build.ps1",
+      "sha256": "f452685b034416d9d99851b72606f66657397d9ddf47487f9d894af630c350e3"
+    },
+    {
+      "file": "tools/capture_task_trace.py",
+      "sha256": "983f2f170d02f30274821b85e24d50767e0a49da4e0d0917348530ed07d11f71"
+    },
+    {
+      "file": "tools/extract_test_kernels.py",
+      "sha256": "3632862c889daa1d1ea604daad5867d29a411ee18eac84f1c54146406d694a57"
+    },
+    {
+      "file": "tools/generate_trace_targets.py",
+      "sha256": "12addc7c51dfd348975de3974c598ea1f8f16a86195cfd43330921769576368a"
+    },
+    {
+      "file": "tools/inspect_installation.py",
+      "sha256": "72ade5c2e77d6b835ac3ad3895fe160f736488f3e7cef0c8132352ec87e6002d"
+    },
+    {
+      "file": "tools/map_parallel_tasks.py",
+      "sha256": "30981dfb476230babb139939cee1cb5091d410ef3722da7a58879c883d0177d3"
+    },
+    {
+      "file": "tools/rtti_inventory.py",
+      "sha256": "72224e402d4fb1f71ffa4fa9dd94ed16dbd52872e6dbf778c95b78ff31d14a22"
+    },
+    {
+      "file": "tools/test.ps1",
+      "sha256": "69f81a4573a422e45ef96cf4c4f5048f0e3a119ef7d5cbb359c8fb64fbd6637a"
+    }
+  ],
+  "tests": [
+    {
+      "name": "isolated native byte/string kernels",
+      "status": "passed",
+      "exit_code": 0,
+      "executable": {
+        "file": "kernels_test.exe",
+        "sha256": "697073d6ec0ac902d766128b9b7af5bbc08bb614cf627294a1708a86346b8746"
+      },
+      "inputs": [
+        {
+          "file": "kernels.bin",
+          "sha256": "625af1e462bd6a8e27b01e6368b6c9ca9817259579e687dca4f74db662b231d5"
+        }
+      ],
+      "output": "PASS: 102944 differential cases, guarded buffers, input immutability, hook/trampoline/restore. No game process."
+    },
+    {
+      "name": "DLL build guards",
+      "status": "passed",
+      "exit_code": 0,
+      "executable": {
+        "file": "guard_test.exe",
+        "sha256": "7c58f92f108147d9339c7a900549d636dff3a008df0e06cc67ee422a34b373b7"
+      },
+      "inputs": [
+        {
+          "file": "stellaris_mt.dll",
+          "sha256": "19cb36dafaf52e7acdf8b21ee5b186e855fd1cf6fea1f61f1afd0cf9623e2fde"
+        }
+      ],
+      "output": "PASS: SHA-256 vectors, invalid configuration rejection, unsupported host refusal, zero active hooks."
+    },
+    {
+      "name": "owned-process injection",
+      "status": "passed",
+      "exit_code": 0,
+      "executable": {
+        "file": "injection_test.exe",
+        "sha256": "c6efd2651e2ef247ebd79ba42e83f5f697bcc1b20acb4e219a94e74ab1b67d2e"
+      },
+      "inputs": [
+        {
+          "file": "smt_injection_fixture.exe",
+          "sha256": "5256401cbbfacf81fa4307d6b26f2a48e91e08b7e4167689f93bbfac6ddd7d16"
+        },
+        {
+          "file": "smt_injection_payload.dll",
+          "sha256": "4ea3036af18c91ffe7dbedc0c71cbaebb181912c7621283859830962da9d85fb"
+        }
+      ],
+      "output": "PASS: DLL loaded into owned test process, remote export ran with correct arguments, duplicate rejected. No game process."
+    },
+    {
+      "name": "economic outer-loop model",
+      "status": "passed",
+      "exit_code": 0,
+      "executable": {
+        "file": "economic_batch_test.exe",
+        "sha256": "7ffc5b5b336c1c892a5865cb90c38fa8676bcfa1dbcb8f7500c03d01dfceef01"
+      },
+      "inputs": [
+        {
+          "file": "economic_kernel.bin",
+          "sha256": "73150bc0eae0303bbeb18dbc96525f35c39204a19f612a48d7fd0d27443a31ca"
+        }
+      ],
+      "output": "PASS: 96 economic scenarios with 1/2/4 workers through loop and production entry; 16 guarded selection cases; 32 callback-mutation scenarios through direct/hooked/trampoline/restored paths; four native fallbacks; two cap non-equivalence witnesses. Authoritative economic arithmetic and game exceptions not tested."
+    },
+    {
+      "name": "native resource fixed-point scaling",
+      "status": "passed",
+      "exit_code": 0,
+      "executable": {
+        "file": "resource_scale_test.exe",
+        "sha256": "f475a69a10bc966fc4d481eb34ad0d223aea3c326b635842408598f083fde5aa"
+      },
+      "inputs": [
+        {
+          "file": "resource_scale_kernel.bin",
+          "sha256": "208ec434f413a18a7f8f8cd10783dd7cccf07d697fbfc2ebf7dc02dc8ff9fcee"
+        }
+      ],
+      "output": "PASS: 122500 resource scalar cases, 10738 vector/overlap cases, 24 guarded skip cases, hook/trampoline/restore. Native fixed-point overflow retained; no game process."
+    },
+    {
+      "name": "task-context lookup and initializer model",
+      "status": "passed",
+      "exit_code": 0,
+      "executable": {
+        "file": "task_context_test.exe",
+        "sha256": "9f4b9fab9950b7b3411116fce534b3fc9f3ffb49b56f86926ec99ec231839aed"
+      },
+      "inputs": [
+        {
+          "file": "task_context_kernel.bin",
+          "sha256": "e117d7a19506ff40939c8343b54d155359f1cc0edda91cac59226725d084891a"
+        }
+      ],
+      "output": "PASS: 204 differential task-context scenarios plus 256 across four isolated worker models; flag and pointer transitions, complete state, guarded reads, initialization delegation, hook/trampoline/restore. Actual game TLS, allocator, registration and exceptions not tested."
+    },
+    {
+      "name": "modifier scratch cache and original miss-path model",
+      "status": "passed",
+      "exit_code": 0,
+      "executable": {
+        "file": "modifier_scratch_test.exe",
+        "sha256": "2506d517ce14b89af0008c20b69818461b3b8f12b02eb7a7f9b3672562a1383b"
+      },
+      "inputs": [
+        {
+          "file": "modifier_scratch_kernel.bin",
+          "sha256": "85984243ca315675ffa891f8d757eb05a25db65a1f70e608c4c0edb1fcd5e192"
+        }
+      ],
+      "output": "PASS: 444 modifier scratch differential scenarios plus 192 across four workers; all 30 inline slots, null hits, token/flag transitions, initialization, controlled overflow lookup and allocation, owner-list publication, guarded reads, hook/trampoline/restore. Actual engine dependencies, reentrant map replacement and exception paths not qualified."
+    },
+    {
+      "name": "native task observation",
+      "status": "passed",
+      "exit_code": 0,
+      "executable": {
+        "file": "task_trace_test.exe",
+        "sha256": "7ff9c5284ad685091df1634820ed794689fc655f417311b2e67230ba55d7fd00"
+      },
+      "inputs": [
+        {
+          "file": "trace_entries.bin",
+          "sha256": "f42c15a69f4c1f3fbbec00d1c7264a49ca0d7172740dfc427bc67342e46ad6b8"
+        }
+      ],
+      "output": "PASS: task observation preserves single invocation, arguments, LastError and C++ exception propagation; nested spans, 2,000 concurrent events, finite-buffer drops, hook/trampoline/restore. Game exception ABI and runtime overhead unqualified.\r\nPASS: two-argument observer preserves distinct, aliased and null pointers, call count, LastError and exceptions; inactive/full-buffer behavior matches.\r\nPASS: all seven extracted engine observation entries and the pathfinding forwarding body; empty-workset state, five guarded ranges, seven modifier flush gate states, grouped hooks, trampolines, task IDs and restoration. Dirty graph/game callbacks not executed."
+    },
+    {
+      "name": "trace protocol, overlap analysis and owned-process capture",
+      "status": "passed",
+      "exit_code": 0,
+      "executable": {
+        "file": "python.exe",
+        "sha256": "b70275ad94210fce7548761143be5e177769721045e287bb6c80aac3f928c65b"
+      },
+      "inputs": [
+        {
+          "file": "test_task_trace.py",
+          "sha256": "862f66c5c3792f3966072082f7b2eb1abe03fff48605662b2434d90f92830ae8"
+        },
+        {
+          "file": "task_trace_test.exe",
+          "sha256": "7ff9c5284ad685091df1634820ed794689fc655f417311b2e67230ba55d7fd00"
+        }
+      ],
+      "output": ".......\r\n----------------------------------------------------------------------\r\nRan 7 tests in 0.024s\r\n\r\nOK"
+    }
+  ],
+  "error": null,
+  "limits": "Standalone fixtures only. No Stellaris injection, actual game TLS, authoritative economic arithmetic, exception-path qualification, save validation, or late-game performance qualification. Source hashes identify files at test time, not build provenance.",
+  "finished_utc": "2026-09-04T22:21:14.5262448Z"
+}

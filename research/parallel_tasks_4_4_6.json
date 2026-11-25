@@ -1,0 +1,3147 @@
+[
+  {
+    "type_rva": "0x2a395d0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_b961a8451a5623ad3bed09cdae4a4bfb>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4ac8",
+    "type_leaf_rva": "0x307c10",
+    "invoke_rva": "0x307c20",
+    "kernel_rva": null,
+    "slots": [
+      "0x307d40",
+      "0x307d40",
+      "0x307c20",
+      "0x307c10",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a39540",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_236796b4d99ea58887d372a8c04f52f9>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4af8",
+    "type_leaf_rva": "0x307ae0",
+    "invoke_rva": "0x307af0",
+    "kernel_rva": null,
+    "slots": [
+      "0x307bf0",
+      "0x307bf0",
+      "0x307af0",
+      "0x307ae0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a394b0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_966b49780e393b268c4ba05e4718c24b>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4b28",
+    "type_leaf_rva": "0x307aa0",
+    "invoke_rva": "0x307ab0",
+    "kernel_rva": "0x30a550",
+    "slots": [
+      "0x307ac0",
+      "0x307ac0",
+      "0x307ab0",
+      "0x307aa0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a39420",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_117eace36331641c122f803e578ccd33>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4b58",
+    "type_leaf_rva": "0x307950",
+    "invoke_rva": "0x307960",
+    "kernel_rva": null,
+    "slots": [
+      "0x307a80",
+      "0x307a80",
+      "0x307960",
+      "0x307950",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a39390",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_5fa59893f896975c696703f1c3feecd5>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4b88",
+    "type_leaf_rva": "0x308150",
+    "invoke_rva": "0x308160",
+    "kernel_rva": null,
+    "slots": [
+      "0x308260",
+      "0x308260",
+      "0x308160",
+      "0x308150",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a39300",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_aa7e226528b33c38c1474dd06df02037>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4bb8",
+    "type_leaf_rva": "0x308000",
+    "invoke_rva": "0x308010",
+    "kernel_rva": null,
+    "slots": [
+      "0x308130",
+      "0x308130",
+      "0x308010",
+      "0x308000",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a39270",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_5ca4fbadc441b3c626d66d7498938e5d>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4be8",
+    "type_leaf_rva": "0x307e80",
+    "invoke_rva": "0x307e90",
+    "kernel_rva": null,
+    "slots": [
+      "0x307fe0",
+      "0x307fe0",
+      "0x307e90",
+      "0x307e80",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a391e0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_157562a31b4626d629330b4dbab19e3c>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4c18",
+    "type_leaf_rva": "0x307d60",
+    "invoke_rva": "0x307d70",
+    "kernel_rva": null,
+    "slots": [
+      "0x307e60",
+      "0x307e60",
+      "0x307d70",
+      "0x307d60",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a390e0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCSector@@@@H@@V<lambda_e2dc9e3af29510aad6192ed080cbe8b6>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4c48",
+    "type_leaf_rva": "0x308340",
+    "invoke_rva": "0x308350",
+    "kernel_rva": "0x30ad90",
+    "slots": [
+      "0x308360",
+      "0x308360",
+      "0x308350",
+      "0x308340",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a38fe0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCArmy@@@@H@@V<lambda_004b24ec21ba78f16513df64df1e4041>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4c78",
+    "type_leaf_rva": "0x308300",
+    "invoke_rva": "0x308310",
+    "kernel_rva": "0x30abf0",
+    "slots": [
+      "0x308320",
+      "0x308320",
+      "0x308310",
+      "0x308300",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a38ee0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCPopGroup@@@@H@@V<lambda_6abd915ea59c47b8f8441e7c6aefb1ad>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4ca8",
+    "type_leaf_rva": "0x3082c0",
+    "invoke_rva": "0x3082d0",
+    "kernel_rva": "0x30aa30",
+    "slots": [
+      "0x3082e0",
+      "0x3082e0",
+      "0x3082d0",
+      "0x3082c0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a38de0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCFleet@@@@H@@V<lambda_a10e1afea210fcc1daf720d9bc1b0741>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4cd8",
+    "type_leaf_rva": "0x308280",
+    "invoke_rva": "0x308290",
+    "kernel_rva": "0x30a830",
+    "slots": [
+      "0x3082a0",
+      "0x3082a0",
+      "0x308290",
+      "0x308280",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a38d60",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBVCShipUpdateParallelFunc@?A0x2ff705a6@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4d08",
+    "type_leaf_rva": "0x308440",
+    "invoke_rva": "0x308450",
+    "kernel_rva": null,
+    "slots": [
+      "0x3084c0",
+      "0x3084c0",
+      "0x308450",
+      "0x308440",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a38c60",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCLeader@@@@H@@V<lambda_c3f8d08864d258a6bb0217eb2e7c1eb1>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4d38",
+    "type_leaf_rva": "0x308400",
+    "invoke_rva": "0x308410",
+    "kernel_rva": "0x30b1e0",
+    "slots": [
+      "0x308420",
+      "0x308420",
+      "0x308410",
+      "0x308400",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a38b50",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCFederation@@@@H@@V<lambda_508d922fb42d7e6b6913bb2032ff562a>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4d68",
+    "type_leaf_rva": "0x3083c0",
+    "invoke_rva": "0x3083d0",
+    "kernel_rva": "0x30b070",
+    "slots": [
+      "0x3083e0",
+      "0x3083e0",
+      "0x3083d0",
+      "0x3083c0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a38a50",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCCountry@@@@H@@V<lambda_fe534135dbbb761533e8bb8699ce8a54>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4d98",
+    "type_leaf_rva": "0x308380",
+    "invoke_rva": "0x308390",
+    "kernel_rva": "0x30af10",
+    "slots": [
+      "0x3083a0",
+      "0x3083a0",
+      "0x308390",
+      "0x308380",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3b6e0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@PEAV?$CModifierNodeBase@VCModifier@@W4EModifierNodeCategory@@@NModifierNode@@H@NExperimental@@V<lambda_5e5ff7e0f2a49bbc56f429559afa5744>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4dc8",
+    "type_leaf_rva": "0x3057b0",
+    "invoke_rva": "0x3057c0",
+    "kernel_rva": null,
+    "slots": [
+      "0x305910",
+      "0x305910",
+      "0x3057c0",
+      "0x3057b0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3b590",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@PEAV?$CModifierNodeBase@VCModifier@@W4EModifierNodeCategory@@@NModifierNode@@H@NExperimental@@V<lambda_b80db9971b5cc72b8a208cc4fd3b8b2a>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4df8",
+    "type_leaf_rva": "0x3056e0",
+    "invoke_rva": "0x3056f0",
+    "kernel_rva": null,
+    "slots": [
+      "0x305790",
+      "0x305790",
+      "0x3056f0",
+      "0x3056e0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3b190",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$TFunctorWithRandomValues@VCCountry@@$H?MonthlyUpdateSelfDontReadOthers@1@QEAAXPEBH@ZA@@?A0x2ff705a6@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4e28",
+    "type_leaf_rva": "0x305d70",
+    "invoke_rva": "0x305d80",
+    "kernel_rva": null,
+    "slots": [
+      "0x305e80",
+      "0x305e80",
+      "0x305d80",
+      "0x305d70",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3b0e0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$TParalellForFunctor@VCCountry@@$H?MonthlyUpdateStrategy@1@QEAAXXZA@@?A0x2ff705a6@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4e58",
+    "type_leaf_rva": "0x305bd0",
+    "invoke_rva": "0x305be0",
+    "kernel_rva": null,
+    "slots": [
+      "0x305d50",
+      "0x305d50",
+      "0x305be0",
+      "0x305bd0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3b4e0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$TParalellForFunctor@VCCountry@@$H?MonthlyCopyAttitudes@1@QEAAXXZA@@?A0x2ff705a6@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4e88",
+    "type_leaf_rva": "0x305a60",
+    "invoke_rva": "0x305a70",
+    "kernel_rva": null,
+    "slots": [
+      "0x305bb0",
+      "0x305bb0",
+      "0x305a70",
+      "0x305a60",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3b420",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$TParalellForFunctor@VCShip@@$H?MonthlyUpdateSelfDontReadOthers@1@QEAAXXZA@@?A0x2ff705a6@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4eb8",
+    "type_leaf_rva": "0x305930",
+    "invoke_rva": "0x305940",
+    "kernel_rva": null,
+    "slots": [
+      "0x305a40",
+      "0x305a40",
+      "0x305940",
+      "0x305930",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3aea0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$TParalellForFunctor@VCPopFaction@@$H?DailyUpdateCachedValues@1@QEAAXXZA@@?A0x2ff705a6@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4ee8",
+    "type_leaf_rva": "0x3061d0",
+    "invoke_rva": "0x3061e0",
+    "kernel_rva": null,
+    "slots": [
+      "0x306310",
+      "0x306310",
+      "0x3061e0",
+      "0x3061d0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3add0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$TConstFunctorWithRandomValues@VCLeader@@$H?DailyUpdateOnlyChangeSafePrivate@1@QEBAXPEBH@ZA@@?A0x2ff705a6@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4f18",
+    "type_leaf_rva": "0x3060a0",
+    "invoke_rva": "0x3060b0",
+    "kernel_rva": null,
+    "slots": [
+      "0x3061b0",
+      "0x3061b0",
+      "0x3060b0",
+      "0x3060a0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3b360",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$TFunctorWithRandomValues@VCLeader@@$H?DailyUpdateSelfDontReadOthers@1@QEAAXPEBH@ZA@@?A0x2ff705a6@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4f48",
+    "type_leaf_rva": "0x305f70",
+    "invoke_rva": "0x305f80",
+    "kernel_rva": null,
+    "slots": [
+      "0x306080",
+      "0x306080",
+      "0x305f80",
+      "0x305f70",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3b250",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxPreAllocatedArray@V?$TPdxRef@VCCountry@@@@H@@V<lambda_34e3575d6ed0160afa44a6b32e5cc914>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4f78",
+    "type_leaf_rva": "0x305ea0",
+    "invoke_rva": "0x305eb0",
+    "kernel_rva": null,
+    "slots": [
+      "0x305f50",
+      "0x305f50",
+      "0x305eb0",
+      "0x305ea0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3ab70",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$TFunctorWithRandomValues@VCShip@@$H?DailyUpdateSelfDontReadOthers@1@QEAAXPEBH@ZA@@?A0x2ff705a6@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4fa8",
+    "type_leaf_rva": "0x306720",
+    "invoke_rva": "0x306730",
+    "kernel_rva": null,
+    "slots": [
+      "0x306830",
+      "0x306830",
+      "0x306730",
+      "0x306720",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3aab0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$TFunctorWithRandomValues@VCFleet@@$H?DailyUpdateHandleOrderPathfinding@1@QEAAXPEBH@ZA@@?A0x2ff705a6@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e4fd8",
+    "type_leaf_rva": "0x3065c0",
+    "invoke_rva": "0x3065d0",
+    "kernel_rva": null,
+    "slots": [
+      "0x306700",
+      "0x306700",
+      "0x3065d0",
+      "0x3065c0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3b020",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$TFunctorWithRandomValues@VCArmy@@$H?DailyUpdateSelfDontReadOthers@1@QEAAXPEBH@ZA@@?A0x2ff705a6@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5008",
+    "type_leaf_rva": "0x306490",
+    "invoke_rva": "0x3064a0",
+    "kernel_rva": null,
+    "slots": [
+      "0x3065a0",
+      "0x3065a0",
+      "0x3064a0",
+      "0x306490",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3af60",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$TParalellForFunctor@VCPopFaction@@$H?DailyUpdateSelfDontReadOthers@1@QEAAXXZA@@?A0x2ff705a6@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5038",
+    "type_leaf_rva": "0x306330",
+    "invoke_rva": "0x306340",
+    "kernel_rva": null,
+    "slots": [
+      "0x306470",
+      "0x306470",
+      "0x306340",
+      "0x306330",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3a890",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_a447ee11d9bbbc86d4ea9117ca01bac2>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5068",
+    "type_leaf_rva": "0x306b10",
+    "invoke_rva": "0x306b20",
+    "kernel_rva": null,
+    "slots": [
+      "0x306c20",
+      "0x306c20",
+      "0x306b20",
+      "0x306b10",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3a800",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_162b1a2e11607dd726e61c3ee5f2057a>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5098",
+    "type_leaf_rva": "0x3069b0",
+    "invoke_rva": "0x3069c0",
+    "kernel_rva": null,
+    "slots": [
+      "0x306af0",
+      "0x306af0",
+      "0x3069c0",
+      "0x3069b0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3ad40",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_0c76b21ff76c519443e2eceafb8bf3d8>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e50c8",
+    "type_leaf_rva": "0x306890",
+    "invoke_rva": "0x3068a0",
+    "kernel_rva": null,
+    "slots": [
+      "0x306990",
+      "0x306990",
+      "0x3068a0",
+      "0x306890",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3ac30",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxPreAllocatedArray@V?$TPdxRef@VCShip@@@@H@@V<lambda_fb9e845fd8e3157f03b960ed3a300849>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e50f8",
+    "type_leaf_rva": "0x306850",
+    "invoke_rva": "0x306860",
+    "kernel_rva": "0x308e30",
+    "slots": [
+      "0x306870",
+      "0x306870",
+      "0x306860",
+      "0x306850",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3a650",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_78405f93190bb2142328c3bd596039b0>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5128",
+    "type_leaf_rva": "0x306f10",
+    "invoke_rva": "0x306f20",
+    "kernel_rva": null,
+    "slots": [
+      "0x306fe0",
+      "0x306fe0",
+      "0x306f20",
+      "0x306f10",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3a5c0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_fbdbfd004bb04c25bb3bdeb9a2f38360>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5158",
+    "type_leaf_rva": "0x306e40",
+    "invoke_rva": "0x306e50",
+    "kernel_rva": null,
+    "slots": [
+      "0x306ef0",
+      "0x306ef0",
+      "0x306e50",
+      "0x306e40",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3aa20",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_aebf8852091786b420ed591f8c6dda85>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5188",
+    "type_leaf_rva": "0x306d70",
+    "invoke_rva": "0x306d80",
+    "kernel_rva": null,
+    "slots": [
+      "0x306e20",
+      "0x306e20",
+      "0x306d80",
+      "0x306d70",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3a920",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCSector@@@@H@@V<lambda_d3b68d5899ebf523e0631ad571e303f4>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e51b8",
+    "type_leaf_rva": "0x306c40",
+    "invoke_rva": "0x306c50",
+    "kernel_rva": null,
+    "slots": [
+      "0x306d50",
+      "0x306d50",
+      "0x306c50",
+      "0x306c40",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3a2c0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCCountry@@@@H@@V<lambda_f9697733ae2704f1d385afea83e38ecd>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e51e8",
+    "type_leaf_rva": "0x307220",
+    "invoke_rva": "0x307230",
+    "kernel_rva": null,
+    "slots": [
+      "0x307320",
+      "0x307320",
+      "0x307230",
+      "0x307220",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3a230",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_cce4679a95991f0d595ba79b50a9c232>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5218",
+    "type_leaf_rva": "0x307130",
+    "invoke_rva": "0x307140",
+    "kernel_rva": null,
+    "slots": [
+      "0x307200",
+      "0x307200",
+      "0x307140",
+      "0x307130",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3a770",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_e63c7a2336528711b69d0313d4445794>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5248",
+    "type_leaf_rva": "0x307040",
+    "invoke_rva": "0x307050",
+    "kernel_rva": null,
+    "slots": [
+      "0x307110",
+      "0x307110",
+      "0x307050",
+      "0x307040",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3a6e0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_a29767402257eac0ad2342100eee810c>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5278",
+    "type_leaf_rva": "0x307000",
+    "invoke_rva": "0x307010",
+    "kernel_rva": "0x308fc0",
+    "slots": [
+      "0x307020",
+      "0x307020",
+      "0x307010",
+      "0x307000",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a39f20",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCPopJob@@@@H@@V<lambda_01c4d2afaf7c48cb66cd58872fc654eb>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e52a8",
+    "type_leaf_rva": "0x307400",
+    "invoke_rva": "0x307410",
+    "kernel_rva": "0x309590",
+    "slots": [
+      "0x307420",
+      "0x307420",
+      "0x307410",
+      "0x307400",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a39e10",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCGalacticObject@@@@H@@V<lambda_cee9f910c32c3bbf59b3ba68175b2935>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e52d8",
+    "type_leaf_rva": "0x3073c0",
+    "invoke_rva": "0x3073d0",
+    "kernel_rva": "0x309430",
+    "slots": [
+      "0x3073e0",
+      "0x3073e0",
+      "0x3073d0",
+      "0x3073c0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3a4c0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCPopGroup@@@@H@@V<lambda_bc0d2a92f406aa1dd720525d9cf1fd25>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5308",
+    "type_leaf_rva": "0x307380",
+    "invoke_rva": "0x307390",
+    "kernel_rva": "0x3092d0",
+    "slots": [
+      "0x3073a0",
+      "0x3073a0",
+      "0x307390",
+      "0x307380",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3a3c0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCStarbase@@@@H@@V<lambda_d43b022db5fb2a3dac07fa5e7cf50773>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5338",
+    "type_leaf_rva": "0x307340",
+    "invoke_rva": "0x307350",
+    "kernel_rva": "0x309170",
+    "slots": [
+      "0x307360",
+      "0x307360",
+      "0x307350",
+      "0x307340",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a39b00",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCShip@@@@H@@V<lambda_e5136768b571ace15ac7fe2af04bcd55>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5368",
+    "type_leaf_rva": "0x307500",
+    "invoke_rva": "0x307510",
+    "kernel_rva": "0x309b30",
+    "slots": [
+      "0x307520",
+      "0x307520",
+      "0x307510",
+      "0x307500",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a39a00",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCCountry@@@@H@@V<lambda_ec0160536ceb95cef306e60baf24d2be>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5398",
+    "type_leaf_rva": "0x3074c0",
+    "invoke_rva": "0x3074d0",
+    "kernel_rva": "0x3099d0",
+    "slots": [
+      "0x3074e0",
+      "0x3074e0",
+      "0x3074d0",
+      "0x3074c0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3a120",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCPopFaction@@@@H@@V<lambda_da4924b87169fff753243000cb47507b>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e53c8",
+    "type_leaf_rva": "0x307480",
+    "invoke_rva": "0x307490",
+    "kernel_rva": "0x309870",
+    "slots": [
+      "0x3074a0",
+      "0x3074a0",
+      "0x307490",
+      "0x307480",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3a020",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCSpecies@@@@H@@V<lambda_acb4e3a1eaa6541645230ad7035e2d5f>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e53f8",
+    "type_leaf_rva": "0x307440",
+    "invoke_rva": "0x307450",
+    "kernel_rva": "0x309710",
+    "slots": [
+      "0x307460",
+      "0x307460",
+      "0x307450",
+      "0x307440",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a39760",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCStarbase@@@@H@@V<lambda_bf8b94dd500a90962912ac96c7699308>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5428",
+    "type_leaf_rva": "0x307600",
+    "invoke_rva": "0x307610",
+    "kernel_rva": "0x30a130",
+    "slots": [
+      "0x307620",
+      "0x307620",
+      "0x307610",
+      "0x307600",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a39660",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCPlanet@@@@H@@V<lambda_0b3a28518d5f3af9dda013473b0bbb6a>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5458",
+    "type_leaf_rva": "0x3075c0",
+    "invoke_rva": "0x3075d0",
+    "kernel_rva": "0x309fc0",
+    "slots": [
+      "0x3075e0",
+      "0x3075e0",
+      "0x3075d0",
+      "0x3075c0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a39d10",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCColony@@@@H@@V<lambda_c8e6bc6c758955b8719ecb1a3d7fab33>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5488",
+    "type_leaf_rva": "0x307580",
+    "invoke_rva": "0x307590",
+    "kernel_rva": "0x309e00",
+    "slots": [
+      "0x3075a0",
+      "0x3075a0",
+      "0x307590",
+      "0x307580",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a39c00",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCGalacticObject@@@@H@@V<lambda_ec54ec0760f1f633deba7e7c24109fa8>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e54b8",
+    "type_leaf_rva": "0x307540",
+    "invoke_rva": "0x307550",
+    "kernel_rva": "0x309ca0",
+    "slots": [
+      "0x307560",
+      "0x307560",
+      "0x307550",
+      "0x307540",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a39970",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_239956abdec392303bd030fc7c84ea6f>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e54e8",
+    "type_leaf_rva": "0x307680",
+    "invoke_rva": "0x307690",
+    "kernel_rva": null,
+    "slots": [
+      "0x307790",
+      "0x307790",
+      "0x307690",
+      "0x307680",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a39860",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@U?$pair@V?$TPdxRef@VCCountry@@@@V1@@std@@H@@V<lambda_2a66a5da9cdac6a5eea4156274f7df07>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x24e5518",
+    "type_leaf_rva": "0x307640",
+    "invoke_rva": "0x307650",
+    "kernel_rva": "0x30a2b0",
+    "slots": [
+      "0x307660",
+      "0x307660",
+      "0x307650",
+      "0x307640",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3d4c0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@$$CBV?$CPdxArray@PEAVCRelation@@H@@V<lambda_94fb9fafd66a940e990c7c1a194d59d9>@@USParallelForOverArrayWithIndexCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2534110",
+    "type_leaf_rva": "0x7c8fd0",
+    "invoke_rva": "0x7c8fe0",
+    "kernel_rva": "0x7c9010",
+    "slots": [
+      "0x7c8ff0",
+      "0x7c8ff0",
+      "0x7c8fe0",
+      "0x7c8fd0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3dd90",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_b975e0de6c1c00b70fc78b21c9031757>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2537600",
+    "type_leaf_rva": "0x8381a0",
+    "invoke_rva": "0x8381b0",
+    "kernel_rva": null,
+    "slots": [
+      "0x838290",
+      "0x838290",
+      "0x8381b0",
+      "0x8381a0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3dd00",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_aa8b905c8f8d4cc2afbdedc70815b33a>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2537630",
+    "type_leaf_rva": "0x838090",
+    "invoke_rva": "0x8380a0",
+    "kernel_rva": null,
+    "slots": [
+      "0x838180",
+      "0x838180",
+      "0x8380a0",
+      "0x838090",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3e110",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_3efaac8c8382cb69a3adf226774afb45>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x253aa10",
+    "type_leaf_rva": "0x892cd0",
+    "invoke_rva": "0x892ce0",
+    "kernel_rva": "0x892d10",
+    "slots": [
+      "0x892cf0",
+      "0x892cf0",
+      "0x892ce0",
+      "0x892cd0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3e1a0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_08847db672405d6ba6ada2b54a7436aa>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x253d090",
+    "type_leaf_rva": "0x8da390",
+    "invoke_rva": "0x8da3a0",
+    "kernel_rva": null,
+    "slots": [
+      "0x8da410",
+      "0x8da410",
+      "0x8da3a0",
+      "0x8da390",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3ea20",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_e3ea2c0bc07e0696ecc223a084cdb18b>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x25422d8",
+    "type_leaf_rva": "0x960390",
+    "invoke_rva": "0x9603a0",
+    "kernel_rva": null,
+    "slots": [
+      "0x960490",
+      "0x960490",
+      "0x9603a0",
+      "0x960390",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3e990",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_9b2babbb8bc5744224716800ec1eaafd>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x25423e8",
+    "type_leaf_rva": "0x9604b0",
+    "invoke_rva": "0x9604c0",
+    "kernel_rva": null,
+    "slots": [
+      "0x960560",
+      "0x960560",
+      "0x9604c0",
+      "0x9604b0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3eb40",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@$$CBV?$CPdxArray@V?$TPdxRef@VCCountry@@@@H@@V<lambda_fa98be0fb482a6624cbc1bb82baed084>@@USParallelForOverArrayWithIndexCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2542418",
+    "type_leaf_rva": "0x960200",
+    "invoke_rva": "0x960210",
+    "kernel_rva": null,
+    "slots": [
+      "0x960370",
+      "0x960370",
+      "0x960210",
+      "0x960200",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3eed0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@U?$pair@V?$TPdxRef@VCCountry@@@@VCIntelData@@@std@@H@@V<lambda_2cdac73aabe862ee7762791001cf176c>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2547f70",
+    "type_leaf_rva": "0x9fc9b0",
+    "invoke_rva": "0x9fc9c0",
+    "kernel_rva": null,
+    "slots": [
+      "0x9fcaa0",
+      "0x9fcaa0",
+      "0x9fc9c0",
+      "0x9fc9b0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3f2b0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@USSinglePotentialShipData@@H@@V<lambda_12625d64a5ecbe4498f4a1337e9dda9b>@@USParallelForOverArrayWithIndexCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2552a10",
+    "type_leaf_rva": "0xa71df0",
+    "invoke_rva": "0xa71e00",
+    "kernel_rva": null,
+    "slots": [
+      "0xa71e90",
+      "0xa71e90",
+      "0xa71e00",
+      "0xa71df0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3f400",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$CUpdateNonInitializedWithPathfind@V?$CTriangularLookupTable@VCFixedPoint@@U?$SStrictlyUpperTriangularPolicy@I@@V?$CPdxArray@VCFixedPoint@@H@@@@V?$CTriangularLookupTable@GU?$SStrictlyUpperTriangularPolicy@I@@V?$CPdxArray@GH@@@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2554470",
+    "type_leaf_rva": "0xac04b0",
+    "invoke_rva": "0xac04c0",
+    "kernel_rva": "0xac04f0",
+    "slots": [
+      "0xac04d0",
+      "0xac04d0",
+      "0xac04c0",
+      "0xac04b0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3fc20",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_2283baa58e11fb1c327e4209fe4a1a61>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2563578",
+    "type_leaf_rva": "0xb9f210",
+    "invoke_rva": "0xb9f220",
+    "kernel_rva": null,
+    "slots": [
+      "0xb9f370",
+      "0xb9f370",
+      "0xb9f220",
+      "0xb9f210",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3fb90",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_d845adabea48bd650c95e1d8495a7e57>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x25635a8",
+    "type_leaf_rva": "0xb9f390",
+    "invoke_rva": "0xb9f3a0",
+    "kernel_rva": null,
+    "slots": [
+      "0xb9f410",
+      "0xb9f410",
+      "0xb9f3a0",
+      "0xb9f390",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3fcb0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@U?$SAssociativeRange@VCColony@@@@H@@V<lambda_aff436a95774b76feb6340fce570a43f>@@USParallelForOverArrayWithIndexCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x25635f8",
+    "type_leaf_rva": "0xba25d0",
+    "invoke_rva": "0xba25e0",
+    "kernel_rva": null,
+    "slots": [
+      "0xba26f0",
+      "0xba26f0",
+      "0xba25e0",
+      "0xba25d0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3fdd0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_8662136baf38622032fb6f88dcaf42a8>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2563660",
+    "type_leaf_rva": "0xba7f30",
+    "invoke_rva": "0xba7f40",
+    "kernel_rva": null,
+    "slots": [
+      "0xba7fb0",
+      "0xba7fb0",
+      "0xba7f40",
+      "0xba7f30",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3fe60",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_16f0b820c9c7dd2e64c7863cc8c4db52>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2564180",
+    "type_leaf_rva": "0xbdbb70",
+    "invoke_rva": "0xbdbb80",
+    "kernel_rva": null,
+    "slots": [
+      "0xbdbc20",
+      "0xbdbc20",
+      "0xbdbb80",
+      "0xbdbb70",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3ff80",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_71bda49f9a31a15122a9e1274cb97a46>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x25641b0",
+    "type_leaf_rva": "0xbdbaa0",
+    "invoke_rva": "0xbdbab0",
+    "kernel_rva": null,
+    "slots": [
+      "0xbdbb50",
+      "0xbdbb50",
+      "0xbdbab0",
+      "0xbdbaa0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a3fef0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_d8748ce22c12d8a2c55d5b981b27a6b7>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x25641e0",
+    "type_leaf_rva": "0xbdb9d0",
+    "invoke_rva": "0xbdb9e0",
+    "kernel_rva": null,
+    "slots": [
+      "0xbdba80",
+      "0xbdba80",
+      "0xbdb9e0",
+      "0xbdb9d0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a401a0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_79c3688e1aa2f6aec746bc284330cef6>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2564210",
+    "type_leaf_rva": "0xbdb8b0",
+    "invoke_rva": "0xbdb8c0",
+    "kernel_rva": null,
+    "slots": [
+      "0xbdb9b0",
+      "0xbdb9b0",
+      "0xbdb8c0",
+      "0xbdb8b0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a40110",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_0c9de5a6c527d449d38a1d5409b1a7d4>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2564240",
+    "type_leaf_rva": "0xbdb7e0",
+    "invoke_rva": "0xbdb7f0",
+    "kernel_rva": null,
+    "slots": [
+      "0xbdb890",
+      "0xbdb890",
+      "0xbdb7f0",
+      "0xbdb7e0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a40520",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@VCPerCountryRelationAttitudesFunctor@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x25648d0",
+    "type_leaf_rva": "0xbf66b0",
+    "invoke_rva": "0xbf66c0",
+    "kernel_rva": null,
+    "slots": [
+      "0xbf6730",
+      "0xbf6730",
+      "0xbf66c0",
+      "0xbf66b0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a405a0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBVCUpdateAIFunctor@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2564f10",
+    "type_leaf_rva": "0xbf90b0",
+    "invoke_rva": "0xbf90c0",
+    "kernel_rva": null,
+    "slots": [
+      "0xbf9160",
+      "0xbf9160",
+      "0xbf90c0",
+      "0xbf90b0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a40690",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_24179571a537282bd60c0236faaf59d1>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2565660",
+    "type_leaf_rva": "0xc16540",
+    "invoke_rva": "0xc16550",
+    "kernel_rva": null,
+    "slots": [
+      "0xc165c0",
+      "0xc165c0",
+      "0xc16550",
+      "0xc16540",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a407b0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_9b76ed43a024af559c265724e37d201b>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2565ad8",
+    "type_leaf_rva": "0xc68ed0",
+    "invoke_rva": "0xc68ee0",
+    "kernel_rva": "0xc68f50",
+    "slots": [
+      "0xc68ef0",
+      "0xc68ef0",
+      "0xc68ee0",
+      "0xc68ed0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a40720",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_f92b2ee47223ce0c063c731cfd4f90d9>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2565b08",
+    "type_leaf_rva": "0xc68f10",
+    "invoke_rva": "0xc68f20",
+    "kernel_rva": "0xc69140",
+    "slots": [
+      "0xc68f30",
+      "0xc68f30",
+      "0xc68f20",
+      "0xc68f10",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a40e40",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBUSAmbientObjectUpdateFunctor@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2572d48",
+    "type_leaf_rva": "0xde5e40",
+    "invoke_rva": "0xde5e50",
+    "kernel_rva": null,
+    "slots": [
+      "0xde5f50",
+      "0xde5f50",
+      "0xde5e50",
+      "0xde5e40",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a413e0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBUSShipAuraUpdater@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x25750e0",
+    "type_leaf_rva": "0xe64a80",
+    "invoke_rva": "0xe64a90",
+    "kernel_rva": null,
+    "slots": [
+      "0xe64b70",
+      "0xe64b70",
+      "0xe64a90",
+      "0xe64a80",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a41450",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBUSFleetAuraUpdater@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2575110",
+    "type_leaf_rva": "0xe64b90",
+    "invoke_rva": "0xe64ba0",
+    "kernel_rva": null,
+    "slots": [
+      "0xe64c50",
+      "0xe64c50",
+      "0xe64ba0",
+      "0xe64b90",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a416d0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxPreAllocatedArray@V?$TPdxRef@VCPsionicAura@@@@H@@V<lambda_6ba846179303e1f0459146dd0cc5e9fe>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x25768d0",
+    "type_leaf_rva": "0xea16d0",
+    "invoke_rva": "0xea16e0",
+    "kernel_rva": null,
+    "slots": [
+      "0xea1770",
+      "0xea1770",
+      "0xea16e0",
+      "0xea16d0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a415c0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxPreAllocatedArray@V?$TPdxRef@VCPsionicAura@@@@H@@V<lambda_0dd7969ad236046aef3ccbbe88212d19>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2576900",
+    "type_leaf_rva": "0xea1790",
+    "invoke_rva": "0xea17a0",
+    "kernel_rva": "0xea17d0",
+    "slots": [
+      "0xea17b0",
+      "0xea17b0",
+      "0xea17a0",
+      "0xea1790",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a41850",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBUSShipMoveFinalizeFunc@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2576cf0",
+    "type_leaf_rva": "0xeb8590",
+    "invoke_rva": "0xeb85a0",
+    "kernel_rva": null,
+    "slots": [
+      "0xeb8710",
+      "0xeb8710",
+      "0xeb85a0",
+      "0xeb8590",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a417e0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBUSShipMoveUpdateFunc@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2576d20",
+    "type_leaf_rva": "0xeb8730",
+    "invoke_rva": "0xeb8740",
+    "kernel_rva": null,
+    "slots": [
+      "0xeb8880",
+      "0xeb8880",
+      "0xeb8740",
+      "0xeb8730",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a41950",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBVCFleetMoveUpdateFunc@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2576d50",
+    "type_leaf_rva": "0xeb88a0",
+    "invoke_rva": "0xeb88b0",
+    "kernel_rva": null,
+    "slots": [
+      "0xeb8950",
+      "0xeb8950",
+      "0xeb88b0",
+      "0xeb88a0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a418c0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBVCFleetOnlyUpdateOnlyChangeSelfPrivateFunc@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2576d80",
+    "type_leaf_rva": "0xeb8970",
+    "invoke_rva": "0xeb8980",
+    "kernel_rva": null,
+    "slots": [
+      "0xeb8a80",
+      "0xeb8a80",
+      "0xeb8980",
+      "0xeb8970",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a41bb0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@V<lambda_cc26f8c59f22ca837faeced73d68d492>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2576f00",
+    "type_leaf_rva": "0xebdc40",
+    "invoke_rva": "0xebdc50",
+    "kernel_rva": null,
+    "slots": [
+      "0xebdcf0",
+      "0xebdcf0",
+      "0xebdc50",
+      "0xebdc40",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a41b20",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@V<lambda_8a3778bf49b1f1c213c8a346b2201d17>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2576f30",
+    "type_leaf_rva": "0xebdd10",
+    "invoke_rva": "0xebdd20",
+    "kernel_rva": null,
+    "slots": [
+      "0xebddc0",
+      "0xebddc0",
+      "0xebdd20",
+      "0xebdd10",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a41a90",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@V<lambda_a44f4b18036902fce9367de684baa3c5>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2576f60",
+    "type_leaf_rva": "0xebdde0",
+    "invoke_rva": "0xebddf0",
+    "kernel_rva": null,
+    "slots": [
+      "0xebdea0",
+      "0xebdea0",
+      "0xebddf0",
+      "0xebdde0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a41a00",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@V<lambda_bc6b584f0ed53a816cd39ecff2f2253d>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2576f90",
+    "type_leaf_rva": "0xebdec0",
+    "invoke_rva": "0xebded0",
+    "kernel_rva": null,
+    "slots": [
+      "0xebdf80",
+      "0xebdf80",
+      "0xebded0",
+      "0xebdec0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a420e0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCColony@@@@H@@V<lambda_f6b77bb651aad5d120e26f04272343d9>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2576fc0",
+    "type_leaf_rva": "0xec42c0",
+    "invoke_rva": "0xec42d0",
+    "kernel_rva": "0xec4830",
+    "slots": [
+      "0xec42e0",
+      "0xec42e0",
+      "0xec42d0",
+      "0xec42c0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a41fe0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCColony@@@@H@@V<lambda_8358acdd46705661b22d6b4f21f2ce53>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2576ff0",
+    "type_leaf_rva": "0xec4300",
+    "invoke_rva": "0xec4310",
+    "kernel_rva": null,
+    "slots": [
+      "0xec43a0",
+      "0xec43a0",
+      "0xec4310",
+      "0xec4300",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a41f50",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_7c12b5e6a3ab78176b8ed49009366d5a>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2577020",
+    "type_leaf_rva": "0xec45d0",
+    "invoke_rva": "0xec45e0",
+    "kernel_rva": null,
+    "slots": [
+      "0xec46e0",
+      "0xec46e0",
+      "0xec45e0",
+      "0xec45d0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a41e50",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCColony@@@@H@@V<lambda_79100a62726224e033f3e4032e389805>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2577050",
+    "type_leaf_rva": "0xec4700",
+    "invoke_rva": "0xec4710",
+    "kernel_rva": null,
+    "slots": [
+      "0xec4810",
+      "0xec4810",
+      "0xec4710",
+      "0xec4700",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a41d40",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCColony@@@@H@@V<lambda_fded44dee12cf77c7ae4830c8a1f2768>@@USParallelForOverArrayWithIndexCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2577080",
+    "type_leaf_rva": "0xec43c0",
+    "invoke_rva": "0xec43d0",
+    "kernel_rva": null,
+    "slots": [
+      "0xec4470",
+      "0xec4470",
+      "0xec43d0",
+      "0xec43c0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a41c40",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@V?$TPdxRef@VCColony@@@@H@@V<lambda_bee4b59ee1289db32c1e3b80947b38d8>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x25770b0",
+    "type_leaf_rva": "0xec4490",
+    "invoke_rva": "0xec44a0",
+    "kernel_rva": null,
+    "slots": [
+      "0xec45b0",
+      "0xec45b0",
+      "0xec44a0",
+      "0xec4490",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a421e0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_c3f66720059a3ac6659781682394ca2a>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2577268",
+    "type_leaf_rva": "0xec8f40",
+    "invoke_rva": "0xec8f50",
+    "kernel_rva": null,
+    "slots": [
+      "0xec9050",
+      "0xec9050",
+      "0xec8f50",
+      "0xec8f40",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a42300",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_41b6be9f7889e6fa4aa03e41ba996d99>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2577538",
+    "type_leaf_rva": "0xed0b90",
+    "invoke_rva": "0xed0ba0",
+    "kernel_rva": "0xed0c70",
+    "slots": [
+      "0xed0bb0",
+      "0xed0bb0",
+      "0xed0ba0",
+      "0xed0b90",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a42270",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_b5dd653ff1d4daf9423141e733a7bc44>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2577568",
+    "type_leaf_rva": "0xed0bd0",
+    "invoke_rva": "0xed0be0",
+    "kernel_rva": null,
+    "slots": [
+      "0xed0c50",
+      "0xed0c50",
+      "0xed0be0",
+      "0xed0bd0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a42510",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_93aa4ced7a01733f58e170ca1e079a46>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2578c08",
+    "type_leaf_rva": "0xf0c100",
+    "invoke_rva": "0xf0c110",
+    "kernel_rva": null,
+    "slots": [
+      "0xf0c180",
+      "0xf0c180",
+      "0xf0c110",
+      "0xf0c100",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a42920",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$CCollectOwnedObjects@$$CBV?$CPdxArray@V?$TPdxRef@VCStarbase@@@@H@@USValidRepair@@@?A0x562eb32c@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2578c38",
+    "type_leaf_rva": "0xf0b420",
+    "invoke_rva": "0xf0b430",
+    "kernel_rva": null,
+    "slots": [
+      "0xf0b4a0",
+      "0xf0b4a0",
+      "0xf0b430",
+      "0xf0b420",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a426f0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$CCollectOwnedObjects@$$CBV?$CPdxArray@V?$TPdxRef@VCMegaStructure@@@@H@@USValidRepair@@@?A0x562eb32c@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2578c68",
+    "type_leaf_rva": "0xf0b380",
+    "invoke_rva": "0xf0b390",
+    "kernel_rva": null,
+    "slots": [
+      "0xf0b400",
+      "0xf0b400",
+      "0xf0b390",
+      "0xf0b380",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a42630",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$CCollectOwnedObjects@$$CBV?$CPdxArray@V?$TPdxRef@VCStarbase@@@@H@@USValidReturn@@@?A0x562eb32c@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2578c98",
+    "type_leaf_rva": "0xf0b2e0",
+    "invoke_rva": "0xf0b2f0",
+    "kernel_rva": null,
+    "slots": [
+      "0xf0b360",
+      "0xf0b360",
+      "0xf0b2f0",
+      "0xf0b2e0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a427b0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$CCollectOwnedObjects@$$CBV?$CPdxArray@V?$TPdxRef@VCMegaStructure@@@@H@@USValidReturn@@@?A0x562eb32c@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2578cc8",
+    "type_leaf_rva": "0xf0b240",
+    "invoke_rva": "0xf0b250",
+    "kernel_rva": null,
+    "slots": [
+      "0xf0b2c0",
+      "0xf0b2c0",
+      "0xf0b250",
+      "0xf0b240",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a425a0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_b729ccc5b5c75f8c29504e4301b37a5f>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2578cf8",
+    "type_leaf_rva": "0xf0b6d0",
+    "invoke_rva": "0xf0b6e0",
+    "kernel_rva": null,
+    "slots": [
+      "0xf0b7f0",
+      "0xf0b7f0",
+      "0xf0b6e0",
+      "0xf0b6d0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a42870",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$CCollectOwnAndAlliedCountries@V?$CPdxArray@V?$TPdxRef@VCCountry@@@@H@@@?A0x562eb32c@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2578d28",
+    "type_leaf_rva": "0xf0b560",
+    "invoke_rva": "0xf0b570",
+    "kernel_rva": null,
+    "slots": [
+      "0xf0b6b0",
+      "0xf0b6b0",
+      "0xf0b570",
+      "0xf0b560",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a429e0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV?$CBuildValidSystems@V?$CPdxPreAllocatedArray@V?$CRefObjectOrbitableRef@W4CFleetOrbitableEnumType@@@@H@@@?A0x562eb32c@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2578d58",
+    "type_leaf_rva": "0xf0b4c0",
+    "invoke_rva": "0xf0b4d0",
+    "kernel_rva": null,
+    "slots": [
+      "0xf0b540",
+      "0xf0b540",
+      "0xf0b4d0",
+      "0xf0b4c0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a486e0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@USPlanetRefreshDataFunc@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x25d1fd0",
+    "type_leaf_rva": "0x144eef0",
+    "invoke_rva": "0x144ef00",
+    "kernel_rva": null,
+    "slots": [
+      "0x144ef70",
+      "0x144ef70",
+      "0x144ef00",
+      "0x144eef0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a48670",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@USSystemAggregateFunc@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x25d2000",
+    "type_leaf_rva": "0x144ef90",
+    "invoke_rva": "0x144efa0",
+    "kernel_rva": "0x144efd0",
+    "slots": [
+      "0x144efb0",
+      "0x144efb0",
+      "0x144efa0",
+      "0x144ef90",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a49760",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@USSetSourceOwnerIds@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x25d7d10",
+    "type_leaf_rva": "0x1497fd0",
+    "invoke_rva": "0x1497fe0",
+    "kernel_rva": null,
+    "slots": [
+      "0x1498050",
+      "0x1498050",
+      "0x1497fe0",
+      "0x1497fd0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a496f0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@USCalcSourcePositions@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x25d7d40",
+    "type_leaf_rva": "0x1498070",
+    "invoke_rva": "0x1498080",
+    "kernel_rva": null,
+    "slots": [
+      "0x14980f0",
+      "0x14980f0",
+      "0x1498080",
+      "0x1498070",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a49890",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBUSCalcDistToEdge@?A0x2c7d71a6@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x25d9460",
+    "type_leaf_rva": "0x14c2040",
+    "invoke_rva": "0x14c2050",
+    "kernel_rva": null,
+    "slots": [
+      "0x14c21b0",
+      "0x14c21b0",
+      "0x14c2050",
+      "0x14c2040",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4a2e0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@USCalcDistToEdge@?A0x4d931c39@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x25ebbe0",
+    "type_leaf_rva": "0x159b910",
+    "invoke_rva": "0x159b920",
+    "kernel_rva": null,
+    "slots": [
+      "0x159ba70",
+      "0x159ba70",
+      "0x159b920",
+      "0x159b910",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4b8b0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@PEAVCMapIcon@@H@@V<lambda_36969702ab20131d784dc4204e1b6c50>@@USParallelForOverArrayWithIndexCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2609a00",
+    "type_leaf_rva": "0x173bac0",
+    "invoke_rva": "0x173bad0",
+    "kernel_rva": null,
+    "slots": [
+      "0x173bba0",
+      "0x173bba0",
+      "0x173bad0",
+      "0x173bac0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4b820",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEAV<lambda_2c575c3d33824e55c0a490dfc346d65b>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2609a30",
+    "type_leaf_rva": "0x173b8e0",
+    "invoke_rva": "0x173b8f0",
+    "kernel_rva": null,
+    "slots": [
+      "0x173baa0",
+      "0x173baa0",
+      "0x173b8f0",
+      "0x173b8e0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4b720",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@V?$CPdxArray@PEAVCMapIcon@@H@@V<lambda_db6baf2c1f4fb8e15749eea2aba8ee2c>@@USParallelForOverArrayWithIndexCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2609a60",
+    "type_leaf_rva": "0x173b770",
+    "invoke_rva": "0x173b780",
+    "kernel_rva": null,
+    "slots": [
+      "0x173b8c0",
+      "0x173b8c0",
+      "0x173b780",
+      "0x173b770",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4b450",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@V<lambda_c8478a8a97cdf195eb11d21e4bcdc13f>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2609a90",
+    "type_leaf_rva": "0x173bce0",
+    "invoke_rva": "0x173bbd0",
+    "kernel_rva": null,
+    "slots": [
+      "0x173bcf0",
+      "0x173bcf0",
+      "0x173bbd0",
+      "0x173bce0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4b3c0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@V<lambda_350f769f1d0e62574b239aa9aa897184>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2609ac0",
+    "type_leaf_rva": "0x173bcb0",
+    "invoke_rva": "0x173bbd0",
+    "kernel_rva": null,
+    "slots": [
+      "0x173bcc0",
+      "0x173bcc0",
+      "0x173bbd0",
+      "0x173bcb0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4b330",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@V<lambda_45ce2fd7e6d0dd951148cb5932d95021>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2609af0",
+    "type_leaf_rva": "0x173bc80",
+    "invoke_rva": "0x173bbd0",
+    "kernel_rva": null,
+    "slots": [
+      "0x173bc90",
+      "0x173bc90",
+      "0x173bbd0",
+      "0x173bc80",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4b2a0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@V<lambda_59a3d4be1e3b24c12044fa183614e4d9>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2609b20",
+    "type_leaf_rva": "0x173bbc0",
+    "invoke_rva": "0x173bbd0",
+    "kernel_rva": null,
+    "slots": [
+      "0x173bc60",
+      "0x173bc60",
+      "0x173bbd0",
+      "0x173bbc0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4ba40",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@V<lambda_62f02f3204eb5749c208da638d68c532>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2609b50",
+    "type_leaf_rva": "0x173be00",
+    "invoke_rva": "0x173bbd0",
+    "kernel_rva": null,
+    "slots": [
+      "0x173be10",
+      "0x173be10",
+      "0x173bbd0",
+      "0x173be00",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4b9b0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@V<lambda_8d74f6f8e5489b899ef472eda8ce5258>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2609b80",
+    "type_leaf_rva": "0x173bdd0",
+    "invoke_rva": "0x173bbd0",
+    "kernel_rva": null,
+    "slots": [
+      "0x173bde0",
+      "0x173bde0",
+      "0x173bbd0",
+      "0x173bdd0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4b690",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@V<lambda_545781fb69065f1a4ccf67ddc6512fd9>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2609bb0",
+    "type_leaf_rva": "0x173bda0",
+    "invoke_rva": "0x173bbd0",
+    "kernel_rva": null,
+    "slots": [
+      "0x173bdb0",
+      "0x173bdb0",
+      "0x173bbd0",
+      "0x173bda0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4b600",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@V<lambda_c55646f094cc28468986a3666b3b6c7b>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2609be0",
+    "type_leaf_rva": "0x173bd70",
+    "invoke_rva": "0x173bbd0",
+    "kernel_rva": null,
+    "slots": [
+      "0x173bd80",
+      "0x173bd80",
+      "0x173bbd0",
+      "0x173bd70",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4b570",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@V<lambda_4e7a6f12b4c4829962906d7419f5c1a4>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2609c10",
+    "type_leaf_rva": "0x173bd40",
+    "invoke_rva": "0x173bbd0",
+    "kernel_rva": null,
+    "slots": [
+      "0x173bd50",
+      "0x173bd50",
+      "0x173bbd0",
+      "0x173bd40",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4b4e0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@V<lambda_4cf52e3f1c44e2aea021175fa6840e7a>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2609c40",
+    "type_leaf_rva": "0x173bd10",
+    "invoke_rva": "0x173bbd0",
+    "kernel_rva": null,
+    "slots": [
+      "0x173bd20",
+      "0x173bd20",
+      "0x173bbd0",
+      "0x173bd10",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4c870",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCSituation@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c670",
+    "type_leaf_rva": "0x1802250",
+    "invoke_rva": "0x1802260",
+    "kernel_rva": null,
+    "slots": [
+      "0x1802340",
+      "0x1802340",
+      "0x1802260",
+      "0x1802250",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4c7d0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCPopFaction@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c6a0",
+    "type_leaf_rva": "0x1802360",
+    "invoke_rva": "0x1802370",
+    "kernel_rva": null,
+    "slots": [
+      "0x1802450",
+      "0x1802450",
+      "0x1802370",
+      "0x1802360",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4d0d0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCPopFaction@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c6d0",
+    "type_leaf_rva": "0x1802470",
+    "invoke_rva": "0x1802480",
+    "kernel_rva": null,
+    "slots": [
+      "0x1802560",
+      "0x1802560",
+      "0x1802480",
+      "0x1802470",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4d040",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCSector@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c700",
+    "type_leaf_rva": "0x1802580",
+    "invoke_rva": "0x1802590",
+    "kernel_rva": null,
+    "slots": [
+      "0x1802670",
+      "0x1802670",
+      "0x1802590",
+      "0x1802580",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4cfb0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCSector@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c730",
+    "type_leaf_rva": "0x1802690",
+    "invoke_rva": "0x18026a0",
+    "kernel_rva": null,
+    "slots": [
+      "0x1802780",
+      "0x1802780",
+      "0x18026a0",
+      "0x1802690",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4cf20",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCLeader@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c760",
+    "type_leaf_rva": "0x18027a0",
+    "invoke_rva": "0x18027b0",
+    "kernel_rva": null,
+    "slots": [
+      "0x1802890",
+      "0x1802890",
+      "0x18027b0",
+      "0x18027a0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4ce90",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCLeader@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c790",
+    "type_leaf_rva": "0x18028b0",
+    "invoke_rva": "0x18028c0",
+    "kernel_rva": null,
+    "slots": [
+      "0x18029a0",
+      "0x18029a0",
+      "0x18028c0",
+      "0x18028b0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4cde0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCOverlordPopResourceEconomicUnit@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c7c0",
+    "type_leaf_rva": "0x18029c0",
+    "invoke_rva": "0x18029d0",
+    "kernel_rva": null,
+    "slots": [
+      "0x1802ab0",
+      "0x1802ab0",
+      "0x18029d0",
+      "0x18029c0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4c320",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCExtraterritorialBuildingsEconomicUnitCollection@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c7f0",
+    "type_leaf_rva": "0x1801a00",
+    "invoke_rva": "0x1801a10",
+    "kernel_rva": null,
+    "slots": [
+      "0x1801ae0",
+      "0x1801ae0",
+      "0x1801a10",
+      "0x1801a00",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4c290",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCRelation@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c820",
+    "type_leaf_rva": "0x1801b00",
+    "invoke_rva": "0x1801b10",
+    "kernel_rva": null,
+    "slots": [
+      "0x1801be0",
+      "0x1801be0",
+      "0x1801b10",
+      "0x1801b00",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4cc10",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCRelation@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c850",
+    "type_leaf_rva": "0x1801c00",
+    "invoke_rva": "0x1801c10",
+    "kernel_rva": null,
+    "slots": [
+      "0x1801ce0",
+      "0x1801ce0",
+      "0x1801c10",
+      "0x1801c00",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4cb70",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCDiplomacyCountryModule@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c880",
+    "type_leaf_rva": "0x1801d00",
+    "invoke_rva": "0x1801d10",
+    "kernel_rva": null,
+    "slots": [
+      "0x1801df0",
+      "0x1801df0",
+      "0x1801d10",
+      "0x1801d00",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4cad0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCDiplomacyCountryModule@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c8b0",
+    "type_leaf_rva": "0x1801e10",
+    "invoke_rva": "0x1801e20",
+    "kernel_rva": null,
+    "slots": [
+      "0x1801f00",
+      "0x1801f00",
+      "0x1801e20",
+      "0x1801e10",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4ca40",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCExhibit@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c8e0",
+    "type_leaf_rva": "0x1801f20",
+    "invoke_rva": "0x1801f30",
+    "kernel_rva": null,
+    "slots": [
+      "0x1802010",
+      "0x1802010",
+      "0x1801f30",
+      "0x1801f20",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4c9b0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCExhibit@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c910",
+    "type_leaf_rva": "0x1802030",
+    "invoke_rva": "0x1802040",
+    "kernel_rva": null,
+    "slots": [
+      "0x1802120",
+      "0x1802120",
+      "0x1802040",
+      "0x1802030",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4c910",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCSituation@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c940",
+    "type_leaf_rva": "0x1802140",
+    "invoke_rva": "0x1802150",
+    "kernel_rva": null,
+    "slots": [
+      "0x1802230",
+      "0x1802230",
+      "0x1802150",
+      "0x1802140",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4c030",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCEconomicContainer@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c970",
+    "type_leaf_rva": "0x18012c0",
+    "invoke_rva": "0x18012d0",
+    "kernel_rva": null,
+    "slots": [
+      "0x18013a0",
+      "0x18013a0",
+      "0x18012d0",
+      "0x18012c0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4bf80",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCSpecialistSubjectConversionProcess@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c9a0",
+    "type_leaf_rva": "0x18013c0",
+    "invoke_rva": "0x18013d0",
+    "kernel_rva": null,
+    "slots": [
+      "0x18014f0",
+      "0x18014f0",
+      "0x18013d0",
+      "0x18013c0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4c720",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCSpecialistSubjectConversionProcess@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260c9d0",
+    "type_leaf_rva": "0x1801510",
+    "invoke_rva": "0x1801520",
+    "kernel_rva": null,
+    "slots": [
+      "0x1801640",
+      "0x1801640",
+      "0x1801520",
+      "0x1801510",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4c680",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCEspionageOperation@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260ca00",
+    "type_leaf_rva": "0x1801660",
+    "invoke_rva": "0x1801670",
+    "kernel_rva": "0x1804350",
+    "slots": [
+      "0x1801680",
+      "0x1801680",
+      "0x1801670",
+      "0x1801660",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4c5e0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCEspionageOperation@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260ca30",
+    "type_leaf_rva": "0x18016a0",
+    "invoke_rva": "0x18016b0",
+    "kernel_rva": "0x18044f0",
+    "slots": [
+      "0x18016c0",
+      "0x18016c0",
+      "0x18016b0",
+      "0x18016a0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4c540",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCFleetMission@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260ca60",
+    "type_leaf_rva": "0x18016e0",
+    "invoke_rva": "0x18016f0",
+    "kernel_rva": null,
+    "slots": [
+      "0x18017d0",
+      "0x18017d0",
+      "0x18016f0",
+      "0x18016e0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4c4a0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCFleetMission@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260ca90",
+    "type_leaf_rva": "0x18017f0",
+    "invoke_rva": "0x1801800",
+    "kernel_rva": null,
+    "slots": [
+      "0x18018e0",
+      "0x18018e0",
+      "0x1801800",
+      "0x18017f0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4c3e0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCExtraterritorialBuildingsEconomicUnitCollection@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cac0",
+    "type_leaf_rva": "0x1801900",
+    "invoke_rva": "0x1801910",
+    "kernel_rva": null,
+    "slots": [
+      "0x18019e0",
+      "0x18019e0",
+      "0x1801910",
+      "0x1801900",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4c200",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCColony@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260caf0",
+    "type_leaf_rva": "0x1800f40",
+    "invoke_rva": "0x1800f50",
+    "kernel_rva": null,
+    "slots": [
+      "0x1801060",
+      "0x1801060",
+      "0x1800f50",
+      "0x1800f40",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4c170",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCColony@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cb20",
+    "type_leaf_rva": "0x1801080",
+    "invoke_rva": "0x1801090",
+    "kernel_rva": null,
+    "slots": [
+      "0x18011a0",
+      "0x18011a0",
+      "0x1801090",
+      "0x1801080",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4c0d0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCEconomicContainer@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cb50",
+    "type_leaf_rva": "0x18011c0",
+    "invoke_rva": "0x18011d0",
+    "kernel_rva": null,
+    "slots": [
+      "0x18012a0",
+      "0x18012a0",
+      "0x18011d0",
+      "0x18011c0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4d980",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBUSCalcShipsUpkeepParallel@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cb80",
+    "type_leaf_rva": "0x18007b0",
+    "invoke_rva": "0x18007c0",
+    "kernel_rva": null,
+    "slots": [
+      "0x1800910",
+      "0x1800910",
+      "0x18007c0",
+      "0x18007b0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4d870",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@$$CBV?$CPdxArray@V?$TPdxRef@VCFleet@@@@H@@V<lambda_773baeb0e8b51be014f58bb6b2bb6c51>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cbb0",
+    "type_leaf_rva": "0x1800930",
+    "invoke_rva": "0x1800940",
+    "kernel_rva": "0x1803f20",
+    "slots": [
+      "0x1800950",
+      "0x1800950",
+      "0x1800940",
+      "0x1800930",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4d760",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SPdxParallelForOverArrayOperatorFromCallTraits@$$CBV?$CPdxArray@V?$TPdxRef@VCCountry@@@@H@@V<lambda_de733b61026f118cc5ab5b3a5f926a41>@@USParallelForOverArrayCallTraits@@@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cbe0",
+    "type_leaf_rva": "0x1800970",
+    "invoke_rva": "0x1800980",
+    "kernel_rva": null,
+    "slots": [
+      "0x1800aa0",
+      "0x1800aa0",
+      "0x1800980",
+      "0x1800970",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4bb90",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SUpdateCountryDontReadOthersParallel@$00@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cc10",
+    "type_leaf_rva": "0x1803ee0",
+    "invoke_rva": "0x1803ef0",
+    "kernel_rva": "0x18048b0",
+    "slots": [
+      "0x1803f00",
+      "0x1803f00",
+      "0x1803ef0",
+      "0x1803ee0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4d6d0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCShip@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cc40",
+    "type_leaf_rva": "0x1800d70",
+    "invoke_rva": "0x1800d80",
+    "kernel_rva": null,
+    "slots": [
+      "0x1800e80",
+      "0x1800e80",
+      "0x1800d80",
+      "0x1800d70",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4d630",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBUSUpdateCountryOnlyChangeSafePrivateParallel@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cc70",
+    "type_leaf_rva": "0x1800ea0",
+    "invoke_rva": "0x1800eb0",
+    "kernel_rva": null,
+    "slots": [
+      "0x1800f20",
+      "0x1800f20",
+      "0x1800eb0",
+      "0x1800ea0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4d200",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCArmy@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cca0",
+    "type_leaf_rva": "0x1803430",
+    "invoke_rva": "0x1803440",
+    "kernel_rva": null,
+    "slots": [
+      "0x1803520",
+      "0x1803520",
+      "0x1803440",
+      "0x1803430",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4d170",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCPopJob@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260ccd0",
+    "type_leaf_rva": "0x1803540",
+    "invoke_rva": "0x1803550",
+    "kernel_rva": null,
+    "slots": [
+      "0x18036e0",
+      "0x18036e0",
+      "0x1803550",
+      "0x1803540",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4bef0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCPopJob@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cd00",
+    "type_leaf_rva": "0x1803700",
+    "invoke_rva": "0x1803710",
+    "kernel_rva": null,
+    "slots": [
+      "0x18038a0",
+      "0x18038a0",
+      "0x1803710",
+      "0x1803700",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4be60",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCPopGroup@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cd30",
+    "type_leaf_rva": "0x18038c0",
+    "invoke_rva": "0x18038d0",
+    "kernel_rva": null,
+    "slots": [
+      "0x1803a60",
+      "0x1803a60",
+      "0x18038d0",
+      "0x18038c0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4bdd0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCPopGroup@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cd60",
+    "type_leaf_rva": "0x1803a80",
+    "invoke_rva": "0x1803a90",
+    "kernel_rva": null,
+    "slots": [
+      "0x1803c20",
+      "0x1803c20",
+      "0x1803a90",
+      "0x1803a80",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4bd40",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCPlanet@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cd90",
+    "type_leaf_rva": "0x1803c40",
+    "invoke_rva": "0x1803c50",
+    "kernel_rva": null,
+    "slots": [
+      "0x1803d50",
+      "0x1803d50",
+      "0x1803c50",
+      "0x1803c40",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4bcb0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCPlanet@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cdc0",
+    "type_leaf_rva": "0x1803d70",
+    "invoke_rva": "0x1803d80",
+    "kernel_rva": null,
+    "slots": [
+      "0x1803e80",
+      "0x1803e80",
+      "0x1803d80",
+      "0x1803d70",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4bc20",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@U?$SUpdateCountryDontReadOthersParallel@$0A@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cdf0",
+    "type_leaf_rva": "0x1803ea0",
+    "invoke_rva": "0x1803eb0",
+    "kernel_rva": "0x1804690",
+    "slots": [
+      "0x1803ec0",
+      "0x1803ec0",
+      "0x1803eb0",
+      "0x1803ea0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4cd30",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCOverlordPopResourceEconomicUnit@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260ce20",
+    "type_leaf_rva": "0x1802ad0",
+    "invoke_rva": "0x1802ae0",
+    "kernel_rva": null,
+    "slots": [
+      "0x1802bc0",
+      "0x1802bc0",
+      "0x1802ae0",
+      "0x1802ad0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4cca0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCStarbase@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260ce50",
+    "type_leaf_rva": "0x1802be0",
+    "invoke_rva": "0x1802bf0",
+    "kernel_rva": null,
+    "slots": [
+      "0x1802d30",
+      "0x1802d30",
+      "0x1802bf0",
+      "0x1802be0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4d5a0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCStarbase@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260ce80",
+    "type_leaf_rva": "0x1802d50",
+    "invoke_rva": "0x1802d60",
+    "kernel_rva": null,
+    "slots": [
+      "0x1802ea0",
+      "0x1802ea0",
+      "0x1802d60",
+      "0x1802d50",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4d500",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCAstralRift@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260ceb0",
+    "type_leaf_rva": "0x1802ec0",
+    "invoke_rva": "0x1802ed0",
+    "kernel_rva": null,
+    "slots": [
+      "0x1802fc0",
+      "0x1802fc0",
+      "0x1802ed0",
+      "0x1802ec0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4d460",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCAstralRift@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cee0",
+    "type_leaf_rva": "0x1802fe0",
+    "invoke_rva": "0x1802ff0",
+    "kernel_rva": null,
+    "slots": [
+      "0x18030e0",
+      "0x18030e0",
+      "0x1802ff0",
+      "0x1802fe0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4d3c0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCMegaStructure@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cf10",
+    "type_leaf_rva": "0x1803100",
+    "invoke_rva": "0x1803110",
+    "kernel_rva": null,
+    "slots": [
+      "0x18031f0",
+      "0x18031f0",
+      "0x1803110",
+      "0x1803100",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4d320",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$01$$CBVCMegaStructure@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cf40",
+    "type_leaf_rva": "0x1803210",
+    "invoke_rva": "0x1803220",
+    "kernel_rva": null,
+    "slots": [
+      "0x1803300",
+      "0x1803300",
+      "0x1803220",
+      "0x1803210",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a4d290",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBU?$SCalcUnitsParallel@$00$$CBVCArmy@@@?A0x4eb2ef98@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x260cf70",
+    "type_leaf_rva": "0x1803320",
+    "invoke_rva": "0x1803330",
+    "kernel_rva": null,
+    "slots": [
+      "0x1803410",
+      "0x1803410",
+      "0x1803330",
+      "0x1803320",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a51780",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_24381c04df7b706237e306895b886963>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x26f4da8",
+    "type_leaf_rva": "0x1becf80",
+    "invoke_rva": "0x1becf90",
+    "kernel_rva": null,
+    "slots": [
+      "0x1bed070",
+      "0x1bed070",
+      "0x1becf90",
+      "0x1becf80",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a52660",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@AEBV<lambda_a584a7476fd9a822ec89b44f2a35e48e>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x270c5e0",
+    "type_leaf_rva": "0x1d70760",
+    "invoke_rva": "0x1becf90",
+    "kernel_rva": null,
+    "slots": [
+      "0x1d70770",
+      "0x1d70770",
+      "0x1becf90",
+      "0x1d70760",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a526f0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@V<lambda_2fb061f97c787e213f82ba786792eb6b>@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x270e8a0",
+    "type_leaf_rva": "0x1d8c8b0",
+    "invoke_rva": "0x1d8c8c0",
+    "kernel_rva": null,
+    "slots": [
+      "0x1d8c950",
+      "0x1d8c950",
+      "0x1d8c8c0",
+      "0x1d8c8b0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a52e00",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@VCAnimUpdateInstance@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2721b68",
+    "type_leaf_rva": "0x1e3aae0",
+    "invoke_rva": "0x1e3aaf0",
+    "kernel_rva": null,
+    "slots": [
+      "0x1e3ab70",
+      "0x1e3ab70",
+      "0x1e3aaf0",
+      "0x1e3aae0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a52f20",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@VCParticleUpdateInstance@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2722648",
+    "type_leaf_rva": "0x1e57430",
+    "invoke_rva": "0x1e57440",
+    "kernel_rva": null,
+    "slots": [
+      "0x1e575d0",
+      "0x1e575d0",
+      "0x1e57440",
+      "0x1e57430",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  },
+  {
+    "type_rva": "0x2a52eb0",
+    "type": ".?AV?$reference_wrapper@U?$SPdxParallelFor@VCParticleSortInstance@@@NParallelForImpl@@@std@@",
+    "vtable_rva": "0x2722740",
+    "type_leaf_rva": "0x1e572c0",
+    "invoke_rva": "0x1e572d0",
+    "kernel_rva": null,
+    "slots": [
+      "0x1e57410",
+      "0x1e57410",
+      "0x1e572d0",
+      "0x1e572c0",
+      "0x226510",
+      "0x15a3f0"
+    ],
+    "status": "static candidate; no runtime measurements"
+  }
+]
