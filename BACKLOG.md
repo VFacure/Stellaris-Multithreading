@@ -91,6 +91,20 @@ not copy their files blindly. For each one: read how they did it, re-implement i
 ported closely, keep their MIT copyright notice in `CREDITS.md`. Skip anything that ships script or mod files, or
 that duplicates a task above; in that case fold their idea into that task instead.
 
+**Evaluate, don't copy (owner, 2026-11-25).** Prior art is a second opinion, never a substitute for our own
+research.
+- **Our research first.** Every line's research is done independently and exhaustively before the prior-art
+  survey is used.
+- **Judge each solution on its merits.** Ask whether it is correct, whether its measured gain holds up, whether
+  it is the best way, and what it misses. Record the verdict in the survey note.
+- **Adopt what is good on top.** A good solution is adopted alongside whatever our own research proposes, never
+  in place of it.
+- **Stack the solutions.** Every problem has many solutions, and they stack. Owner: "I've played simulations that
+  are much more complex than Stellaris with much better frame rate." For each hotspot, look for every independent
+  layer that can be cut, for example doing less work, doing it less often, doing it in parallel, doing it
+  cheaper, and caching it, and take all the layers that break nothing.
+- **A copy is rejected.** A task that merely transplants someone else's patch fails review.
+
 | ID | Task | Depends on | Status |
 |---|---|---|---|
 | P1 | **stellaris-perf** ([Yidhar](https://github.com/Yidhar/stellaris-perf), 4.5.x, launcher plugin). Survey every optimization (fleet parallel grain, alloc cache, combat no-copy, flag SIMD and expiry skip, colony monthly batch, pop-jobs single pass, faction batch, modifier cascade gate, AI weight cache, fast save writer, render cap, GUI caches, and the off-by-default ones) into `research/Prior Art - stellaris-perf.md`. Map each to our task or a new port task, with their measured numbers. | none | queued |
