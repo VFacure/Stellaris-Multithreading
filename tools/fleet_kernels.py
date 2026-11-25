@@ -1,0 +1,132 @@
+"""Discovery report for the fleet and ship worker kernels of one executable (feature fleet_trace). Static only.
+
+    python tools/fleet_kernels.py --exe <stellaris.exe> --expected-sha256 <hash> --output <report.json>
+
+Each kernel is located by its RTTI-named parallel-for callable (tools/map_parallel_tasks.py lists them) and is given
+here by address. The tool decodes each one completely, measures it, hashes it, lists its external references in the
+form the build manifest uses, and checks the two properties the fleet-trace observer relies on:
+
+- one-argument ABI: rdx, r8 and r9 are written before they are read on the straight-line entry path;
+- a hookable entry: the first instructions up to 5 bytes relocate (no RIP-relative operand or branch among them).
+
+The report is evidence for a reviewer. It never approves an address: the reviewer copies entries into the manifest.
+The empty-workset contract (claim one range, find nothing, return before any game state) is proven by
+tests/fleet_trace_test.cpp on the extracted bytes, not here.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+import capstone
+
+from binary_query import Binary
+from extract_test_kernels import externals
+
+# SFleetAuraUpdater (0xeae8b0) is not listed: its switch keeps a jump table inside the routine, so it does not decode
+# as one block of code and the standalone harness cannot check it.
+# (task id, name, kernel rva, abi, owning callable type). abi 'state': rcx is the work state itself;
+# 'callable': rcx is the parallel-for callable and the state is the pointer at +8.
+KERNELS_4_6_0 = [
+    (101, 'ship_daily_self', 0x3a1a60, 'state', 'TFunctorWithRandomValues<CShip, DailyUpdateSelfDontReadOthers>'),
+    (102, 'ship_daily_modifier_check', 0x3a1cb0, 'state', 'CGameState::DailyUpdate lambda_44 over CShip'),
+    (103, 'ship_update_parallel', 0x39e490, 'callable', 'CShipUpdateParallelFunc'),
+    (104, 'ship_monthly_self', 0x3a0170, 'state', 'TParalellForFunctor<CShip, MonthlyUpdateSelfDontReadOthers>'),
+    (105, 'fleet_order_pathfinding', 0x3a17e0, 'state', 'TFunctorWithRandomValues<CFleet, DailyUpdateHandleOrderPathfinding>'),
+    (106, 'ship_precalc_modifiers', 0x3a3fb0, 'state', 'CGameState::PostClearPreCalcModifiers lambda_6 over CShip'),
+    (107, 'fleet_precalc_modifiers', 0x3a6a80, 'state', 'PostClearPreCalculateModifiers<CFleet> lambda_1'),
+    (108, 'ship_move_update', 0xf5bd00, 'state', 'SShipMoveUpdateFunc'),
+    (109, 'fleet_move_update', 0xf5b7e0, 'callable', 'CFleetMoveUpdateFunc'),
+    (110, 'fleet_only_update', 0xf5bf80, 'state', 'CFleetOnlyUpdateOnlyChangeSelfPrivateFunc'),
+    (111, 'ship_move_finalize', 0xf5ba40, 'state', 'SShipMoveFinalizeFunc'),
+    (112, 'ship_aura_update', 0xeae670, 'state', 'SShipAuraUpdater'),
+    (113, 'ship_upkeep', 0x1843c20, 'state', 'SCalcShipsUpkeepParallel'),
+    (114, 'fleet_upkeep_state', 0x1843ec0, 'state', 'CEconomicUnitManager::CreateGraph lambda over CFleet'),
+]
+ARGUMENT_REGISTERS = {
+    capstone.x86.X86_REG_RDX: 'rdx', capstone.x86.X86_REG_EDX: 'rdx', capstone.x86.X86_REG_DX: 'rdx',
+    capstone.x86.X86_REG_DL: 'rdx', capstone.x86.X86_REG_DH: 'rdx',
+    capstone.x86.X86_REG_R8: 'r8', capstone.x86.X86_REG_R8D: 'r8', capstone.x86.X86_REG_R8W: 'r8',
+    capstone.x86.X86_REG_R8B: 'r8',
+    capstone.x86.X86_REG_R9: 'r9', capstone.x86.X86_REG_R9D: 'r9', capstone.x86.X86_REG_R9W: 'r9',
+    capstone.x86.X86_REG_R9B: 'r9',
+}
+
+
+def kernel_size(binary, rva):
+    """The routine is the run of unwind-table entries that starts at rva and continues without a gap."""
+    spans = sorted(f for f in binary.functions if f[0] >= rva)
+    if not spans or spans[0][0] != rva:
+        raise SystemExit(f'{rva:#x}: no unwind entry starts here')
+    end = spans[0][1]
+    for start, stop in spans[1:]:
+        if start != end:
+            break
+        end = stop
+    return end - rva
+
+
+def argument_reads(binary, code, rva):
+    """Argument registers read before any write on the straight-line path from the entry."""
+    written, read = set(), set()
+    for ins in binary.cs.disasm(code, rva):
+        regs_read, regs_written = ins.regs_access()
+        for reg in regs_read:
+            name = ARGUMENT_REGISTERS.get(reg)
+            if name and name not in written:
+                read.add(name)
+        for reg in regs_written:
+            if reg in ARGUMENT_REGISTERS:
+                written.add(ARGUMENT_REGISTERS[reg])
+        if ins.mnemonic.startswith('j') or ins.mnemonic in ('ret', 'call'):
+            break
+    return sorted(read)
+
+
+def hookable_prefix(binary, code, rva):
+    """True when the instructions covering the first 5 bytes are plain moves/pushes MinHook can relocate."""
+    covered = 0
+    for ins in binary.cs.disasm(code, rva):
+        if ins.mnemonic.startswith('j') or ins.mnemonic in ('call', 'ret') or any(
+                op.type == capstone.CS_OP_MEM and op.mem.base == capstone.x86.X86_REG_RIP for op in ins.operands):
+            return False
+        covered += ins.size
+        if covered >= 5:
+            return True
+    return False
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--exe', required=True)
+    parser.add_argument('--expected-sha256', required=True)
+    parser.add_argument('--output', required=True, type=Path)
+    args = parser.parse_args()
+    try:
+        binary = Binary(args.exe, expected_sha256=args.expected_sha256)
+    except ValueError as error:
+        raise SystemExit(str(error))
+    targets, problems = [], []
+    for task, name, rva, abi, owner in KERNELS_4_6_0:
+        size = kernel_size(binary, rva)
+        code = binary.read(rva, size)
+        found = externals(binary, code, rva)
+        reads = argument_reads(binary, code, rva)
+        if reads:
+            problems.append(f'{name}: reads {reads} before writing them')
+        if not hookable_prefix(binary, code, rva):
+            problems.append(f'{name}: entry is not relocatable by MinHook')
+        targets.append(dict(id=task, name=name, abi=abi, owner=owner, rva=hex(rva), size=size,
+                            sha256=hashlib.sha256(code).hexdigest(),
+                            externals=[dict(kind=k, offset=hex(o), target=hex(t)) for k, o, t in found]))
+    report = dict(executable_sha256=binary.sha256, game_launched=False, status='discovery report, not a manifest',
+                  problems=problems, targets=targets)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8', newline='\n')
+    print(f'{len(targets)} kernels, {len(problems)} problems; wrote {args.output}')
+    for problem in problems:
+        print('PROBLEM', problem)
+
+
+if __name__ == '__main__':
+    main()

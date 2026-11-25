@@ -88,6 +88,14 @@ offset; a flush busy gate left at its 4.4.6 offset; the 4.6.0 scratch fixture un
 address moved onto the AI update (the extractor refuses the bytes); a forwarder whose jump reaches no reviewed body,
 flush gates that alias, and a getter size without a harness variant (the generator or the extractor refuses).
 
+## Multiplayer guard (C-91)
+
+`multiplayer_flag` is the evaluator of the script trigger `is_multiplayer`: the trigger is registered by name with id
+`0x4885` at `0x1c03fe`, its factory builds a boolean trigger whose vtable `0x2743130` overrides slot 3 with `0x1b22c40`
+(54 bytes). That routine loads the pointer at `0x3341140`; null or a zero byte at `+0x180` means single-player. It is
+the only reference the DLL needs. `tools/extract_parallel_fixtures.py` checks the bytes and the single RIP load and
+writes the fixture. `parallel_guard_test` runs it unmodified against the DLL's reader.
+
 ## Unresolved
 
 Actual game TLS, allocator and registry behaviour; exception paths; output aliasing in the economic callback; hook

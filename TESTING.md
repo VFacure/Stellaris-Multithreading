@@ -73,6 +73,13 @@ For each step, unpause at the fastest speed and let the save run for about ten i
 
 Save the injector output line from every run. Note the time, the step and what happened.
 
+## Single-player only
+
+The mod refuses multiplayer. The injector exits with code 9 ("REFUSED: the game is in a multiplayer session") and the
+DLL returns `"initialization_status":8` if the game is in a multiplayer session. Both read the game's own
+`is_multiplayer` answer. Parallel features (bit 128 and up, once they exist) also stop splitting work if the session
+becomes multiplayer later.
+
 ## How to roll back
 
 Close the game and start it again without running the injector. Nothing in `D:\SteamLibrary\steamapps\common\Stellaris`

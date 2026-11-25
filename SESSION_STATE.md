@@ -2,6 +2,38 @@
 
 Updated 2026-11-25.
 
+## 2026-11-25 (C-91, Caspar): single-player guard, serial-stretch map, parallel pool
+
+**Single-player only** (owner): recorded in `DECISIONS.md` and `Project Conception.md` section 6. Enforcement uses the
+engine's own `is_multiplayer` evaluator: trigger id `0x4885` (registered by name at `0x1c03fe`), boolean-trigger vtable
+`0x2743130` slot 3 = `0x1b22c40` (54 bytes, SHA-256 `37a70ff0…e6d6a0c9`): multiplayer when the pointer at `0x3341140` is
+non-null and its byte `+0x180` is non-zero. Manifest routine `multiplayer_flag` (a build-level guard, not a feature);
+the generator refuses a parallel feature (bit 128 and up, except serial features such as define tuning) on a build
+without it. DLL: `SMT_Initialize` checks the routine's bytes, returns new status 8 `multiplayer_session` and hooks nothing
+in multiplayer, and arms a live check (`src/parallel_guard.*`) that every parallel feature makes before each split; new
+export `SMT_MultiplayerState` (0/1/2) for the future loader. Injector: reads the same flag in the target after checking
+the routine's bytes remotely and refuses with exit 9.
+
+**Serial map:** `research/Serial Targets.md` (ranked), `tools/map_serial_stretches.py`, evidence
+`research/private/4_6_0_6b23d65a/serial_stretches.json`. Tick roots: `CGameState::DailyUpdate` `0x2f8660`,
+`MonthlyUpdate` `0x2fcfc0`. Largest serial stretch: the per-country daily loop `0x2fa590..0x2fa708` calling
+`CCountry::DailyUpdate` `0x7bdd90`. Every big serial stretch fires script, posts messages or draws main-thread random
+numbers, so each needs a split (parallel read-only pre-pass, serial effects) rather than a plain parallel-for.
+
+**Parallel pool:** `src/parallel_pool.*`, a project worker pool with a full join, serial fallback (multiplayer, nesting,
+small counts), exception propagation. Not linked into the DLL yet: no hook uses it until the first split lands (A3).
+
+Tests (`build-caspar\`, DLL `52843c88…3ec1fd4`): `parallel_guard_test` runs the extracted engine evaluator unmodified
+(code and fake global at their original distance) over 56 states and agrees with the DLL's reader; `parallel_pool_test`
+covers 72 shapes, 20,000 tiny jobs, concurrent submitters, nesting, exceptions and the live guard (30 repeat runs clean).
+Mutations: guard 3 of 4 caught (the fourth, "gate open before arming", is equivalent: an unarmed guard reads unknown),
+pool 7 of 7 caught. Full suite: all 13 groups passed, but not in one recorded run. Under Windows PowerShell 5 everything
+passed except the Python trace step, whose stderr dots PS5 treats as an error. Under `pwsh`, Windows Defender
+quarantined `build-caspar\smt_injection_payload.dll` (the known false positive in `DECISIONS.md`) after the PS5 run's
+injection test had passed. The Python step passed when run directly. The saved report
+`research/private/4_6_0_6b23d65a/validation_build-caspar.json` therefore says `failed` at the injection step.
+Not tested: the injector's remote refusal against a real game (no game may be run).
+
 ## 2026-11-25 (M-52): profiling kit, and feature 32768 (define tuning)
 
 - **C1, profiling kit.** `PROFILING.md` is the owner's one-session guide: a clean `smt_sample.exe` capture, then the
