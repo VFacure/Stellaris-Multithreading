@@ -4,9 +4,38 @@
 #include "build_adapter.hpp"
 #include "build_guard.hpp"
 #include "smt_api.hpp"
+#include "parallel_guard.hpp"
+#include <tlhelp32.h>
 #include <cstdio>
+#include <cstring>
 #include <cstdlib>
 #include <cwchar>
+
+// The target's own is_multiplayer answer, read without running code in it: the guard routine's bytes must match the
+// reviewed hash, then the pointer global and the flag byte are read. Any failure is `unknown`.
+static smt::MultiplayerState remote_multiplayer(HANDLE target,DWORD pid,const smt::BuildAdapter& build) {
+    const auto& guard=build.multiplayer;
+    if(!guard.routine.size || guard.routine.size>256) return smt::MultiplayerState::unknown;
+    HANDLE snap=CreateToolhelp32Snapshot(TH32CS_SNAPMODULE,pid);
+    if(snap==INVALID_HANDLE_VALUE) return smt::MultiplayerState::unknown;
+    MODULEENTRY32W row{}; row.dwSize=sizeof(row);
+    const bool found=Module32FirstW(snap,&row);  // The first module is the executable image.
+    CloseHandle(snap);
+    if(!found || row.modBaseSize<guard.global_rva+8) return smt::MultiplayerState::unknown;
+    auto* base=row.modBaseAddr;
+    unsigned char code[256]; char hash[65]; SIZE_T got=0;
+    if(!ReadProcessMemory(target,base+guard.routine.rva,code,guard.routine.size,&got) || got!=guard.routine.size ||
+       !smt::sha256_memory(code,guard.routine.size,hash) || std::strcmp(hash,guard.routine.sha256)!=0)
+        return smt::MultiplayerState::unknown;
+    std::uintptr_t object=0;
+    if(!ReadProcessMemory(target,base+guard.global_rva,&object,sizeof(object),&got) || got!=sizeof(object))
+        return smt::MultiplayerState::unknown;
+    if(!object) return smt::MultiplayerState::single_player;
+    unsigned char flag=0;
+    if(!ReadProcessMemory(target,reinterpret_cast<void*>(object+guard.flag_offset),&flag,1,&got) || got!=1)
+        return smt::MultiplayerState::unknown;
+    return flag?smt::MultiplayerState::multiplayer:smt::MultiplayerState::single_player;
+}
 
 int wmain(int argc,wchar_t** argv) {
     if(argc!=4 && argc!=5) {
@@ -23,7 +52,7 @@ int wmain(int argc,wchar_t** argv) {
         config.economic_maximum_chunk=std::wcstoul(argv[4],&end,10);
         if(*end || config.economic_maximum_chunk>1024 || !(config.features&smt::economic_batch))return 2;
     }
-    HANDLE target=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|SYNCHRONIZE,FALSE,pid);
+    HANDLE target=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|PROCESS_VM_READ|SYNCHRONIZE,FALSE,pid);
     if(!target){std::fprintf(stderr,"Cannot open target: %lu\n",GetLastError());return 3;}
     wchar_t path[32768];DWORD size=32768;
     char hash[65];
@@ -35,6 +64,20 @@ int wmain(int argc,wchar_t** argv) {
         std::fprintf(stderr,"Feature bits %lu are not qualified for %s (%s); available: %lu. No DLL loaded.\n",
                      static_cast<unsigned long>(missing),build->game_label,build->id,static_cast<unsigned long>(build->features));
         return 8;
+    }
+    // Single-player only. A build with the guard must read single-player; the DLL checks again inside the game.
+    if(build->multiplayer.routine.size) {
+        const auto state=remote_multiplayer(target,pid,*build);
+        if(state==smt::MultiplayerState::multiplayer) {
+            CloseHandle(target);
+            std::fprintf(stderr,"REFUSED: the game is in a multiplayer session. This mod is single-player only. No DLL loaded.\n");
+            return 9;
+        }
+        if(state!=smt::MultiplayerState::single_player) {
+            CloseHandle(target);
+            std::fprintf(stderr,"Cannot read the game's multiplayer flag (guard routine missing or modified). No DLL loaded.\n");
+            return 9;
+        }
     }
     // Holding the original process handle prevents PID reuse during injection.
     if(WaitForSingleObject(target,0)!=WAIT_TIMEOUT){CloseHandle(target);return 5;}

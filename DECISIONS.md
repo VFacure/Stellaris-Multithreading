@@ -1,5 +1,21 @@
 # Decisions waiting for the owner
 
+## Decided: single-player only (owner, 2026-11-25; recorded by C-91)
+
+The mod is single-player only and refuses multiplayer. Multiplayer limits (desync, cross-machine determinism) are no
+longer constraints; correctness within one game still is (no races, no corruption, no crashes). Enforcement, all keyed
+to the engine's own `is_multiplayer` evaluator (`0x1b22c40` on 4.6.0, reading the pointer at `0x3341140`, byte `+0x180`):
+
+- `SMT_Initialize` returns status 8 (`multiplayer_session`) and hooks nothing when the game is in multiplayer.
+- Every parallel feature (bit 128 and up) re-checks the flag before each split and runs the original serial code
+  otherwise, so a game that becomes multiplayer after the DLL loaded (the future installer's loader starts it with the
+  game) gets no parallel work. `SMT_MultiplayerState` exports the reading for that loader.
+- `smt_inject.exe` reads the same flag in the target before loading anything and refuses with exit code 9.
+- A build without a reviewed guard routine offers no parallel feature (the adapter generator refuses it).
+
+Open for a later item: the exact-replacement features 1 to 64 do not re-check live, because they change no result; if
+the owner wants them off in a session that turns multiplayer after load, they need the same per-call check.
+
 ## Make this project a git repository (raised 2026-11-25, C-65)
 
 Stellaris Multithreading has no version control. The workspace rule is that a project without `.git` gets no commit, so

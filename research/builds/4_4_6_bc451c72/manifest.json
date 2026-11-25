@@ -421,6 +421,11 @@
       "bit": 64,
       "state": "standalone passed",
       "note": "See research/Resource Scaling.md."
+    },
+    "define_tuning": {
+      "bit": 32768,
+      "state": "disabled",
+      "note": "Not recovered for this build."
     }
   }
 }

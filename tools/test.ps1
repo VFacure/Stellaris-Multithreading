@@ -85,8 +85,15 @@ try {
     Invoke-RecordedTest 'task-context lookup and initializer model' "$out\task_context_test.exe" @($BuildId, "$FixtureDirectory\task_context_kernel.bin") 'task_context'
     Invoke-RecordedTest 'modifier scratch cache and original miss-path model' "$out\modifier_scratch_test.exe" @($BuildId, "$FixtureDirectory\modifier_scratch_kernel.bin") 'modifier_scratch'
     Invoke-RecordedTest 'native task observation' "$out\task_trace_test.exe" @($BuildId, "$FixtureDirectory\trace_entries.bin") 'task_trace'
+    Invoke-RecordedTest 'define tuning: vanilla-only writes, reviewed thunks and readers, reader hooks' "$out\define_tuning_test.exe" @($BuildId, "$FixtureDirectory\define_tuning.bin") 'define_tuning'
+    # Multiplayer guard: only a build whose manifest has the guard routine; its fixture comes from tools\extract_parallel_fixtures.py.
+    if ($manifest.routines.PSObject.Properties.Name -contains 'multiplayer_flag') {
+        Invoke-RecordedTest 'multiplayer guard against the engine is_multiplayer evaluator' "$out\parallel_guard_test.exe" @($BuildId, "$FixtureDirectory\multiplayer_flag.bin")
+    }
+    Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard' "$out\parallel_pool_test.exe" @()
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.
     Invoke-RecordedTest 'trace protocol, overlap analysis and owned-process capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_task_trace.py", "$out\task_trace_test.exe")
+    Invoke-RecordedTest 'profiling report on a synthetic capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_profile_report.py")
     $report.status='passed'
 } catch {
     $report.status='failed'

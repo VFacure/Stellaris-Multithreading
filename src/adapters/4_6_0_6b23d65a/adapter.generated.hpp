@@ -16,15 +16,22 @@ inline constexpr TraceTarget build_4_6_0_6b23d65a_trace_dependencies[]={
     {0,"modifier_pass_b_body",0x39fdd0,920,"739a61f0e9eae867e3544995c02e63ff4cf7926b93a24a4138a8ecba982db49f",-1},
     {0,"pathfinding_lookup_body",0xb4bba0,360,"b725f944333107328314fd449b1f32fd23f4a1c47b385856f12d0299f02eb64f",-1},
 };
+inline constexpr DefineTuning build_4_6_0_6b23d65a_defines[]={
+    {"TRIGGERED_MODIFIER_UPDATE_DELAY",{0x40f0d0,29,"b39c898c20c8222a8f3e51eb6f4963208a9da8b56d1a98f4f38972e010788f3d"},0x3341a58,DefineKind::int32,5,10},
+    {"AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS",{0x416270,29,"37070f1a2c8806b533566864dbeee3de50c9d8ab5f2c3f28ec64af435042bf7b"},0x33415f8,DefineKind::int32,30,60},
+    {"DEFAULT_CHANGE_JOB_THRESHOLD",{0x41b1e0,29,"4c3853985228c18fce48783e97d782d5c0bbb73f9ef069dfccf6099a76323504"},0x337d650,DefineKind::fixed64,105000,110000},
+};
 inline constexpr BuildAdapter build_4_6_0_6b23d65a{
     "4_6_0_6b23d65a","Corona Borealis v4.6.0 (3d1a)","6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c",61132800,1794555372,
-    127,
+    32895,
     {0x21dd480,199,"bb25b7df06bab2dbc8b2d54fb1df15e7b5cb1e9edcb553b06a82dde63998f27d"},
     {0x173d60,68,"c174dffbd4504ecb5a6293d4b9de670a9a346dd96bc5926f814b989f6064a07d"},
     {0x1840ce0,201,"ee1d8ad214dc9fd31e401b23cfafb53a81406adc4198cd149aedb22ad9d7d51d"},0x181d9c0,
     {0x1cfa690,182,"bbb9ecc0dedd25651bd18d34bcea94462efa9957e019c33ae860575267c756f3"},{0x10658,0x10660},
     {0x34ef50,548,"8d46b3f9e21412ad0c49305a53196c94e40a9931f1acc56ac8fd880d7d34c338"},{0x10404,0x10410,30},
     {0x463e20,297,"587cad6faf5fddfdb004ed4397c3000ac7205cd7dbb8665ea478ba0ff73aba39"},
-    build_4_6_0_6b23d65a_trace_targets,build_4_6_0_6b23d65a_trace_dependencies,7,2,{0x989,0x940,0x941}
+    build_4_6_0_6b23d65a_trace_targets,build_4_6_0_6b23d65a_trace_dependencies,7,2,{0x989,0x940,0x941},
+    {{0x1b22c40,54,"37a70ff05b3f02a46b10ab18dc9803aa6d26cffc765df2b4caaaf674e6d6a0c9"},0x3341140,0x180},
+    build_4_6_0_6b23d65a_defines,3,{{0x41cb30,244,"d1fdd13012e08c40475a7cd52ed3e07700114f35c054dd31f0e0f01417721aad"},{0x41cc30,237,"6b0589ec2cd219db5de27bcd000c4efc18e8b4f996b6fddd635ea942de1f34fc"}}
 };
 }

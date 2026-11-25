@@ -63,7 +63,7 @@ int main() {
     check(current->trace_dependency_count==2 && current->trace_targets[2].body==0 && current->trace_targets[3].body==1,
           "4.6.0 modifier pass B and pathfinding forward to their bodies");
     const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
-    check(prototype && prototype->features==smt::all_features,"4.4.6 prototype keeps every feature");
+    check(prototype && prototype->features==(smt::all_features&~smt::define_tuning),"4.4.6 prototype keeps every feature but define tuning");
     check(prototype->task_context_layout.flags_offset==0x10650 && prototype->task_context_layout.pointer_offset==0x10658,"4.4.6 TLS layout unchanged");
     check(prototype->modifier_scratch_layout.flags_offset==0x10404 && prototype->modifier_scratch_layout.entries_offset==0x10410 &&
           prototype->modifier_scratch_layout.inline_count==30,"4.4.6 scratch layout unchanged");

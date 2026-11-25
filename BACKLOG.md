@@ -71,9 +71,9 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 
 | ID | Task | Depends on | Status |
 |---|---|---|---|
-| C1 | End-of-project profiling kit: one guide and script for the owner's single vanilla-vs-modded comparison on the same late-game save (same seed, same days, same speed), plus the capture analysis that turns feature 16 and `smt_sample.exe` data into a hotspot list | none | running (M-52) |
-| C2 | Engine-side defines: find the 4.6 defines that set update intervals and recalculation frequency, and have the DLL set better values in memory after load (no companion mod, no files); `research/Defines Quick Wins.md` lists each with its effect and risk | none | running (M-52) |
-| C3 | Weekly AI: every AI empire's planet economy, job reshuffles and country updates settle weekly (monthly where it fits) on cached values; the player stays daily | none | queued |
+| C1 | End-of-project profiling kit: one guide and script for the owner's single vanilla-vs-modded comparison on the same late-game save (same seed, same days, same speed), plus the capture analysis that turns feature 16 and `smt_sample.exe` data into a hotspot list | none | done (M-52, Melchior) |
+| C2 | Engine-side defines: find the 4.6 defines that set update intervals and recalculation frequency, and have the DLL set better values in memory after load (no companion mod, no files); `research/Defines Quick Wins.md` lists each with its effect and risk | none | done (M-52, Melchior: feature 32768 define_tuning) |
+| C3 | Weekly AI: every AI empire's planet economy, job reshuffles and country updates settle weekly (monthly where it fits) on cached values; the player stays daily | none | running (M-53, Melchior) |
 | C4 | Coalesce modifier recalculation: a planet or empire marked dirty many times in one day recalculates once | none | queued |
 | C5 | Spread AI thinking: each AI empire evaluates on its own day | none | queued |
 | C6 | Even coarser updates for empires the player has not met (monthly, scaled results), on top of C3's weekly AI | C3 | queued |

@@ -1,0 +1,27 @@
+#pragma once
+#include <cstddef>
+#include <cstdint>
+
+// The project's own worker pool for the parallel line (bits 128 and up). A parallel hook splits a serial engine loop
+// over indices [0, count) with parallel_for and returns only after every index ran exactly once (a full join), so
+// nothing after the hook can observe a partial result.
+//
+// It runs the loop serially, on the calling thread, in index order, whenever:
+//   - the multiplayer guard does not allow parallel work (parallel_guard.hpp), or
+//   - the call comes from inside a parallel_for (no nesting, no pool deadlock), or
+//   - count is below `minimum_parallel`, or the pool has no workers.
+// Work is claimed in chunks with one atomic counter. The caller works too. The first exception a body throws is
+// rethrown on the calling thread after the join; indices not yet claimed when it was thrown are skipped.
+namespace smt {
+using ParallelBody=void(*)(void* context,std::size_t index);
+
+struct ParallelStats { std::uint64_t parallel_calls=0, serial_calls=0; };
+
+// Starts `workers` threads (0 = hardware threads - 1, capped at 31). Idempotent; returns the worker count.
+std::size_t start_parallel_pool(std::size_t workers=0) noexcept;
+// For tests: lets parallel_for split work without an armed multiplayer guard. The DLL never calls it.
+void allow_parallel_without_guard_for_tests(bool allow) noexcept;
+void parallel_for(std::size_t count,ParallelBody body,void* context,std::size_t chunk=1,std::size_t minimum_parallel=2);
+ParallelStats parallel_stats() noexcept;
+bool inside_parallel_for() noexcept;
+}

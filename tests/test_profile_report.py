@@ -18,11 +18,13 @@ MANIFEST = json.loads((ROOT / 'research/builds/4_6_0_6b23d65a/manifest.json').re
 GAME_BASE, SMT_BASE = 0x140000000, 0x7ff800000000
 MAIN, WORKER_A, WORKER_B = 100, 200, 300
 
-# Hand-written unwind ranges: (start, end) RVAs, starting at manifest routines and at one unnamed function.
+# Hand-written unwind ranges: (start, end) RVAs, starting at manifest routines and at one unnamed function. The
+# pathfinding forwarder gets none, as in the real executable: a frame-less jump has no unwind entry, so it must be
+# named from the manifest's own extent.
 FLUSH, PASS_B_BODY, AI_UPDATE, PATHFINDING = 0x33be00, 0x39fdd0, 0xc93860, 0xb4bb70
 BYTE_COMPARE, UNNAMED = 0x21dd480, 0x500000
 RANGES = [(FLUSH, FLUSH + 398), (PASS_B_BODY, PASS_B_BODY + 920), (AI_UPDATE, AI_UPDATE + 504),
-          (PATHFINDING, PATHFINDING + 9), (BYTE_COMPARE, BYTE_COMPARE + 199), (UNNAMED, UNNAMED + 0x100)]
+          (BYTE_COMPARE, BYTE_COMPARE + 199), (UNNAMED, UNNAMED + 0x100)]
 
 
 def game(rva, offset=4):

@@ -15,6 +15,18 @@ struct ModifierScratchLayout { std::size_t flags_offset=0; std::size_t entries_o
 // Modifier-manager byte flags the whole-flush trace target gates on. Standalone tests only; no hook reads them.
 struct TraceFlushLayout { std::size_t disabled=0; std::size_t busy=0; std::size_t pending=0; };
 
+// The engine's own evaluator of the script trigger is_multiplayer: a pointer global and a byte flag in the object it
+// points to. The DLL checks `routine` before reading either (parallel_guard.hpp). Empty when the build has none.
+struct MultiplayerGuard { Routine routine; std::uintptr_t global_rva=0; std::size_t flag_offset=0; };
+
+// One engine define the DLL tunes in memory (feature define_tuning). `thunk` is the define's registration stub, which
+// loads the section and key strings, the global and the typed reader by RIP-relative address. int32 globals hold the
+// integer; fixed64 globals hold the value times 100000. The tuned value is written only over the vanilla value.
+enum class DefineKind : std::uint32_t { int32=0, fixed64=1 };
+struct DefineTuning { const char* name; Routine thunk; std::uintptr_t global_rva; DefineKind kind; std::int64_t vanilla; std::int64_t tuned; };
+// The engine's typed define readers, which every registration thunk tail-calls.
+struct DefineReaders { Routine int32; Routine fixed64; };
+
 // Everything version-specific about one exact executable, generated from its
 // reviewed manifest (research/builds/<id>/manifest.json). A feature bit absent
 // from `features` is unavailable on that build and is never hooked.
@@ -39,6 +51,10 @@ struct BuildAdapter {
     std::size_t trace_target_count;
     std::size_t trace_dependency_count;
     TraceFlushLayout trace_flush;
+    MultiplayerGuard multiplayer;
+    const DefineTuning* defines;
+    std::size_t define_count;
+    DefineReaders define_readers;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

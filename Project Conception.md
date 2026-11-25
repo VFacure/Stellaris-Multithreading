@@ -102,6 +102,13 @@ Compare hook cost, snapshot copying, scheduling, synchronization, and commit cos
 
 ## 6. Determinism, safety, and compatibility requirements
 
+**Single-player only (owner's decision, 2026-11-25).** The mod refuses multiplayer, so cross-machine determinism and
+desynchronization are not constraints. Determinism *within* one game still matters wherever a different order would give
+a wrong result, a race, corrupted state or a crash: every rule below that protects correctness stays. The DLL reads the
+engine's own `is_multiplayer` answer: it installs no hook in a multiplayer session, every parallel feature re-checks it
+before splitting work, and the injector refuses a multiplayer game (`research/builds/<id>/manifest.json`,
+`multiplayer_flag`; `src/parallel_guard.hpp`). The multiplayer bullets further down are superseded by this paragraph.
+
 - Preserve arithmetic representation, rounding, iteration order, and reduction order. Sorting by object ID is useful only if it reproduces the required original order.
 - Initially exclude kernels that consume randomness. A later parallel RNG design must preserve the original draw sequence and association; per-thread seeds would generally change results.
 - Identify lazy caches and hidden writes before classifying any engine getter as read-only.
@@ -109,7 +116,7 @@ Compare hook cost, snapshot copying, scheduling, synchronization, and commit cos
 - Keep authoritative game state free of project-only serialized structures in the first prototype. Rebuild transient caches after loading.
 - Fall back before mutation when a supported calculation cannot be handled. Do not replay the original routine after partial commits or assume a caught access violation leaves the process safe.
 - Disable hooks only at a verified quiescent boundary; prefer restarting with the extension disabled over attempting unsafe hot unloading.
-- Treat game checksums as insufficient to identify native modifications. Multiplayer would need matching extension builds and settings, plus dedicated desynchronization testing.
+- Treat game checksums as insufficient to identify native modifications. (Superseded for multiplayer: the mod is single-player only and refuses multiplayer sessions.)
 - Make no initial claims of multiplayer, achievement, Ironman, cross-platform, or arbitrary-mod compatibility.
 
 ## 7. Measurement and validation plan

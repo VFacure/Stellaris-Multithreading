@@ -9,7 +9,7 @@ Experimental native engine extension for **Stellaris on Windows x64**. It suppor
 
 Each build's decisions and evidence are in `research/builds/<build-id>/` ([4.6.0 record](research/builds/4_6_0_6b23d65a/RECOVERY.md)). To try the 4.6.0 build in the game, follow [TESTING.md](TESTING.md).
 
-The project currently builds a DLL, an injector for an already-running supported process, an external diagnostic sampler, and standalone differential tests. No gameplay scripts, defines, population rules, or balance data are modified.
+The project currently builds a DLL, an injector for an already-running supported process, an external diagnostic sampler, and standalone differential tests. No gameplay script, defines file, population rule or balance data is shipped or modified on disk; feature `32768` changes three define values in memory only.
 
 **This is a development prototype, not a validated performance mod.** The DLL has not been injected into Stellaris. Late-game speed, authoritative simulation equivalence, save compatibility, and multiplayer remain unverified. Game execution is currently paused at the user's request; see [SESSION_STATE.md](SESSION_STATE.md).
 
@@ -24,6 +24,7 @@ The project currently builds a DLL, an injector for an already-running supported
 | `16` | Observe economic, modifier, pathfinding and AI worker/range spans, plus complete modifier flush calls. This bit alone retains original calculations. | Concurrent publication, one/two-argument forwarding, error-state preservation, finite-buffer behavior, owned-process capture, and seven extracted entry hooks with empty worksets/flush gates. Game timing overhead is unqualified. |
 | `32` | Shorten hits in the existing per-thread modifier scratch cache, retaining its token check and null-valued results. | 444 differential scenarios plus 192 across four worker models, with original initialization/miss instructions and controlled dependencies. Overflow lookup, owner-list publication, guarded reads and fixture hooks are covered; real game dependencies remain unqualified. |
 | `64` | Replace one fixed-point resource-array scaling helper while retaining native overflow, update order and zero/unity shortcuts. | 122,500 scalar cases, 10,738 vector/overlap cases, 24 guarded skip cases and fixture hooks. Synthetic timing shows gains and regressions; game performance is unverified. |
+| `32768` | Tune three engine defines in memory (triggered-modifier delay, automated-fleet search cooldown, job-change threshold), only where the global still holds the vanilla value, so mod defines win. | Reviewed thunk and reader hashes, thunk decoding against the game's own defines file, vanilla-only writes and reader hooks over the real 4.6.0 bytes; seven caught mutations. See [Defines Quick Wins](research/Defines%20Quick%20Wins.md). |
 
 Every feature is opt-in. A zero feature mask validates the host without installing hooks. The injector and the DLL each select the build adapter by exact executable hash and refuse an unknown executable or a feature that build does not offer. The DLL also checks the PE build identity and the complete bytes of every routine it will hook before enabling anything. It stays resident after hook initialization; disable by restarting the game without injection, not by hot unloading.
 
@@ -68,6 +69,8 @@ Build outputs:
 - Standalone test executables and fixture payloads.
 
 Runtime use is intentionally deferred while the user's no-game-execution restriction remains in force. When runtime work resumes, begin with a copied save and isolated profile, qualify one feature at a time, and use the existing validation gates. Do not infer safe use from the executable checksum alone.
+
+To profile a late-game save and rank the backlog by measured time, follow [PROFILING.md](PROFILING.md).
 
 ## Task timing
 

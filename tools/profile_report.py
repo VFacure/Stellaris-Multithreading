@@ -69,12 +69,18 @@ CAVEAT = ('Sampled shares come from suspending threads at intervals: they are bi
 class FunctionMap:
     """Resolves an absolute address to ``module!function`` using the game's unwind table."""
 
-    def __init__(self, modules, ranges, names):
+    def __init__(self, modules, ranges, extents=()):
         self.modules = sorted(modules)
         self.bases = [m[0] for m in self.modules]
         self.ranges = sorted(ranges)
         self.starts = [r[0] for r in self.ranges]
-        self.names = names
+        # Manifest routines as (start, end, name). They are checked first, because a frame-less leaf routine such
+        # as a forwarding jump has no unwind entry of its own.
+        self.extents = sorted(extents)
+        self.extent_starts = [e[0] for e in self.extents]
+        self.names = {}
+        for start, _, name in self.extents:
+            self.names.setdefault(self.function_start(start), name)
 
     def function_start(self, rva):
         """The start of the unwind range containing ``rva``, or ``rva`` itself when no range covers it."""
@@ -92,6 +98,9 @@ class FunctionMap:
         rva = address - base
         if module.lower() != GAME_MODULE:
             return module, rva, None
+        i = bisect.bisect_right(self.extent_starts, rva) - 1
+        if i >= 0 and rva < self.extents[i][1]:
+            return module, self.extents[i][0], self.extents[i][2]
         start = self.function_start(rva)
         return module, start, self.names.get(start)
 
@@ -100,23 +109,25 @@ class FunctionMap:
         return f'{module}!{rva:#x}' + (f' ({name})' if name else '')
 
 
-def manifest_names(manifest, function_start):
-    """Map each manifest routine to the unwind range that contains it, keyed by that range's start."""
-    named = {}
-
-    def add(name, rva):
-        named.setdefault(function_start(int(rva, 16)), name)
-
-    for target in manifest.get('trace', {}).get('targets', []):
-        add(target['name'], target['rva'])
-    for dependency in manifest.get('trace', {}).get('dependencies', []):
-        add(dependency['name'], dependency['rva'])
+def manifest_extents(manifest):
+    """Every routine the build manifest names, as (start rva, end rva, name)."""
+    extents = []
+    trace = manifest.get('trace', {})
+    for routine in trace.get('targets', []) + trace.get('dependencies', []):
+        start = int(routine['rva'], 16)
+        extents.append((start, start + routine['size'], routine['name']))
     for name, routine in manifest.get('routines', {}).items():
-        add(name, routine['rva'])
+        start = int(routine['rva'], 16)
+        extents.append((start, start + routine['size'], name))
         if 'callback_rva' in routine:
-            add('economic_container_callback' if name == 'economic_container_pass' else f'{name}_callback',
-                routine['callback_rva'])
-    return named
+            # The callback's size is not recorded, so it is named through its unwind range only.
+            callback = int(routine['callback_rva'], 16)
+            extents.append((callback, callback + 1,
+                            'economic_container_callback' if name == 'economic_container_pass' else f'{name}_callback'))
+    unique = {}
+    for start, end, name in extents:
+        unique.setdefault(start, (start, end, name))  # a trace target and a routine can share an address
+    return list(unique.values())
 
 
 def read_samples(path):
@@ -142,8 +153,7 @@ def share(part, whole):
 
 def analyze_samples(records, ranges, manifest, main_tid=None, top=25):
     modules = [(r['base'], r['base'] + r['size'], r['name']) for r in records if r['type'] == 'module']
-    preliminary = FunctionMap(modules, ranges, {})
-    functions = FunctionMap(modules, ranges, manifest_names(manifest, preliminary.function_start))
+    functions = FunctionMap(modules, ranges, manifest_extents(manifest))
     threads = {r['tid']: r.get('name', '') for r in records if r['type'] == 'thread'}
     samples = [r for r in records if r['type'] == 'sample']
     end = next(r for r in records if r['type'] == 'end')

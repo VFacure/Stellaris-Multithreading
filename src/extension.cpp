@@ -9,6 +9,8 @@
 #include "task_context.hpp"
 #include "modifier_scratch.hpp"
 #include "task_trace.hpp"
+#include "parallel_guard.hpp"
+#include "define_tuning.hpp"
 #include <cstring>
 
 static volatile LONG initialization=0;
@@ -75,6 +77,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features&smt::modifier_scratch) && !expected_routine(base,build->modifier_scratch)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
+    if((config.features&smt::define_tuning) && !smt::defines_match(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     if((config.features&smt::resource_scale) && !expected_routine(base,build->resource_scale)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
@@ -82,6 +87,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        (!expected_targets(base,build->trace_targets,build->trace_target_count) ||
         !expected_targets(base,build->trace_dependencies,build->trace_dependency_count))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Single-player only. A build with the guard is checked first; a multiplayer session gets no hook at all.
+    if(build->multiplayer.routine.size) {
+        if(!expected_routine(base,build->multiplayer.routine)) { InterlockedExchange(&initialization,0); return smt::modified_code; }
+        if(smt::read_multiplayer(base,build->multiplayer)!=smt::MultiplayerState::single_player) {
+            InterlockedExchange(&initialization,0); return smt::multiplayer_session;
+        }
+        smt::arm_multiplayer_guard(base,build->multiplayer);
     }
     if(config.features==0) { InterlockedExchange(&initialization,0); return smt::ok; }
     HMODULE pinned;
@@ -125,6 +138,16 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features&smt::task_context) && MH_QueueEnableHook(context)!=MH_OK) return smt::hook_error;
     if((config.features&smt::modifier_scratch) && MH_QueueEnableHook(scratch)!=MH_OK)return smt::hook_error;
     if((config.features&smt::resource_scale) && MH_QueueEnableHook(resources)!=MH_OK)return smt::hook_error;
+    void* define_readers[]={base+build->define_readers.int32.rva,base+build->define_readers.fixed64.rva};
+    if(config.features&smt::define_tuning) {
+        smt::configure_define_tuning(base,build->defines,build->define_count);
+        if(MH_CreateHook(define_readers[0],reinterpret_cast<void*>(&smt::int32_reader_entry),
+                         reinterpret_cast<void**>(&smt::original_int32_reader))!=MH_OK ||
+           MH_CreateHook(define_readers[1],reinterpret_cast<void*>(&smt::fixed64_reader_entry),
+                         reinterpret_cast<void**>(&smt::original_fixed64_reader))!=MH_OK ||
+           MH_QueueEnableHook(define_readers[0])!=MH_OK || MH_QueueEnableHook(define_readers[1])!=MH_OK)
+            return smt::hook_error;
+    }
     if(trace_enabled)for(std::size_t i=1;i<trace_count;++i)if(i!=range_trace)
         if(MH_QueueEnableHook(base+build->trace_targets[i].rva)!=MH_OK)return smt::hook_error;
     if(trace_enabled && MH_QueueEnableHook(base+build->trace_targets[range_trace].rva)!=MH_OK)return smt::hook_error;
@@ -134,9 +157,23 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         MH_DisableHook(MH_ALL_HOOKS);
         return smt::hook_error;
     }
+    // Defines the game already read are tuned now; later reads are tuned by the reader hooks.
+    if(config.features&smt::define_tuning) smt::tune_loaded_defines();
     InterlockedExchange(reinterpret_cast<volatile LONG*>(&active_features),static_cast<LONG>(config.features));
     InterlockedExchange(&initialization,2);
     return smt::ok;
+}
+
+// The engine's multiplayer flag now: 0 single-player, 1 multiplayer, 2 unknown (unsupported build or modified
+// guard routine). For a loader that starts the DLL with the game; it does not need SMT_Initialize first.
+extern "C" __declspec(dllexport) DWORD WINAPI SMT_MultiplayerState(void*) {
+    // After initialization the verified guard answers with two loads; before it, verify the host first.
+    if(const auto armed=smt::armed_multiplayer_state(); armed!=smt::MultiplayerState::unknown) return static_cast<DWORD>(armed);
+    const smt::BuildAdapter* build=smt::supported_host();
+    if(!build || !build->multiplayer.routine.size) return static_cast<DWORD>(smt::MultiplayerState::unknown);
+    auto* base=reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr));
+    if(!expected_routine(base,build->multiplayer.routine)) return static_cast<DWORD>(smt::MultiplayerState::unknown);
+    return static_cast<DWORD>(smt::read_multiplayer(base,build->multiplayer));
 }
 
 extern "C" __declspec(dllexport) DWORD WINAPI SMT_ActiveFeatures(void*) {

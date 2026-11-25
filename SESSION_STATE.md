@@ -2,6 +2,28 @@
 
 Updated 2026-11-25.
 
+## 2026-11-25 (M-52): profiling kit, and feature 32768 (define tuning)
+
+- **C1, profiling kit.** `PROFILING.md` is the owner's one-session guide: a clean `smt_sample.exe` capture, then the
+  same stretch with features `16`+`8` and a task-trace capture. `tools/profile_report.py` (new) turns them into a
+  ranked list: main-thread and worker shares per engine phase, per manifest routine, hottest functions, modifier-flush
+  cadence and worker-pass balance from the trace, and the backlog tasks each phase maps to. Manifest routines are
+  named from their own extents first, because frame-less forwarders have no unwind entry (found by running the report
+  against the real executable's unwind table). `tests/test_profile_report.py` checks it on a synthetic capture with a
+  known answer; seven deliberate mutations were caught.
+- **C2, define tuning (bit `32768`, `standalone passed` on 4.6.0).** Re-specced by the owner's vision: no companion
+  mod or defines file. The DLL tunes three defines in memory, only over their vanilla values:
+  `TRIGGERED_MODIFIER_UPDATE_DELAY` 5→10, `AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS` 30→60 and
+  `DEFAULT_CHANGE_JOB_THRESHOLD` 1.05→1.10. Each define has a 29-byte registration thunk naming its global and typed
+  reader (2,491 in 4.6.0; integers `int32`, decimals fixed-point ×100,000). New: `src/define_tuning.*`,
+  `tests/define_tuning_test.cpp`, `tools/verify_define_tuning.py`. Small additions: the manifest `defines` section,
+  generator, adapter types, `smt_api.hpp` bit, `extension.cpp`, `build.ps1`, `test.ps1`, and the 4.4.6 pin in
+  `adapter_test.cpp`. Details, ranking and the values not applied are in `research/Defines Quick Wins.md`.
+
+Built into `build-melchior\` only. `toolsuild.ps1` stops at the DLL link while `parallel_guard.cpp` (Caspar's
+in-flight multiplayer guard) is missing from its DLL line, so the DLL and the adapter, guard and define-tuning tests
+were built by hand with it added. All three passed. The full `test.ps1` run waits for that build line.
+
 ## 2026-11-25 (M-51): features 16 and 32 qualified offline on 4.6.0
 
 Both disabled features are now `standalone passed` in `research/builds/4_6_0_6b23d65a/manifest.json`. Identities,

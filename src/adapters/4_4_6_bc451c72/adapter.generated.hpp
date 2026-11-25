@@ -24,6 +24,8 @@ inline constexpr BuildAdapter build_4_4_6_bc451c72{
     {0x1cc3940,182,"7dbfe6f9d776f42494e63f1b73b34f0c3d6d315653b39710ba7d1eea61a43f35"},{0x10650,0x10658},
     {0x2b96e0,503,"03c63e30493d8ca9cb7df17f0b2eb37f80eefced9c36edfae1fbe523ddbd60b6"},{0x10404,0x10410,30},
     {0x3db080,297,"587cad6faf5fddfdb004ed4397c3000ac7205cd7dbb8665ea478ba0ff73aba39"},
-    build_4_4_6_bc451c72_trace_targets,build_4_4_6_bc451c72_trace_dependencies,7,1,{0x949,0x900,0x901}
+    build_4_4_6_bc451c72_trace_targets,build_4_4_6_bc451c72_trace_dependencies,7,1,{0x949,0x900,0x901},
+    {},
+    nullptr,0,{}
 };
 }

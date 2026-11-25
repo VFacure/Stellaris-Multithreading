@@ -150,6 +150,21 @@
       "flags_offset": "0x10404",
       "entries_offset": "0x10410",
       "inline_count": 30
+    },
+    "multiplayer_flag": {
+      "rva": "0x1b22c40",
+      "size": 54,
+      "sha256": "37a70ff05b3f02a46b10ab18dc9803aa6d26cffc765df2b4caaaf674e6d6a0c9",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x0",
+          "target": "0x3341140"
+        }
+      ],
+      "global_rva": "0x3341140",
+      "flag_offset": "0x180",
+      "note": "Evaluator of the script trigger is_multiplayer (trigger id 0x4885, registered with that name at 0x1c03fe; the boolean trigger vtable 0x2743130 slot 3). Multiplayer when the pointer at global_rva is non-null and its byte at flag_offset is non-zero. The DLL refuses parallel work while it reads true."
     }
   },
   "trace": {
@@ -1184,6 +1199,66 @@
       "bit": 64,
       "state": "standalone passed",
       "note": "Byte-identical to the 4.4.6 routine (same SHA-256); self-contained."
+    },
+    "define_tuning": {
+      "bit": 32768,
+      "state": "standalone passed",
+      "note": "Each tuned define is set through its registration thunk, which loads the section and key strings, the global and the typed reader by RIP-relative address; the DLL checks the thunk bytes and decodes those addresses before writing. A global holding anything but the vanilla value (a mod define) is left alone. See research/Defines Quick Wins.md."
     }
+  },
+  "defines": {
+    "readers": {
+      "int32": {
+        "rva": "0x41cb30",
+        "size": 244,
+        "sha256": "d1fdd13012e08c40475a7cd52ed3e07700114f35c054dd31f0e0f01417721aad"
+      },
+      "fixed64": {
+        "rva": "0x41cc30",
+        "size": 237,
+        "sha256": "6b0589ec2cd219db5de27bcd000c4efc18e8b4f996b6fddd635ea942de1f34fc"
+      }
+    },
+    "values": [
+      {
+        "name": "TRIGGERED_MODIFIER_UPDATE_DELAY",
+        "section": "NGameplay",
+        "thunk": {
+          "rva": "0x40f0d0",
+          "size": 29,
+          "sha256": "b39c898c20c8222a8f3e51eb6f4963208a9da8b56d1a98f4f38972e010788f3d"
+        },
+        "global_rva": "0x3341a58",
+        "kind": "int32",
+        "vanilla": 5,
+        "tuned": 10
+      },
+      {
+        "name": "AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS",
+        "section": "NGameplay",
+        "thunk": {
+          "rva": "0x416270",
+          "size": 29,
+          "sha256": "37070f1a2c8806b533566864dbeee3de50c9d8ab5f2c3f28ec64af435042bf7b"
+        },
+        "global_rva": "0x33415f8",
+        "kind": "int32",
+        "vanilla": 30,
+        "tuned": 60
+      },
+      {
+        "name": "DEFAULT_CHANGE_JOB_THRESHOLD",
+        "section": "NPop",
+        "thunk": {
+          "rva": "0x41b1e0",
+          "size": 29,
+          "sha256": "4c3853985228c18fce48783e97d782d5c0bbb73f9ef069dfccf6099a76323504"
+        },
+        "global_rva": "0x337d650",
+        "kind": "fixed64",
+        "vanilla": 105000,
+        "tuned": 110000
+      }
+    ]
   }
 }

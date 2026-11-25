@@ -17,14 +17,21 @@ ADAPTERS = ROOT / 'src' / 'adapters'
 QUALIFIED = ('contract reviewed', 'standalone passed', 'runtime passed', 'performance accepted')
 STATES = QUALIFIED + ('discovered', 'disabled')
 FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8, task_trace=16,
-                modifier_scratch=32, resource_scale=64)
+                modifier_scratch=32, resource_scale=64, define_tuning=32768)
 # Routines each feature hooks or validates before any code is modified.
 NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'string_equal'],
              economic_batch=['economic_container_pass'], task_context=['task_context_getter'],
              task_trace=['economic_container_pass'], modifier_scratch=['modifier_scratch_getter'],
-             resource_scale=['resource_scale'])
+             resource_scale=['resource_scale'], define_tuning=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
-            'modifier_scratch_getter', 'resource_scale')
+            'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
+# Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
+# are available only on a build that has it, because the DLL refuses parallel work in a multiplayer session.
+GUARD = 'multiplayer_flag'
+PARALLEL_FEATURES_FROM = 128
+# Features at or above PARALLEL_FEATURES_FROM that split no work, so they need no multiplayer guard.
+SERIAL_FEATURES = ('define_tuning',)
+DEFINE_KINDS = ('int32', 'fixed64')
 TRACE_IDS = (1, 2, 3, 4, 5, 6, 7)
 RANGE_TRACE_ID = 6
 
@@ -47,6 +54,35 @@ def check_routine(name, routine):
         if hexnum(external['offset'], f'{name} external offset') >= routine['size']:
             raise SystemExit(f'{name}: external offset outside the routine')
         hexnum(external['target'], f'{name} external target')
+
+
+def check_defines(build, defines):
+    """Tuned defines: each has a 29-byte registration thunk, an aligned global, a kind and two distinct values."""
+    for kind in DEFINE_KINDS:
+        check_routine(f'{build}.defines.readers.{kind}', dict(defines['readers'][kind], externals=[]))
+    names, globals_ = set(), set()
+    for value in defines['values']:
+        what = f'{build}.defines.{value["name"]}'
+        if not re.fullmatch(r'[A-Z][A-Z0-9_]*', value['name']) or not re.fullmatch(r'N[A-Za-z]+', value['section']):
+            raise SystemExit(f'{what}: name and section must be engine define identifiers')
+        check_routine(f'{what}.thunk', dict(value['thunk'], externals=[]))
+        if value['thunk']['size'] != 29:
+            raise SystemExit(f'{what}: a registration thunk is 29 bytes')
+        if value['kind'] not in DEFINE_KINDS:
+            raise SystemExit(f'{what}: kind must be one of {DEFINE_KINDS}')
+        global_rva = hexnum(value['global_rva'], f'{what}.global_rva')
+        if global_rva % (4 if value['kind'] == 'int32' else 8):
+            raise SystemExit(f'{what}: global must be naturally aligned')
+        limit = 2**31 if value['kind'] == 'int32' else 2**63
+        for field in ('vanilla', 'tuned'):
+            if not isinstance(value[field], int) or not -limit <= value[field] < limit:
+                raise SystemExit(f'{what}.{field} must be an integer that fits the kind')
+        if value['vanilla'] == value['tuned']:
+            raise SystemExit(f'{what}: tuned value equals vanilla')
+        if value['name'] in names or global_rva in globals_:
+            raise SystemExit(f'{what}: duplicate define or global')
+        names.add(value['name'])
+        globals_.add(global_rva)
 
 
 def trace_body(build, target, dependencies):
@@ -117,6 +153,19 @@ def load(path):
             raise SystemExit(f'{build}: trace target 1 must be the economic wrapper')
     elif 'trace' in manifest:
         raise SystemExit(f'{build}: trace data present while task tracing is not qualified')
+    if mask & FEATURES['define_tuning']:
+        check_defines(build, manifest['defines'])
+    elif 'defines' in manifest:
+        raise SystemExit(f'{build}: define data present while define tuning is not qualified')
+    if GUARD in manifest['routines']:
+        guard = manifest['routines'][GUARD]
+        global_rva = hexnum(guard['global_rva'], f'{build} {GUARD}.global_rva')
+        hexnum(guard['flag_offset'], f'{build} {GUARD}.flag_offset')
+        rips = [e for e in guard['externals'] if e['kind'] == 'rip']
+        if len(rips) != 1 or guard['externals'] != rips or int(rips[0]['target'], 16) != global_rva:
+            raise SystemExit(f'{build}: {GUARD} must have exactly one external, a RIP load of global_rva')
+    elif mask & ~sum(FEATURES[f] for f in SERIAL_FEATURES) >= PARALLEL_FEATURES_FROM:
+        raise SystemExit(f'{build}: parallel features need the {GUARD} guard routine')
     return manifest, mask
 
 
@@ -127,6 +176,15 @@ def routine_literal(manifest, name, mask):
         return '{}'
     r = manifest['routines'][name]
     return f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+
+
+def guard_literal(manifest):
+    """The multiplayer guard, or an empty one when the build has none (it then offers no parallel feature)."""
+    guard = manifest['routines'].get(GUARD)
+    if not guard:
+        return '{}'
+    return (f'{{{{{guard["rva"]},{guard["size"]},"{guard["sha256"]}"}},'
+            f'{guard["global_rva"]},{guard["flag_offset"]}}}')
 
 
 def adapter_header(manifest, mask):
@@ -157,6 +215,17 @@ def adapter_header(manifest, mask):
     scratch = manifest['routines'].get('modifier_scratch_getter', {})
     scratch_layout = (f'{{{scratch["flags_offset"]},{scratch["entries_offset"]},{scratch["inline_count"]}}}'
                       if mask & FEATURES['modifier_scratch'] else '{}')
+    defines, define_count, readers = 'nullptr', 0, '{}'
+    if mask & FEATURES['define_tuning']:
+        values = manifest['defines']['values']
+        kind = dict(int32='DefineKind::int32', fixed64='DefineKind::fixed64')
+        lines.append(f'inline constexpr DefineTuning {ident}_defines[]={{')
+        lines += [f'    {{"{v["name"]}",{{{v["thunk"]["rva"]},{v["thunk"]["size"]},"{v["thunk"]["sha256"]}"}},'
+                  f'{v["global_rva"]},{kind[v["kind"]]},{v["vanilla"]},{v["tuned"]}}},' for v in values]
+        lines.append('};')
+        defines, define_count = f'{ident}_defines', len(values)
+        r = manifest['defines']['readers']
+        readers = '{' + ','.join(f'{{{r[k]["rva"]},{r[k]["size"]},"{r[k]["sha256"]}"}}' for k in DEFINE_KINDS) + '}'
     lines += [f'inline constexpr BuildAdapter {ident}{{',
               f'    "{build}","{manifest["game_label"]}","{identity["sha256"]}",{identity["image_size"]},{identity["timestamp"]},',
               f'    {mask},',
@@ -166,7 +235,9 @@ def adapter_header(manifest, mask):
               f'    {routine_literal(manifest, "task_context_getter", mask)},{{{flags},{pointer}}},',
               f'    {routine_literal(manifest, "modifier_scratch_getter", mask)},{scratch_layout},',
               f'    {routine_literal(manifest, "resource_scale", mask)},',
-              f'    {trace_targets},{trace_dependencies},{trace_counts},{flush}',
+              f'    {trace_targets},{trace_dependencies},{trace_counts},{flush},',
+              f'    {guard_literal(manifest)},',
+              f'    {defines},{define_count},{readers}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 
