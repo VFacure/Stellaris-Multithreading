@@ -83,6 +83,21 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 | C10 | Autosave off the main thread | none | queued |
 | C11 | Memory: reuse hot short-lived allocations through pools | none | queued |
 
+## Line P: adopting prior art (owner, 2026-11-25)
+
+Two open-source (MIT) projects already speed up Stellaris at engine level. The owner adopts their solutions. We do
+not copy their files blindly. For each one: read how they did it, re-implement it the way this project works
+(recovered on 4.6.0 into the manifest, its own feature bit, our tests), and credit them in `CREDITS.md`. Where code is
+ported closely, keep their MIT copyright notice in `CREDITS.md`. Skip anything that ships script or mod files, or
+that duplicates a task above; in that case fold their idea into that task instead.
+
+| ID | Task | Depends on | Status |
+|---|---|---|---|
+| P1 | **stellaris-perf** ([Yidhar](https://github.com/Yidhar/stellaris-perf), 4.5.x, launcher plugin). Survey every optimization (fleet parallel grain, alloc cache, combat no-copy, flag SIMD and expiry skip, colony monthly batch, pop-jobs single pass, faction batch, modifier cascade gate, AI weight cache, fast save writer, render cap, GUI caches, and the off-by-default ones) into `research/Prior Art - stellaris-perf.md`. Map each to our task or a new port task, with their measured numbers. | none | queued |
+| P2 | Port the stellaris-perf solutions from P1, one task per solution or group, highest measured gain first | P1 | queued |
+| P3 | **stellaris-engine-fixes** ([Anodarai](https://github.com/Anodarai/stellaris-engine-fixes), 4.5.2–4.5.4, `winmm.dll` proxy). Survey every fix (file-lookup and script-loading speed-ups, frame skipping at max speed, combat bookkeeping, fleet automation, AI megastructure placement, AI income target, mimalloc, and the optional numeric fixes) into `research/Prior Art - stellaris-engine-fixes.md`. Map each to our tasks. Its `winmm.dll` proxy is the reference for the installer's loader (I4). | none | queued |
+| P4 | Port the stellaris-engine-fixes solutions from P3, one task per solution or group | P3 | queued |
+
 ## Integration (Star)
 
 | ID | Task | Depends on | Status |
