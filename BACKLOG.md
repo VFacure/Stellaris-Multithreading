@@ -17,6 +17,8 @@ private `VFacure/Stellaris-Multithreading` repository.
 **Assignment record.** This file is the single record of who does what. The Star keeps every row's Status and
 worker current whenever a task starts or finishes. Workers read it and never edit it.
 
+**Testing policy (owner, 2026-11-25).** The owner does not live-test each step. When the whole plan is done, the owner runs one profile of vanilla and one of the modded game, and compares them. Until then, the gate for every task is the project's standalone tests: fixtures, differential or behavioural tests, and caught mutations. **Any change that breaks nothing is kept, however small the gain; even 1% is worth taking.** Less accurate AI economics and the loss of multiplayer are not costs.
+
 ## Owner's decisions, 2026-11-25
 - **Single-player only.** The mod refuses multiplayer. Cross-machine determinism and desync are not constraints.
   Within one game, results must still be correct: no races, no corruption, no crashes.
@@ -69,7 +71,7 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 
 | ID | Task | Depends on | Status |
 |---|---|---|---|
-| C1 | Profiling kit for the owner: a step-by-step late-game session with feature 16 and `smt_sample.exe`, plus the analysis script that turns the capture into a hotspot list | none | running (M-52) |
+| C1 | End-of-project profiling kit: one guide and script for the owner's single vanilla-vs-modded comparison on the same late-game save (same seed, same days, same speed), plus the capture analysis that turns feature 16 and `smt_sample.exe` data into a hotspot list | none | running (M-52) |
 | C2 | Engine-side defines: find the 4.6 defines that set update intervals and recalculation frequency, and have the DLL set better values in memory after load (no companion mod, no files); `research/Defines Quick Wins.md` lists each with its effect and risk | none | running (M-52) |
 | C3 | Weekly AI: every AI empire's planet economy, job reshuffles and country updates settle weekly (monthly where it fits) on cached values; the player stays daily | none | queued |
 | C4 | Coalesce modifier recalculation: a planet or empire marked dirty many times in one day recalculates once | none | queued |
@@ -85,8 +87,8 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 
 | ID | Task | Depends on | Status |
 |---|---|---|---|
-| I1 | Swap `build-m51\` in as `build\` after the owner's current test (details below) | owner's test | owner |
-| I2 | Merge each finished line's build into one build for the owner's next live test, with one validation report | finished tasks | queued |
+| I1 | Swap `build-m51\` in as `build\` (details below); no live test gates it any more | none | queued |
+| I2 | Merge every finished line into one build and one validation report, and keep it merged as tasks land; the owner tests only the final build | finished tasks | queued |
 | I3 | Final audit: confirm the shipped product touches no script file (`.txt`, `.yml`, defines, mod folders); anything found moves into the DLL | all other tasks | queued |
 | I4 | **Delivery: the installer.** One executable the owner ships. It checks the exact Stellaris build, installs a loader so the DLL loads by itself when the game starts (no manual injection, no paused game), refuses multiplayer, and offers a clean uninstall and rollback. It changes nothing outside what it installs. Replaces today's manual `smt_inject.exe` step. | A1 | queued |
 | V1 | **Review features 1–64** (Astra's work): check each against the vision and against how often the engine really calls it, improve whatever can be made faster or broader (for example cover more call sites or more routines of the same kind), keep what is already right, and rebuild anything that contradicts the vision | none | queued |
