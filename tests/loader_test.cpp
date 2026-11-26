@@ -153,6 +153,7 @@ int wmain(int argc,wchar_t** argv) {
     check(started.facts["time_works"]=="1","a forwarded winmm call works in the host");
     check(started.facts["started"]=="1","the loader starts the extension");
     check(started.facts["features"]==std::to_string(chosen_mask),"the extension gets exactly the features turned on ("+started.facts["features"]+")");
+    check(started.facts["features2"]=="0","the extension gets an empty second mask word ("+started.facts["features2"]+")");
     check(started.facts["started_before_crt"]=="1","the extension starts before the host's C runtime");
     check(started.facts["entry_restored"]=="1","the entry point holds its own bytes when the extension starts");
     check(logged(started,"status 0 (ok)") && logged(started,"loader " SMT_STRINGIZE(SMT_VERSION)),"the log names the version and the status:\n"+started.log);
@@ -176,7 +177,11 @@ int wmain(int argc,wchar_t** argv) {
 
     auto real=run(build,root,{"real_extension",L"stellaris.exe",L"stellaris_mt.dll",chosen,nullptr});
     check(real.exit==0 && real.facts["host_main_ran"]=="1","the host runs to the end with the real extension");
-    check(logged(real,"status 2 (unsupported game build), active features 0x0"),"the real extension refuses the stand-in game:\n"+real.log);
+    check(logged(real,"status 2 (unsupported game build), active features 0x0, second word 0x0"),"the real extension refuses the stand-in game:\n"+real.log);
+    // A settings file cannot start an injector-only feature: the reader refuses the name, so nothing is started.
+    auto injector_only=run(build,root,{"injector_only",L"stellaris.exe",L"loader_fake_extension.dll","[features]\r\ncountry_write_watch = on\r\n",nullptr});
+    check(injector_only.facts["started"]!="1" && logged(injector_only,"is started by the injector only; nothing started"),
+          "an injector-only feature in the settings file starts nothing:\n"+injector_only.log);
 
     remove_tree(root);
     if(failures) return 1;

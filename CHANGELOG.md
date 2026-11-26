@@ -91,6 +91,23 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 - 2^51 `modifier_coalesce`: on top of the modifier cascade gate, an AI country's modifier node is rebuilt by the gate
   once a game day; later invalidations that day are left to the engine's single rebuild, and the children are at
   most a day behind. The gate gained a null-by-default hook for it (C4, M-57, Melchior).
+- 2^55 `ai_unmet_monthly`: on top of weekly AI, an AI empire that has no communications with any human-controlled country
+  plans on one day a month instead of one a week (C6, M-58, Melchior).
+- **Mid-routine hooks** (`mid_hook.hpp`): a reviewed run of whole instructions inside an engine routine jumps to a stub
+  that hands the registers to a C++ handler and resumes at one of up to four reviewed addresses (M-58, Melchior).
+- 2^52 `ai_colony_ships`, 2^53 `ai_construction_ships`, 2^54 `ai_boss_threat_floor`, 2^60 `ai_opportunist_wars`, 2^61
+  `ai_war_plan_check`: idle colony ships stop blocking new ones after 180 days; idle construction ships search wider after
+  60 and 120 days; a boss counts for at least its cached fleet power; an opportunist AI weighs the target's own wars; a
+  war the rules forbid scores 0 and a stopped preparation asks for a strategic refresh. From stellaris-engine-fixes by
+  Anodarai (MIT) (P4, M-58, Melchior).
+- 2^62 `ai_build_plan_keep`: the AI's monthly build plan lasts the month. Before the weekly walk, items whose colony is
+  unusable or already building wait at the end of the plan; after it, what the walk did not order is kept instead of
+  deleted. From stellaris-engine-fixes by Anodarai (MIT, `build_plan_keep`) (P4, M-59, Melchior).
+- 2^63 `ai_build_plan_skip`: the weekly walk passes over an item it cannot order instead of stopping there. From
+  stellaris-engine-fixes by Anodarai (MIT, `build_plan_skip_unaffordable`) (P4, M-59, Melchior).
+- Second word, bit 42 `numeric_resource_amount`: `AddResource` keeps whole units in 64 bits on both branches instead of
+  wrapping above 2,147,483,647. Two same-length in-place patches, no cost. From stellaris-engine-fixes by Anodarai
+  (MIT, `resource_amount_rounding`) (P4 numeric group, M-59, Melchior).
 - 2^27 `mega_afford_cache`: an AI looking for a megastructure site works out whether it can afford each type once per
   search instead of once per system. From stellaris-engine-fixes by Anodarai (MIT; they measured −2.0 % per game day on
   4.5.4) (P4, Melchior).

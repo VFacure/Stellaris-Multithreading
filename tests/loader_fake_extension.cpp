@@ -18,6 +18,7 @@ struct State {
     LONG crt_at;            // sequence number of the host's static constructor
     unsigned long long features;
     int entry_restored;     // 1 when the entry point's bytes equal the file's at SMT_Initialize
+    unsigned long long features2;   // the second mask word; last, so the host reads the fields above where they were
 } state{};
 char version[32];
 
@@ -50,13 +51,19 @@ extern "C" __declspec(dllexport) const char* WINAPI SMT_Version() {
 extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     const auto* config=static_cast<const smt::StartConfig*>(parameter);
     state.started_at=++state.sequence;
-    state.features=config->magic==smt::api_magic && config->size==sizeof(smt::StartConfig)?config->features:~0ull;
+    const bool known=config->magic==smt::api_magic && config->size==sizeof(smt::StartConfig);
+    state.features=known?config->features:~0ull;
+    state.features2=known?config->features2:~0ull;
     state.entry_restored=entry_matches_file();
     return smt::ok;
 }
 extern "C" __declspec(dllexport) DWORD WINAPI SMT_ActiveFeatures(void* mask) {
     std::memcpy(mask,&state.features,sizeof(state.features));
     return state.features!=0;
+}
+extern "C" __declspec(dllexport) DWORD WINAPI SMT_ActiveFeatures2(void* mask) {
+    std::memcpy(mask,&state.features2,sizeof(state.features2));
+    return state.features2!=0;
 }
 // Called by the host's static constructor, during its C runtime start-up.
 extern "C" __declspec(dllexport) void Fake_MarkCrt() { state.crt_at=++state.sequence; }

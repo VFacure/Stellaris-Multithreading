@@ -22,14 +22,14 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
                 render_cap=16384, weekly_jobs=131072, research_cadence=256,
                 combat_skip_empty=262144, fleet_power_cache=2**23,
                 mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, pop_jobs_single_pass=2**20, save_fast_format=2**21, modifier_cascade_gate=2**22, alloc_cache=2**32, colony_monthly_batch=2**33, pop_jobs_node_batch=2**35, flag_simd=2**36, flag_expiry_skip=2**37, ai_weight_cache=2**38, rule_cache=2**34, opinion_cache=2**39,
-                income_target_rounds=2**30, fleet_intel_cache=2**29, mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40, ship_exp_idle=2**41, ai_ship_regen_weekly=2**42, ai_war_distance=2**49, ai_survey_monthly=2**50, modifier_coalesce=2**51, ai_unmet_monthly=2**55, ai_colony_ships=2**52, ai_construction_ships=2**53, ai_boss_threat_floor=2**54, ai_opportunist_wars=2**60, ai_war_plan_check=2**61, logistics_class_cache=2**43)
+                income_target_rounds=2**30, fleet_intel_cache=2**29, mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40, ship_exp_idle=2**41, ai_ship_regen_weekly=2**42, ai_war_distance=2**49, ai_survey_monthly=2**50, modifier_coalesce=2**51, ai_unmet_monthly=2**55, ai_colony_ships=2**52, ai_construction_ships=2**53, ai_boss_threat_floor=2**54, ai_opportunist_wars=2**60, ai_war_plan_check=2**61, logistics_class_cache=2**43, path_day_cache=2**44, cursor_eta_throttle=2**45, ai_build_plan_keep=2**62, ai_build_plan_skip=2**63)
 # The feature mask is two 64-bit words (smt_api.hpp: Feature, then Feature2). Here it is one integer: a feature of the
 # second word is its bit shifted up by WORD_BITS. A manifest writes such a feature as its bit within the word plus
 # "word": 2, so no JSON reader meets an integer above 64 bits.
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, numeric_resource_amount=2**42)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -43,7 +43,7 @@ NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'strin
              resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[],
              fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[],
              combat_skip_empty=[], fleet_power_cache=[],
-             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], ai_war_plan_check=[], logistics_class_cache=[])
+             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], ai_war_plan_check=[], logistics_class_cache=[], path_day_cache=[], cursor_eta_throttle=[], ai_build_plan_keep=[], ai_build_plan_skip=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -53,7 +53,7 @@ PARALLEL_FEATURES_FROM = 128
 # Features at or above PARALLEL_FEATURES_FROM that split no work, so they need no multiplayer guard.
 SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_empty', 'fleet_power_cache',
                    'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'alloc_cache', 'colony_monthly_batch', 'pop_jobs_node_batch', 'flag_simd', 'flag_expiry_skip', 'ai_weight_cache', 'rule_cache', 'opinion_cache',
-                   'income_target_rounds', 'fleet_intel_cache', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce', 'logistics_class_cache')
+                   'income_target_rounds', 'fleet_intel_cache', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce', 'logistics_class_cache', 'path_day_cache', 'cursor_eta_throttle', 'ai_build_plan_keep', 'ai_build_plan_skip')
 # The second word's features: none needs a routine of the shared list, and none splits work.
 NEEDS.update({name: [] for name in SECOND_WORD_FEATURES})
 SERIAL_FEATURES += tuple(SECOND_WORD_FEATURES)
@@ -248,6 +248,71 @@ def check_research_cadence(build, research, manifest, mask):
                          'and the gain routine the modifier once')
     for key in ('array_new_rva', 'country_call_rva'):
         hexnum(research['evidence'][key], f'{build}.research_cadence.evidence.{key}')
+
+
+# Country write watch (Caspar; second-word feature country_write_watch): the candidates of the country daily update,
+# the country class and the watched globals; tools/country_write_watch.py checks them against the instructions.
+WATCH_CANDIDATE_CAPACITY = 8   # watch_candidate_capacity (src/build_adapter.hpp); StartConfig::write_watch has 8 bits
+WATCH_RESERVED_NAMES = ('reads',)  # the injector's own word beside the candidate names
+
+
+def check_country_write_watch(build, watch, mask):
+    what = f'{build}.country_write_watch'
+    if not mask & FEATURES['weekly_ai']:
+        raise SystemExit(f'{what}: needs weekly AI qualified (the country registry and the country id)')
+    for name in ('daily_update', 'deleting_destructor'):
+        check_routine(f'{what}.{name}', dict(watch[name], externals=[]))
+    daily = int(watch['daily_update']['rva'], 16)
+    daily_end = daily + watch['daily_update']['size']
+    size = hexnum(watch['country_size'], f'{what}.country_size')
+    hexnum(watch['country_vtable_rva'], f'{what}.country_vtable_rva')
+    if size < 0x1000 or size % 8:
+        raise SystemExit(f'{what}.country_size must be a multiple of 8, at least a page')
+    candidates = watch['candidates']
+    if not 0 < len(candidates) <= WATCH_CANDIDATE_CAPACITY:
+        raise SystemExit(f'{what}: 1 to {WATCH_CANDIDATE_CAPACITY} candidates')
+    for c in candidates:
+        check_routine(f'{what}.{c["name"]}', dict(c, externals=[]))
+        if not re.fullmatch(r'[a-z][a-z_]*', c['name']) or c['name'] in WATCH_RESERVED_NAMES:
+            raise SystemExit(f'{what}: candidate name {c["name"]!r} must be a lowercase word, not one of {WATCH_RESERVED_NAMES}')
+        offset = hexnum(c['country_offset'], f'{what}.{c["name"]}.country_offset')
+        if offset % 8 or offset >= size:
+            raise SystemExit(f'{what}.{c["name"]}.country_offset must be 8-byte aligned and inside the country')
+        if not daily <= hexnum(c['call_site_rva'], f'{what}.{c["name"]}.call_site_rva') < daily_end:
+            raise SystemExit(f'{what}.{c["name"]}: the call site must be inside the daily update')
+    if len({c['name'] for c in candidates}) != len(candidates) or len({c['rva'] for c in candidates}) != len(candidates):
+        raise SystemExit(f'{what}: candidate names and routines must differ')
+    for g in watch['globals']:
+        if not re.fullmatch(r'[a-z][a-z0-9_]*', g['name']) or not isinstance(g['pointer'], bool):
+            raise SystemExit(f'{what}: global {g["name"]!r} needs a lowercase name and a boolean `pointer`')
+        hexnum(g['rva'], f'{what}.{g["name"]}.rva')
+        if not 0 < hexnum(g['size'], f'{what}.{g["name"]}.size') <= 0x100000:
+            raise SystemExit(f'{what}.{g["name"]}.size must be 1 byte to 1 MB')
+        if g['pointer'] and int(g['rva'], 16) % 8:
+            raise SystemExit(f'{what}.{g["name"]}: a pointer global must be 8-byte aligned')
+    if len({g['name'] for g in watch['globals']}) != len(watch['globals']):
+        raise SystemExit(f'{what}: global names must differ')
+    for key in ('sized_delete_rva', 'destructor_rva'):
+        hexnum(watch['evidence'][key], f'{what}.evidence.{key}')
+
+
+def country_write_watch_literal(ident, manifest, mask, lines):
+    if not mask & FEATURES['country_write_watch']:
+        return '{}'
+    w = manifest['country_write_watch']
+    routine = lambda x: f'{{{x["rva"]},{x["size"]},"{x["sha256"]}"}}'
+    lines.append(f'inline constexpr WatchCandidate {ident}_watch_candidates[]={{')
+    lines += [f'    {{"{c["name"]}",{routine(c)},{c["country_offset"]},{c["call_site_rva"]}}},' for c in w['candidates']]
+    lines.append('};')
+    globals_ = 'nullptr'
+    if w['globals']:
+        lines.append(f'inline constexpr WatchedGlobal {ident}_watched_globals[]={{')
+        lines += [f'    {{"{g["name"]}",{g["rva"]},{g["size"]},{"true" if g["pointer"] else "false"}}},' for g in w['globals']]
+        lines.append('};')
+        globals_ = f'{ident}_watched_globals'
+    return ('{' + ','.join([routine(w['daily_update']), routine(w['deleting_destructor']), w['country_vtable_rva'],
+                            w['country_size'], f'{ident}_watch_candidates', str(len(w['candidates'])),
+                            globals_, str(len(w['globals']))]) + '}')
 
 
 def check_combat_skip_empty(build, combat):
@@ -1170,6 +1235,58 @@ def logistics_literal(manifest, mask):
     return '{' + ','.join([routine(c[name]) for name in LOGISTICS_ROUTINES] + [c['site']] + values) + '}'
 
 
+# Path cache (Balthazar, B-29; src/path_cache.hpp): one detour on the general path request serves both features. Its
+# routines, the fields in PathCacheLayout's order and the two site lists; tools/path_cache.py reads every one from the
+# instructions.
+PATH_CACHE_FEATURES = ('path_day_cache', 'cursor_eta_throttle')
+PATH_CACHE_ROUTINES = ('request', 'context', 'insert', 'builder', 'owner_changed')
+PATH_CACHE_FIELDS = ('out_count_offset', 'vector_offset', 'vector_count_offset', 'vector_data_offset', 'vector_capacity_offset',
+                     'waypoint_size', 'position_offset', 'position_size', 'system_id_offset', 'fleet_id_offset', 'valid_slot',
+                     'context_size', 'context_owner_offset')
+PATH_CACHE_MAX_SITES = 64  # src/gui_cache.hpp, GuiSites::capacity
+
+
+def check_path_cache(build, cache, mask):
+    name = f'{build}.path_cache'
+    if not mask & FEATURES['weekly_ai']:
+        raise SystemExit(f'{name}: needs weekly AI qualified (its game date and the human test)')
+    for r in PATH_CACHE_ROUTINES:
+        check_routine(f'{name}.{r}', cache[r])
+    if len({cache[r]['rva'] for r in PATH_CACHE_ROUTINES}) != len(PATH_CACHE_ROUTINES):
+        raise SystemExit(f'{name}: the five routines must differ')
+    calls = [e['target'] for e in cache['request']['externals'] if e['kind'] == 'call']
+    if cache['context']['rva'] not in calls or cache['insert']['rva'] not in calls:
+        raise SystemExit(f'{name}: the request must call the context builder and the append the hook uses')
+    v = {k: hexnum(cache[k], f'{name}.{k}') for k in PATH_CACHE_FIELDS}
+    if v['vector_offset'] + v['vector_count_offset'] != v['out_count_offset']:
+        raise SystemExit(f'{name}: the count of the waypoint vector must be the count of the out path')
+    if not 0 < v['position_size'] <= 0x20 or not 0 < v['context_size'] <= 0x40 or not 0 < v['waypoint_size'] <= 0x40:
+        raise SystemExit(f'{name}: a position fits 0x20 bytes, a context 0x40 and a waypoint 0x40 (src/path_cache.cpp)')
+    if v['context_owner_offset'] % 8 or v['context_owner_offset'] + 8 > v['context_size'] or v['valid_slot'] % 8:
+        raise SystemExit(f'{name}: the context owner is an aligned pointer inside the context; a vtable slot is aligned')
+    if not 50 <= cache['eta_max_age_ms'] <= 2000 or not 1 <= cache['max_waypoints'] <= 4096:
+        raise SystemExit(f'{name}: eta_max_age_ms 50 to 2000, max_waypoints 1 to 4096')
+    check_gui_sites(build, 'path_cache', [dict(s, evidence='fleet site') for s in cache['sites']], PATH_CACHE_MAX_SITES)
+    if len(cache['eta_sites']) != 1:
+        raise SystemExit(f'{name}: exactly one ETA site')
+    check_gui_sites(build, 'path_cache', [dict(s, evidence='ETA site') for s in cache['eta_sites']], 1)
+    if {s['site'] for s in cache['sites']} & {s['site'] for s in cache['eta_sites']}:
+        raise SystemExit(f'{name}: a site is either a fleet site or the ETA site')
+    if not cache.get('evidence'):
+        raise SystemExit(f'{name} needs its evidence')
+
+
+def path_cache_literal(ident, manifest, mask, lines):
+    if not mask & sum(FEATURES[f] for f in PATH_CACHE_FEATURES):
+        return '{}'
+    c = manifest['path_cache']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    sites = gui_sites_literal(ident, 'path_sites', c['sites'], lines)
+    eta = gui_sites_literal(ident, 'path_eta_sites', c['eta_sites'], lines)
+    values = [c[k] for k in PATH_CACHE_FIELDS] + [str(c['eta_max_age_ms']), str(c['max_waypoints'])]
+    return '{' + ','.join([routine(c[name]) for name in PATH_CACHE_ROUTINES] + values + [sites, eta]) + '}'
+
+
 # Rule and opinion caches (Caspar; features rule_cache and opinion_cache): the game rule evaluator and the opinion
 # routine, each hooked by its own feature. Both live inside the AI weight cache's country AI update window, so they need
 # that feature's data. tools/ai_update_caches.py reads the facts from the instructions.
@@ -1263,6 +1380,73 @@ def ai_mid_fixes_literal(manifest, mask):
                            [site(f['war_plan']['refresh'])] +
                            [f['war_plan'][k] for k in ('relation_country', 'country_id', 'country_db', 'declare_war', 'vtable',
                                                         'ai_flags', 'preparing', 'need_refresh')]) + '}')
+
+
+# AI build plan (Melchior, M-59): the walk, its two runs and the fields the handlers read; tools/ai_build_plan.py proves
+# every value from the instructions.
+AI_BUILD_PLAN_FEATURES = ('ai_build_plan_keep', 'ai_build_plan_skip')
+AI_BUILD_PLAN_ROUTINES = ('walk', 'clear', 'check', 'resolve_colony', 'has_queued', 'create_plan')
+AI_BUILD_PLAN_FIELDS = ('strategy', 'plan', 'array_data', 'array_count', 'item_size', 'frame_slot', 'null_buildable',
+                        'colony_check_object', 'colony_check_slot')
+
+
+def check_ai_build_plan(build, plan):
+    name = f'{build}.ai_build_plan'
+    for key in AI_BUILD_PLAN_ROUTINES:
+        check_routine(f'{name}.{key}', plan[key])
+    walk = plan['walk']
+    start, end = int(walk['rva'], 16), int(walk['rva'], 16) + walk['size']
+    for key, length, targets in (('keep', 10, ('resume',)), ('skip', 6, ('passed', 'failed'))):
+        check_mid_site(f'{name}.{key}', dict(plan[key], routine=walk), length)
+        for target in targets:
+            hexnum(plan[key][target], f'{name}.{key}.{target}')
+            if not start <= int(plan[key][target], 16) < end:
+                raise SystemExit(f'{name}.{key}.{target}: must lie inside the walk')
+    for key in AI_BUILD_PLAN_FIELDS:
+        hexnum(plan[key], f'{name}.{key}')
+    if int(plan['item_size'], 16) != 16:
+        raise SystemExit(f'{name}: the plan items are 16 bytes')
+    for callee in ('resolve_colony', 'clear'):
+        if not any(e['kind'] == 'call' and e['target'] == plan[callee]['rva'] for e in walk['externals']):
+            raise SystemExit(f'{name}: the walk does not call {callee}')
+
+
+def ai_build_plan_literal(manifest, mask):
+    if not mask & sum(FEATURES[f] for f in AI_BUILD_PLAN_FEATURES):
+        return '{}'
+    p = manifest['ai_build_plan']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    site = lambda s: ('{' + routine(p['walk']) + f',{s["site"]},{len(bytes.fromhex(s["original"]))},{{' +
+                      ','.join(f'0x{b:02x}' for b in bytes.fromhex(s['original'])) + '}}')
+    return ('{' + ','.join([routine(p[k]) for k in AI_BUILD_PLAN_ROUTINES] +
+                           [site(p['keep']), p['keep']['resume'], site(p['skip']), p['skip']['passed'], p['skip']['failed']] +
+                           [p[k] for k in AI_BUILD_PLAN_FIELDS]) + '}')
+
+
+# Numeric fixes (Melchior, M-59): AddResource and its two in-place patches; tools/numeric_fixes.py proves them.
+def check_numeric_fixes(build, fixes):
+    name = f'{build}.numeric_fixes.resource_amount'
+    r = fixes['resource_amount']
+    check_routine(name + '.routine', r['routine'])
+    start = int(r['routine']['rva'], 16)
+    if len(r['patches']) != 2:
+        raise SystemExit(f'{name}: two patches')
+    for i, p in enumerate(r['patches']):
+        site = hexnum(p['site'], f'{name}.patches[{i}].site')
+        original, patched = bytes.fromhex(p['original']), bytes.fromhex(p['patched'])
+        if not 0 < len(original) == len(patched) <= 4 or not start <= site <= start + r['routine']['size'] - len(original):
+            raise SystemExit(f'{name}.patches[{i}]: same-length bytes (at most 4) inside the routine')
+
+
+def numeric_fixes_literal(manifest, mask):
+    if not mask & FEATURES['numeric_resource_amount']:
+        return '{}'
+    r = manifest['numeric_fixes']['resource_amount']
+    routine = f'{{{r["routine"]["rva"]},{r["routine"]["size"]},"{r["routine"]["sha256"]}"}}'
+    byte_rows = lambda key: '{' + ','.join('{' + ','.join(f'0x{b:02x}' for b in bytes.fromhex(p[key])) + '}' for p in r['patches']) + '}'
+    return ('{' + routine + ',{' + ','.join(p['site'] for p in r['patches']) + '},{' +
+            ','.join(str(len(bytes.fromhex(p['original']))) for p in r['patches']) + '},' + byte_rows('original') + ',' +
+            byte_rows('patched') + '}')
 
 
 def ai_update_caches_literal(manifest, mask):
@@ -1396,6 +1580,10 @@ def load(path):
         check_research_cadence(build, manifest['research_cadence'], manifest, mask)
     elif 'research_cadence' in manifest:
         raise SystemExit(f'{build}: research cadence data present while research cadence is not qualified')
+    if mask & FEATURES['country_write_watch']:
+        check_country_write_watch(build, manifest['country_write_watch'], mask)
+    elif 'country_write_watch' in manifest:
+        raise SystemExit(f'{build}: country write watch data present while the feature is not qualified')
     if mask & FEATURES['combat_skip_empty']:
         check_combat_skip_empty(build, manifest['combat_skip_empty'])
     elif 'combat_skip_empty' in manifest:
@@ -1478,6 +1666,18 @@ def load(path):
         raise SystemExit(f'{build}: rule and opinion cache data present while neither feature is qualified')
     if mask & sum(FEATURES[f] for f in AI_MID_FEATURES):
         check_ai_mid_fixes(build, manifest['ai_mid_fixes'], mask)
+    if mask & sum(FEATURES[f] for f in AI_BUILD_PLAN_FEATURES):
+        check_ai_build_plan(build, manifest['ai_build_plan'])
+    if mask & FEATURES['numeric_resource_amount']:
+        check_numeric_fixes(build, manifest['numeric_fixes'])
+    elif 'numeric_fixes' in manifest:
+        raise SystemExit(f'{build}: numeric fix data present while no numeric fix is qualified')
+    elif 'ai_build_plan' in manifest:
+        raise SystemExit(f'{build}: build plan data present while neither feature is qualified')
+    if mask & sum(FEATURES[f] for f in PATH_CACHE_FEATURES):
+        check_path_cache(build, manifest['path_cache'], mask)
+    elif 'path_cache' in manifest:
+        raise SystemExit(f'{build}: path cache data present while neither feature is qualified')
     unmet_needs = FEATURES['weekly_ai']
     if mask & FEATURES["ai_unmet_monthly"] and (mask & unmet_needs) != unmet_needs:
         raise SystemExit(f'{build}.ai_unmet_monthly: needs weekly_ai qualified')
@@ -1580,9 +1780,12 @@ def adapter_header(manifest, mask):
     cursor_path = cursor_path_cache_literal(ident, manifest, mask, lines)
     cascade_gate = cascade_gate_literal(ident, manifest, mask, lines)
     colony_batch = colony_batch_literal(ident, manifest, mask, lines)
+    write_watch = country_write_watch_literal(ident, manifest, mask, lines)
+    path_cache = path_cache_literal(ident, manifest, mask, lines)
     lines += [f'inline constexpr BuildAdapter {ident}{{',
               f'    "{build}","{manifest["game_label"]}","{identity["sha256"]}",{identity["image_size"]},{identity["timestamp"]},',
               f'    {mask & WORD_MASK}ull,{mask >> WORD_BITS}ull,',
+              f'    {write_watch},',
               f'    {routine_literal(manifest, "byte_compare", mask)},',
               f'    {routine_literal(manifest, "string_equal", mask)},',
               f'    {routine_literal(manifest, "economic_container_pass", mask)},{economic_callback},',
@@ -1620,8 +1823,11 @@ def adapter_header(manifest, mask):
               f'    {flag_scan_literal(manifest, mask)},',
               f'    {ai_weight_literal(manifest, mask)},',
               f'    {logistics_literal(manifest, mask)},',
+              f'    {path_cache},',
               f'    {ai_update_caches_literal(manifest, mask)},',
-              f'    {ai_mid_fixes_literal(manifest, mask)}',
+              f'    {ai_mid_fixes_literal(manifest, mask)},',
+              f'    {ai_build_plan_literal(manifest, mask)},',
+              f'    {numeric_fixes_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

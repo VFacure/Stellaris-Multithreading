@@ -133,8 +133,9 @@ int main() {
     auto after=snapshot(game);
     check(after[L"winmm.dll"]==loader_v1 && after[L"stellaris_mt.dll"]==extension_v1,"fresh install writes the loader and the extension");
     const auto settings=smt::parse_settings(after[L"stellaris_mt.ini"]);
-    check(settings.valid && settings.named==stand_in->features && settings.enabled==smt::default_features(stand_in->features),
-          "fresh install lists every offered feature, observers off and the rest on");
+    const auto stand_in_offers=smt::offered_features(*stand_in);
+    check(settings.valid && settings.named==(stand_in_offers&~smt::injector_only_features) && settings.enabled==smt::default_features(stand_in_offers),
+          "fresh install lists every offered feature the settings file can start, observers off and the rest on");
     check(after.count(L"stellaris_mt_install.txt")==1 && after.size()==before.size()+5,"fresh install adds the three files, the record and the backup folder only");
     for(const auto& [name,content]:before) check(after[name]==content,"fresh install leaves "+narrow(name)+" untouched");
     check(install(environment,v1,false).exit==done && snapshot(game)==after,"installing the same version again changes nothing");

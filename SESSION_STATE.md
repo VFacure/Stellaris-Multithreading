@@ -2,6 +2,66 @@
 
 Updated 2026-11-26.
 
+## 2026-11-26 (M-59, Melchior): M-58 finished: the build plan pair (2^62, 2^63) and the first numeric port (second word, bit 42); C7 and C8 mapped, not built
+
+M-58 stopped at its usage limit without a record. What it built is in the code: the mid-routine hook framework
+(`mid_hook.*`), 2^55 `ai_unmet_monthly` (C6) and five AI ports on it (2^52, 2^53, 2^54, 2^60, 2^61, `ai_mid_fixes.*`).
+Their CHANGELOG and CREDITS lines are written now.
+
+**2^62 `ai_build_plan_keep` and 2^63 `ai_build_plan_skip`, `standalone passed`** (stellaris-engine-fixes, `build_plan_keep`
+and `build_plan_skip_unaffordable`). Their 4.5 walk pattern no longer matches; `tools/ai_build_plan.py` re-derives
+every site on 4.6.0:
+
+- The walk `CAIInteriorMinister::BuildAndUpgradeDistrictsAndBuildings` is `0xccfd90` (the AI's weekly update calls it
+  at `0xcc1829`). Its plan is the 16-byte item array at strategy `+0x30` (minister `+0x70`), kept at `[rsp+20h]`.
+- Keep: the walk's entry is hooked (MinHook) and first moves items whose colony is unusable or already building to the
+  end, with the item check's own first two tests (ResolveColony `0xd0a660`, the colony's usable virtual at `+8` slot
+  `+8`, HasQueued `0xef15b0`). The walk's closing `mov rcx,[rsp+20h] ; call Clear` (10 bytes at `0xcd031a`) is a
+  mid-routine run whose handler drops the ordered (null) slots and the null buildable `0x333ef38` and keeps the rest.
+  CreateBuildPlan `0xc4cad0`, called by the monthly update `0xcc1b90`, clears the plan first thing, so nothing outlives
+  the month. The tool's run proof allows that one `call`, because the handler does its work.
+- Skip: the failed check's `je` (6 bytes at `0xccfe5f`) is a mid-routine run with two continuations: `0xccfe65` when
+  the check passed, the loop's continue `0xcd02e9` when it failed.
+- Both live in `src/ai_build_plan.*`, not in Balthazar's code-patch table. Their runs join `ai_mid_hooks` in
+  `extension.cpp` (now 8 slots), so every write, rollback and shutdown restore covers them.
+
+`tests/ai_build_plan_test.cpp` lays the walk, Clear, the item check, ResolveColony and HasQueued out at their own RVAs.
+After the production checks it replaces the walk's callees with thunks (the item check, ResolveColony, HasQueued and the
+five ordering routines, each confirmed as a direct callee of the walk), so the walk and Clear that run are the engine's.
+Over random months (a new plan, four weekly walks, colonies and affordability changing), plain, keep, skip and both,
+also four walkers on threads at once: 8,400 walks equal the model of the engine, and no buildable is leaked or freed
+twice. Seven mutations were caught (the usable slot, HasQueued, the null buildable global, the strategy field, the skip
+continuations swapped, keep without its run, keep without its entry), and the production checks refuse a moved image,
+another item size, wrong run bytes and a changed CreateBuildPlan.
+
+**Second word, bit 42 `numeric_resource_amount`, `standalone passed`** (stellaris-engine-fixes, `resource_amount_rounding`).
+`AddResource` `0x8dcd60` narrows its whole units to int32 on both branches: the `cdqe` at `0x8dce72` becomes a two-byte NOP
+and the `movsxd rax,edx` at `0x8dcebb` becomes `mov rax,rdx`. Same-length in-place patches, written with
+`apply_live_patches` from `src/numeric_fixes.*` (the shared code-patch table carries first-word bits only, and the first
+word is full). `tests/numeric_fixes_test.cpp` runs both engine windows plain, patched and restored over 20,017 amounts
+(5,010 beyond the int32 range) against exact models; 4 of 4 mutations caught.
+
+**The rest of the numeric group is not ported.** `fixed_point_conversion`'s 4.5 inline block and function do not match
+4.6.0, and the other fixes hook economy arithmetic that runs millions of times a month; each needs its 4.6.0 site
+recovered and its cost measured first. Upstream's numeric code is about 9,000 lines across 11 fixes.
+
+**C7 and C8: mapped, not built.** `research/Event Pulses and AI Maths.md` holds what was recovered (the pulse slots of the
+on_action database, reached only through a virtual-base thunk; the engine's own `id % 30` monthly slot; the hostile
+fleet threat estimate `0xcb0bc0` and its callees) and ranks the next steps.
+
+**Evidence.** `tools\build.ps1 -OutputDirectory build-melchior`, unmodified, is clean: DLL `4478eacb…e48517`, with Caspar's
+and Balthazar's work of that moment in it. The recorded `test.ps1` run into
+`research/private/4_6_0_6b23d65a/validation_build-melchior.json` reads `failed`: it stops at Balthazar's in-flight path
+cache test (B-29), which exits with an access violation. A scratch copy of `test.ps1` that records a failed group and goes
+on ran all 59 groups: 58 passed (the build plan, numeric, mid-routine, adapter table and owned-process injection tests
+among them); only the path cache test failed. No game was launched and no git command changed anything.
+
+New files: `src/ai_build_plan.*`, `src/numeric_fixes.*`, `tests/ai_build_plan_test.cpp`, `tests/numeric_fixes_test.cpp`,
+`tools/ai_build_plan.py`, `tools/numeric_fixes.py`, `research/Event Pulses and AI Maths.md`, and the discovery reports and
+fixtures in `research/private/4_6_0_6b23d65a/`. Small additions: `smt_api.hpp`, `feature_names.hpp`, `build_adapter.hpp`
+(`AiBuildPlanLayout`, `NumericFixesLayout`), the generator, both manifests (4.4.6: disabled), `extension.cpp`,
+`build.ps1`, `test.ps1`, `adapter_test.cpp` (the 4.4.6 pin), CHANGELOG, CREDITS, TESTING and the prior-art note.
+
 ## 2026-11-26 (B-28, Balthazar): fleet row 7 built (2^43 logistics_class_cache); B5 and C9 mapped, not built
 
 **2^43 `logistics_class_cache`, `standalone passed`.** Task 114's logistics class routine `0xd9a470` depends, after its

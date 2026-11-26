@@ -385,6 +385,73 @@ what must be mapped first.
   their direct callees call a clock import (`QueryPerformanceCounter`, `GetTickCount*`, `timeGetTime`,
   `GetSystemTimeAsFileTime`), so none of them is the timed refresh. They measured −0.1 % for an interval change and did not ship it. Not built.
 
+## B-29: the path request cached (B5) and the cursor ETA throttled (C9)
+
+**The request.** `0xf49110` (1,336 bytes) takes the out path, the start and goal positions, a fourth object, the fleet
+(stack) and a mode (stack, 2 or 3 from `0xd9c150` at every site):
+
+- It sets the out path's waypoint count (`+0x1c`) to zero, looks up both endpoints' systems (position `+0x20`) and,
+  when they are one system, appends the goal as the only waypoint (`0xf48540`) and returns.
+- Otherwise it builds the search context from the fleet (`0xb6b120`, 0x30 bytes), puts the fourth object in it when
+  that object is valid (slot `+8`), and searches (`0xb6af10`). Each node becomes a 0x30-byte waypoint: a position
+  (`+8` to `+0x26`, from `0xf479e0` and `0xf47e80`) and two dwords. It is appended with `0xf58060` to the vector at out
+  `+8` (buffer `+8`, capacity `+0x10`, count `+0x14`).
+- It writes nothing else and returns nothing a caller reads: the instructions after each of its 12 calls write rax
+  before reading it. Every caller passes a fresh path object, and the waypoints own no memory, so a path can be kept as
+  bytes and written back with the engine's own append.
+
+**Its key.** The context builder reads the fleet's owner (`+0x448`), flags (`+0x1268`), type byte (`+0x1280`), home
+system (`+0x5d8`) and the results of five fleet routines. The hook calls the same builder into a zeroed buffer and keys
+on its bytes, so whatever the search sees of the fleet is in the key. The rest of the key is both positions' fields,
+the fourth object and its validity, the fleet's id (`+0x30`, written into each waypoint), the mode, the game day and
+the path epoch.
+
+**The epoch writers.**
+
+| What changes | Writer | Hooked |
+| --- | --- | --- |
+| Hyperlanes | The all-pairs table builder `0xb49640`: the tick's gate and the three direct sites of row 6 (`0x2e3edf`, `0x986cb5`, `0xa9abc0`), each followed by `mov dword ptr [0x2a1ca44], 2` | Yes: a naked entry moves the epoch |
+| Borders | A system's owner is written by the owner update `0x970f50`, which also sets the dirty bytes of the old and new owners (`+0x38e0`). Its one caller `0x971080` reads the owner before and after and, only when it changed, calls `0x96afd0`. The other setter `0x97aeb0` calls `0x96afd0` too | Yes: `0x96afd0`'s naked entry moves the epoch |
+| Wars | The war count (`+0x303c`, what `is_at_war` reads) is written by no instruction that names it, and no displacement reaches the war list beside it | No: the day in the key |
+| Cosmic storms | `FLEET_PATHFINDING_COSMIC_STORM_WEIGHT` is read inside the search; the storms' moves were not mapped | No: the day in the key |
+
+So an AI fleet's path can be up to one game day behind a war declared or a storm moved that day. Paths across a
+changed border or hyperlane are recomputed at once.
+
+**The callers.** The 12 call sites, found from the request's references and checked one by one:
+
+| Site | Routine | Kind | Cached |
+| --- | --- | --- | --- |
+| `0xa28739` | `0xa284f0`, the cursor ETA (the one routine that loads `ETA %.1f days`) | GUI, every frame | By the ETA throttle |
+| `0xf48518`, `0xf490e9`, `0xf4d578`, `0xf4f154` | `0xf484a0`, `0xf490a0`, `0xf4d392`, `0xf4f100`: movement manager routines | Movement and orders | AI fleets only |
+| `0xd7f916`, `0xd8f750` | `0xd7f6e0`, `0xd8f620` (11 callers of its own: AI, movement, UI) | Fleet routines | AI fleets only |
+| `0xc0d29f`, `0xc0d3c6`, `0xe22993` | `0xc0cba0`, `0xe228d0` | AI and other callers | AI fleets only |
+| `0x14eec77`, `0x14efbe3` | `0x14eebf0`, `0x14eeff0` | Fleet views | AI fleets only |
+
+A human's fleets are never served by the day cache, at any site, so the player's movement stays exact. The owner is
+the context builder's own answer (`+0x10`), tested with the engine's `is_ai` rule (human players at `+0x35dc`).
+
+**2^44 `path_day_cache`.**
+
+- One detour on the request serves both bits, by return address.
+- For a fleet site and a fleet no human plays, the answer comes from a per-thread, direct-mapped table of 128 paths.
+  The table is allocated on the thread's first request; each path is kept on the process heap and reused while it fits.
+- A hit writes the kept waypoints back exactly as the request does: the count reset, then one engine append each.
+- A miss calls the engine and keeps its result. The epoch is read before the engine computes, so a change during the
+  search leaves the entry under the old epoch, never asked for again.
+- Paths longer than 256 waypoints are not kept.
+- The table builder's and the owner-change handler's entries are naked: one locked increment, then the engine's
+  routine with every register and the stack untouched.
+
+**2^45 `cursor_eta_throttle`.**
+
+- The ETA site on the GUI thread is answered from 8 kept paths, keyed by fleet, fleet id, target system, mode and fourth
+  object, each for at most 250 ms.
+- Another fleet, another target or another mode computes at once.
+- The kept path is written into the routine's own path object, so the routine draws it as if it had just been
+  computed: no frame goes without a path, and nothing flickers.
+- The fleet's own movement is not in the key, so the text can lag it by up to 250 ms.
+
 ## Feature 2048: fleet trace
 
 `src/fleet_trace.cpp` hooks each kernel in the manifest's `fleet_trace` table and records every worker span into the

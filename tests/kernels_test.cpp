@@ -122,10 +122,15 @@ int main(int argc, char** argv) {
         auto* y=placement&2?b.base+4096+(n%16):b.base+8192-n;
         for(std::size_t i=0;i<n;++i)x[i]=y[i]=static_cast<unsigned char>(rng());
         ++cases;require(original(x,y,n)==smt::compare_bytes(x,y,n),"independent guard placement equality");
+        // String equality has its own kernel for 16 to 128 bytes: the same placements, as heap strings.
+        const auto sx=string_view(x,n,true),sy=string_view(y,n,true);
+        require(original_equal(&sx,&sy) && smt::equal_strings(&sx,&sy),"string equality of equal strings at independent guard placements");
         for(std::size_t position=0;position<n;++position) {
             y[position]^=0x81;++cases;
             require(original(x,y,n)==smt::compare_bytes(x,y,n),"every mismatch position at independent guard placements");
             require(original(y,x,n)==smt::compare_bytes(y,x,n),"reverse guarded mismatch");
+            require(!original_equal(&sx,&sy) && !smt::equal_strings(&sx,&sy) && !smt::equal_strings(&sy,&sx),
+                    "string equality sees a difference at every position");
             y[position]^=0x81;
         }
     }

@@ -100,6 +100,9 @@ try {
     Invoke-RecordedTest 'weekly jobs: engine job pass and host resolver, AI colonies on their weekday, refusal paths' "$out\weekly_jobs_test.exe" @($BuildId, "$FixtureDirectory\weekly_jobs.bin") 'weekly_jobs'
     # Research cadence (Caspar): no fixture; the engine routine's contract is checked by tools\verify_research_cadence.py.
     Invoke-RecordedTest 'research cadence: human and at-war daily, AI on its weekday from kept values, refusal paths' "$out\research_cadence_test.exe" @($BuildId) 'research_cadence'
+    # Country write watch (Caspar): no fixture; the engine's candidates are checked by tools\country_write_watch.py. The test
+    # runs the write-only mode itself and the mode with reads in a child process, because a process binds the watch once.
+    Invoke-RecordedTest 'country write watch: accesses to other countries and watched globals logged and let through, pages restored, with and without reads' "$out\country_write_watch_test.exe" @($BuildId) 'country_write_watch'
     # Multiplayer guard: only a build whose manifest has the guard routine; its fixture comes from tools\extract_parallel_fixtures.py.
     if ($manifest.routines.PSObject.Properties.Name -contains 'multiplayer_flag') {
         Invoke-RecordedTest 'multiplayer guard against the engine is_multiplayer evaluator' "$out\parallel_guard_test.exe" @($BuildId, "$FixtureDirectory\multiplayer_flag.bin")
@@ -118,6 +121,10 @@ try {
     Invoke-RecordedTest 'AI cadence: the engine planner counters keep their days under the weekly gate; unmet empires plan monthly' "$out\ai_cadence_test.exe" @($BuildId, "$FixtureDirectory\ai_cadence.bin") 'ai_unmet_monthly'
     # AI fixes on mid-routine hooks (Melchior): fixture from tools\ai_mid_fixes.py --fixture.
     Invoke-RecordedTest 'AI mid-routine fixes: idle colony ships, idle construction ships, boss threat floor, on the engine routines' "$out\ai_mid_fixes_test.exe" @($BuildId, "$FixtureDirectory\ai_mid_fixes.bin") 'ai_colony_ships'
+    # The AI build plan pair (Melchior): fixture from tools\ai_build_plan.py --fixture.
+    Invoke-RecordedTest 'AI build plan: keep the plan through the month, pass over items the walk cannot order, on the engine walk' "$out\ai_build_plan_test.exe" @($BuildId, "$FixtureDirectory\ai_build_plan.bin") 'ai_build_plan_keep'
+    # The numeric fixes (Melchior, second word): fixture from tools\numeric_fixes.py --fixture.
+    Invoke-RecordedTest 'Numeric fixes: AddResource keeps whole units in 64 bits, on the engine windows' "$out\numeric_fixes_test.exe" @($BuildId, "$FixtureDirectory\numeric_fixes.bin") 'numeric_resource_amount'
     # Coalesced modifier recalculation (Melchior, C4): the cascade gate's fixture, from tools\modifier_cascade_gate.py.
     Invoke-RecordedTest 'modifier coalesce: AI country nodes rebuilt once a day by the gate, children at most a day behind' "$out\modifier_coalesce_test.exe" @($BuildId, "$FixtureDirectory\modifier_cascade_gate.bin") 'modifier_coalesce'
     # Render cap (Balthazar): fixture from tools\render_cap.py --fixture.
@@ -159,6 +166,8 @@ try {
     Invoke-RecordedTest 'flag scan: the engine has-flag evaluator and daily flag update, plain and hooked, differential' "$out\flag_scan_test.exe" @($BuildId, "$FixtureDirectory\flag_scan.bin") 'flag_simd'
     # Logistics class cache (Balthazar): fixture from tools\logistics_cache.py --fixture.
     Invoke-RecordedTest 'logistics class cache: the engine class routine at the pass site and elsewhere, per run, differential' "$out\logistics_cache_test.exe" @($BuildId, "$FixtureDirectory\logistics_cache.bin") 'logistics_class_cache'
+    # Path cache (Balthazar): fixture from tools\path_cache.py --fixture.
+    Invoke-RecordedTest 'path cache: the engine path request at every fleet and ETA site behind the day cache and the ETA throttle, differential' "$out\path_cache_test.exe" @($BuildId, "$FixtureDirectory\path_cache.bin") 'path_day_cache'
     # AI weight cache (Caspar): fixture from tools\ai_weight_cache.py --fixture.
     Invoke-RecordedTest 'AI weight cache: the engine weight routine inside its country AI update, repeats remembered, differential' "$out\ai_weight_cache_test.exe" @($BuildId, "$FixtureDirectory\ai_weight_cache.bin") 'ai_weight_cache'
     # Rule and opinion caches (Caspar): fixture from tools\ai_update_caches.py --fixture.

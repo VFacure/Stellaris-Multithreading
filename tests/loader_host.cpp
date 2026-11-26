@@ -9,7 +9,7 @@
 #include <string>
 
 namespace {
-struct FakeState { LONG sequence,started_at,crt_at; unsigned long long features; int entry_restored; };
+struct FakeState { LONG sequence,started_at,crt_at; unsigned long long features; int entry_restored; unsigned long long features2; };
 using MarkCrt=void(*)();
 using QueryState=const FakeState*(*)();
 
@@ -43,8 +43,9 @@ int wmain() {
     const auto query=fake?reinterpret_cast<QueryState>(reinterpret_cast<void*>(GetProcAddress(fake,"Fake_State"))):nullptr;
     if(query) {
         const auto* state=query();
-        std::fprintf(out,"started=%d\nstarted_before_crt=%d\nfeatures=%llu\nentry_restored=%d\n",state->started_at!=0,
-                     state->started_at!=0 && state->crt_at!=0 && state->started_at<state->crt_at,state->features,state->entry_restored);
+        std::fprintf(out,"started=%d\nstarted_before_crt=%d\nfeatures=%llu\nentry_restored=%d\nfeatures2=%llu\n",state->started_at!=0,
+                     state->started_at!=0 && state->crt_at!=0 && state->started_at<state->crt_at,state->features,state->entry_restored,
+                     state->features2);
     }
     std::fprintf(out,"host_main_ran=1\n");
     std::fclose(out);

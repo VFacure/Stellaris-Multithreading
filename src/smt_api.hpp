@@ -100,6 +100,12 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     // one run of the economy graph's fleet pass; docked fleets and every other caller get the engine; exact
     // (logistics_cache.hpp).
     logistics_class_cache = 1ull<<43,
+    // Balthazar (B5). The general path request's answers for fleets no human plays, kept per thread for one game day and
+    // one path epoch (hyperlane edits and border changes move it); a human's fleets always compute (path_cache.hpp).
+    path_day_cache = 1ull<<44,
+    // Balthazar (C9). The cursor's ETA path for the selected fleet and the hovered system, kept for 250 ms on the GUI
+    // thread and drawn again (path_cache.hpp).
+    cursor_eta_throttle = 1ull<<45,
     // Melchior (2^48-2^55). New blocks of the executable's C runtime heap come from mimalloc; blocks of the old heap
     // stay on it (heap_swap.hpp; from stellaris-engine-fixes by Anodarai, MIT; mimalloc by Microsoft, MIT).
     mimalloc_heap = 1ull << 48,
@@ -129,8 +135,13 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     ai_opportunist_wars = 1ull << 60,
     // Melchior. A war the game's own rules forbid declaring scores 0 for an AI's war plan, and a stopped preparation asks
     // for a strategic refresh (ai_mid_fixes.hpp; from stellaris-engine-fixes, Anodarai, MIT).
-    ai_war_plan_check = 1ull << 61 };
-constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|pop_jobs_single_pass|save_fast_format|modifier_cascade_gate|alloc_cache|colony_monthly_batch|pop_jobs_node_batch|flag_simd|flag_expiry_skip|ai_weight_cache|rule_cache|opinion_cache|income_target_rounds|fleet_intel_cache|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly|ai_war_distance|ai_survey_monthly|modifier_coalesce|logistics_class_cache|ai_unmet_monthly|ai_colony_ships|ai_construction_ships|ai_boss_threat_floor|ai_opportunist_wars|ai_war_plan_check;
+    ai_war_plan_check = 1ull << 61,
+    // Melchior. The AI build plan (ai_build_plan.hpp; from stellaris-engine-fixes, Anodarai, MIT): the plan the monthly
+    // update makes lasts the month, and items whose colony cannot build now wait at its end instead of being deleted;
+    ai_build_plan_keep = 1ull << 62,
+    // the weekly walk passes over an item it cannot order instead of stopping there.
+    ai_build_plan_skip = 1ull << 63 };
+constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|pop_jobs_single_pass|save_fast_format|modifier_cascade_gate|alloc_cache|colony_monthly_batch|pop_jobs_node_batch|flag_simd|flag_expiry_skip|ai_weight_cache|rule_cache|opinion_cache|income_target_rounds|fleet_intel_cache|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly|ai_war_distance|ai_survey_monthly|modifier_coalesce|logistics_class_cache|path_day_cache|cursor_eta_throttle|ai_unmet_monthly|ai_colony_ships|ai_construction_ships|ai_boss_threat_floor|ai_opportunist_wars|ai_war_plan_check|ai_build_plan_keep|ai_build_plan_skip;
 // The second mask word. A scoped enum, so a bit of this word is never mistaken for the same bit of the first: write
 // `Feature2::name` where a FeatureSet is wanted, and `bit(Feature2::name)` against a raw second word.
 // Ranges: Caspar bits 0-20, Balthazar 21-41, Melchior 42-62.
@@ -138,9 +149,12 @@ enum class Feature2 : std::uint64_t {
     // Caspar. Diagnostic for the country split: while a chosen subtree of one country's daily update runs, every other
     // country and the listed shared globals are write-protected, and each access that trips is logged and then let
     // through; the game's results do not change (country_write_watch.hpp).
-    country_write_watch = 1ull<<0 };
+    country_write_watch = 1ull<<0,
+    // Melchior (42-62). CEconomyCountryModule::AddResource keeps whole units in 64 bits instead of wrapping above
+    // 2,147,483,647 (numeric_fixes.hpp; from stellaris-engine-fixes, Anodarai, MIT, resource_amount_rounding).
+    numeric_resource_amount = 1ull<<42 };
 constexpr std::uint64_t bit(Feature2 feature) noexcept { return static_cast<std::uint64_t>(feature); }
-constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch);
+constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::numeric_resource_amount);
 
 // Both words as one value: what the settings file, the installer and the injector pass around. A first-word bit or mask
 // converts by itself, and so does a Feature2.

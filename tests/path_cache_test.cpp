@@ -1,0 +1,662 @@
+// Features path_day_cache (bit 2^44) and cursor_eta_throttle (bit 2^45): the engine's general path request and its
+// waypoint append (with the same-system routine the request calls), extracted from the installed executable and run
+// for real at their own RVAs in a fake image. The request's other callees are stubs at their RVAs: the context
+// builder, the galaxy search (a deterministic path drawn from everything it reads, the world included), the gateway
+// step, the two waypoint position routines and the allocator; the append's own callees (allocate, move, adopt the
+// buffer, free) are stubs too. The registries, null objects and the game date are the fake image's.
+// A call is placed at every reviewed site (the eleven fleet sites and the ETA site), each with a frame that passes the
+// two stack arguments, so a call through it returns to the reviewed site as in the game; one more call at an unreviewed
+// place gives the engine's own answer, which no cache ever serves. The table builder and the owner-change handler are
+// stand-ins at their RVAs behind the production naked entries. The production hooks are installed with MinHook.
+// Every path is compared, waypoint by waypoint, with the engine's path for the same world.
+// Usage: path_cache_test.exe <build-id> <path_cache.bin>
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include "MinHook.h"
+#include "build_adapter.hpp"
+#include "gui_cache.hpp"
+#include "path_cache.hpp"
+#include "smt_api.hpp"
+#include <atomic>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <random>
+#include <set>
+#include <thread>
+#include <vector>
+
+static void check(bool ok, const char* message) {
+    if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::fflush(stderr); std::_Exit(1); }
+}
+template <class T> static void put(unsigned char* p, T v) { std::memcpy(p, &v, sizeof v); }
+template <class T> static T get(const unsigned char* p) { T v; std::memcpy(&v, p, sizeof v); return v; }
+
+// The request's callees and globals (its externals; checked against the fixture in main), and the append's.
+constexpr std::uint64_t rva_search = 0xb6af10, rva_gateway = 0x96ac30, rva_step_a = 0xf479e0, rva_step_b = 0xf47e80,
+                        rva_same_system = 0xf48540, rva_free = 0x21da1ac;
+constexpr std::uint64_t rva_systems = 0x3341100, rva_null_system = 0x33408f0, rva_null_country = 0x333ee98,
+                        rva_fallback = 0x333fdc8;
+constexpr std::uint64_t rva_list_vtable = 0x251add0, rva_builder_vtable = 0x25bc800, rva_position_vtable = 0x251f230;
+constexpr std::uint64_t rva_alloc = 0x21da1b4, rva_move = 0x288bf0, rva_adopt = 0x265df0, rva_rotate = 0xf58ef0,
+                        rva_growth = 0x278c3e0;
+constexpr std::uint64_t other_call = 0x2000;  // an unreviewed place for the reference call
+
+static const smt::PathCacheLayout* L = nullptr;
+static const smt::WeeklyAiLayout* W = nullptr;
+static unsigned char* image = nullptr;
+static std::size_t image_size = 0;
+
+// ---- the world ----------------------------------------------------------------------------------------------------
+constexpr int system_count = 48, country_count = 6, fleet_count = 64, workers = 4;
+constexpr std::size_t system_size = 0x40, country_size = 0x3600, fleet_size = 0x1300, position_size = 0x30, out_size = 0x30;
+// Fleet fields the context stub reads (the real builder reads these and more); the owner id is the logistics layout's.
+constexpr std::size_t fleet_kind = 0x100, fleet_flags = 0x104, fleet_type = 0x108, fleet_home = 0x10c, fleet_owner = 0x448;
+static std::vector<unsigned char> systems(system_count * system_size), countries((country_count + 1) * country_size),
+    fleets(fleet_count * fleet_size), entries(system_count * 16);
+static unsigned char registry[0x40], null_system[system_size], fallback[system_size], game_state[0x100];
+static unsigned char* system_at(int s) { return systems.data() + s * system_size; }
+static unsigned char* country(int c) { return countries.data() + c * country_size; }  // c == country_count: null
+static unsigned char* fleet(int f) { return fleets.data() + f * fleet_size; }
+static std::atomic<std::uint64_t> world{0x5eed};       // what borders, wars and storms are today; the search reads it
+static std::atomic<std::uint64_t> searches{0};
+static std::atomic<int> oversize_from{-1};              // a start system whose paths are longer than max_waypoints
+
+static std::uint64_t valid_of(const unsigned char* self) { return 0x4200ull | self[0x10]; }
+static void* object_vtable[2] = {nullptr, reinterpret_cast<void*>(&valid_of)};
+
+static const unsigned char* system_by_id(std::uint32_t id) {
+    const std::uint32_t index = id & 0xffffff;
+    if (index < system_count && get<std::uint32_t>(system_at(index) + 8) == id) return system_at(index);
+    return null_system;
+}
+static std::uint64_t mix(std::uint64_t h, std::uint64_t v) { h ^= v + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2); return h * 0xff51afd7ed558ccdull; }
+static std::uint64_t mix_bytes(std::uint64_t h, const unsigned char* p, std::size_t n) { for (std::size_t i = 0; i < n; ++i) h = mix(h, p[i]); return h; }
+
+// The context builder: (context out, fleet) -> out. Writes only its fields, as the engine's does; the rest of the
+// caller's stack buffer keeps what it held.
+static std::atomic<std::uint64_t> contexts{0};
+static void* stub_context(unsigned char* out, unsigned char* f) {
+    contexts.fetch_add(1, std::memory_order_relaxed);
+    const std::uint32_t owner_id = get<std::uint32_t>(f + fleet_owner);
+    const std::uint32_t index = owner_id & 0xffffff;
+    unsigned char* owner = index < country_count && get<std::uint32_t>(country(index) + W->country_id_offset) == owner_id
+                               ? country(index) : country(country_count);
+    put<void*>(out, f);
+    put<std::uint32_t>(out + 8, get<std::uint32_t>(f + fleet_kind));
+    put<void*>(out + L->context_owner_offset, owner);
+    put<const void*>(out + 0x18, system_by_id(get<std::uint32_t>(f + fleet_home)));
+    put<std::uint32_t>(out + 0x20, get<std::uint32_t>(f + fleet_flags));
+    out[0x24] = f[fleet_type]; out[0x25] = f[fleet_type + 1]; out[0x26] = f[fleet_type + 2];
+    put<std::uint32_t>(out + 0x28, get<std::uint32_t>(f + fleet_flags) >> 8);
+    return out;
+}
+// The context fields the search reads (never the bytes the builder leaves alone).
+static std::uint64_t context_hash(std::uint64_t h, const unsigned char* c) {
+    h = mix(h, get<std::uint64_t>(c)); h = mix(h, get<std::uint32_t>(c + 8)); h = mix(h, get<std::uint64_t>(c + 0x10));
+    h = mix(h, get<std::uint64_t>(c + 0x18)); h = mix(h, get<std::uint32_t>(c + 0x20)); h = mix_bytes(h, c + 0x24, 3);
+    return mix(h, get<std::uint32_t>(c + 0x28));
+}
+// The search: (context, query {start system, goal system, country id, mode}, list) -> found. A node is 0x20 bytes:
+// system id, type, next at +0x10; the request frees them with the engine's sized free.
+static std::uint64_t stub_search(const unsigned char* ctx, const unsigned char* query, unsigned char* list) {
+    searches.fetch_add(1, std::memory_order_relaxed);
+    const auto* start = get<const unsigned char*>(query);
+    const auto* goal = get<const unsigned char*>(query + 8);
+    std::uint64_t h = context_hash(world.load(std::memory_order_relaxed), ctx);
+    h = mix(h, get<std::uint32_t>(start + 8)); h = mix(h, get<std::uint32_t>(goal + 8));
+    h = mix(h, get<std::uint32_t>(query + 0x10)); h = mix(h, get<std::uint32_t>(query + 0x14));
+    int length = static_cast<int>(h % 9);   // 0: no path
+    if (static_cast<int>(get<std::uint32_t>(start + 8) & 0xffffff) == oversize_from.load()) length = static_cast<int>(L->max_waypoints) + 20;
+    unsigned char* head = nullptr;
+    for (int k = length - 1; k >= 0; --k) {
+        auto* node = static_cast<unsigned char*>(HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 0x20));
+        const std::uint64_t g = mix(h, static_cast<std::uint64_t>(k));
+        const std::uint32_t id = k == length - 1 ? get<std::uint32_t>(goal + 8) : 0x5000000u + static_cast<std::uint32_t>(g % system_count);
+        put<std::uint32_t>(node, (g >> 20) % 23 == 0 ? 0x5000000u + system_count + 3 : id);  // now and then a stale id
+        put<std::uint32_t>(node + 4, length > static_cast<int>(L->max_waypoints) ? 0u : static_cast<std::uint32_t>((g >> 8) % 3));
+        put<unsigned char*>(node + 0x10, head);
+        head = node;
+    }
+    put<unsigned char*>(list + 8, head);
+    put<std::uint32_t>(list + 0x18, static_cast<std::uint32_t>(length));
+    return 0x1100ull | (length > 0);
+}
+// The gateway step for a type-1 node: (current system, node system, out first, out second).
+static void stub_gateway(const unsigned char* current, const unsigned char* node, const unsigned char** first, const unsigned char** second) {
+    const std::uint64_t h = mix(mix(world.load(std::memory_order_relaxed), get<std::uint32_t>(current + 8)), get<std::uint32_t>(node + 8));
+    *first = h % 5 == 0 ? fallback : node;   // fallback is not valid: the request stops there
+    *second = current;
+}
+// The two position routines: (waypoint builder, out position[, flag]) -> out. A position's fields are +8 to +0x26.
+static std::uint64_t builder_hash(const unsigned char* b, std::uint64_t salt) {
+    std::uint64_t h = mix_bytes(salt, b + 0x10, 0x18);
+    h = mix(h, get<std::uint32_t>(b + 0x28)); h = mix_bytes(h, b + 0x2c, 2);
+    for (std::size_t o = 0x30; o < 0x44; o += 4) h = mix(h, get<std::uint32_t>(b + o));
+    return h;
+}
+static void write_position(unsigned char* out, std::uint64_t h) {
+    put<std::int64_t>(out + 8, static_cast<std::int64_t>(h % 100000)); put<std::int64_t>(out + 0x10, static_cast<std::int64_t>((h >> 17) % 100000));
+    put<std::uint64_t>(out + 0x18, h >> 3); put<std::uint32_t>(out + 0x20, 0x5000000u + static_cast<std::uint32_t>(h % system_count));
+    out[0x24] = static_cast<unsigned char>(h >> 40); out[0x25] = static_cast<unsigned char>(h >> 48);
+}
+static unsigned char* stub_step_a(const unsigned char* b, unsigned char* out, std::uint64_t flag) { write_position(out, builder_hash(b, 0xa + (flag & 0xff))); return out; }
+static unsigned char* stub_step_b(const unsigned char* b, unsigned char* out) { write_position(out, builder_hash(b, 0xb)); return out; }
+static void stub_free(void* p, std::uint64_t) { if (p) HeapFree(GetProcessHeap(), 0, p); }
+static void* stub_alloc(std::uint64_t bytes) { return HeapAlloc(GetProcessHeap(), 0, bytes ? bytes : 1); }
+// The element move (first rdx, last r8, destination r9) -> the destination's end. The append keeps r11 (its new buffer)
+// across this call: the engine's own routine is built with a whole-program convention that leaves it alone. So the
+// stand-in is naked and changes nothing but rax and the flags. The two ranges never overlap (old buffer to new).
+extern "C" __attribute__((naked)) void stub_move() {
+    asm volatile(
+        ".intel_syntax noprefix\n"
+        "push rsi\n push rdi\n push rcx\n"
+        "mov rsi, rdx\n mov rdi, r9\n mov rcx, r8\n sub rcx, rdx\n"
+        "cld\n rep movsb\n"
+        "mov rax, rdi\n"
+        "pop rcx\n pop rdi\n pop rsi\n ret\n"
+        ".att_syntax prefix\n");
+}
+static void stub_adopt(unsigned char* vector, unsigned char* data, std::uint32_t capacity) {
+    stub_free(get<unsigned char*>(vector + L->vector_data_offset), 0);
+    put<unsigned char*>(vector + L->vector_data_offset, data);
+    put<std::uint32_t>(vector + L->vector_capacity_offset, capacity);
+}
+[[noreturn]] static void stub_trap() { std::fprintf(stderr, "FAIL: a routine called an engine function the test does not provide\n"); std::exit(1); }
+
+// The epoch writers' stand-ins: they check that the naked entries passed every argument through.
+static std::uint64_t writer_arguments[5];
+static std::atomic<int> builder_runs{0}, owner_runs{0};
+template <int Which> static std::uint64_t stand_in_writer(std::uint64_t a, std::uint64_t b, std::uint64_t c, std::uint64_t d, std::uint64_t e) {
+    check(a == writer_arguments[0] && b == writer_arguments[1] && c == writer_arguments[2] && d == writer_arguments[3] &&
+          e == writer_arguments[4], "the naked entry passes the registers and the stack argument through");
+    (Which ? owner_runs : builder_runs).fetch_add(1);
+    return a ^ e ^ Which;
+}
+using Writer = std::uint64_t (*)(std::uint64_t, std::uint64_t, std::uint64_t, std::uint64_t, std::uint64_t);
+
+// A stub is a 5-byte jump at the routine's RVA to `mov rax, function ; jmp rax` in a spare page of the fake image: the
+// free and allocate entries sit only eight bytes apart, too close for the 12-byte form in place.
+constexpr std::uint64_t spare_stubs = 0x1000;
+static int stubs_placed = 0;
+static void place_stub(std::uint64_t rva, const void* function) {
+    const std::uint64_t slot = spare_stubs + 16 * static_cast<std::uint64_t>(stubs_placed++);
+    check(slot + 16 <= other_call, "room for the stubs");
+    unsigned char* s = image + slot;
+    s[0] = 0x48; s[1] = 0xb8; std::memcpy(s + 2, &function, 8); s[10] = 0xff; s[11] = 0xe0;
+    unsigned char* p = image + rva;
+    const auto rel = static_cast<std::int32_t>(static_cast<std::int64_t>(slot) - static_cast<std::int64_t>(rva + 5));
+    p[0] = 0xe9; std::memcpy(p + 1, &rel, 4);
+}
+// A call to the request at `site` with a frame that passes the caller's fifth and sixth arguments on: sub rsp,0x38;
+// copy [rsp+0x60] and [rsp+0x68] to [rsp+0x20] and [rsp+0x28]; call; add rsp,0x38; ret. Returns the entry.
+using Request = void (*)(void* out, const void* from, const void* to, const void* via, void* fleet, std::int32_t mode);
+static Request place_call(std::uint64_t site) {
+    unsigned char* p = image + site;
+    const unsigned char pre[24] = {0x48, 0x83, 0xec, 0x38, 0x48, 0x8b, 0x44, 0x24, 0x60, 0x48, 0x89, 0x44, 0x24, 0x20,
+                                   0x48, 0x8b, 0x44, 0x24, 0x68, 0x48, 0x89, 0x44, 0x24, 0x28};
+    const unsigned char post[5] = {0x48, 0x83, 0xc4, 0x38, 0xc3};
+    std::memcpy(p - 24, pre, 24);
+    p[0] = 0xe8;
+    const auto rel = static_cast<std::int32_t>(static_cast<std::int64_t>(L->request.rva) - static_cast<std::int64_t>(site + 5));
+    std::memcpy(p + 1, &rel, 4);
+    std::memcpy(p + 5, post, 5);
+    return reinterpret_cast<Request>(p - 24);
+}
+
+static std::mt19937_64 rng(0xb29);
+static int rnd(int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); }
+
+static void set_day(std::int32_t day) { put<std::int32_t>(game_state + W->date_offset, W->date_epoch + day * W->hours_per_day); }
+static void build_world() {
+    put<void*>(registry + W->registry_entries_offset, entries.data());
+    put<std::uint32_t>(registry + W->registry_count_offset, system_count);
+    for (int s = 0; s < system_count; ++s) {
+        put<void*>(system_at(s), object_vtable);
+        put<std::uint32_t>(system_at(s) + 8, 0x5000000u + s);
+        system_at(s)[0x10] = 1;
+        put<void*>(entries.data() + s * 16 + 8, system_at(s));
+    }
+    put<void*>(null_system, object_vtable); put<std::uint32_t>(null_system + 8, 0xffffffffu);
+    put<void*>(fallback, object_vtable); put<std::uint32_t>(fallback + 8, 0x7777777u);
+    for (int c = 0; c <= country_count; ++c) {
+        put<std::uint32_t>(country(c) + W->country_id_offset, c < country_count ? 0x3000000u + c : 0xffffffffu);
+        put<std::int32_t>(country(c) + W->human_players_offset, c == 0);  // country 0 is the player's
+    }
+    for (int f = 0; f < fleet_count; ++f) {
+        unsigned char* p = fleet(f);
+        put<std::uint32_t>(p + L->fleet_id_offset, 0x9000000u + f);
+        put<std::uint32_t>(p + fleet_owner, 0x3000000u + (f % country_count));
+        put<std::uint32_t>(p + fleet_kind, 3 + f % 3);
+        put<std::uint32_t>(p + fleet_flags, static_cast<std::uint32_t>(f * 0x10101));
+        put<std::uint32_t>(p + fleet_type, static_cast<std::uint32_t>(f % 7));
+        put<std::uint32_t>(p + fleet_home, 0x5000000u + (f % system_count));
+    }
+    put<void*>(image + rva_systems, registry);
+    put<void*>(image + rva_null_system, null_system);
+    put<void*>(image + rva_null_country, country(country_count));
+    put<void*>(image + rva_fallback, fallback);
+    put<float>(image + rva_growth, 1.5f);
+    put<void*>(image + W->game_state_global_rva, game_state);
+    set_day(1000);
+}
+
+// ---- queries and paths --------------------------------------------------------------------------------------------
+struct Position { alignas(16) unsigned char bytes[position_size]; };
+struct Query { Position from, to; const unsigned char* via; int fleet; std::int32_t mode; };
+static Position position(int system, std::uint64_t salt) {
+    Position p{};
+    put<const void*>(p.bytes, image + rva_position_vtable);
+    put<std::int64_t>(p.bytes + 8, static_cast<std::int64_t>(salt % 5000)); put<std::int64_t>(p.bytes + 0x10, static_cast<std::int64_t>(salt / 5000 % 5000));
+    put<std::uint64_t>(p.bytes + 0x18, salt * 7);
+    put<std::uint32_t>(p.bytes + 0x20, system < 0 ? 0x5000000u + system_count + 9 : 0x5000000u + system);  // < 0: a stale id
+    p.bytes[0x24] = static_cast<unsigned char>(salt); p.bytes[0x25] = static_cast<unsigned char>(salt >> 8);
+    return p;
+}
+static Query random_query(int fleet_index = -1) {
+    Query q;
+    const int a = rnd(0, 15) == 0 ? -1 : rnd(0, system_count - 1), b = rnd(0, 9) == 0 ? a : rnd(0, system_count - 1);
+    q.from = position(a, static_cast<std::uint64_t>(rnd(0, 1 << 20)));
+    q.to = position(b, static_cast<std::uint64_t>(rnd(0, 3)));
+    q.via = rnd(0, 3) == 0 ? system_at(rnd(0, system_count - 1)) : null_system;
+    q.fleet = fleet_index >= 0 ? fleet_index : rnd(0, fleet_count - 1);
+    q.mode = 2 + rnd(0, 1);
+    return q;
+}
+// A caller's path object: vtable, the waypoint vector {vtable, buffer, capacity, count}, the allocator tag.
+struct Out {
+    alignas(16) unsigned char bytes[out_size];
+    Out() { std::memset(bytes, 0, sizeof bytes); put<const void*>(bytes, image + 0x25bc838); put<const void*>(bytes + 8, image + 0x251ebb0); put<std::uint32_t>(bytes + 0x20, 0x29c55c0); }
+    ~Out() { stub_free(get<void*>(bytes + L->vector_offset + L->vector_data_offset), 0); }
+    Out(const Out&) = delete;
+    std::int32_t count() const { return get<std::int32_t>(bytes + L->out_count_offset); }
+    const unsigned char* waypoint(int i) const { return get<const unsigned char*>(bytes + L->vector_offset + L->vector_data_offset) + i * L->waypoint_size; }
+};
+// Two paths are equal when their counts are and every waypoint's fields are (the append does not copy bytes +0x26 and
+// +0x27, which keep whatever the buffer held).
+static bool same(const Out& a, const Out& b) {
+    if (a.count() != b.count()) return false;
+    for (int i = 0; i < a.count(); ++i)
+        if (std::memcmp(a.waypoint(i), b.waypoint(i), 0x26) || std::memcmp(a.waypoint(i) + 0x28, b.waypoint(i) + 0x28, L->waypoint_size - 0x28))
+            return false;
+    return get<std::uint32_t>(a.bytes + 0x20) == get<std::uint32_t>(b.bytes + 0x20);
+}
+
+static Request fleet_calls[64], eta_call = nullptr, reference = nullptr;
+static std::size_t fleet_call_count = 0;
+static void ask(Request at, Out& out, const Query& q) { at(out.bytes, q.from.bytes, q.to.bytes, q.via, fleet(q.fleet), q.mode); }
+static bool engine_agrees(Request at, const Query& q, bool reuse_out = false) {
+    Out mine, truth;
+    if (reuse_out) { Query other = random_query(); ask(reference, mine, other); }  // a used path object: the count is reset
+    ask(at, mine, q);
+    ask(reference, truth, q);
+    return same(mine, truth);
+}
+
+static std::uint64_t test_now = 1000;
+static std::uint64_t test_clock() { return test_now; }
+
+static void move_world() { world.fetch_add(0x1234567, std::memory_order_relaxed); }
+static Writer builder = nullptr, owner_changed = nullptr;
+static void call_writer(Writer w, int which) {
+    for (auto& v : writer_arguments) v = (static_cast<std::uint64_t>(rnd(1, 1 << 30)) << 20) | rnd(0, 1 << 20);
+    const std::uint64_t before = smt::path_epoch();
+    check(w(writer_arguments[0], writer_arguments[1], writer_arguments[2], writer_arguments[3], writer_arguments[4]) ==
+              (writer_arguments[0] ^ writer_arguments[4] ^ static_cast<std::uint64_t>(which)), "the writer's result comes back");
+    check(smt::path_epoch() == before + 1, "each entry of an epoch writer moves the epoch once");
+}
+
+int main(int argc, char** argv) {
+    check(argc == 3, "usage: path_cache_test.exe <build-id> <path_cache.bin>");
+    const smt::BuildAdapter* build = smt::find_build_id(argv[1]);
+    check(build && (build->features & smt::path_day_cache) && (build->features & smt::cursor_eta_throttle), "the build offers both path features");
+    L = &build->path_cache;
+    W = &build->weekly_ai;
+    image_size = build->image_size;
+    check(L->site_count == 11 && L->eta_site_count == 1 && L->site_count <= 64, "eleven fleet sites and one ETA site");
+
+    FILE* input = std::fopen(argv[2], "rb");
+    check(input, "open private path cache fixture");
+    char magic[8];
+    std::uint32_t routine_count = 0;
+    check(std::fread(magic, 1, 8, input) == 8 && !std::memcmp(magic, "SMTPTH01", 8) && std::fread(&routine_count, 4, 1, input) == 1, "fixture header");
+    struct Code { std::uint64_t rva; std::vector<unsigned char> bytes; std::set<std::uint64_t> calls, globals; };
+    std::vector<Code> code(routine_count);
+    for (auto& c : code) {
+        std::uint32_t size = 0, count = 0;
+        check(std::fread(&c.rva, 8, 1, input) == 1 && std::fread(&size, 4, 1, input) == 1 && size, "routine header");
+        c.bytes.resize(size);
+        check(std::fread(c.bytes.data(), 1, size, input) == size && std::fread(&count, 4, 1, input) == 1, "routine bytes");
+        for (std::uint32_t e = 0; e < count; ++e) {
+            std::uint32_t kind, offset, disp; std::uint64_t target;
+            check(std::fread(&kind, 4, 1, input) == 1 && std::fread(&offset, 4, 1, input) == 1 &&
+                  std::fread(&disp, 4, 1, input) == 1 && std::fread(&target, 8, 1, input) == 1, "external");
+            (kind <= 1 ? c.calls : c.globals).insert(target);
+        }
+    }
+    check(std::fgetc(input) == EOF, "no trailing fixture data");
+    std::fclose(input);
+    const smt::Routine* named[5] = {&L->request, &L->context, &L->insert, &L->builder, &L->owner_changed};
+    for (int i = 0; i < 5; ++i) check(code[i].rva == named[i]->rva && code[i].bytes.size() == named[i]->size, "fixture routines are the build's routines");
+    check(routine_count > 6 && code[5].rva == rva_same_system && code[5].calls == std::set<std::uint64_t>{L->insert.rva},
+          "the sixth routine is the request's same-system path, which calls the append");
+    check(code[0].calls == std::set<std::uint64_t>{L->context.rva, rva_search, rva_gateway, rva_step_a, rva_step_b, L->insert.rva, rva_same_system, rva_free},
+          "the request's callees: context, search, gateway step, the two position routines, the append, the same-system path, free");
+    check(code[0].globals == std::set<std::uint64_t>{rva_systems, rva_null_system, rva_null_country, rva_fallback, rva_list_vtable,
+                                                     rva_builder_vtable, rva_position_vtable},
+          "the request's globals: the system registry, the null objects and three vtables");
+    check(code[2].calls == std::set<std::uint64_t>{rva_alloc, rva_move, rva_adopt, rva_rotate} &&
+          code[2].globals == std::set<std::uint64_t>{rva_position_vtable, rva_growth}, "the append's callees and globals");
+
+    image = static_cast<unsigned char*>(VirtualAlloc(nullptr, image_size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+    check(image, "image");
+    for (auto& c : code) std::memcpy(image + c.rva, c.bytes.data(), c.bytes.size());
+    check(!smt::path_cache_routines_match(image, *L), "data memory is refused");
+    DWORD old;
+    check(VirtualProtect(image, image_size, PAGE_EXECUTE_READWRITE, &old), "executable image");
+    check(smt::path_cache_routines_match(image, *L), "every routine and site matches");
+    int refusals = 0;
+    // Every routine the layout names and every site's routine (the same-system routine is the request's own callee and
+    // is not named: the hook never calls it).
+    for (std::size_t i = 0; i < code.size(); ++i) {
+        if (i == 5) continue;
+        unsigned char* at = image + code[i].rva + code[i].bytes.size() / 2;
+        *at ^= 1;
+        check(!smt::path_cache_routines_match(image, *L), "a modified routine or site routine is refused");
+        *at ^= 1; ++refusals;
+    }
+    {
+        const auto refused = [&](smt::PathCacheLayout bad, const char* what) { check(!smt::path_cache_routines_match(image, bad), what); ++refusals; };
+        smt::PathCacheLayout bad = *L; bad.position_size = 0x21; refused(bad, "a position larger than the key's buffer is refused");
+        bad = *L; bad.context_size = 0x41; refused(bad, "a context larger than the key's buffer is refused");
+        bad = *L; bad.context_owner_offset = bad.context_size; refused(bad, "an owner outside the context is refused");
+        bad = *L; bad.vector_count_offset += 4; refused(bad, "a vector count that is not the out count is refused");
+        bad = *L; bad.eta_site_count = 0; refused(bad, "no ETA site is refused");
+        bad = *L; bad.max_waypoints = 0; refused(bad, "no waypoint room is refused");
+        bad = *L; bad.waypoint_size = 0x48; refused(bad, "a waypoint larger than the buffer is refused");
+        smt::GuiCallSite moved[64];
+        std::memcpy(moved, L->sites, L->site_count * sizeof *moved);
+        moved[3].site += 1; bad = *L; bad.sites = moved; refused(bad, "a fleet site that is no call to the request is refused");
+    }
+
+    // Stubs, the calls at every site, the reference call and the writers' stand-ins.
+    place_stub(L->context.rva, reinterpret_cast<const void*>(&stub_context));
+    place_stub(rva_search, reinterpret_cast<const void*>(&stub_search));
+    place_stub(rva_gateway, reinterpret_cast<const void*>(&stub_gateway));
+    place_stub(rva_step_a, reinterpret_cast<const void*>(&stub_step_a));
+    place_stub(rva_step_b, reinterpret_cast<const void*>(&stub_step_b));
+    place_stub(rva_free, reinterpret_cast<const void*>(&stub_free));
+    place_stub(rva_alloc, reinterpret_cast<const void*>(&stub_alloc));
+    place_stub(rva_move, reinterpret_cast<const void*>(&stub_move));
+    place_stub(rva_adopt, reinterpret_cast<const void*>(&stub_adopt));
+    place_stub(rva_rotate, reinterpret_cast<const void*>(&stub_trap));
+    for (std::size_t i = 0; i < L->site_count; ++i) fleet_calls[fleet_call_count++] = place_call(L->sites[i].site);
+    eta_call = place_call(L->eta_sites[0].site);
+    reference = place_call(other_call + 24);
+    place_stub(L->builder.rva, reinterpret_cast<const void*>(&stand_in_writer<0>));
+    place_stub(L->owner_changed.rva, reinterpret_cast<const void*>(&stand_in_writer<1>));
+    builder = reinterpret_cast<Writer>(image + L->builder.rva);
+    owner_changed = reinterpret_cast<Writer>(image + L->owner_changed.rva);
+    FlushInstructionCache(GetCurrentProcess(), image, image_size);
+    build_world();
+
+    // Unhooked: every site gives the engine's answer, and the paths vary (empty, short, long, cut at a gateway).
+    std::set<int> lengths;
+    for (int k = 0; k < 2000; ++k) {
+        Query q = random_query();
+        Out a, b;
+        ask(fleet_calls[k % fleet_call_count], a, q);
+        ask(reference, b, q);
+        check(same(a, b), "unhooked, every site and the reference agree");
+        lengths.insert(a.count());
+    }
+    check(lengths.count(0) && lengths.count(1) && lengths.size() >= 6, "the world gives empty, one-waypoint, short and long paths");
+
+    smt::reset_gui_thread();
+    smt::configure_path_cache(image, *W, *L, true, true, &test_clock);
+    check(MH_Initialize() == MH_OK, "MinHook");
+    check(MH_CreateHook(image + L->request.rva, reinterpret_cast<void*>(&smt::path_request_entry),
+                        reinterpret_cast<void**>(&smt::original_path_request)) == MH_OK &&
+          MH_CreateHook(image + L->builder.rva, reinterpret_cast<void*>(&smt_path_builder_entry), &smt_path_original_builder) == MH_OK &&
+          MH_CreateHook(image + L->owner_changed.rva, reinterpret_cast<void*>(&smt_path_owner_changed_entry), &smt_path_original_owner_changed) == MH_OK &&
+          MH_EnableHook(MH_ALL_HOOKS) == MH_OK, "install the production hooks");
+    // The main thread is the GUI thread: it asks first from the ETA site.
+    { Out o; Query q = random_query(1); ask(eta_call, o, q); }
+
+    // ---- day cache, differential, on worker threads -----------------------------------------------------------------
+    // A pool of queries that repeat (as the AI asks the same routes many times a day), asked from every fleet site.
+    std::vector<Query> pool;
+    for (int k = 0; k < 48; ++k) pool.push_back(random_query());
+    std::atomic<std::uint64_t> totals[5]{};
+    std::atomic<int> failures{0};
+    for (int round = 0; round < 24; ++round) {
+        // Between rounds the world changes, and one of the three things that make it visible moves.
+        if (round) {
+            move_world();
+            switch (round % 3) {
+            case 0: call_writer(builder, 0); break;
+            case 1: call_writer(owner_changed, 1); break;
+            default: set_day(1000 + round); break;
+            }
+        }
+        std::vector<std::thread> pool_threads;
+        for (int t = 0; t < workers; ++t)
+            pool_threads.emplace_back([&, t, round] {
+                std::mt19937_64 local(static_cast<std::uint64_t>(round * 31 + t));
+                for (int k = 0; k < 600; ++k) {
+                    const Query& q = pool[local() % pool.size()];
+                    Out mine, truth;
+                    ask(fleet_calls[local() % fleet_call_count], mine, q);
+                    ask(reference, truth, q);
+                    if (!same(mine, truth)) failures.fetch_add(1);
+                }
+                const smt::PathCounts c = smt::path_cache_thread_counts();
+                totals[0] += c.hits; totals[1] += c.misses; totals[2] += c.human; totals[3] += c.oversize; totals[4] += c.passed;
+            });
+        for (auto& th : pool_threads) th.join();
+        if (failures.load()) { std::fprintf(stderr, "FAIL: round %d: %d paths differ from the engine\n", round, failures.load()); std::fflush(stderr); std::_Exit(1); }
+    }
+    const std::uint64_t hits = totals[0], misses = totals[1], human = totals[2];
+    // The reference calls pass too: half of all calls.
+    check(hits + misses + human + totals[3] + totals[4] == 24ull * workers * 600 * 2, "every request is counted once");
+    check(human > 0 && totals[3] == 0, "a human's fleets reach the engine; no route here is too long to keep");
+    check(hits > 2 * misses, "repeated routes are served from the cache");
+    check(totals[4] == 24ull * workers * 600, "only the reference calls pass the day cache");
+
+    // ---- witnesses: the cache is used, and each epoch source is what keeps it right --------------------------------
+    smt::path_cache_thread_counts();
+    std::vector<Query> warm;
+    for (int k = 0; k < 120; ++k) { Query q = (random_query()); if (k % country_count == 0) q.fleet = 1 + k % (fleet_count - 1); warm.push_back(q); }
+    const auto stale_count = [&](Request at) {
+        int stale = 0;
+        for (const Query& q : warm) { Out mine, truth; ask(at, mine, q); ask(reference, truth, q); stale += !same(mine, truth); }
+        return stale;
+    };
+    const auto human_query = [&](const Query& q) { return q.fleet % country_count == 0; };
+    const char* sources[3] = {"the table builder", "the owner-change handler", "the next day"};
+    for (int source = 0; source < 3; ++source) {
+        for (const Query& q : warm) { Out o; ask(fleet_calls[0], o, q); }
+        move_world();
+        const int stale = stale_count(fleet_calls[0]);
+        check(stale > 0, "inside one day and epoch a changed world is not seen (the cache is used)");
+        for (const Query& q : warm) if (human_query(q)) check(engine_agrees(fleet_calls[0], q), "a human's fleet is exact at once");
+        if (source == 0) call_writer(builder, 0);
+        else if (source == 1) call_writer(owner_changed, 1);
+        else set_day(2000 + source);
+        check(stale_count(fleet_calls[0]) == 0, source == 0 ? "after a hyperlane rebuild every path is the engine's"
+                                               : source == 1 ? "after an owner change every path is the engine's" : "the next day every path is the engine's");
+        std::printf("epoch witness (%s): %d of %zu paths stale before it, none after\n", sources[source], stale, warm.size());
+    }
+    check(builder_runs.load() > 0 && owner_runs.load() > 0, "the writers' own routines ran behind the entries");
+
+    // ---- every key field: two requests that differ only there and share a slot keep their own paths -----------------
+    {
+        int cases = 0;
+        const auto variant = [&](Query q, int field, int k) {
+            switch (field) {
+            case 0: put<std::int64_t>(q.from.bytes + 8, get<std::int64_t>(q.from.bytes + 8) + 1 + k); break;          // start position
+            case 1: q.from.bytes[0x25] ^= static_cast<unsigned char>(1 + k); break;                                    // start, last byte
+            case 2: put<std::uint64_t>(q.to.bytes + 0x18, get<std::uint64_t>(q.to.bytes + 0x18) + 1 + k); break;       // goal position
+            case 3: q.via = system_at((k + 1) % system_count); break;                                                  // fourth argument
+            case 4: q.mode = q.mode == 2 ? 3 : 2; break;                                                              // mode
+            default: break;
+            }
+            return q;
+        };
+        for (int field = 0; field < 5; ++field) {
+            bool found = false;
+            for (int attempt = 0; attempt < 4000 && !found; ++attempt) {
+                Query a = (random_query()); a.fleet = 1 + rnd(0, 4);
+                if (a.fleet % country_count == 0) a.fleet = 1;
+                Query b = variant(a, field, attempt);
+                std::size_t sa = 0, sb = 0;
+                check(smt::path_cache_slot(a.from.bytes, a.to.bytes, a.via, fleet(a.fleet), a.mode, &sa) &&
+                      smt::path_cache_slot(b.from.bytes, b.to.bytes, b.via, fleet(b.fleet), b.mode, &sb), "an AI fleet's request has a slot");
+                if (sa != sb) continue;
+                Out ta, tb; ask(reference, ta, a); ask(reference, tb, b);
+                if (same(ta, tb)) continue;
+                found = true;
+                Out ma, mb; ask(fleet_calls[1], ma, a); ask(fleet_calls[2], mb, b);
+                check(same(ma, ta) && same(mb, tb), "two requests in one slot keep their own paths");
+                Out again; ask(fleet_calls[3], again, a);
+                check(same(again, ta), "the first request after the second is the engine's again");
+                ++cases;
+            }
+            if (!found) std::fprintf(stderr, "key field %d: ", field);
+            check(found, "two requests that differ in one key field and share a slot exist");
+        }
+        // The fleet's id alone, and the context alone (the fleet's flags), and the fourth argument's validity alone.
+        for (int f = 1; f < fleet_count && cases < 6; ++f) {
+            if (f % country_count == 0) continue;
+            Query q = (random_query(f));
+            Out t1; ask(reference, t1, q);
+            Out m1; ask(fleet_calls[4], m1, q);
+            const std::uint32_t id = get<std::uint32_t>(fleet(f) + L->fleet_id_offset);
+            put<std::uint32_t>(fleet(f) + L->fleet_id_offset, id + 0x100);
+            Out t2, m2; ask(reference, t2, q); ask(fleet_calls[4], m2, q);
+            put<std::uint32_t>(fleet(f) + L->fleet_id_offset, id);
+            if (same(t1, t2)) continue;
+            check(same(m2, t2), "another fleet id at the same address is its own key");
+            ++cases;
+        }
+        for (int f = 1; f < fleet_count && cases < 7; ++f) {
+            if (f % country_count == 0) continue;
+            Query q = (random_query(f));
+            Out t1, m1; ask(reference, t1, q); ask(fleet_calls[5], m1, q);
+            const std::uint32_t flags = get<std::uint32_t>(fleet(f) + fleet_flags);
+            put<std::uint32_t>(fleet(f) + fleet_flags, flags ^ 0x2000);
+            Out t2, m2; ask(reference, t2, q); ask(fleet_calls[5], m2, q);
+            put<std::uint32_t>(fleet(f) + fleet_flags, flags);
+            if (same(t1, t2)) continue;
+            check(same(m2, t2), "a fleet whose context changed is its own key");
+            ++cases;
+        }
+        for (int s = 0; s < system_count && cases < 8; ++s) {
+            Query q = (random_query(1)); q.via = system_at(s);
+            Out t1, m1; ask(reference, t1, q); ask(fleet_calls[6], m1, q);
+            system_at(s)[0x10] = 0;
+            Out t2, m2; ask(reference, t2, q); ask(fleet_calls[6], m2, q);
+            system_at(s)[0x10] = 1;
+            if (same(t1, t2)) continue;
+            check(same(m2, t2), "the fourth argument's validity is part of the key");
+            ++cases;
+        }
+        check(cases == 8, "all eight key cases were reached");
+        std::printf("key fields: %d cases, each kept apart from its neighbour\n", cases);
+    }
+
+    // ---- a used path object, a path too long to keep -----------------------------------------------------------------
+    for (int k = 0; k < 400; ++k) check(engine_agrees(fleet_calls[k % fleet_call_count], pool[k % pool.size()], true), "a used path object gets the engine's path");
+    {
+        smt::path_cache_thread_counts();
+        Query q = random_query(1);
+        q.from = position(3, 77);
+        q.to = position(9, 1);
+        oversize_from = 3;
+        check(engine_agrees(fleet_calls[7], q) && engine_agrees(fleet_calls[7], q), "a long path is the engine's");
+        const smt::PathCounts c = smt::path_cache_thread_counts();
+        check(c.oversize == 2 && c.hits == 0, "a path longer than max_waypoints is computed every time, never kept");
+        { Out o; ask(reference, o, q); check(o.count() > static_cast<int>(L->max_waypoints), "the long path is longer than max_waypoints"); }
+        oversize_from = -1;
+    }
+
+    // ---- the ETA throttle -------------------------------------------------------------------------------------------
+    {
+        const std::uint64_t kept0 = smt::eta_paths_kept(), computed0 = smt::eta_paths_computed();
+        // The player's fleet (the ETA is for the selection), on a route whose path changes with the world.
+        Query q;
+        for (int tries = 0;; ++tries) {
+            check(tries < 1000, "a route whose path depends on the world");
+            q = random_query(0);
+            const std::uint64_t w = world.load();
+            Out a, b; ask(reference, a, q);
+            world = w + 0x1234567; ask(reference, b, q); world = w;
+            if (!same(a, b)) break;
+        }
+        test_now = 50000;
+        Out first; ask(eta_call, first, q);
+        Out truth; ask(reference, truth, q);
+        check(same(first, truth) && smt::eta_paths_computed() == computed0 + 1, "the first ETA path is computed");
+        move_world(); call_writer(builder, 0);
+        Out stale_truth; ask(reference, stale_truth, q);
+        test_now += L->eta_max_age_ms - 1;
+        Out kept; ask(eta_call, kept, q);
+        check(same(kept, first) && smt::eta_paths_kept() == kept0 + 1, "within the age the ETA path is drawn again");
+        check(!same(stale_truth, first), "the world really changed (witness)");
+        Query moved = q; put<std::int64_t>(moved.from.bytes + 8, 4242);   // the fleet moved: still the kept path
+        Out kept2; ask(eta_call, kept2, moved);
+        check(same(kept2, first), "the fleet's own movement does not recompute inside the age");
+        // The fleet sites never use the ETA's path: an AI fleet on the same route from a fleet site gets today's path.
+        { Query ai = q; ai.fleet = 1; check(engine_agrees(fleet_calls[0], ai), "a fleet site right after the ETA gets the engine's path"); }
+        test_now += 1;
+        Out fresh; ask(eta_call, fresh, q);
+        check(same(fresh, stale_truth), "at the age the ETA path is computed again");
+        // Another thread at the ETA site is not the GUI: with q's path kept on the GUI thread and the world moved on,
+        // it gets today's path while the GUI thread still draws the kept one.
+        {
+            Out today;
+            for (int tries = 0;; ++tries) {
+                check(tries < 100, "a world in which q's path differs from the kept one");
+                move_world();
+                Out t; ask(reference, t, q);
+                if (!same(t, fresh)) { ask(reference, today, q); break; }
+            }
+            bool agrees = false;
+            std::thread([&] { Out o; ask(eta_call, o, q); agrees = same(o, today); }).join();
+            check(agrees, "the ETA site off the GUI thread gets the engine's path");
+            Out gui; ask(eta_call, gui, q);
+            check(same(gui, fresh), "the GUI thread still draws its kept path (witness)");
+        }
+        Query other_target = q; other_target.to = position(static_cast<int>((get<std::uint32_t>(q.to.bytes + 0x20) + 1) & 0xffffff) % system_count, 0);
+        move_world(); call_writer(owner_changed, 1);
+        check(engine_agrees(eta_call, other_target), "another target computes at once");
+        Query other_fleet = q; other_fleet.fleet = 6;
+        check(engine_agrees(eta_call, other_fleet), "another fleet computes at once");
+        Query other_mode = q; other_mode.mode = q.mode == 2 ? 3 : 2;
+        check(engine_agrees(eta_call, other_mode), "another mode computes at once");
+        std::printf("ETA throttle: %llu paths drawn again, %llu computed\n",
+                    static_cast<unsigned long long>(smt::eta_paths_kept() - kept0), static_cast<unsigned long long>(smt::eta_paths_computed() - computed0));
+    }
+
+    // ---- each feature alone -----------------------------------------------------------------------------------------
+    {
+        smt::configure_path_cache(image, *W, *L, false, true, &test_clock);
+        move_world(); call_writer(builder, 0);
+        smt::path_cache_thread_counts();
+        for (int k = 0; k < 200; ++k) check(engine_agrees(fleet_calls[k % fleet_call_count], pool[k % pool.size()]), "day cache off: the engine's path");
+        check(smt::path_cache_thread_counts().hits == 0, "day cache off: nothing served");
+        smt::configure_path_cache(image, *W, *L, true, false, &test_clock);
+        const std::uint64_t kept = smt::eta_paths_kept();
+        Query q = (random_query(0));
+        for (int k = 0; k < 5; ++k) { move_world(); check(engine_agrees(eta_call, q), "ETA throttle off: the engine's path"); }
+        check(smt::eta_paths_kept() == kept && kept == 0, "ETA throttle off: nothing drawn again");
+    }
+
+    check(MH_DisableHook(MH_ALL_HOOKS) == MH_OK && MH_Uninitialize() == MH_OK, "remove the hooks");
+    std::printf("path cache: 24 rounds x %d threads x 600 requests equal to the engine's request; %llu kept, %llu computed, "
+                "%llu for a human's fleets; searches %llu; %d refusals checked\n",
+                workers, static_cast<unsigned long long>(hits), static_cast<unsigned long long>(misses),
+                static_cast<unsigned long long>(human), static_cast<unsigned long long>(searches.load()), refusals);
+    return 0;
+}

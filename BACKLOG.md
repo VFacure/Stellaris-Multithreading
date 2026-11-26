@@ -83,10 +83,10 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 | C4 | Coalesce modifier recalculation: a planet or empire marked dirty many times in one day recalculates once | none | done (M-57, Melchior: 2^51 modifier_coalesce on Caspar's 2^22 gate, rebuilds −28%) |
 | C5 | Spread AI thinking: each AI empire evaluates on its own day | none | done (M-53: AI empires plan on their own weekday, country index mod 7) |
 | C6 | Even coarser updates for empires the player has not met (monthly, scaled results), on top of C3's weekly AI | C3 | done (M-58, Melchior: 2^55 ai_unmet_monthly) |
-| C7 | Scripted events and triggers, engine side only (no event or script files edited): spread the periodic pulses across days and cache repeated trigger results within a day | none | queued |
-| C8 | Cheaper approximate maths where exactness doesn't matter (AI scoring, threat, fleet power estimates) | none | queued |
+| C7 | Scripted events and triggers, engine side only (no event or script files edited): spread the periodic pulses across days and cache repeated trigger results within a day | none | running (M-60, Melchior on Opus high; mapped in `research/Event Pulses and AI Maths.md`) |
+| C8 | Cheaper approximate maths where exactness doesn't matter (AI scoring, threat, fleet power estimates) | none | running (M-60, Melchior on Opus high) |
 | C9 | UI and rendering: throttle outliner, planet-view and tooltip refresh, and skip preparing off-screen systems (ghosting is acceptable) | none | running (B-29: the cursor ETA path search every frame; the outliner settled at −0.1% upstream) |
-| C10 | Autosave off the main thread | none | queued |
+| C10 | Autosave off the main thread | none | running (M-60, Melchior, after C7 and C8; save_fast_writer and save_fast_format already landed) |
 | C11 | Memory: reuse hot short-lived allocations through pools | none | queued |
 
 ## Line P: adopting prior art (owner, 2026-11-25)
@@ -113,7 +113,7 @@ that duplicates a task above; in that case fold their idea into that task instea
 | P1 | **stellaris-perf** ([Yidhar](https://github.com/Yidhar/stellaris-perf), 4.5.x, launcher plugin). Survey every optimization (fleet parallel grain, alloc cache, combat no-copy, flag SIMD and expiry skip, colony monthly batch, pop-jobs single pass, faction batch, modifier cascade gate, AI weight cache, fast save writer, render cap, GUI caches, and the off-by-default ones) into `research/Prior Art - stellaris-perf.md`. Map each to our task or a new port task, with their measured numbers. | none | done (B-24, Balthazar: `research/Prior Art - stellaris-perf.md`) |
 | P2 | Port the stellaris-perf solutions from P1, one task per solution or group, highest measured gain first | P1 | done for the non-fleet ports (C-95..C-97, Caspar: 2^19–2^22, 2^32–2^39; pop_faction_batch does not apply to 4.6.0) and the fleet/GUI ports (B-24..B-26, Balthazar), except the outliner |
 | P3 | **stellaris-engine-fixes** ([Anodarai](https://github.com/Anodarai/stellaris-engine-fixes), 4.5.2–4.5.4, `winmm.dll` proxy). Survey every fix (file-lookup and script-loading speed-ups, frame skipping at max speed, combat bookkeeping, fleet automation, AI megastructure placement, AI income target, mimalloc, and the optional numeric fixes) into `research/Prior Art - stellaris-engine-fixes.md`. Map each to our tasks. Its `winmm.dll` proxy is the reference for the installer's loader (I4). | none | done (M-55, Melchior: `research/Prior Art - stellaris-engine-fixes.md`) |
-| P4 | Port the stellaris-engine-fixes solutions from P3, one task per solution or group | P3 | running (M-57 added 2^49 ai_war_distance and 2^50 ai_survey_monthly; one rejected as slower, one tuning value skipped; the rest needs a mid-routine stub framework, M-58) |
+| P4 | Port the stellaris-engine-fixes solutions from P3, one task per solution or group | P3 | done except the four load-time ports, which wait for the loader (M-55..M-59, Melchior: build-plan pair 2^62/2^63, numeric fixes, plus the earlier ports) |
 
 ## Integration (Star)
 

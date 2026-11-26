@@ -39,25 +39,61 @@ static smt::MultiplayerState remote_multiplayer(HANDLE target,DWORD pid,const sm
     return flag?smt::MultiplayerState::multiplayer:smt::MultiplayerState::single_player;
 }
 
+// One mask word: decimal, or hexadecimal with a 0x prefix, ending at `stop`. Overflow and other text are refused.
+static bool parse_word(const wchar_t* text,wchar_t stop,std::uint64_t& word,const wchar_t*& after) {
+    if(!std::iswdigit(text[0])) return false;
+    const bool hexadecimal=text[0]==L'0' && (text[1]==L'x' || text[1]==L'X');
+    wchar_t* end=nullptr;
+    errno=0;
+    word=std::wcstoull(text,&end,hexadecimal?16:10);
+    after=end;
+    return errno!=ERANGE && (*end==0 || *end==stop);
+}
+
+// The write watch's choice: candidate names of the build, and `reads`, joined by commas. Unknown or repeated words
+// are refused; at least one candidate is needed.
+static bool parse_watch(const wchar_t* text,const smt::BuildAdapter& build,std::uint32_t& choice) {
+    const auto& watch=build.country_write_watch;
+    choice=0;
+    while(*text) {
+        const wchar_t* end=std::wcschr(text,L',');
+        const std::size_t length=end?static_cast<std::size_t>(end-text):std::wcslen(text);
+        std::uint32_t bit=0;
+        const auto is=[&](const char* name) {
+            std::size_t i=0;
+            for(;i<length && name[i];++i) if(text[i]!=static_cast<wchar_t>(name[i])) return false;
+            return i==length && !name[i];
+        };
+        if(is("reads")) bit=smt::watch_reads;
+        for(std::size_t i=0;i<watch.candidate_count && !bit;++i) if(is(watch.candidates[i].name)) bit=1u<<i;
+        if(!bit || (choice&bit)) return false;
+        choice|=bit;
+        text+=length+(end?1:0);
+        if(end && !*text) return false;
+    }
+    return (choice&smt::watch_candidate_bits)!=0;
+}
+
 int wmain(int argc,wchar_t** argv) {
-    if(argc!=4 && argc!=5) {
-        std::fprintf(stderr,"usage: smt_inject PID ABSOLUTE_DLL_PATH FEATURES [ECONOMIC_MAX_CHUNK]\nFEATURES is a 64-bit mask, decimal or 0x hexadecimal. Feature bits: 1=byte comparator, 2=string equality, 4=experimental economic batching, 8=experimental task-context lookup, 16=task timing only, 32=experimental modifier scratch-cache hits, 64=experimental resource scaling; 0=validate only. Chunk 0 preserves native size; 1..1024 caps it. Each supported game build offers only the features qualified for it. Does not launch the game.\n");
+    if(argc<4 || argc>6) {
+        std::fprintf(stderr,"usage: smt_inject PID ABSOLUTE_DLL_PATH FEATURES[,FEATURES2] [ECONOMIC_MAX_CHUNK [WATCH]]\nFEATURES and FEATURES2 are the two 64-bit words of the feature mask, each decimal or 0x hexadecimal; FEATURES2 is 0 when left out. First-word bits: 1=byte comparator, 2=string equality, 4=experimental economic batching, 8=experimental task-context lookup, 16=task timing only, 32=experimental modifier scratch-cache hits, 64=experimental resource scaling; 0=validate only. Second-word bits: 1=country write watch (diagnostic). Chunk 0 preserves native size; 1..1024 caps it. WATCH goes with the country write watch only: the subtrees to watch, by the build's names, joined by commas, and `reads` to trap reads too (for example research,diplomacy,reads). Each supported game build offers only the features qualified for it. Does not launch the game.\n");
         return 2;
     }
     wchar_t* end=nullptr;
     DWORD pid=std::wcstoul(argv[1],&end,10);
     if(!pid || *end)return 2;
     smt::StartConfig config;
-    // Decimal, or hexadecimal with a 0x prefix. Overflow and unknown bits are refused.
-    const bool hexadecimal=argv[3][0]==L'0' && (argv[3][1]==L'x' || argv[3][1]==L'X');
-    if(!std::iswdigit(argv[3][0]))return 2;
-    errno=0;
-    config.features=std::wcstoull(argv[3],&end,hexadecimal?16:10);
-    if(*end || errno==ERANGE || (config.features & ~smt::all_features))return 2;
-    if(argc==5) {
+    // Unknown bits of either word are refused here, before the game is opened.
+    const wchar_t* after=nullptr;
+    if(!parse_word(argv[3],L',',config.features,after) || (config.features & ~smt::all_features))return 2;
+    if(*after==L',' && (!parse_word(after+1,0,config.features2,after) || (config.features2 & ~smt::all_features2)))return 2;
+    const bool watching=(config.features2&smt::bit(smt::Feature2::country_write_watch))!=0;
+    if(argc>=5) {
         config.economic_maximum_chunk=std::wcstoul(argv[4],&end,10);
-        if(*end || config.economic_maximum_chunk>1024 || !(config.features&smt::economic_batch))return 2;
+        if(*end || config.economic_maximum_chunk>1024 || (config.economic_maximum_chunk && !(config.features&smt::economic_batch)))return 2;
     }
+    // The watch needs its choice, and the choice needs the watch.
+    if(watching!=(argc==6))return 2;
     HANDLE target=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|PROCESS_VM_READ|SYNCHRONIZE,FALSE,pid);
     if(!target){std::fprintf(stderr,"Cannot open target: %lu\n",GetLastError());return 3;}
     wchar_t path[32768];DWORD size=32768;
@@ -65,11 +101,21 @@ int wmain(int argc,wchar_t** argv) {
     const smt::BuildAdapter* build=QueryFullProcessImageNameW(target,0,path,&size) && smt::sha256_file(path,hash)?
                                    smt::find_build(hash):nullptr;
     if(!build){CloseHandle(target);std::fprintf(stderr,"Unsupported executable; no DLL loaded.\n");return 4;}
-    if(const auto missing=smt::unavailable_features(*build,config.features)) {
+    if(const auto missing=smt::unavailable_features(*build,config.requested())) {
         CloseHandle(target);
-        std::fprintf(stderr,"Feature bits %llu are not qualified for %s (%s); available: %llu. No DLL loaded.\n",
-                     static_cast<unsigned long long>(missing),build->game_label,build->id,static_cast<unsigned long long>(build->features));
+        std::fprintf(stderr,"Feature bits %llu,%llu are not qualified for %s (%s); available: %llu,%llu. No DLL loaded.\n",
+                     static_cast<unsigned long long>(missing.first),static_cast<unsigned long long>(missing.second),
+                     build->game_label,build->id,static_cast<unsigned long long>(build->features),
+                     static_cast<unsigned long long>(build->features2));
         return 8;
+    }
+    if(watching && !parse_watch(argv[5],*build,config.write_watch)) {
+        CloseHandle(target);
+        std::fprintf(stderr,"WATCH must name at least one of this build's subtrees:");
+        for(std::size_t i=0;i<build->country_write_watch.candidate_count;++i)
+            std::fprintf(stderr," %s",build->country_write_watch.candidates[i].name);
+        std::fprintf(stderr,"; and may add reads. No DLL loaded.\n");
+        return 2;
     }
     // Single-player only. A build with the guard must read single-player; the DLL checks again inside the game.
     if(build->multiplayer.routine.size) {

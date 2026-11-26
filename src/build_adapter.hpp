@@ -312,6 +312,21 @@ struct LogisticsCacheLayout {
     std::uintptr_t null_system_rva=0; std::size_t system_owner_id=0; std::uintptr_t null_country_rva=0; std::size_t fleet_owner_id=0;
 };
 
+// Path cache (features path_day_cache and cursor_eta_throttle, Balthazar; path_cache.hpp): the general path request
+// (hooked), the search context builder the hook makes its key with, the waypoint append it writes kept paths back with,
+// and the all-pairs table builder and a system's owner-change handler (both hooked; their entries move the path epoch).
+// Then what tools/path_cache.py reads from the request and the append: the out path's waypoint count, the waypoint
+// vector in it (its count, buffer and capacity) and the waypoint size; a position's fields (offset, size) and its
+// system id; the fleet's id; the validity slot of the fourth argument; the search context's size and its owner. The
+// ETA throttle's age, the longest path kept, the eleven fleet sites and the ETA site. Empty when not offered.
+struct PathCacheLayout {
+    Routine request; Routine context; Routine insert; Routine builder; Routine owner_changed;
+    std::size_t out_count_offset=0, vector_offset=0, vector_count_offset=0, vector_data_offset=0, vector_capacity_offset=0;
+    std::size_t waypoint_size=0, position_offset=0, position_size=0, system_id_offset=0, fleet_id_offset=0, valid_slot=0;
+    std::size_t context_size=0, context_owner_offset=0; std::uint32_t eta_max_age_ms=0, max_waypoints=0;
+    const GuiCallSite* sites=nullptr; std::size_t site_count=0; const GuiCallSite* eta_sites=nullptr; std::size_t eta_site_count=0;
+};
+
 // AI fixes on mid-routine hooks (features ai_colony_ships, ai_construction_ships, ai_boss_threat_floor, Melchior;
 // ai_mid_fixes.hpp). Each MidSite is one replaced run: its routine (hash-checked), the run's address, length and
 // reviewed bytes. Then the fields the handlers read, every one proven by tools/ai_mid_fixes.py: the colony fleet's ship
@@ -340,6 +355,43 @@ struct AiMidFixesLayout {
     std::uintptr_t declare_war_vtable_rva=0; std::size_t ai_flags=0; std::uint32_t preparing_bit=0, need_refresh_bit=0;
 };
 
+// AI build plan (Melchior, M-59; ai_build_plan.hpp): the walk (hooked at its entry for keep; holds both runs), the plan's
+// Clear, the item check, ResolveColony, HasQueued and CreateBuildPlan (all hash-checked); the keep run (mov rcx,[rsp+SLOT] ;
+// call Clear) and where it resumes; the skip run (je end) and its two continuations (check passed, loop continue); the
+// minister's strategy, the strategy's plan, the array's data and count, the item size, the frame slot holding the plan,
+// the null buildable global, and the colony sub-object and virtual slot of the usable test.
+struct AiBuildPlanLayout {
+    Routine walk, clear, check, resolve_colony, has_queued, create_plan;
+    MidSite keep; std::uintptr_t keep_resume=0;
+    MidSite skip; std::uintptr_t skip_passed=0, skip_failed=0;
+    std::size_t strategy=0, plan=0, array_data=0, array_count=0, item_size=0, frame_slot=0;
+    std::uintptr_t null_buildable_rva=0;
+    std::size_t colony_check_object=0, colony_check_slot=0;
+};
+
+// Numeric fixes (Melchior, M-59; numeric_fixes.hpp): AddResource (hash-checked) and its two in-place patches, each a
+// site, its length and its original and patched bytes.
+struct NumericFixesLayout {
+    Routine add_resource;
+    std::uintptr_t sites[2]{}; std::uint32_t lengths[2]{}; std::uint8_t original[2][4]{}, patched[2][4]{};
+};
+
+// Country write watch (Feature2::country_write_watch, Caspar; country_write_watch.hpp): the subtrees of the country
+// daily update that can be watched, the country class, and the shared globals watched beside the countries. Countries
+// are found through the weekly AI layout's registry. Empty when the build does not offer it.
+// A candidate's first argument is its country plus `country_offset`; `call_site_rva` is its one direct call.
+struct WatchCandidate { const char* name; Routine routine; std::size_t country_offset; std::uintptr_t call_site_rva; };
+// `size` bytes at `rva`, or, for a pointer, `size` bytes at the address the pointer at `rva` holds.
+struct WatchedGlobal { const char* name; std::uintptr_t rva; std::size_t size; bool pointer; };
+constexpr std::size_t watch_candidate_capacity=8;
+struct CountryWriteWatchLayout {
+    Routine daily_update;            // holds every candidate's call site; hash-checked, not hooked
+    Routine deleting_destructor;     // where the country's size was read; hash-checked, not hooked
+    std::uintptr_t country_vtable_rva=0; std::size_t country_size=0;
+    const WatchCandidate* candidates=nullptr; std::size_t candidate_count=0;
+    const WatchedGlobal* globals=nullptr; std::size_t global_count=0;
+};
+
 struct BuildAdapter {
     const char* id;
     const char* game_label;
@@ -348,6 +400,7 @@ struct BuildAdapter {
     std::uint32_t image_timestamp;
     std::uint64_t features;     // first mask word (Feature)
     std::uint64_t features2;    // second mask word (Feature2)
+    CountryWriteWatchLayout country_write_watch;
     Routine byte_compare;
     Routine string_equal;
     Routine economic_batch;
@@ -396,8 +449,11 @@ struct BuildAdapter {
     FlagScanLayout flag_scan;
     AiWeightLayout ai_weight_cache;
     LogisticsCacheLayout logistics_class_cache;
+    PathCacheLayout path_cache;
     AiUpdateCachesLayout ai_update_caches;
     AiMidFixesLayout ai_mid_fixes;
+    AiBuildPlanLayout ai_build_plan;
+    NumericFixesLayout numeric_fixes;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

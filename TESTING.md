@@ -107,6 +107,12 @@ session, the same way:
 | 21 | `4398046511104` | Full-strength AI ships at peace and out of combat recompute their repair rates on their empire's weekday only | AI fleets repair as fast as before after a battle; with many AI ships the daily tick is cheaper |
 | 22 | `8796093022208` | The fleet upkeep pass reuses its logistics class answer for fleets of the same owner in systems of the same owner, within one run; exact | Fleet upkeep in the budget is the same as without it, docked, in own space, in friendly and in hostile space |
 
+## Features 2^62, 2^63 and second-word bit 42: the AI build plan and AddResource
+
+Both build plan features and `numeric_resource_amount` are on by default. The build plan pair changes what AI empires
+build, never a save; `numeric_resource_amount` only matters for amounts above two billion units. In the profile, expect
+nothing measurable from either: they are correctness fixes. Roll back by turning them off in `stellaris_mt.ini`.
+
 ## What to measure
 
 For each step, unpause at the fastest speed and let the save run for about ten in-game years:

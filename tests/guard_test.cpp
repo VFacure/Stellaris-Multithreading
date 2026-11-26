@@ -27,12 +27,17 @@ int wmain(int argc,wchar_t** argv) {
     if(init(nullptr)!=smt::invalid_config) return 7;
     config.features=0x80000000;
     if(init(&config)!=smt::invalid_config) return 8;
-    // The 64-bit mask: an unknown bit of the high half is refused, not truncated away.
-    static_assert(!(smt::all_features&(1ull<<63)));
-    config.features=1ull<<63;
-    if(init(&config)!=smt::invalid_config) return 21;
-    config.features=(1ull<<63)|smt::byte_compare;
-    if(init(&config)!=smt::invalid_config) return 22;
+    // The first word: an unknown bit of its high half is refused, not truncated away. The bit is the highest one no
+    // feature has; when the high half is full there is no such bit to try.
+    constexpr std::uint64_t free_high=~smt::all_features&0xffffffff00000000ull;
+    if(free_high) {
+        std::uint64_t unknown=1ull<<63;
+        while(!(free_high&unknown)) unknown>>=1;
+        config.features=unknown;
+        if(init(&config)!=smt::invalid_config) return 21;
+        config.features=unknown|smt::byte_compare;
+        if(init(&config)!=smt::invalid_config) return 22;
+    }
     // A loader built around the retired 32-bit layout (size 16, features 3) is refused by its size alone: read as
     // the current layout these bytes would be a valid request.
     // The same holds for the one-word layout (size 24).

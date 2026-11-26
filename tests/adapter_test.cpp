@@ -19,10 +19,29 @@ int main() {
         ++builds;
         check(smt::find_build(build->executable_sha256)==build,"exact hash selects its own adapter");
         check(smt::find_build_id(build->id)==build,"build id selects its own adapter");
-        check((build->features&~smt::all_features)==0,"adapter offers only known feature bits");
-        check(smt::unavailable_features(*build,build->features)==0,"every offered feature is available");
+        check((build->features&~smt::all_features)==0 && (build->features2&~smt::all_features2)==0,"adapter offers only known feature bits, in both mask words");
+        check(smt::unavailable_features(*build,build->features)==0 && !smt::unavailable_features(*build,smt::offered_features(*build)),
+              "every offered feature is available");
+        check(smt::unavailable_features(*build,smt::FeatureSet(0,~build->features2))==smt::FeatureSet(0,~build->features2) &&
+              smt::unavailable_features(*build,smt::FeatureSet(~build->features,0))==smt::FeatureSet(~build->features,0),
+              "a feature the build does not offer is unavailable, word by word");
         check(std::strlen(build->executable_sha256)==64 &&
               std::string(build->id).ends_with(std::string(build->executable_sha256,8)),"build id carries the hash prefix");
+        // Country write watch (Caspar, second mask word): its candidates, class and call sites exactly when offered.
+        const auto& watch=build->country_write_watch;
+        const bool watched=(build->features2&smt::bit(smt::Feature2::country_write_watch))!=0;
+        check((watch.candidate_count!=0)==watched && (watch.daily_update.size!=0)==watched && (watch.country_size!=0)==watched,
+              "country write watch layout iff offered");
+        check(watch.candidate_count<=smt::watch_candidate_capacity && !(watched && !build->weekly_ai.country_registry_global_rva),
+              "country write watch: at most the capacity of candidates, and the country registry it walks");
+        for(std::size_t i=0;i<watch.candidate_count;++i) {
+            const auto& candidate=watch.candidates[i];
+            check(candidate.routine.size!=0 && candidate.country_offset<watch.country_size &&
+                  candidate.call_site_rva>=watch.daily_update.rva && candidate.call_site_rva<watch.daily_update.rva+watch.daily_update.size,
+                  "a watch candidate is a routine called from the daily update with a part of its country");
+            for(std::size_t j=0;j<i;++j) check(std::strcmp(watch.candidates[j].name,candidate.name)!=0 && watch.candidates[j].routine.rva!=candidate.routine.rva,
+                                               "watch candidates differ");
+        }
         // A routine is present exactly when a qualified feature needs it.
         const bool compare=build->features&(smt::byte_compare|smt::string_equal);
         check((build->byte_compare.size!=0)==compare,"comparator present iff used");
@@ -69,6 +88,7 @@ int main() {
         check((build->ai_weight_cache.weight_factor.size!=0)==((build->features&smt::ai_weight_cache)!=0),"AI weight cache routines iff offered");
         check((build->ai_update_caches.game_rule.size!=0)==((build->features&(smt::rule_cache|smt::opinion_cache))!=0),"rule and opinion cache routines iff offered");
         check((build->logistics_class_cache.class_routine.size!=0)==((build->features&smt::logistics_class_cache)!=0),"logistics class cache routines iff offered");
+        check((build->path_cache.request.size!=0)==((build->features&(smt::path_day_cache|smt::cursor_eta_throttle))!=0),"path cache routines iff offered");
         for(std::size_t i=0;i<build->trace_target_count;++i)check(build->trace_targets[i].id==i+1,"trace ids are 1..7 in order");
         std::size_t forwarded=0;
         for(std::size_t i=0;i<build->trace_target_count;++i) {
@@ -93,6 +113,10 @@ int main() {
     check(current && !std::strcmp(current->id,"4_6_0_6b23d65a"),"installed 4.6.0 executable is recognised");
     check(current->features==smt::all_features,"4.6.0 offers every offline-qualified feature");
     check(smt::unavailable_features(*current,smt::all_features)==0,"4.6.0 refuses no known bit");
+    check(current->features2==smt::all_features2 && !smt::unavailable_features(*current,smt::every_feature),"4.6.0 offers every feature of the second mask word");
+    check(current->country_write_watch.candidate_count==4 && current->country_write_watch.country_size==0x3c48 &&
+          !std::strcmp(current->country_write_watch.candidates[0].name,"research") && current->country_write_watch.candidates[0].country_offset==0x1aa0,
+          "4.6.0 watches four subtrees of the country daily update, research first, in a 0x3c48-byte country");
     check(current->task_context_layout.flags_offset==0x10658 && current->task_context_layout.pointer_offset==0x10660,"4.6.0 TLS layout moved by 8");
     const auto& scratch=current->modifier_scratch_layout;
     check(scratch.flags_offset==0x10404 && scratch.entries_offset==0x10410 && scratch.inline_count==30,"4.6.0 scratch layout as 4.4.6");
@@ -102,9 +126,10 @@ int main() {
     check(current->fleet_trace_count==14 && current->fleet_traces[0].rva==0x3a1a60 && current->fleet_traces[13].rva==0x1843ec0,
           "4.6.0 observes fourteen fleet and ship kernels, ship daily update first, fleet upkeep state last");
     const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
-    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::pop_jobs_single_pass|smt::save_fast_format|smt::modifier_cascade_gate|smt::alloc_cache|smt::colony_monthly_batch|smt::pop_jobs_node_batch|smt::flag_simd|smt::flag_expiry_skip|smt::ai_weight_cache|smt::rule_cache|smt::opinion_cache|smt::income_target_rounds|smt::fleet_intel_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::ship_exp_idle|smt::ai_ship_regen_weekly|smt::mimalloc_heap|smt::ai_war_distance|smt::ai_survey_monthly|smt::modifier_coalesce|smt::logistics_class_cache|smt::ai_unmet_monthly|smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars|smt::ai_war_plan_check)),
+    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::pop_jobs_single_pass|smt::save_fast_format|smt::modifier_cascade_gate|smt::alloc_cache|smt::colony_monthly_batch|smt::pop_jobs_node_batch|smt::flag_simd|smt::flag_expiry_skip|smt::ai_weight_cache|smt::rule_cache|smt::opinion_cache|smt::income_target_rounds|smt::fleet_intel_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::ship_exp_idle|smt::ai_ship_regen_weekly|smt::mimalloc_heap|smt::ai_war_distance|smt::ai_survey_monthly|smt::modifier_coalesce|smt::logistics_class_cache|smt::path_day_cache|smt::cursor_eta_throttle|smt::ai_unmet_monthly|smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars|smt::ai_war_plan_check|smt::ai_build_plan_keep|smt::ai_build_plan_skip)),
           "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI and jobs, the code patches, the render cap and research cadence");
     check(prototype->fleet_trace_count==0 && prototype->fleet_traces==nullptr,"4.4.6 lists no fleet kernels");
+    check(prototype->features2==0 && prototype->country_write_watch.candidate_count==0,"4.4.6 offers nothing of the second mask word");
     // Weekly AI (Melchior): 4.6.0 gates the base AI planner, which the country-AI update tail-calls; 4.4.6 has none.
     check(current->weekly_ai.planner.rva==0x1cb0f70 && current->weekly_ai.country_update.rva==0xc79860 &&
           current->weekly_ai.human_players_offset==0x35dc && current->weekly_ai.cadence_days==7,"4.6.0 weekly AI planner and fields");
@@ -276,6 +301,13 @@ int main() {
           current->logistics_class_cache.dock_state_value==2 && current->logistics_class_cache.fleet_owner_id==0x448,
           "4.6.0 logistics class cache, its hooked routines and the site");
     check(prototype->logistics_class_cache.class_routine.size==0,"4.4.6 has no logistics class cache");
+    check(current->path_cache.request.rva==0xf49110 && current->path_cache.context.rva==0xb6b120 &&
+          current->path_cache.insert.rva==0xf58060 && current->path_cache.builder.rva==0xb49640 &&
+          current->path_cache.owner_changed.rva==0x96afd0 && current->path_cache.site_count==11 &&
+          current->path_cache.eta_site_count==1 && current->path_cache.eta_sites[0].site==0xa28739 &&
+          current->path_cache.waypoint_size==0x30 && current->path_cache.eta_max_age_ms==250,
+          "4.6.0 path cache: the request, its context builder and append, both epoch writers and the sites");
+    check(prototype->path_cache.request.size==0,"4.4.6 has no path cache");
     check(prototype->task_context_layout.flags_offset==0x10650 && prototype->task_context_layout.pointer_offset==0x10658,"4.4.6 TLS layout unchanged");
     check(prototype->modifier_scratch_layout.flags_offset==0x10404 && prototype->modifier_scratch_layout.entries_offset==0x10410 &&
           prototype->modifier_scratch_layout.inline_count==30,"4.4.6 scratch layout unchanged");

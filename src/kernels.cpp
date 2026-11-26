@@ -90,13 +90,30 @@ int compare_bytes(const void* left, const void* right, std::size_t n) noexcept {
     return n ? compare_block16((a+n)-16,(b+n)-16) : 0;
 }
 
+// Equality of 16 bytes or more. It needs no order, so no block looks for its first difference: 32-byte steps while more
+// than 32 bytes are left, then the last 32 bytes (the first and the last 16 of a shorter string), which overlap what
+// was already compared. Every load stays within [0,n).
+static inline bool equal_bytes(const char* x,const char* y,std::size_t n) noexcept {
+    const auto equal16=[](const char* p,const char* q) noexcept {
+        return _mm_cmpeq_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(p)),_mm_loadu_si128(reinterpret_cast<const __m128i*>(q)));
+    };
+    std::size_t done=0;
+    for(;n-done>32;done+=32)
+        if(_mm_movemask_epi8(_mm_and_si128(equal16(x+done,y+done),equal16(x+done+16,y+done+16)))!=0xffff)return false;
+    const std::size_t tail=n>=32?n-32:0;
+    return _mm_movemask_epi8(_mm_and_si128(equal16(x+tail,y+tail),equal16(x+n-16,y+n-16)))==0xffff;
+}
+
 bool equal_strings(const EngineString* a, const EngineString* b) noexcept {
     std::size_t n = a->length;
     if (n != b->length) return false;
     if (n == 0) return true;
     const char* x = a->data(); const char* y = b->data();
     if (x == y) return true;
-    if (n >= 16) return compare_bytes(x, y, n) == 0;
+    // Measured (research/Features 1-64 Review.md): the equality kernel wins up to 128 bytes; the comparator's
+    // four-block loop wins on longer strings.
+    if (n > 128) return compare_bytes(x, y, n) == 0;
+    if (n >= 16) return equal_bytes(x, y, n);
     if (n >= 8) return load<std::uint64_t>(x) == load<std::uint64_t>(y) &&
                        load<std::uint64_t>(x+n-8) == load<std::uint64_t>(y+n-8);
     if (n >= 4) return load<std::uint32_t>(x) == load<std::uint32_t>(y) &&

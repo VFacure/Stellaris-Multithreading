@@ -80,7 +80,15 @@ changelog entry that lands it. Where code is ported closely, the original MIT no
     the total and the count to the round before the last, at round 1, and letting the engine finish is their method.
   - the war score's distance malus counted per jump above the malus distance (bit 2^49, their `war_distance_slope`);
     rewriting the comparison as a subtraction, so the engine's own multiply takes `d - DISTANCE`, is their method;
-  - the survey blacklist emptied every month (bit 2^50, their `survey_blacklist_monthly`).
+  - the survey blacklist emptied every month (bit 2^50, their `survey_blacklist_monthly`);
+  - idle colony ships no longer blocking new ones, idle construction ships searching wider, the boss threat floor, the
+    opportunist war weighing and the war plan check (bits 2^52, 2^53, 2^54, 2^60, 2^61; their `colonizer_idle_days`,
+    `constructor_idle_days`, `boss_threat_floor`, `opportunist_wars`, `war_plan_check`);
+  - the build plan kept through the month with blocked items deferred to its end, and the walk passing over items it
+    cannot order (bits 2^62, 2^63; their `build_plan_keep`, `build_plan_skip_unaffordable`). Deferring before the walk
+    and keeping the unordered items after it is their method;
+  - `AddResource`'s whole units kept in 64 bits (second word, bit 42; their `resource_amount_rounding`). The two
+    replacement instructions are theirs.
 
   The idea is re-implemented; their code and byte patterns are not copied. `tools/engine_fixes_sites.py` reads their
   patterns from a local checkout to measure which still match an executable; it ships none of them.
