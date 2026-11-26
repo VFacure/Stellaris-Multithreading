@@ -14,6 +14,8 @@ the re-specced C2).
 one entry per version. Git tags are `v0.01`, `v0.02` and so on. Only the Star commits, tags and pushes, to the
 private `VFacure/Stellaris-Multithreading` repository.
 
+**Models.** Workers run on Opus medium. For a particularly hard task, such as deep engine decoding or the parallel splits, the Star may launch the worker on Opus high or Fable medium at its own judgement (owner, 2026-11-25; this project only). The Status column names the model when it isn't Opus medium.
+
 **Assignment record.** This file is the single record of who does what. The Star keeps every row's Status and
 worker current whenever a task starts or finishes. Workers read it and never edit it.
 
