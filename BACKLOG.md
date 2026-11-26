@@ -63,8 +63,8 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 
 | ID | Task | Depends on | Status |
 |---|---|---|---|
-| B1 | Fleet research: everything that scales with ship or fleet count, incl. logistics upkeep, the galaxy-changed flag, idle stationary fleets; `research/Fleet Performance.md` | none | running (B-23) |
-| B2 | Implement the top fleet fixes from B1 | B1 | running (B-23) |
+| B1 | Fleet research: everything that scales with ship or fleet count, incl. logistics upkeep, the galaxy-changed flag, idle stationary fleets; `research/Fleet Performance.md` | none | done (B-23, Balthazar: `research/Fleet Performance.md`, 14 kernels mapped, defines map) |
+| B2 | Implement the top fleet fixes from B1 | B1 | running (B-24, Balthazar on Opus high; B-23 delivered fleet trace bit 2048) |
 | B3 | Implement the remaining fleet fixes from B1, one task per fix | B2 | queued |
 | B4 | Pathfinding table: incremental rebuild, or coalesce rebuilds to once per day | B1 | queued |
 | B5 | Pathfinding off the main thread: a fleet waits a tick for its path | B4 | queued |
@@ -106,7 +106,7 @@ that duplicates a task above; in that case fold their idea into that task instea
 
 | ID | Task | Depends on | Status |
 |---|---|---|---|
-| P1 | **stellaris-perf** ([Yidhar](https://github.com/Yidhar/stellaris-perf), 4.5.x, launcher plugin). Survey every optimization (fleet parallel grain, alloc cache, combat no-copy, flag SIMD and expiry skip, colony monthly batch, pop-jobs single pass, faction batch, modifier cascade gate, AI weight cache, fast save writer, render cap, GUI caches, and the off-by-default ones) into `research/Prior Art - stellaris-perf.md`. Map each to our task or a new port task, with their measured numbers. | none | queued |
+| P1 | **stellaris-perf** ([Yidhar](https://github.com/Yidhar/stellaris-perf), 4.5.x, launcher plugin). Survey every optimization (fleet parallel grain, alloc cache, combat no-copy, flag SIMD and expiry skip, colony monthly batch, pop-jobs single pass, faction batch, modifier cascade gate, AI weight cache, fast save writer, render cap, GUI caches, and the off-by-default ones) into `research/Prior Art - stellaris-perf.md`. Map each to our task or a new port task, with their measured numbers. | none | running (B-24, Balthazar on Opus high, fleet and GUI parts first) |
 | P2 | Port the stellaris-perf solutions from P1, one task per solution or group, highest measured gain first | P1 | queued |
 | P3 | **stellaris-engine-fixes** ([Anodarai](https://github.com/Anodarai/stellaris-engine-fixes), 4.5.2–4.5.4, `winmm.dll` proxy). Survey every fix (file-lookup and script-loading speed-ups, frame skipping at max speed, combat bookkeeping, fleet automation, AI megastructure placement, AI income target, mimalloc, and the optional numeric fixes) into `research/Prior Art - stellaris-engine-fixes.md`. Map each to our tasks. Its `winmm.dll` proxy is the reference for the installer's loader (I4). | none | queued |
 | P4 | Port the stellaris-engine-fixes solutions from P3, one task per solution or group | P3 | queued |

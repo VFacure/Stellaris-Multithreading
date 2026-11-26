@@ -60,6 +60,14 @@ the same way, with `build-m51` in place of `build` in both paths. Continue one s
 | 9 | `32` | Modifier scratch-cache hits |
 | 10 | `127` | Everything |
 
+## Feature 2048: fleet timing
+
+`build-balthazar\` adds `2048`, which times the engine's fleet and ship kernels (ship daily and monthly updates,
+movement, auras, modifiers, upkeep, fleet orders) and changes no calculation. Use it to see what fleets cost: load a
+save with many ships, inject with `2048` (or `2064` for `2048` plus `16`), let it run a few in-game weeks, then read
+the spans with `tools\capture_task_trace.py ... --module build-balthazar\stellaris_mt.dll`. The analyzer names task
+ids 101 to 114. Its standalone report is `research\private\4_6_0_6b23d65a\validation_build-balthazar.json`.
+
 ## What to measure
 
 For each step, unpause at the fastest speed and let the save run for about ten in-game years:

@@ -2,6 +2,26 @@
 
 Updated 2026-11-25.
 
+## 2026-11-25 (B-23, Balthazar): fleet research, feature 2048 (fleet trace)
+
+`research/Fleet Performance.md` maps the fleet and ship work on 4.6.0 and ranks the fixes. Findings: logistics upkeep
+is linear (one location check per fleet, one multiply-and-add per ship); the pathfinding rebuild flag (`0x2a1ca44`,
+gate `0xa0ea40`) is set by hyperlane changes and cached-data recalculation, never by fleets; only ship auras are
+quadratic (per system), and cheap without auras. The 100-ship lag is not explained statically, so the first fix is
+measurement: bit `2048` times 14 fleet and ship kernels (task ids 101-114) in the feature-16 buffer. All 2,491 engine
+defines were mapped to their globals (`research/private/4_6_0_6b23d65a/defines_map.json`).
+
+New: `src/fleet_trace.*`, `tests/fleet_trace_test.cpp`, `tools/fleet_kernels.py` (discovery report, and `--fixture`
+writes `fleet_kernels.bin` from the manifest). Small additions: `smt_api.hpp` (bit 2048), `build_adapter.hpp`
+(`FleetTraceTarget`, two adapter fields), `extension.cpp`, the generator, both manifests (4.4.6: disabled),
+`adapter_test.cpp`, `analyze_task_trace.py` (names 101-114), `build.ps1`, `test.ps1`.
+
+Evidence: `research/private/4_6_0_6b23d65a/validation_build-balthazar.json`, status `passed`, DLL `13c21197…a91525` in
+`build-balthazar\`, owned-process injection test skipped by the owner's order. The 14 kernels ran from the extracted
+bytes on guarded empty worksets: unhooked, observed, through trampolines and restored. Sixteen deliberate mutations
+were caught (listed in the research note). Next fleet tasks (B3) are in the note's ranked table: AI ships on Melchior's
+weekly cadence, the aura dedupe, stationary early-outs, and the profile to choose between them.
+
 ## 2026-11-25 (C-92, Caspar): A3 target #1 recovered; no split proven safe yet
 
 `CCountry::DailyUpdate` `0x7bdd90` is recovered call by call in `research/Country Daily Split.md`, from the evidence
