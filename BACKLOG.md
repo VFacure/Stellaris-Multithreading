@@ -2,8 +2,10 @@
 
 ## The product (owner's vision, 2026-11-25)
 
-A player installs Stellaris, then runs **one installable executable** that the owner provides. The installer changes
-only what it has to, and from then on the player plays single-player Stellaris, modded as much as they like, with the
+A player installs Stellaris, then drops **three files** from the owner's release zip beside `stellaris.exe`: the
+`winmm.dll` loader, `stellaris_mt.dll` and `stellaris_mt.ini`. There is no installer executable (owner, 2026-11-26):
+uninstalling means deleting the three files. The release notes tell players to add a Windows Defender exclusion,
+because a DLL loaded into the game will be flagged. Nothing else is changed, and from then on the player plays single-player Stellaris, modded as much as they like, with the
 speed-ups active. The speed-ups live **in the engine**. Mods that change events, `common/`, ethics or anything else
 in script must keep working untouched, so the project ships no script, event, `common/`, defines or localisation
 files, and no Stellaris mod folder. Anything already built that contradicts this gets rebuilt to spec (task V1 and
@@ -119,7 +121,7 @@ that duplicates a task above; in that case fold their idea into that task instea
 | I2 | Merge every finished line into one build and one validation report, and keep it merged as tasks land; the owner tests only the final build | finished tasks | queued |
 | I3 | Final audit: confirm the shipped product touches no script file (`.txt`, `.yml`, defines, mod folders); anything found moves into the DLL | all other tasks | queued |
 | I5 | Widen the feature mask from 32 to 64 bits (StartConfig, injector, adapters, tests), since the plan needs more features than 32 bits hold | none | done (C-95, Caspar: 64-bit mask) |
-| I4 | **Delivery: the installer.** One executable the owner ships. It checks the exact Stellaris build, installs a loader so the DLL loads by itself when the game starts (no manual injection, no paused game), refuses multiplayer, and offers a clean uninstall and rollback. It changes nothing outside what it installs. Replaces today's manual `smt_inject.exe` step. | A1 | owner: parked. The installer waits until the owner considers the engine work stable (owner, 2026-11-26). Any loader work already started is kept, unfinished and unshipped |
+| I4 | **Delivery: the release zip** (no installer exe, owner 2026-11-26). Finish the `winmm.dll` loader and the INI; a packaging script builds a stripped release `stellaris_mt.dll`, writes `SHA256SUMS` and the zip with player instructions (Defender exclusion, uninstall = delete). Earlier spec: It checks the exact Stellaris build, installs a loader so the DLL loads by itself when the game starts (no manual injection, no paused game), refuses multiplayer, and offers a clean uninstall and rollback. It changes nothing outside what it installs. Replaces today's manual `smt_inject.exe` step. | A1 | owner: parked. The installer waits until the owner considers the engine work stable (owner, 2026-11-26). Any loader work already started is kept, unfinished and unshipped |
 | V1 | **Review features 1–64** (Astra's work): check each against the vision and against how often the engine really calls it, improve whatever can be made faster or broader (for example cover more call sites or more routines of the same kind), keep what is already right, and rebuild anything that contradicts the vision | none | queued |
 
 ### I1 details (from M-51)
