@@ -173,16 +173,16 @@ int main(int argc, char** argv) {
     now_ms += 100;
     check(cursor(&m, &t, nullptr, nullptr) == truth(m, t) && reach_calls - before == 1, "then keeps");
     check(hover(&m, &t, nullptr, nullptr) == truth(m, t) && reach_calls - before == 1, "the hover indicator shares the answer");
-    // Another target, another fleet: their own answers.
-    check(cursor(&m, &targets[1], nullptr, nullptr) == truth(m, targets[1]) && reach_calls - before == 2, "another target computes");
-    check(cursor(&managers[1], &t, nullptr, nullptr) == truth(managers[1], t) && reach_calls - before == 3, "another fleet computes");
-    // The age limit, then the day.
+    // The age limit, then the day (before any other key can share the entry's slot).
     now_ms += 399;
-    check(cursor(&m, &t, nullptr, nullptr) == truth(m, t) && reach_calls - before == 3, "kept just under 500 ms");
+    check(cursor(&m, &t, nullptr, nullptr) == truth(m, t) && reach_calls - before == 1, "kept just under 500 ms");
     now_ms += 1;
-    check(cursor(&m, &t, nullptr, nullptr) == truth(m, t) && reach_calls - before == 4, "computed again at 500 ms");
+    check(cursor(&m, &t, nullptr, nullptr) == truth(m, t) && reach_calls - before == 2, "computed again at 500 ms");
     set_day(301);
-    check(cursor(&m, &t, nullptr, nullptr) == truth(m, t) && reach_calls - before == 5, "a new day computes again");
+    check(cursor(&m, &t, nullptr, nullptr) == truth(m, t) && reach_calls - before == 3, "a new day computes again");
+    // Another target, another fleet: their own answers.
+    check(cursor(&m, &targets[1], nullptr, nullptr) == truth(m, targets[1]) && reach_calls - before == 4, "another target computes");
+    check(cursor(&managers[1], &t, nullptr, nullptr) == truth(managers[1], t) && reach_calls - before == 5, "another fleet computes");
     // The galaxy changing inside a day: the kept answer for under 500 ms, then the new one.
     {
         Target* changed = nullptr;
@@ -225,6 +225,13 @@ int main(int argc, char** argv) {
         for (auto& f : managers)
             for (int k = 0; k < 3; ++k)
                 check(cursor(&f, &targets[k], nullptr, nullptr) == truth(f, targets[k]), "fleets sharing slots keep their own answers");
+
+    // Configuring again forgets every kept answer.
+    cursor(&m, &t, nullptr, nullptr);
+    smt::configure_cursor_path_cache(base, weekly, test_layout, &fake_clock);
+    before = reach_calls;
+    cursor(&m, &t, nullptr, nullptr);
+    check(reach_calls - before == 1 && smt::cursor_path_cache_kept() == 0, "a new configuration keeps nothing from before");
 
     // Differential: 12 selected fleets, the mouse over one of 60 targets, the galaxy changing only on a new day.
     smt::configure_cursor_path_cache(base, weekly, test_layout, &fake_clock);

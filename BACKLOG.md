@@ -69,7 +69,7 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 |---|---|---|---|
 | B1 | Fleet research: everything that scales with ship or fleet count, incl. logistics upkeep, the galaxy-changed flag, idle stationary fleets; `research/Fleet Performance.md` | none | done (B-23, Balthazar: `research/Fleet Performance.md`, 14 kernels mapped, defines map) |
 | B2 | Implement the top fleet fixes from B1 | B1 | partly done (B-24, Balthazar: 4096 fleet_parallel_grain, 8192 combat_no_copy, 16384 render_cap, code-patch framework); the rest runs in B-25 |
-| B3 | Implement the remaining fleet fixes from B1, one task per fix | B2 | running (B-25, Balthazar on Opus high) |
+| B3 | Implement the remaining fleet fixes from B1, one task per fix | B2 | running (B-27, Balthazar on Opus high; B-25/B-26 shipped the GUI caches 2^23–2^26 and 2^40) |
 | B4 | Pathfinding table: incremental rebuild, or coalesce rebuilds to once per day | B1 | queued |
 | B5 | Pathfinding off the main thread: a fleet waits a tick for its path | B4 | queued |
 

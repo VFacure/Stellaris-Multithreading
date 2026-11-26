@@ -7,6 +7,12 @@ Stellaris is © Paradox Interactive. This project is an unofficial, community en
 - **GPT-6 Astra (OpenAI)**, with the owner: the build-adapter framework, the exact-build safety checks, the
   differential testing method, and features 1–64 (v0.01).
 
+## Libraries
+
+- **mimalloc** 2.1.7 by Microsoft Corporation and Daan Leijen, MIT licence: <https://github.com/microsoft/mimalloc>.
+  Its source is in `third_party/mimalloc-2.1.7` unchanged, with its `LICENSE` (Copyright (c) 2018-2021 Microsoft
+  Corporation, Daan Leijen), and is compiled into the DLL for feature 2^48.
+
 ## Prior art we learn from and adopt
 
 The ideas below are re-implemented in this project's own framework, not copied. Each one is credited in the
@@ -47,6 +53,8 @@ changelog entry that lands it. Where code is ported closely, the original MIT no
   - empty combat participant entries not inserted (bit 262144, their `skip_empty_combat_entries`);
   - the megastructure affordability answer kept for one placement search (bit 2^27, their `mega_afford_cache`);
   - ticks batched up to the AI's tick or the day's tick at the fastest speed (bit 2^28, their `batch_ticks`);
+  - the C runtime heap served by mimalloc (bit 2^48, their `mimalloc`), here from the injected DLL: blocks of the old
+    heap stay on it;
   - fleet automation's intel lookup answered from per-search tables (bit 2^29, their `fast_intel_lookup`). Which
     answers to keep per (country, owner), per country and per system is their decomposition;
   - the income target loop's rounds after the first counted, not run (bit 2^30, their `fast_income_target`). Setting

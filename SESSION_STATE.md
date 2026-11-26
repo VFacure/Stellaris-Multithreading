@@ -66,7 +66,7 @@ An earlier build of this item stopped half-way because the `mimalloc_heap` wirin
 files while it ran; Melchior repaired it. `modifier_cascade_gate_verification.json` and
 `alloc_cache_verification.json` are beside the report. No game was launched.
 
-## 2026-11-26 (M-56, Melchior): I4 parked by the owner; P4: 2^30 income_target_rounds and 2^29 fleet_intel_cache built
+## 2026-11-26 (M-56, Melchior): I4 parked by the owner; P4: 2^30 income_target_rounds, 2^29 fleet_intel_cache and 2^48 mimalloc_heap built
 
 **I4, the installer, is parked** by the owner's order ("We don't want the installer before I consider it stable"). It
 stopped where it stood, neither deleted nor extended. What exists, all building through `tools\build.ps1` and passing
@@ -117,17 +117,77 @@ The test runs the engine's lookup relocated over 40 random worlds laid out with 
 answers were equal to all 64 bits, and relation checks went from 16,000 to 1,681. It also covers nested searches, a
 changed world and two threads. 14 of 14 mutations were caught, and the generator refused 10 wrong values.
 
-**Not reached from P4:** the AI and numeric fixes (mapped in the prior-art note, none ported), mimalloc, and the four
-load-time ports. The load-time ports act while the game loads its databases. An injected DLL arrives after that, so
-they cannot work through the injection path: they wait for a loader. mimalloc can be done from the DLL alone: new
-blocks come from mimalloc, and a block the old heap gave is freed, sized and reallocated by the old heap
-(`mi_is_in_heap_region`). It is not started; the mimalloc 2.1.7 source has not been vendored. C4 was not started.
+**2^48 `mimalloc_heap`, `standalone passed`** (stellaris-engine-fixes, `mimalloc`; mimalloc 2.1.7 vendored in
+`third_party/mimalloc-2.1.7`). It works from the injected DLL. The five static-CRT routines `_malloc_base`
+`0x220e1cc`, `_calloc_base` `0x220e0ec`, `_realloc_base` `0x2210b60`, `_free_base` `0x220e0ac` and `_msize_base`
+`0x2204900` are hooked. New blocks come from mimalloc; a block it does not own is handled by the engine's routine on
+the old heap. `tools/heap_swap.py` finds them through the CRT heap handle `0x3336fd0`, which only they load. The
+multiplayer latch keeps these hooks: it disables the others and re-enables these in one queued MinHook step. The
+test runs the engine's five routines on a private heap behind the hooks: old blocks kept and returned, every new
+block from mimalloc, four threads. 7 of 8 mutations were caught; the eighth (the `free(NULL)` shortcut) is
+equivalent. A process slip: a non-idempotent wiring retry loop wrote 23 copies of its layout into
+`build_adapter.hpp` and the generator for a few minutes. It is fixed, and Caspar and Balthazar were told.
+
+**Not reached from P4:** the AI and numeric fixes (mapped in the prior-art note, none ported) and the four load-time
+ports. Those act while the game loads its databases; an injected DLL arrives after that, so they cannot work
+through the injection path and wait for a loader. C4 was not started.
 
 New files: `src/income_target_rounds.*`, `src/fleet_intel_cache.*`, `src/multiplayer_latch.*`, `tests/` for each,
 `tools/income_target_rounds.py`, `tools/fleet_intel_cache.py`, and the parked I4 files above. Small additions:
 `smt_api.hpp` (two bits), `build_adapter.hpp` (`IncomeTargetLayout`, `FleetIntelLayout`), the generator, both
 manifests (4.4.6: disabled), `extension.cpp`, `define_tuning.*`, `build.ps1`, `test.ps1`, `adapter_test.cpp`,
 `define_tuning_test.cpp`, README, CHANGELOG, CREDITS and the prior-art note. No game was launched or injected.
+
+## 2026-11-26 (B-26, Balthazar): two more GUI ports (P2): tooltip_cache 2^26, cursor_path_cache 2^40; outliner and fleet rows 4, 5, 7 not reached
+
+- **2^26 `tooltip_cache`.** `CTooltipManager::Update` (`0x11432b0`) resets its static tooltip every frame and asks a
+  provider to fill it again. Its two six-byte provider calls (`0x1143536`, the hovered object's handler getter;
+  `0x11435a6`, the idler's BuildToolTip) are redirected to the cache. Per site, what the provider wrote is kept for up
+  to 250 ms while the provider, its virtual, the object and its class, the text lengths, the mouse, the game day and
+  every key and button stay as they were. Nothing is kept within 100 ms of an input. The texts are written back with the
+  engine's own CString assign (`0x173dd0`).
+- **New framework: redirected virtual calls** (`src/call_redirect.*`). A reviewed `call [rax+disp32]` becomes
+  `call rel32 ; nop` to a relay placed within 2 GB. The engine still makes a real call, so its unwind data and a hardware
+  shadow stack stay right. The writer is the code-patch writer, factored out as `apply_live_patches`.
+- **2^40 `cursor_path_cache`.** `CFleetMovementManager::CalcCanMoveTo` is `0xf53010`, found as the routine naming
+  `FLEET_NO_PATH_SYSTEM_LOCKED` that 37 sites call with the fleet's movement manager. Two of them are GUI: the cursor
+  update (`0xa31203`) and the map hover indicator (`0x178d193`). Their answers are kept per manager and target for up to
+  500 ms on one game day.
+- **Not reached:**
+  - The outliner throttle: its update is not located (no RTTI, rows reached only through widget vtables, the clock read
+    through QPC at 101 places). The details are in `research/Prior Art - stellaris-perf.md`.
+  - Fleet rows 4, 5 and 7: not started.
+
+New files:
+
+- `src/call_redirect.*`, `src/tooltip_cache.*`, `src/cursor_path_cache.*`;
+- `tests/tooltip_cache_test.cpp`, `tests/cursor_path_cache_test.cpp`;
+- `tools/tooltip_cache.py`, `tools/cursor_path_cache.py`.
+
+Small additions: `code_patch.*` (`apply_live_patches`), `smt_api.hpp` (two bits), `feature_names.hpp`, `build_adapter.hpp`
+(two layouts, two adapter fields), the generator, both manifests (4.4.6: disabled), `extension.cpp`, `build.ps1`,
+`test.ps1` and `adapter_test.cpp`. README rows, TESTING steps 18 and 19, CREDITS, the CHANGELOG and the prior-art note
+are updated.
+
+**Evidence:**
+
+- **Tooltip:** the engine's own CString assign and tooltip reset run relocated, behind the production redirects. The
+  driver holds Update's two call instructions. 6,000 random frames were identical to the unredirected driver, with about
+  a third of the provider calls. 27 of 27 source mutations were caught. Six survived the first version of the test,
+  which was then strengthened: the input epoch, the settle time, the text lengths, the provider and both GUI-thread
+  gates. One redundant condition was removed from the source. The generator refused 17 of 17 wrong manifest values.
+- **Cursor:** a stand-in query behind the production detour, called from both GUI sites. 240,000 differential calls were
+  all equal. 16 of 16 source mutations were caught. The first version escaped one (a reconfigure that kept old answers)
+  and depended on hash-slot luck in one case; both are fixed. The generator refused 10 of 10 wrong manifest values.
+
+No game was launched; the gains in the game are unmeasured.
+
+Full run: `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`.
+
+- 43 groups passed, including the owned-process injection test (run again: the Star reported Defender's exclusion).
+- DLL `d3bf0708…2fc8fb6`, built by the unmodified `tools\build.ps1` into `build-balthazar\`.
+- One process slip: a single test compile started while Melchior held `COMPILE.lock` (seconds, failed at once, into
+  `build-balthazar\` only).
 
 ## 2026-11-26 (B-25, Balthazar): three fleet GUI ports (P2): 2^23, 2^24, 2^25; fleet rows 6 and 8 settled
 

@@ -50,6 +50,9 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 - 262144 `combat_skip_empty`: fleets not in combat no longer get an empty entry in the per-tick combat map, which both
   readers already treat as empty. From stellaris-engine-fixes by Anodarai (MIT; they measured −4.0 % per game day on
   4.5.4) (P4, Melchior).
+- 2^48 `mimalloc_heap`: the game's C runtime allocations come from mimalloc (Microsoft, MIT) once the DLL starts;
+  blocks made before stay where they were. From stellaris-engine-fixes by Anodarai (MIT; they measured −4.4 % per
+  game day on 4.5.4, with mimalloc from process start) (P4, Melchior).
 - 2^29 `fleet_intel_cache`: during a fleet automation path search, the intel lookup answers from tables built once
   per search instead of scanning a country's relations and systems on every call. From stellaris-engine-fixes by
   Anodarai (MIT; they measured −1.5 % per game day on 4.5.4) (P4, Melchior).
