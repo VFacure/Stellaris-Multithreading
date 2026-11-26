@@ -668,6 +668,12 @@
       "word": 2,
       "state": "disabled",
       "note": "Recovered on 4.6.0 only."
+    },
+    "pulse_spread": {
+      "bit": 8796093022208,
+      "word": 2,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
     }
   }
 }

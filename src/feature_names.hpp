@@ -9,7 +9,7 @@
 namespace smt {
 struct FeatureName { std::string_view name; FeatureSet bit; };
 inline constexpr FeatureName feature_names[]={
-    {"country_write_watch",Feature2::country_write_watch},{"numeric_resource_amount",Feature2::numeric_resource_amount},
+    {"country_write_watch",Feature2::country_write_watch},{"numeric_resource_amount",Feature2::numeric_resource_amount},{"pulse_spread",Feature2::pulse_spread},
     {"byte_compare",byte_compare},{"string_equal",string_equal},{"economic_batch",economic_batch},
     {"task_context",task_context},{"task_trace",task_trace},{"modifier_scratch",modifier_scratch},
     {"resource_scale",resource_scale},{"research_cadence",research_cadence},{"fleet_trace",fleet_trace},

@@ -23,13 +23,15 @@
 //   - a store by another thread during a window is logged as that;
 //   - a country added to or removed from the registry is watched or not from the next window on;
 //   - a fault that is not the watch's reaches the next handler, inside a window and outside one;
-//   - the log's start, trip, count and totals lines say the same as the counters.
+//   - the log's start, trip, count and totals lines say the same as the counters;
+//   - the injector's words for a choice give the build's candidate bits, and a wrong word gives nothing.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "MinHook.h"
 #include "build_adapter.hpp"
 #include "country_write_watch.hpp"
 #include "smt_api.hpp"
+#include "watch_choice.hpp"
 #include "weekly_ai.hpp"
 #include <intrin.h>
 #include <cstdio>
@@ -251,6 +253,36 @@ int main(int argc,char** argv) {
     GetTempPathW(MAX_PATH,temp);
     log_path=std::wstring(temp)+L"smt_write_watch_"+std::to_wstring(GetCurrentProcessId())+L".jsonl";
     DeleteFileW(log_path.c_str());
+
+    // The injector's words for a choice (watch_choice.hpp): the build's own names and `reads`, each once.
+    {
+        const std::wstring names[4]={std::wstring(layout.candidates[0].name,layout.candidates[0].name+std::strlen(layout.candidates[0].name)),
+                                     std::wstring(layout.candidates[1].name,layout.candidates[1].name+std::strlen(layout.candidates[1].name)),
+                                     std::wstring(layout.candidates[2].name,layout.candidates[2].name+std::strlen(layout.candidates[2].name)),
+                                     std::wstring(layout.candidates[3].name,layout.candidates[3].name+std::strlen(layout.candidates[3].name))};
+        const struct { std::wstring text; bool valid; std::uint32_t choice; const char* why; } words[]={
+            {names[0],true,1u,"one candidate"},
+            {names[3],true,8u,"the last candidate is its own bit"},
+            {names[2]+L","+names[0],true,5u,"two candidates in any order"},
+            {names[1]+L",reads",true,2u|smt::watch_reads,"a candidate and reads"},
+            {L"reads,"+names[1],true,2u|smt::watch_reads,"reads first"},
+            {names[0]+L","+names[1]+L","+names[2]+L","+names[3]+L",reads",true,0xfu|smt::watch_reads,"everything"},
+            {L"reads",false,0,"reads alone names no candidate"},
+            {L"",false,0,"an empty choice"},
+            {names[0]+L",",false,0,"a trailing comma"},
+            {L","+names[0],false,0,"a leading comma"},
+            {names[0]+L","+names[0],false,0,"a candidate twice"},
+            {names[0]+L",reads,reads",false,0,"reads twice"},
+            {names[0]+L"x",false,0,"a name with more letters"},
+            {names[0].substr(0,names[0].size()-1),false,0,"a name cut short"},
+            {L"Reads,"+names[0],false,0,"a word in another case"},
+            {names[0]+L" ,"+names[1],false,0,"a space"}};
+        for(const auto& word:words) {
+            std::uint32_t parsed=0xdeadu;
+            const bool valid=smt::parse_watch_choice(word.text,layout,parsed);
+            check(valid==word.valid && parsed==word.choice,std::string("the injector's watch words: ")+word.why);
+        }
+    }
 
     // A choice that names no candidate, one beyond the build's list, or an unknown bit binds nothing.
     for(const std::uint32_t bad:{0u,smt::watch_reads,1u<<layout.candidate_count,1u|0x200u})

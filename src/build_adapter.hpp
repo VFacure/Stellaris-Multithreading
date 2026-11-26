@@ -376,6 +376,21 @@ struct NumericFixesLayout {
     std::uintptr_t sites[2]{}; std::uint32_t lengths[2]{}; std::uint8_t original[2][4]{}, patched[2][4]{};
 };
 
+// Pulse spread (Melchior, M-60; pulse_spread.hpp; second mask word): the routines holding the three call sites and the
+// routines the fire calls (all hash-checked); each site's 5-byte call and the return address the hooks compare; the
+// on_action database global and the two pulse slots; the country type's event flag; the scope's size, root fields
+// and country type; the random routine's file and line; the daily callee's argument (country + offset).
+struct PulseSite { std::uintptr_t site=0; std::uint8_t original[5]{}; std::uintptr_t resume=0; };
+struct PulseSpreadLayout {
+    Routine monthly_update, yearly_update, daily_update, runner, scope_ctor, scope_reset, scope_deleting_dtor, scope_dtor, random, daily_callee;
+    PulseSite monthly, yearly, daily;
+    std::uintptr_t on_action_db_global_rva=0; std::size_t monthly_slot=0, yearly_slot=0;
+    std::size_t country_type_offset=0, country_type_flags_offset=0; std::uint32_t pulse_flag_shift=0;
+    std::size_t scope_size=0, scope_type_offset=0, scope_id_offset=0; std::uint64_t scope_country_type=0;
+    std::uintptr_t random_file_rva=0; std::uint32_t random_line=0;
+    std::size_t daily_argument_offset=0;
+};
+
 // Country write watch (Feature2::country_write_watch, Caspar; country_write_watch.hpp): the subtrees of the country
 // daily update that can be watched, the country class, and the shared globals watched beside the countries. Countries
 // are found through the weekly AI layout's registry. Empty when the build does not offer it.
@@ -454,6 +469,7 @@ struct BuildAdapter {
     AiMidFixesLayout ai_mid_fixes;
     AiBuildPlanLayout ai_build_plan;
     NumericFixesLayout numeric_fixes;
+    PulseSpreadLayout pulse_spread;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

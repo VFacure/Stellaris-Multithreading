@@ -2,6 +2,134 @@
 
 Updated 2026-11-26.
 
+## 2026-11-26 (B-29, Balthazar): B5 day path cache (2^44 path_day_cache) and C9 cursor ETA throttle (2^45 cursor_eta_throttle)
+
+Both bits are `standalone passed`. One detour on the general path request `0xf49110` serves both, told apart by
+return address.
+
+- **The request mapped.** It takes the out path, both positions, a fourth object, the fleet and a mode. It builds the
+  search context (`0xb6b120`), searches (`0xb6af10`) and appends 0x30-byte waypoints with `0xf58060`. It writes nothing
+  else, and none of its 12 callers reads its return value. Every caller passes a fresh path object, and waypoints own
+  no memory, so a path can be kept and written back with the engine's own append.
+- **Epoch writers.**
+  - Hyperlanes: the table builder `0xb49640`.
+  - Borders: the owner-change handler `0x96afd0`, which the owner update's caller calls only when an owner changed.
+  - Both entries are naked, an increment and then the engine.
+  - Wars (the count at `+0x303c` has no direct writer) and cosmic storms were not found. The day in the key covers
+    them.
+- **2^44 `path_day_cache`.** The 11 fleet sites (movement, AI, fleet views) are served per thread for a fleet no human
+  plays. The key is both positions, the engine builder's own context for the fleet, the fourth object and its
+  validity, the fleet id, the mode, the day and the epoch. A human's fleets always compute, so the player's movement is
+  exact.
+- **2^45 `cursor_eta_throttle`.** The ETA site keeps its path on the GUI thread per fleet, target and mode for 250 ms and
+  draws it again, with no flicker.
+
+**Evidence.** `tools/path_cache.py` discovers every value and checks the manifest. `tests/path_cache_test.cpp` runs the
+engine's request, append and same-system routine at their RVAs, called from all 12 sites.
+
+- 57,600 threaded requests over 24 changing worlds were all equal to the engine's.
+- Each epoch source has a witness: 36 to 47 of 120 paths were stale before it, none after.
+- Eight key cases pass, and so do the ETA's age, target, fleet, mode and thread rules.
+- 23 of 23 source mutations were caught, each by its own check.
+
+The full recorded run of `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`: 59 groups,
+the owned-process injection test included. DLL `f8a0f32c…0f646cc` was built by the unmodified `tools\build.ps1` into
+`build-balthazar\`, with Caspar's and Melchior's work of that moment in it.
+
+Two test lessons, both fixed:
+
+- The engine's append keeps `r11` across its element move, so that stand-in is naked.
+- The first slot hash mixed the last key bytes poorly, and now has a 64-bit finalizer.
+
+One shared-file note: `PathCacheLayout path_cache` sits right after `logistics_class_cache` in `BuildAdapter`, and the
+generator emits it in that place. It moved there when Melchior's `numeric_fixes` landed at the end.
+
+Not done:
+
+- Nothing in the game: the gain is unmeasured.
+- War and storm writers.
+- B5's asynchronous one-tick path (B-28's reasons stand).
+
+Details: `research/Fleet Performance.md`, B-29.
+
+Files:
+
+- New: `src/path_cache.*`, `tests/path_cache_test.cpp`, `tools/path_cache.py`, and the discovery report and fixture in
+  `research/private/4_6_0_6b23d65a/`.
+- Small additions: `smt_api.hpp`, `feature_names.hpp`, `build_adapter.hpp`, the generator, both manifests (4.4.6:
+  disabled), `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, README, TESTING steps 23 and 24, the
+  CHANGELOG and the research note.
+
+## 2026-11-26 (C-98, Caspar): I6: a second mask word; A3: the country write watch built; V1: features 1 to 64 reviewed
+
+**I6, the mask is two 64-bit words.** `Feature` names the first word's bits and `enum class Feature2` the second's
+(`smt_api.hpp`). `FeatureSet` carries both words through the settings file, the installer and the injector; a
+first-word mask converts by itself, and a second-word bit cannot be mistaken for a first-word one.
+
+- `StartConfig` is 32 bytes: `features2`, and `write_watch` in place of `reserved`. Sizes 16 and 24 are refused.
+- `BuildAdapter` has `features2` after `features`. A manifest writes a second-word feature as its bit plus
+  `"word": 2`; the generator keeps one integer and emits two words.
+- `SMT_ActiveFeatures2` reports the second word. `smt_inject` takes `FEATURES[,FEATURES2]`.
+- The settings file names every feature of both words except the injector-only ones, which it refuses.
+- Ranges in the second word: Caspar 0 to 20, Balthazar 21 to 41, Melchior 42 to 62. Both were told by message.
+- `guard_test` no longer assumes first-word bit 63 is free (it was taken while this item ran).
+
+**A3, the country write watch (second word, bit 0, `country_write_watch`), `standalone passed`.** It is the runtime
+check `research/Country Daily Split.md` asked for. While one chosen subtree of a country's daily update runs, every
+other country object and three shared globals are protected; an access that trips is logged, let through for that one
+instruction, and the page is protected again. The game's results do not change. `research/A3 Diagnostic Run.md` says
+how the Star runs it and how to read the log; `tools/analyze_write_watch.py` summarises the log.
+
+- Recovered on 4.6.0 and proven by `tools/country_write_watch.py`:
+  - each candidate (`0x8f8480` research, `0x8e3250` projects, `0x7c0d30` diplomacy, `0x7bedb0` detection) has one
+    direct reference, a call inside `CCountry::DailyUpdate`;
+  - that call passes `country + offset` in `rcx`;
+  - the daily update uses no result, and no candidate reads a stack or xmm argument;
+  - a country is `0x3c48` bytes, from its deleting destructor `0x7a7440`, of the class with vtable `0x25768d8`;
+  - countries sit in arrays with that stride (four `imul` sites).
+- Because countries are neighbours in memory, the pages the watched country lies on stay open, and a neighbour's
+  bytes on them are not watched. The run note lists this and the other limits.
+- `tests/country_write_watch_test.cpp` runs the production hooks and exception handler over model countries with the
+  reviewed layout, in both modes (the mode with reads in a child process). It covers:
+  - stores into another country, an inline global and the scratch message;
+  - the watched country's own field, a byte beside a watched object, and a registry entry of another class;
+  - re-protection after each access, a store across two pages, a block copy over three;
+  - a call for an unregistered object, a call inside an open window, another thread's store;
+  - a registry that changes, a fault that is not the watch's, an unchosen candidate;
+  - the log's four kinds of line.
+- 25 of 26 source mutations were each seen to fail. The other was malformed (it did not put the removed country
+  back); a well-formed one for the same rule was caught.
+- Two findings changed the design:
+  - A block copy tripped once per byte. A repeating string instruction now keeps its pages open until it is done.
+  - A call inside an open window read its argument, which is a protected country when reads are trapped. Such a call
+    now reads nothing.
+- The first mutation round was void: the test named its own executable, so every mutant failed for that reason. The
+  test now reads its own name.
+- Never run in the game. No candidate was hooked by anything else when this was written.
+
+**V1, features 1 to 64 reviewed: `research/Features 1-64 Review.md`.**
+
+- `string_equal` (2) improved: an equality kernel for 16 to 128 bytes, 11 to 41 % faster than the path it replaces in
+  synthetic timing. `kernels_test` now checks string equality at every mismatch position of lengths 0 to 192 against
+  guard pages; five mutations caught, one only after those cases were added. The first version over-read a 40-byte
+  string and the guard pages caught it.
+- `byte_compare` (1): two rewritten paths were measured slower than the code they replaced in 22 of 24 cells and were
+  thrown away. The hooked comparator's geometric mean against the engine's over the whole synthetic matrix is 0.94:
+  it wins on equal inputs of awkward sizes and loses on early differences. The game's mix decides.
+- `economic_batch` (4) runs the engine's loop unchanged at chunk 0, the only setting the settings file gives.
+  `task_context` (8) has about nothing to gain. `modifier_scratch` (32) and `resource_scale` (64) are kept as they
+  are; `task_trace` (16) is right as it is. The note lists what the owner's profile should settle for each.
+
+New files: `src/country_write_watch.*`, `src/watch_choice.hpp`, `tests/country_write_watch_test.cpp`,
+`tools/country_write_watch.py`, `tools/analyze_write_watch.py`, `research/A3 Diagnostic Run.md`,
+`research/Features 1-64 Review.md`, and `country_write_watch_verification.json` beside the report. Changed:
+`smt_api.hpp`, `build_adapter.hpp`, `feature_names.hpp`, `settings_file.*`, `extension.cpp`, `inject_main.cpp`,
+`kernels.cpp`, the loader, `installer/install.cpp`, the generator, both manifests, `build.ps1`, `test.ps1`, and the
+tests `guard_test`, `settings_file_test`, `adapter_test`, `installer_test`, `loader_test`, `loader_host`,
+`loader_fake_extension`, `kernels_test`; README, TESTING, CHANGELOG.
+
+Evidence: FULL_RUN_PENDING
+
 ## 2026-11-26 (M-59, Melchior): M-58 finished: the build plan pair (2^62, 2^63) and the first numeric port (second word, bit 42); C7 and C8 mapped, not built
 
 M-58 stopped at its usage limit without a record. What it built is in the code: the mid-routine hook framework

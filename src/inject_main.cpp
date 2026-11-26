@@ -5,6 +5,7 @@
 #include "build_guard.hpp"
 #include "smt_api.hpp"
 #include "parallel_guard.hpp"
+#include "watch_choice.hpp"
 #include <tlhelp32.h>
 #include <cerrno>
 #include <cstdio>
@@ -50,30 +51,6 @@ static bool parse_word(const wchar_t* text,wchar_t stop,std::uint64_t& word,cons
     return errno!=ERANGE && (*end==0 || *end==stop);
 }
 
-// The write watch's choice: candidate names of the build, and `reads`, joined by commas. Unknown or repeated words
-// are refused; at least one candidate is needed.
-static bool parse_watch(const wchar_t* text,const smt::BuildAdapter& build,std::uint32_t& choice) {
-    const auto& watch=build.country_write_watch;
-    choice=0;
-    while(*text) {
-        const wchar_t* end=std::wcschr(text,L',');
-        const std::size_t length=end?static_cast<std::size_t>(end-text):std::wcslen(text);
-        std::uint32_t bit=0;
-        const auto is=[&](const char* name) {
-            std::size_t i=0;
-            for(;i<length && name[i];++i) if(text[i]!=static_cast<wchar_t>(name[i])) return false;
-            return i==length && !name[i];
-        };
-        if(is("reads")) bit=smt::watch_reads;
-        for(std::size_t i=0;i<watch.candidate_count && !bit;++i) if(is(watch.candidates[i].name)) bit=1u<<i;
-        if(!bit || (choice&bit)) return false;
-        choice|=bit;
-        text+=length+(end?1:0);
-        if(end && !*text) return false;
-    }
-    return (choice&smt::watch_candidate_bits)!=0;
-}
-
 int wmain(int argc,wchar_t** argv) {
     if(argc<4 || argc>6) {
         std::fprintf(stderr,"usage: smt_inject PID ABSOLUTE_DLL_PATH FEATURES[,FEATURES2] [ECONOMIC_MAX_CHUNK [WATCH]]\nFEATURES and FEATURES2 are the two 64-bit words of the feature mask, each decimal or 0x hexadecimal; FEATURES2 is 0 when left out. First-word bits: 1=byte comparator, 2=string equality, 4=experimental economic batching, 8=experimental task-context lookup, 16=task timing only, 32=experimental modifier scratch-cache hits, 64=experimental resource scaling; 0=validate only. Second-word bits: 1=country write watch (diagnostic). Chunk 0 preserves native size; 1..1024 caps it. WATCH goes with the country write watch only: the subtrees to watch, by the build's names, joined by commas, and `reads` to trap reads too (for example research,diplomacy,reads). Each supported game build offers only the features qualified for it. Does not launch the game.\n");
@@ -109,7 +86,7 @@ int wmain(int argc,wchar_t** argv) {
                      static_cast<unsigned long long>(build->features2));
         return 8;
     }
-    if(watching && !parse_watch(argv[5],*build,config.write_watch)) {
+    if(watching && !smt::parse_watch_choice(argv[5],build->country_write_watch,config.write_watch)) {
         CloseHandle(target);
         std::fprintf(stderr,"WATCH must name at least one of this build's subtrees:");
         for(std::size_t i=0;i<build->country_write_watch.candidate_count;++i)

@@ -29,6 +29,10 @@ running game from this project folder, and closing the game removes it.
    this build does not offer ("not qualified") before loading anything. Inside the game, status 3 means the hooked game
    code is not what was reviewed.
 
+`<FEATURES>` is the first word of the feature mask. Features of the second word go after a comma: `<FEATURES>,<FEATURES2>`,
+for example `79,0`. The country write watch (second word, `1`) takes one more argument and has its own instructions:
+[research/A3 Diagnostic Run.md](research/A3%20Diagnostic%20Run.md).
+
 The DLL initializes once per game process. To change features, **close the game and start it again**.
 
 ## Which features to enable first
@@ -98,7 +102,8 @@ for up to a second. Load them the same way as the steps above, one per session:
 ## Features 2199023255552, 4398046511104 and 8796093022208: the ship daily update and fleet upkeep
 
 `build-balthazar\` adds two features to every ship's daily self-update (fleet row 4 in
-[Fleet Performance](research/Fleet%20Performance.md)) and one to the fleet upkeep pass (row 7). Load them one per
+[Fleet Performance](research/Fleet%20Performance.md)) and one to the fleet upkeep pass (row 7). Steps 23 and 24 cache
+the general path request for AI fleets and throttle the cursor's ETA path (B-29 in the same note). Load them one per
 session, the same way:
 
 | Step | FEATURES | What it changes | What to watch |
@@ -106,6 +111,8 @@ session, the same way:
 | 20 | `2199023255552` | A ship's daily experience update returns at once while its fleet is not in combat; exact | Fight a battle: ships still gain experience and reach veteran and elite as before |
 | 21 | `4398046511104` | Full-strength AI ships at peace and out of combat recompute their repair rates on their empire's weekday only | AI fleets repair as fast as before after a battle; with many AI ships the daily tick is cheaper |
 | 22 | `8796093022208` | The fleet upkeep pass reuses its logistics class answer for fleets of the same owner in systems of the same owner, within one run; exact | Fleet upkeep in the budget is the same as without it, docked, in own space, in friendly and in hostile space |
+| 23 | `17592186044416` | AI fleets reuse a path request's answer within one day, until a hyperlane or border changes; your own fleets always compute | AI fleets still route around closed borders after a war starts (from the next day at the latest); your fleets move exactly as before |
+| 24 | `35184372088832` | With a fleet selected, the ETA under the cursor is recomputed at most four times a second | Move the mouse over systems with a fleet selected: the ETA text never flickers and follows the target at once |
 
 ## Features 2^62, 2^63 and second-word bit 42: the AI build plan and AddResource
 

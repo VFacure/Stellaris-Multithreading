@@ -452,6 +452,46 @@ the context builder's own answer (`+0x10`), tested with the engine's `is_ai` rul
   computed: no frame goes without a path, and nothing flickers.
 - The fleet's own movement is not in the key, so the text can lag it by up to 250 ms.
 
+**Evidence.** `tools/path_cache.py` finds every routine, site and field from the instructions: the ETA text, the context
+builder and search from CalcCanMoveTo, the request, its append and fields, the table builder from its flag stores and
+the owner-change handler from the owner writes. It checks the reviewed manifest against itself. The generator checks the
+layout.
+
+`tests/path_cache_test.cpp` runs the engine's request, its waypoint append and its same-system routine at their own
+RVAs in a fake image. The context builder, the search, the gateway step, the two position routines and the allocator
+are stubs, and the search draws its path from everything it reads, the world included. A call with a frame for the two
+stack arguments sits at each of the 12 reviewed sites, plus an unreviewed reference call. The production hooks are
+installed with MinHook.
+
+- Unhooked, every site gave the reference's path, over empty, one-waypoint, long and gateway-cut paths.
+- 24 rounds × 4 threads × 600 requests from the 11 fleet sites were all equal to the engine's paths, waypoint by
+  waypoint. The world changed between rounds, and one of the three epoch sources moved. About 39,000 paths were kept,
+  10,000 computed, and 8,437 were for a human's fleets (never served).
+- Each epoch source has a witness. With the world changed and nothing moved, 36 to 47 of 120 paths were stale. After a
+  table rebuild, an owner change, or the next day, none was.
+- Eight key cases kept requests apart: start, start's last byte, goal, fourth object, mode (each a pair that shares a
+  slot), fleet id at one address, the fleet's context, and the fourth object's validity.
+- A used path object gets the engine's path. A path longer than 256 waypoints is computed every time.
+- The ETA: kept within 250 ms through a world change and the fleet's own movement, computed again at 250 ms, and at once
+  for another target, fleet or mode. Off the GUI thread it computes while the GUI thread still draws its kept path.
+- Each feature alone serves only its own sites. The naked entries pass four registers and a stack argument through,
+  and each entry moves the epoch once.
+- 24 layout and byte refusals. 23 of 23 source mutations were caught, each by the check written for it.
+
+Two test lessons:
+
+- The engine's append keeps `r11` across its element move `0x288bf0`, which MSVC's whole-program build allows, so that
+  stand-in is naked.
+- The first slot hash spread the last key bytes badly. A mode-only pair almost never shared a slot, and one mutation
+  was caught only by accident. A 64-bit finalizer now mixes the hash.
+
+Full run: `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`, 59 groups with the
+owned-process injection test, DLL `f8a0f32c…0f646cc` from the unmodified `tools\build.ps1` into `build-balthazar\`.
+
+**Not done.** Nothing ran in the game, so the gain is unmeasured: it is one search saved per repeated AI request in a
+day, and the ETA's search on all but about four frames a second. War and storm writers were not found. B5's
+asynchronous path (a fleet waits a tick) is still not built, for the reasons in the B-28 section.
+
 ## Feature 2048: fleet trace
 
 `src/fleet_trace.cpp` hooks each kernel in the manifest's `fleet_trace` table and records every worker span into the

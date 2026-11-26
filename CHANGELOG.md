@@ -8,6 +8,16 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 - **64-bit feature mask:** the mask is 64 bits wide in the DLL, the injector and the build adapters, so the plan has
   room for more than 32 features. The start-up structure changed size, and a DLL and an injector from different
   sides of the change refuse each other. `smt_inject.exe` takes the mask in decimal or `0x` hexadecimal (I5, Caspar).
+- **A second mask word:** the feature mask is two 64-bit words in the DLL, the injector, the build adapters and the
+  settings file, so the plan has room for 128 features. The start-up structure changed size again, and a DLL and a
+  loader or injector from different sides of the change refuse each other. `smt_inject.exe` takes
+  `FEATURES[,FEATURES2]` (I6, Caspar).
+- Second word, bit 1 `country_write_watch`: a diagnostic for the country split. While a chosen part of one empire's
+  daily update runs, every other empire and three shared values are write-protected; each access that trips is
+  logged beside the DLL and let through. The game's results do not change. Only the injector starts it; the settings
+  file refuses it (A3, Caspar).
+- 2 `string_equal`: strings of 16 to 128 bytes are compared by a kernel that only asks "equal or not"; 11 to 41 %
+  faster than the path it replaces in synthetic timing (V1, Caspar).
 - **Multiplayer refused:** the DLL reads the engine's own multiplayer check and hooks nothing in multiplayer (status 8).
   The injector refuses with exit 9 (A1, Caspar).
 - 256 `research_cadence`: an AI empire held by the weekly cadence keeps its last research-speed value; everyone else
@@ -64,6 +74,10 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 - 2^43 `logistics_class_cache`: the fleet upkeep pass keeps its logistics class answer per thread for each pair of system
   owner and fleet owner during one run, so later fleets of a pair skip the owner test and the relation calls; exact
   (fleet row 7, Balthazar).
+- 2^44 `path_day_cache`: the general path request answers AI fleets' repeated requests from a per-thread cache for one
+  game day, until a hyperlane rebuild or a border change moves its epoch; a human's fleets always compute (B5, Balthazar).
+- 2^45 `cursor_eta_throttle`: the cursor's ETA path for the selected fleet is kept for 250 ms and drawn again, instead of
+  a full path search every frame (C9, Balthazar).
 - 32768 `define_tuning`: `TRIGGERED_MODIFIER_UPDATE_DELAY` 5→10, `AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS` 30→60 and
   `DEFAULT_CHANGE_JOB_THRESHOLD` 1.05→1.10, set in memory and only over the vanilla value, so a mod's define wins
   (C2, Melchior).

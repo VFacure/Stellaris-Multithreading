@@ -29,7 +29,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, numeric_resource_amount=2**42)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, numeric_resource_amount=2**42, pulse_spread=2**43)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -1449,6 +1449,49 @@ def numeric_fixes_literal(manifest, mask):
             byte_rows('patched') + '}')
 
 
+# Pulse spread (Melchior, M-60; backlog C7): the routines and call sites tools/pulse_spread.py proves.
+PULSE_ROUTINES = ('monthly_update', 'yearly_update', 'daily_update', 'runner', 'scope_ctor', 'scope_reset',
+                  'scope_deleting_dtor', 'scope_dtor', 'random', 'daily_callee')
+PULSE_FIELDS = ('on_action_db_global', 'monthly_slot', 'yearly_slot', 'country_type_offset', 'country_type_flags_offset',
+                'pulse_flag_shift', 'scope_size', 'scope_type_offset', 'scope_id_offset', 'scope_country_type', 'random_file',
+                'random_line', 'daily_argument_offset')
+PULSE_SITES = (('monthly', 'monthly_update', 'runner'), ('yearly', 'yearly_update', 'runner'), ('daily', 'daily_update', 'daily_callee'))
+
+
+def check_pulse_spread(build, p, mask):
+    name = f'{build}.pulse_spread'
+    if mask & FEATURES['weekly_ai'] == 0:
+        raise SystemExit(f'{name}: needs weekly_ai qualified (the game date and the country registry)')
+    for key in PULSE_ROUTINES:
+        check_routine(f'{name}.{key}', p[key])
+    for key in PULSE_FIELDS:
+        hexnum(p[key], f'{name}.{key}')
+    if int(p['scope_size'], 16) > 0x200:
+        raise SystemExit(f'{name}: the scope must fit the 0x200-byte buffer of the fire')
+    for site, routine, callee in PULSE_SITES:
+        s, r = p[site], p[routine]
+        at, original = hexnum(s['site'], f'{name}.{site}.site'), bytes.fromhex(s['original'])
+        start = int(r['rva'], 16)
+        if len(original) != 5 or original[0] != 0xe8 or not start <= at <= start + r['size'] - 5:
+            raise SystemExit(f'{name}.{site}: a 5-byte call inside {routine}')
+        if hexnum(s['resume'], f'{name}.{site}.resume') != at + 5:
+            raise SystemExit(f'{name}.{site}: the return address follows the call')
+        if at + 5 + int.from_bytes(original[1:], 'little', signed=True) != int(p[callee]['rva'], 16):
+            raise SystemExit(f'{name}.{site}: the call does not reach {callee}')
+        if not any(e['kind'] == 'call' and e['target'] == p[callee]['rva'] and int(e['offset'], 16) == at - start for e in r['externals']):
+            raise SystemExit(f'{name}.{site}: not among the calls of {routine}')
+
+
+def pulse_spread_literal(manifest, mask):
+    if not mask & FEATURES['pulse_spread']:
+        return '{}'
+    p = manifest['pulse_spread']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    site = lambda s: '{' + s['site'] + ',{' + ','.join(f'0x{b:02x}' for b in bytes.fromhex(s['original'])) + '},' + s['resume'] + '}'
+    return ('{' + ','.join([routine(p[k]) for k in PULSE_ROUTINES] + [site(p[k]) for k, _, _ in PULSE_SITES] +
+                           [p[k] for k in PULSE_FIELDS]) + '}')
+
+
 def ai_update_caches_literal(manifest, mask):
     if not mask & (FEATURES['rule_cache'] | FEATURES['opinion_cache']):
         return '{}'
@@ -1668,12 +1711,16 @@ def load(path):
         check_ai_mid_fixes(build, manifest['ai_mid_fixes'], mask)
     if mask & sum(FEATURES[f] for f in AI_BUILD_PLAN_FEATURES):
         check_ai_build_plan(build, manifest['ai_build_plan'])
+    elif 'ai_build_plan' in manifest:
+        raise SystemExit(f'{build}: build plan data present while neither feature is qualified')
     if mask & FEATURES['numeric_resource_amount']:
         check_numeric_fixes(build, manifest['numeric_fixes'])
     elif 'numeric_fixes' in manifest:
         raise SystemExit(f'{build}: numeric fix data present while no numeric fix is qualified')
-    elif 'ai_build_plan' in manifest:
-        raise SystemExit(f'{build}: build plan data present while neither feature is qualified')
+    if mask & FEATURES['pulse_spread']:
+        check_pulse_spread(build, manifest['pulse_spread'], mask)
+    elif 'pulse_spread' in manifest:
+        raise SystemExit(f'{build}: pulse spread data present while the feature is not qualified')
     if mask & sum(FEATURES[f] for f in PATH_CACHE_FEATURES):
         check_path_cache(build, manifest['path_cache'], mask)
     elif 'path_cache' in manifest:
@@ -1827,7 +1874,8 @@ def adapter_header(manifest, mask):
               f'    {ai_update_caches_literal(manifest, mask)},',
               f'    {ai_mid_fixes_literal(manifest, mask)},',
               f'    {ai_build_plan_literal(manifest, mask)},',
-              f'    {numeric_fixes_literal(manifest, mask)}',
+              f'    {numeric_fixes_literal(manifest, mask)},',
+              f'    {pulse_spread_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

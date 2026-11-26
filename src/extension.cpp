@@ -40,6 +40,7 @@
 #include "ai_mid_fixes.hpp"
 #include "ai_build_plan.hpp"
 #include "numeric_fixes.hpp"
+#include "pulse_spread.hpp"
 #include "mid_hook.hpp"
 #include "logistics_cache.hpp"
 #include "path_cache.hpp"
@@ -205,6 +206,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // Numeric fixes (Melchior, second word): AddResource holds its reviewed bytes and each patch site its original.
     if(!smt::numeric_fixes_match(base,build->numeric_fixes,config.features2)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Pulse spread (Melchior, C7, second word): the three routines holding the call sites, the runner, the daily callee
+    // and the scope routines the fire calls hold their reviewed bytes; the date and registry come from the weekly AI layout.
+    if((config.features2&smt::bit(smt::Feature2::pulse_spread)) && (!build->weekly_ai.game_state_global_rva ||
+       !smt::pulse_spread_match(base,build->pulse_spread,config.features2))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Combat skip-empty (Melchior): the map insert it hooks and the micro update that empties and reads the map.
@@ -556,6 +563,16 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::MidHookSpec specs[6];
         ai_mid_count=smt::ai_mid_fix_specs(base,build->ai_mid_fixes,config.features&ai_mid_features,specs);
         if(!smt::prepare_mid_hooks(specs,ai_mid_count,ai_mid_hooks)) return smt::hook_error;
+    }
+    if(config.features2&smt::bit(smt::Feature2::pulse_spread)) {
+        smt::configure_pulse_spread(base,build->weekly_ai,build->pulse_spread);
+        void* runner=base+build->pulse_spread.runner.rva;
+        void* daily=base+build->pulse_spread.daily_callee.rva;
+        if(MH_CreateHook(runner,reinterpret_cast<void*>(&smt::on_action_runner_entry),
+                         reinterpret_cast<void**>(&smt::original_on_action_runner))!=MH_OK || MH_QueueEnableHook(runner)!=MH_OK ||
+           MH_CreateHook(daily,reinterpret_cast<void*>(&smt::pulse_daily_callee_entry),
+                         reinterpret_cast<void**>(&smt::original_pulse_daily_callee))!=MH_OK || MH_QueueEnableHook(daily)!=MH_OK)
+            return smt::hook_error;
     }
     if(config.features&ai_plan_features) {
         smt::configure_ai_build_plan(base,build->ai_build_plan);

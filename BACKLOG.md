@@ -71,7 +71,7 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 | B2 | Implement the top fleet fixes from B1 | B1 | partly done (B-24, Balthazar: 4096 fleet_parallel_grain, 8192 combat_no_copy, 16384 render_cap, code-patch framework); the rest runs in B-25 |
 | B3 | Implement the remaining fleet fixes from B1, one task per fix | B2 | done (B-25..B-27, Balthazar: GUI caches 2^23–2^26 and 2^40, ship_exp_idle 2^41, ai_ship_regen_weekly 2^42; rows 5/6/8 settled with evidence; row 7's logistics cache moves to B-28) |
 | B4 | Pathfinding table: incremental rebuild, or coalesce rebuilds to once per day | B1 | done (B-25: the direct rebuilds are galaxy generation and one player command, so there is no gain in play) |
-| B5 | Pathfinding off the main thread: a fleet waits a tick for its path | B4 | running (B-29, Balthazar on Opus high: B-28 found fleet order pathfinding already on workers; next a day-scoped cache of the general path request 0xf49110 with a border/war/storm epoch) |
+| B5 | Pathfinding off the main thread: a fleet waits a tick for its path | B4 | done (B-29, Balthazar: 2^44 path_day_cache with a border/war/storm epoch; fleet order paths were already on worker threads) |
 
 ## Line C: less work, done less often (Melchior)
 
@@ -85,9 +85,9 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 | C6 | Even coarser updates for empires the player has not met (monthly, scaled results), on top of C3's weekly AI | C3 | done (M-58, Melchior: 2^55 ai_unmet_monthly) |
 | C7 | Scripted events and triggers, engine side only (no event or script files edited): spread the periodic pulses across days and cache repeated trigger results within a day | none | running (M-60, Melchior on Opus high; mapped in `research/Event Pulses and AI Maths.md`) |
 | C8 | Cheaper approximate maths where exactness doesn't matter (AI scoring, threat, fleet power estimates) | none | running (M-60, Melchior on Opus high) |
-| C9 | UI and rendering: throttle outliner, planet-view and tooltip refresh, and skip preparing off-screen systems (ghosting is acceptable) | none | running (B-29: the cursor ETA path search every frame; the outliner settled at −0.1% upstream) |
+| C9 | UI and rendering: throttle outliner, planet-view and tooltip refresh, and skip preparing off-screen systems (ghosting is acceptable) | none | running (B-30, Balthazar on Opus high; B-29 shipped 2^45 cursor_eta_throttle) |
 | C10 | Autosave off the main thread | none | running (M-60, Melchior, after C7 and C8; save_fast_writer and save_fast_format already landed) |
-| C11 | Memory: reuse hot short-lived allocations through pools | none | queued |
+| C11 | Memory: reuse hot short-lived allocations through pools | none | running (B-30 after C9; alloc_cache 2^32 and mimalloc_heap 2^48 already landed) |
 
 ## Line P: adopting prior art (owner, 2026-11-25)
 
