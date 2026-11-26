@@ -541,6 +541,11 @@
       "bit": 281474976710656,
       "state": "disabled",
       "note": "Recovered on 4.6.0 only."
+    },
+    "colony_monthly_batch": {
+      "bit": 8589934592,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
     }
   }
 }

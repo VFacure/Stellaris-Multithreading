@@ -208,6 +208,20 @@ struct CascadeGateLayout {
 // when the build does not offer it.
 struct AllocCacheLayout { Routine operator_new; Routine free; Routine malloc_base; Routine free_base; Routine size_base; };
 
+// Colony monthly batch (feature colony_monthly_batch, Caspar; colony_batch.hpp): the colony's monthly pass, the node
+// rebuild routine, the cached-values routine and the modifier manager's flush, which the DLL hooks; the node clear
+// and colony invalidation routines it calls; and the routine that holds the pass's one call (hash-checked). Then the
+// colony's node, its modifier, its flag word and the flag bit that selects a clear over a rebuild. `cached_sites` are
+// the cached-value calls of the forced refreshes; `group_sites` are the rebuild calls for a pop group's node. Each
+// site sits inside a hash-checked routine. tools/colony_monthly_batch.py checks every field against the
+// instructions. Empty when the build does not offer it.
+struct ColonyBatchLayout {
+    Routine monthly_pass; Routine rebuild; Routine cached_values; Routine flush; Routine clear; Routine invalidate; Routine pass_caller;
+    std::size_t colony_node=0, colony_modifier=0, colony_flags=0; std::uint32_t clear_node_bit=0, call_length=0;
+    const GuiCallSite* cached_sites=nullptr; std::size_t cached_site_count=0;
+    const GuiCallSite* group_sites=nullptr; std::size_t group_site_count=0;
+};
+
 // Everything version-specific about one exact executable, generated from its
 // reviewed manifest (research/builds/<id>/manifest.json). A feature bit absent
 // from `features` is unavailable on that build and is never hooked.
@@ -228,6 +242,21 @@ struct FleetIntelLayout {
 // and its heap handle global (evidence only). Empty when the build does not offer it.
 struct HeapSwapLayout { Routine malloc_base; Routine calloc_base; Routine realloc_base; Routine free_base; Routine msize_base;
                         std::uintptr_t crt_heap_rva=0; };
+
+// Ship daily update (features ship_exp_idle and ai_ship_regen_weekly, Balthazar; ship_daily.hpp): task 101's per-ship
+// update, its tail-called experience routine and its regen-rate routine (both hooked), the engine's ship -> owner chain
+// (hash-checked: it holds the fleet and country lookups the hooks repeat), and the update's return address after its
+// regen call. Then the fields, every one read from the instructions by tools/ship_daily.py: the fleet registry and null
+// fleet globals (registry shape as the weekly AI layout's), the ship's fleet id and the fleet's full id, the fleet's
+// combat record, its participant count and the fleet's combat flag, the SHIP_EXP_GAIN_COMBAT define, the fleet's owner
+// id, and the ship's hull, armor and shield values, maxima, cap ratios and regen rates. Empty when not offered.
+struct ShipDailyLayout {
+    Routine update; Routine experience; Routine regen; Routine owner; std::uintptr_t regen_return=0;
+    std::uintptr_t fleet_registry_rva=0, null_fleet_rva=0; std::size_t ship_fleet_id=0, fleet_id=0;
+    std::size_t fleet_combat=0, combat_count=0, fleet_combat_flag=0; std::uintptr_t exp_gain_rva=0; std::size_t fleet_owner_id=0;
+    std::size_t hull=0, hull_max=0, hull_rate=0, armor=0, armor_max=0, armor_ratio=0, armor_rate=0;
+    std::size_t shield=0, shield_max=0, shield_ratio=0, shield_rate=0;
+};
 
 struct BuildAdapter {
     const char* id;
@@ -278,6 +307,8 @@ struct BuildAdapter {
     CursorPathCacheLayout cursor_path_cache;
     CascadeGateLayout modifier_cascade_gate;
     AllocCacheLayout alloc_cache;
+    ColonyBatchLayout colony_monthly_batch;
+    ShipDailyLayout ship_daily;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

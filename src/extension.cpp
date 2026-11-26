@@ -21,6 +21,7 @@
 #include "pop_jobs_single_pass.hpp"
 #include "modifier_cascade_gate.hpp"
 #include "alloc_cache.hpp"
+#include "colony_batch.hpp"
 #include "save_format.hpp"
 #include "combat_skip_empty.hpp"
 #include "mega_afford_cache.hpp"
@@ -247,6 +248,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Allocation cache (Caspar): the engine's operator new and free, which it hooks, and the three allocator routines
     // under them, one of which it calls.
     if((config.features&smt::alloc_cache) && !smt::alloc_cache_routines_match(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Colony monthly batch (Caspar): the pass, the rebuild, the cached-values routine and the flush, which it hooks, the
+    // clear and invalidate routines it calls, and every routine that holds a site it acts on.
+    if((config.features&smt::colony_monthly_batch) && !smt::colony_batch_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Fast save formats (Caspar): the two printf thunks it hooks, and the runtime routines it calls in their place.
@@ -483,6 +489,31 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                               reinterpret_cast<void**>(&smt::original_operator_new))!=MH_OK ||
                 MH_CreateHook(release,reinterpret_cast<void*>(&smt::free_entry),reinterpret_cast<void**>(&smt::original_free))!=MH_OK ||
                 MH_QueueEnableHook(allocate)!=MH_OK || MH_QueueEnableHook(release)!=MH_OK)
+            return smt::hook_error;
+    }
+    if(config.features&smt::colony_monthly_batch) {
+        const auto& colony=build->colony_monthly_batch;
+        void* pass=base+colony.monthly_pass.rva;
+        void* rebuild=base+colony.rebuild.rva;
+        void* cached=base+colony.cached_values.rva;
+        void* flush=base+colony.flush.rva;
+        smt::configure_colony_batch(base,colony);
+        if(MH_CreateHook(pass,reinterpret_cast<void*>(&smt::colony_monthly_pass_entry),
+                         reinterpret_cast<void**>(&smt::original_colony_monthly_pass))!=MH_OK ||
+           MH_CreateHook(rebuild,reinterpret_cast<void*>(&smt::node_rebuild_entry),
+                         reinterpret_cast<void**>(&smt::original_node_rebuild))!=MH_OK ||
+           MH_CreateHook(cached,reinterpret_cast<void*>(&smt::colony_cached_values_entry),
+                         reinterpret_cast<void**>(&smt::original_colony_cached_values))!=MH_OK ||
+           MH_QueueEnableHook(pass)!=MH_OK || MH_QueueEnableHook(rebuild)!=MH_OK || MH_QueueEnableHook(cached)!=MH_OK)
+            return smt::hook_error;
+        // The task trace observes the flush too, and one routine takes one hook. With the trace on, its observer runs
+        // the batch's entry, which runs the engine's flush.
+        constexpr std::size_t flush_trace=6;
+        if(trace_enabled && flush==base+build->trace_targets[flush_trace].rva) {
+            smt::original_modifier_flush=original_traced[flush_trace];
+            original_traced[flush_trace]=&smt::modifier_flush_entry;
+        } else if(MH_CreateHook(flush,reinterpret_cast<void*>(&smt::modifier_flush_entry),
+                                reinterpret_cast<void**>(&smt::original_modifier_flush))!=MH_OK || MH_QueueEnableHook(flush)!=MH_OK)
             return smt::hook_error;
     }
     if(config.features&smt::save_fast_format) {

@@ -21,7 +21,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
                 weekly_ai=65536, fleet_parallel_grain=4096, combat_no_copy=8192,
                 render_cap=16384, weekly_jobs=131072, research_cadence=256,
                 combat_skip_empty=262144, fleet_power_cache=2**23,
-                mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, pop_jobs_single_pass=2**20, save_fast_format=2**21, modifier_cascade_gate=2**22, alloc_cache=2**32,
+                mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, pop_jobs_single_pass=2**20, save_fast_format=2**21, modifier_cascade_gate=2**22, alloc_cache=2**32, colony_monthly_batch=2**33,
                 income_target_rounds=2**30, fleet_intel_cache=2**29, mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40)
 # The feature mask is 64 bits wide (smt_api.hpp): every feature is one distinct bit below 2**64.
 FEATURE_MASK_BITS = 64
@@ -35,7 +35,7 @@ NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'strin
              resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[],
              fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[],
              combat_skip_empty=[], fleet_power_cache=[],
-             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[])
+             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -44,7 +44,7 @@ GUARD = 'multiplayer_flag'
 PARALLEL_FEATURES_FROM = 128
 # Features at or above PARALLEL_FEATURES_FROM that split no work, so they need no multiplayer guard.
 SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_empty', 'fleet_power_cache',
-                   'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'alloc_cache',
+                   'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'alloc_cache', 'colony_monthly_batch',
                    'income_target_rounds', 'fleet_intel_cache', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache')
 # Code patches (Balthazar): features whose only effect is a reviewed in-place patch (src/code_patch.hpp).
 CODE_PATCH_FEATURES = ('fleet_parallel_grain', 'combat_no_copy')
@@ -878,6 +878,66 @@ def cascade_gate_literal(ident, manifest, mask, lines):
                            [str(g['call_length']), sites]) + '}')
 
 
+# Colony monthly batch (Caspar): the pass, the rebuild, the cached-values routine and the flush, which the DLL hooks;
+# the clear and invalidate routines it calls; the routine that holds the pass's one call; the colony fields; and the
+# reviewed call sites, each a call of the routine named beside its list. tools/colony_monthly_batch.py checks them
+# against the instructions. src/colony_batch.hpp holds the limit.
+COLONY_BATCH_ROUTINES = ('monthly_pass', 'rebuild', 'cached_values', 'flush', 'clear', 'invalidate', 'pass_caller')
+COLONY_BATCH_FIELDS = ('colony_node', 'colony_modifier', 'colony_flags')
+COLONY_BATCH_SITE_LISTS = (('cached_sites', 'cached_values'), ('group_sites', 'rebuild'))
+COLONY_BATCH_MAX_SITES = 4
+COLONY_BATCH_CALL_LENGTH = 5
+
+
+def check_colony_batch(build, batch):
+    name = f'{build}.colony_monthly_batch'
+    for routine in COLONY_BATCH_ROUTINES:
+        check_routine(f'{name}.{routine}', batch[routine])
+    if len({batch[routine]['rva'] for routine in COLONY_BATCH_ROUTINES}) != len(COLONY_BATCH_ROUTINES):
+        raise SystemExit(f'{name}: the routines must differ')
+    field = {key: hexnum(batch[key], f'{name}.{key}') for key in COLONY_BATCH_FIELDS}
+    if any(value % 4 for value in field.values()) or len(set(field.values())) != len(field):
+        raise SystemExit(f'{name}: the colony fields are distinct and 4-byte aligned')
+    if not isinstance(batch['clear_node_bit'], int) or not 0 <= batch['clear_node_bit'] < 32:
+        raise SystemExit(f'{name}.clear_node_bit: a bit of the 32-bit flag word')
+    if batch['call_length'] != COLONY_BATCH_CALL_LENGTH:
+        raise SystemExit(f'{name}: a reviewed site is a {COLONY_BATCH_CALL_LENGTH}-byte call')
+    pass_call, caller = hexnum(batch['pass_call'], f'{name}.pass_call'), batch['pass_caller']
+    if not any(e['kind'] == 'call' and int(e['offset'], 16) == pass_call - int(caller['rva'], 16) and
+               int(e['target'], 16) == int(batch['monthly_pass']['rva'], 16) for e in caller['externals']):
+        raise SystemExit(f'{name}: pass_call is not a call of the pass inside pass_caller')
+    for sites_key, callee in COLONY_BATCH_SITE_LISTS:
+        sites = batch[sites_key]
+        if not 1 <= len(sites) <= COLONY_BATCH_MAX_SITES:
+            raise SystemExit(f'{name}.{sites_key}: 1 to {COLONY_BATCH_MAX_SITES} reviewed call sites')
+        seen = set()
+        for site in sites:
+            at = hexnum(site['site'], f'{name}.{sites_key} site')
+            check_routine(f'{name}.{sites_key} site {site["site"]} routine', site['routine'])
+            begin = int(site['routine']['rva'], 16)
+            if not begin <= at <= begin + site['routine']['size'] - COLONY_BATCH_CALL_LENGTH:
+                raise SystemExit(f'{name}.{sites_key}: site {site["site"]} lies outside its routine')
+            if not any(e['kind'] == 'call' and int(e['offset'], 16) == at - begin and
+                       int(e['target'], 16) == int(batch[callee]['rva'], 16) for e in site['routine']['externals']):
+                raise SystemExit(f'{name}.{sites_key}: site {site["site"]} is not a call of the {callee} routine')
+            if not site.get('evidence'):
+                raise SystemExit(f'{name}.{sites_key}: site {site["site"]} needs the evidence of what it refreshes')
+            if at in seen:
+                raise SystemExit(f'{name}.{sites_key}: duplicate site {site["site"]}')
+            seen.add(at)
+
+
+def colony_batch_literal(ident, manifest, mask, lines):
+    if not mask & FEATURES['colony_monthly_batch']:
+        return '{}'
+    b = manifest['colony_monthly_batch']
+    cached = gui_sites_literal(ident, 'colony_batch_cached_sites', b['cached_sites'], lines)
+    group = gui_sites_literal(ident, 'colony_batch_group_sites', b['group_sites'], lines)
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return ('{' + ','.join([routine(b[name]) for name in COLONY_BATCH_ROUTINES] + [b[name] for name in COLONY_BATCH_FIELDS] +
+                           [str(b['clear_node_bit']), str(b['call_length']), cached, group]) + '}')
+
+
 # Allocation cache (Caspar): the engine's operator new and free and the three base routines under them;
 # tools/alloc_cache.py checks them against the instructions.
 ALLOC_CACHE_ROUTINES = ('operator_new', 'free', 'malloc_base', 'free_base', 'size_base')
@@ -1052,6 +1112,10 @@ def load(path):
         check_alloc_cache(build, manifest['alloc_cache'])
     elif 'alloc_cache' in manifest:
         raise SystemExit(f'{build}: allocation cache data present while the feature is not qualified')
+    if mask & FEATURES['colony_monthly_batch']:
+        check_colony_batch(build, manifest['colony_monthly_batch'])
+    elif 'colony_monthly_batch' in manifest:
+        raise SystemExit(f'{build}: colony batch data present while the feature is not qualified')
     if mask & FEATURES['mimalloc_heap']:
         check_mimalloc_heap(build, manifest['mimalloc_heap'])
     elif 'mimalloc_heap' in manifest:
@@ -1147,6 +1211,7 @@ def adapter_header(manifest, mask):
     fleet_reinforce = fleet_reinforce_throttle_literal(ident, manifest, mask, lines)
     cursor_path = cursor_path_cache_literal(ident, manifest, mask, lines)
     cascade_gate = cascade_gate_literal(ident, manifest, mask, lines)
+    colony_batch = colony_batch_literal(ident, manifest, mask, lines)
     lines += [f'inline constexpr BuildAdapter {ident}{{',
               f'    "{build}","{manifest["game_label"]}","{identity["sha256"]}",{identity["image_size"]},{identity["timestamp"]},',
               f'    {mask}ull,',
@@ -1180,7 +1245,8 @@ def adapter_header(manifest, mask):
               f'    {tooltip_cache_literal(manifest, mask)},',
               f'    {cursor_path},',
               f'    {cascade_gate},',
-              f'    {alloc_cache_literal(manifest, mask)}',
+              f'    {alloc_cache_literal(manifest, mask)},',
+              f'    {colony_batch}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

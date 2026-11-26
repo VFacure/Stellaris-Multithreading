@@ -140,6 +140,8 @@ try {
     Invoke-RecordedTest 'modifier cascade gate: the engine rebuild and site routines, cascades only on changed content' "$out\modifier_cascade_gate_test.exe" @($BuildId, "$FixtureDirectory\modifier_cascade_gate.bin") 'modifier_cascade_gate'
     # Allocation cache (Caspar): fixture from tools\alloc_cache.py --fixture.
     Invoke-RecordedTest 'allocation cache: the engine operator new and free on a counted heap, reuse on one thread and on eight' "$out\alloc_cache_test.exe" @($BuildId, "$FixtureDirectory\alloc_cache.bin") 'alloc_cache'
+    # Colony monthly batch (Caspar): fixture from tools\colony_monthly_batch.py --fixture.
+    Invoke-RecordedTest 'colony monthly batch: the engine rebuild, clear, invalidate and site routines, passes plain and hooked against a model' "$out\colony_batch_test.exe" @($BuildId, "$FixtureDirectory\colony_monthly_batch.bin") 'colony_monthly_batch'
     Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard' "$out\parallel_pool_test.exe" @()
     Invoke-RecordedTest 'country split: one pass per country, serial replay in order, streams, failure' "$out\country_split_test.exe" @()
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.

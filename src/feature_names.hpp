@@ -14,12 +14,12 @@ inline constexpr FeatureName feature_names[]={
     {"resource_scale",resource_scale},{"research_cadence",research_cadence},{"fleet_trace",fleet_trace},
     {"fleet_parallel_grain",fleet_parallel_grain},{"combat_no_copy",combat_no_copy},{"render_cap",render_cap},
     {"define_tuning",define_tuning},{"weekly_ai",weekly_ai},{"weekly_jobs",weekly_jobs},
-    {"combat_skip_empty",combat_skip_empty},{"save_fast_writer",save_fast_writer},{"save_fast_format",save_fast_format},{"modifier_cascade_gate",modifier_cascade_gate},{"alloc_cache",alloc_cache},
+    {"combat_skip_empty",combat_skip_empty},{"save_fast_writer",save_fast_writer},{"save_fast_format",save_fast_format},{"modifier_cascade_gate",modifier_cascade_gate},{"alloc_cache",alloc_cache},{"colony_monthly_batch",colony_monthly_batch},
     {"pop_jobs_single_pass",pop_jobs_single_pass},{"fleet_power_cache",fleet_power_cache},
     {"fleet_upgrade_cache",fleet_upgrade_cache},{"fleet_reinforce_throttle",fleet_reinforce_throttle},
     {"mega_afford_cache",mega_afford_cache},{"tick_batch",tick_batch},
     {"income_target_rounds",income_target_rounds},{"fleet_intel_cache",fleet_intel_cache},{"mimalloc_heap",mimalloc_heap},{"tooltip_cache",tooltip_cache},
-    {"cursor_path_cache",cursor_path_cache}};
+    {"cursor_path_cache",cursor_path_cache},{"ship_exp_idle",ship_exp_idle},{"ai_ship_regen_weekly",ai_ship_regen_weekly}};
 
 // Features that only observe (timing spans for the profiling kit). They change nothing in the game and cost time, so
 // a fresh install leaves them off; every other feature the build offers starts on.

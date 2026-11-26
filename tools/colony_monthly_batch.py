@@ -19,8 +19,9 @@ when the pass ends (src/colony_batch.hpp). This tool checks, from the instructio
 - the flush is the routine the task trace observes as `modifier_flush`, and it consumes the manager's pending byte
   only after its busy test, so a flush that is not made leaves the pending work for the next one.
 
-Exit code 0 when every fact holds, 1 with the first that does not. The fixture colony_monthly_batch.bin holds the
-rebuild, clear and invalidate routines and every site's routine with their external references; the test runs them.
+Exit code 0 when every fact holds, 1 with the first that does not. The fixture colony_monthly_batch.bin holds every
+routine of the feature and every site's routine with their external references. The test fingerprints all of them and
+runs the rebuild, clear and invalidate routines and the site routines.
 """
 import argparse
 import hashlib
@@ -35,9 +36,8 @@ from binary_query import Binary
 from code_patches import external_records
 from extract_test_kernels import externals
 
+# In fixture order; every site's routine follows, once each.
 ROUTINES = ('monthly_pass', 'rebuild', 'cached_values', 'flush', 'clear', 'invalidate', 'pass_caller')
-# The routines the test runs, in fixture order; every site's routine follows, once each.
-FIXTURE_ROUTINES = ('rebuild', 'clear', 'invalidate')
 SITE_LISTS = ('cached_sites', 'group_sites')
 FLUSH_TRACE_NAME = 'modifier_flush'
 
@@ -200,7 +200,7 @@ def verify(binary, manifest):
 
 
 def fixture_routines(section):
-    routines = [section[name] for name in FIXTURE_ROUTINES]
+    routines = [section[name] for name in ROUTINES]
     seen = {routine['rva'] for routine in routines}
     for name in SITE_LISTS:
         for site in section[name]:
@@ -212,8 +212,8 @@ def fixture_routines(section):
 
 def fixture(binary, manifest, output):
     """colony_monthly_batch.bin: b'SMTCMB01', a routine count, then per routine: rva, size, external count, the bytes,
-    and (kind, offset, displacement offset, target) per external. The routines of FIXTURE_ROUTINES, then every site's
-    routine once, in manifest order."""
+    and (kind, offset, displacement offset, target) per external. The routines of ROUTINES, then every site's routine
+    once, in manifest order."""
     routines = fixture_routines(manifest['colony_monthly_batch'])
     data = bytearray(b'SMTCMB01' + struct.pack('<I', len(routines)))
     for index, routine in enumerate(routines):

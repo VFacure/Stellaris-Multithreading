@@ -63,6 +63,7 @@ int main() {
         check((build->save_format.sprintf_thunk.size!=0)==((build->features&smt::save_fast_format)!=0),"save format thunks iff offered");
         check((build->modifier_cascade_gate.cascade.size!=0)==((build->features&smt::modifier_cascade_gate)!=0),"cascade gate routines iff offered");
         check((build->alloc_cache.operator_new.size!=0)==((build->features&smt::alloc_cache)!=0),"allocation cache routines iff offered");
+        check((build->colony_monthly_batch.monthly_pass.size!=0)==((build->features&smt::colony_monthly_batch)!=0),"colony batch routines iff offered");
         for(std::size_t i=0;i<build->trace_target_count;++i)check(build->trace_targets[i].id==i+1,"trace ids are 1..7 in order");
         std::size_t forwarded=0;
         for(std::size_t i=0;i<build->trace_target_count;++i) {
@@ -96,7 +97,7 @@ int main() {
     check(current->fleet_trace_count==14 && current->fleet_traces[0].rva==0x3a1a60 && current->fleet_traces[13].rva==0x1843ec0,
           "4.6.0 observes fourteen fleet and ship kernels, ship daily update first, fleet upkeep state last");
     const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
-    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::pop_jobs_single_pass|smt::save_fast_format|smt::modifier_cascade_gate|smt::alloc_cache|smt::income_target_rounds|smt::fleet_intel_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::mimalloc_heap)),
+    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::pop_jobs_single_pass|smt::save_fast_format|smt::modifier_cascade_gate|smt::alloc_cache|smt::colony_monthly_batch|smt::income_target_rounds|smt::fleet_intel_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::mimalloc_heap)),
           "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI and jobs, the code patches, the render cap and research cadence");
     check(prototype->fleet_trace_count==0 && prototype->fleet_traces==nullptr,"4.4.6 lists no fleet kernels");
     // Weekly AI (Melchior): 4.6.0 gates the base AI planner, which the country-AI update tail-calls; 4.4.6 has none.
@@ -148,6 +149,17 @@ int main() {
           current->alloc_cache.malloc_base.rva==0x220e1cc && current->alloc_cache.free_base.rva==0x220e0ac &&
           current->alloc_cache.size_base.rva==0x2204900,"4.6.0 operator new, free and the three base allocator routines");
     check(prototype->alloc_cache.operator_new.size==0,"4.4.6 has no allocation cache");
+    check(current->colony_monthly_batch.monthly_pass.rva==0xee2a50 && current->colony_monthly_batch.rebuild.rva==0x2d1270 &&
+          current->colony_monthly_batch.cached_values.rva==0xef5d90 && current->colony_monthly_batch.flush.rva==0x33be00 &&
+          current->colony_monthly_batch.clear.rva==0x3aeae0 && current->colony_monthly_batch.invalidate.rva==0xeca8f0 &&
+          current->colony_monthly_batch.colony_node==0x120 && current->colony_monthly_batch.colony_modifier==0x170 &&
+          current->colony_monthly_batch.colony_flags==0x1210 && current->colony_monthly_batch.clear_node_bit==2 &&
+          current->colony_monthly_batch.call_length==5 && current->colony_monthly_batch.cached_site_count==2 &&
+          current->colony_monthly_batch.cached_sites[0].site==0xecd632 && current->colony_monthly_batch.cached_sites[1].site==0xecd6b4 &&
+          current->colony_monthly_batch.group_site_count==3 && current->colony_monthly_batch.group_sites[0].site==0xeceae4 &&
+          current->colony_monthly_batch.group_sites[1].site==0xecebc6 && current->colony_monthly_batch.group_sites[2].site==0xecebcf,
+          "4.6.0 colony pass, rebuild, cached values, flush, clear and invalidate routines, the colony fields and the five sites");
+    check(prototype->colony_monthly_batch.monthly_pass.size==0,"4.4.6 has no colony monthly batch");
     // Code patches (Balthazar): a patch table iff a patch feature is offered; 4.6.0's two sites, each inside its routine.
     check((build_has_patches(*current)) && current->code_patch_count==2 && current->code_patches[0].site==0x2ee32a &&
           current->code_patches[0].routine.rva==0x2ee100 && current->code_patches[1].site==0x2edbe8 &&

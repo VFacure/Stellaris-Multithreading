@@ -53,6 +53,9 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     // Caspar. Each thread keeps the last big blocks it freed and gets them back from operator new, still warm in its
     // core's cache (alloc_cache.hpp; from stellaris-perf).
     alloc_cache = 1ull<<32,
+    // Caspar. While a colony's monthly pass runs, its modifier node is frozen and the modifier flush is held; the
+    // refreshes the pass forces are made once, when it ends (colony_batch.hpp; from stellaris-perf).
+    colony_monthly_batch = 1ull<<33,
     // Balthazar (2^23-2^26, 2^40-2^47). The GUI's fleet power answers kept per fleet for up to a second, the same game
     // day (fleet_power_cache.hpp; from stellaris-perf).
     fleet_power_cache = 1ull<<23,
@@ -68,10 +71,16 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     // Balthazar. The cursor's and the map hover indicator's "can the selected fleets move there" answers kept for up
     // to half a second on the same game day (cursor_path_cache.hpp; from stellaris-perf).
     cursor_path_cache = 1ull<<40,
+    // Balthazar. The daily experience routine returns at once on the days the engine's own combat test gives every
+    // ship a zero gain; exact (ship_daily.hpp).
+    ship_exp_idle = 1ull<<41,
+    // Balthazar. A full-strength AI ship out of combat recomputes its regen rates on its empire's weekday only; repair
+    // cannot use them until it is damaged (ship_daily.hpp).
+    ai_ship_regen_weekly = 1ull<<42,
     // Melchior (2^48-2^55). New blocks of the executable's C runtime heap come from mimalloc; blocks of the old heap
     // stay on it (heap_swap.hpp; from stellaris-engine-fixes by Anodarai, MIT; mimalloc by Microsoft, MIT).
     mimalloc_heap = 1ull << 48 };
-constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|pop_jobs_single_pass|save_fast_format|modifier_cascade_gate|alloc_cache|income_target_rounds|fleet_intel_cache|mimalloc_heap|tooltip_cache|cursor_path_cache;
+constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|pop_jobs_single_pass|save_fast_format|modifier_cascade_gate|alloc_cache|colony_monthly_batch|income_target_rounds|fleet_intel_cache|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly;
 enum Status : std::uint32_t {
     ok=0, invalid_config=1, unsupported_build=2, modified_code=3,
     hook_error=4, already_initialized=5, system_error=6,
