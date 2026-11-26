@@ -61,7 +61,7 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 | A3 | **Diagnostic first (owner agreed 2026-11-26):** Caspar builds the diagnostic DLL (C-98), the Star runs it in game with backups, and the logged cross-empire writes decide which pieces go parallel. Parallelise the top one or two serial stretches from A2 | A2 | running (C-98, Caspar on Fable medium: the diagnostic DLL; the Star runs the in-game session under the owner's autonomy grant) |
 | A4 | One AI empire per thread for daily and monthly country work | A2 | queued |
 | A5 | Work ahead: compute the next day's independent work while today finishes | A3 | queued |
-| A6 | Parallelise the next targets from A2's list, one task per target | A3 | queued (Caspar after C-98: first the engine's own `…DontReadOthers` routines, which the developers marked self-contained; then the country split with a runtime safety net that discards and re-runs serially any piece that writes another empire's data, guided by the A3 diagnostic run) |
+| A6 | Parallelise the next targets from A2's list, one task per target | A3 | running (C-99, Caspar on Opus high: the runtime safety-net split, applied first to the research subtree; the Star runs the A3 diagnostic meanwhile) |
 
 ## Line B: fleets and pathfinding (Balthazar)
 
@@ -123,9 +123,9 @@ that duplicates a task above; in that case fold their idea into that task instea
 | I2 | Merge every finished line into one build and one validation report, and keep it merged as tasks land; the owner tests only the final build | finished tasks | queued |
 | I3 | Final audit: confirm the shipped product touches no script file (`.txt`, `.yml`, defines, mod folders); anything found moves into the DLL | all other tasks | queued |
 | I5 | Widen the feature mask from 32 to 64 bits (StartConfig, injector, adapters, tests), since the plan needs more features than 32 bits hold | none | done (C-95, Caspar: 64-bit mask) |
-| I6 | More than 64 features: a second mask word (or named features from the INI), since the 64 bits are nearly used | none | running (C-98, Caspar) |
+| I6 | More than 64 features: a second mask word (or named features from the INI), since the 64 bits are nearly used | none | done (C-98, Caspar: second 64-bit mask word) |
 | I4 | **Delivery: the release zip** (no installer exe, owner 2026-11-26). Finish the `winmm.dll` loader and the INI; a packaging script builds a stripped release `stellaris_mt.dll`, writes `SHA256SUMS` and the zip with player instructions (Defender exclusion, uninstall = delete). Earlier spec: It checks the exact Stellaris build, installs a loader so the DLL loads by itself when the game starts (no manual injection, no paused game), refuses multiplayer, and offers a clean uninstall and rollback. It changes nothing outside what it installs. Replaces today's manual `smt_inject.exe` step. | A1 | owner: parked. The installer waits until the owner considers the engine work stable (owner, 2026-11-26). Any loader work already started is kept, unfinished and unshipped |
-| V1 | **Review features 1–64** (Astra's work): check each against the vision and against how often the engine really calls it, improve whatever can be made faster or broader (for example cover more call sites or more routines of the same kind), keep what is already right, and rebuild anything that contradicts the vision | none | queued |
+| V1 | **Review features 1–64** (Astra's work): check each against the vision and against how often the engine really calls it, improve whatever can be made faster or broader (for example cover more call sites or more routines of the same kind), keep what is already right, and rebuild anything that contradicts the vision | none | done (C-98, Caspar: `research/Features 1-64 Review.md`; string_equal improved 11–41%, byte_compare rewrite measured slower and dropped, the rest kept with reasons) |
 
 ### I1 details (from M-51)
 

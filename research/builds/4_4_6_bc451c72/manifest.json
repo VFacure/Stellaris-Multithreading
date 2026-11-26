@@ -674,6 +674,12 @@
       "word": 2,
       "state": "disabled",
       "note": "Recovered on 4.6.0 only."
+    },
+    "ai_threat_day_cache": {
+      "bit": 17592186044416,
+      "word": 2,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
     }
   }
 }

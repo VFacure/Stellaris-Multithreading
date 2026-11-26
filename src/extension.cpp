@@ -41,6 +41,7 @@
 #include "ai_build_plan.hpp"
 #include "numeric_fixes.hpp"
 #include "pulse_spread.hpp"
+#include "threat_cache.hpp"
 #include "mid_hook.hpp"
 #include "logistics_cache.hpp"
 #include "path_cache.hpp"
@@ -212,6 +213,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // and the scope routines the fire calls hold their reviewed bytes; the date and registry come from the weekly AI layout.
     if((config.features2&smt::bit(smt::Feature2::pulse_spread)) && (!build->weekly_ai.game_state_global_rva ||
        !smt::pulse_spread_match(base,build->pulse_spread,config.features2))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // AI threat day cache (Melchior, C8, second word): the threat sum and every AI call site hold their reviewed bytes.
+    if((config.features2&smt::bit(smt::Feature2::ai_threat_day_cache)) && (!build->weekly_ai.game_state_global_rva ||
+       !smt::threat_cache_match(base,build->ai_threat_day_cache,config.features2))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Combat skip-empty (Melchior): the map insert it hooks and the micro update that empties and reads the map.
@@ -563,6 +569,13 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::MidHookSpec specs[6];
         ai_mid_count=smt::ai_mid_fix_specs(base,build->ai_mid_fixes,config.features&ai_mid_features,specs);
         if(!smt::prepare_mid_hooks(specs,ai_mid_count,ai_mid_hooks)) return smt::hook_error;
+    }
+    if(config.features2&smt::bit(smt::Feature2::ai_threat_day_cache)) {
+        smt::configure_threat_cache(base,build->weekly_ai,build->ai_threat_day_cache);
+        void* threat=base+build->ai_threat_day_cache.threat.rva;
+        if(MH_CreateHook(threat,reinterpret_cast<void*>(&smt::threat_sum_entry),
+                         reinterpret_cast<void**>(&smt::original_threat_sum))!=MH_OK || MH_QueueEnableHook(threat)!=MH_OK)
+            return smt::hook_error;
     }
     if(config.features2&smt::bit(smt::Feature2::pulse_spread)) {
         smt::configure_pulse_spread(base,build->weekly_ai,build->pulse_spread);

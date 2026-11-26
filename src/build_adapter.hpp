@@ -391,6 +391,16 @@ struct PulseSpreadLayout {
     std::size_t daily_argument_offset=0;
 };
 
+// AI threat day cache (Melchior, M-60; threat_cache.hpp; second mask word): the system threat sum (hash-checked), the
+// system id field the key reads, the script trigger's call (never cached), and each reviewed AI call site: its 5-byte
+// call and the routine holding it (hash-checked). The hook compares its return address with site + 5.
+constexpr std::size_t threat_site_capacity=16;
+struct ThreatSite { std::uintptr_t site=0; std::uint8_t original[5]{}; Routine routine; };
+struct ThreatCacheLayout {
+    Routine threat; std::size_t system_id_offset=0; std::uintptr_t trigger_site=0;
+    ThreatSite sites[threat_site_capacity]{}; std::uint32_t site_count=0;
+};
+
 // Country write watch (Feature2::country_write_watch, Caspar; country_write_watch.hpp): the subtrees of the country
 // daily update that can be watched, the country class, and the shared globals watched beside the countries. Countries
 // are found through the weekly AI layout's registry. Empty when the build does not offer it.
@@ -405,6 +415,23 @@ struct CountryWriteWatchLayout {
     std::uintptr_t country_vtable_rva=0; std::size_t country_size=0;
     const WatchCandidate* candidates=nullptr; std::size_t candidate_count=0;
     const WatchedGlobal* globals=nullptr; std::size_t global_count=0;
+};
+
+// Galaxy map off-screen skip (feature galaxy_offscreen_skip, Balthazar; galaxy_offscreen.hpp): the system entry's prepare
+// (hooked) and update (its stagger run is a mid-routine hook, with the continuation when due and the skip to its
+// epilogue), the engine's on-screen routine the camera fields were read from, and the direction and projection routines
+// the hook calls (all hash-checked); then what tools/galaxy_offscreen.py reads from them: the refresh byte, the GUI frame
+// object global, its field and the frame counter, the system id; the view object global and its camera virtual, the
+// camera's position, the entry's world position; the renderer global, its viewport object and the viewport size; and the
+// reviewed margin around the viewport. Empty when not offered.
+struct GalaxyOffscreenLayout {
+    Routine prepare, update, onscreen, direction, projection;
+    MidSite run; std::uintptr_t due=0, skip=0;
+    std::size_t refresh_offset=0; std::uintptr_t frame_global_rva=0; std::size_t frame_object_offset=0, frame_counter_offset=0,
+        system_id_offset=0;
+    std::uintptr_t view_global_rva=0; std::size_t camera_slot=0, camera_position_offset=0, entry_position_offset=0;
+    std::uintptr_t renderer_global_rva=0; std::size_t viewport_object_offset=0, viewport_size_offset=0;
+    std::uint32_t margin_px=0;
 };
 
 struct BuildAdapter {
@@ -470,6 +497,8 @@ struct BuildAdapter {
     AiBuildPlanLayout ai_build_plan;
     NumericFixesLayout numeric_fixes;
     PulseSpreadLayout pulse_spread;
+    ThreatCacheLayout ai_threat_day_cache;
+    GalaxyOffscreenLayout galaxy_offscreen;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

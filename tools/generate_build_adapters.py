@@ -29,7 +29,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, numeric_resource_amount=2**42, pulse_spread=2**43)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -1492,6 +1492,43 @@ def pulse_spread_literal(manifest, mask):
                            [p[k] for k in PULSE_FIELDS]) + '}')
 
 
+# AI threat day cache (Melchior, M-60; backlog C8): the threat sum and its AI call sites; tools/threat_cache.py proves them.
+THREAT_SITE_CAPACITY = 16
+
+
+def check_threat_cache(build, t, mask):
+    name = f'{build}.ai_threat_day_cache'
+    if mask & FEATURES['weekly_ai'] == 0:
+        raise SystemExit(f'{name}: needs weekly_ai qualified (the game date and the AI test)')
+    check_routine(name + '.threat', t['threat'])
+    for key in ('fleet_estimate', 'lookup', 'system_id_offset'):
+        hexnum(t[key], f'{name}.{key}')
+    trigger = hexnum(t['trigger']['site'], f'{name}.trigger.site')
+    if not 0 < len(t['sites']) <= THREAT_SITE_CAPACITY:
+        raise SystemExit(f'{name}: 1 to {THREAT_SITE_CAPACITY} AI call sites')
+    threat = int(t['threat']['rva'], 16)
+    for i, s in enumerate(t['sites']):
+        what = f'{name}.sites[{i}]'
+        check_routine(what + '.routine', s['routine'])
+        at, original = hexnum(s['site'], what + '.site'), bytes.fromhex(s['original'])
+        start = int(s['routine']['rva'], 16)
+        if at == trigger or len(original) != 5 or original[0] != 0xe8 or not start <= at <= start + s['routine']['size'] - 5:
+            raise SystemExit(f'{what}: a 5-byte call inside its routine, not the trigger')
+        if at + 5 + int.from_bytes(original[1:], 'little', signed=True) != threat:
+            raise SystemExit(f'{what}: the call does not reach the threat sum')
+
+
+def threat_cache_literal(manifest, mask):
+    if not mask & FEATURES['ai_threat_day_cache']:
+        return '{}'
+    t = manifest['ai_threat_day_cache']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    site = lambda s: ('{' + s['site'] + ',{' + ','.join(f'0x{b:02x}' for b in bytes.fromhex(s['original'])) + '},' +
+                      routine(s['routine']) + '}')
+    return ('{' + routine(t['threat']) + ',' + t['system_id_offset'] + ',' + t['trigger']['site'] + ',{' +
+            ','.join(site(s) for s in t['sites']) + '},' + str(len(t['sites'])) + '}')
+
+
 def ai_update_caches_literal(manifest, mask):
     if not mask & (FEATURES['rule_cache'] | FEATURES['opinion_cache']):
         return '{}'
@@ -1721,6 +1758,10 @@ def load(path):
         check_pulse_spread(build, manifest['pulse_spread'], mask)
     elif 'pulse_spread' in manifest:
         raise SystemExit(f'{build}: pulse spread data present while the feature is not qualified')
+    if mask & FEATURES['ai_threat_day_cache']:
+        check_threat_cache(build, manifest['ai_threat_day_cache'], mask)
+    elif 'ai_threat_day_cache' in manifest:
+        raise SystemExit(f'{build}: threat cache data present while the feature is not qualified')
     if mask & sum(FEATURES[f] for f in PATH_CACHE_FEATURES):
         check_path_cache(build, manifest['path_cache'], mask)
     elif 'path_cache' in manifest:
@@ -1875,7 +1916,8 @@ def adapter_header(manifest, mask):
               f'    {ai_mid_fixes_literal(manifest, mask)},',
               f'    {ai_build_plan_literal(manifest, mask)},',
               f'    {numeric_fixes_literal(manifest, mask)},',
-              f'    {pulse_spread_literal(manifest, mask)}',
+              f'    {pulse_spread_literal(manifest, mask)},',
+              f'    {threat_cache_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

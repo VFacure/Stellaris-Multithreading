@@ -4,6 +4,7 @@
 #include "weekly_ai.hpp"
 #include <atomic>
 #include <cstring>
+#include <initializer_list>
 
 namespace smt {
 OnActionRunner original_on_action_runner = nullptr;
@@ -87,7 +88,7 @@ bool pulse_spread_match(const unsigned char* base, const PulseSpreadLayout& l, s
     // Each site is a call of the hooked routine at its reviewed place.
     const auto calls = [&](const PulseSite& s, const Routine& callee) {
         std::int32_t rel; std::memcpy(&rel, s.original + 1, 4);
-        return s.original[0] == 0xe8 && s.site + 5 + static_cast<std::int64_t>(rel) == static_cast<std::int64_t>(callee.rva);
+        return s.original[0] == 0xe8 && static_cast<std::int64_t>(s.site + 5) + rel == static_cast<std::int64_t>(callee.rva);
     };
     return site_holds(base, l.monthly, l.monthly_update) && site_holds(base, l.yearly, l.yearly_update) &&
            site_holds(base, l.daily, l.daily_update) && calls(l.monthly, l.runner) && calls(l.yearly, l.runner) &&

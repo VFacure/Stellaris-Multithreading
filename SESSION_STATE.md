@@ -128,7 +128,17 @@ New files: `src/country_write_watch.*`, `src/watch_choice.hpp`, `tests/country_w
 tests `guard_test`, `settings_file_test`, `adapter_test`, `installer_test`, `loader_test`, `loader_host`,
 `loader_fake_extension`, `kernels_test`; README, TESTING, CHANGELOG.
 
-Evidence: FULL_RUN_PENDING
+**Evidence.** The unmodified `tools\build.ps1 -OutputDirectory build-caspar` was clean, and the full recorded run of
+`research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `passed`: 59 groups, the owned-process injection
+test included, DLL `54b00e39…2a24a5f4`, with Balthazar's and Melchior's work of that moment in it. No game was
+launched.
+
+After that run, `inject_main.cpp` and `tests/country_write_watch_test.cpp` changed. Both were rebuilt into
+`build-caspar\` with their `build.ps1` lines, with no warnings. `country_write_watch_test` passes in both modes, and so
+does the injection test. `smt_inject` refuses a watch without a choice, and a choice without the watch (exit 2).
+
+A full `build.ps1` run now stops at the DLL link. `extension.cpp` calls Melchior's in-progress `pulse_spread` (M-60),
+and `pulse_spread.cpp` is not in the link line yet. The full run is Melchior's to repeat when M-60 lands.
 
 ## 2026-11-26 (M-59, Melchior): M-58 finished: the build plan pair (2^62, 2^63) and the first numeric port (second word, bit 42); C7 and C8 mapped, not built
 

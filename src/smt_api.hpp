@@ -155,9 +155,12 @@ enum class Feature2 : std::uint64_t {
     numeric_resource_amount = 1ull<<42,
     // Melchior (C7). An AI country's on_monthly_pulse_country and on_yearly_pulse_country fire on its own day of the
     // month and year instead of the first; each still fires once a month and once a year (pulse_spread.hpp).
-    pulse_spread = 1ull<<43 };
+    pulse_spread = 1ull<<43,
+    // Melchior (C8). The system threat sum the AI asks from its own call sites is kept per thread for one game day,
+    // for AI countries only; the hostile_military_power trigger and human countries compute (threat_cache.hpp).
+    ai_threat_day_cache = 1ull<<44 };
 constexpr std::uint64_t bit(Feature2 feature) noexcept { return static_cast<std::uint64_t>(feature); }
-constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread);
+constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache);
 
 // Both words as one value: what the settings file, the installer and the injector pass around. A first-word bit or mask
 // converts by itself, and so does a Feature2.

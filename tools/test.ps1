@@ -125,6 +125,10 @@ try {
     Invoke-RecordedTest 'AI build plan: keep the plan through the month, pass over items the walk cannot order, on the engine walk' "$out\ai_build_plan_test.exe" @($BuildId, "$FixtureDirectory\ai_build_plan.bin") 'ai_build_plan_keep'
     # The numeric fixes (Melchior, second word): fixture from tools\numeric_fixes.py --fixture.
     Invoke-RecordedTest 'Numeric fixes: AddResource keeps whole units in 64 bits, on the engine windows' "$out\numeric_fixes_test.exe" @($BuildId, "$FixtureDirectory\numeric_fixes.bin") 'numeric_resource_amount'
+    # The pulse spread (Melchior, C7, second word): fixture from tools\pulse_spread.py --fixture.
+    Invoke-RecordedTest 'Pulse spread: AI monthly and yearly country pulses on their own day, behind the engine call sites' "$out\pulse_spread_test.exe" @($BuildId, "$FixtureDirectory\pulse_spread.bin") 'pulse_spread'
+    # The AI threat day cache (Melchior, C8, second word): fixture from tools\threat_cache.py --fixture.
+    Invoke-RecordedTest 'AI threat day cache: the threat sum kept per day for AI call sites, on the engine routine' "$out\threat_cache_test.exe" @($BuildId, "$FixtureDirectory\threat_cache.bin") 'ai_threat_day_cache'
     # Coalesced modifier recalculation (Melchior, C4): the cascade gate's fixture, from tools\modifier_cascade_gate.py.
     Invoke-RecordedTest 'modifier coalesce: AI country nodes rebuilt once a day by the gate, children at most a day behind' "$out\modifier_coalesce_test.exe" @($BuildId, "$FixtureDirectory\modifier_cascade_gate.bin") 'modifier_coalesce'
     # Render cap (Balthazar): fixture from tools\render_cap.py --fixture.
