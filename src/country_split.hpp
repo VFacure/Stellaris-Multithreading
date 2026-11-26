@@ -2,6 +2,7 @@
 #include "country_rng.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 // The country split (parallel line, bits 128 and up): one pass over the countries done in two steps.
 //
@@ -19,6 +20,9 @@
 // same streams, the same recording and the same replay apply, so both paths end in the same state.
 //
 // If `work` throws, nothing recorded is replayed and the first exception is rethrown.
+//
+// The guarded split (country_safety_net.hpp) runs on the same recording: a country's calls are replayed only when its
+// run is kept.
 namespace smt {
 using DeferredCall=void(*)(void* context,std::uint64_t first,std::uint64_t second);
 using CountryWork=void(*)(void* context,std::size_t index);
@@ -29,6 +33,25 @@ using SeedSource=std::uint32_t(*)(void* context);
 void defer(DeferredCall call,void* context,std::uint64_t first=0,std::uint64_t second=0);
 // True while this thread runs the parallel step of a split.
 bool inside_country_split() noexcept;
+
+// One recorded defer() call.
+struct DeferredRecord { DeferredCall call; void* context; std::uint64_t first, second; };
+// While alive, this thread's defer() calls are appended to `log` and its random draws come from `stream`; the
+// thread's previous recording and stream come back when it ends, also when the work throws. The previous values are
+// put back, not popped, so bindings left behind by an abandoned run below this one are undone too.
+class CountryBinding {
+public:
+    CountryBinding(std::vector<DeferredRecord>& log,RandomStream& stream) noexcept;
+    ~CountryBinding();
+    CountryBinding(const CountryBinding&)=delete;
+    CountryBinding& operator=(const CountryBinding&)=delete;
+private:
+    std::vector<DeferredRecord>* previous_log_;
+    RandomStream* previous_stream_;
+};
+// Makes each recorded call, in order, through defer(): a split nested inside another one's work hands its calls on
+// to the outer country.
+void replay_deferred(const std::vector<DeferredRecord>& log);
 
 struct SplitStats { std::size_t countries=0, deferred_calls=0; };
 SplitStats run_country_split(std::size_t count,CountryWork work,void* context,SeedSource seed,void* seed_context);

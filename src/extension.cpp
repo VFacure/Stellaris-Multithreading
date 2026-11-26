@@ -45,6 +45,7 @@
 #include "mid_hook.hpp"
 #include "logistics_cache.hpp"
 #include "path_cache.hpp"
+#include "galaxy_offscreen.hpp"
 #include "multiplayer_latch.hpp"
 #include "income_target_rounds.hpp"
 #include "fleet_intel_cache.hpp"
@@ -94,9 +95,9 @@ static smt::MultiplayerState latch_read(void*) { return smt::armed_multiplayer_s
 // The tooltip cache's two redirected provider calls (Balthazar; tooltip_cache.hpp), once written.
 static smt::CallRedirect tooltip_redirects[2];
 static bool tooltip_redirected=false;
-// The mid-routine AI fixes (Melchior, ai_mid_fixes.hpp, then ai_build_plan.hpp's two runs after them): their prepared
-// runs, and whether they are written.
-static smt::MidHook ai_mid_hooks[8];
+// The mid-routine AI fixes (Melchior, ai_mid_fixes.hpp, then ai_build_plan.hpp's two runs after them), then the galaxy
+// map update's run (Balthazar, galaxy_offscreen.hpp): their prepared runs, and whether they are written.
+static smt::MidHook ai_mid_hooks[9];
 static std::size_t ai_mid_count=0;
 static bool ai_mid_written=false;
 constexpr std::uint64_t ai_mid_features=smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars|smt::ai_war_plan_check;
@@ -278,6 +279,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Path cache (Balthazar): the path request (hooked), the context builder and append it calls, the table builder and
     // the owner-change handler (both hooked), and every fleet and ETA site's routine.
     if((config.features&(smt::path_day_cache|smt::cursor_eta_throttle)) && !smt::path_cache_routines_match(base,build->path_cache)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Galaxy map off-screen skip (Balthazar): the system entry's prepare (hooked) and update (its stagger run), the
+    // engine's on-screen routine the camera fields come from, and the direction and projection the hook calls.
+    if((config.features&smt::galaxy_offscreen_skip) && !smt::galaxy_offscreen_routines_match(base,build->galaxy_offscreen)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     if((config.features&smt::fleet_trace) && !smt::fleet_kernels_match(base,*build)) {
@@ -599,6 +605,19 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         const std::size_t runs=smt::ai_build_plan_specs(base,build->ai_build_plan,config.features&ai_plan_features,specs);
         if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
         ai_mid_count+=runs;
+    }
+    if(config.features&smt::galaxy_offscreen_skip) {
+        const auto& galaxy=build->galaxy_offscreen;
+        smt::configure_galaxy_offscreen(base,galaxy);
+        void* prepare=base+galaxy.prepare.rva;
+        if(MH_CreateHook(prepare,reinterpret_cast<void*>(&smt::galaxy_prepare_entry),
+                         reinterpret_cast<void**>(&smt::original_galaxy_prepare))!=MH_OK || MH_QueueEnableHook(prepare)!=MH_OK)
+            return smt::hook_error;
+        // The update's run is written with the other runs, before the prepare's hook is enabled, and restored after it
+        // is disabled: an entry the prepare skipped is never updated from a state it did not build.
+        smt::MidHookSpec spec=smt::galaxy_offscreen_update_spec(base,galaxy);
+        if(!smt::prepare_mid_hooks(&spec,1,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
+        ai_mid_count+=1;
     }
     if(config.features&(smt::ship_exp_idle|smt::ai_ship_regen_weekly)) {
         smt::configure_ship_daily(base,build->weekly_ai,build->ship_daily,config.features);

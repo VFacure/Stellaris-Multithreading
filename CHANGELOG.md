@@ -122,6 +122,13 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 - Second word, bit 42 `numeric_resource_amount`: `AddResource` keeps whole units in 64 bits on both branches instead of
   wrapping above 2,147,483,647. Two same-length in-place patches, no cost. From stellaris-engine-fixes by Anodarai
   (MIT, `resource_amount_rounding`) (P4 numeric group, M-59, Melchior).
+- Second word, bit 43 `pulse_spread`: an AI empire's monthly and yearly country pulses (`on_monthly_pulse_country`,
+  `on_yearly_pulse_country`) fire on its own day of the month and year instead of all on the first, still once a month
+  and once a year with the engine's own scope and conditions; human empires and multiplayer keep the engine's timing. No
+  event or script file changes (C7, Melchior).
+- Second word, bit 44 `ai_threat_day_cache`: the system threat sum the AI asks from its own nine call sites is kept per
+  thread for one game day, for AI empires only; the `hostile_military_power` trigger and human empires always compute
+  (C8, Melchior).
 - 2^27 `mega_afford_cache`: an AI looking for a megastructure site works out whether it can afford each type once per
   search instead of once per system. From stellaris-engine-fixes by Anodarai (MIT; they measured −2.0 % per game day on
   4.5.4) (P4, Melchior).

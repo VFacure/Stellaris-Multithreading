@@ -20,7 +20,7 @@ inline constexpr FeatureName feature_names[]={
     {"fleet_upgrade_cache",fleet_upgrade_cache},{"fleet_reinforce_throttle",fleet_reinforce_throttle},
     {"mega_afford_cache",mega_afford_cache},{"tick_batch",tick_batch},
     {"income_target_rounds",income_target_rounds},{"fleet_intel_cache",fleet_intel_cache},{"mimalloc_heap",mimalloc_heap},{"tooltip_cache",tooltip_cache},
-    {"cursor_path_cache",cursor_path_cache},{"ship_exp_idle",ship_exp_idle},{"ai_ship_regen_weekly",ai_ship_regen_weekly},{"logistics_class_cache",logistics_class_cache},{"path_day_cache",path_day_cache},{"cursor_eta_throttle",cursor_eta_throttle},
+    {"cursor_path_cache",cursor_path_cache},{"ship_exp_idle",ship_exp_idle},{"ai_ship_regen_weekly",ai_ship_regen_weekly},{"logistics_class_cache",logistics_class_cache},{"path_day_cache",path_day_cache},{"cursor_eta_throttle",cursor_eta_throttle},{"galaxy_offscreen_skip",galaxy_offscreen_skip},
     {"ai_war_distance",ai_war_distance},{"ai_survey_monthly",ai_survey_monthly},{"modifier_coalesce",modifier_coalesce},{"ai_unmet_monthly",ai_unmet_monthly},{"ai_colony_ships",ai_colony_ships},{"ai_construction_ships",ai_construction_ships},{"ai_boss_threat_floor",ai_boss_threat_floor},{"ai_opportunist_wars",ai_opportunist_wars},{"ai_war_plan_check",ai_war_plan_check},{"ai_build_plan_keep",ai_build_plan_keep},{"ai_build_plan_skip",ai_build_plan_skip}};
 
 // Features that only observe (timing spans for the profiling kit). They change nothing in the game and cost time, so

@@ -19,7 +19,7 @@ template <class T> T load(const unsigned char* at) noexcept { T v; std::memcpy(&
 
 // One thread's table: direct-mapped, every entry stamped with its day, so a new day needs no clearing.
 struct Entry { std::int32_t day; std::uint32_t system, country; std::int32_t mode; std::int64_t value; };
-constexpr std::size_t table_size = 1024;
+constexpr std::size_t table_size = 8192;  // 192 KB per thread: a day's AI keys (systems x AI empires x modes) mostly fit
 thread_local Entry table[table_size]{};
 
 std::size_t slot(std::uint32_t system, std::uint32_t country, std::int32_t mode) noexcept {
@@ -28,7 +28,7 @@ std::size_t slot(std::uint32_t system, std::uint32_t country, std::int32_t mode)
     h *= 0x9e3779b97f4a7c15ull;
     h ^= h >> 29;
     h *= 0xbf58476d1ce4e5b9ull;
-    return static_cast<std::size_t>(h >> 54) & (table_size - 1);
+    return static_cast<std::size_t>(h >> 51) & (table_size - 1);
 }
 
 bool reviewed_site(std::uintptr_t caller) noexcept {

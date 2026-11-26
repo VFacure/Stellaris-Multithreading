@@ -172,6 +172,8 @@ try {
     Invoke-RecordedTest 'logistics class cache: the engine class routine at the pass site and elsewhere, per run, differential' "$out\logistics_cache_test.exe" @($BuildId, "$FixtureDirectory\logistics_cache.bin") 'logistics_class_cache'
     # Path cache (Balthazar): fixture from tools\path_cache.py --fixture.
     Invoke-RecordedTest 'path cache: the engine path request at every fleet and ETA site behind the day cache and the ETA throttle, differential' "$out\path_cache_test.exe" @($BuildId, "$FixtureDirectory\path_cache.bin") 'path_day_cache'
+    # Galaxy map off-screen skip (Balthazar): fixture from tools\galaxy_offscreen.py --fixture.
+    Invoke-RecordedTest 'galaxy off-screen skip: the engine system entry prepare and update over panning frames, off-screen work skipped, returns refreshed' "$out\galaxy_offscreen_test.exe" @($BuildId, "$FixtureDirectory\galaxy_offscreen.bin") 'galaxy_offscreen_skip'
     # AI weight cache (Caspar): fixture from tools\ai_weight_cache.py --fixture.
     Invoke-RecordedTest 'AI weight cache: the engine weight routine inside its country AI update, repeats remembered, differential' "$out\ai_weight_cache_test.exe" @($BuildId, "$FixtureDirectory\ai_weight_cache.bin") 'ai_weight_cache'
     # Rule and opinion caches (Caspar): fixture from tools\ai_update_caches.py --fixture.

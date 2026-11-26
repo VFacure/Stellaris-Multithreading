@@ -1538,6 +1538,11 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Second mask word, bit 44 (Melchior, C8). The system threat sum 0xcb0e90 (every fleet of a system through CalcMilitaryPowerOfHostileFleet 0xcb0bc0) is hooked; called from one of its nine AI call sites for an AI country in single player, its answer is kept per thread for the game day, keyed by system id, country id and mode. The hostile_military_power trigger (0x1b17160), other callers and human countries compute. Discovery: tools/threat_cache.py; proof: tests/threat_cache_test.cpp."
+    },
+    "galaxy_offscreen_skip": {
+      "bit": 70368744177664,
+      "state": "standalone passed",
+      "note": "Balthazar, C9. The galaxy map system entry (vtable 0x2657b80) is prepared (slot 2, 0x178dc40, builds the icon state) and updated (slot 3, 0x178dcc0) every frame from parallel-for bodies when due: refresh byte +0x93b, or system id + GUI frame counter a multiple of four. The engine tests only that a system is in front of the camera. A due entry that projects outside the viewport plus 256 px (the engine camera getter, direction 0xfca9a0 and projection 0x1c2ae10) is not prepared and is marked stale; its update is skipped at its stagger run 0x178dd61 (mid-routine hook) while stale; on coming back it gets the refresh byte and is prepared and updated that frame. Refreshed entries are always prepared. Proof: tests/galaxy_offscreen_test.cpp, discovery: tools/galaxy_offscreen.py."
     }
   },
   "defines": {
@@ -28709,5 +28714,336 @@
         }
       }
     ]
+  },
+  "galaxy_offscreen_skip": {
+    "prepare": {
+      "rva": "0x178dc40",
+      "size": 128,
+      "sha256": "e8eb7de5d56d8c22bf2af8379346232dc350d6750a4057dad1c14287b3f05872",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x12",
+          "target": "0x3341138"
+        },
+        {
+          "kind": "call",
+          "offset": "0x3d",
+          "target": "0x178d7c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x61",
+          "target": "0x17aa820"
+        },
+        {
+          "kind": "call",
+          "offset": "0x70",
+          "target": "0x178b4c0"
+        }
+      ]
+    },
+    "update": {
+      "rva": "0x178dcc0",
+      "size": 1368,
+      "sha256": "91b415478461ba51d1fd48579fd829e02791f717f97ee9caf0bb7bfdd4577c01",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x17",
+          "target": "0x3341100"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x50",
+          "target": "0x33408f0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x8d",
+          "target": "0x3341138"
+        },
+        {
+          "kind": "call",
+          "offset": "0xc4",
+          "target": "0x178b1a0"
+        },
+        {
+          "kind": "call",
+          "offset": "0xcf",
+          "target": "0x178ab10"
+        },
+        {
+          "kind": "call",
+          "offset": "0xda",
+          "target": "0x178bc50"
+        },
+        {
+          "kind": "call",
+          "offset": "0xe5",
+          "target": "0x1790d00"
+        },
+        {
+          "kind": "call",
+          "offset": "0xf0",
+          "target": "0x17917e0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x145",
+          "target": "0x17ae1c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x150",
+          "target": "0x17931a0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x155",
+          "target": "0x3381738"
+        },
+        {
+          "kind": "call",
+          "offset": "0x171",
+          "target": "0x17a9c80"
+        },
+        {
+          "kind": "call",
+          "offset": "0x185",
+          "target": "0x17a8790"
+        },
+        {
+          "kind": "call",
+          "offset": "0x278",
+          "target": "0x1787330"
+        },
+        {
+          "kind": "call",
+          "offset": "0x283",
+          "target": "0x17874f0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2a5",
+          "target": "0x962490"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x2aa",
+          "target": "0x3340f98"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x2df",
+          "target": "0x333fd50"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2f0",
+          "target": "0x8ae2f0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x33f",
+          "target": "0x178c8f0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x370",
+          "target": "0x1787790"
+        },
+        {
+          "kind": "call",
+          "offset": "0x37b",
+          "target": "0x17883b0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x386",
+          "target": "0x178cb30"
+        },
+        {
+          "kind": "call",
+          "offset": "0x398",
+          "target": "0x1788850"
+        },
+        {
+          "kind": "call",
+          "offset": "0x487",
+          "target": "0x21da170"
+        },
+        {
+          "kind": "call",
+          "offset": "0x494",
+          "target": "0x17af810"
+        },
+        {
+          "kind": "call",
+          "offset": "0x521",
+          "target": "0x178a540"
+        },
+        {
+          "kind": "call",
+          "offset": "0x53b",
+          "target": "0x178a830"
+        }
+      ]
+    },
+    "onscreen": {
+      "rva": "0x17970f0",
+      "size": 574,
+      "sha256": "ca5c847bd51dd83e0a80f611cc5054f1c29779e6b2fc0f6ea6608763e54d4635",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x1f",
+          "target": "0x3341138"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x32",
+          "target": "0x278c4a8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x4c",
+          "target": "0x278c4a8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x6a",
+          "target": "0x278c38c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xb7",
+          "target": "0x3341140"
+        },
+        {
+          "kind": "call",
+          "offset": "0xd2",
+          "target": "0xfca9a0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x11d",
+          "target": "0x3341140"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x124",
+          "target": "0x3381c40"
+        },
+        {
+          "kind": "call",
+          "offset": "0x143",
+          "target": "0x1c2ae10"
+        },
+        {
+          "kind": "call",
+          "offset": "0x204",
+          "target": "0x1797510"
+        }
+      ]
+    },
+    "direction": {
+      "rva": "0xfca9a0",
+      "size": 95,
+      "sha256": "996a59acd27a5718c0553eb5cd06aa8331787fd20b0796bf133f9b653b401cfc",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x26",
+          "target": "0x2559f90"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x2d",
+          "target": "0x255a020"
+        },
+        {
+          "kind": "call",
+          "offset": "0x34",
+          "target": "0x21ee1b8"
+        }
+      ]
+    },
+    "projection": {
+      "rva": "0x1c2ae10",
+      "size": 162,
+      "sha256": "864ca80d413069421f26724635997bd430fa0d70e276b7c85752690098b74773",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x1f",
+          "target": "0x1c2ad40"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x32",
+          "target": "0x278c32c"
+        }
+      ]
+    },
+    "refresh_offset": "0x93b",
+    "frame_global": "0x3341138",
+    "frame_object_offset": "0x140",
+    "frame_counter_offset": "0x420",
+    "system_id_offset": "0x1e0",
+    "run": {
+      "site": "0x178dd61",
+      "length": 15,
+      "original": "48038120040000a8030f8590040000"
+    },
+    "due": "0x178dd70",
+    "skip": "0x178e200",
+    "view_global": "0x3341140",
+    "camera_slot": "0xe8",
+    "camera_position_offset": "0x180",
+    "entry_position_offset": "0x58",
+    "renderer_global": "0x3381c40",
+    "viewport_object_offset": "0x58",
+    "viewport_size_offset": "0x30",
+    "evidence": {
+      "state_builder": "0x178d7c0",
+      "state_builder_site": "0x178dc7d",
+      "vtable": "0x2657b80",
+      "vtable_stores": [
+        "0x1785a3f",
+        "0x17861d2"
+      ],
+      "prepare_calls": [
+        "0x177796a",
+        "0x1777b2a",
+        "0x1777cea",
+        "0x1777eaa",
+        "0x177806a",
+        "0x177822a",
+        "0x17783ea",
+        "0x17785aa",
+        "0x177876a",
+        "0x177892a",
+        "0x1778aea",
+        "0x178140b"
+      ],
+      "update_calls": [
+        "0x17752b4",
+        "0x17754a4",
+        "0x1775694",
+        "0x1775884",
+        "0x1775a74",
+        "0x1775c64",
+        "0x1775e54",
+        "0x1776044",
+        "0x1776234",
+        "0x1776424",
+        "0x1776884"
+      ],
+      "creator": "0x1773da0",
+      "manager": "0x1770ce0",
+      "state_offset": "0x800"
+    },
+    "margin_px": 256
   }
 }

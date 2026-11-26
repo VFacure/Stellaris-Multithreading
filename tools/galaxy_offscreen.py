@@ -300,26 +300,40 @@ def main_discovery(binary):
         viewport_object_offset=hex(view[0]), viewport_size_offset=hex(size[0]))
 
 
+KIND_CODES = dict(call=0, jump=1, rip=2, gs=3)
+FIXTURE_ROUTINES = ('prepare', 'update', 'onscreen', 'direction', 'projection')
+
+
 def fixture(binary, manifest_path, output):
-    """galaxy_offscreen.bin: b'SMTGOS01'; the routine count; per routine: rva, size, bytes (prepare, update, on-screen,
-    direction, projection, in that order)."""
+    """galaxy_offscreen.bin: b'SMTGOS01'; the routine count; per routine (prepare, update, on-screen, direction,
+    projection, in that order): rva, size, bytes, the external count, then per external its kind (0 call, 1 jump, 2 rip,
+    3 gs), offset and target; then the data count and per block (16 bytes at each RIP target of the direction and the
+    projection: their constants): rva, size, bytes."""
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     if manifest['executable']['sha256'] != binary.sha256:
         raise SystemExit('The manifest names another executable')
     reviewed = manifest['galaxy_offscreen_skip']
     found = main_discovery(binary)
-    for key in ('refresh_offset', 'frame_global', 'frame_object_offset', 'frame_counter_offset',
-                'system_id_offset', 'run', 'due', 'skip', 'view_global', 'camera_slot', 'camera_position_offset',
-                'entry_position_offset', 'renderer_global', 'viewport_object_offset', 'viewport_size_offset'):
+    for key in ('refresh_offset', 'frame_global', 'frame_object_offset', 'frame_counter_offset', 'system_id_offset', 'run', 'due',
+                'skip', 'view_global', 'camera_slot', 'camera_position_offset', 'entry_position_offset', 'renderer_global',
+                'viewport_object_offset', 'viewport_size_offset'):
         if reviewed[key] != found[key]:
             raise SystemExit(f'galaxy_offscreen_skip.{key}: the reviewed manifest says {reviewed[key]}, the code {found[key]}')
-    data = bytearray(b'SMTGOS01' + struct.pack('<I', 5))
-    for name in ('prepare', 'update', 'onscreen', 'direction', 'projection'):
+    data = bytearray(b'SMTGOS01' + struct.pack('<I', len(FIXTURE_ROUTINES)))
+    constants = []
+    for name in FIXTURE_ROUTINES:
         r = reviewed[name]
         if r != found[name]:
             raise SystemExit(f'galaxy_offscreen_skip.{name}: differs from the code')
         rva, size = int(r['rva'], 16), r['size']
-        data += struct.pack('<QI', rva, size) + binary.read(rva, size)
+        data += struct.pack('<QI', rva, size) + binary.read(rva, size) + struct.pack('<I', len(r['externals']))
+        for e in r['externals']:
+            data += struct.pack('<IIQ', KIND_CODES[e['kind']], int(e['offset'], 16), int(e['target'], 16))
+            if name in ('direction', 'projection') and e['kind'] == 'rip':
+                constants.append(int(e['target'], 16))
+    data += struct.pack('<I', len(constants))
+    for rva in constants:
+        data += struct.pack('<QI', rva, 16) + binary.read(rva, 16)
     output.mkdir(parents=True, exist_ok=True)
     (output / 'galaxy_offscreen.bin').write_bytes(bytes(data))
     record = dict(build_id=manifest['build_id'], executable_sha256=binary.sha256, game_launched=False,

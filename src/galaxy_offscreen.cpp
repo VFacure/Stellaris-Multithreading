@@ -2,6 +2,7 @@
 #include "build_guard.hpp"
 #include <atomic>
 #include <cstring>
+#include <initializer_list>
 
 namespace smt {
 GalaxyPrepare original_galaxy_prepare = nullptr;

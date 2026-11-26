@@ -680,6 +680,11 @@
       "word": 2,
       "state": "disabled",
       "note": "Recovered on 4.6.0 only."
+    },
+    "galaxy_offscreen_skip": {
+      "bit": 70368744177664,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
     }
   }
 }

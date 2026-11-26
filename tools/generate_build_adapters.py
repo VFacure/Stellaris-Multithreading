@@ -22,7 +22,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
                 render_cap=16384, weekly_jobs=131072, research_cadence=256,
                 combat_skip_empty=262144, fleet_power_cache=2**23,
                 mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, pop_jobs_single_pass=2**20, save_fast_format=2**21, modifier_cascade_gate=2**22, alloc_cache=2**32, colony_monthly_batch=2**33, pop_jobs_node_batch=2**35, flag_simd=2**36, flag_expiry_skip=2**37, ai_weight_cache=2**38, rule_cache=2**34, opinion_cache=2**39,
-                income_target_rounds=2**30, fleet_intel_cache=2**29, mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40, ship_exp_idle=2**41, ai_ship_regen_weekly=2**42, ai_war_distance=2**49, ai_survey_monthly=2**50, modifier_coalesce=2**51, ai_unmet_monthly=2**55, ai_colony_ships=2**52, ai_construction_ships=2**53, ai_boss_threat_floor=2**54, ai_opportunist_wars=2**60, ai_war_plan_check=2**61, logistics_class_cache=2**43, path_day_cache=2**44, cursor_eta_throttle=2**45, ai_build_plan_keep=2**62, ai_build_plan_skip=2**63)
+                income_target_rounds=2**30, fleet_intel_cache=2**29, mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40, ship_exp_idle=2**41, ai_ship_regen_weekly=2**42, ai_war_distance=2**49, ai_survey_monthly=2**50, modifier_coalesce=2**51, ai_unmet_monthly=2**55, ai_colony_ships=2**52, ai_construction_ships=2**53, ai_boss_threat_floor=2**54, ai_opportunist_wars=2**60, ai_war_plan_check=2**61, logistics_class_cache=2**43, path_day_cache=2**44, cursor_eta_throttle=2**45, galaxy_offscreen_skip=2**46, ai_build_plan_keep=2**62, ai_build_plan_skip=2**63)
 # The feature mask is two 64-bit words (smt_api.hpp: Feature, then Feature2). Here it is one integer: a feature of the
 # second word is its bit shifted up by WORD_BITS. A manifest writes such a feature as its bit within the word plus
 # "word": 2, so no JSON reader meets an integer above 64 bits.
@@ -43,7 +43,7 @@ NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'strin
              resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[],
              fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[],
              combat_skip_empty=[], fleet_power_cache=[],
-             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], ai_war_plan_check=[], logistics_class_cache=[], path_day_cache=[], cursor_eta_throttle=[], ai_build_plan_keep=[], ai_build_plan_skip=[])
+             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], ai_war_plan_check=[], logistics_class_cache=[], path_day_cache=[], cursor_eta_throttle=[], galaxy_offscreen_skip=[], ai_build_plan_keep=[], ai_build_plan_skip=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -53,7 +53,7 @@ PARALLEL_FEATURES_FROM = 128
 # Features at or above PARALLEL_FEATURES_FROM that split no work, so they need no multiplayer guard.
 SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_empty', 'fleet_power_cache',
                    'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'alloc_cache', 'colony_monthly_batch', 'pop_jobs_node_batch', 'flag_simd', 'flag_expiry_skip', 'ai_weight_cache', 'rule_cache', 'opinion_cache',
-                   'income_target_rounds', 'fleet_intel_cache', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce', 'logistics_class_cache', 'path_day_cache', 'cursor_eta_throttle', 'ai_build_plan_keep', 'ai_build_plan_skip')
+                   'income_target_rounds', 'fleet_intel_cache', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce', 'logistics_class_cache', 'path_day_cache', 'cursor_eta_throttle', 'galaxy_offscreen_skip', 'ai_build_plan_keep', 'ai_build_plan_skip')
 # The second word's features: none needs a routine of the shared list, and none splits work.
 NEEDS.update({name: [] for name in SECOND_WORD_FEATURES})
 SERIAL_FEATURES += tuple(SECOND_WORD_FEATURES)
@@ -1529,6 +1529,52 @@ def threat_cache_literal(manifest, mask):
             ','.join(site(s) for s in t['sites']) + '},' + str(len(t['sites'])) + '}')
 
 
+# Galaxy map off-screen skip (Balthazar, C9): the system entry's prepare (hooked), its update's stagger run (a mid-routine
+# hook with two continuations), and the routines and fields the on-screen test uses; tools/galaxy_offscreen.py proves them.
+GALAXY_OFFSCREEN_ROUTINES = ('prepare', 'update', 'onscreen', 'direction', 'projection')
+GALAXY_OFFSCREEN_FIELDS = ('refresh_offset', 'frame_global', 'frame_object_offset', 'frame_counter_offset', 'system_id_offset',
+                           'view_global', 'camera_slot', 'camera_position_offset', 'entry_position_offset', 'renderer_global',
+                           'viewport_object_offset', 'viewport_size_offset')
+
+
+def check_galaxy_offscreen(build, g):
+    name = f'{build}.galaxy_offscreen_skip'
+    for key in GALAXY_OFFSCREEN_ROUTINES:
+        check_routine(f'{name}.{key}', g[key])
+    for key in GALAXY_OFFSCREEN_FIELDS:
+        hexnum(g[key], f'{name}.{key}')
+    update = g['update']
+    start, end = int(update['rva'], 16), int(update['rva'], 16) + update['size']
+    run = g['run']
+    site, original = hexnum(run['site'], f'{name}.run.site'), bytes.fromhex(run['original'])
+    if run['length'] != len(original) or not 5 <= len(original) <= 16 or not start <= site <= end - len(original):
+        raise SystemExit(f'{name}.run: 5 to 16 reviewed bytes inside the update')
+    if hexnum(g['due'], f'{name}.due') != site + len(original) or not site < hexnum(g['skip'], f'{name}.skip') < end:
+        raise SystemExit(f'{name}: the due continuation follows the run and the skip lies inside the update')
+    onscreen = g['onscreen']
+    for callee in ('direction', 'projection'):
+        if not any(e['kind'] == 'call' and e['target'] == g[callee]['rva'] for e in onscreen['externals']):
+            raise SystemExit(f'{name}: the on-screen routine does not call the {callee}')
+    for key in ('view_global', 'renderer_global'):
+        if not any(e['kind'] == 'rip' and e['target'] == g[key] for e in onscreen['externals']):
+            raise SystemExit(f'{name}: the on-screen routine does not read the {key}')
+    if not any(e['kind'] == 'rip' and e['target'] == g['frame_global'] for e in g['prepare']['externals']):
+        raise SystemExit(f'{name}: the prepare does not read the frame global')
+    if not isinstance(g['margin_px'], int) or not 0 < g['margin_px'] <= 2048:
+        raise SystemExit(f'{name}.margin_px must be 1 to 2048')
+
+
+def galaxy_offscreen_literal(manifest, mask):
+    if not mask & FEATURES['galaxy_offscreen_skip']:
+        return '{}'
+    g = manifest['galaxy_offscreen_skip']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    original = bytes.fromhex(g['run']['original'])
+    run = ('{' + routine(g['update']) + f',{g["run"]["site"]},{len(original)},{{' + ','.join(f'0x{b:02x}' for b in original) + '}}')
+    return ('{' + ','.join([routine(g[k]) for k in GALAXY_OFFSCREEN_ROUTINES] + [run, g['due'], g['skip']] +
+                           [g[k] for k in GALAXY_OFFSCREEN_FIELDS] + [str(g['margin_px'])]) + '}')
+
+
 def ai_update_caches_literal(manifest, mask):
     if not mask & (FEATURES['rule_cache'] | FEATURES['opinion_cache']):
         return '{}'
@@ -1762,6 +1808,10 @@ def load(path):
         check_threat_cache(build, manifest['ai_threat_day_cache'], mask)
     elif 'ai_threat_day_cache' in manifest:
         raise SystemExit(f'{build}: threat cache data present while the feature is not qualified')
+    if mask & FEATURES['galaxy_offscreen_skip']:
+        check_galaxy_offscreen(build, manifest['galaxy_offscreen_skip'])
+    elif 'galaxy_offscreen_skip' in manifest:
+        raise SystemExit(f'{build}: galaxy off-screen data present while the feature is not qualified')
     if mask & sum(FEATURES[f] for f in PATH_CACHE_FEATURES):
         check_path_cache(build, manifest['path_cache'], mask)
     elif 'path_cache' in manifest:
@@ -1917,7 +1967,8 @@ def adapter_header(manifest, mask):
               f'    {ai_build_plan_literal(manifest, mask)},',
               f'    {numeric_fixes_literal(manifest, mask)},',
               f'    {pulse_spread_literal(manifest, mask)},',
-              f'    {threat_cache_literal(manifest, mask)}',
+              f'    {threat_cache_literal(manifest, mask)},',
+              f'    {galaxy_offscreen_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

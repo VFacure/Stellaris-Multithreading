@@ -120,6 +120,13 @@ Both build plan features and `numeric_resource_amount` are on by default. The bu
 build, never a save; `numeric_resource_amount` only matters for amounts above two billion units. In the profile, expect
 nothing measurable from either: they are correctness fixes. Roll back by turning them off in `stellaris_mt.ini`.
 
+## Second-word bits 43 and 44: AI pulses on their own day, and the AI threat day cache
+
+Both are on by default. `pulse_spread` moves each AI empire's monthly and yearly pulse events to its own day: in the
+profile, expect a lighter first day of each month, not a lighter month. `ai_threat_day_cache` makes repeated AI threat
+questions about the same system on the same day free. Neither changes a save. Roll back by turning them off in
+`stellaris_mt.ini`. A live test should watch that AI empires still react to events and threats as before.
+
 ## What to measure
 
 For each step, unpause at the fastest speed and let the save run for about ten in-game years:
