@@ -46,6 +46,14 @@ changelog entry that lands it. Where code is ported closely, the original MIT no
     (bits 2^36 and 2^37, their `flag_simd` and `flag_expiry_skip`). The two SSE2 scans follow their source closely.
     Here a container without flags to count is passed to the engine only when it is small, and the counters are
     kept per thread;
+  - scripted weights remembered inside one country's AI update (bit 2^38, their `ai_weight_cache`). Keying a weight by
+    the scope's identity and its three linked scopes, and leaving scopes with saved targets or parameters to the
+    engine, are their method. Here the memory lasts for one country's update instead of the whole AI phase, and the
+    full key is compared instead of a hash;
+  - game rules and opinions remembered inside one country's AI update (bits 2^34 and 2^39, their `rule_cache` and
+    `opinion_cache`). Which routines to hook, the key of a rule, and passing every call that asks for a reason to the
+    engine are their method. Theirs keep an answer for a game day and can be stale; here an answer lasts for one
+    country's AI update, where the game state does not change;
   - the GUI's fleet power answers kept for up to a second (bit 2^23, their `ui_power_cache` and `fleet_manager_cache`);
   - the upgrade button's affordability answer kept while no input happens (bit 2^24, their `fleet_upgrade_cache`; the
     input rule follows their `perf_input`);

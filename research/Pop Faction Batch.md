@@ -1,8 +1,8 @@
 # Pop faction batch: not applicable on 4.6.0
 
 stellaris-perf's `pop_faction_batch` (Yidhar, MIT) has nothing to batch on Stellaris 4.6.0 (`6b23d65a…`). The engine
-no longer recomputes a faction's support and approval after every pop move. No feature was built, and bit 2^34 stays
-free. Static work only: no game was launched. Backlog task P2.
+no longer recomputes a faction's support and approval after every pop move. No feature was built. Static work only:
+no game was launched. Backlog task P2.
 
 ## What they batch on 4.5
 

@@ -15,11 +15,9 @@ namespace {
 AiWeightLayout cache;
 std::uintptr_t scope_table = 0;  // the address every plain scope object starts with
 
-constexpr std::size_t linked_scopes = 3;
 struct Key {
     const void* weight;
-    std::uint64_t links;  // bit n set: linked scope n is another scope, and its identity is in slot n + 1
-    unsigned char identity[1 + linked_scopes][ai_weight_identity_limit];
+    AiScopeKey scope;
 };
 struct Entry {
     Key key;
@@ -58,29 +56,6 @@ template <class Value> Value read(const unsigned char* at) noexcept {
 
 bool plain_scope(const unsigned char* scope) noexcept { return scope && read<std::uintptr_t>(scope) == scope_table; }
 
-// The key of (weight, scope), or false when the engine must evaluate: the scope carries saved event targets or
-// parameters, or it or a scope it links to is not a plain scope object.
-bool make_key(const void* weight, const unsigned char* scope, Key& key) noexcept {
-    if (!plain_scope(scope) || read<const void*>(scope + cache.scope_targets) != nullptr ||
-        read<std::int32_t>(scope + cache.scope_parameter_count) != 0)
-        return false;
-    std::memset(&key, 0, sizeof key);
-    key.weight = weight;
-    std::memcpy(key.identity[0], scope + cache.scope_identity, cache.scope_identity_size);
-    std::size_t slot = 0;
-    for (const std::size_t link : {cache.scope_root, cache.scope_from, cache.scope_previous}) {
-        const auto* linked = read<const unsigned char*>(scope + link);
-        // A link to the scope itself, and no link, add nothing to tell apart: the slot stays zero.
-        if (linked && linked != scope) {
-            if (!plain_scope(linked)) return false;
-            key.links |= 1ull << slot;
-            std::memcpy(key.identity[slot + 1], linked + cache.scope_identity, cache.scope_identity_size);
-        }
-        ++slot;
-    }
-    return true;
-}
-
 std::uint64_t hash(const Key& key) noexcept {
     std::uint64_t value = 0x9e3779b97f4a7c15ull;
     const auto* bytes = reinterpret_cast<const unsigned char*>(&key);
@@ -100,6 +75,29 @@ struct UpdateScope {
     }
     ~UpdateScope() { --memory.depth; }
 };
+}
+
+std::uint64_t ai_update_open() noexcept { return memory.depth ? memory.update : 0; }
+
+bool ai_scope_key(const void* object, AiScopeKey& key) noexcept {
+    const auto* scope = static_cast<const unsigned char*>(object);
+    if (!plain_scope(scope) || read<const void*>(scope + cache.scope_targets) != nullptr ||
+        read<std::int32_t>(scope + cache.scope_parameter_count) != 0)
+        return false;
+    std::memset(&key, 0, sizeof key);
+    std::memcpy(key.identity[0], scope + cache.scope_identity, cache.scope_identity_size);
+    std::size_t slot = 0;
+    for (const std::size_t link : {cache.scope_root, cache.scope_from, cache.scope_previous}) {
+        const auto* linked = read<const unsigned char*>(scope + link);
+        // A link to the scope itself, and no link, add nothing to tell apart: the slot stays zero.
+        if (linked && linked != scope) {
+            if (!plain_scope(linked)) return false;
+            key.links |= 1ull << slot;
+            std::memcpy(key.identity[slot + 1], linked + cache.scope_identity, cache.scope_identity_size);
+        }
+        ++slot;
+    }
+    return true;
 }
 
 bool ai_weight_routines_match(const unsigned char* base, const BuildAdapter& build) noexcept {
@@ -124,10 +122,11 @@ void* weight_factor_entry(void* weight, void* out, const void* scope) {
     Memory& mine = memory;
     if (!mine.depth) return original_weight_factor(weight, out, scope);
     Key key;
-    if (!make_key(weight, static_cast<const unsigned char*>(scope), key)) {
+    if (!ai_scope_key(scope, key.scope)) {
         tally(passed);
         return original_weight_factor(weight, out, scope);
     }
+    key.weight = weight;
     if (!mine.sets) {
         mine.sets.reset(new (std::nothrow) Set[ai_weight_sets]());
         if (!mine.sets) return original_weight_factor(weight, out, scope);

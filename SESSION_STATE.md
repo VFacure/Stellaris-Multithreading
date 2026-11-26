@@ -2,6 +2,168 @@
 
 Updated 2026-11-26.
 
+## 2026-11-26 (B-28, Balthazar): fleet row 7 built (2^43 logistics_class_cache); B5 and C9 mapped, not built
+
+**2^43 `logistics_class_cache`, `standalone passed`.** Task 114's logistics class routine `0xd9a470` depends, after its
+docked test, only on the system's owner and the fleet's owner. The fleet pass only reads the world.
+
+- The pass's driver `0x17de540` (found from the kernel through its job vtable, launchers and dispatcher) is hooked by a
+  naked entry that starts a generation.
+- The class routine is hooked. At the kernel's own site (`0x184409f`) it answers from a per-thread cache keyed by
+  (system owner, fleet owner, generation), after making the engine's docked test and owner lookups itself.
+- Docked fleets, misses and every other caller (the serial path's `0xdac01d`, `0xdcfcba`) get the engine's routine.
+  Exact.
+
+`tools/logistics_cache.py` reads every field from the instructions. The generator refused 11 of 11 wrong values.
+`tests/logistics_cache_test.cpp` runs the engine's routine at its RVA, through both real call sites, on four persistent
+worker threads:
+
+- 40 runs of 400 fleets, half of them crowded, were all equal to the engine's answers.
+- Relation calls and owner tests were cut by about a half in clustered runs.
+- Pairs that share a slot keep their own answers. An old generation does not see a changed world; the next run does.
+- 12 of 12 source mutations were caught. Two survived the first version of the test, and a targeted slot case was added.
+
+**B5 mapped, not built.**
+
+- Fleet order pathfinding already runs on the worker threads: task 105's parallel-for calls each order's path virtual.
+- Identical queries are already cached by the engine's own path cache `0x622ae0` for its AI callers.
+- An asynchronous path with a one-tick delay needs two things that are not mapped: the order state machine's handling
+  of a pending path (movement reads it in the same tick), and a snapshot of borders, wars and storms for the search.
+  Without them it would race.
+- The general request `0xf49110` bypasses the engine's cache. A day cache on it needs an invalidation epoch for those
+  writers.
+
+Details are in `research/Fleet Performance.md` (B5).
+
+**C9 mapped, not built.**
+
+- The cursor's ETA text (`0xa284f0`, from idler slot `+0x130`) runs a full fleet path search every frame. It draws at
+  once, so a throttle must keep the path container and redraw it, and that container's copy is not mapped.
+- The outliner window's own routines and their callees read no clock.
+- Planet-view throttles and off-screen system preparation were not reached.
+
+No game was launched. Files:
+
+- New: `src/logistics_cache.*`, `tests/logistics_cache_test.cpp`, `tools/logistics_cache.py`, and the discovery report
+  and fixture in `research/private/4_6_0_6b23d65a/`.
+- Small additions: `smt_api.hpp`, `feature_names.hpp`, `build_adapter.hpp` (`LogisticsCacheLayout`), the generator,
+  both manifests (4.4.6: disabled), `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, README, TESTING step
+  22, the CHANGELOG, `research/Fleet Performance.md` and the prior-art note.
+
+Evidence: FULL_RUN_PENDING
+
+## 2026-11-26 (C-97, Caspar): P2: seven more stellaris-perf features built (2^33 to 2^39); the faction batch does not apply to 4.6.0
+
+All seven are adopted from stellaris-perf (Yidhar, MIT), re-implemented for 4.6.0, and `standalone passed`. Their savings
+in the game are not measured. No game was launched.
+
+**2^33 `colony_monthly_batch`.** While a colony's monthly pass (`0xee2a50`) runs, its modifier node is frozen as it
+stood when the pass began, the cached values of the two forced refreshes (`0xecd632`, `0xecd6b4`) and the rebuilds of
+new pop groups (`0xeceae4`, `0xecebc6`, `0xecebcf`) are put off, and the modifier flush (`0x33be00`) is held. Each is
+made once when the pass ends, and the colony is then invalidated. Hooks: the pass, the node rebuild `0x2d1270`, the
+cached-values routine `0xef5d90` and the flush. Details and open risks: `research/Colony Monthly Batch.md`. Their
+measurement: the month start at 370 → 345 ms and 397 → 349 ms.
+
+- `tools/colony_monthly_batch.py` proves nine facts from the instructions. Twenty wrong manifest values were each
+  refused, eighteen by the tool and two by the adapter generator.
+- `tests/colony_batch_test.cpp` runs seven engine routines, relocated, inside a stand-in pass: 4,000 passes plain and
+  4,000 hooked agree with an independent model in every event and dirty byte.
+- 47 source mutations were each seen to fail. Two survived earlier versions of the test, which lacked the cached values
+  asked by a caller that is not a reviewed site, and a list of too many sites in which every site is valid.
+- The task trace observes the flush too. With the trace on, its observer runs the batch's flush entry. That chain is
+  in `extension.cpp`, and no standalone test runs it.
+
+**2^35 `pop_jobs_node_batch`.** The two node rebuilds the job promotion routine (`0xc3fd70`) forces after a move into
+a pop group it created (`0xc4033b`, `0xc40344`) are skipped. The nodes stay dirty for their next reader. It shares the
+rebuild hook with the colony batch (`src/colony_batch.*`). It is wider than theirs: they skip only inside a pop-job
+pass, and here three more callers of the assignment routine lose the two rebuilds too. Details:
+`research/Pop Jobs Node Batch.md`. Their measurement: the first pop-job pass at 49.8 → 41.4 ms.
+
+- `tools/pop_jobs_node_batch.py` proves four facts. Thirteen wrong manifest values were each refused.
+- `tests/pop_jobs_node_batch_test.cpp` enters the engine's promotion code where its two paths part and leaves it at
+  its next call: 20,000 promotions, plain and hooked, follow the rule, and a later reader rebuilds each skipped node
+  once. 15 source mutations were each seen to fail.
+- The first version of the test switched the hook on and off for every promotion. MinHook stops every thread of the
+  process for each switch, so the test took minutes on a busy machine and stalled the suite. It now switches once.
+
+**2^36 `flag_simd` and 2^37 `flag_expiry_skip`** (`src/flag_scan.*`). The has-flag trigger's evaluator (`0x1b017c0`)
+looks for a fixed flag id eight ids per step. The flag container's daily update (`0x1c2fd70`) is not made for a
+container of 16 entries or more that has no timed flag. Both results are the engine's own. The trigger's container
+virtual moved from table offset `0xf0` on 4.5 to `0xf8`. Details: `research/Flag Scan.md`. They report no separate
+measurement.
+
+- `tools/flag_scan.py` proves the fields, and that the daily update only reads an entry of -1 or less. Thirteen
+  wrong manifest values were each refused.
+- `tests/flag_scan_test.cpp` runs both engine routines, relocated: 60,074 evaluations equal the engine's with the id
+  array ending at an unreadable page, and 30,000 daily updates leave containers equal to the engine's. 32 source
+  mutations were each seen to fail.
+- Both hooks run on many threads. Their counters are per thread and reach the shared totals in batches.
+
+**2^38 `ai_weight_cache`.** Inside one country's AI update (`0xc79860`), the factor of a scripted weight
+(`0x3d7640`, the routine of `meantimetohappen.cpp`) is evaluated once per weight and scope and remembered until that
+update ends. A scope is told apart by its 32 identity bytes and those of its three linked scopes; the whole key is
+compared. Scopes with saved targets or parameters, and every caller outside a country AI update, get the engine's
+evaluation. The scope layout stellaris-perf read on 4.5 holds on 4.6.0; it is proven from the scope constructor
+`0x428040`. Details and open risks: `research/AI Weight Cache.md`. Their measurement: the AI phase of a day at
+15.54 → 15.35 ms.
+
+- The hook on the country AI update is new. Melchior's weekly AI hooks the planner that update jumps to; the two
+  stack, because this hook only opens and closes a window around the engine's routine. Melchior was told by message.
+- `tools/ai_weight_cache.py` proves three groups of facts. Nineteen wrong manifest values were each refused.
+- `tests/ai_weight_cache_test.cpp` runs the engine's weight routine, country AI update and scope constructor,
+  relocated: 3,000 updates agree with the engine's answers.
+- 36 source mutations of the cache, and 3 of the update window it shares, were each seen to fail. Three survived the first
+  version of the test: an update inside an update that asked nothing before it, linked scopes kept in one slot, and a
+  key compared by half. A case was added for each.
+
+**`pop_faction_batch`: not applicable on 4.6.0.** The engine refreshes a faction's cached values once a day in its own
+parallel passes (`CPopFaction::DailyUpdateCachedValues`, kernel `0x3a10b0`; `DailyUpdateSelfDoNotReadOthers`, kernel
+`0x3a1340`). No faction routine is reached by direct calls from the pop-move routine, the promotion routine or the
+colony's monthly pass. Evidence and limits: `research/Pop Faction Batch.md`.
+
+**2^34 `rule_cache` and 2^39 `opinion_cache`** (`src/ai_update_caches.*`). Theirs keep a game rule's answer and an
+opinion for a whole game day, are off by default, and can hand out a stale answer, to the player too while the game
+is paused. Here both live only inside one country's AI update, the AI weight cache's window, where the game state does
+not change, so every answer is the engine's own. The game rule evaluator is `0x626b20` (`(rule, scope, reason, tooltip
+mode, flag)`, as on 4.5). The opinion routine is `0x7d2d30`; its core `0x7d3260` answers the define `OPINION_MAX` for
+a country's opinion of itself. A call that asks for the reason is always the engine's. Details and open risks:
+`research/Rule and Opinion Caches.md`.
+
+- The country AI update hook now serves three features; `extension.cpp` installs it for any of them.
+- `tools/ai_update_caches.py` proves two groups of facts. Ten wrong manifest values were each refused.
+- `tests/ai_update_caches_test.cpp` runs the engine's game rule evaluator, country AI update and scope constructor,
+  relocated; the opinion routine is a stand-in behind the production hook, because the engine's calls a 9.5 KB core.
+  3,000 updates with 449,627 questions agree with the engine's answers.
+- 31 of 32 source mutations were each seen to fail. Two survived the first version of the test (the reason not handed
+  on to the engine, and an opinion answered with the opinion the other way round); a case was added for each. The one
+  left is equivalent: the tooltip mode is not handed on when no reason is asked, and the engine never reads the mode
+  then.
+- Two more routines beside the evaluator, `0x626f70` (55 callers) and `0x626d60` (13 callers), have not been read and
+  are not hooked.
+
+New files: `src/colony_batch.*`, `src/flag_scan.*`, `src/ai_weight_cache.*`, `src/ai_update_caches.*`; five tests in `tests/`
+(`colony_batch_test`, `pop_jobs_node_batch_test`, `flag_scan_test`, `ai_weight_cache_test`, `ai_update_caches_test`);
+`tools/colony_monthly_batch.py`, `tools/pop_jobs_node_batch.py`, `tools/flag_scan.py`, `tools/ai_weight_cache.py`,
+`tools/ai_update_caches.py`; six research notes. Small additions:
+`smt_api.hpp` (seven bits), `feature_names.hpp`, `build_adapter.hpp` (`ColonyBatchLayout`, `PopJobsNodeLayout`,
+`FlagScanLayout`, `AiWeightLayout`, `AiUpdateCachesLayout`), the generator, both manifests (4.4.6:
+disabled), `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, README, `CREDITS.md`, `CHANGELOG.md` and the
+prior-art note.
+
+**Evidence, and what is missing from it.** `toolsuild.ps1 -OutputDirectory build-caspar`, unmodified, is clean:
+DLL `cdbdaa4e…3648bd`, with Balthazar's and Melchior's work of that moment in it. The full `test.ps1` run into
+`research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `failed`. It stops at its first group, and not
+because of this work:
+
+- the adapter table: its 4.4.6 pin does not yet exclude `ai_unmet_monthly`, `ai_boss_threat_floor`, `ai_colony_ships`
+  and `ai_construction_ships` (other workers' items in flight);
+- the logistics class cache test (B-28, in flight).
+
+With those two groups left out, the other 50 pass, the five new tests and the owned-process injection test among them.
+That run used a scratch copy of `test.ps1` and a scratch report; it is not the project's record, so one full recorded
+run is still owed once those items land. An earlier full run of this item passed 40 groups on DLL `843adc8a…` before
+the last two features existed. Each feature's `*_verification.json` is beside the report. No game was launched.
+
 ## 2026-11-26 (B-27, Balthazar): fleet row 4 built (2^41 ship_exp_idle, 2^42 ai_ship_regen_weekly); rows 5 and 7 assessed; outliner still not located
 
 **Row 4: nothing needed scaling.** CShip's daily self-update (task 101, `0xdaf6e0`) holds no per-day repair or experience

@@ -46,11 +46,28 @@ bool ai_cadence_skip(const void* country) noexcept;
 // Binds the predicate to the running image (features weekly_ai and weekly_jobs). Call once, before any hook that asks
 // ai_cadence_skip is enabled.
 void configure_weekly_ai(const unsigned char* base, const WeeklyAiLayout& layout) noexcept;
+
+// Feature ai_unmet_monthly (C6): an AI country that has met no human-controlled country plans on one day of every
+// `unmet_cadence_days` instead of one of every `cadence_days`. "Met" is the engine's has_communications test: bit
+// `communications_bit` of the relation flags, read in either direction between the AI and any country a human
+// controls. The answers are taken once per game day for every country, so ai_cadence_skip stays fixed for the day and
+// first contact is seen the next day. With no human country in the game (observer play) every AI counts as met.
+// Call after configure_weekly_ai and before any hook that asks ai_cadence_skip is enabled.
+void enable_unmet_cadence(bool enabled) noexcept;
+// The cadence the gate uses for `country` today: cadence_days, or unmet_cadence_days for an unmet AI (C6 on).
+std::uint32_t ai_cadence_days(const void* country) noexcept;
+// True when the country has communications with a human-controlled country today, or the question does not apply.
+bool met_a_human(const void* country) noexcept;
+using RelationFlags = std::uint32_t* (*)(const void* country, std::uint32_t* out, const void* other);
 // How many planner runs the gate held back, and let through, since start-up (diagnostics).
 std::uint64_t weekly_ai_skipped() noexcept;
 std::uint64_t weekly_ai_passed() noexcept;
 
-// The base planner: (AI object) -> engine bool. MinHook fills the trampoline.
+// The base planner: (AI object) -> engine bool. MinHook fills the trampoline. On a day the gate holds the AI, the hook
+// does the planner's own counter work instead (WeeklyAiLayout::counters): each of the week, month and year counters is
+// decremented and, when it runs out, the AI's weekly, monthly or yearly virtual update runs and the counter is reset,
+// exactly as the planner does after its daily update. Those updates keep the engine's days; only the daily update and
+// the planner's task list wait for the AI's own day.
 using AiPlanner = std::uintptr_t(*)(void* ai);
 extern AiPlanner original_ai_planner;
 std::uintptr_t ai_planner_entry(void* ai);

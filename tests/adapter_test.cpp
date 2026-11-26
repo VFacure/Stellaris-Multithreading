@@ -66,6 +66,9 @@ int main() {
         check((build->colony_monthly_batch.monthly_pass.size!=0)==((build->features&smt::colony_monthly_batch)!=0),"colony batch routines iff offered");
         check((build->pop_jobs_node_batch.promotions.size!=0)==((build->features&smt::pop_jobs_node_batch)!=0),"pop-job node batch routines iff offered");
         check((build->flag_scan.has_flag.size!=0)==((build->features&(smt::flag_simd|smt::flag_expiry_skip))!=0),"flag scan routines iff offered");
+        check((build->ai_weight_cache.weight_factor.size!=0)==((build->features&smt::ai_weight_cache)!=0),"AI weight cache routines iff offered");
+        check((build->ai_update_caches.game_rule.size!=0)==((build->features&(smt::rule_cache|smt::opinion_cache))!=0),"rule and opinion cache routines iff offered");
+        check((build->logistics_class_cache.class_routine.size!=0)==((build->features&smt::logistics_class_cache)!=0),"logistics class cache routines iff offered");
         for(std::size_t i=0;i<build->trace_target_count;++i)check(build->trace_targets[i].id==i+1,"trace ids are 1..7 in order");
         std::size_t forwarded=0;
         for(std::size_t i=0;i<build->trace_target_count;++i) {
@@ -99,7 +102,7 @@ int main() {
     check(current->fleet_trace_count==14 && current->fleet_traces[0].rva==0x3a1a60 && current->fleet_traces[13].rva==0x1843ec0,
           "4.6.0 observes fourteen fleet and ship kernels, ship daily update first, fleet upkeep state last");
     const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
-    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::pop_jobs_single_pass|smt::save_fast_format|smt::modifier_cascade_gate|smt::alloc_cache|smt::colony_monthly_batch|smt::pop_jobs_node_batch|smt::flag_simd|smt::flag_expiry_skip|smt::income_target_rounds|smt::fleet_intel_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::ship_exp_idle|smt::ai_ship_regen_weekly|smt::mimalloc_heap|smt::ai_war_distance|smt::ai_survey_monthly|smt::modifier_coalesce)),
+    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::pop_jobs_single_pass|smt::save_fast_format|smt::modifier_cascade_gate|smt::alloc_cache|smt::colony_monthly_batch|smt::pop_jobs_node_batch|smt::flag_simd|smt::flag_expiry_skip|smt::ai_weight_cache|smt::rule_cache|smt::opinion_cache|smt::income_target_rounds|smt::fleet_intel_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::ship_exp_idle|smt::ai_ship_regen_weekly|smt::mimalloc_heap|smt::ai_war_distance|smt::ai_survey_monthly|smt::modifier_coalesce|smt::logistics_class_cache)),
           "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI and jobs, the code patches, the render cap and research cadence");
     check(prototype->fleet_trace_count==0 && prototype->fleet_traces==nullptr,"4.4.6 lists no fleet kernels");
     // Weekly AI (Melchior): 4.6.0 gates the base AI planner, which the country-AI update tail-calls; 4.4.6 has none.
@@ -172,6 +175,17 @@ int main() {
           current->flag_scan.flags_count==0x1c && current->flag_scan.flags_days==0x40,
           "4.6.0 has-flag evaluator, daily flag update, and the trigger and container fields");
     check(prototype->flag_scan.has_flag.size==0,"4.4.6 has no flag scan");
+    check(current->ai_weight_cache.weight_factor.rva==0x3d7640 && current->ai_weight_cache.country_update.rva==0xc79860 &&
+          current->ai_weight_cache.scope_constructor.rva==0x428040 && current->ai_weight_cache.scope_table_rva==0x25488c8 &&
+          current->ai_weight_cache.scope_identity==0x8 && current->ai_weight_cache.scope_identity_size==0x20 &&
+          current->ai_weight_cache.scope_root==0x30 && current->ai_weight_cache.scope_from==0x38 &&
+          current->ai_weight_cache.scope_previous==0x40 && current->ai_weight_cache.scope_targets==0x48 &&
+          current->ai_weight_cache.scope_parameter_count==0x84,
+          "4.6.0 weight factor routine, country AI update, scope constructor and the scope fields");
+    check(prototype->ai_weight_cache.weight_factor.size==0,"4.4.6 has no AI weight cache");
+    check(current->ai_update_caches.game_rule.rva==0x626b20 && current->ai_update_caches.country_opinion.rva==0x7d2d30,
+          "4.6.0 game rule evaluator and opinion routine");
+    check(prototype->ai_update_caches.game_rule.size==0,"4.4.6 has no rule or opinion cache");
     // Code patches (Balthazar): a patch table iff a patch feature is offered; 4.6.0's two sites, each inside its routine.
     check((build_has_patches(*current)) && current->code_patch_count==4 && current->code_patches[2].site==0xd5204d &&
           current->code_patches[2].routine.rva==0xd519f0 && current->code_patches[3].site==0xcc1c36 &&
@@ -257,6 +271,11 @@ int main() {
           current->ship_daily.regen_return==0xdaf72f && current->ship_daily.hull_rate==0x1028 &&
           current->ship_daily.shield_ratio==0xfd0,"4.6.0 ship daily update, its hooked routines and the regen site");
     check(prototype->ship_daily.update.size==0,"4.4.6 has no ship daily layout");
+    check(current->logistics_class_cache.class_routine.rva==0xd9a470 && current->logistics_class_cache.kernel.rva==0x1843ec0 &&
+          current->logistics_class_cache.driver.rva==0x17de540 && current->logistics_class_cache.site==0x184409f &&
+          current->logistics_class_cache.dock_state_value==2 && current->logistics_class_cache.fleet_owner_id==0x448,
+          "4.6.0 logistics class cache, its hooked routines and the site");
+    check(prototype->logistics_class_cache.class_routine.size==0,"4.4.6 has no logistics class cache");
     check(prototype->task_context_layout.flags_offset==0x10650 && prototype->task_context_layout.pointer_offset==0x10658,"4.4.6 TLS layout unchanged");
     check(prototype->modifier_scratch_layout.flags_offset==0x10404 && prototype->modifier_scratch_layout.entries_offset==0x10410 &&
           prototype->modifier_scratch_layout.inline_count==30,"4.4.6 scratch layout unchanged");

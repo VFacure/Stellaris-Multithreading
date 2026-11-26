@@ -36,6 +36,12 @@ public release. See `BACKLOG.md` for the plan and who works on what.
   (MIT; no separate measurement) (P2, Caspar).
 - 2^37 `flag_expiry_skip`: the daily countdown of timed flags skips every flag list that has none. From stellaris-perf
   by Yidhar (MIT; no separate measurement) (P2, Caspar).
+- 2^38 `ai_weight_cache`: an AI empire scores each scripted weight once per subject during its daily update instead of
+  every time it is asked. From stellaris-perf by Yidhar (MIT; they measured the AI phase of a day at 15.54 → 15.35 ms on
+  4.5.2) (P2, Caspar).
+- 2^34 `rule_cache` and 2^39 `opinion_cache`: during its daily update an AI empire checks each game rule and works out
+  each opinion of another empire once instead of every time it is asked. From stellaris-perf by Yidhar (MIT; theirs
+  keep the answers for a whole day and are off by default; no measurement) (P2, Caspar).
 - 2048 `fleet_trace`: times 14 fleet and ship kernels in the feature-16 buffer; observe only (B-23, Balthazar).
 - 2^23 `fleet_power_cache`: the fleet power numbers the GUI shows (fleet window, fleet manager, outliner, tooltips) are
   reused for up to a second on the same game day; only reviewed GUI call sites are answered, never the AI or the
@@ -55,6 +61,9 @@ public release. See `BACKLOG.md` for the plan and who works on what.
   the engine adds experience; exact (fleet row 4, Balthazar).
 - 2^42 `ai_ship_regen_weekly`: an AI empire's full-strength ship at peace and out of combat recomputes its repair rates on
   its empire's weekday only; repair cannot use them until the ship is damaged (fleet row 4, Balthazar).
+- 2^43 `logistics_class_cache`: the fleet upkeep pass keeps its logistics class answer per thread for each pair of system
+  owner and fleet owner during one run, so later fleets of a pair skip the owner test and the relation calls; exact
+  (fleet row 7, Balthazar).
 - 32768 `define_tuning`: `TRIGGERED_MODIFIER_UPDATE_DELAY` 5→10, `AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS` 30→60 and
   `DEFAULT_CHANGE_JOB_THRESHOLD` 1.05→1.10, set in memory and only over the vanilla value, so a mod's define wins
   (C2, Melchior).

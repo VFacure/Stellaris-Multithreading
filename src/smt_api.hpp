@@ -65,6 +65,15 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     // Caspar. A flag container with no timed flag is not handed to the engine's daily flag update (flag_scan.hpp; from
     // stellaris-perf).
     flag_expiry_skip = 1ull<<37,
+    // Caspar. Inside one country's AI update, a scripted weight's factor is evaluated once per weight and scope and
+    // remembered for the rest of that update (ai_weight_cache.hpp; from stellaris-perf).
+    ai_weight_cache = 1ull<<38,
+    // Caspar. Inside one country's AI update, a scripted game rule asked without a reason is evaluated once per rule
+    // and scope (ai_update_caches.hpp; from stellaris-perf).
+    rule_cache = 1ull<<34,
+    // Caspar. Inside one country's AI update, one country's opinion of another asked without a reason is computed
+    // once (ai_update_caches.hpp; from stellaris-perf).
+    opinion_cache = 1ull<<39,
     // Balthazar (2^23-2^26, 2^40-2^47). The GUI's fleet power answers kept per fleet for up to a second, the same game
     // day (fleet_power_cache.hpp; from stellaris-perf).
     fleet_power_cache = 1ull<<23,
@@ -86,6 +95,10 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     // Balthazar. A full-strength AI ship out of combat recomputes its regen rates on its empire's weekday only; repair
     // cannot use them until it is damaged (ship_daily.hpp).
     ai_ship_regen_weekly = 1ull<<42,
+    // Balthazar. Task 114's logistics class answer kept per thread for each (system owner, fleet owner) pair during
+    // one run of the economy graph's fleet pass; docked fleets and every other caller get the engine; exact
+    // (logistics_cache.hpp).
+    logistics_class_cache = 1ull<<43,
     // Melchior (2^48-2^55). New blocks of the executable's C runtime heap come from mimalloc; blocks of the old heap
     // stay on it (heap_swap.hpp; from stellaris-engine-fixes by Anodarai, MIT; mimalloc by Microsoft, MIT).
     mimalloc_heap = 1ull << 48,
@@ -98,8 +111,22 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     // Melchior (C4). On top of modifier_cascade_gate: an AI country's node is rebuilt by the gate at its first held
     // invalidation of a game day; later ones that day are left to the engine's own single rebuild
     // (modifier_coalesce.hpp). Needs modifier_cascade_gate.
-    modifier_coalesce = 1ull << 51 };
-constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|pop_jobs_single_pass|save_fast_format|modifier_cascade_gate|alloc_cache|colony_monthly_batch|pop_jobs_node_batch|flag_simd|flag_expiry_skip|income_target_rounds|fleet_intel_cache|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly|ai_war_distance|ai_survey_monthly|modifier_coalesce;
+    modifier_coalesce = 1ull << 51,
+    // Melchior (C6). On top of weekly_ai: an AI empire that has no communications with any human-controlled country
+    // plans on one day a month instead of one a week; its weekly, monthly and yearly updates keep their days
+    // (weekly_ai.hpp).
+    ai_unmet_monthly = 1ull << 55,
+    // Melchior. AI fixes from stellaris-engine-fixes (Anodarai, MIT) on mid-routine hooks (mid_hook.hpp,
+    // ai_mid_fixes.hpp): a colony ship idle for 180 days no longer stops another being built;
+    ai_colony_ships = 1ull << 52,
+    // a construction ship without work for 60 days searches with half the distance penalty, from 120 days with none;
+    ai_construction_ships = 1ull << 53,
+    // a hostile boss counts for at least its cached fleet power, not only BOSS_MILITARY_POWER.
+    ai_boss_threat_floor = 1ull << 54,
+    // Melchior (2^60-2^63). An opportunist AI weighing war counts half the power of the target's enemies in the
+    // target's own wars, not one side of its own wars (ai_mid_fixes.hpp; from stellaris-engine-fixes, Anodarai, MIT).
+    ai_opportunist_wars = 1ull << 60 };
+constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|pop_jobs_single_pass|save_fast_format|modifier_cascade_gate|alloc_cache|colony_monthly_batch|pop_jobs_node_batch|flag_simd|flag_expiry_skip|ai_weight_cache|rule_cache|opinion_cache|income_target_rounds|fleet_intel_cache|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly|ai_war_distance|ai_survey_monthly|modifier_coalesce|logistics_class_cache|ai_unmet_monthly|ai_colony_ships|ai_construction_ships|ai_boss_threat_floor|ai_opportunist_wars;
 enum Status : std::uint32_t {
     ok=0, invalid_config=1, unsupported_build=2, modified_code=3,
     hook_error=4, already_initialized=5, system_error=6,

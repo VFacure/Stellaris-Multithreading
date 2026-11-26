@@ -115,7 +115,7 @@ Gains are estimates from cost models; nothing has been timed in the game.
 | 4 | **AI ships on a weekly cadence** for task 101 | The ship's experience routine and its regen-rate recompute, for most ships on most days | Exact for experience; for regen, a new drain on a full-strength AI ship at peace starts up to six days late | Done (B-27): bits `2^41` `ship_exp_idle` and `2^42` `ai_ship_regen_weekly`, standalone passed. No amount needed scaling (below) |
 | 5 | **Ship auras without the quadratic dedupe** | None measurable: the engine already does both parts (below) | — | Settled (B-27): not built. The lists hold only aura carriers, and the dedupe scans aura types, not ships |
 | 6 | **Defer forced pathfinding rebuilds to the daily gate**: the writers that call the builder directly (`0x985ed0`, `0xa9a970`, `RecalculateCachedData`) set bit 0 and leave the rebuild to `0xa0ea40`, so several hyperlane edits in one day rebuild once | One full all-pairs rebuild saved per extra edit in a day | Medium: anything that reads the table between the edit and the gate must tolerate the old table | B-24: the three direct sites and a 15-byte deferral patch are ready (below); not built, because two of the routines read on after the rebuild |
-| 7 | **Batch per-fleet work** for fleets that share a system and an order | Small per fleet (below) | Each task reads fleet-own state, except 114 | Assessed (B-27): only task 114 has a shareable answer; not built this round |
+| 7 | **Batch per-fleet work** for fleets that share a system and an order | Small per fleet (below) | Each task reads fleet-own state, except 114 | Done (B-28): bit `2^43` `logistics_class_cache` caches task 114's logistics class per (system owner, fleet owner) per run, standalone passed; the other tasks read fleet-own state |
 | 8 | **Stationary early-out** for tasks 108–111 when a fleet has no order and did not move | Movement work for idle fleets | Low once the movement state field is identified | B-24: 108, 109 and 111 already exit early for idle ships and fleets (below); only 110 lacks a gate |
 | 9 | Fleet aura kernel `0xeae8b0` in the trace | Completes the picture | Needs a jump-table-aware fixture harness | Open |
 
@@ -278,6 +278,112 @@ so it was not built.
   `LOGISTIC_FLEET_UPKEEP_*` define addresses. A per-thread cache keyed by (fleet owner, system owner) for one run of
   the economy graph would save the lookups and relation calls of every fleet after the first in each pair. That is a
   few hundred nanoseconds per fleet, so it was not built this round. It is the only exact batch row 7 has.
+
+## B-28 findings: row 7 built
+
+**The class routine.** `0xd9a470` (413 bytes) takes the fleet and an out pointer and stores one of four define values:
+
+- Docked: `0xf4aa60` on the movement manager (`+0x510`) is true, the dock state byte `+0x67c` is 2, and modifier `0x56` of
+  the container `+0x10f8` (through `0x2d3750`) is not zero. The answer is `[0x337e8a8]`.
+- Otherwise the location virtual (`[fleet+0x38]`, slot 1) names a system id (`+0x20`), which the system registry
+  `0x3341100` resolves (full id `+0x8`, null system `0x33408f0`). The system's owner id `+0x1598` and the fleet's owner
+  `+0x448` resolve through the country registry (weekly AI layout; null country `0x333ee98`).
+- A failed virtual test on the system owner (`[owner+0x18]`, slot 1) gives `[0x337e8b0]`. The same owner, or a true first
+  relation call `0x7e5a40`, gives `[0x337e8a0]`. A true `0x7cfbf0` or `0x7fb540` gives `[0x337e888]`. Otherwise the
+  answer is `[0x337e8b0]`.
+
+So after the docked test the answer is a function of the two countries. The pass only reads the world, so the answer is
+fixed for each pair within one run.
+
+**The run.** Task 114's kernel `0x1843ec0` is reached through its invoke thunk `0x18404f0` in the job vtable
+`0x2659b28`. Two launchers load that vtable (`0x1812b90`, `0x1812e60`). Their one common caller is the dispatcher
+`0x17f5d80`, and its one caller is the driver `0x17de540`, which the graph node `0x17cc1f0` calls once per run. For a
+small count the driver takes its serial path, `0x17e3f10`, instead. That path reaches the class routine through the
+record routine `0xdabf70` (site `0xdac01d`), not through the kernel's site `0x184409f`.
+
+**Bit `2^43` `logistics_class_cache`, standalone passed.**
+
+- The driver is hooked by a naked entry that increments a generation and jumps on, with every register and the stack
+  untouched.
+- The class routine is hooked. For calls returning to the kernel's site, the hook makes the engine's docked test and
+  the two owner lookups. It then answers from a per-thread, direct-mapped 256-slot cache keyed by (system owner, fleet
+  owner, generation).
+- A miss, the docked answer and every other caller (the serial path, `0xdcfcba`) go to the engine's routine.
+- The hook reads no other thread's state, and its counters are per thread, so the hot path touches no shared cache line.
+
+`tools/logistics_cache.py` finds everything from task 114's kernel and the weekly AI layout, and checks the reviewed
+manifest against itself. The generator refused 11 of 11 wrong manifest values.
+
+`tests/logistics_cache_test.cpp` runs the engine's class routine at its RVA in a fake image. Stubs sit at the docked
+test, the modifier value and the three relation calls, and the location and owner virtuals are fake objects. The
+kernel's own call and the serial path's call get a frame, so each returns to its real site. The driver's stand-in runs
+the pass on four persistent worker threads, so each thread's cache lives across runs, as in the game.
+
+- Over 40 runs of 400 fleets, with the world redrawn between runs and the second half crowded over every system and
+  empire, every answer equalled the engine's.
+- Relation calls and owner tests dropped (in one run, 25,827 to 17,574 and 14,438 to 9,761; in a clustered-only run,
+  about half).
+- Targeted cases pass: two pairs that share a slot with different answers, once with different fleet owners and once
+  with different system owners. Inside one generation a changed world is not seen (the witness that the cache is used);
+  after the next run it is.
+- The arguments of the driver, five of them including a stack argument, arrive untouched.
+- 12 of 12 source mutations were caught, each by its own check. Two survived a first version of the test, which had no
+  pairs sharing a slot; the targeted case was added for them.
+
+The gain is the owner test and up to three relation calls per fleet after the first of each pair on each thread, a few
+hundred nanoseconds a fleet. It is not measured in the game.
+
+## B5: pathfinding off the main thread (B-28)
+
+**Fleet order pathfinding is already off the main thread.** Task 105 (`TFunctorWithRandomValues<CFleet,
+DailyUpdateHandleOrderPathfinding>`, kernel `0x3a17e0`) is an engine parallel-for over fleets on the worker threads.
+For each fleet, it calls the current order's virtuals (`[fleet+0x2c8]`, slots `+0x38`, `+0x88` and `+0x98`), and the
+last of them does the path work. Fleets without an order skip it.
+
+What B5 asked for beyond that is to let the daily tick go on while the paths are computed, and hand the path to the
+fleet a tick later. That was not built, for these reasons:
+
+- **The path is consumed in the same tick.** Movement (tasks 108 to 111) runs right after task 105 and reads the
+  order's path state. A pending path would need the order state machine to accept "no path yet" for a tick. Its states
+  live in the unnamed order classes (no RTTI; only their lambdas carry type names), and they are not mapped.
+- **The search reads mutable state.** The context `0xb6b120` builds a 0x30-byte context from the fleet: the fleet
+  pointer, its owner, its flags (`+0x1268`, bit 13), its type byte `+0x1280` and its home system `+0x5d8`. The search
+  `0xb6af10` then reads the galaxy and access rules: borders, war state, and cosmic storm weights
+  (`FLEET_PATHFINDING_COSMIC_STORM_WEIGHT`). A background search runs while the main thread changes these, so it needs a
+  snapshot of all of it. Without one it races, and the project's rule is no races.
+
+**Identical path queries are already cached by the engine where the engine allows it.**
+
+- `0x622ae0` is the engine's own path query cache. It takes the cache object, a context, two endpoints and an int, and
+  keys on the context's type byte `+0x24`, both system ids and the int. It looks up with `0x622c10`, inserts with
+  `0x625000` (0x38-byte entries), and computes with `0xb6af10` only on a miss.
+- Ten routines call it, most of them AI routines (`0xd1`... to `0xd5`...) and `CalcCanMoveTo`.
+- The memory tags `PathFindCache` (`0x2a1cab8`) and `FleetPathFindCache` (`0x2a1db38`) name it. The serial per-country
+  update `0x7c1f50` raises the fleet tag around its pass (`0x7c1f8f`).
+
+The general request `0xf49110` (1,336 bytes, 12 callers: movement, AI, the UI) computes straight through `0xb6af10`,
+without that cache. Caching its answer within a day is not safe without an invalidation epoch for borders, wars and
+storms. Its result is also an engine-owned path container (`0xf4bee0`) that the callers keep.
+
+**What remains for B5.** The owner-run diagnostic session (A3) would show whether task 105, or the serial callers of
+`0xf49110`, are on the critical path of the daily tick at all. If they are, the next step is a day-scoped cache of
+`0xf49110` keyed on the full context. It needs an epoch that the war, border and storm writers move. Those writers are
+what must be mapped first.
+
+## C9 GUI targets found in B-28
+
+- **The cursor ETA.** `0xa284f0` takes no arguments. It reads the in-game idler's selection (`0x3341140`, `+0xb10`,
+  count `+0xb1c`) and the hovered system index (`0x2a1ca70`). It computes the selected fleet's path to that system
+  through `0xf49110` (site `0xa28739`) and draws "ETA %.1f days" at once through the idler's draw virtuals. Its caller
+  `0xa359a0` is reached from the idler's vtable slot `+0x130` (`0xa34a60`, vtable `0x2588648`), not from the tooltip
+  provider that the tooltip cache throttles. So this is a full fleet path search every frame while a fleet is selected
+  and the mouse is on a system. Skipping the call would make the text flicker. A throttle has to keep the computed path
+  and draw it again, so the path container's copy and lifetime have to be mapped first. Not built.
+- **The outliner.** In its window's vtable `0x2610410`, the slots that point into the window's own code (`0x13f8...`)
+  are 18 (`0x13f8620`), 49 (`0x13f8730`), 51 (`0x13f8900`), 53 (the set-up `0x13f8a20`), 55 (the thunk `0x13f8d20`),
+  78 (`0x13f89e0`) and 79 (`0x13f8d30`, 1,634 bytes, the layout routine B-27 found). Neither these routines nor
+  their direct callees call a clock import (`QueryPerformanceCounter`, `GetTickCount*`, `timeGetTime`,
+  `GetSystemTimeAsFileTime`), so none of them is the timed refresh. They measured −0.1 % for an interval change and did not ship it. Not built.
 
 ## Feature 2048: fleet trace
 

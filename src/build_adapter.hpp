@@ -43,6 +43,13 @@ struct WeeklyAiLayout {
     std::size_t ai_country_offset=0; std::uintptr_t country_ai_vtable_rva=0; // CCountryAI: its country's id; its vtable
     std::uint32_t cadence_days=0;
     Routine at_war_evaluator; std::size_t at_war_offset=0;          // is_at_war: CCountry war count (0 = at peace)
+    // The planner's own week, month and year counters, in that order: a dword in the AI object, the value it is reset
+    // to, and the AI's virtual update called when it runs out. The gate runs them on a held day (tools/ai_cadence.py).
+    struct AiCounter { std::size_t offset=0; std::int32_t reset=0; std::size_t slot=0; };
+    AiCounter counters[3]{};
+    // C6 (ai_unmet_monthly): the engine's relation flags routine (country, out, other), the has_communications
+    // evaluator that calls it (hash-checked), the flag bit it tests, and the cadence of an AI that has not met a human.
+    Routine relation_flags; Routine has_communications; std::uint32_t communications_bit=0; std::uint32_t unmet_cadence_days=0;
 };
 
 // Weekly jobs (feature weekly_jobs, Melchior; weekly_jobs.hpp): the daily job pass the DLL filters, the job driver it
@@ -237,6 +244,22 @@ struct FlagScanLayout {
     std::size_t trigger_dynamic=0, trigger_flag=0, trigger_get_flags=0, flags_ids=0, flags_count=0, flags_days=0;
 };
 
+// AI weight cache (feature ai_weight_cache, Caspar; ai_weight_cache.hpp): the weight factor routine and the country AI
+// update, which the DLL hooks, and the scope constructor the scope layout was read from (hash-checked). Then the scope
+// table every plain scope object starts with (an RVA), the identity bytes of a scope, its three links, its saved
+// targets pointer and its parameter count. tools/ai_weight_cache.py checks every field against the instructions.
+// Empty when the build does not offer it.
+struct AiWeightLayout {
+    Routine weight_factor; Routine country_update; Routine scope_constructor;
+    std::uintptr_t scope_table_rva=0;
+    std::size_t scope_identity=0, scope_identity_size=0, scope_root=0, scope_from=0, scope_previous=0, scope_targets=0, scope_parameter_count=0;
+};
+
+// Rule and opinion caches (features rule_cache and opinion_cache, Caspar; ai_update_caches.hpp): the game rule evaluator
+// and the opinion routine, each hooked by its own feature. tools/ai_update_caches.py checks both against the
+// instructions. Empty when the build offers neither feature.
+struct AiUpdateCachesLayout { Routine game_rule; Routine country_opinion; };
+
 // Everything version-specific about one exact executable, generated from its
 // reviewed manifest (research/builds/<id>/manifest.json). A feature bit absent
 // from `features` is unavailable on that build and is never hooked.
@@ -271,6 +294,42 @@ struct ShipDailyLayout {
     std::size_t fleet_combat=0, combat_count=0, fleet_combat_flag=0; std::uintptr_t exp_gain_rva=0; std::size_t fleet_owner_id=0;
     std::size_t hull=0, hull_max=0, hull_rate=0, armor=0, armor_max=0, armor_ratio=0, armor_rate=0;
     std::size_t shield=0, shield_max=0, shield_ratio=0, shield_rate=0;
+};
+
+// Logistics class cache (feature logistics_class_cache, Balthazar; logistics_cache.hpp): the class routine (hooked),
+// task 114's kernel (hash-checked: it holds the site) and the pass's driver (hooked), the site, then the fields
+// tools/logistics_cache.py reads from the class routine in order: the docked test (movement manager offset, its test
+// routine, dock state byte and value, modifier container, id and value routine, docked define global), the location
+// virtual (fleet offset, vtable byte offset) and the system id it returns, the system registry, the system's full id
+// and the null system, the system's owner id, the null country and the fleet's owner id. Countries use the weekly AI
+// layout's registry and id. Empty when not offered.
+struct LogisticsCacheLayout {
+    Routine class_routine; Routine kernel; Routine driver; std::uintptr_t site=0;
+    std::size_t movement_offset=0; std::uintptr_t docked_test_rva=0; std::size_t dock_state=0; std::uint8_t dock_state_value=0;
+    std::size_t modifier_container=0; std::uint32_t modifier_id=0; std::uintptr_t modifier_value_rva=0, docked_global_rva=0;
+    std::size_t location_offset=0, location_slot=0; std::uintptr_t system_registry_rva=0; std::size_t location_system_id=0, system_id=0;
+    std::uintptr_t null_system_rva=0; std::size_t system_owner_id=0; std::uintptr_t null_country_rva=0; std::size_t fleet_owner_id=0;
+};
+
+// AI fixes on mid-routine hooks (features ai_colony_ships, ai_construction_ships, ai_boss_threat_floor, Melchior;
+// ai_mid_fixes.hpp). Each MidSite is one replaced run: its routine (hash-checked), the run's address, length and
+// reviewed bytes. Then the fields the handlers read, every one proven by tools/ai_mid_fixes.py: the colony fleet's ship
+// count and full id; BuildStation (hooked), the two loads of CONSTRUCTION_SHIP_DISTANCE_PENALTY with the register each
+// loads (x64 number) and the define; the boss branch's write, the epilogue it jumps to, BOSS_MILITARY_POWER, the
+// fleet's cached military power and the getter that returns it (evidence). Empty when not offered.
+struct MidSite { Routine routine; std::uintptr_t site=0; std::uint32_t length=0; std::uint8_t original[16]{}; };
+struct AiMidFixesLayout {
+    MidSite colony; std::size_t ships_offset=0, fleet_id_offset=0;
+    Routine build_station; MidSite loads[2]; std::uint32_t load_registers[2]{}; std::uintptr_t penalty_rva=0;
+    MidSite boss; std::uintptr_t boss_resume=0, boss_define_rva=0; std::size_t cached_power_offset=0; Routine power_getter;
+    // ai_opportunist_wars: the pass's first two instructions, the join, then the frame slot of the target, the country's
+    // war count and war id array, personality and its opportunist flag, the country id, the war's id, its attacker and
+    // defender sides (data +8, count +0x14), member stride and id, the country's fleet power; then the war and country
+    // registries and the null country and war (RVAs of the globals).
+    MidSite opportunist; std::uintptr_t opportunist_join=0;
+    std::size_t target_slot=0, war_count=0, wars=0, personality=0, opportunist_flag=0, country_id=0, war_id=0, attackers=0,
+                defenders=0, member_stride=0, member_id=0, power=0;
+    std::uintptr_t war_db_rva=0, country_db_rva=0, null_country_rva=0, null_war_rva=0;
 };
 
 struct BuildAdapter {
@@ -326,6 +385,10 @@ struct BuildAdapter {
     PopJobsNodeLayout pop_jobs_node_batch;
     ShipDailyLayout ship_daily;
     FlagScanLayout flag_scan;
+    AiWeightLayout ai_weight_cache;
+    LogisticsCacheLayout logistics_class_cache;
+    AiUpdateCachesLayout ai_update_caches;
+    AiMidFixesLayout ai_mid_fixes;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

@@ -21,8 +21,8 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
                 weekly_ai=65536, fleet_parallel_grain=4096, combat_no_copy=8192,
                 render_cap=16384, weekly_jobs=131072, research_cadence=256,
                 combat_skip_empty=262144, fleet_power_cache=2**23,
-                mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, pop_jobs_single_pass=2**20, save_fast_format=2**21, modifier_cascade_gate=2**22, alloc_cache=2**32, colony_monthly_batch=2**33, pop_jobs_node_batch=2**35, flag_simd=2**36, flag_expiry_skip=2**37,
-                income_target_rounds=2**30, fleet_intel_cache=2**29, mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40, ship_exp_idle=2**41, ai_ship_regen_weekly=2**42, ai_war_distance=2**49, ai_survey_monthly=2**50, modifier_coalesce=2**51)
+                mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, pop_jobs_single_pass=2**20, save_fast_format=2**21, modifier_cascade_gate=2**22, alloc_cache=2**32, colony_monthly_batch=2**33, pop_jobs_node_batch=2**35, flag_simd=2**36, flag_expiry_skip=2**37, ai_weight_cache=2**38, rule_cache=2**34, opinion_cache=2**39,
+                income_target_rounds=2**30, fleet_intel_cache=2**29, mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40, ship_exp_idle=2**41, ai_ship_regen_weekly=2**42, ai_war_distance=2**49, ai_survey_monthly=2**50, modifier_coalesce=2**51, ai_unmet_monthly=2**55, ai_colony_ships=2**52, ai_construction_ships=2**53, ai_boss_threat_floor=2**54, ai_opportunist_wars=2**60, logistics_class_cache=2**43)
 # The feature mask is 64 bits wide (smt_api.hpp): every feature is one distinct bit below 2**64.
 FEATURE_MASK_BITS = 64
 if len(set(FEATURES.values())) != len(FEATURES) or any(
@@ -35,7 +35,7 @@ NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'strin
              resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[],
              fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[],
              combat_skip_empty=[], fleet_power_cache=[],
-             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[])
+             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], logistics_class_cache=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -44,8 +44,8 @@ GUARD = 'multiplayer_flag'
 PARALLEL_FEATURES_FROM = 128
 # Features at or above PARALLEL_FEATURES_FROM that split no work, so they need no multiplayer guard.
 SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_empty', 'fleet_power_cache',
-                   'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'alloc_cache', 'colony_monthly_batch', 'pop_jobs_node_batch', 'flag_simd', 'flag_expiry_skip',
-                   'income_target_rounds', 'fleet_intel_cache', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce')
+                   'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'alloc_cache', 'colony_monthly_batch', 'pop_jobs_node_batch', 'flag_simd', 'flag_expiry_skip', 'ai_weight_cache', 'rule_cache', 'opinion_cache',
+                   'income_target_rounds', 'fleet_intel_cache', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce', 'logistics_class_cache')
 # Code patches (Balthazar): features whose only effect is a reviewed in-place patch (src/code_patch.hpp).
 CODE_PATCH_FEATURES = ('fleet_parallel_grain', 'combat_no_copy', 'ai_war_distance', 'ai_survey_monthly')
 CODE_PATCH_MAX_BYTES = 16
@@ -134,6 +134,23 @@ def check_weekly_ai(build, weekly):
     planner = weekly['planner']['rva']
     if [e['target'] for e in weekly['country_update']['externals'] if e['kind'] == 'jump'] != [planner]:
         raise SystemExit(f'{build}.weekly_ai: the country update must tail-call the planner')
+    # The planner's week, month and year counters (tools/ai_cadence.py): the hook runs them on a held day.
+    counters = weekly.get('planner_counters')
+    if not isinstance(counters, list) or [c.get('reset') for c in counters] != [7, 30, 360]:
+        raise SystemExit(f'{build}.weekly_ai.planner_counters must list the week, month and year counters (7, 30, 360)')
+    for i, c in enumerate(counters):
+        hexnum(c['offset'], f'{build}.weekly_ai.planner_counters[{i}].offset')
+        hexnum(c['slot'], f'{build}.weekly_ai.planner_counters[{i}].slot')
+        if int(c['offset'], 16) % 4 or int(c['slot'], 16) % 8:
+            raise SystemExit(f'{build}.weekly_ai.planner_counters[{i}]: a dword field and a vtable slot')
+    for name in ('relation_flags', 'relation_lookup', 'has_communications'):
+        check_routine(f'{build}.weekly_ai.{name}', weekly[name])
+    if [e['target'] for e in weekly['has_communications']['externals'] if e['kind'] == 'call'][-1:] != [weekly['relation_flags']['rva']]:
+        raise SystemExit(f'{build}.weekly_ai: has_communications must call relation_flags')
+    if not isinstance(weekly.get('communications_bit'), int) or not 0 <= weekly['communications_bit'] < 32:
+        raise SystemExit(f'{build}.weekly_ai.communications_bit must be a bit of a dword')
+    if not isinstance(weekly.get('unmet_cadence_days'), int) or not weekly['cadence_days'] < weekly['unmet_cadence_days'] <= 60:
+        raise SystemExit(f'{build}.weekly_ai.unmet_cadence_days must be longer than cadence_days, at most 60')
 
 
 def weekly_ai_literal(manifest, mask):
@@ -147,7 +164,10 @@ def weekly_ai_literal(manifest, mask):
                             w['registry_entries_offset'], w['registry_count_offset'], str(w['registry_entry_stride']),
                             w['registry_entry_object_offset'], w['country_id_offset'], w['human_players_offset'],
                             w['ai_country_offset'], w['country_ai_vtable_rva'], str(w['cadence_days']),
-                            routine(w['at_war_evaluator']), w['at_war_offset']]) + '}')
+                            routine(w['at_war_evaluator']), w['at_war_offset'],
+                            '{' + ','.join(f'{{{c["offset"]},{c["reset"]},{c["slot"]}}}' for c in w['planner_counters']) + '}',
+                            routine(w['relation_flags']), routine(w['has_communications']), str(w['communications_bit']),
+                            str(w['unmet_cadence_days'])]) + '}')
 
 
 # Weekly jobs (Melchior): the daily job pass the DLL filters, the driver it calls, the host resolver, and the fields
@@ -1052,6 +1072,185 @@ def flag_scan_literal(manifest, mask):
     return '{' + ','.join([routine(s[name]) for name in FLAG_SCAN_ROUTINES] + [s[name] for name in FLAG_SCAN_FIELDS]) + '}'
 
 
+# AI weight cache (Caspar): the weight factor routine and the country AI update, which the DLL hooks, the scope
+# constructor its scope layout was read from, the scope table every plain scope starts with, and the scope fields, in
+# AiWeightLayout's order. tools/ai_weight_cache.py reads every one from the instructions. src/ai_weight_cache.hpp
+# holds the limit.
+AI_WEIGHT_ROUTINES = ('weight_factor', 'country_update', 'scope_constructor')
+AI_WEIGHT_FIELDS = ('scope_table', 'scope_identity', 'scope_identity_size', 'scope_root', 'scope_from', 'scope_previous',
+                    'scope_targets', 'scope_parameter_count')
+AI_WEIGHT_IDENTITY_LIMIT = 32
+
+
+def check_ai_weight(build, cache, mask):
+    name = f'{build}.ai_weight_cache'
+    if not mask & FEATURES['weekly_ai']:
+        raise SystemExit(f'{name}: needs weekly AI qualified (its country update and planner)')
+    for routine in AI_WEIGHT_ROUTINES:
+        check_routine(f'{name}.{routine}', cache[routine])
+    if len({cache[routine]['rva'] for routine in AI_WEIGHT_ROUTINES}) != len(AI_WEIGHT_ROUTINES):
+        raise SystemExit(f'{name}: the routines must differ')
+    field = {key: hexnum(cache[key], f'{name}.{key}') for key in AI_WEIGHT_FIELDS}
+    if not 0 < field['scope_identity_size'] <= AI_WEIGHT_IDENTITY_LIMIT:
+        raise SystemExit(f'{name}.scope_identity_size: 1 to {AI_WEIGHT_IDENTITY_LIMIT} bytes')
+    pointers = [field[key] for key in ('scope_root', 'scope_from', 'scope_previous', 'scope_targets')]
+    if any(value % 8 for value in pointers) or len(set(pointers)) != len(pointers) or field['scope_parameter_count'] % 4:
+        raise SystemExit(f'{name}: the links and the targets are distinct 8-byte aligned pointers, the count is 4-byte aligned')
+    identity_end = field['scope_identity'] + field['scope_identity_size']
+    if field['scope_identity'] < 8 or identity_end > min(pointers) or field['scope_parameter_count'] < max(pointers) + 8:
+        raise SystemExit(f'{name}: the identity lies after the table and before the links, the parameter count after them')
+    if not any(e['kind'] == 'rip' and int(e['target'], 16) == field['scope_table'] for e in cache['scope_constructor']['externals']):
+        raise SystemExit(f'{name}: the scope constructor does not name the scope table')
+    if not cache.get('evidence'):
+        raise SystemExit(f'{name}: needs the evidence of what the routines are')
+
+
+def ai_weight_literal(manifest, mask):
+    if not mask & FEATURES['ai_weight_cache']:
+        return '{}'
+    c = manifest['ai_weight_cache']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return '{' + ','.join([routine(c[name]) for name in AI_WEIGHT_ROUTINES] + [c[name] for name in AI_WEIGHT_FIELDS]) + '}'
+
+
+# Logistics class cache (Balthazar; src/logistics_cache.hpp): its routines, the site, and the fields in
+# LogisticsCacheLayout's order. tools/logistics_cache.py reads every one from the instructions.
+LOGISTICS_ROUTINES = ('class_routine', 'kernel', 'driver')
+LOGISTICS_FIELDS = ('movement_offset', 'docked_test', 'dock_state', 'dock_state_value', 'modifier_container', 'modifier_id',
+                    'modifier_value', 'docked_global', 'location_offset', 'location_slot', 'system_registry_global',
+                    'location_system_id', 'system_id', 'null_system_global', 'system_owner_id', 'null_country_global',
+                    'fleet_owner_id')
+LOGISTICS_GLOBALS = ('docked_global', 'system_registry_global', 'null_system_global', 'null_country_global')
+
+
+def check_logistics(build, cache, mask, manifest):
+    name = f'{build}.logistics_class_cache'
+    if not mask & FEATURES['weekly_ai']:
+        raise SystemExit(f'{name}: needs weekly AI qualified (its country registry and id)')
+    for r in LOGISTICS_ROUTINES:
+        check_routine(f'{name}.{r}', cache[r])
+    kernel = cache['kernel']
+    site = hexnum(cache['site'], f'{name}.site')
+    if not hexnum(kernel['rva'], 'kernel') + 5 <= site <= hexnum(kernel['rva'], 'kernel') + kernel['size']:
+        raise SystemExit(f'{name}.site must lie inside the kernel')
+    traced = {t['id']: t['rva'] for t in manifest['fleet_trace']['targets']}
+    if traced.get(114) != kernel['rva']:
+        raise SystemExit(f'{name}.kernel must be fleet trace task 114')
+    for key in LOGISTICS_GLOBALS:
+        if hexnum(cache[key], f'{name}.{key}') % 8:
+            raise SystemExit(f'{name}.{key}: a pointer global is 8-byte aligned')
+    if not isinstance(cache['dock_state_value'], int) or not 0 <= cache['dock_state_value'] <= 255:
+        raise SystemExit(f'{name}.dock_state_value must be a byte')
+    if hexnum(cache['location_slot'], f'{name}.location_slot') % 8:
+        raise SystemExit(f'{name}.location_slot: a vtable slot is 8-byte aligned')
+    for key in ('location_system_id', 'system_id', 'system_owner_id', 'fleet_owner_id'):
+        if hexnum(cache[key], f'{name}.{key}') % 4:
+            raise SystemExit(f'{name}.{key}: a 32-bit id is 4-byte aligned')
+    if not cache.get('evidence'):
+        raise SystemExit(f'{name} needs its evidence')
+
+
+def logistics_literal(manifest, mask):
+    if not mask & FEATURES['logistics_class_cache']:
+        return '{}'
+    c = manifest['logistics_class_cache']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    values = [str(c[k]) if isinstance(c[k], int) else c[k] for k in LOGISTICS_FIELDS]
+    return '{' + ','.join([routine(c[name]) for name in LOGISTICS_ROUTINES] + [c['site']] + values) + '}'
+
+
+# Rule and opinion caches (Caspar; features rule_cache and opinion_cache): the game rule evaluator and the opinion
+# routine, each hooked by its own feature. Both live inside the AI weight cache's country AI update window, so they need
+# that feature's data. tools/ai_update_caches.py reads the facts from the instructions.
+AI_UPDATE_CACHE_ROUTINES = ('game_rule', 'country_opinion')
+AI_UPDATE_CACHE_FIELDS = ('rule_trigger', 'rule_evaluate_slot', 'script_profiler_flag', 'opinion_core', 'opinion_max')
+
+
+def check_ai_update_caches(build, caches, mask):
+    name = f'{build}.ai_update_caches'
+    if not mask & FEATURES['ai_weight_cache']:
+        raise SystemExit(f'{name}: needs the AI weight cache qualified (its country AI update window and scope key)')
+    for routine in AI_UPDATE_CACHE_ROUTINES:
+        check_routine(f'{name}.{routine}', caches[routine])
+    if caches['game_rule']['rva'] == caches['country_opinion']['rva']:
+        raise SystemExit(f'{name}: the routines must differ')
+    field = {key: hexnum(caches[key], f'{name}.{key}') for key in AI_UPDATE_CACHE_FIELDS}
+    if field['rule_trigger'] % 8 or field['rule_evaluate_slot'] % 8:
+        raise SystemExit(f'{name}: the trigger object and its virtual are 8-byte aligned')
+    if not any(e['kind'] == 'call' and int(e['target'], 16) == field['opinion_core'] for e in caches['country_opinion']['externals']):
+        raise SystemExit(f'{name}: the opinion routine does not call the opinion core')
+    if not any(e['kind'] == 'rip' and int(e['target'], 16) == field['script_profiler_flag'] for e in caches['game_rule']['externals']):
+        raise SystemExit(f'{name}: the game rule evaluator does not read the script profiler flag')
+    if not caches.get('evidence'):
+        raise SystemExit(f'{name}: needs the evidence of what the routines are')
+
+
+# AI fixes on mid-routine hooks (Melchior, M-58): each run's routine, site and reviewed bytes, and the fields the
+# handlers read; tools/ai_mid_fixes.py proves every value from the instructions.
+AI_MID_FEATURES = ('ai_colony_ships', 'ai_construction_ships', 'ai_boss_threat_floor', 'ai_opportunist_wars')
+OPPORTUNIST_FIELDS = ('target_slot', 'war_count', 'wars', 'personality', 'opportunist_flag', 'country_id', 'war_id',
+                      'attackers', 'defenders', 'member_stride', 'member_id', 'power')
+OPPORTUNIST_GLOBALS = ('war_db', 'country_db', 'null_country', 'null_war')
+
+
+def check_mid_site(name, record, length):
+    check_routine(name + '.routine', record['routine'])
+    site, start = int(record['site'], 16), int(record['routine']['rva'], 16)
+    original = bytes.fromhex(record['original'])
+    if len(original) != length or not start <= site <= start + record['routine']['size'] - length:
+        raise SystemExit(f'{name}: the run must be {length} bytes inside its routine')
+
+
+def check_ai_mid_fixes(build, fixes, mask):
+    name = f'{build}.ai_mid_fixes'
+    if mask & FEATURES['weekly_ai'] == 0:
+        raise SystemExit(f'{name}: needs weekly_ai qualified (the game date)')
+    check_mid_site(name + '.colony', fixes['colony'], 6)
+    for key in ('ships_offset', 'fleet_id_offset'):
+        hexnum(fixes['colony'][key], f'{name}.colony.{key}')
+    c = fixes['construction']
+    check_routine(name + '.construction.build_station', c['build_station'])
+    hexnum(c['define'], f'{name}.construction.define')
+    if [l['register'] for l in c['loads']] != ['r10', 'r8']:
+        raise SystemExit(f'{name}.construction.loads: the outpost load into r10, the station load into r8')
+    for i, load in enumerate(c['loads']):
+        check_mid_site(f'{name}.construction.loads[{i}]', load, 7)
+    b = fixes['boss']
+    check_mid_site(name + '.boss', b, 8)
+    check_routine(name + '.boss.getter', b['getter'])
+    for key in ('resume', 'define', 'cached_power_offset'):
+        hexnum(b[key], f'{name}.boss.{key}')
+    o = fixes['opportunist']
+    check_mid_site(name + '.opportunist', o, 15)
+    for key in ('join',) + OPPORTUNIST_FIELDS + OPPORTUNIST_GLOBALS:
+        hexnum(o[key], f'{name}.opportunist.{key}')
+
+
+def ai_mid_fixes_literal(manifest, mask):
+    if not mask & sum(FEATURES[f] for f in AI_MID_FEATURES):
+        return '{}'
+    f = manifest['ai_mid_fixes']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    site = lambda s: ('{' + routine(s['routine']) + f',{s["site"]},{len(bytes.fromhex(s["original"]))},{{' +
+                      ','.join(f'0x{b:02x}' for b in bytes.fromhex(s['original'])) + '}}')
+    registers = dict(r8=8, r10=10)
+    c, b = f['construction'], f['boss']
+    return ('{' + ','.join([site(f['colony']), f['colony']['ships_offset'], f['colony']['fleet_id_offset'],
+                            routine(c['build_station']), '{' + ','.join(site(l) for l in c['loads']) + '}',
+                            '{' + ','.join(str(registers[l['register']]) for l in c['loads']) + '}', c['define'],
+                            site(b), b['resume'], b['define'], b['cached_power_offset'], routine(b['getter']),
+                            site(f['opportunist']), f['opportunist']['join']] +
+                           [f['opportunist'][k] for k in OPPORTUNIST_FIELDS + OPPORTUNIST_GLOBALS]) + '}')
+
+
+def ai_update_caches_literal(manifest, mask):
+    if not mask & (FEATURES['rule_cache'] | FEATURES['opinion_cache']):
+        return '{}'
+    c = manifest['ai_update_caches']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return '{' + ','.join(routine(c[name]) for name in AI_UPDATE_CACHE_ROUTINES) + '}'
+
+
 # Allocation cache (Caspar): the engine's operator new and free and the three base routines under them;
 # tools/alloc_cache.py checks them against the instructions.
 ALLOC_CACHE_ROUTINES = ('operator_new', 'free', 'malloc_base', 'free_base', 'size_base')
@@ -1242,8 +1441,25 @@ def load(path):
         check_flag_scan(build, manifest['flag_scan'])
     elif 'flag_scan' in manifest:
         raise SystemExit(f'{build}: flag scan data present while neither flag feature is qualified')
+    if mask & FEATURES['logistics_class_cache']:
+        check_logistics(build, manifest['logistics_class_cache'], mask, manifest)
+    elif 'logistics_class_cache' in manifest:
+        raise SystemExit(f'{build}: logistics cache data present while the feature is not qualified')
+    if mask & FEATURES['ai_weight_cache']:
+        check_ai_weight(build, manifest['ai_weight_cache'], mask)
+    elif 'ai_weight_cache' in manifest:
+        raise SystemExit(f'{build}: AI weight cache data present while the feature is not qualified')
+    if mask & (FEATURES['rule_cache'] | FEATURES['opinion_cache']):
+        check_ai_update_caches(build, manifest['ai_update_caches'], mask)
+    elif 'ai_update_caches' in manifest:
+        raise SystemExit(f'{build}: rule and opinion cache data present while neither feature is qualified')
+    if mask & sum(FEATURES[f] for f in AI_MID_FEATURES):
+        check_ai_mid_fixes(build, manifest['ai_mid_fixes'], mask)
+    unmet_needs = FEATURES['weekly_ai']
+    if mask & FEATURES["ai_unmet_monthly"] and (mask & unmet_needs) != unmet_needs:
+        raise SystemExit(f'{build}.ai_unmet_monthly: needs weekly_ai qualified')
     coalesce_needs = FEATURES['modifier_cascade_gate'] | FEATURES['weekly_ai']
-    if mask & FEATURES['modifier_coalesce'] and mask & coalesce_needs != coalesce_needs:
+    if mask & FEATURES['modifier_coalesce'] and (mask & coalesce_needs) != coalesce_needs:
         raise SystemExit(f'{build}.modifier_coalesce: needs modifier_cascade_gate and weekly_ai qualified')
     if mask & FEATURES['mimalloc_heap']:
         check_mimalloc_heap(build, manifest['mimalloc_heap'])
@@ -1378,7 +1594,11 @@ def adapter_header(manifest, mask):
               f'    {colony_batch},',
               f'    {pop_jobs_node_literal(manifest, mask)},',
               f'    {ship_daily_literal(manifest, mask)},',
-              f'    {flag_scan_literal(manifest, mask)}',
+              f'    {flag_scan_literal(manifest, mask)},',
+              f'    {ai_weight_literal(manifest, mask)},',
+              f'    {logistics_literal(manifest, mask)},',
+              f'    {ai_update_caches_literal(manifest, mask)},',
+              f'    {ai_mid_fixes_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

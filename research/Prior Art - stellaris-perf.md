@@ -59,10 +59,10 @@ the top of the GUI port order after the render cap.
 | `pop_jobs_node_batch` (2) | Skip two forced node refreshes per new pop group | First pop-job pass 49.8 → 41.4 ms | **Bit 2^35 `pop_jobs_node_batch`**, built ([Pop Jobs Node Batch](Pop%20Jobs%20Node%20Batch.md)) | 8 |
 | `flag_simd` | SSE2 scan for `has_*_flag` | Part of the all-on set | **Bit 2^36 `flag_simd`**, built ([Flag Scan](Flag%20Scan.md)) | 9 |
 | `flag_expiry_skip` | Skip the daily expiry of flag containers without timers | Part of the all-on set | **Bit 2^37 `flag_expiry_skip`**, built ([Flag Scan](Flag%20Scan.md)) | 10 |
-| `ai_weight_cache` | Memoise scripted weights per (weight, scope) within one AI phase | AI phase 15.5 → 15.4 ms | C8 / C5 | 11 |
+| `ai_weight_cache` | Memoise scripted weights per (weight, scope) within one AI phase | AI phase 15.5 → 15.4 ms | **Bit 2^38 `ai_weight_cache`**, built ([AI Weight Cache](AI%20Weight%20Cache.md)) | 11 |
 | `ai_nested_inline` (off) | Nested parallel-fors inside a country's AI update run inline | Within noise | A4 | 12 |
 | `ai_parallel_lpt` (off) | Heaviest country first in the AI parallel-for | No gain | A4 | 13 |
-| `opinion_cache`, `rule_cache` (off) | Per-day opinion and scripted rule caches (approximations) | Rule cache adaptive per rule | C7 / C8 (allowed: inexact AI is no cost) | 14 |
+| `opinion_cache`, `rule_cache` (off) | Per-day opinion and scripted rule caches (approximations) | Rule cache adaptive per rule | **Bits 2^34 `rule_cache` and 2^39 `opinion_cache`**, built with a shorter life, one country AI update, so that no answer is stale ([Rule and Opinion Caches](Rule%20and%20Opinion%20Caches.md)) | 14 |
 | `modifier_flush` (off, experimental) | Serial flush of small dirty sets | Not recommended by them | C4 (measure only) | 15 |
 | `pop_jobs_flush_first` (off) | Flush before the pop-job pass, or skip its colony loop | Neither pays | not ported (measured as no gain or a loss) | — |
 | `frame_smoothing` | Sets the engine's own `g_bFrameSmoothing` | Setting, not an optimization | not ported (a player setting) | — |
@@ -264,6 +264,10 @@ Still not located. What was tried, so the next attempt starts further on:
 - **The fleet rows.** `OUTLINER_FLEET_STATUS` is read by `0x160f140`, `0x1610bc0` and `0x1613110`, each held in a vtable
   of the row widgets (`.rdata` `0x2639a00`, `0x263bec0`, `0x263c288`, `0x263c758`). Lined up the same way, none of
   those vtables shares more than four slots with the fleet view, so the row's update slot cannot be read off them.
+
+B-28 checked the window's own vtable routines and their direct callees for a clock read and found none, and it found a
+per-frame fleet path search behind the cursor's ETA text instead. Both are in `research/Fleet Performance.md` (C9 GUI
+targets).
 
 Next step: find which of the row routines the frame loop reaches, by walking from the GUI's per-frame update
 (`CTooltipManager::Update`'s caller, B-26) down to the outliner window's child. Then throttle that call at its site,

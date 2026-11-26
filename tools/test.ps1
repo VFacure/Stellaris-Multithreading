@@ -112,6 +112,12 @@ try {
     Invoke-RecordedTest 'code patches: fleet chunk clamp and combat participants copy, on the engine routines' "$out\code_patch_test.exe" @($BuildId, "$FixtureDirectory\code_patches.bin") 'combat_no_copy'
     # AI code patches (Melchior): fixture from tools\ai_code_patches.py --fixture.
     Invoke-RecordedTest 'AI code patches: war distance malus and monthly survey blacklist, on the engine windows' "$out\ai_code_patches_test.exe" @($BuildId, "$FixtureDirectory\ai_code_patches.bin") 'ai_war_distance'
+    # Mid-routine hooks (Melchior, M-58): no fixture; the framework runs on a routine of its own.
+    Invoke-RecordedTest 'mid-routine hooks: registers, flags, xmm and rsp at the site, continuations, unwind, concurrent writes' "$out\mid_hook_test.exe" @()
+    # AI planner counters and C6 (Melchior): fixture from tools\ai_cadence.py --fixture.
+    Invoke-RecordedTest 'AI cadence: the engine planner counters keep their days under the weekly gate; unmet empires plan monthly' "$out\ai_cadence_test.exe" @($BuildId, "$FixtureDirectory\ai_cadence.bin") 'ai_unmet_monthly'
+    # AI fixes on mid-routine hooks (Melchior): fixture from tools\ai_mid_fixes.py --fixture.
+    Invoke-RecordedTest 'AI mid-routine fixes: idle colony ships, idle construction ships, boss threat floor, on the engine routines' "$out\ai_mid_fixes_test.exe" @($BuildId, "$FixtureDirectory\ai_mid_fixes.bin") 'ai_colony_ships'
     # Coalesced modifier recalculation (Melchior, C4): the cascade gate's fixture, from tools\modifier_cascade_gate.py.
     Invoke-RecordedTest 'modifier coalesce: AI country nodes rebuilt once a day by the gate, children at most a day behind' "$out\modifier_coalesce_test.exe" @($BuildId, "$FixtureDirectory\modifier_cascade_gate.bin") 'modifier_coalesce'
     # Render cap (Balthazar): fixture from tools\render_cap.py --fixture.
@@ -151,6 +157,12 @@ try {
     Invoke-RecordedTest 'pop-job node batch: the engine promotion code, two forced rebuilds plain and none hooked' "$out\pop_jobs_node_batch_test.exe" @($BuildId, "$FixtureDirectory\pop_jobs_node_batch.bin") 'pop_jobs_node_batch'
     # Flag scan (Caspar): fixture from tools\flag_scan.py --fixture.
     Invoke-RecordedTest 'flag scan: the engine has-flag evaluator and daily flag update, plain and hooked, differential' "$out\flag_scan_test.exe" @($BuildId, "$FixtureDirectory\flag_scan.bin") 'flag_simd'
+    # Logistics class cache (Balthazar): fixture from tools\logistics_cache.py --fixture.
+    Invoke-RecordedTest 'logistics class cache: the engine class routine at the pass site and elsewhere, per run, differential' "$out\logistics_cache_test.exe" @($BuildId, "$FixtureDirectory\logistics_cache.bin") 'logistics_class_cache'
+    # AI weight cache (Caspar): fixture from tools\ai_weight_cache.py --fixture.
+    Invoke-RecordedTest 'AI weight cache: the engine weight routine inside its country AI update, repeats remembered, differential' "$out\ai_weight_cache_test.exe" @($BuildId, "$FixtureDirectory\ai_weight_cache.bin") 'ai_weight_cache'
+    # Rule and opinion caches (Caspar): fixture from tools\ai_update_caches.py --fixture.
+    Invoke-RecordedTest 'rule and opinion caches: game rules and opinions inside the engine country AI update, repeats remembered, differential' "$out\ai_update_caches_test.exe" @($BuildId, "$FixtureDirectory\ai_update_caches.bin") 'rule_cache'
     Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard' "$out\parallel_pool_test.exe" @()
     Invoke-RecordedTest 'country split: one pass per country, serial replay in order, streams, failure' "$out\country_split_test.exe" @()
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.

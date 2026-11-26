@@ -20,6 +20,10 @@ struct CallRedirect {
     std::uint8_t patched[call_redirect_length]{};
 };
 
+// A fresh read-write page (0x1000 bytes) whose every byte lies within 2 GB of `target`: the free region nearest below
+// it, else the nearest above it; nullptr when none is free. Shared with the mid-routine hooks (mid_hook.hpp).
+unsigned char* allocate_code_page_near(std::uintptr_t target) noexcept;
+
 // True when `site` holds `call qword ptr [rax + slot_offset]` with a 32-bit displacement.
 bool is_indirect_call(const unsigned char* site, std::uint32_t slot_offset) noexcept;
 

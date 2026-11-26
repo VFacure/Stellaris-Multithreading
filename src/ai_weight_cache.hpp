@@ -29,6 +29,20 @@ bool ai_weight_routines_match(const unsigned char* base, const BuildAdapter& bui
 // Binds the hooks to the running image. Call once, before the hooks are enabled.
 void configure_ai_weight_cache(const unsigned char* base, const AiWeightLayout& layout) noexcept;
 
+// The country AI update open on the calling thread: its number, or zero when none is open. Other memories that last for
+// one update (ai_update_caches.hpp) ask this. The number of an update is never zero and never used again on its thread.
+std::uint64_t ai_update_open() noexcept;
+// What tells one scope from another: its identity bytes, and those of each scope it links to when the link points to
+// another scope. `links` has bit n set when linked scope n is in slot n + 1. Unused bytes are zero, so two keys of the
+// same scope compare equal byte for byte.
+struct AiScopeKey {
+    std::uint64_t links;
+    unsigned char identity[4][ai_weight_identity_limit];
+};
+// Fills `key` for a scope object. False when the engine must evaluate: the scope carries saved event targets or
+// parameters, or it or a scope it links to is not a plain scope object. Needs configure_ai_weight_cache.
+bool ai_scope_key(const void* scope, AiScopeKey& key) noexcept;
+
 using WeightFactor = void* (*)(void* weight, void* out, const void* scope);
 using CountryAiUpdate = std::uintptr_t (*)(void* ai);
 extern WeightFactor original_weight_factor;

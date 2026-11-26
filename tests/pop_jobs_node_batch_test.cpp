@@ -265,37 +265,36 @@ int main(int argc, char** argv) {
     check(o.source_rebuilds == 0 && o.destination_rebuilds == 0 && smt::pop_jobs_node_skipped() == 2,
           "hooked: a move into an existing pop group makes no rebuild call to skip");
 
-    // The differential run: every promotion against the engine's rule and the hook's.
+    // The differential run: every promotion against the engine's rule and the hook's. The hook is switched once per
+    // half: MinHook stops every thread of the process to switch a hook, which is slow.
     std::mt19937 random(20261126);
     const int rounds = 20000;
     std::uint64_t skipped = smt::pop_jobs_node_skipped(), engine_rebuilds = 0, later_rebuilds = 0;
-    bool enabled = true;
-    for (int round = 0; round < rounds; ++round) {
-        const bool existing = random() % 3 == 0, source_dirty = random() % 2, destination_dirty = random() % 2, hooked = random() % 2;
-        if (hooked != enabled) {
-            check((hooked ? MH_EnableHook(rebuild_entry) : MH_DisableHook(rebuild_entry)) == MH_OK, "switch the hook");
-            enabled = hooked;
+    for (const bool hooked : {true, false}) {
+        if (!hooked) check(MH_DisableHook(rebuild_entry) == MH_OK, "switch the hook off");
+        for (int round = 0; round < rounds / 2; ++round) {
+            const bool existing = random() % 3 == 0, source_dirty = random() % 2, destination_dirty = random() % 2;
+            o = run(existing, source_dirty, destination_dirty);
+            const bool forced = !existing && !hooked;
+            if (!existing && hooked) skipped += 2;
+            const bool ok = o.source_rebuilds == (forced && source_dirty) && o.destination_rebuilds == (forced && destination_dirty) &&
+                            o.source_dirty == (source_dirty && !forced) && o.destination_dirty == (destination_dirty && !forced) &&
+                            smt::pop_jobs_node_skipped() == skipped;
+            if (!ok) { std::fprintf(stderr, "FAIL: differential round %d: existing %d, hooked %d\n", round, existing, hooked); return 1; }
+            engine_rebuilds += static_cast<std::uint64_t>(o.source_rebuilds + o.destination_rebuilds);
+            // The readers that come later: each rebuilds its node exactly when it is still dirty.
+            engine_rebuild(source.node()); engine_rebuild(destination.node());
+            if (source.rebuilds != (source_dirty ? 1 : 0) || destination.rebuilds != (destination_dirty ? 1 : 0) ||
+                source.node()[node_dirty] || destination.node()[node_dirty]) {
+                std::fprintf(stderr, "FAIL: differential round %d: a later reader does not rebuild a dirty node once\n", round);
+                return 1;
+            }
+            later_rebuilds += static_cast<std::uint64_t>(source.rebuilds + destination.rebuilds) - static_cast<std::uint64_t>(o.source_rebuilds + o.destination_rebuilds);
         }
-        o = run(existing, source_dirty, destination_dirty);
-        const bool forced = !existing && !hooked;
-        if (!existing && hooked) skipped += 2;
-        const bool ok = o.source_rebuilds == (forced && source_dirty) && o.destination_rebuilds == (forced && destination_dirty) &&
-                        o.source_dirty == (source_dirty && !forced) && o.destination_dirty == (destination_dirty && !forced) &&
-                        smt::pop_jobs_node_skipped() == skipped;
-        if (!ok) { std::fprintf(stderr, "FAIL: differential round %d: existing %d, hooked %d\n", round, existing, hooked); return 1; }
-        engine_rebuilds += static_cast<std::uint64_t>(o.source_rebuilds + o.destination_rebuilds);
-        // The readers that come later: each rebuilds its node exactly when it is still dirty.
-        engine_rebuild(source.node()); engine_rebuild(destination.node());
-        if (source.rebuilds != (source_dirty ? 1 : 0) || destination.rebuilds != (destination_dirty ? 1 : 0) ||
-            source.node()[node_dirty] || destination.node()[node_dirty]) {
-            std::fprintf(stderr, "FAIL: differential round %d: a later reader does not rebuild a dirty node once\n", round);
-            return 1;
-        }
-        later_rebuilds += static_cast<std::uint64_t>(source.rebuilds + destination.rebuilds) - static_cast<std::uint64_t>(o.source_rebuilds + o.destination_rebuilds);
     }
 
     // ---- Restored ----
-    check((!enabled || MH_DisableHook(rebuild_entry) == MH_OK) && MH_Uninitialize() == MH_OK, "unhooked");
+    check(MH_Uninitialize() == MH_OK, "unhooked");
     o = run(false, true, true);
     check(o.source_rebuilds == 1 && o.destination_rebuilds == 1, "restored: the two rebuilds are forced again");
     std::printf("pop_jobs_node_batch_test: the engine's promotion code and rebuild routine on %s; %d promotions, plain and hooked, "

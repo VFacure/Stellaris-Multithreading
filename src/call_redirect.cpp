@@ -15,8 +15,9 @@ bool within(std::uintptr_t from, std::uintptr_t to) noexcept {
     return distance >= INT32_MIN && distance <= INT32_MAX;
 }
 
-// A fresh page within `reach` of `target`: the free region nearest below it, else the nearest above it.
-unsigned char* allocate_near(std::uintptr_t target) noexcept {
+}
+
+unsigned char* allocate_code_page_near(std::uintptr_t target) noexcept {
     SYSTEM_INFO system;
     GetSystemInfo(&system);
     const std::uintptr_t granularity = system.dwAllocationGranularity;
@@ -48,7 +49,6 @@ unsigned char* allocate_near(std::uintptr_t target) noexcept {
     }
     return nullptr;
 }
-}
 
 bool is_indirect_call(const unsigned char* site, std::uint32_t slot_offset) noexcept {
     std::uint32_t displacement;
@@ -60,7 +60,7 @@ bool prepare_call_redirects(const CallSiteTarget* targets, std::size_t count, Ca
     if (!count || count * relay_size > page_size) return false;
     for (std::size_t i = 0; i < count; ++i)
         if (!targets[i].site || !targets[i].function || !is_indirect_call(targets[i].site, targets[i].slot_offset)) return false;
-    unsigned char* page = allocate_near(reinterpret_cast<std::uintptr_t>(targets[0].site));
+    unsigned char* page = allocate_code_page_near(reinterpret_cast<std::uintptr_t>(targets[0].site));
     if (!page) return false;
     for (std::size_t i = 0; i < count; ++i) {
         const auto from = reinterpret_cast<std::uintptr_t>(targets[i].site) + 5;

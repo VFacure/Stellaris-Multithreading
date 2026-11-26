@@ -586,6 +586,51 @@
       "bit": 137438953472,
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
+    },
+    "ai_weight_cache": {
+      "bit": 274877906944,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "logistics_class_cache": {
+      "bit": 8796093022208,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "ai_unmet_monthly": {
+      "bit": 36028797018963968,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "rule_cache": {
+      "bit": 17179869184,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "opinion_cache": {
+      "bit": 549755813888,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "ai_colony_ships": {
+      "bit": 4503599627370496,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "ai_construction_ships": {
+      "bit": 9007199254740992,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "ai_boss_threat_floor": {
+      "bit": 18014398509481984,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "ai_opportunist_wars": {
+      "bit": 1152921504606846976,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
     }
   }
 }

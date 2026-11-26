@@ -71,6 +71,9 @@ Galaxy make_galaxy(FakeImage& image,const smt::WeeklyAiLayout& w,std::uint32_t c
         auto* vtable=image.base+w.country_ai_vtable_rva;
         std::memcpy(g.ais[i].data(),&vtable,8);
         std::memcpy(g.ais[i].data()+w.ai_country_offset,&id,4);
+        // The planner's week, month and year counters, far from running out: this test is about the planner's days,
+        // and tests/ai_cadence_test.cpp runs the counters through the engine's own planner.
+        for(const auto& counter:w.counters) { const std::int32_t distant=100000; std::memcpy(g.ais[i].data()+counter.offset,&distant,4); }
     }
     for(auto h:humans) { const std::int32_t players=1; std::memcpy(g.countries[h].data()+w.human_players_offset,&players,4); g.human[h]=true; }
     auto* entries=g.entries.data();

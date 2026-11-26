@@ -1,16 +1,84 @@
 #include "weekly_ai.hpp"
 #include "parallel_guard.hpp"
 #include <atomic>
+#include <mutex>
+#include <vector>
 
 namespace smt {
 AiPlanner original_ai_planner=nullptr;
 namespace {
-// Written once by configure_weekly_ai before the hook is enabled, then only read.
+// Written once by configure_weekly_ai (and enable_unmet_cadence) before the hook is enabled, then only read.
 const unsigned char* image=nullptr;
 WeeklyAiLayout bound{};
+bool unmet_enabled=false;
 std::atomic<std::uint64_t> skipped{0},passed{0};
 
 template<class T> T load(const unsigned char* at) noexcept { return *reinterpret_cast<const volatile T*>(at); }
+
+// C6: whether each country index had met a human that day. Two tables, one per day parity, so a table is never rebuilt
+// while the day it serves can still be read. The first thread that asks on a new day rebuilds that day's table.
+struct ContactDay { std::atomic<std::int32_t> day{-1}; std::vector<std::uint8_t> met; };
+ContactDay contact_days[2];
+std::mutex contact_lock;
+
+bool communicates(const unsigned char* from,const unsigned char* to) noexcept {
+    std::uint32_t flags=0;
+    const auto relation=reinterpret_cast<RelationFlags>(reinterpret_cast<std::uintptr_t>(image+bound.relation_flags.rva));
+    return ((*relation(from,&flags,to)>>bound.communications_bit)&1u)!=0;
+}
+
+void build_contacts(ContactDay& table) {
+    const auto* registry=load<const unsigned char*>(image+bound.country_registry_global_rva);
+    const std::uint32_t count=registry?load<std::uint32_t>(registry+bound.registry_count_offset):0;
+    const auto* entries=registry?load<const unsigned char*>(registry+bound.registry_entries_offset):nullptr;
+    const auto object=[&](std::uint32_t i) {
+        return load<const unsigned char*>(entries+i*bound.registry_entry_stride+bound.registry_entry_object_offset);
+    };
+    std::vector<const unsigned char*> humans;
+    for(std::uint32_t i=0;i<count;++i) if(const auto* c=object(i); c && !country_is_ai(c,bound)) humans.push_back(c);
+    table.met.assign(count,1);
+    if(humans.empty()) return;  // observer play: nobody to meet, every AI keeps the weekly cadence
+    for(std::uint32_t i=0;i<count;++i) {
+        const auto* c=object(i);
+        if(!c || !country_is_ai(c,bound)) continue;
+        bool met=false;
+        for(const auto* human:humans) if(communicates(c,human) || communicates(human,c)) { met=true; break; }
+        table.met[i]=met;
+    }
+}
+
+// The day's answer for the country's index; true (met) for anything the table does not cover.
+bool met_on(const unsigned char* country,std::int32_t today) {
+    if(today<0) return true;
+    ContactDay& table=contact_days[today&1];
+    if(table.day.load(std::memory_order_acquire)!=today) {
+        std::lock_guard<std::mutex> lock(contact_lock);
+        if(table.day.load(std::memory_order_relaxed)!=today) {
+            build_contacts(table);
+            table.day.store(today,std::memory_order_release);
+        }
+    }
+    const std::uint32_t index=load<std::uint32_t>(country+bound.country_id_offset)&0xffffffu;
+    return index>=table.met.size() || table.met[index]!=0;
+}
+}
+
+std::uint32_t ai_cadence_days(const void* country) noexcept {
+    if(!unmet_enabled || !image || !country) return bound.cadence_days;
+    const auto* c=static_cast<const unsigned char*>(country);
+    if(!country_is_ai(c,bound)) return bound.cadence_days;
+    try { return met_on(c,engine_day(image,bound))?bound.cadence_days:bound.unmet_cadence_days; }
+    catch(...) { return bound.cadence_days; }  // no memory for the day's table: keep the weekly cadence
+}
+
+bool met_a_human(const void* country) noexcept {
+    if(!image || !country) return true;
+    try { return met_on(static_cast<const unsigned char*>(country),engine_day(image,bound)); }
+    catch(...) { return true; }
+}
+
+void enable_unmet_cadence(bool enabled) noexcept {
+    unmet_enabled=enabled && bound.relation_flags.size && bound.unmet_cadence_days>bound.cadence_days;
 }
 
 std::int32_t engine_day(const unsigned char* base,const WeeklyAiLayout& layout) noexcept {
@@ -40,7 +108,7 @@ bool ai_cadence_skip(const void* country) noexcept {
     if(!image || !country || !parallel_work_allowed()) return false;
     const auto* c=static_cast<const unsigned char*>(country);
     if(!country_is_ai(c,bound) || country_at_war(c,bound)) return false;
-    return !cadence_day(load<std::uint32_t>(c+bound.country_id_offset),engine_day(image,bound),bound.cadence_days);
+    return !cadence_day(load<std::uint32_t>(c+bound.country_id_offset),engine_day(image,bound),ai_cadence_days(c));
 }
 
 void configure_weekly_ai(const unsigned char* base,const WeeklyAiLayout& layout) noexcept {
@@ -57,6 +125,16 @@ std::uintptr_t ai_planner_entry(void* ai) {
         const auto* country=country_by_id(image,bound,load<std::uint32_t>(object+bound.ai_country_offset));
         if(ai_cadence_skip(country)) {
             skipped.fetch_add(1,std::memory_order_relaxed);
+            // The planner's last work, which the engine does every day: its week, month and year counters.
+            auto* core=static_cast<unsigned char*>(ai);
+            for(const auto& counter:bound.counters) {
+                auto* days=reinterpret_cast<volatile std::int32_t*>(core+counter.offset);
+                *days=*days-1;
+                if(*days>0) continue;
+                using Update=void(*)(void*);
+                (*reinterpret_cast<const Update*>(load<const unsigned char*>(core)+counter.slot))(ai);
+                *days=counter.reset;
+            }
             // The value the country update returns when it does not plan today; every caller ignores it.
             return 1;
         }
