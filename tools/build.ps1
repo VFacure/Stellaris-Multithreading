@@ -22,7 +22,7 @@ foreach ($source in @('buffer.c','hook.c','trampoline.c','hde\hde64.c')) {
 }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\kernels_test.cpp" "$projectRoot\src\kernels.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\kernels_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Kernel test build failed' }
-& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -shared -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\src\extension.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\define_tuning.cpp" "$projectRoot\src\kernels.cpp" "$projectRoot\src\economic_batch.cpp" "$projectRoot\src\resource_scale.cpp" "$projectRoot\src\task_context.cpp" "$projectRoot\src\modifier_scratch.cpp" "$projectRoot\src\task_trace.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\stellaris_mt.dll"
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -shared -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\src\extension.cpp" "$projectRoot\src\fleet_trace.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\define_tuning.cpp" "$projectRoot\src\kernels.cpp" "$projectRoot\src\economic_batch.cpp" "$projectRoot\src\resource_scale.cpp" "$projectRoot\src\task_context.cpp" "$projectRoot\src\modifier_scratch.cpp" "$projectRoot\src\task_trace.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\stellaris_mt.dll"
 if ($LASTEXITCODE -ne 0) { throw 'Extension build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode -I "$projectRoot\src" "$projectRoot\tests\guard_test.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\guard_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Guard test build failed' }
@@ -53,3 +53,6 @@ if ($LASTEXITCODE -ne 0) { throw 'Define tuning test build failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Parallel guard test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\parallel_pool_test.cpp" "$projectRoot\src\parallel_pool.cpp" "$projectRoot\src\parallel_guard.cpp" -o "$out\parallel_pool_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Parallel pool test build failed' }
+# Fleet line (Balthazar): fleet and ship kernel observation (feature fleet_trace).
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\fleet_trace_test.cpp" "$projectRoot\src\fleet_trace.cpp" "$projectRoot\src\task_trace.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\fleet_trace_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Fleet trace test build failed' }

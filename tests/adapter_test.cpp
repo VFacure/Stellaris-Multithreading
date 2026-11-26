@@ -32,6 +32,13 @@ int main() {
         check((build->trace_flush.busy!=0)==((build->features&smt::task_trace)!=0),"flush gate layout present iff tracing offered");
         check((build->resource_scale.size!=0)==((build->features&smt::resource_scale)!=0),"resource scaling present iff used");
         check((build->trace_target_count==7)==((build->features&smt::task_trace)!=0),"seven trace targets iff tracing offered");
+        // Fleet line (Balthazar): fleet kernels listed iff fleet tracing is offered, ids 101.. in order, one per address.
+        check((build->fleet_trace_count!=0)==((build->features&smt::fleet_trace)!=0),"fleet kernels iff fleet tracing offered");
+        for(std::size_t i=0;i<build->fleet_trace_count;++i) {
+            const auto& kernel=build->fleet_traces[i];
+            check(kernel.id==101+i && kernel.size && kernel.abi<=1 && std::strlen(kernel.sha256)==64,"fleet kernel ids, sizes, abis and hashes");
+            for(std::size_t j=0;j<i;++j)check(build->fleet_traces[j].rva!=kernel.rva,"fleet kernels are distinct routines");
+        }
         for(std::size_t i=0;i<build->trace_target_count;++i)check(build->trace_targets[i].id==i+1,"trace ids are 1..7 in order");
         std::size_t forwarded=0;
         for(std::size_t i=0;i<build->trace_target_count;++i) {
@@ -62,8 +69,11 @@ int main() {
     check(current->trace_flush.disabled==0x989 && current->trace_flush.busy==0x940 && current->trace_flush.pending==0x941,"4.6.0 flush gates moved by 0x40");
     check(current->trace_dependency_count==2 && current->trace_targets[2].body==0 && current->trace_targets[3].body==1,
           "4.6.0 modifier pass B and pathfinding forward to their bodies");
+    check(current->fleet_trace_count==14 && current->fleet_traces[0].rva==0x3a1a60 && current->fleet_traces[13].rva==0x1843ec0,
+          "4.6.0 observes fourteen fleet and ship kernels, ship daily update first, fleet upkeep state last");
     const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
-    check(prototype && prototype->features==(smt::all_features&~smt::define_tuning),"4.4.6 prototype keeps every feature but define tuning");
+    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace)),"4.4.6 prototype keeps every feature but define tuning and fleet tracing");
+    check(prototype->fleet_trace_count==0 && prototype->fleet_traces==nullptr,"4.4.6 lists no fleet kernels");
     check(prototype->task_context_layout.flags_offset==0x10650 && prototype->task_context_layout.pointer_offset==0x10658,"4.4.6 TLS layout unchanged");
     check(prototype->modifier_scratch_layout.flags_offset==0x10404 && prototype->modifier_scratch_layout.entries_offset==0x10410 &&
           prototype->modifier_scratch_layout.inline_count==30,"4.4.6 scratch layout unchanged");

@@ -11,6 +11,7 @@
 #include "task_trace.hpp"
 #include "parallel_guard.hpp"
 #include "define_tuning.hpp"
+#include "fleet_trace.hpp"
 #include <cstring>
 
 static volatile LONG initialization=0;
@@ -77,6 +78,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features&smt::modifier_scratch) && !expected_routine(base,build->modifier_scratch)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
+    if((config.features&smt::fleet_trace) && !smt::fleet_kernels_match(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     if((config.features&smt::define_tuning) && !smt::defines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
@@ -104,7 +108,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     trace_enabled=(config.features&smt::task_trace)!=0;
     economic_enabled=(config.features&smt::economic_batch)!=0;
     if(trace_enabled && !smt::initialize_trace(SMT_TraceData,config.features))return smt::system_error;
+    // Fleet tracing shares the exported buffer; it initializes it when task tracing does not.
+    if(!trace_enabled && (config.features&smt::fleet_trace) && !smt::initialize_trace(SMT_TraceData,config.features))
+        return smt::system_error;
     if(MH_Initialize()!=MH_OK) return smt::hook_error;
+    if((config.features&smt::fleet_trace) && !smt::queue_fleet_trace_hooks(base,*build,SMT_TraceData)) return smt::hook_error;
     if((config.features&smt::byte_compare) &&
        MH_CreateHook(compare,reinterpret_cast<void*>(&smt::compare_bytes),nullptr)!=MH_OK) return smt::hook_error;
     if((config.features&smt::string_equal) &&

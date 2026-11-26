@@ -426,6 +426,11 @@
       "bit": 32768,
       "state": "disabled",
       "note": "Not recovered for this build."
+    },
+    "fleet_trace": {
+      "bit": 2048,
+      "state": "disabled",
+      "note": "Not recovered for the 4.4.6 prototype; the fleet kernels were mapped on 4.6.0 only."
     }
   }
 }

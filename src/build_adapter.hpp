@@ -26,6 +26,10 @@ enum class DefineKind : std::uint32_t { int32=0, fixed64=1 };
 struct DefineTuning { const char* name; Routine thunk; std::uintptr_t global_rva; DefineKind kind; std::int64_t vanilla; std::int64_t tuned; };
 // The engine's typed define readers, which every registration thunk tail-calls.
 struct DefineReaders { Routine int32; Routine fixed64; };
+// One fleet or ship parallel-for kernel the fleet_trace feature observes (fleet_trace.hpp). `abi` 0: the argument is
+// the work state itself ({next claim, ..., total at +0x18, chunk at +0x20}); 1: it is the parallel-for callable and the
+// state is the pointer at +8. Tests use `abi`; the hook forwards the one argument either way.
+struct FleetTraceTarget { std::uint32_t id; const char* name; std::uintptr_t rva; std::size_t size; const char* sha256; std::uint32_t abi; };
 
 // Everything version-specific about one exact executable, generated from its
 // reviewed manifest (research/builds/<id>/manifest.json). A feature bit absent
@@ -55,6 +59,8 @@ struct BuildAdapter {
     const DefineTuning* defines;
     std::size_t define_count;
     DefineReaders define_readers;
+    const FleetTraceTarget* fleet_traces;
+    std::size_t fleet_trace_count;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

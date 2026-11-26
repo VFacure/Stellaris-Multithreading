@@ -17,12 +17,12 @@ ADAPTERS = ROOT / 'src' / 'adapters'
 QUALIFIED = ('contract reviewed', 'standalone passed', 'runtime passed', 'performance accepted')
 STATES = QUALIFIED + ('discovered', 'disabled')
 FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8, task_trace=16,
-                modifier_scratch=32, resource_scale=64, define_tuning=32768)
+                modifier_scratch=32, resource_scale=64, define_tuning=32768, fleet_trace=2048)
 # Routines each feature hooks or validates before any code is modified.
 NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'string_equal'],
              economic_batch=['economic_container_pass'], task_context=['task_context_getter'],
              task_trace=['economic_container_pass'], modifier_scratch=['modifier_scratch_getter'],
-             resource_scale=['resource_scale'], define_tuning=[])
+             resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -30,10 +30,14 @@ ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_con
 GUARD = 'multiplayer_flag'
 PARALLEL_FEATURES_FROM = 128
 # Features at or above PARALLEL_FEATURES_FROM that split no work, so they need no multiplayer guard.
-SERIAL_FEATURES = ('define_tuning',)
+SERIAL_FEATURES = ('define_tuning', 'fleet_trace')
 DEFINE_KINDS = ('int32', 'fixed64')
 TRACE_IDS = (1, 2, 3, 4, 5, 6, 7)
 RANGE_TRACE_ID = 6
+# Fleet trace (Balthazar): ids 101.. in order, at most FLEET_TRACE_CAPACITY (src/fleet_trace.hpp), one-argument kernels.
+FLEET_TRACE_FIRST_ID = 101
+FLEET_TRACE_CAPACITY = 16
+FLEET_TRACE_ABIS = ('state', 'callable')
 
 
 def hexnum(value, what):
@@ -83,6 +87,24 @@ def check_defines(build, defines):
             raise SystemExit(f'{what}: duplicate define or global')
         names.add(value['name'])
         globals_.add(global_rva)
+
+
+def check_fleet_trace(build, fleet):
+    targets = fleet['targets']
+    if not 0 < len(targets) <= FLEET_TRACE_CAPACITY:
+        raise SystemExit(f'{build}: fleet_trace lists 1 to {FLEET_TRACE_CAPACITY} kernels')
+    if [t['id'] for t in targets] != list(range(FLEET_TRACE_FIRST_ID, FLEET_TRACE_FIRST_ID + len(targets))):
+        raise SystemExit(f'{build}: fleet_trace ids must run from {FLEET_TRACE_FIRST_ID} in order')
+    rvas = set()
+    for target in targets:
+        check_routine(f'{build}.fleet_trace.{target["name"]}', target)
+        if target['abi'] not in FLEET_TRACE_ABIS or target['arguments'] != 1:
+            raise SystemExit(f'{build}: fleet_trace {target["name"]} needs one argument and an abi in {FLEET_TRACE_ABIS}')
+        if any(e['kind'] == 'jump' for e in target['externals']):
+            raise SystemExit(f'{build}: fleet_trace {target["name"]} must have its own body, not forward')
+        if target['rva'] in rvas:
+            raise SystemExit(f'{build}: fleet_trace {target["name"]} duplicates a kernel')
+        rvas.add(target['rva'])
 
 
 def trace_body(build, target, dependencies):
@@ -157,6 +179,10 @@ def load(path):
         check_defines(build, manifest['defines'])
     elif 'defines' in manifest:
         raise SystemExit(f'{build}: define data present while define tuning is not qualified')
+    if mask & FEATURES['fleet_trace']:
+        check_fleet_trace(build, manifest['fleet_trace'])
+    elif 'fleet_trace' in manifest:
+        raise SystemExit(f'{build}: fleet trace data present while fleet tracing is not qualified')
     if GUARD in manifest['routines']:
         guard = manifest['routines'][GUARD]
         global_rva = hexnum(guard['global_rva'], f'{build} {GUARD}.global_rva')
@@ -226,6 +252,14 @@ def adapter_header(manifest, mask):
         defines, define_count = f'{ident}_defines', len(values)
         r = manifest['defines']['readers']
         readers = '{' + ','.join(f'{{{r[k]["rva"]},{r[k]["size"]},"{r[k]["sha256"]}"}}' for k in DEFINE_KINDS) + '}'
+    fleet_traces, fleet_trace_count = 'nullptr', 0
+    if mask & FEATURES['fleet_trace']:
+        targets = manifest['fleet_trace']['targets']
+        lines.append(f'inline constexpr FleetTraceTarget {ident}_fleet_traces[]={{')
+        lines += [f'    {{{t["id"]},"{t["name"]}",{t["rva"]},{t["size"]},"{t["sha256"]}",{FLEET_TRACE_ABIS.index(t["abi"])}}},'
+                  for t in targets]
+        lines.append('};')
+        fleet_traces, fleet_trace_count = f'{ident}_fleet_traces', len(targets)
     lines += [f'inline constexpr BuildAdapter {ident}{{',
               f'    "{build}","{manifest["game_label"]}","{identity["sha256"]}",{identity["image_size"]},{identity["timestamp"]},',
               f'    {mask},',
@@ -237,7 +271,8 @@ def adapter_header(manifest, mask):
               f'    {routine_literal(manifest, "resource_scale", mask)},',
               f'    {trace_targets},{trace_dependencies},{trace_counts},{flush},',
               f'    {guard_literal(manifest)},',
-              f'    {defines},{define_count},{readers}',
+              f'    {defines},{define_count},{readers},',
+              f'    {fleet_traces},{fleet_trace_count}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

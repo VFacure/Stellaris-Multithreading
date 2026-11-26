@@ -7,6 +7,11 @@ import statistics
 
 TASKS={1:'economic_containers',2:'modifier_pass_a',3:'modifier_pass_b',4:'pathfinding_lookup',5:'ai_update',
        6:'modifier_range_b',7:'modifier_flush'}
+# Feature fleet_trace (bit 2048): fleet and ship worker kernels, ids from the build manifest's fleet_trace table.
+TASKS.update({101:'ship_daily_self',102:'ship_daily_modifier_check',103:'ship_update_parallel',104:'ship_monthly_self',
+              105:'fleet_order_pathfinding',106:'ship_precalc_modifiers',107:'fleet_precalc_modifiers',
+              108:'ship_move_update',109:'fleet_move_update',110:'fleet_only_update',111:'ship_move_finalize',
+              112:'ship_aura_update',113:'ship_upkeep',114:'fleet_upkeep_state'})
 
 def union(intervals):
     merged=[]

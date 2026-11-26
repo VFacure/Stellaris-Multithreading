@@ -1,6 +1,11 @@
 """Discovery report for the fleet and ship worker kernels of one executable (feature fleet_trace). Static only.
 
     python tools/fleet_kernels.py --exe <stellaris.exe> --expected-sha256 <hash> --output <report.json>
+    python tools/fleet_kernels.py --exe <stellaris.exe> --fixture research/builds/<id>/manifest.json
+                                  --output research/private/<id>
+
+The second form writes the private test fixture fleet_kernels.bin from the reviewed manifest (never from this
+tool's own list): each kernel must match its reviewed hash and external references exactly.
 
 Each kernel is located by its RTTI-named parallel-for callable (tools/map_parallel_tasks.py lists them) and is given
 here by address. The tool decodes each one completely, measures it, hashes it, lists its external references in the
@@ -16,6 +21,7 @@ tests/fleet_trace_test.cpp on the extracted bytes, not here.
 import argparse
 import hashlib
 import json
+import struct
 from pathlib import Path
 
 import capstone
@@ -96,16 +102,51 @@ def hookable_prefix(binary, code, rva):
     return False
 
 
+def fixture(binary, manifest_path, output):
+    """fleet_kernels.bin: b'SMTFLT01', count, then per kernel id, abi (0 state, 1 callable), size and its bytes."""
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    if manifest['executable']['sha256'] != binary.sha256:
+        raise SystemExit('The manifest names another executable')
+    if manifest['features']['fleet_trace']['state'] == 'disabled':
+        raise SystemExit('fleet_trace is disabled for this build')
+    targets = manifest['fleet_trace']['targets']
+    data = bytearray(b'SMTFLT01' + struct.pack('<I', len(targets)))
+    for target in targets:
+        rva, size = int(target['rva'], 16), target['size']
+        code = binary.read(rva, size)
+        if len(code) != size or hashlib.sha256(code).hexdigest() != target['sha256']:
+            raise SystemExit(f'{target["name"]}: bytes differ from the reviewed manifest')
+        reviewed = [(e['kind'], int(e['offset'], 16), int(e['target'], 16)) for e in target['externals']]
+        if externals(binary, code, rva) != reviewed:
+            raise SystemExit(f'{target["name"]}: external references differ from the manifest')
+        data += struct.pack('<III', target['id'], ('state', 'callable').index(target['abi']), size) + code
+    output.mkdir(parents=True, exist_ok=True)
+    (output / 'fleet_kernels.bin').write_bytes(bytes(data))
+    record = dict(build_id=manifest['build_id'], executable_sha256=binary.sha256, game_launched=False,
+                  fixture='fleet_kernels.bin', sha256=hashlib.sha256(data).hexdigest(), kernels=len(targets))
+    (output / 'fleet_kernels_fixture.json').write_text(json.dumps(record, indent=2) + '\n', encoding='utf-8', newline='\n')
+    print(f'Wrote fleet_kernels.bin with {len(targets)} kernels; game was not launched')
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--exe', required=True)
-    parser.add_argument('--expected-sha256', required=True)
+    parser.add_argument('--expected-sha256')
+    parser.add_argument('--fixture', type=Path, help='reviewed manifest; write the test fixture instead of a report')
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
+    expected = args.expected_sha256
+    if args.fixture:
+        expected = json.loads(args.fixture.read_text(encoding='utf-8'))['executable']['sha256']
+    if not expected:
+        parser.error('supply --expected-sha256 or --fixture')
     try:
-        binary = Binary(args.exe, expected_sha256=args.expected_sha256)
+        binary = Binary(args.exe, expected_sha256=expected)
     except ValueError as error:
         raise SystemExit(str(error))
+    if args.fixture:
+        fixture(binary, args.fixture, args.output)
+        return
     targets, problems = [], []
     for task, name, rva, abi, owner in KERNELS_4_6_0:
         size = kernel_size(binary, rva)

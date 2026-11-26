@@ -54,7 +54,7 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 |---|---|---|---|
 | A1 | Multiplayer refusal (DLL/injector), and the single-player decision recorded in `DECISIONS.md` and `Project Conception.md` | none | done (C-91, Caspar: DLL refuses multiplayer, status 8; injector exit 9) |
 | A2 | Map the largest serial stretches of the daily and monthly tick; ranked list in `research/` | none | done (C-91, Caspar: `research/Serial Targets.md`, 9 stretches) |
-| A3 | Parallelise the top one or two serial stretches from A2 | A2 | running (C-92, Caspar; the guarded pool is built, the country split is in progress) |
+| A3 | Parallelise the top one or two serial stretches from A2 | A2 | running (C-93, Caspar on Fable medium; C-92 recovered `CCountry::DailyUpdate` call by call, blocked on RNG, messages and script) |
 | A4 | One AI empire per thread for daily and monthly country work | A2 | queued |
 | A5 | Work ahead: compute the next day's independent work while today finishes | A3 | queued |
 | A6 | Parallelise the next targets from A2's list, one task per target | A3 | queued |

@@ -90,6 +90,8 @@ try {
     if ($manifest.routines.PSObject.Properties.Name -contains 'multiplayer_flag') {
         Invoke-RecordedTest 'multiplayer guard against the engine is_multiplayer evaluator' "$out\parallel_guard_test.exe" @($BuildId, "$FixtureDirectory\multiplayer_flag.bin")
     }
+    # Fleet line (Balthazar): fixture from tools\fleet_kernels.py --fixture.
+    Invoke-RecordedTest 'fleet and ship kernel observation' "$out\fleet_trace_test.exe" @($BuildId, "$FixtureDirectory\fleet_kernels.bin") 'fleet_trace'
     Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard' "$out\parallel_pool_test.exe" @()
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.
     Invoke-RecordedTest 'trace protocol, overlap analysis and owned-process capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_task_trace.py", "$out\task_trace_test.exe")

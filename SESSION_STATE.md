@@ -2,6 +2,27 @@
 
 Updated 2026-11-25.
 
+## 2026-11-25 (C-92, Caspar): A3 target #1 recovered; no split proven safe yet
+
+`CCountry::DailyUpdate` `0x7bdd90` is recovered call by call in `research/Country Daily Split.md`, from the evidence
+`research/private/4_6_0_6b23d65a/country_daily_callgraph.json` made by the new `tools/map_country_daily.py`. That tool
+works per call site, over a depth-6 static subtree. It records RNG, messages, global writes (MSVC static-init blocks
+counted apart), atomics, allocation and unresolved virtual calls. `--root` maps one level down.
+
+Result: of the 115 call sites, the 24 proven pure total 1,090 bytes. Every heavy subtree draws the main-thread RNG
+(`0x1c2df80`), posts messages (`0x3c2510`), or runs script through 57–1,062 virtual calls. So no split was built: none
+would be both correct and faster on this evidence. No source, build or DLL changed, and no test ran, because there is
+nothing new to test. The note names what unblocks it: resolving the trigger evaluator's virtual calls, or the owner's
+profile choosing which phase is worth the proof.
+
+Seam with Melchior (M-53), agreed by message: the country loop `0x2fa590..0x2fa708`, its call at `0x2fa6d9` and
+`0x7bdd90` are Caspar's. Melchior's hooks sit only on the economy and job recompute routines below it. A future
+pre-pass may call `smt::ai_cadence_skip(country)` read-only. That predicate must be pure, lock-free, allocation-free
+and stable for the whole day. Neither worker edits the other's hook.
+
+The loop also calls `0x2e70d0(gamestate, 0)` after every second country: a time-throttled pump on the session object.
+A hook on the call site keeps that cadence; a hook on the loop would have to reproduce it.
+
 ## 2026-11-25 (C-91, Caspar): single-player guard, serial-stretch map, parallel pool
 
 **Single-player only** (owner): recorded in `DECISIONS.md` and `Project Conception.md` section 6. Enforcement uses the

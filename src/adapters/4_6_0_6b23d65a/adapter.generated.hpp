@@ -21,9 +21,25 @@ inline constexpr DefineTuning build_4_6_0_6b23d65a_defines[]={
     {"AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS",{0x416270,29,"37070f1a2c8806b533566864dbeee3de50c9d8ab5f2c3f28ec64af435042bf7b"},0x33415f8,DefineKind::int32,30,60},
     {"DEFAULT_CHANGE_JOB_THRESHOLD",{0x41b1e0,29,"4c3853985228c18fce48783e97d782d5c0bbb73f9ef069dfccf6099a76323504"},0x337d650,DefineKind::fixed64,105000,110000},
 };
+inline constexpr FleetTraceTarget build_4_6_0_6b23d65a_fleet_traces[]={
+    {101,"ship_daily_self",0x3a1a60,587,"e3ef7d60de8c64ffed51c215f27d3e9ed742bd389bc3f73442c99d50f4c7fc97",0},
+    {102,"ship_daily_modifier_check",0x3a1cb0,746,"ffee9b9db39ba970bc3dc033f7a14f28c81ae560d77852cab61e249b7c5e8c2a",0},
+    {103,"ship_update_parallel",0x39e490,107,"7cdb99986a39faa75962abcd9c2122c0adcac993e3414a78fdcb9636b0ded6a0",1},
+    {104,"ship_monthly_self",0x3a0170,583,"1112b65d720f2487f07ec79c16ffba121b5798bea82ec53a26336e3da1c00fe1",0},
+    {105,"fleet_order_pathfinding",0x3a17e0,633,"e5bff7752adb99dd198c1e98144615c68bbde93d5460c7c091470c2cb8f10e41",0},
+    {106,"ship_precalc_modifiers",0x3a3fb0,697,"6b6bffdaef13e953214e7b3b97a63112687b6b67a1efe33b37fda89301c92768",0},
+    {107,"fleet_precalc_modifiers",0x3a6a80,845,"3e60b38aa1f0d4e42ba0917f795cd73036ee10c0adea7d6b1a5903bf186ccfe0",0},
+    {108,"ship_move_update",0xf5bd00,639,"888826e3bb3c6dd38800ec2954ea0b90e90d6499b18516ed79bda1e666d38771",0},
+    {109,"fleet_move_update",0xf5b7e0,507,"af39cc4f02fd5cf90c9c8884c13534206f70438196bd7bb970038246df357732",1},
+    {110,"fleet_only_update",0xf5bf80,586,"158dd7314bb4ad2e0bd553195b6667b567d192dd709f683dd38ad29c2b848b5e",0},
+    {111,"ship_move_finalize",0xf5ba40,694,"a5539f929b3f73c35aa7aaaf899a349da4fd55bad879c53fa396ef5449cd7dac",0},
+    {112,"ship_aura_update",0xeae670,571,"731a74f7dba0853b9b5894039b994288e6635bc597cd5be9518f7f1ea085ca6f",0},
+    {113,"ship_upkeep",0x1843c20,661,"cf174e6493fd4cb12e0c7d639badc87b9c3ac3013289141933b31671f7776b74",0},
+    {114,"fleet_upkeep_state",0x1843ec0,926,"c491782f1035c5c9f268f2ea9ffc3a35779e18c7d87b6a9cac0d2599e55065ca",0},
+};
 inline constexpr BuildAdapter build_4_6_0_6b23d65a{
     "4_6_0_6b23d65a","Corona Borealis v4.6.0 (3d1a)","6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c",61132800,1794555372,
-    32895,
+    34943,
     {0x21dd480,199,"bb25b7df06bab2dbc8b2d54fb1df15e7b5cb1e9edcb553b06a82dde63998f27d"},
     {0x173d60,68,"c174dffbd4504ecb5a6293d4b9de670a9a346dd96bc5926f814b989f6064a07d"},
     {0x1840ce0,201,"ee1d8ad214dc9fd31e401b23cfafb53a81406adc4198cd149aedb22ad9d7d51d"},0x181d9c0,
@@ -32,6 +48,7 @@ inline constexpr BuildAdapter build_4_6_0_6b23d65a{
     {0x463e20,297,"587cad6faf5fddfdb004ed4397c3000ac7205cd7dbb8665ea478ba0ff73aba39"},
     build_4_6_0_6b23d65a_trace_targets,build_4_6_0_6b23d65a_trace_dependencies,7,2,{0x989,0x940,0x941},
     {{0x1b22c40,54,"37a70ff05b3f02a46b10ab18dc9803aa6d26cffc765df2b4caaaf674e6d6a0c9"},0x3341140,0x180},
-    build_4_6_0_6b23d65a_defines,3,{{0x41cb30,244,"d1fdd13012e08c40475a7cd52ed3e07700114f35c054dd31f0e0f01417721aad"},{0x41cc30,237,"6b0589ec2cd219db5de27bcd000c4efc18e8b4f996b6fddd635ea942de1f34fc"}}
+    build_4_6_0_6b23d65a_defines,3,{{0x41cb30,244,"d1fdd13012e08c40475a7cd52ed3e07700114f35c054dd31f0e0f01417721aad"},{0x41cc30,237,"6b0589ec2cd219db5de27bcd000c4efc18e8b4f996b6fddd635ea942de1f34fc"}},
+    build_4_6_0_6b23d65a_fleet_traces,14
 };
 }
