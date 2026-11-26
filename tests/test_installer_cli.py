@@ -1,4 +1,4 @@
-"""smt_install.exe as the player runs it, on fake game folders (never the real game).
+r"""smt_install.exe as the player runs it, on fake game folders (never the real game).
 
 Usage: python tests/test_installer_cli.py BUILD_DIRECTORY\smt_install.exe
 

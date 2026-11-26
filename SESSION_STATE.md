@@ -197,7 +197,10 @@ additions: `smt_api.hpp`, `build_adapter.hpp` (`SaveWriterLayout`, last adapter 
 For I5 also: `code_patch.*`, `task_trace.*`, `inject_main.cpp`, `capture_task_trace.py`, `guard_test.cpp`,
 `task_trace_test.cpp`, `test_task_trace.py`.
 
-Evidence: EVIDENCE_PLACEHOLDER No game was launched.
+Evidence: `research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `passed`: 35 groups passed and the
+injection test skipped by the owner's order, DLL `67ee08f7…74ed2936f` in `build-caspar\`, built by the unmodified
+`tools\build.ps1` with Balthazar's and Melchior's work of that moment in it. `save_writer_verification.json`,
+`pop_jobs_single_pass_verification.json` and `save_format_verification.json` are beside it. No game was launched.
 
 ## 2026-11-25 (C-94, Caspar): A3: no subtree can be proven safe on a worker offline; research cadence shipped (bit 256); script classes recovered
 
