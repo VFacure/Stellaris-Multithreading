@@ -47,7 +47,11 @@ Files:
   `BuildAdapter` field), the generator, both manifests (4.4.6: disabled), `extension.cpp` (`ai_mid_hooks` grows to 9),
   `build.ps1`, `test.ps1`, README, TESTING step 25, the CHANGELOG and `research/Fleet Performance.md` (B-30).
 
-Evidence: FULL_RUN_PENDING
+Evidence: standalone only. `galaxy_offscreen_test` passed against the regenerated 4.6.0 adapter after the move to the
+second word, and 18 of 18 source mutations were caught. The recorded full run is owed to the merge: the tree did not
+link while Caspar's C-99 was in flight (`research_split.cpp` reads `SafetyNetStats` fields that did not exist yet), and
+the Star takes one recorded full run for everyone at integration (I2). `extension.cpp` with this wiring compiled; only
+the link and that file failed.
 
 ## 2026-11-26 (M-60, Melchior): C7 and C8 built (second word, bits 43 and 44); C10 blocked with evidence
 

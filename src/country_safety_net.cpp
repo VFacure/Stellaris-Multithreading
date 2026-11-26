@@ -29,7 +29,7 @@ struct Span { std::uintptr_t begin,end; DWORD original; };
 struct alignas(16) Run {
     CONTEXT resume;                      // where an abandoned run resumes: inside run_fenced, its frame intact
     volatile LONG aborted=0;             // the handler abandoned it
-    volatile LONG discarded=0;           // its results must not be kept (aborted, tainted, or a stepped window)
+    volatile LONG discarded=0;           // its results must not be kept (aborted or tainted)
     std::size_t index=0;
     RandomStream stream;
     std::vector<DeferredRecord> calls;

@@ -132,7 +132,7 @@ std::uintptr_t research_daily_entry(void* status,void* b,void* c,void* d) {
                 counts.fallbacks+=stats.fallbacks; counts.violations+=stats.violations; counts.neighbour_writes+=stats.neighbour_writes;
                 counts.faults+=stats.faults; counts.tainted+=stats.tainted; counts.foreign_steps+=stats.foreign_steps;
                 counts.bystander_waits+=stats.bystander_waits; counts.bystander_steps+=stats.bystander_steps;
-                counts.stepped_windows+=stats.stepped_windows; counts.unfenced_passes+=stats.unfenced_passes;
+                counts.unfenced_passes+=stats.unfenced_passes;
                 counts.protect_failures+=stats.protect_failures;
             }
         } catch(...) {

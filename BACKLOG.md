@@ -62,7 +62,7 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 | A2 | Map the largest serial stretches of the daily and monthly tick; ranked list in `research/` | none | done (C-91, Caspar: `research/Serial Targets.md`, 9 stretches) |
 | A3 | **Diagnostic first (owner agreed 2026-11-26):** Caspar builds the diagnostic DLL (C-98), the Star runs it in game with backups, and the logged cross-empire writes decide which pieces go parallel. Parallelise the top one or two serial stretches from A2 | A2 | done: run 1, by the owner in game on 2026-11-26 (2245 save, 1,792 watched calls). The research subtree touches no other country; its only out-of-country writes are the main RNG (`random_state`/`random_last` from `0x1c2df80`), which the per-country streams cover. Runs 2 (`research,reads`) and 3 (`projects,diplomacy,detection`) are still to do |
 | A4 | One AI empire per thread for daily and monthly country work | A2 | queued |
-| A5 | Work ahead: compute the next day's independent work while today finishes | A3 | queued |
+| A5 | Work ahead: compute the next day's independent work while today finishes | A3 | queued (B-31, Balthazar on Opus high, after B-30) |
 | A6 | Parallelise the next targets from A2's list, one task per target | A3 | running (C-99, Caspar on Opus high: the runtime safety-net split, applied first to the research subtree; the Star runs the A3 diagnostic meanwhile) |
 
 ## Line B: fleets and pathfinding (Balthazar)
@@ -87,9 +87,9 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 | C6 | Even coarser updates for empires the player has not met (monthly, scaled results), on top of C3's weekly AI | C3 | done (M-58, Melchior: 2^55 ai_unmet_monthly) |
 | C7 | Scripted events and triggers, engine side only (no event or script files edited): spread the periodic pulses across days and cache repeated trigger results within a day | none | partly done (M-60, Melchior: Feature2 43 pulse_spread; the within-day trigger-result cache runs in M-61) |
 | C8 | Cheaper approximate maths where exactness doesn't matter (AI scoring, threat, fleet power estimates) | none | done (M-60, Melchior: Feature2 44 ai_threat_day_cache) |
-| C9 | UI and rendering: throttle outliner, planet-view and tooltip refresh, and skip preparing off-screen systems (ghosting is acceptable) | none | running (B-30, Balthazar on Opus high; B-29 shipped 2^45 cursor_eta_throttle) |
+| C9 | UI and rendering: throttle outliner, planet-view and tooltip refresh, and skip preparing off-screen systems (ghosting is acceptable) | none | done (B-29/B-30, Balthazar: cursor_eta_throttle 2^45, galaxy_offscreen_skip; the planet view and rows already self-throttle under render_cap; the outliner was settled at −0.1% upstream) |
 | C10 | Autosave off the main thread | none | done as far as evidence allows (save_fast_writer 2^19 and save_fast_format 2^21; the engine already zips and writes saves on its job system, and moving gamestate serialization off-thread needs a full state snapshot, see `research/Event Pulses and AI Maths.md`) |
-| C11 | Memory: reuse hot short-lived allocations through pools | none | running (B-30 after C9; alloc_cache 2^32 and mimalloc_heap 2^48 already landed) |
+| C11 | Memory: reuse hot short-lived allocations through pools | none | done (alloc_cache 2^32 and mimalloc_heap 2^48; B-30 found no further pool worth building, see `research/Memory Pools.md`) |
 
 ## Line P: adopting prior art (owner, 2026-11-25)
 

@@ -103,6 +103,9 @@ try {
     # Country write watch (Caspar): no fixture; the engine's candidates are checked by tools\country_write_watch.py. The test
     # runs the write-only mode itself and the mode with reads in a child process, because a process binds the watch once.
     Invoke-RecordedTest 'country write watch: accesses to other countries and watched globals logged and let through, pages restored, with and without reads' "$out\country_write_watch_test.exe" @($BuildId) 'country_write_watch'
+    # Safety net and research split (Caspar, A6): model countries and a model galaxy; no fixture.
+    Invoke-RecordedTest 'safety net: fenced runs kept or discarded and run serially, results equal the serial run, threads beside the pass wait' "$out\country_safety_net_test.exe" @() 'research_split'
+    Invoke-RecordedTest 'research split: AI modifiers computed ahead on the net, lazy writers serial, humans and tooltips on the engine path, no pass in multiplayer' "$out\research_split_test.exe" @($BuildId) 'research_split'
     # Multiplayer guard: only a build whose manifest has the guard routine; its fixture comes from tools\extract_parallel_fixtures.py.
     if ($manifest.routines.PSObject.Properties.Name -contains 'multiplayer_flag') {
         Invoke-RecordedTest 'multiplayer guard against the engine is_multiplayer evaluator' "$out\parallel_guard_test.exe" @($BuildId, "$FixtureDirectory\multiplayer_flag.bin")
