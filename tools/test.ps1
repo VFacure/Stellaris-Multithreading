@@ -118,16 +118,26 @@ try {
     Invoke-RecordedTest 'megastructure affordability: the engine CanAfford behind the per-search cache, two threads' "$out\mega_afford_cache_test.exe" @($BuildId, "$FixtureDirectory\mega_afford_cache.bin") 'mega_afford_cache'
     # Tick batching (Melchior): fixture from tools\tick_batch.py --fixture.
     Invoke-RecordedTest 'tick batching: the engine CheckTick, plain and hooked, at every speed' "$out\tick_batch_test.exe" @($BuildId, "$FixtureDirectory\tick_batch.bin") 'tick_batch'
+    # Income target rounds (Melchior): fixture from tools\income_target_rounds.py --fixture.
+    Invoke-RecordedTest 'income target rounds: the engine CalculateIncomeTarget, plain and hooked, flat, nested and threaded' "$out\income_target_rounds_test.exe" @($BuildId, "$FixtureDirectory\income_target_rounds.bin") 'income_target_rounds'
+    # Fleet intel cache (Melchior): fixture from tools\fleet_intel_cache.py --fixture.
+    Invoke-RecordedTest 'fleet intel cache: the engine intel lookup, plain and behind the search-scoped cache, two threads' "$out\fleet_intel_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_intel_cache.bin") 'fleet_intel_cache'
     # Fleet power cache (Balthazar): fixture from tools\fleet_power_cache.py --fixture.
     Invoke-RecordedTest 'fleet power cache: the engine CalcMilitaryPower behind the GUI-site cache, differential' "$out\fleet_power_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_power_cache.bin") 'fleet_power_cache'
     Invoke-RecordedTest 'fleet upgrade cache: the upgrade button answer with the engine CString append, differential' "$out\fleet_upgrade_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_upgrade_cache.bin") 'fleet_upgrade_cache'
     Invoke-RecordedTest 'fleet reinforce throttle: the fleet manager expensive pass at most once a second' "$out\fleet_reinforce_throttle_test.exe" @($BuildId, "$FixtureDirectory\fleet_reinforce_throttle.bin") 'fleet_reinforce_throttle'
+    Invoke-RecordedTest 'tooltip cache: the engine CString assign and reset behind the redirected provider calls, differential' "$out\tooltip_cache_test.exe" @($BuildId, "$FixtureDirectory\tooltip_cache.bin") 'tooltip_cache'
+    Invoke-RecordedTest 'cursor path cache: the cursor and hover indicator CalcCanMoveTo answers, differential' "$out\cursor_path_cache_test.exe" @($BuildId, "$FixtureDirectory\cursor_path_cache.bin") 'cursor_path_cache'
     # Fast save writer (Caspar): fixture from tools\save_writer.py --fixture.
     Invoke-RecordedTest 'fast save writer: the engine writer routines, plain and hooked, over random save text' "$out\save_writer_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_fast_writer'
     # Single pop-job pass (Caspar): fixture from tools\pop_jobs_single_pass.py --fixture.
     Invoke-RecordedTest 'single pop-job pass: the engine daily caller, two passes plain and one hooked' "$out\pop_jobs_single_pass_test.exe" @($BuildId, "$FixtureDirectory\pop_jobs_single_pass.bin") 'pop_jobs_single_pass'
     # Fast save formats (Caspar): fixture from tools\save_format.py --fixture.
     Invoke-RecordedTest 'fast save formats: the engine printf thunks, plain and hooked, against the C runtime' "$out\save_format_test.exe" @($BuildId, "$FixtureDirectory\save_format.bin") 'save_fast_format'
+    # Modifier cascade gate (Caspar): fixture from tools\modifier_cascade_gate.py --fixture.
+    Invoke-RecordedTest 'modifier cascade gate: the engine rebuild and site routines, cascades only on changed content' "$out\modifier_cascade_gate_test.exe" @($BuildId, "$FixtureDirectory\modifier_cascade_gate.bin") 'modifier_cascade_gate'
+    # Allocation cache (Caspar): fixture from tools\alloc_cache.py --fixture.
+    Invoke-RecordedTest 'allocation cache: the engine operator new and free on a counted heap, reuse on one thread and on eight' "$out\alloc_cache_test.exe" @($BuildId, "$FixtureDirectory\alloc_cache.bin") 'alloc_cache'
     Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard' "$out\parallel_pool_test.exe" @()
     Invoke-RecordedTest 'country split: one pass per country, serial replay in order, streams, failure' "$out\country_split_test.exe" @()
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.

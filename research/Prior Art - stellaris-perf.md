@@ -34,8 +34,8 @@ order ranks by measured gain, then by how directly it serves the owner's fleet c
 | `tick_render_fps`, `render_cap_between_ticks` | Cap `RenderFrame` at 10 fps inside ticks, and between ticks while the simulation runs | −4.4 % (inside ticks), then −9.9 % more (between ticks), late game | **Bit 16384 `render_cap`**, built in B-24 | 3 |
 | `ui_power_cache`, `fleet_manager_cache` | Cache `CFleet::CalcMilitaryPower` inside per-frame GUI updates (≤1 s, never across a game day, keyed by fleet, ship array and count) | Fleet window entry 0.95 → 0.34 ms per GUI update with a 139-ship fleet selected | **Bit 8388608 `fleet_power_cache`**, built in B-25 (below) | 4 |
 | `fleet_upgrade_cache` | Keep the upgrade button's affordability check (≤1 s, no input, same day) | Largest item of the fleet window's update | **Bit 16777216 `fleet_upgrade_cache`**, built in B-25 (below) | 5 |
-| `tooltip_cache` | Keep a tooltip's content while nothing that could change it happened (≤250 ms) | Tooltips built 70–90 times less | New port **P2-tooltip** (C9) | 6 |
-| `cursor_path_cache` | Keep the cursor's and hover indicator's path check (≤0.5 s, same day) | 0.15–0.25 ms per GUI update, then twice a second | New port **P2-cursor** (B5's line) | 7 |
+| `tooltip_cache` | Keep a tooltip's content while nothing that could change it happened (≤250 ms) | Tooltips built 70–90 times less | **Bit 2^26 `tooltip_cache`**, built in B-26 (below) | 6 |
+| `cursor_path_cache` | Keep the cursor's and hover indicator's path check (≤0.5 s, same day) | 0.15–0.25 ms per GUI update, then twice a second | **Bit 2^40 `cursor_path_cache`**, built in B-26 (below) | 7 |
 | `fleet_manager_reinforce_ms` | Run the fleet manager's reinforcement pass at most once a second | Display only; window open only | New port **P2-reinforce** | 8 |
 
 **The owner's "100 ships lag even when stationary".** Their GUI measurements answer what the static reading in
@@ -191,21 +191,57 @@ has changed since it was computed, for less than a second. An answer computed wi
 The hook is on the grid update, from that one call site only. It clears a set flag when the last pass was let through
 less than a second ago. `tools/fleet_reinforce_throttle.py` checks each of these instructions.
 
-### Not reached in B-25
+## The GUI caches (B-26)
 
-- `tooltip_cache`: located on 4.6.0, not built. The port needs both call sites redirected through our code, a
-  snapshot and restore of the static tooltip with the engine's own CString assign, and the mouse position as the
-  engine reads it. The anchors:
-  - `CTooltipManager::Update` is `0x11432b0`. It reads `TOOLTIP_TIME`, `TOOLTIP_DELAYED_TIME` and
-    `TOOLTIP_TIMER_LOCK_TIME`.
-  - The handler getter is the 6-byte `call [rax+0x230]` (vtable slot 70) at `0x1143536`, on the hovered object.
-  - The handler's `GetToolTip` is `call [rax]` at `0x114356f`, called with (handler, object, tip).
-  - The idler's `BuildToolTip` is the 6-byte `call [rax+0x100]` (slot 32) at `0x11435a6`, on the idler global
-    `0x3341138`, with (idler, object, tip).
-  - The static tooltip is at `0x2a997c0`, and its strings are reset just before.
-- `cursor_path_cache`: needs `CFleetMovementManager::CalcCanMoveTo` and the cursor and hover-indicator call sites. The
-  movement routine `0xe32f70`, which names `FLEET_NO_PATH`, is not it: its third argument is an output.
-- The outliner every 500 ms: the define `OUTLINER_UPDATE_EVERY_N_FRAMES` (`NInterface`, global `0x33412cc`) is
-  registered on 4.6.0 but read by no instruction, so define tuning cannot set the interval.
-  `CCountryTabbedOutliner::Update` (their hook; "two wall-clock timers") is not yet located. They measured −0.1 %
-  (inconclusive) and did not ship it.
+### Bit 2^26 `tooltip_cache` (their `tooltip_cache`)
+
+`CTooltipManager::Update` is `0x11432b0` on 4.6.0: the one routine that reads the globals of all three defines
+`TOOLTIP_TIME`, `TOOLTIP_DELAYED_TIME` and `TOOLTIP_TIMER_LOCK_TIME`. Each frame it resets the static tooltip
+`0x2a997c0` with `0x2d9590` and asks for its content again:
+
+| What | Where on 4.6.0 |
+| --- | --- |
+| The tooltip | four CStrings 0x30 apart (the MSVC string at +0x10), then 16 bytes of state at +0xc0 |
+| The hovered object's handler getter | `call [rax+0x230]` at `0x1143536`; the handler's GetToolTip is `call [rax]` at `0x114356f` |
+| The idler's BuildToolTip | `call [rax+0x100]` at `0x11435a6`, on the idler global `0x3341138` |
+| The mouse, as Update reads it | idler +0xf8, `call [rax+0xc8]` at `0x1143353` |
+| The CString assign | `0x173dd0`, the one Update itself uses |
+
+Their design is kept: the getter's site hands out a stand-in handler whose slot 0 is the cache, the idler's site
+reaches the cache directly, and each site keeps what its provider wrote, keyed on the provider, its virtual, the object
+and its class, the tooltip's text lengths before the call, the game day, the input epoch and the mouse. Nothing is kept
+within 100 ms of an input, and nothing lives past 250 ms.
+
+The redirect differs. They hook each call instruction with a jump to a `push ; jmp` thunk, so the provider returns to
+an address no call pushed. Here each six-byte call becomes `call rel32 ; nop` to a relay near the image
+(`src/call_redirect.*`): the engine still makes a real call, its return address stays inside Update, and its unwind
+data and any hardware shadow stack stay right. The sites are written with the code-patch rules (every other thread
+suspended, none inside a site, all or nothing).
+
+`tools/tooltip_cache.py` finds every value above by rule. `tests/tooltip_cache_test.cpp` runs the engine's own assign
+and reset, relocated, behind the production redirects of a driver that holds Update's two call instructions, and
+compares 6,000 random frames with the unredirected driver.
+
+### Bit 2^40 `cursor_path_cache` (their `cursor_path_cache`)
+
+`CFleetMovementManager::CalcCanMoveTo` is `0xf53010` on 4.6.0, `(manager, target, AI cache, reason) -> bool`. Of the
+three routines that name `FLEET_NO_PATH_SYSTEM_LOCKED`, it is the one called with the fleet's movement manager
+(`lea rcx, [fleet+0x510]`), at 37 sites. Two are GUI sites, both with no AI cache and no reason:
+
+| Site | Routine | Evidence |
+| --- | --- | --- |
+| `0xa31203` | the in-game idler's cursor update `0xa30f50` | called from the idler update `0xa321e0`, which also calls `CheckTick`; walks the selection (+0xb10, count +0xb1c) and reads the mouse |
+| `0x178d193` | the map icon's hover indicator `0x178cb30` | its only caller `0x178dc40` is the galactic object map icon's hover text; walks the in-game idler `0x3341140`'s selection |
+
+The 4.5 addresses of their SDK sit at the same places relative to their neighbours: the cursor site 0xfdd bytes before
+the idler update, the hover site in the map icon code. A kept answer is reused for the same movement manager and
+target, on the same game day, for less than 500 ms. `tools/cursor_path_cache.py` finds the routine and both sites by
+rule.
+
+### Not reached in B-26
+
+- The outliner every 500 ms. `CCountryTabbedOutliner::Update` is not located on 4.6.0. The class has no RTTI. Its rows
+  (`0x160e300`, `0x1612690`, `0x1617bf0`, the fleet power cache's outliner sites) are reached only through widget
+  vtables, and the engine reads its clock through `QueryPerformanceCounter` at 101 places, so the timer cannot be found
+  from its import. The define `OUTLINER_UPDATE_EVERY_N_FRAMES` (`0x33412cc`) is still read by no instruction. They
+  measured −0.1 % and did not ship it.

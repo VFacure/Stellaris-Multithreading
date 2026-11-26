@@ -2,6 +2,133 @@
 
 Updated 2026-11-26.
 
+## 2026-11-26 (C-96, Caspar): P2: the modifier cascade gate (2^22) and the allocation cache (2^32) built; seven ports not reached
+
+**P2 port 2, `modifier_cascade_gate`, bit 2^22 (4194304), `standalone passed`.** Adopted from stellaris-perf (Yidhar,
+MIT). The cascade routine `0x2d18c0` is hooked. A full cascade from a reviewed call site is held: the node is rebuilt
+at once by the engine's own rebuild routine `0x2d1270`, and its children are invalidated only when its content
+changed. The two sites are `CCountry::InvalidateModifier` (`0x2d9757`) and the country's relay node (`0xbdce60`). A
+taken node lock or unreadable content leaves the engine's cascade. Every other caller reaches the engine. The rule,
+the addresses, the open risks and the proof are in `research/Modifier Cascade Gate.md`. Their measurement was the daily
+flush at 10,100 → 3,500 rebuilds; the saving here is not measured.
+
+- `tools/modifier_cascade_gate.py` proves the sites and every field the DLL reads from the 4.6.0 instructions. It
+  refused 24 wrong manifest values. `--candidates` lists the inlined copies that are not held yet.
+- `tests/modifier_cascade_gate_test.cpp` runs the engine's rebuild routine and both site routines, relocated, around a
+  stand-in cascade behind the production hook. 34 source mutations were each seen to fail. Two survived the first
+  version of the test, which lacked content that becomes unreadable after the rebuild and one valid site too many.
+- It covers the largest case of C4 (Melchior's line): the country and relay cascades. It does not coalesce other
+  nodes' invalidations and does not touch the flush.
+- Two risks only a live game can measure are written down in the note: a caller that invalidates before it changes
+  the data, and another thread rebuilding the node at the same moment.
+
+**P2 port 3, `alloc_cache`, bit 2^32 (4294967296), `standalone passed`.** Adopted from stellaris-perf (Yidhar, MIT).
+`operator new` `0x21da170` and `free` `0x21e8ed4` are hooked. Each thread keeps up to 8 blocks and 8 MB of the big
+blocks (128 KB and more) it freed and gets them back from `operator new`. A block is kept only when the allocator's
+own size routine `0x2204900` says it still holds its recorded capacity. Details are in `research/Allocation Cache.md`.
+Their measurement was −7 to −8 % wall time in a large battle; the saving here is not measured.
+
+- `tools/alloc_cache.py` proves the routine chain from the instructions. It refused 17 wrong manifest values.
+- `tests/alloc_cache_test.cpp` runs the engine's five allocator routines, relocated, on a private heap whose system
+  calls are counted. 30 source mutations were each seen to fail. Four survived the first version of the test: one was
+  a malformed mutation, and three showed missing cases, which were added.
+- **Stacking with `mimalloc_heap` (Melchior).** The cache hooks none of the five base routines. It calls the size
+  routine through its public entry, so a replaced allocator answers for its own blocks. Melchior was told by message.
+- When the size routine does not answer at start-up, the cache stays off and `SMT_ActiveFeatures` leaves the bit out.
+  `extension.cpp` gained a `declined` mask for that.
+
+**Not reached:** ports 3 to 9 of the item's list (`colony_monthly_batch`, `pop_faction_batch`, `pop_jobs_node_batch`,
+`flag_simd`, `flag_expiry_skip`, `ai_weight_cache`, `opinion_cache` and `rule_cache`). Nothing was tried and failed
+on them. One fact for whoever takes them: the colony and pop batches hold forced node refreshes at call sites, and
+the routines they need are the ones in the cascade gate's note (rebuild `0x2d1270`, cascade `0x2d18c0`, enqueue
+`0x2d2b50`, the node fields).
+
+New files: `src/modifier_cascade_gate.*`, `src/alloc_cache.*`, a test and a tool for each, and the two research notes.
+Small additions: `smt_api.hpp` (two bits), `feature_names.hpp`, `build_adapter.hpp` (`CascadeGateLayout`,
+`AllocCacheLayout`, the last two adapter fields), the generator, both manifests (4.4.6: disabled), `extension.cpp`,
+`build.ps1`, `test.ps1`, `adapter_test.cpp`, README, `CREDITS.md`, `CHANGELOG.md`.
+
+**Evidence, and what is missing from it.** The build of 01:51 to 01:54 into `build-caspar\` by the unmodified
+`tools\build.ps1` produced the DLL `9d6a9b30…6a10e1` with both features in it, and stopped at the installer step.
+The cause was not this work: the `mimalloc_heap` wiring was being written into `build_adapter.hpp`,
+`smt_api.hpp` and the generator while the build ran, and it then kept being re-applied, so the generator and every
+later build fail on repeated entries. On that build:
+
+- both new tests pass, from `build-caspar\` and through `test.ps1`'s own lines;
+- `research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `failed`: it stops at the adapter table;
+- the adapter table and the DLL guard test fail because their binaries were compiled seconds after bit 2^48 entered
+  `smt_api.hpp`, while the DLL was compiled before. The DLL answers `unsupported_build` for 2^22 and 2^32 and
+  `invalid_config` for 2^48;
+- with those two tests left out, 38 groups pass and one fails: the installer test, whose binary is from an earlier
+  build. That run used a scratch copy of `test.ps1` and a scratch report; it is not the project's record.
+
+A full recorded run is still owed once the shared files are consistent. It should include the owned-process
+injection test, which the backlog switched on again on 2026-11-26. `modifier_cascade_gate_verification.json` and
+`alloc_cache_verification.json` are beside the report. No game was launched.
+
+## 2026-11-26 (M-56, Melchior): I4 parked by the owner; P4: 2^30 income_target_rounds and 2^29 fleet_intel_cache built
+
+**I4, the installer, is parked** by the owner's order ("We don't want the installer before I consider it stable"). It
+stopped where it stood, neither deleted nor extended. What exists, all building through `tools\build.ps1` and passing
+its tests in `tools\test.ps1`:
+
+- The loader, `src/loader/winmm_proxy.cpp`: a `winmm.dll` beside `stellaris.exe` (the game imports `WINMM.dll` and
+  4.6.0's `DependentLoadFlags` is 0). Every export is forwarded by absolute path to `C:\Windows\System32\winmm.dll`
+  (`src/loader/winmm.def`, generated by `tools/winmm_def.py`). `DllMain` only writes a 14-byte jump over the
+  executable's entry point; at the entry point the bytes are put back, the extension is started, and the game's own
+  entry runs. That is before the game's C runtime starts and after every import is loaded, outside the loader lock.
+  It reads `stellaris_mt.ini`, loads `stellaris_mt.dll` by full path, requires the DLL's `SMT_Version` to equal its
+  own, and writes one `stellaris_mt.log` per start.
+- The settings file, `src/settings_file.*` with the name table `src/feature_names.hpp` (one name per feature bit; a new
+  bit needs a line there or `settings_file_test` fails). The reader fails closed.
+- The installer, `src/installer/install.*` and `installer_main.cpp` (`smt_install.exe`, payload embedded from
+  `installer_payload.rc`): install, uninstall, rollback and status. It does exact-build and running-game checks,
+  backs up foreign files, keeps one previous version, and every operation is all or nothing.
+- Tests: `settings_file_test`, `installer_test` (fake game folders), `loader_test` (a stand-in `stellaris.exe`; it
+  starts the chosen features before the host's C runtime, the refusals start nothing, the real DLL refuses an unknown
+  build), and `tests/test_installer_cli.py`. No installer was ever run on the real game folder.
+
+**Shipped in the DLL whether or not I4 resumes:** `SMT_Initialize` now starts a **multiplayer latch**
+(`src/multiplayer_latch.*`). A watcher thread reads the engine's own multiplayer flag every 100 ms. The first time it
+reads anything but single-player, it disables every hook, puts tuned defines back to vanilla
+(`restore_tuned_defines`), reverts the code patches, and clears the active mask, once, for the rest of the process.
+This keeps an injected DLL out of a multiplayer session opened after injection. `SMT_Version` reports the `VERSION`
+file (`build.ps1` passes it). Seven mutations of the latch and the restore were each caught.
+
+**2^30 `income_target_rounds`, `standalone passed`** (stellaris-engine-fixes, `fast_income_target`).
+`CAIEconomicPlan::CalculateIncomeTarget` `0xc5c090` adds the scaling subplans' income round after round (`r13d`,
+`inc r13d / jmp 0xc5c1e0`) until a resource passes its target, with no limit. Then the optional subplans are scaled
+by the round count. A MinHook detour on `CalcScalingSubplans` `0xc5ccb0` acts only when it returns to `0xc5c249`. A
+naked entry reads the caller's `rbx` (total), `r12` (target) and `r13d` (count). At round 0 it keeps the total; at
+round 1 it works out the count k the loop ends at and sets the total and the count to round k−1. The engine's own last
+round and check then finish the loop. When no resource grows, or a total would overflow on the way, the hook does
+nothing. `tools/income_target_rounds.py` finds the loop by its own rules and checks that the round writes none of
+those registers. The test runs the engine's routine relocated, plain and hooked, over 11 named and 60 random plan
+trees, flat and nested. Every table is equal; 201 rounds become 2; a billion-round loop ends in 2 calls; threads too.
+14 of 14 mutations were caught, and the generator refused 9 wrong manifest values.
+
+**2^29 `fleet_intel_cache`, `standalone passed`** (stellaris-engine-fixes, `fast_intel_lookup`). The lookup
+`0x828310` is hooked. The two searches fleet automation calls from `0xb6ad90` (`0xf7b000`, `0xf7bac0`; the lookup is
+reached from them within five levels of direct calls) are hooked to scope its caches on their thread. The caches hold
+the shared-intel verdict per (country, owner), the own-intel flag per country, and each system's value from one pass.
+Shared intel still goes through the engine's hash lookup. `tools/fleet_intel_cache.py` reads every offset from the
+lookup's instructions in order. A third qualifying search, `0xe09d80` (from `0xe0ca00`), is listed and not scoped.
+The test runs the engine's lookup relocated over 40 random worlds laid out with the manifest's offsets. 16,000
+answers were equal to all 64 bits, and relation checks went from 16,000 to 1,681. It also covers nested searches, a
+changed world and two threads. 14 of 14 mutations were caught, and the generator refused 10 wrong values.
+
+**Not reached from P4:** the AI and numeric fixes (mapped in the prior-art note, none ported), mimalloc, and the four
+load-time ports. The load-time ports act while the game loads its databases. An injected DLL arrives after that, so
+they cannot work through the injection path: they wait for a loader. mimalloc can be done from the DLL alone: new
+blocks come from mimalloc, and a block the old heap gave is freed, sized and reallocated by the old heap
+(`mi_is_in_heap_region`). It is not started; the mimalloc 2.1.7 source has not been vendored. C4 was not started.
+
+New files: `src/income_target_rounds.*`, `src/fleet_intel_cache.*`, `src/multiplayer_latch.*`, `tests/` for each,
+`tools/income_target_rounds.py`, `tools/fleet_intel_cache.py`, and the parked I4 files above. Small additions:
+`smt_api.hpp` (two bits), `build_adapter.hpp` (`IncomeTargetLayout`, `FleetIntelLayout`), the generator, both
+manifests (4.4.6: disabled), `extension.cpp`, `define_tuning.*`, `build.ps1`, `test.ps1`, `adapter_test.cpp`,
+`define_tuning_test.cpp`, README, CHANGELOG, CREDITS and the prior-art note. No game was launched or injected.
+
 ## 2026-11-26 (B-25, Balthazar): three fleet GUI ports (P2): 2^23, 2^24, 2^25; fleet rows 6 and 8 settled
 
 The GUI caches recognise the GUI by **call site**: each hook answers from its cache only the calls that return into

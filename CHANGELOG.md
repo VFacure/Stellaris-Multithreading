@@ -20,6 +20,12 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 - 2^21 `save_fast_format`: the numbers of a save are formatted by plain integer code instead of the C runtime's printf,
   each format only after it matched the game's own runtime at start-up. From stellaris-perf by Yidhar (MIT; they
   measured the save phase at 617 → 572 ms on 4.5.2) (P2, Caspar).
+- 2^22 `modifier_cascade_gate`: a country's or relay network's modifier node invalidated at a reviewed call site is
+  rebuilt at once, and its planets, pops, fleets and ships are invalidated only when its content changed. From
+  stellaris-perf by Yidhar (MIT; they measured the daily modifier flush at 10,100 → 3,500 rebuilds on 4.5.2) (P2,
+  Caspar).
+- 2^32 `alloc_cache`: each thread keeps the last big blocks it freed and gets them back from operator new. From
+  stellaris-perf by Yidhar (MIT; they measured −7 to −8 % wall time in a large battle on 4.5.2) (P2, Caspar).
 - 2048 `fleet_trace`: times 14 fleet and ship kernels in the feature-16 buffer; observe only (B-23, Balthazar).
 - 2^23 `fleet_power_cache`: the fleet power numbers the GUI shows (fleet window, fleet manager, outliner, tooltips) are
   reused for up to a second on the same game day; only reviewed GUI call sites are answered, never the AI or the
@@ -29,6 +35,12 @@ public release. See `BACKLOG.md` for the plan and who works on what.
   while no key or mouse button changes. From stellaris-perf by Yidhar (MIT) (P2, Balthazar).
 - 2^25 `fleet_reinforce_throttle`: with the fleet manager open, its reinforcement and navy usage pass runs at most once
   a second instead of one frame in eight. From stellaris-perf by Yidhar (MIT) (P2, Balthazar).
+- 2^26 `tooltip_cache`: a tooltip is built again only when the mouse moves, a key or button changes, the hovered object
+  or the day changes, or 250 ms pass; until then the kept text is written back. From stellaris-perf by Yidhar (MIT; they
+  measured tooltips built 70 to 90 times less) (P2, Balthazar).
+- 2^40 `cursor_path_cache`: with fleets selected, the cursor's and the hover indicator's "can move there" answers are
+  reused per fleet and target for up to half a second on the same day. From stellaris-perf by Yidhar (MIT; they
+  measured 0.15 to 0.25 ms per GUI update) (P2, Balthazar).
 - 32768 `define_tuning`: `TRIGGERED_MODIFIER_UPDATE_DELAY` 5→10, `AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS` 30→60 and
   `DEFAULT_CHANGE_JOB_THRESHOLD` 1.05→1.10, set in memory and only over the vanilla value, so a mod's define wins
   (C2, Melchior).
@@ -38,6 +50,13 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 - 262144 `combat_skip_empty`: fleets not in combat no longer get an empty entry in the per-tick combat map, which both
   readers already treat as empty. From stellaris-engine-fixes by Anodarai (MIT; they measured −4.0 % per game day on
   4.5.4) (P4, Melchior).
+- 2^29 `fleet_intel_cache`: during a fleet automation path search, the intel lookup answers from tables built once
+  per search instead of scanning a country's relations and systems on every call. From stellaris-engine-fixes by
+  Anodarai (MIT; they measured −1.5 % per game day on 4.5.4) (P4, Melchior).
+- 2^30 `income_target_rounds`: an AI economic plan's income target no longer adds the same income round after round
+  until it passes the target; the hook works out the last round, so a loop of a billion rounds takes two. The
+  result is the engine's own. From stellaris-engine-fixes by Anodarai (MIT; within noise on their save, it removes
+  stalls of up to half an hour in very large economies) (P4, Melchior).
 - 2^27 `mega_afford_cache`: an AI looking for a megastructure site works out whether it can afford each type once per
   search instead of once per system. From stellaris-engine-fixes by Anodarai (MIT; they measured −2.0 % per game day on
   4.5.4) (P4, Melchior).

@@ -1284,6 +1284,41 @@
       "bit": 2097152,
       "state": "standalone passed",
       "note": "stellaris-perf save_fast_format (Yidhar, MIT), re-implemented: the sprintf thunk 0xe50500 and the snprintf thunk 0x1cfb990 are hooked; seven number formats the save uses are written by integer code, each only after it matched the engine's own runtime over a battery of values at start-up; everything else goes to the runtime entry 0x21ed494 the way the thunks send it. The thunks were found as the callers of the runtime entry whose call sites pass the save's formats (the token constructors and the fixed-point writer). Facts: tools/save_format.py; proof: tests/save_format_test.cpp runs the engine's thunks plain and hooked. See research/Save Writer.md."
+    },
+    "income_target_rounds": {
+      "bit": 1073741824,
+      "state": "standalone passed",
+      "note": "Adopted from stellaris-engine-fixes (Anodarai, MIT, fast_income_target). The rounds of CalculateIncomeTarget's scaling loop after the first are counted, not run: the total and count are set to the round before the one the loop ends at. Discovery: tools/income_target_rounds.py; proof: tests/income_target_rounds_test.cpp runs the engine's CalculateIncomeTarget plain and hooked."
+    },
+    "tooltip_cache": {
+      "bit": 67108864,
+      "state": "standalone passed",
+      "note": "stellaris-perf tooltip_cache (Yidhar, MIT), re-implemented: CTooltipManager::Update's two six-byte provider calls (the hovered object's handler getter, the idler's BuildToolTip) are redirected through a relay (call_redirect.hpp); per site, what the provider wrote into the static tooltip is kept for at most 250 ms while the mouse, the hovered object, the game day, the text lengths it found and every key and button stay as they were, and written back with the engine's own CString assign. Discovery: tools/tooltip_cache.py; proof: tests/tooltip_cache_test.cpp runs the engine's assign and reset."
+    },
+    "modifier_cascade_gate": {
+      "bit": 4194304,
+      "state": "standalone passed",
+      "note": "stellaris-perf modifier_cascade_gate (Yidhar, MIT), re-implemented: the cascade routine 0x2d18c0 is hooked. A full cascade from a reviewed site (CCountry::InvalidateModifier 0x2d9757, the relay node 0xbdce60) is held: the node is rebuilt at once by the engine's rebuild 0x2d1270 and its children are invalidated only when its content changed. Every other caller reaches the engine. Their measurement: daily flush 10,100 -> 3,500 rebuilds; not measured here."
+    },
+    "fleet_intel_cache": {
+      "bit": 536870912,
+      "state": "standalone passed",
+      "note": "Adopted from stellaris-engine-fixes (Anodarai, MIT, fast_intel_lookup). Within one fleet automation search on one thread, the intel lookup answers from per-country tables built once. Discovery: tools/fleet_intel_cache.py; proof: tests/fleet_intel_cache_test.cpp runs the engine's lookup plain and behind the hooks."
+    },
+    "cursor_path_cache": {
+      "bit": 1099511627776,
+      "state": "standalone passed",
+      "note": "stellaris-perf cursor_path_cache (Yidhar, MIT), re-implemented: CFleetMovementManager::CalcCanMoveTo answers for the cursor update and the map hover indicator, with no AI cache and no reason, kept per movement manager and target for at most 500 ms on one game day; every other caller computes. Discovery: tools/cursor_path_cache.py; proof: tests/cursor_path_cache_test.cpp."
+    },
+    "alloc_cache": {
+      "bit": 4294967296,
+      "state": "standalone passed",
+      "note": "stellaris-perf alloc_cache (Yidhar, MIT), re-implemented: operator new 0x21da170 and free 0x21e8ed4 are hooked. Each thread keeps up to 8 blocks and 8 MB of the big blocks (128 KB and more) it freed and gets them back from operator new. A block is kept only when the allocator's own size routine 0x2204900 says it still holds its recorded capacity. Their measurement: arena -7 to -8 % wall time; not measured here."
+    },
+    "mimalloc_heap": {
+      "bit": 281474976710656,
+      "state": "standalone passed",
+      "note": "Adopted from stellaris-engine-fixes (Anodarai, MIT, mimalloc); mimalloc 2.1.7 by Microsoft (MIT). New C runtime blocks come from mimalloc; blocks of the old heap stay on it. Discovery: tools/heap_swap.py; proof: tests/heap_swap_test.cpp runs the engine's five heap routines behind the hooks."
     }
   },
   "defines": {
@@ -11956,5 +11991,1602 @@
     },
     "sprintf_option": 1,
     "snprintf_option": 2
+  },
+  "income_target_rounds": {
+    "calculate": {
+      "rva": "0xc5c090",
+      "size": 1347,
+      "sha256": "add17b86a5e9b5c440699a2a8c87cc50d3c838d08dc1b9cd12492005ce4f2ef5",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x52",
+          "target": "0x2ac2f40"
+        },
+        {
+          "kind": "call",
+          "offset": "0x6d",
+          "target": "0x2d1060"
+        },
+        {
+          "kind": "call",
+          "offset": "0x83",
+          "target": "0xc5d3a0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x112",
+          "target": "0x25694b8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x132",
+          "target": "0x21da1ac"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1b4",
+          "target": "0xc5ccb0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x270",
+          "target": "0x25694b8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x293",
+          "target": "0x21da1ac"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2af",
+          "target": "0xc5d150"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x345",
+          "target": "0x25694b8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x368",
+          "target": "0x21da1ac"
+        },
+        {
+          "kind": "call",
+          "offset": "0x381",
+          "target": "0xc5cf00"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x4ff",
+          "target": "0x25694b8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x51f",
+          "target": "0x21da1ac"
+        }
+      ],
+      "note": "CAIEconomicPlan::CalculateIncomeTarget(plan, out total, scope, target, flag): mandatory subplans, then the scaling loop 0xc5c1e0..0xc5c328 (rbx total, r12 target, r13d rounds; inc r13d / jmp), then the optional subplans scaled by the round count. Recursive. Hash-checked; never hooked."
+    },
+    "scaling": {
+      "rva": "0xc5ccb0",
+      "size": 590,
+      "sha256": "d77361bce7a425ae58ce2926e2b86ac9fd060e01f78b67c3cada5e3632189ff3",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x42",
+          "target": "0x25694b8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x81",
+          "target": "0x278c3e0"
+        },
+        {
+          "kind": "call",
+          "offset": "0xb0",
+          "target": "0xc5bd00"
+        },
+        {
+          "kind": "call",
+          "offset": "0xf4",
+          "target": "0x21da1b4"
+        },
+        {
+          "kind": "call",
+          "offset": "0x10f",
+          "target": "0x21dcc30"
+        },
+        {
+          "kind": "call",
+          "offset": "0x133",
+          "target": "0x21dcc30"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x148",
+          "target": "0x16b560"
+        },
+        {
+          "kind": "call",
+          "offset": "0x157",
+          "target": "0x16b560"
+        }
+      ],
+      "note": "CAIEconomicPlan::CalcScalingSubplans(plan, out list, scope): the first call of each round. The DLL hooks it."
+    },
+    "return_site": "0xc5c249",
+    "evidence": {
+      "loop_start": "0xc5c1e0",
+      "round_end": "0xc5c328",
+      "scaling_call": "0xc5c244",
+      "recursive_calls": [
+        "0xc5c142",
+        "0xc5c275",
+        "0xc5c372",
+        "0xc5c452"
+      ]
+    }
+  },
+  "tooltip_cache": {
+    "update": {
+      "rva": "0x11432b0",
+      "size": 4970,
+      "sha256": "6bfd3b5e2d4a022042dccd81a8fc8ba395e808724ddd5a1bc165d4b8f42772e4"
+    },
+    "assign": {
+      "rva": "0x173dd0",
+      "size": 237,
+      "sha256": "ecb096834aa9e3faef24ced5f3f8b691da945a1f5cb4ffdb4077f45010998f5e",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x39",
+          "target": "0x21dcc30"
+        },
+        {
+          "kind": "call",
+          "offset": "0x91",
+          "target": "0x1cdf750"
+        },
+        {
+          "kind": "call",
+          "offset": "0xaa",
+          "target": "0x21dcc30"
+        },
+        {
+          "kind": "call",
+          "offset": "0xc3",
+          "target": "0x1d1c5d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0xe7",
+          "target": "0x173db0"
+        }
+      ]
+    },
+    "reset": {
+      "rva": "0x2d9590",
+      "size": 108,
+      "sha256": "af353bc5a777546cb86110115effbef950757e3a895d5d2878445a6e8720832f",
+      "externals": []
+    },
+    "handler_site": "0x1143536",
+    "handler_slot_offset": "0x230",
+    "idler_site": "0x11435a6",
+    "build_slot_offset": "0x100",
+    "mouse_site": "0x1143353",
+    "mouse_slot_offset": "0xc8",
+    "idler_global": "0x3341138",
+    "input_offset": "0xf8",
+    "tip": "0x2a997c0",
+    "strings": 4,
+    "string_size": "0x30",
+    "text_offset": "0x10",
+    "state_offset": "0xc0",
+    "state_size": "0x10",
+    "max_age_ms": 250,
+    "settle_ms": 100,
+    "evidence": "CTooltipManager::Update 0x11432b0 is the one routine that reads the globals of TOOLTIP_TIME, TOOLTIP_DELAYED_TIME and TOOLTIP_TIMER_LOCK_TIME. It resets the static tooltip 0x2a997c0 with 0x2d9590 (four CStrings 0x30 apart, state at +0xc0 to +0xd0), then calls the hovered object's handler getter (0x1143536, call [rax+0x230]) and the handler's GetToolTip (0x114356f, call [rax]) with (handler, object, tip), or the idler's BuildToolTip (0x11435a6, call [rax+0x100]) on the idler global 0x3341138 with (idler, object, tip). The mouse is read at 0x1143353 (idler +0xf8, call [rax+0xc8]). 0x173dd0 is the CString assign Update itself uses (0x11436d5).",
+    "note": "stellaris-perf tooltip_cache (Yidhar, MIT). The handler getter's site hands out a stand-in handler whose slot 0 is the cache; the idler's site reaches the cache directly. Keyed per site on the provider, its virtual, the object and its class, the tooltip's text lengths before the call, the game day, the input epoch and the mouse position; nothing is kept within 100 ms of an input."
+  },
+  "modifier_cascade_gate": {
+    "cascade": {
+      "rva": "0x2d18c0",
+      "size": 884,
+      "sha256": "0f20467bce9900d77879906c2d99cb5a6c15f75642a77591b02118a6d0aedeca",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x4a",
+          "target": "0x251ec08"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x55",
+          "target": "0x2ac2f40"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x79",
+          "target": "0x2d1820"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x120",
+          "target": "0x278c3e0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x13c",
+          "target": "0x33408e8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x162",
+          "target": "0x2d2bd0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1d1",
+          "target": "0x21dcc30"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1f5",
+          "target": "0x21dcc30"
+        }
+      ]
+    },
+    "rebuild": {
+      "rva": "0x2d1270",
+      "size": 137,
+      "sha256": "e735eeb17d5d8fb19fe44c22bb622e6c2fc95a3d8d4f2b3fb8388cfc1da7d6f8",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x2e",
+          "target": "0x23e85c0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x72",
+          "target": "0x23e85c8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x83",
+          "target": "0x21d6a5c"
+        }
+      ]
+    },
+    "enqueue": {
+      "rva": "0x2d2b50",
+      "size": 126,
+      "sha256": "7bd795e457289a2d33169cae4e64bf939ccc37dac6a2bc198e43eec9caa12565",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x18",
+          "target": "0x2d2900"
+        },
+        {
+          "kind": "call",
+          "offset": "0x67",
+          "target": "0x2d2040"
+        }
+      ]
+    },
+    "merge": {
+      "rva": "0x2c8c00",
+      "size": 497,
+      "sha256": "6a6d78e2833a29bd9494069004761c300eb53594a1414ecac74adff433972aff",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x7b",
+          "target": "0x2a29cf0"
+        },
+        {
+          "kind": "call",
+          "offset": "0xa5",
+          "target": "0x2c8780"
+        },
+        {
+          "kind": "call",
+          "offset": "0xaf",
+          "target": "0x2c89c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x14f",
+          "target": "0x2d7080"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x155",
+          "target": "0x2a1c7b0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x15e",
+          "target": "0x2a1c7b0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1c3",
+          "target": "0x2d7080"
+        }
+      ]
+    },
+    "append_parent": {
+      "rva": "0x2d7080",
+      "size": 479,
+      "sha256": "740111aaaa03f371baaf38a039d67095529020c3707988ad875bae801ea193cf",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x43",
+          "target": "0x278c3e0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x6c",
+          "target": "0x21da1b4"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xa5",
+          "target": "0x2a1c7b0"
+        },
+        {
+          "kind": "call",
+          "offset": "0xc4",
+          "target": "0x2d77a0"
+        },
+        {
+          "kind": "call",
+          "offset": "0xe3",
+          "target": "0x2d77a0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x100",
+          "target": "0x2d77a0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x157",
+          "target": "0x2a1c7b0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x198",
+          "target": "0x2d6fb0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1a3",
+          "target": "0x2d6fb0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1ae",
+          "target": "0x2d6fb0"
+        }
+      ]
+    },
+    "node_lock": "0x110",
+    "node_modifier": "0x50",
+    "entries": "0x38",
+    "entry_count": "0x44",
+    "entry_size": "0x10",
+    "entry_type": "0x8",
+    "parents": "0x90",
+    "parent_count": "0x9c",
+    "parent_size": "0x20",
+    "parent_multiplier": "0x8",
+    "parent_name": "0x10",
+    "parent_category": "0x18",
+    "name_hash_slot": "0x28",
+    "call_length": 5,
+    "sites": [
+      {
+        "site": "0x2d9757",
+        "routine": {
+          "rva": "0x2d9720",
+          "size": 327,
+          "sha256": "74b2e8c116c34a81026f3ef1e9b2ed19ce82a7aa353581d92688d50afd22ab32",
+          "externals": [
+            {
+              "kind": "call",
+              "offset": "0x37",
+              "target": "0x2d18c0"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x42",
+              "target": "0x33408e8"
+            },
+            {
+              "kind": "call",
+              "offset": "0x4d",
+              "target": "0x2d2b50"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x70",
+              "target": "0x3341000"
+            },
+            {
+              "kind": "rip",
+              "offset": "0xa0",
+              "target": "0x3340780"
+            },
+            {
+              "kind": "call",
+              "offset": "0xce",
+              "target": "0x2d18c0"
+            },
+            {
+              "kind": "rip",
+              "offset": "0xda",
+              "target": "0x33408e8"
+            },
+            {
+              "kind": "call",
+              "offset": "0xe5",
+              "target": "0x2d2b50"
+            },
+            {
+              "kind": "call",
+              "offset": "0x10a",
+              "target": "0x2d18c0"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x115",
+              "target": "0x33408e8"
+            },
+            {
+              "kind": "call",
+              "offset": "0x120",
+              "target": "0x2d2b50"
+            }
+          ]
+        },
+        "evidence": "CCountry::InvalidateModifier: the country's main node at country+0x35e0, the first of its three cascades; 102 callers. stellaris-perf holds the same call (CCountry_InvalidateModifier_InvalidateChildren)."
+      },
+      {
+        "site": "0xbdce60",
+        "routine": {
+          "rva": "0xbdcde0",
+          "size": 285,
+          "sha256": "c252f9a8c624e44c8ecf83c819e086542e8ad936c8ae9d3eb9213fcde42ec89a",
+          "externals": [
+            {
+              "kind": "rip",
+              "offset": "0xf",
+              "target": "0x3340f98"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x4c",
+              "target": "0x333fd50"
+            },
+            {
+              "kind": "call",
+              "offset": "0x80",
+              "target": "0x2d18c0"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x8b",
+              "target": "0x33408e8"
+            },
+            {
+              "kind": "call",
+              "offset": "0x96",
+              "target": "0x2d2b50"
+            },
+            {
+              "kind": "rip",
+              "offset": "0xb2",
+              "target": "0x33410d0"
+            },
+            {
+              "kind": "rip",
+              "offset": "0xe2",
+              "target": "0x333ec20"
+            }
+          ]
+        },
+        "evidence": "The relay network routine beside relay_network_manager.cpp: resolves the country and invalidates its relay node at country+0xa00. Called from CCountry::DailyUpdate (0x7be712) and from the relay network update (0xbdd190); it matches the relay cascades stellaris-perf holds."
+      }
+    ]
+  },
+  "fleet_intel_cache": {
+    "lookup": {
+      "rva": "0x828310",
+      "size": 359,
+      "sha256": "c81c2a980e98405f972ed0f03d93a95b22f8de6b7aa3d2bab65548b4fc475f98",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x2a",
+          "target": "0x2a68e50"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x64",
+          "target": "0x3340228"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x85",
+          "target": "0x3340f38"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xb5",
+          "target": "0x333ee98"
+        },
+        {
+          "kind": "call",
+          "offset": "0xc5",
+          "target": "0xbf99e0"
+        },
+        {
+          "kind": "call",
+          "offset": "0xd8",
+          "target": "0x81ac20"
+        }
+      ],
+      "note": "The intel lookup (country, system id, owner id): the relation for the owner (self, listed, or default), its virtual check +0x38 and shared bit; shared: the owner country resolved through TPdxRef and its intel hash 0xbf99e0; else the own-intel field and 0x81ac20, then the per-system list. The DLL hooks it."
+    },
+    "searches": [
+      {
+        "rva": "0xf7b000",
+        "size": 2737,
+        "sha256": "d365fbeb9c33086b30421aa986c0aa8c38c1cdc28453a96b5f3e24c6861d1747",
+        "externals": [
+          {
+            "kind": "rip",
+            "offset": "0x2e",
+            "target": "0x3341100"
+          },
+          {
+            "kind": "call",
+            "offset": "0x68",
+            "target": "0x21dafd0"
+          },
+          {
+            "kind": "call",
+            "offset": "0xbf",
+            "target": "0x21dafd0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x10d",
+            "target": "0x21dafd0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x127",
+            "target": "0x256cb08"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x170",
+            "target": "0x278c3e0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x1b6",
+            "target": "0x21da1b4"
+          },
+          {
+            "kind": "call",
+            "offset": "0x1d9",
+            "target": "0x21dcc30"
+          },
+          {
+            "kind": "call",
+            "offset": "0x1ff",
+            "target": "0x21dcc30"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x216",
+            "target": "0x16b0e0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x22b",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0x462",
+            "target": "0xc015f0"
+          },
+          {
+            "kind": "gs",
+            "offset": "0x467",
+            "target": "0x58"
+          },
+          {
+            "kind": "call",
+            "offset": "0x47e",
+            "target": "0x21da160"
+          },
+          {
+            "kind": "gs",
+            "offset": "0x4cc",
+            "target": "0x58"
+          },
+          {
+            "kind": "call",
+            "offset": "0x4e3",
+            "target": "0x21da160"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x4f2",
+            "target": "0x3340fc0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x511",
+            "target": "0x3340fc0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x536",
+            "target": "0x333fdc8"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x571",
+            "target": "0x3341100"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x583",
+            "target": "0x3341100"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x5a7",
+            "target": "0x33408f0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x5ca",
+            "target": "0xf80b00"
+          },
+          {
+            "kind": "call",
+            "offset": "0x60d",
+            "target": "0xf81530"
+          },
+          {
+            "kind": "call",
+            "offset": "0x72f",
+            "target": "0xf81530"
+          },
+          {
+            "kind": "call",
+            "offset": "0x795",
+            "target": "0x21da1b4"
+          },
+          {
+            "kind": "call",
+            "offset": "0x7b8",
+            "target": "0x21dcc30"
+          },
+          {
+            "kind": "call",
+            "offset": "0x7de",
+            "target": "0x21dcc30"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x7f5",
+            "target": "0x16b0e0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x80a",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x9af",
+            "target": "0x256cb08"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x9c7",
+            "target": "0x250f500"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x9e7",
+            "target": "0x250f4c8"
+          },
+          {
+            "kind": "call",
+            "offset": "0x9f2",
+            "target": "0x1cea210"
+          },
+          {
+            "kind": "call",
+            "offset": "0xa06",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0xa1e",
+            "target": "0xf80a50"
+          },
+          {
+            "kind": "rip",
+            "offset": "0xa30",
+            "target": "0x256cb08"
+          },
+          {
+            "kind": "rip",
+            "offset": "0xa48",
+            "target": "0x250f500"
+          },
+          {
+            "kind": "rip",
+            "offset": "0xa68",
+            "target": "0x250f4c8"
+          },
+          {
+            "kind": "call",
+            "offset": "0xa73",
+            "target": "0x1cea210"
+          },
+          {
+            "kind": "call",
+            "offset": "0xa87",
+            "target": "0x21da1ac"
+          }
+        ],
+        "note": "A fleet automation shortest-path search (template copy); 6 arguments. The DLL hooks it to scope the lookup caches."
+      },
+      {
+        "rva": "0xf7bac0",
+        "size": 2737,
+        "sha256": "dd29537b08f350762f10a07fed32af9c9bf23c0da79ec058e11b4ea26e755685",
+        "externals": [
+          {
+            "kind": "rip",
+            "offset": "0x2e",
+            "target": "0x3341100"
+          },
+          {
+            "kind": "call",
+            "offset": "0x68",
+            "target": "0x21dafd0"
+          },
+          {
+            "kind": "call",
+            "offset": "0xbf",
+            "target": "0x21dafd0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x10d",
+            "target": "0x21dafd0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x127",
+            "target": "0x256cb08"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x170",
+            "target": "0x278c3e0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x1b6",
+            "target": "0x21da1b4"
+          },
+          {
+            "kind": "call",
+            "offset": "0x1d9",
+            "target": "0x21dcc30"
+          },
+          {
+            "kind": "call",
+            "offset": "0x1ff",
+            "target": "0x21dcc30"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x216",
+            "target": "0x16b0e0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x22b",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0x462",
+            "target": "0xc015f0"
+          },
+          {
+            "kind": "gs",
+            "offset": "0x467",
+            "target": "0x58"
+          },
+          {
+            "kind": "call",
+            "offset": "0x47e",
+            "target": "0x21da160"
+          },
+          {
+            "kind": "gs",
+            "offset": "0x4cc",
+            "target": "0x58"
+          },
+          {
+            "kind": "call",
+            "offset": "0x4e3",
+            "target": "0x21da160"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x4f2",
+            "target": "0x3340fc0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x511",
+            "target": "0x3340fc0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x536",
+            "target": "0x333fdc8"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x571",
+            "target": "0x3341100"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x583",
+            "target": "0x3341100"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x5a7",
+            "target": "0x33408f0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x5ca",
+            "target": "0xf80cc0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x60d",
+            "target": "0xf81530"
+          },
+          {
+            "kind": "call",
+            "offset": "0x72f",
+            "target": "0xf81530"
+          },
+          {
+            "kind": "call",
+            "offset": "0x795",
+            "target": "0x21da1b4"
+          },
+          {
+            "kind": "call",
+            "offset": "0x7b8",
+            "target": "0x21dcc30"
+          },
+          {
+            "kind": "call",
+            "offset": "0x7de",
+            "target": "0x21dcc30"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x7f5",
+            "target": "0x16b0e0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x80a",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x9af",
+            "target": "0x256cb08"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x9c7",
+            "target": "0x250f500"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x9e7",
+            "target": "0x250f4c8"
+          },
+          {
+            "kind": "call",
+            "offset": "0x9f2",
+            "target": "0x1cea210"
+          },
+          {
+            "kind": "call",
+            "offset": "0xa06",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0xa1e",
+            "target": "0xf80a50"
+          },
+          {
+            "kind": "rip",
+            "offset": "0xa30",
+            "target": "0x256cb08"
+          },
+          {
+            "kind": "rip",
+            "offset": "0xa48",
+            "target": "0x250f500"
+          },
+          {
+            "kind": "rip",
+            "offset": "0xa68",
+            "target": "0x250f4c8"
+          },
+          {
+            "kind": "call",
+            "offset": "0xa73",
+            "target": "0x1cea210"
+          },
+          {
+            "kind": "call",
+            "offset": "0xa87",
+            "target": "0x21da1ac"
+          }
+        ],
+        "note": "A fleet automation shortest-path search (template copy); 6 arguments. The DLL hooks it to scope the lookup caches."
+      }
+    ],
+    "self_object": "0x30d0",
+    "self_id": "0x20",
+    "self_relation": "0x2a68e50",
+    "relations_data": "0x30e0",
+    "relations_count": "0x30ec",
+    "relation_object": "0x8",
+    "default_relation": "0x3340228",
+    "relation_check_slot": "0x38",
+    "relation_flags": "0x60",
+    "shared_bit": "0x19",
+    "country_db": "0x3340f38",
+    "db_count": "0x20",
+    "db_entries": "0x18",
+    "country_id": "0x20",
+    "null_country": "0x333ee98",
+    "owner_intel": "0x1768",
+    "hash_find": "0xbf99e0",
+    "no_own_intel": "0x35dc",
+    "own_intel_expired": "0x81ac20",
+    "systems_count": "0x11c",
+    "systems_data": "0x110",
+    "system_key": "0x8",
+    "subs_count": "0x24",
+    "subs_data": "0x18",
+    "sub_value": "0xc",
+    "evidence": {
+      "automation": "0xb6ad90",
+      "search_call_sites": [
+        "0xb6ae14",
+        "0xb6ae8d"
+      ],
+      "search_arguments": 6,
+      "reach_levels": 5,
+      "not_scoped": [
+        {
+          "call_site": "0xafe5ab",
+          "search": "0xf7b000"
+        },
+        {
+          "call_site": "0xe0cb11",
+          "search": "0xe09d80"
+        }
+      ]
+    }
+  },
+  "cursor_path_cache": {
+    "can_move": {
+      "rva": "0xf53010",
+      "size": 1391,
+      "sha256": "af5fd56b58c068ab8194060ee9c7aa97a46710719a3627479f39351460e40c6f",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x6b",
+          "target": "0xe2d6d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x91",
+          "target": "0x3e06e0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xb0",
+          "target": "0x3341100"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xe6",
+          "target": "0x33408f0"
+        },
+        {
+          "kind": "call",
+          "offset": "0xf6",
+          "target": "0xd7e740"
+        },
+        {
+          "kind": "call",
+          "offset": "0x100",
+          "target": "0xd815f0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x11e",
+          "target": "0x2d5450"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x123",
+          "target": "0x25b4590"
+        },
+        {
+          "kind": "call",
+          "offset": "0x150",
+          "target": "0x1d48000"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x178",
+          "target": "0x278c8b0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x192",
+          "target": "0x173dd0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x19c",
+          "target": "0x1d47ec0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1b7",
+          "target": "0x1ce2220"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1ce",
+          "target": "0x1d1c5d0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x21b",
+          "target": "0x3341100"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x24b",
+          "target": "0x33408f0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x260",
+          "target": "0x3341100"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x290",
+          "target": "0x33408f0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2a4",
+          "target": "0xd9c150"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x2bd",
+          "target": "0x333ee98"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x2d3",
+          "target": "0x3341100"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x303",
+          "target": "0x33408f0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x312",
+          "target": "0xb6b120"
+        },
+        {
+          "kind": "call",
+          "offset": "0x32d",
+          "target": "0x622ae0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x342",
+          "target": "0x33408f0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x34c",
+          "target": "0xd9c150"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x35f",
+          "target": "0x3340f38"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x366",
+          "target": "0x333ee98"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x3ac",
+          "target": "0x3341100"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x3b3",
+          "target": "0x33408f0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x418",
+          "target": "0xd98670"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x421",
+          "target": "0x3341100"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x428",
+          "target": "0x33408f0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x461",
+          "target": "0x972900"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x46a",
+          "target": "0x3341100"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x471",
+          "target": "0x33408f0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x498",
+          "target": "0x3341100"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x49f",
+          "target": "0x33408f0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x4a6",
+          "target": "0x333ee98"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x515",
+          "target": "0x251add0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x528",
+          "target": "0xb6b120"
+        },
+        {
+          "kind": "call",
+          "offset": "0x538",
+          "target": "0xb6af10"
+        },
+        {
+          "kind": "call",
+          "offset": "0x559",
+          "target": "0x21da1ac"
+        }
+      ]
+    },
+    "max_age_ms": 500,
+    "sites": [
+      {
+        "site": "0xa31203",
+        "routine": {
+          "rva": "0xa30f50",
+          "size": 1311,
+          "sha256": "1342802259ae4c2b24adb00a8eaa56f62ddd29d8200ab719dea2ae65434cefd2"
+        },
+        "evidence": "CInGameIdler's cursor update 0xa30f50 (called from the idler update 0xa321e0, which also calls CheckTick): it walks the selection (+0xb10, count +0xb1c), reads the mouse through the input device (+0xf8, slot +0xc8) and picks the cursor from CalcCanMoveTo(fleet +0x510, hovered object, null, null)"
+      },
+      {
+        "site": "0x178d193",
+        "routine": {
+          "rva": "0x178cb30",
+          "size": 2281,
+          "sha256": "8006296e618161bb1850058ec3829b0a310f161dd39957c29861e1f8b79130bf"
+        },
+        "evidence": "the map icon's hover indicator 0x178cb30 (only caller 0x178dc40, the galactic object map icon's hover text): it walks the in-game idler 0x3341140's selection (+0xb10, count +0xb1c) and asks CalcCanMoveTo(fleet +0x510, hovered object, null, null) for each selected fleet"
+      }
+    ],
+    "note": "CalcCanMoveTo 0xf53010 is, of the three routines that name FLEET_NO_PATH_SYSTEM_LOCKED, the one called with the fleet's movement manager (lea rcx, [fleet+0x510]) at 37 sites. Only the cursor and hover sites are answered from the cache."
+  },
+  "alloc_cache": {
+    "operator_new": {
+      "rva": "0x21da170",
+      "size": 60,
+      "sha256": "0677530d8266774433e095ca43adf6fa1cf5a52a322f194015db5a8744ff61d6",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0xe",
+          "target": "0x220b65c"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1a",
+          "target": "0x21ee644"
+        },
+        {
+          "kind": "call",
+          "offset": "0x30",
+          "target": "0x21d6a3c"
+        },
+        {
+          "kind": "call",
+          "offset": "0x36",
+          "target": "0x173840"
+        }
+      ]
+    },
+    "free": {
+      "rva": "0x21e8ed4",
+      "size": 17,
+      "sha256": "9f8e6872ed5b617e3b2ce92062eb5031f00a5c696f09c0911f0aa643b357c775",
+      "externals": [
+        {
+          "kind": "jump",
+          "offset": "0xc",
+          "target": "0x220e0ac"
+        }
+      ]
+    },
+    "malloc_base": {
+      "rva": "0x220e1cc",
+      "size": 94,
+      "sha256": "3b1658f6cdc6196080c4662bc9cd810e5b21614d9c499f7f175432171a2d3e1e",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x1d",
+          "target": "0x220b618"
+        },
+        {
+          "kind": "call",
+          "offset": "0x29",
+          "target": "0x220b65c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x32",
+          "target": "0x3336fd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x3e",
+          "target": "0x23e8690"
+        },
+        {
+          "kind": "call",
+          "offset": "0x4b",
+          "target": "0x21fa17c"
+        }
+      ]
+    },
+    "free_base": {
+      "rva": "0x220e0ac",
+      "size": 61,
+      "sha256": "148c98ea7593e3477155d2bf50c18b55e615f2be158d9658d1b4c7de56577bdf",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0xf",
+          "target": "0x3336fd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x16",
+          "target": "0x23e8688"
+        },
+        {
+          "kind": "call",
+          "offset": "0x20",
+          "target": "0x21fa17c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x28",
+          "target": "0x23e8420"
+        },
+        {
+          "kind": "call",
+          "offset": "0x30",
+          "target": "0x21fa0c4"
+        }
+      ]
+    },
+    "size_base": {
+      "rva": "0x2204900",
+      "size": 57,
+      "sha256": "332155e383d7f8290a1279f5e518bb360c7ecff0c268cc28314ae5fd3cb8ef1f",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x9",
+          "target": "0x21fa17c"
+        },
+        {
+          "kind": "call",
+          "offset": "0x14",
+          "target": "0x21e8e3c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x27",
+          "target": "0x3336fd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x32",
+          "target": "0x23e8310"
+        }
+      ]
+    }
+  },
+  "mimalloc_heap": {
+    "malloc_base": {
+      "rva": "0x220e1cc",
+      "size": 94,
+      "sha256": "3b1658f6cdc6196080c4662bc9cd810e5b21614d9c499f7f175432171a2d3e1e",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x1d",
+          "target": "0x220b618"
+        },
+        {
+          "kind": "call",
+          "offset": "0x29",
+          "target": "0x220b65c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x32",
+          "target": "0x3336fd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x3e",
+          "target": "0x23e8690"
+        },
+        {
+          "kind": "call",
+          "offset": "0x4b",
+          "target": "0x21fa17c"
+        }
+      ],
+      "note": "_malloc_base(size): HeapAlloc on the CRT heap, the new-handler loop on failure. Hooked."
+    },
+    "calloc_base": {
+      "rva": "0x220e0ec",
+      "size": 117,
+      "sha256": "f1145137409ae3cae7b8d187d0c464a8600d0308f0f9700b43c5ceca8a4f4b48",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x31",
+          "target": "0x220b618"
+        },
+        {
+          "kind": "call",
+          "offset": "0x3d",
+          "target": "0x220b65c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x46",
+          "target": "0x3336fd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x55",
+          "target": "0x23e8690"
+        },
+        {
+          "kind": "call",
+          "offset": "0x62",
+          "target": "0x21fa17c"
+        }
+      ],
+      "note": "_calloc_base(count, size): HeapAlloc with HEAP_ZERO_MEMORY, overflow-checked. Hooked."
+    },
+    "realloc_base": {
+      "rva": "0x2210b60",
+      "size": 122,
+      "sha256": "0df602fce0897fc48bd28aaaf09b720fac14bf5e7958125adf730222779ae64a",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x18",
+          "target": "0x220e1cc"
+        },
+        {
+          "kind": "call",
+          "offset": "0x24",
+          "target": "0x220e0ac"
+        },
+        {
+          "kind": "call",
+          "offset": "0x31",
+          "target": "0x21fa17c"
+        },
+        {
+          "kind": "call",
+          "offset": "0x49",
+          "target": "0x220b618"
+        },
+        {
+          "kind": "call",
+          "offset": "0x55",
+          "target": "0x220b65c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x5e",
+          "target": "0x3336fd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x6d",
+          "target": "0x23e8720"
+        }
+      ],
+      "note": "_realloc_base(block, size): _malloc_base for NULL, _free_base for 0, else HeapReAlloc. Hooked."
+    },
+    "free_base": {
+      "rva": "0x220e0ac",
+      "size": 61,
+      "sha256": "148c98ea7593e3477155d2bf50c18b55e615f2be158d9658d1b4c7de56577bdf",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0xf",
+          "target": "0x3336fd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x16",
+          "target": "0x23e8688"
+        },
+        {
+          "kind": "call",
+          "offset": "0x20",
+          "target": "0x21fa17c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x28",
+          "target": "0x23e8420"
+        },
+        {
+          "kind": "call",
+          "offset": "0x30",
+          "target": "0x21fa0c4"
+        }
+      ],
+      "note": "_free_base(block): HeapFree on the CRT heap. Hooked."
+    },
+    "msize_base": {
+      "rva": "0x2204900",
+      "size": 57,
+      "sha256": "332155e383d7f8290a1279f5e518bb360c7ecff0c268cc28314ae5fd3cb8ef1f",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x9",
+          "target": "0x21fa17c"
+        },
+        {
+          "kind": "call",
+          "offset": "0x14",
+          "target": "0x21e8e3c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x27",
+          "target": "0x3336fd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x32",
+          "target": "0x23e8310"
+        }
+      ],
+      "note": "_msize_base(block): HeapSize on the CRT heap; NULL is an invalid parameter. Hooked."
+    },
+    "crt_heap": "0x3336fd0",
+    "evidence": {
+      "heap_initialization": "0x22169c8",
+      "imports": {
+        "0x23e8310": "HeapSize",
+        "0x23e8688": "HeapFree",
+        "0x23e8690": "HeapAlloc",
+        "0x23e8720": "HeapReAlloc"
+      },
+      "only_loads_of_crt_heap": [
+        "0x220e1cc",
+        "0x220e0ec",
+        "0x2210b60",
+        "0x220e0ac",
+        "0x2204900"
+      ]
+    }
   }
 }

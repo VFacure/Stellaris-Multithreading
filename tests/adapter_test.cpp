@@ -61,6 +61,8 @@ int main() {
         check((build->save_writer.write_data.size!=0)==((build->features&smt::save_fast_writer)!=0),"save writer routines iff offered");
         check((build->pop_jobs_pass.job_routine.size!=0)==((build->features&smt::pop_jobs_single_pass)!=0),"pop-job pass routines iff offered");
         check((build->save_format.sprintf_thunk.size!=0)==((build->features&smt::save_fast_format)!=0),"save format thunks iff offered");
+        check((build->modifier_cascade_gate.cascade.size!=0)==((build->features&smt::modifier_cascade_gate)!=0),"cascade gate routines iff offered");
+        check((build->alloc_cache.operator_new.size!=0)==((build->features&smt::alloc_cache)!=0),"allocation cache routines iff offered");
         for(std::size_t i=0;i<build->trace_target_count;++i)check(build->trace_targets[i].id==i+1,"trace ids are 1..7 in order");
         std::size_t forwarded=0;
         for(std::size_t i=0;i<build->trace_target_count;++i) {
@@ -94,7 +96,7 @@ int main() {
     check(current->fleet_trace_count==14 && current->fleet_traces[0].rva==0x3a1a60 && current->fleet_traces[13].rva==0x1843ec0,
           "4.6.0 observes fourteen fleet and ship kernels, ship daily update first, fleet upkeep state last");
     const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
-    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::pop_jobs_single_pass|smt::save_fast_format)),
+    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::pop_jobs_single_pass|smt::save_fast_format|smt::modifier_cascade_gate|smt::alloc_cache|smt::income_target_rounds|smt::fleet_intel_cache|smt::tooltip_cache|smt::cursor_path_cache)),
           "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI and jobs, the code patches, the render cap and research cadence");
     check(prototype->fleet_trace_count==0 && prototype->fleet_traces==nullptr,"4.4.6 lists no fleet kernels");
     // Weekly AI (Melchior): 4.6.0 gates the base AI planner, which the country-AI update tail-calls; 4.4.6 has none.
@@ -135,6 +137,17 @@ int main() {
           current->save_format.runtime.rva==0x21ed494 && current->save_format.sprintf_option==1 &&
           current->save_format.snprintf_option==2,"4.6.0 printf thunks, the runtime entry and the option bits");
     check(prototype->save_format.sprintf_thunk.size==0,"4.4.6 has no fast save formats");
+    check(current->modifier_cascade_gate.cascade.rva==0x2d18c0 && current->modifier_cascade_gate.rebuild.rva==0x2d1270 &&
+          current->modifier_cascade_gate.enqueue.rva==0x2d2b50 && current->modifier_cascade_gate.node_lock==0x110 &&
+          current->modifier_cascade_gate.node_modifier==0x50 && current->modifier_cascade_gate.name_hash_slot==0x28 &&
+          current->modifier_cascade_gate.site_count==2 && current->modifier_cascade_gate.sites[0].site==0x2d9757 &&
+          current->modifier_cascade_gate.sites[1].site==0xbdce60 && current->modifier_cascade_gate.call_length==5,
+          "4.6.0 cascade, rebuild and enqueue routines, the node fields and the two held sites");
+    check(prototype->modifier_cascade_gate.cascade.size==0,"4.4.6 has no modifier cascade gate");
+    check(current->alloc_cache.operator_new.rva==0x21da170 && current->alloc_cache.free.rva==0x21e8ed4 &&
+          current->alloc_cache.malloc_base.rva==0x220e1cc && current->alloc_cache.free_base.rva==0x220e0ac &&
+          current->alloc_cache.size_base.rva==0x2204900,"4.6.0 operator new, free and the three base allocator routines");
+    check(prototype->alloc_cache.operator_new.size==0,"4.4.6 has no allocation cache");
     // Code patches (Balthazar): a patch table iff a patch feature is offered; 4.6.0's two sites, each inside its routine.
     check((build_has_patches(*current)) && current->code_patch_count==2 && current->code_patches[0].site==0x2ee32a &&
           current->code_patches[0].routine.rva==0x2ee100 && current->code_patches[1].site==0x2edbe8 &&
@@ -165,6 +178,15 @@ int main() {
           current->tick_batch.ai_tick==4 && current->tick_batch.day_ticks==10,
           "4.6.0 CheckTick, HandleTurnTick, the tick and speed fields, the define and the AI and day ticks");
     check(prototype->tick_batch.check_tick.size==0,"4.4.6 has no tick batching");
+    check(current->income_target_rounds.calculate.rva==0xc5c090 && current->income_target_rounds.calculate.size==1347 &&
+          current->income_target_rounds.scaling.rva==0xc5ccb0 && current->income_target_rounds.return_site==0xc5c249,
+          "4.6.0 income target rounds: CalculateIncomeTarget, CalcScalingSubplans and the loop's return site");
+    check(prototype->income_target_rounds.calculate.size==0,"4.4.6 has no income target rounds");
+    check(current->fleet_intel_cache.lookup.rva==0x828310 && current->fleet_intel_cache.lookup.size==359 &&
+          current->fleet_intel_cache.search_count==2 && current->fleet_intel_cache.searches[0].rva==0xf7b000 &&
+          current->fleet_intel_cache.searches[1].rva==0xf7bac0 && current->fleet_intel_cache.relations_data==0x30e0 &&
+          current->fleet_intel_cache.hash_find_rva==0xbf99e0,"4.6.0 fleet intel cache: the lookup, both searches and the layout");
+    check(prototype->fleet_intel_cache.lookup.size==0,"4.4.6 has no fleet intel cache");
     // Fleet power cache (Balthazar): 4.6.0 answers 19 GUI call sites of CalcMilitaryPower from the cache; 4.4.6 has none.
     check(current->fleet_power_cache.power.rva==0xd947d0 && current->fleet_power_cache.power.size==244 &&
           current->fleet_power_cache.ships_offset==0x320 && current->fleet_power_cache.ship_count_offset==0x32c &&
@@ -184,6 +206,21 @@ int main() {
           current->fleet_reinforce_throttle.site_count==1 && current->fleet_reinforce_throttle.sites[0].site==0x125b837,
           "4.6.0 fleet manager grid update, its controller and flag in the view, and the view update's call");
     check(prototype->fleet_reinforce_throttle.site_count==0,"4.4.6 has no reinforce throttle");
+    // Tooltip cache (Balthazar): 4.6.0 redirects CTooltipManager::Update's two provider calls; 4.4.6 has none.
+    check(current->tooltip_cache.update.rva==0x11432b0 && current->tooltip_cache.update.size==4970 &&
+          current->tooltip_cache.assign.rva==0x173dd0 && current->tooltip_cache.reset.rva==0x2d9590 &&
+          current->tooltip_cache.handler_site==0x1143536 && current->tooltip_cache.idler_site==0x11435a6 &&
+          current->tooltip_cache.mouse_site==0x1143353 && current->tooltip_cache.handler_slot_offset==0x230 &&
+          current->tooltip_cache.build_slot_offset==0x100 && current->tooltip_cache.mouse_slot_offset==0xc8 &&
+          current->tooltip_cache.idler_global_rva==0x3341138 && current->tooltip_cache.input_offset==0xf8 &&
+          current->tooltip_cache.strings==4 && current->tooltip_cache.state_offset==0xc0 && current->tooltip_cache.max_age_ms==250,
+          "4.6.0 tooltip manager update, its two provider sites, the mouse read, the assign and the tooltip layout");
+    check(prototype->tooltip_cache.update.size==0,"4.4.6 has no tooltip cache");
+    // Cursor path cache (Balthazar): 4.6.0 answers the cursor and hover indicator calls of CalcCanMoveTo; 4.4.6 has none.
+    check(current->cursor_path_cache.can_move.rva==0xf53010 && current->cursor_path_cache.max_age_ms==500 &&
+          current->cursor_path_cache.site_count==2 && current->cursor_path_cache.sites[0].site==0xa31203 &&
+          current->cursor_path_cache.sites[1].site==0x178d193,"4.6.0 CalcCanMoveTo, the cursor site and the hover site");
+    check(prototype->cursor_path_cache.site_count==0,"4.4.6 has no cursor path cache");
     check(prototype->task_context_layout.flags_offset==0x10650 && prototype->task_context_layout.pointer_offset==0x10658,"4.4.6 TLS layout unchanged");
     check(prototype->modifier_scratch_layout.flags_offset==0x10404 && prototype->modifier_scratch_layout.entries_offset==0x10410 &&
           prototype->modifier_scratch_layout.inline_count==30,"4.4.6 scratch layout unchanged");

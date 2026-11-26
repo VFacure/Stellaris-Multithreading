@@ -114,6 +114,27 @@ struct ReinforceThrottleLayout {
     const GuiCallSite* sites=nullptr; std::size_t site_count=0;
 };
 
+// Tooltip cache (feature tooltip_cache, Balthazar; tooltip_cache.hpp): CTooltipManager::Update, whose two six-byte
+// provider calls are redirected (call_redirect.hpp), and the slot each one calls: the hovered object's tooltip handler
+// getter and the idler's BuildToolTip. The idler global, its input device and the device's mouse position slot, read
+// as Update reads them. The engine's CString assign the kept text is written back with, and the tooltip's layout:
+// `strings` engine strings `string_size` apart (the text `text_offset` into each), then `state_size` bytes of plain
+// state at `state_offset`. `reset` is the engine's tooltip reset (tests only). Empty when the build does not offer it.
+struct TooltipCacheLayout {
+    Routine update; Routine assign; Routine reset;
+    std::uintptr_t handler_site=0, idler_site=0, mouse_site=0;
+    std::uint32_t handler_slot_offset=0, build_slot_offset=0, mouse_slot_offset=0;
+    std::uintptr_t idler_global_rva=0; std::size_t input_offset=0;
+    std::uint32_t strings=0; std::size_t string_size=0, text_offset=0, state_offset=0, state_size=0;
+    std::uint32_t max_age_ms=0, settle_ms=0;
+};
+
+// Cursor path cache (feature cursor_path_cache, Balthazar; cursor_path_cache.hpp): CFleetMovementManager::CalcCanMoveTo,
+// how long a kept answer lives, and the reviewed GUI call sites (the cursor update and the map's hover indicator).
+struct CursorPathCacheLayout {
+    Routine can_move; std::uint32_t max_age_ms=0; const GuiCallSite* sites=nullptr; std::size_t site_count=0;
+};
+
 // Megastructure affordability cache (feature mega_afford_cache, Melchior; mega_afford_cache.hpp): CMegaStructureType::
 // CanAfford, hooked to answer from a per-search cache, and CAIInteriorMinister::FindBestPositionForMegaStructure, hooked
 // to open and close that cache. Empty when the build does not offer it.
@@ -165,9 +186,49 @@ struct SaveFormatLayout {
     std::uint64_t sprintf_option=0, snprintf_option=0;
 };
 
+// Modifier cascade gate (feature modifier_cascade_gate, Caspar; modifier_cascade_gate.hpp): the cascade routine the
+// DLL hooks, the node rebuild routine it calls, the enqueue routine every held site calls next, and the two modifier
+// routines the content layout is read from (merge a modifier in, append a parent record). Then the fields the gate
+// reads: the node's lock and modifier, the modifier's entry array and parent-record array with their record sizes and
+// fields, and the byte offset of the hash virtual in a source name's table. `sites` are the full-mask cascade calls
+// the gate holds, each inside a hash-checked routine (the same record the GUI caches use for a reviewed call site).
+// tools/modifier_cascade_gate.py checks every field against the instructions. Empty when the build does not offer it.
+struct CascadeGateLayout {
+    Routine cascade; Routine rebuild; Routine enqueue; Routine merge; Routine append_parent;
+    std::size_t node_lock=0, node_modifier=0;
+    std::size_t entries=0, entry_count=0, entry_size=0, entry_type=0;
+    std::size_t parents=0, parent_count=0, parent_size=0, parent_multiplier=0, parent_name=0, parent_category=0;
+    std::size_t name_hash_slot=0; std::uint32_t call_length=0;
+    const GuiCallSite* sites=nullptr; std::size_t site_count=0;
+};
+
+// Allocation cache (feature alloc_cache, Caspar; alloc_cache.hpp): the engine's operator new and free, which the DLL
+// hooks, and the allocator routines under them: the base allocation, the base release, and the size routine the
+// cache asks about every block it would keep. tools/alloc_cache.py checks that all of them work on one heap. Empty
+// when the build does not offer it.
+struct AllocCacheLayout { Routine operator_new; Routine free; Routine malloc_base; Routine free_base; Routine size_base; };
+
 // Everything version-specific about one exact executable, generated from its
 // reviewed manifest (research/builds/<id>/manifest.json). A feature bit absent
 // from `features` is unavailable on that build and is never hooked.
+// AI income target rounds (feature income_target_rounds, Melchior; income_target_rounds.hpp): CAIEconomicPlan::
+// CalculateIncomeTarget, whose scaling loop the hook shortens (hash-checked), CalcScalingSubplans, hooked, and the
+// return address of the loop's call to it, the only call the hook acts on. Empty when the build does not offer it.
+struct IncomeTargetLayout { Routine calculate; Routine scaling; std::uintptr_t return_site=0; };
+
+// Fleet intel cache (feature fleet_intel_cache, Melchior; fleet_intel_cache.hpp): the intel lookup, hooked, and the
+// fleet automation searches, hooked to scope its caches; then every offset, global and callee the lookup uses, read
+// from its instructions by tools/fleet_intel_cache.py (globals and callees as RVAs). Empty when not offered.
+struct FleetIntelLayout {
+    Routine lookup; Routine searches[2]; std::size_t search_count=0;
+    std::size_t self_object=0, self_id=0, self_relation_rva=0, relations_data=0, relations_count=0, relation_object=0, default_relation_rva=0, relation_check_slot=0, relation_flags=0, shared_bit=0, country_db_rva=0, db_count=0, db_entries=0, country_id=0, null_country_rva=0, owner_intel=0, hash_find_rva=0, no_own_intel=0, own_intel_expired_rva=0, systems_count=0, systems_data=0, system_key=0, subs_count=0, subs_data=0, sub_value=0;
+};
+
+// mimalloc heap (feature mimalloc_heap, Melchior; heap_swap.hpp): the static C runtime's five heap routines, all hooked,
+// and its heap handle global (evidence only). Empty when the build does not offer it.
+struct HeapSwapLayout { Routine malloc_base; Routine calloc_base; Routine realloc_base; Routine free_base; Routine msize_base;
+                        std::uintptr_t crt_heap_rva=0; };
+
 struct BuildAdapter {
     const char* id;
     const char* game_label;
@@ -210,6 +271,13 @@ struct BuildAdapter {
     PopJobsPassLayout pop_jobs_pass;
     ReinforceThrottleLayout fleet_reinforce_throttle;
     SaveFormatLayout save_format;
+    IncomeTargetLayout income_target_rounds;
+    FleetIntelLayout fleet_intel_cache;
+    HeapSwapLayout mimalloc_heap;
+    TooltipCacheLayout tooltip_cache;
+    CursorPathCacheLayout cursor_path_cache;
+    CascadeGateLayout modifier_cascade_gate;
+    AllocCacheLayout alloc_cache;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

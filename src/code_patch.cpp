@@ -87,39 +87,35 @@ bool code_patches_match(const unsigned char* base, const BuildAdapter& build, st
     return true;
 }
 
-bool apply_code_patches(unsigned char* base, const BuildAdapter& build, std::uint64_t features, bool restore) noexcept {
-    std::vector<const CodePatch*> chosen;
-    for (std::size_t i = 0; i < build.code_patch_count; ++i)
-        if (requested(build.code_patches[i], features)) {
-            if (!site_in_routine(build.code_patches[i])) return false;
-            chosen.push_back(&build.code_patches[i]);
-        }
-    if (chosen.empty()) return true;
+bool apply_live_patches(const LivePatch* patches, std::size_t count, bool restore) noexcept {
+    for (std::size_t i = 0; i < count; ++i)
+        if (!patches[i].at || !patches[i].length || patches[i].length > code_patch_max_bytes) return false;
+    if (!count) return true;
     constexpr int attempts = 50;
     for (int attempt = 0; attempt < attempts; ++attempt) {
         {
             OtherThreads others;
             if (others.failed()) return false;
             bool blocked = false;
-            for (const auto* patch : chosen)
-                if (others.any_inside(reinterpret_cast<std::uintptr_t>(base + patch->site), patch->length)) blocked = true;
+            for (std::size_t i = 0; i < count; ++i)
+                if (others.any_inside(reinterpret_cast<std::uintptr_t>(patches[i].at), patches[i].length)) blocked = true;
             if (!blocked) {
                 // Every site must hold the before-image of this direction; a site already in the after-image is left.
-                for (const auto* patch : chosen) {
-                    const auto* from = restore ? patch->patched : patch->original;
-                    const auto* to = restore ? patch->original : patch->patched;
-                    if (std::memcmp(base + patch->site, from, patch->length) != 0 &&
-                        std::memcmp(base + patch->site, to, patch->length) != 0)
+                for (std::size_t i = 0; i < count; ++i) {
+                    const auto& patch = patches[i];
+                    const auto* from = restore ? patch.patched : patch.original;
+                    const auto* to = restore ? patch.original : patch.patched;
+                    if (std::memcmp(patch.at, from, patch.length) != 0 && std::memcmp(patch.at, to, patch.length) != 0)
                         return false;
                 }
                 std::size_t written = 0;
-                for (; written < chosen.size(); ++written) {
-                    const auto* patch = chosen[written];
-                    if (!write_code(base + patch->site, restore ? patch->original : patch->patched, patch->length)) break;
+                for (; written < count; ++written) {
+                    const auto& patch = patches[written];
+                    if (!write_code(patch.at, restore ? patch.original : patch.patched, patch.length)) break;
                 }
-                if (written == chosen.size()) return true;
+                if (written == count) return true;
                 for (std::size_t i = 0; i < written; ++i)
-                    write_code(base + chosen[i]->site, restore ? chosen[i]->patched : chosen[i]->original, chosen[i]->length);
+                    write_code(patches[i].at, restore ? patches[i].patched : patches[i].original, patches[i].length);
                 return false;
             }
             thread_conflicts.fetch_add(1, std::memory_order_relaxed);
@@ -127,6 +123,17 @@ bool apply_code_patches(unsigned char* base, const BuildAdapter& build, std::uin
         Sleep(1);  // let the thread leave the range, then look again
     }
     return false;
+}
+
+bool apply_code_patches(unsigned char* base, const BuildAdapter& build, std::uint64_t features, bool restore) noexcept {
+    std::vector<LivePatch> chosen;
+    for (std::size_t i = 0; i < build.code_patch_count; ++i) {
+        const auto& patch = build.code_patches[i];
+        if (!requested(patch, features)) continue;
+        if (!site_in_routine(patch)) return false;
+        chosen.push_back({base + patch.site, patch.length, patch.original, patch.patched});
+    }
+    return apply_live_patches(chosen.data(), chosen.size(), restore);
 }
 
 std::uint32_t code_patch_thread_conflicts() noexcept { return thread_conflicts.load(std::memory_order_relaxed); }

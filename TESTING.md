@@ -82,9 +82,9 @@ ids 101 to 114. Its standalone report is `research\private\4_6_0_6b23d65a\valida
 
 The standalone report is `research\private\4_6_0_6b23d65a\validation_build-balthazar.json`.
 
-## Features 8388608, 16777216 and 33554432: fleet GUI caches
+## Features 8388608, 16777216, 33554432, 67108864 and 1099511627776: GUI caches
 
-`build-balthazar\` adds three GUI features adopted from stellaris-perf. They change only what the GUI shows, and only
+`build-balthazar\` adds five GUI features adopted from stellaris-perf. They change only what the GUI shows, and only
 for up to a second. Load them the same way as the steps above, one per session:
 
 | Step | FEATURES | What it changes | What to watch |
@@ -92,6 +92,8 @@ for up to a second. Load them the same way as the steps above, one per session:
 | 15 | `8388608` | The fleet power numbers the GUI shows (fleet window, fleet manager, outliner, tooltips) are reused for up to a second | Select a large fleet: the window stays smooth. In a battle the power numbers may lag by up to a second |
 | 16 | `16777216` | The upgrade button's "can afford" answer and its tooltip are reused for up to a second while you press nothing | The button changes at most a second after income arrives; after a click it updates at once |
 | 17 | `33554432` | With the fleet manager open, its reinforcement list and navy usage refresh at most once a second | The reinforce cost and the navy usage text change within a second of a change |
+| 18 | `67108864` | A tooltip is rebuilt only when the mouse moves, a key or button changes, the day changes, or 250 ms pass | Hover a large fleet and a ship: the tooltip stays right; while the game runs, numbers in an open tooltip may lag by up to 250 ms |
+| 19 | `1099511627776` | With fleets selected, the cursor's and the hover indicator's "can move there" answer is reused for up to half a second | Move the mouse over reachable and unreachable systems: the cursor and the hover marker follow; after a border closes they catch up within half a second |
 
 ## What to measure
 

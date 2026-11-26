@@ -506,6 +506,41 @@
       "bit": 2097152,
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
+    },
+    "income_target_rounds": {
+      "bit": 1073741824,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "tooltip_cache": {
+      "bit": 67108864,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "modifier_cascade_gate": {
+      "bit": 4194304,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "fleet_intel_cache": {
+      "bit": 536870912,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "cursor_path_cache": {
+      "bit": 1099511627776,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "alloc_cache": {
+      "bit": 4294967296,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "mimalloc_heap": {
+      "bit": 281474976710656,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
     }
   }
 }

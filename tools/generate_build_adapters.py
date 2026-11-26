@@ -21,7 +21,8 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
                 weekly_ai=65536, fleet_parallel_grain=4096, combat_no_copy=8192,
                 render_cap=16384, weekly_jobs=131072, research_cadence=256,
                 combat_skip_empty=262144, fleet_power_cache=2**23,
-                mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, pop_jobs_single_pass=2**20, save_fast_format=2**21)
+                mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, pop_jobs_single_pass=2**20, save_fast_format=2**21, modifier_cascade_gate=2**22, alloc_cache=2**32,
+                income_target_rounds=2**30, fleet_intel_cache=2**29, mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40)
 # The feature mask is 64 bits wide (smt_api.hpp): every feature is one distinct bit below 2**64.
 FEATURE_MASK_BITS = 64
 if len(set(FEATURES.values())) != len(FEATURES) or any(
@@ -34,7 +35,7 @@ NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'strin
              resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[],
              fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[],
              combat_skip_empty=[], fleet_power_cache=[],
-             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[])
+             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -43,11 +44,16 @@ GUARD = 'multiplayer_flag'
 PARALLEL_FEATURES_FROM = 128
 # Features at or above PARALLEL_FEATURES_FROM that split no work, so they need no multiplayer guard.
 SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_empty', 'fleet_power_cache',
-                   'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass', 'fleet_reinforce_throttle', 'save_fast_format')
+                   'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'alloc_cache',
+                   'income_target_rounds', 'fleet_intel_cache', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache')
 # Code patches (Balthazar): features whose only effect is a reviewed in-place patch (src/code_patch.hpp).
 CODE_PATCH_FEATURES = ('fleet_parallel_grain', 'combat_no_copy')
 CODE_PATCH_MAX_BYTES = 16
 DEFINE_KINDS = ('int32', 'fixed64')
+# mimalloc heap (Melchior): the static C runtime's heap routines, in HeapSwapLayout's order.
+HEAP_ROUTINES = ('malloc_base', 'calloc_base', 'realloc_base', 'free_base', 'msize_base')
+# Fleet intel cache (Melchior): the lookup's layout, in FleetIntelLayout's order (src/build_adapter.hpp).
+FLEET_INTEL_FIELDS = ('self_object', 'self_id', 'self_relation', 'relations_data', 'relations_count', 'relation_object', 'default_relation', 'relation_check_slot', 'relation_flags', 'shared_bit', 'country_db', 'db_count', 'db_entries', 'country_id', 'null_country', 'owner_intel', 'hash_find', 'no_own_intel', 'own_intel_expired', 'systems_count', 'systems_data', 'system_key', 'subs_count', 'subs_data', 'sub_value')
 TRACE_IDS = (1, 2, 3, 4, 5, 6, 7)
 RANGE_TRACE_ID = 6
 # Fleet trace (Balthazar): ids 101.. in order, at most FLEET_TRACE_CAPACITY (src/fleet_trace.hpp), one-argument kernels.
@@ -297,6 +303,96 @@ def check_tick_batch(build, batch):
         raise SystemExit(f'{build}.tick_batch: the define has readers besides CheckTick and its registration: {readers}')
 
 
+def check_income_target_rounds(build, income):
+    """CalculateIncomeTarget and CalcScalingSubplans, reviewed and distinct; the return site follows a call to
+    CalcScalingSubplans inside CalculateIncomeTarget, the one the evidence names; CalculateIncomeTarget calls itself."""
+    for name in ('calculate', 'scaling'):
+        check_routine(f'{build}.income_target_rounds.{name}', income[name])
+    calculate, scaling = income['calculate'], income['scaling']
+    if calculate['rva'] == scaling['rva']:
+        raise SystemExit(f'{build}.income_target_rounds: the two routines must differ')
+    site = hexnum(income['return_site'], f'{build}.income_target_rounds.return_site') - 5
+    start = int(calculate['rva'], 16)
+    calls = {int(e['offset'], 16): e['target'] for e in calculate['externals'] if e['kind'] == 'call'}
+    if calls.get(site - start) != scaling['rva']:
+        raise SystemExit(f'{build}.income_target_rounds: the return site does not follow a call to CalcScalingSubplans')
+    if hexnum(income['evidence']['scaling_call'], f'{build}.income_target_rounds.evidence.scaling_call') != site:
+        raise SystemExit(f'{build}.income_target_rounds: the evidence names another call site')
+    if not income['evidence']['recursive_calls']:
+        raise SystemExit(f'{build}.income_target_rounds: CalculateIncomeTarget must call itself (the nested loops)')
+
+
+def check_fleet_intel_cache(build, intel):
+    """The lookup and one or two searches, reviewed and distinct; every layout field a hex number; the globals and
+    callees among the lookup's externals (rip loads and calls)."""
+    check_routine(f'{build}.fleet_intel_cache.lookup', intel['lookup'])
+    searches = intel['searches']
+    if not 1 <= len(searches) <= 2:
+        raise SystemExit(f'{build}.fleet_intel_cache: one or two searches')
+    for i, search in enumerate(searches):
+        check_routine(f'{build}.fleet_intel_cache.searches[{i}]', search)
+    rvas = [intel['lookup']['rva']] + [s['rva'] for s in searches]
+    if len(set(rvas)) != len(rvas):
+        raise SystemExit(f'{build}.fleet_intel_cache: the lookup and the searches must be distinct routines')
+    for name in FLEET_INTEL_FIELDS:
+        hexnum(intel[name], f'{build}.fleet_intel_cache.{name}')
+    externals = {(e['kind'], e['target']) for e in intel['lookup']['externals']}
+    for name in ('self_relation', 'default_relation', 'country_db', 'null_country'):
+        if ('rip', intel[name]) not in externals:
+            raise SystemExit(f'{build}.fleet_intel_cache: the lookup does not read {name}')
+    for name in ('hash_find', 'own_intel_expired'):
+        if ('call', intel[name]) not in externals:
+            raise SystemExit(f'{build}.fleet_intel_cache: the lookup does not call {name}')
+    if int(intel['shared_bit'], 16) > 31:
+        raise SystemExit(f'{build}.fleet_intel_cache: the shared-intel bit lies outside the flags dword')
+    if intel['evidence']['search_arguments'] != 6:
+        raise SystemExit(f'{build}.fleet_intel_cache: the search hook forwards exactly six arguments')
+
+
+def check_mimalloc_heap(build, heap):
+    """The five C runtime heap routines, reviewed and distinct; each loads the heap handle global; _realloc_base calls
+    _malloc_base and _free_base directly; and they are the only routines that load the handle."""
+    for name in HEAP_ROUTINES:
+        check_routine(f'{build}.mimalloc_heap.{name}', heap[name])
+    if len({heap[n]['rva'] for n in HEAP_ROUTINES}) != len(HEAP_ROUTINES):
+        raise SystemExit(f'{build}.mimalloc_heap: the five routines must be distinct')
+    handle = heap['crt_heap']
+    hexnum(handle, f'{build}.mimalloc_heap.crt_heap')
+    for name in HEAP_ROUTINES:
+        if ('rip', handle) not in {(e['kind'], e['target']) for e in heap[name]['externals']}:
+            raise SystemExit(f'{build}.mimalloc_heap.{name} does not load the heap handle')
+    calls = {e['target'] for e in heap['realloc_base']['externals'] if e['kind'] == 'call'}
+    if not {heap['malloc_base']['rva'], heap['free_base']['rva']} <= calls:
+        raise SystemExit(f'{build}.mimalloc_heap: _realloc_base must call _malloc_base and _free_base')
+    if sorted(heap['evidence']['only_loads_of_crt_heap']) != sorted(heap[n]['rva'] for n in HEAP_ROUTINES):
+        raise SystemExit(f'{build}.mimalloc_heap: other code loads the heap handle')
+
+
+def mimalloc_heap_literal(manifest, mask):
+    if not mask & FEATURES['mimalloc_heap']:
+        return '{}'
+    c = manifest['mimalloc_heap']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return '{' + ','.join(routine(c[n]) for n in HEAP_ROUTINES) + f',{c["crt_heap"]}}}'
+
+
+def fleet_intel_cache_literal(manifest, mask):
+    if not mask & FEATURES['fleet_intel_cache']:
+        return '{}'
+    c = manifest['fleet_intel_cache']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    searches = ','.join(routine(s) for s in c['searches'])
+    return f'{{{routine(c["lookup"])},{{{searches}}},{len(c["searches"])},' + ','.join(c[f] for f in FLEET_INTEL_FIELDS) + '}'
+
+
+def income_target_rounds_literal(manifest, mask):
+    if not mask & FEATURES['income_target_rounds']:
+        return '{}'
+    c = manifest['income_target_rounds']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return f'{{{routine(c["calculate"])},{routine(c["scaling"])},{c["return_site"]}}}'
+
+
 def tick_batch_literal(manifest, mask):
     if not mask & FEATURES['tick_batch']:
         return '{}'
@@ -525,6 +621,83 @@ def check_fleet_reinforce_throttle(build, throttle):
     check_gui_sites(build, 'fleet_reinforce_throttle', throttle['sites'], FLEET_POWER_MAX_SITES)
 
 
+# The most strings and state bytes a tooltip may have (src/tooltip_cache.cpp: max_strings, max_state).
+TOOLTIP_MAX_STRINGS = 8
+TOOLTIP_MAX_STATE = 64
+
+
+def check_span(name, span):
+    hexnum(span['rva'], f'{name}.rva')
+    if not isinstance(span['size'], int) or span['size'] <= 0 or not re.fullmatch(r'[0-9a-f]{64}', span['sha256']):
+        raise SystemExit(f'{name}: a span needs a positive size and a sha256')
+
+
+def check_tooltip_cache(build, tip, mask):
+    if not mask & FEATURES['weekly_ai']:
+        raise SystemExit(f'{build}.tooltip_cache: needs weekly AI qualified (its game date fields)')
+    check_span(f'{build}.tooltip_cache.update', tip['update'])
+    for name in ('assign', 'reset'):
+        check_routine(f'{build}.tooltip_cache.{name}', tip[name])
+    if tip['reset']['externals']:
+        raise SystemExit(f'{build}.tooltip_cache.reset: the tooltip reset is a leaf')
+    update = hexnum(tip['update']['rva'], 'update'), tip['update']['size']
+    sites = {}
+    for name in ('handler_site', 'idler_site', 'mouse_site'):
+        at = hexnum(tip[name], f'{build}.tooltip_cache.{name}')
+        if not update[0] <= at <= update[0] + update[1] - 6:
+            raise SystemExit(f'{build}.tooltip_cache.{name}: outside Update')
+        sites[name] = at
+    if len(set(sites.values())) != 3 or not sites['handler_site'] < sites['idler_site']:
+        raise SystemExit(f'{build}.tooltip_cache: three distinct sites, the handler asked before the idler')
+    for name in ('handler_slot_offset', 'build_slot_offset', 'mouse_slot_offset', 'input_offset'):
+        if hexnum(tip[name], f'{build}.tooltip_cache.{name}') % 8:
+            raise SystemExit(f'{build}.tooltip_cache.{name}: a virtual slot or pointer field is 8-byte aligned')
+    hexnum(tip['idler_global'], f'{build}.tooltip_cache.idler_global')
+    strings, size = tip['strings'], hexnum(tip['string_size'], 'string_size')
+    text, state = hexnum(tip['text_offset'], 'text_offset'), hexnum(tip['state_offset'], 'state_offset')
+    state_size = hexnum(tip['state_size'], 'state_size')
+    if not isinstance(strings, int) or not 1 <= strings <= TOOLTIP_MAX_STRINGS or state != strings * size or             not 0 < state_size <= TOOLTIP_MAX_STATE or text % 8 or text + 0x20 > size:
+        raise SystemExit(f'{build}.tooltip_cache: the tooltip is 1 to {TOOLTIP_MAX_STRINGS} strings, then its state '
+                         f'(at most {TOOLTIP_MAX_STATE} bytes)')
+    if not isinstance(tip['max_age_ms'], int) or not 50 <= tip['max_age_ms'] <= 1000:
+        raise SystemExit(f'{build}.tooltip_cache.max_age_ms must be 50 to 1000')
+    if not isinstance(tip['settle_ms'], int) or not 0 < tip['settle_ms'] < tip['max_age_ms']:
+        raise SystemExit(f'{build}.tooltip_cache.settle_ms must be positive and below max_age_ms')
+    if not tip.get('evidence'):
+        raise SystemExit(f'{build}.tooltip_cache needs its evidence')
+
+
+def tooltip_cache_literal(manifest, mask):
+    if not mask & FEATURES['tooltip_cache']:
+        return '{}'
+    t = manifest['tooltip_cache']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return (f'{{{routine(t["update"])},{routine(t["assign"])},{routine(t["reset"])},'
+            f'{t["handler_site"]},{t["idler_site"]},{t["mouse_site"]},'
+            f'{t["handler_slot_offset"]},{t["build_slot_offset"]},{t["mouse_slot_offset"]},'
+            f'{t["idler_global"]},{t["input_offset"]},'
+            f'{t["strings"]},{t["string_size"]},{t["text_offset"]},{t["state_offset"]},{t["state_size"]},'
+            f'{t["max_age_ms"]},{t["settle_ms"]}}}')
+
+
+def check_cursor_path_cache(build, cache, mask):
+    if not mask & FEATURES['weekly_ai']:
+        raise SystemExit(f'{build}.cursor_path_cache: needs weekly AI qualified (its game date fields)')
+    check_routine(f'{build}.cursor_path_cache.can_move', cache['can_move'])
+    if not isinstance(cache['max_age_ms'], int) or not 50 <= cache['max_age_ms'] <= 2000:
+        raise SystemExit(f'{build}.cursor_path_cache.max_age_ms must be 50 to 2000')
+    check_gui_sites(build, 'cursor_path_cache', cache['sites'], FLEET_POWER_MAX_SITES)
+
+
+def cursor_path_cache_literal(ident, manifest, mask, lines):
+    if not mask & FEATURES['cursor_path_cache']:
+        return '{}'
+    c = manifest['cursor_path_cache']
+    sites = gui_sites_literal(ident, 'cursor_path_sites', c['sites'], lines)
+    r = c['can_move']
+    return f'{{{{{r["rva"]},{r["size"]},"{r["sha256"]}"}},{c["max_age_ms"]},{sites}}}'
+
+
 def fleet_reinforce_throttle_literal(ident, manifest, mask, lines):
     if not mask & FEATURES['fleet_reinforce_throttle']:
         return '{}'
@@ -647,6 +820,90 @@ def save_format_literal(manifest, mask):
                            [str(f['sprintf_option']), str(f['snprintf_option'])]) + '}')
 
 
+# Modifier cascade gate (Caspar): the five routines, the node and modifier fields and the held call sites;
+# tools/modifier_cascade_gate.py checks them against the instructions. src/modifier_cascade_gate.hpp holds the limit.
+CASCADE_GATE_ROUTINES = ('cascade', 'rebuild', 'enqueue', 'merge', 'append_parent')
+CASCADE_GATE_FIELDS = ('node_lock', 'node_modifier', 'entries', 'entry_count', 'entry_size', 'entry_type', 'parents',
+                       'parent_count', 'parent_size', 'parent_multiplier', 'parent_name', 'parent_category', 'name_hash_slot')
+CASCADE_GATE_MAX_SITES = 8
+CASCADE_GATE_CALL_LENGTH = 5
+
+
+def check_cascade_gate(build, gate):
+    for name in CASCADE_GATE_ROUTINES:
+        check_routine(f'{build}.modifier_cascade_gate.{name}', gate[name])
+    if len({gate[name]['rva'] for name in CASCADE_GATE_ROUTINES}) != len(CASCADE_GATE_ROUTINES):
+        raise SystemExit(f'{build}.modifier_cascade_gate: the routines must differ')
+    field = {name: hexnum(gate[name], f'{build}.modifier_cascade_gate.{name}') for name in CASCADE_GATE_FIELDS}
+    for name in ('node_lock', 'node_modifier', 'entries', 'parents', 'parent_name', 'name_hash_slot'):
+        if field[name] % 8:
+            raise SystemExit(f'{build}.modifier_cascade_gate.{name}: a pointer, lock or object is 8-byte aligned')
+    for size, inside in (('entry_size', ('entry_type',)), ('parent_size', ('parent_multiplier', 'parent_name', 'parent_category'))):
+        if field[size] <= 0 or field[size] & (field[size] - 1) or any(field[name] >= field[size] for name in inside):
+            raise SystemExit(f'{build}.modifier_cascade_gate.{size}: a power of two that holds its fields')
+    if len({field[name] for name in ('parent_multiplier', 'parent_name', 'parent_category')}) != 3:
+        raise SystemExit(f'{build}.modifier_cascade_gate: the three parent fields must differ')
+    if gate['call_length'] != CASCADE_GATE_CALL_LENGTH:
+        raise SystemExit(f'{build}.modifier_cascade_gate: a held site is a {CASCADE_GATE_CALL_LENGTH}-byte call')
+    sites = gate['sites']
+    if not 1 <= len(sites) <= CASCADE_GATE_MAX_SITES:
+        raise SystemExit(f'{build}.modifier_cascade_gate: 1 to {CASCADE_GATE_MAX_SITES} held call sites')
+    seen = set()
+    for site in sites:
+        at = hexnum(site['site'], f'{build}.modifier_cascade_gate site')
+        check_routine(f'{build}.modifier_cascade_gate site {site["site"]} routine', site['routine'])
+        begin = int(site['routine']['rva'], 16)
+        offset = f'{at - begin:#x}'
+        if not begin <= at <= begin + site['routine']['size'] - CASCADE_GATE_CALL_LENGTH:
+            raise SystemExit(f'{build}.modifier_cascade_gate: site {site["site"]} lies outside its routine')
+        if not any(e['kind'] == 'call' and e['offset'] == offset and e['target'] == gate['cascade']['rva']
+                   for e in site['routine']['externals']):
+            raise SystemExit(f'{build}.modifier_cascade_gate: site {site["site"]} is not a call of the cascade routine')
+        if not any(e['kind'] == 'call' and e['target'] == gate['enqueue']['rva'] for e in site['routine']['externals']):
+            raise SystemExit(f'{build}.modifier_cascade_gate: the routine of site {site["site"]} never enqueues a node')
+        if not site.get('evidence'):
+            raise SystemExit(f'{build}.modifier_cascade_gate: site {site["site"]} needs the evidence of which node it invalidates')
+        if at in seen:
+            raise SystemExit(f'{build}.modifier_cascade_gate: duplicate site {site["site"]}')
+        seen.add(at)
+
+
+def cascade_gate_literal(ident, manifest, mask, lines):
+    if not mask & FEATURES['modifier_cascade_gate']:
+        return '{}'
+    g = manifest['modifier_cascade_gate']
+    sites = gui_sites_literal(ident, 'cascade_gate_sites', g['sites'], lines)
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return ('{' + ','.join([routine(g[name]) for name in CASCADE_GATE_ROUTINES] + [g[name] for name in CASCADE_GATE_FIELDS] +
+                           [str(g['call_length']), sites]) + '}')
+
+
+# Allocation cache (Caspar): the engine's operator new and free and the three base routines under them;
+# tools/alloc_cache.py checks them against the instructions.
+ALLOC_CACHE_ROUTINES = ('operator_new', 'free', 'malloc_base', 'free_base', 'size_base')
+
+
+def check_alloc_cache(build, cache):
+    for name in ALLOC_CACHE_ROUTINES:
+        check_routine(f'{build}.alloc_cache.{name}', cache[name])
+    if len({cache[name]['rva'] for name in ALLOC_CACHE_ROUTINES}) != len(ALLOC_CACHE_ROUTINES):
+        raise SystemExit(f'{build}.alloc_cache: the routines must differ')
+    jumps = [e for e in cache['free']['externals'] if e['kind'] == 'jump']
+    if cache['free']['externals'] != jumps or len(jumps) != 1 or jumps[0]['target'] != cache['free_base']['rva']:
+        raise SystemExit(f'{build}.alloc_cache: free must have one external, its jump to the base release routine')
+    handles = [{e['target'] for e in cache[name]['externals'] if e['kind'] == 'rip'} for name in ('malloc_base', 'free_base', 'size_base')]
+    if not handles[0] & handles[1] & handles[2]:
+        raise SystemExit(f'{build}.alloc_cache: the three base routines must read one heap handle global')
+
+
+def alloc_cache_literal(manifest, mask):
+    if not mask & FEATURES['alloc_cache']:
+        return '{}'
+    c = manifest['alloc_cache']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return '{' + ','.join(routine(c[name]) for name in ALLOC_CACHE_ROUTINES) + '}'
+
+
 def trace_body(build, target, dependencies):
     """Index of the dependency a forwarding entry jumps to, or -1. A forwarding entry has one external: the jump."""
     jumps = [e for e in target['externals'] if e['kind'] == 'jump']
@@ -759,6 +1016,14 @@ def load(path):
         check_fleet_reinforce_throttle(build, manifest['fleet_reinforce_throttle'])
     elif 'fleet_reinforce_throttle' in manifest:
         raise SystemExit(f'{build}: reinforce throttle data present while the feature is not qualified')
+    if mask & FEATURES['cursor_path_cache']:
+        check_cursor_path_cache(build, manifest['cursor_path_cache'], mask)
+    elif 'cursor_path_cache' in manifest:
+        raise SystemExit(f'{build}: cursor path cache data present while the feature is not qualified')
+    if mask & FEATURES['tooltip_cache']:
+        check_tooltip_cache(build, manifest['tooltip_cache'], mask)
+    elif 'tooltip_cache' in manifest:
+        raise SystemExit(f'{build}: tooltip cache data present while the feature is not qualified')
     if mask & FEATURES['mega_afford_cache']:
         check_mega_afford_cache(build, manifest['mega_afford_cache'])
     elif 'mega_afford_cache' in manifest:
@@ -779,6 +1044,26 @@ def load(path):
         check_save_format(build, manifest['save_format'])
     elif 'save_format' in manifest:
         raise SystemExit(f'{build}: save format data present while the fast save formats are not qualified')
+    if mask & FEATURES['modifier_cascade_gate']:
+        check_cascade_gate(build, manifest['modifier_cascade_gate'])
+    elif 'modifier_cascade_gate' in manifest:
+        raise SystemExit(f'{build}: cascade gate data present while the feature is not qualified')
+    if mask & FEATURES['alloc_cache']:
+        check_alloc_cache(build, manifest['alloc_cache'])
+    elif 'alloc_cache' in manifest:
+        raise SystemExit(f'{build}: allocation cache data present while the feature is not qualified')
+    if mask & FEATURES['mimalloc_heap']:
+        check_mimalloc_heap(build, manifest['mimalloc_heap'])
+    elif 'mimalloc_heap' in manifest:
+        raise SystemExit(f'{build}: heap data present while the feature is not qualified')
+    if mask & FEATURES['fleet_intel_cache']:
+        check_fleet_intel_cache(build, manifest['fleet_intel_cache'])
+    elif 'fleet_intel_cache' in manifest:
+        raise SystemExit(f'{build}: fleet intel data present while the feature is not qualified')
+    if mask & FEATURES['income_target_rounds']:
+        check_income_target_rounds(build, manifest['income_target_rounds'])
+    elif 'income_target_rounds' in manifest:
+        raise SystemExit(f'{build}: income target data present while the feature is not qualified')
     if GUARD in manifest['routines']:
         guard = manifest['routines'][GUARD]
         global_rva = hexnum(guard['global_rva'], f'{build} {GUARD}.global_rva')
@@ -860,6 +1145,8 @@ def adapter_header(manifest, mask):
     fleet_power = fleet_power_cache_literal(ident, manifest, mask, lines)
     fleet_upgrade = fleet_upgrade_cache_literal(ident, manifest, mask, lines)
     fleet_reinforce = fleet_reinforce_throttle_literal(ident, manifest, mask, lines)
+    cursor_path = cursor_path_cache_literal(ident, manifest, mask, lines)
+    cascade_gate = cascade_gate_literal(ident, manifest, mask, lines)
     lines += [f'inline constexpr BuildAdapter {ident}{{',
               f'    "{build}","{manifest["game_label"]}","{identity["sha256"]}",{identity["image_size"]},{identity["timestamp"]},',
               f'    {mask}ull,',
@@ -886,7 +1173,14 @@ def adapter_header(manifest, mask):
               f'    {fleet_upgrade},',
               f'    {pop_jobs_pass_literal(manifest, mask)},',
               f'    {fleet_reinforce},',
-              f'    {save_format_literal(manifest, mask)}',
+              f'    {save_format_literal(manifest, mask)},',
+              f'    {income_target_rounds_literal(manifest, mask)},',
+              f'    {fleet_intel_cache_literal(manifest, mask)},',
+              f'    {mimalloc_heap_literal(manifest, mask)},',
+              f'    {tooltip_cache_literal(manifest, mask)},',
+              f'    {cursor_path},',
+              f'    {cascade_gate},',
+              f'    {alloc_cache_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

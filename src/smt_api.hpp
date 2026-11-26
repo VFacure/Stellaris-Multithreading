@@ -20,6 +20,12 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     // Melchior. At the fastest speed, a frame queues the ticks up to the next AI or day tick instead of 2
     // (tick_batch.hpp; from stellaris-engine-fixes by Anodarai, MIT).
     tick_batch = 1ull << 28,
+    // Melchior. The rounds of an AI income target loop after the first are counted, not run; the result is the
+    // engine's own (income_target_rounds.hpp; from stellaris-engine-fixes by Anodarai, MIT).
+    // Melchior. Within one fleet automation search, the intel lookup answers from per-country tables built once
+    // (fleet_intel_cache.hpp; from stellaris-engine-fixes by Anodarai, MIT).
+    fleet_intel_cache = 1ull << 29,
+    income_target_rounds = 1ull << 30,
     // Balthazar range (2048-16384). Worker spans of the fleet and ship kernels, observed only (fleet_trace.hpp).
     fleet_trace = 2048,
     // Balthazar. Code patches from stellaris-perf (Yidhar, MIT), re-implemented (code_patch.hpp):
@@ -41,6 +47,12 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     // Caspar. The save's number formats written by plain integer code instead of the runtime's printf, each one only
     // after it matched the runtime at start-up (save_format.hpp; from stellaris-perf).
     save_fast_format = 1ull<<21,
+    // Caspar. A country's or relay network's modifier node invalidated at a reviewed call site is rebuilt at once,
+    // and its children are invalidated only when its content changed (modifier_cascade_gate.hpp; from stellaris-perf).
+    modifier_cascade_gate = 1ull<<22,
+    // Caspar. Each thread keeps the last big blocks it freed and gets them back from operator new, still warm in its
+    // core's cache (alloc_cache.hpp; from stellaris-perf).
+    alloc_cache = 1ull<<32,
     // Balthazar (2^23-2^26, 2^40-2^47). The GUI's fleet power answers kept per fleet for up to a second, the same game
     // day (fleet_power_cache.hpp; from stellaris-perf).
     fleet_power_cache = 1ull<<23,
@@ -49,8 +61,17 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     fleet_upgrade_cache = 1ull<<24,
     // Balthazar. The fleet manager's reinforcement and navy usage pass at most once a second while its window is open
     // (fleet_reinforce_throttle.hpp; from stellaris-perf).
-    fleet_reinforce_throttle = 1ull<<25 };
-constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|pop_jobs_single_pass|save_fast_format;
+    fleet_reinforce_throttle = 1ull<<25,
+    // Balthazar. A tooltip's content kept for up to 250 ms while the mouse, the hovered object, the game day and every
+    // key and button stay as they were (tooltip_cache.hpp; from stellaris-perf).
+    tooltip_cache = 1ull<<26,
+    // Balthazar. The cursor's and the map hover indicator's "can the selected fleets move there" answers kept for up
+    // to half a second on the same game day (cursor_path_cache.hpp; from stellaris-perf).
+    cursor_path_cache = 1ull<<40,
+    // Melchior (2^48-2^55). New blocks of the executable's C runtime heap come from mimalloc; blocks of the old heap
+    // stay on it (heap_swap.hpp; from stellaris-engine-fixes by Anodarai, MIT; mimalloc by Microsoft, MIT).
+    mimalloc_heap = 1ull << 48 };
+constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|pop_jobs_single_pass|save_fast_format|modifier_cascade_gate|alloc_cache|income_target_rounds|fleet_intel_cache|mimalloc_heap|tooltip_cache|cursor_path_cache;
 enum Status : std::uint32_t {
     ok=0, invalid_config=1, unsupported_build=2, modified_code=3,
     hook_error=4, already_initialized=5, system_error=6,

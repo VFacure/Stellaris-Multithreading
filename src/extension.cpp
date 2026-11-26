@@ -19,6 +19,8 @@
 #include "research_cadence.hpp"
 #include "save_writer.hpp"
 #include "pop_jobs_single_pass.hpp"
+#include "modifier_cascade_gate.hpp"
+#include "alloc_cache.hpp"
 #include "save_format.hpp"
 #include "combat_skip_empty.hpp"
 #include "mega_afford_cache.hpp"
@@ -26,7 +28,11 @@
 #include "fleet_power_cache.hpp"
 #include "fleet_upgrade_cache.hpp"
 #include "fleet_reinforce_throttle.hpp"
+#include "tooltip_cache.hpp"
+#include "cursor_path_cache.hpp"
 #include "multiplayer_latch.hpp"
+#include "income_target_rounds.hpp"
+#include "fleet_intel_cache.hpp"
 #include <cstring>
 
 static volatile LONG initialization=0;
@@ -66,6 +72,10 @@ static smt::MultiplayerState latch_read(void*) { return smt::armed_multiplayer_s
 // Every hook off, every tuned define back to vanilla, every code patch reverted, in that order. Disabling the hooks
 // first stops the define reader hooks from tuning again. A patch revert that meets a thread inside its range is
 // retried at the next poll; the steps already done are not repeated.
+// The tooltip cache's two redirected provider calls (Balthazar; tooltip_cache.hpp), once written.
+static smt::CallRedirect tooltip_redirects[2];
+static bool tooltip_redirected=false;
+
 static bool latch_shut_down(void*) {
     static bool hooks_off=false,defines_back=false,patches_back=false;
     const auto active=static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features,0,0));
@@ -75,7 +85,8 @@ static bool latch_shut_down(void*) {
         std::uint64_t patched=0;
         for(std::size_t i=0;i<latch_build->code_patch_count;++i) patched|=latch_build->code_patches[i].feature;
         patched&=active;
-        patches_back=!patched || smt::apply_code_patches(latch_base,*latch_build,patched,true);
+        patches_back=(!patched || smt::apply_code_patches(latch_base,*latch_build,patched,true)) &&
+                     (!tooltip_redirected || smt::apply_call_redirects(tooltip_redirects,2,true));
     }
     if(!(hooks_off && defines_back && patches_back)) return false;
     InterlockedExchange64(&active_features,0);
@@ -142,6 +153,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features&smt::mega_afford_cache) && !smt::mega_afford_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
+    // Fleet intel cache (Melchior): the intel lookup and the fleet automation searches, all hooked.
+    if((config.features&smt::fleet_intel_cache) && !smt::fleet_intel_routines_match(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Income target rounds (Melchior): CalculateIncomeTarget, whose loop it shortens, and CalcScalingSubplans, hooked.
+    if((config.features&smt::income_target_rounds) && !smt::income_target_routines_match(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     // Tick batching (Melchior): CheckTick, which it hooks, and HandleTurnTick, whose AI and day ticks it respects.
     if((config.features&smt::tick_batch) && !smt::tick_batch_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
@@ -159,6 +178,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // Fleet reinforce throttle (Balthazar): the grid update and the view update that holds the reviewed call.
     if((config.features&smt::fleet_reinforce_throttle) && !smt::fleet_reinforce_throttle_routines_match(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Tooltip cache (Balthazar): CTooltipManager::Update and its two provider calls, the CString assign, the reset.
+    if((config.features&smt::tooltip_cache) && !smt::tooltip_cache_routines_match(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Cursor path cache (Balthazar): CalcCanMoveTo and the cursor and hover routines that hold the reviewed calls.
+    if((config.features&smt::cursor_path_cache) && !smt::cursor_path_cache_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     if((config.features&smt::fleet_trace) && !smt::fleet_kernels_match(base,*build)) {
@@ -194,6 +221,16 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // Single pop-job pass (Caspar): the job routine it hooks and the two callers whose second call it skips.
     if((config.features&smt::pop_jobs_single_pass) && !smt::pop_jobs_routines_match(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Modifier cascade gate (Caspar): the cascade routine it hooks, the rebuild routine it calls, the routines its
+    // content layout was read from, and every routine that holds a site it acts on.
+    if((config.features&smt::modifier_cascade_gate) && !smt::cascade_gate_routines_match(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Allocation cache (Caspar): the engine's operator new and free, which it hooks, and the three allocator routines
+    // under them, one of which it calls.
+    if((config.features&smt::alloc_cache) && !smt::alloc_cache_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Fast save formats (Caspar): the two printf thunks it hooks, and the runtime routines it calls in their place.
@@ -293,6 +330,27 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_check_tick))!=MH_OK || MH_QueueEnableHook(check)!=MH_OK)
             return smt::hook_error;
     }
+    if(config.features&smt::fleet_intel_cache) {
+        const auto& intel=build->fleet_intel_cache;
+        smt::configure_fleet_intel_cache(intel,smt::fleet_intel_world(base,intel));
+        void* lookup=base+intel.lookup.rva;
+        if(MH_CreateHook(lookup,reinterpret_cast<void*>(&smt::intel_lookup_entry),
+                         reinterpret_cast<void**>(&smt::original_intel_lookup))!=MH_OK || MH_QueueEnableHook(lookup)!=MH_OK)
+            return smt::hook_error;
+        for(std::size_t i=0;i<intel.search_count;++i) {
+            void* search=base+intel.searches[i].rva;
+            if(MH_CreateHook(search,reinterpret_cast<void*>(smt::intel_search_entries[i]),
+                             reinterpret_cast<void**>(&smt::original_intel_searches[i]))!=MH_OK || MH_QueueEnableHook(search)!=MH_OK)
+                return smt::hook_error;
+        }
+    }
+    if(config.features&smt::income_target_rounds) {
+        void* scaling=base+build->income_target_rounds.scaling.rva;
+        smt::configure_income_target_rounds(base,build->income_target_rounds);
+        if(MH_CreateHook(scaling,reinterpret_cast<void*>(&smt_income_scaling_entry),&smt_income_original_scaling)!=MH_OK ||
+           MH_QueueEnableHook(scaling)!=MH_OK)
+            return smt::hook_error;
+    }
     if(config.features&smt::mega_afford_cache) {
         void* afford=base+build->mega_afford_cache.can_afford.rva;
         void* search=base+build->mega_afford_cache.find_best.rva;
@@ -345,6 +403,13 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_can_afford_upgrade))!=MH_OK || MH_QueueEnableHook(afford)!=MH_OK)
             return smt::hook_error;
     }
+    if(config.features&smt::cursor_path_cache) {
+        void* can_move=base+build->cursor_path_cache.can_move.rva;
+        smt::configure_cursor_path_cache(base,build->weekly_ai,build->cursor_path_cache);
+        if(MH_CreateHook(can_move,reinterpret_cast<void*>(&smt::calc_can_move_to_entry),
+                         reinterpret_cast<void**>(&smt::original_calc_can_move_to))!=MH_OK || MH_QueueEnableHook(can_move)!=MH_OK)
+            return smt::hook_error;
+    }
     if(config.features&smt::fleet_reinforce_throttle) {
         void* grid=base+build->fleet_reinforce_throttle.grid_update.rva;
         smt::configure_fleet_reinforce_throttle(base,build->fleet_reinforce_throttle);
@@ -372,6 +437,26 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_update_pop_jobs))!=MH_OK || MH_QueueEnableHook(jobs)!=MH_OK)
             return smt::hook_error;
     }
+    if(config.features&smt::modifier_cascade_gate) {
+        void* cascade=base+build->modifier_cascade_gate.cascade.rva;
+        smt::configure_cascade_gate(base,*build);
+        if(MH_CreateHook(cascade,reinterpret_cast<void*>(&smt::invalidate_children_entry),
+                         reinterpret_cast<void**>(&smt::original_invalidate_children))!=MH_OK || MH_QueueEnableHook(cascade)!=MH_OK)
+            return smt::hook_error;
+    }
+    // Requested features that stay off because their own start-up check declined; reported as not active.
+    std::uint64_t declined=0;
+    if(config.features&smt::alloc_cache) {
+        void* allocate=base+build->alloc_cache.operator_new.rva;
+        void* release=base+build->alloc_cache.free.rva;
+        // The cache stays off when the allocator's size routine does not answer for a block of operator new.
+        if(!smt::configure_alloc_cache(base,build->alloc_cache)) declined|=smt::alloc_cache;
+        else if(MH_CreateHook(allocate,reinterpret_cast<void*>(&smt::operator_new_entry),
+                              reinterpret_cast<void**>(&smt::original_operator_new))!=MH_OK ||
+                MH_CreateHook(release,reinterpret_cast<void*>(&smt::free_entry),reinterpret_cast<void**>(&smt::original_free))!=MH_OK ||
+                MH_QueueEnableHook(allocate)!=MH_OK || MH_QueueEnableHook(release)!=MH_OK)
+            return smt::hook_error;
+    }
     if(config.features&smt::save_fast_format) {
         void* text=base+build->save_format.sprintf_thunk.rva;
         void* bounded=base+build->save_format.snprintf_thunk.rva;
@@ -382,19 +467,34 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
            MH_QueueEnableHook(text)!=MH_OK || MH_QueueEnableHook(bounded)!=MH_OK)
             return smt::hook_error;
     }
+    // The tooltip cache's relays go near Update first; nothing in the engine changes until they are written below.
+    if(config.features&smt::tooltip_cache) {
+        const auto& tooltip=build->tooltip_cache;
+        smt::configure_tooltip_cache(base,build->weekly_ai,tooltip);
+        if(!smt::prepare_tooltip_redirects(base+tooltip.handler_site,base+tooltip.idler_site,tooltip,tooltip_redirects))
+            return smt::hook_error;
+    }
     // Written with every other thread suspended and outside the patched bytes; nothing is hooked yet if this fails.
     if((config.features&patch_features) && !smt::apply_code_patches(base,*build,config.features&patch_features))
         return smt::hook_error;
+    if(config.features&smt::tooltip_cache) {
+        if(!smt::apply_call_redirects(tooltip_redirects,2)) {
+            if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
+            return smt::hook_error;
+        }
+        tooltip_redirected=true;
+    }
     if(MH_ApplyQueued()!=MH_OK) {
         // Attempt to disable partial activation, retain every trampoline and the DLL.
         // Caller must treat this process as unqualified and restart it.
         MH_DisableHook(MH_ALL_HOOKS);
         if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
+        if(tooltip_redirected) tooltip_redirected=!smt::apply_call_redirects(tooltip_redirects,2,true);
         return smt::hook_error;
     }
     // Defines the game already read are tuned now; later reads are tuned by the reader hooks.
     if(config.features&smt::define_tuning) smt::tune_loaded_defines();
-    InterlockedExchange64(&active_features,static_cast<LONG64>(config.features));
+    InterlockedExchange64(&active_features,static_cast<LONG64>(config.features&~declined));
     InterlockedExchange(&initialization,2);
     // Single-player for the rest of the process: a multiplayer session opened later turns every feature off. A build
     // without the guard keeps its old behaviour; the installer only accepts builds that have it.

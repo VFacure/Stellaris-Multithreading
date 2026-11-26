@@ -22,10 +22,23 @@ changelog entry that lands it. Where code is ported closely, the original MIT no
     second call of each pair by its return address is their method;
   - the save's number formats written without the runtime's printf (bit 2^21, their `save_fast_format`). Hooking the
     two thunks and comparing each format with the runtime at start-up are their method; the format list is 4.6.0's;
+  - a country's children invalidated only when its rebuilt modifier changed (bit 2^22, their
+    `modifier_cascade_gate`). Holding the cascade at the call site, rebuilding at once and comparing the content
+    as a set, with a source name compared by its own hash, are their method; the decision runs inside the cascade
+    hook here, and a taken lock or unreadable content falls back to the engine;
+  - each thread's last big blocks kept and handed out again (bit 2^32, their `alloc_cache`). The address table and
+    the size classes follow their source closely. The cache here asks the allocator's own size routine instead of
+    the heap, and hooks `free` instead of the base release, so that it stacks on a replaced allocator;
   - the GUI's fleet power answers kept for up to a second (bit 2^23, their `ui_power_cache` and `fleet_manager_cache`);
   - the upgrade button's affordability answer kept while no input happens (bit 2^24, their `fleet_upgrade_cache`; the
     input rule follows their `perf_input`);
-  - the fleet manager's reinforcement pass at most once a second (bit 2^25, their `fleet_manager_reinforce_ms`).
+  - the fleet manager's reinforcement pass at most once a second (bit 2^25, their `fleet_manager_reinforce_ms`);
+  - a tooltip's content kept while nothing that could change it happened (bit 2^26, their `tooltip_cache`). Redirecting
+    the two provider calls, the stand-in handler and the keys (provider, virtual, object and class, text lengths,
+    mouse, input, day) are their design; the redirect here is a real call through a relay, not their push-and-jump
+    thunk;
+  - the cursor's and the hover indicator's path check kept for up to half a second (bit 2^40, their
+    `cursor_path_cache`).
 
   The instruction patterns that locate these sites (`tools/code_patches.py`, `tools/render_cap.py`) and the replacement
   bytes of the two code patches follow their source closely, so their notice is reproduced below.
@@ -33,7 +46,11 @@ changelog entry that lands it. Where code is ported closely, the original MIT no
   in `research/Prior Art - stellaris-engine-fixes.md`. Adopted so far:
   - empty combat participant entries not inserted (bit 262144, their `skip_empty_combat_entries`);
   - the megastructure affordability answer kept for one placement search (bit 2^27, their `mega_afford_cache`);
-  - ticks batched up to the AI's tick or the day's tick at the fastest speed (bit 2^28, their `batch_ticks`).
+  - ticks batched up to the AI's tick or the day's tick at the fastest speed (bit 2^28, their `batch_ticks`);
+  - fleet automation's intel lookup answered from per-search tables (bit 2^29, their `fast_intel_lookup`). Which
+    answers to keep per (country, owner), per country and per system is their decomposition;
+  - the income target loop's rounds after the first counted, not run (bit 2^30, their `fast_income_target`). Setting
+    the total and the count to the round before the last, at round 1, and letting the engine finish is their method.
 
   The idea is re-implemented; their code and byte patterns are not copied. `tools/engine_fixes_sites.py` reads their
   patterns from a local checkout to measure which still match an executable; it ships none of them.

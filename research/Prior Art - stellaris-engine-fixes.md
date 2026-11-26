@@ -146,7 +146,7 @@ MIT notice, as it does for stellaris-perf.
 | 3 | Bit `2^27` `mega_afford_cache` | Built and `standalone passed` (M-55). The engine's own `CanAfford` runs behind the hooks: 6 engine computations instead of 240 in a 40-system search, with the engine's answers |
 | 2 | P4-mimalloc | Queued for I4 (it must run before the CRT starts). Stacking with `alloc_cache` agreed with Caspar |
 | 4 | Bit `2^28` `tick_batch` | Built and `standalone passed` (M-55). The engine's own `CheckTick` runs plain and behind the hook: a day takes 2 frames instead of 5 at the fastest speed, other speeds unchanged |
-| 5 | Bit `2^29` `fleet_intel_cache` | Queued (the search entry must be recovered again) |
-| 6 | Bit `2^30` `income_target_rounds` | Queued |
+| 5 | Bit `2^29` `fleet_intel_cache` | Built and `standalone passed` (M-56). The lookup `0x828310` is hooked and the two searches fleet automation calls from `0xb6ad90` (`0xf7b000`, `0xf7bac0`) scope its caches; the lookup is reached from them within five levels of direct calls. A third qualifying search, `0xe09d80` (called from `0xe0ca00`), is listed in the evidence and not scoped |
+| 6 | Bit `2^30` `income_target_rounds` | Built and `standalone passed` (M-56). The engine's own `CalculateIncomeTarget` runs plain and behind the hook over flat and nested plan trees with identical tables; 201 rounds become 2. The hook sits on `CalcScalingSubplans` `0xc5ccb0` and acts only on its return to `0xc5c249` |
 | 7–10 | Load-time ports | Queued for I4, bits from 2^48 |
 | — | AI and numeric fixes | Mapped above |
