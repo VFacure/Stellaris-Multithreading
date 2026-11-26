@@ -25,6 +25,8 @@ worker current whenever a task starts or finishes. Workers read it and never edi
 
 **Autonomy (owner, 2026-11-26).** The owner gave the Star full autonomy to complete the project. The Star, not the workers, may boot Stellaris for tests, including the A3 diagnostic session, through computer use. Before any test it backs up the game executable and every file that might be replaced or written beside it, and it restores them afterwards. The release ships **all** our solutions at once, enabled by default: parallelisation, the maths changes, every cache and cadence. Workers may add files to the release if they need to.
 
+**One test sitting (owner, 2026-11-26).** The owner needs their PC, so every remaining in-game test happens in **one sitting** at the end. That covers the remaining A3 diagnostic runs, the load checks of the merged build, and the vanilla-vs-modded profile. The Star prepares a single script and a one-page checklist, so the owner only loads a save and presses keys when told. Nobody asks the owner for extra in-game runs in between. Workers design for this: diagnostics must accept every candidate in one run, and anything that needs the game waits for the sitting.
+
 ## Owner's decisions, 2026-11-25
 - **Single-player only.** The mod refuses multiplayer. Cross-machine determinism and desync are not constraints.
   Within one game, results must still be correct: no races, no corruption, no crashes.
