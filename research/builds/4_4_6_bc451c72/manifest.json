@@ -431,6 +431,21 @@
       "bit": 2048,
       "state": "disabled",
       "note": "Not recovered for the 4.4.6 prototype; the fleet kernels were mapped on 4.6.0 only."
+    },
+    "weekly_ai": {
+      "bit": 65536,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6; the executable is no longer installed."
+    },
+    "fleet_parallel_grain": {
+      "bit": 4096,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6; the executable is no longer installed."
+    },
+    "combat_no_copy": {
+      "bit": 8192,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6; the executable is no longer installed."
     }
   }
 }

@@ -22,7 +22,7 @@ foreach ($source in @('buffer.c','hook.c','trampoline.c','hde\hde64.c')) {
 }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\kernels_test.cpp" "$projectRoot\src\kernels.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\kernels_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Kernel test build failed' }
-& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -shared -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\src\extension.cpp" "$projectRoot\src\fleet_trace.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\define_tuning.cpp" "$projectRoot\src\kernels.cpp" "$projectRoot\src\economic_batch.cpp" "$projectRoot\src\resource_scale.cpp" "$projectRoot\src\task_context.cpp" "$projectRoot\src\modifier_scratch.cpp" "$projectRoot\src\task_trace.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\stellaris_mt.dll"
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -shared -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\src\extension.cpp" "$projectRoot\src\fleet_trace.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\define_tuning.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\code_patch.cpp" "$projectRoot\src\kernels.cpp" "$projectRoot\src\economic_batch.cpp" "$projectRoot\src\resource_scale.cpp" "$projectRoot\src\task_context.cpp" "$projectRoot\src\modifier_scratch.cpp" "$projectRoot\src\task_trace.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\stellaris_mt.dll"
 if ($LASTEXITCODE -ne 0) { throw 'Extension build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode -I "$projectRoot\src" "$projectRoot\tests\guard_test.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\guard_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Guard test build failed' }
@@ -48,11 +48,22 @@ if ($LASTEXITCODE -ne 0) { throw 'Task trace test build failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Modifier scratch test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\define_tuning_test.cpp" "$projectRoot\src\define_tuning.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\define_tuning_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Define tuning test build failed' }
+# Weekly AI (Melchior): the planner gate against the engine's date helpers, and its ten-week behaviour.
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\weekly_ai_test.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\weekly_ai_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Weekly AI test build failed' }
 # Parallel line (Caspar): multiplayer guard against the engine's own evaluator, and the guarded worker pool.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\parallel_guard_test.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\parallel_guard_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Parallel guard test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\parallel_pool_test.cpp" "$projectRoot\src\parallel_pool.cpp" "$projectRoot\src\parallel_guard.cpp" -o "$out\parallel_pool_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Parallel pool test build failed' }
+# Country split (Caspar): per-country random streams against the engine generator, and the split on model countries.
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\country_rng_test.cpp" "$projectRoot\src\country_rng.cpp" -o "$out\country_rng_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Country random-stream test build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\country_split_test.cpp" "$projectRoot\src\country_split.cpp" "$projectRoot\src\country_rng.cpp" "$projectRoot\src\parallel_pool.cpp" "$projectRoot\src\parallel_guard.cpp" -o "$out\country_split_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Country split test build failed' }
 # Fleet line (Balthazar): fleet and ship kernel observation (feature fleet_trace).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\fleet_trace_test.cpp" "$projectRoot\src\fleet_trace.cpp" "$projectRoot\src\task_trace.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\fleet_trace_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Fleet trace test build failed' }
+# Fleet line (Balthazar): reviewed in-place code patches (features fleet_parallel_grain and combat_no_copy).
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\code_patch_test.cpp" "$projectRoot\src\code_patch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\code_patch_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Code patch test build failed' }

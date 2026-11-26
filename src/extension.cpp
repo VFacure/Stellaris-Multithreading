@@ -12,6 +12,8 @@
 #include "parallel_guard.hpp"
 #include "define_tuning.hpp"
 #include "fleet_trace.hpp"
+#include "code_patch.hpp"
+#include "weekly_ai.hpp"
 #include <cstring>
 
 static volatile LONG initialization=0;
@@ -78,10 +80,20 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features&smt::modifier_scratch) && !expected_routine(base,build->modifier_scratch)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
+    // Code patches (Balthazar): every requested patch's routine must hold its reviewed bytes before anything is written.
+    constexpr std::uint32_t patch_features=smt::fleet_parallel_grain|smt::combat_no_copy;
+    if((config.features&patch_features) && !smt::code_patches_match(base,*build,config.features&patch_features)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     if((config.features&smt::fleet_trace) && !smt::fleet_kernels_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     if((config.features&smt::define_tuning) && !smt::defines_match(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Weekly AI: the planner it hooks and the country update whose tail call and field reads the gate relies on.
+    if((config.features&smt::weekly_ai) && (!build->multiplayer.routine.size ||
+       !expected_routine(base,build->weekly_ai.planner) || !expected_routine(base,build->weekly_ai.country_update))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     if((config.features&smt::resource_scale) && !expected_routine(base,build->resource_scale)) {
@@ -156,13 +168,24 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
            MH_QueueEnableHook(define_readers[0])!=MH_OK || MH_QueueEnableHook(define_readers[1])!=MH_OK)
             return smt::hook_error;
     }
+    if(config.features&smt::weekly_ai) {
+        void* planner=base+build->weekly_ai.planner.rva;
+        smt::configure_weekly_ai(base,build->weekly_ai);
+        if(MH_CreateHook(planner,reinterpret_cast<void*>(&smt::ai_planner_entry),
+                         reinterpret_cast<void**>(&smt::original_ai_planner))!=MH_OK || MH_QueueEnableHook(planner)!=MH_OK)
+            return smt::hook_error;
+    }
     if(trace_enabled)for(std::size_t i=1;i<trace_count;++i)if(i!=range_trace)
         if(MH_QueueEnableHook(base+build->trace_targets[i].rva)!=MH_OK)return smt::hook_error;
     if(trace_enabled && MH_QueueEnableHook(base+build->trace_targets[range_trace].rva)!=MH_OK)return smt::hook_error;
+    // Written with every other thread suspended and outside the patched bytes; nothing is hooked yet if this fails.
+    if((config.features&patch_features) && !smt::apply_code_patches(base,*build,config.features&patch_features))
+        return smt::hook_error;
     if(MH_ApplyQueued()!=MH_OK) {
         // Attempt to disable partial activation, retain every trampoline and the DLL.
         // Caller must treat this process as unqualified and restart it.
         MH_DisableHook(MH_ALL_HOOKS);
+        if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
         return smt::hook_error;
     }
     // Defines the game already read are tuned now; later reads are tuned by the reader hooks.

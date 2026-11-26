@@ -1,0 +1,48 @@
+#pragma once
+#include "build_adapter.hpp"
+#include <cstdint>
+
+// Feature weekly_ai (Melchior, task C3, with C5 folded in): every AI empire's planner runs on one day of each week,
+// on its own weekday; the player's empire, and any empire a human controls, runs every day.
+//
+// The engine's AI planner is CCountryAI's daily update (build `country_update`), which tail-calls the base planner
+// (build `planner`) that walks the AI's ministers: economy, jobs, construction, fleets and diplomacy. The base
+// planner is the hook. On an AI empire's off day it returns at once, so the ministers keep the plans and cached
+// values of their last run. Everything the country update does before that call (its per-day scratch reset and
+// the engine's own AI/human test) still runs every day.
+//
+// The decision reads only the engine's date and the country's own two fields: no lock, no allocation, no write.
+// It is fixed for a whole day, because the engine moves the date once, before the daily tick, so any thread asking
+// at any time of that day gets the same answer (Caspar's per-country split depends on this; SESSION_STATE.md).
+namespace smt {
+// The engine's AI test, exactly as the `is_ai` trigger evaluates it: no human player controls the country.
+inline bool country_is_ai(const unsigned char* country, const WeeklyAiLayout& layout) noexcept {
+    return *reinterpret_cast<const volatile std::int32_t*>(country+layout.human_players_offset)==0;
+}
+// Days since the engine's date epoch, or -1 before the game state exists or before the epoch.
+std::int32_t engine_day(const unsigned char* base, const WeeklyAiLayout& layout) noexcept;
+// True on the country's own weekday. The weekday is the country id's index (low 24 bits) modulo the cadence, which
+// spreads the AI empires evenly over the week (task C5).
+constexpr bool cadence_day(std::uint32_t country_id, std::int32_t day, std::uint32_t cadence) noexcept {
+    return cadence<=1 || day<0 || (country_id&0xffffffu)%cadence==static_cast<std::uint32_t>(day)%cadence;
+}
+// The country an engine object reference names, looked up in the country registry as the engine does; nullptr if
+// the id is stale or the registry does not exist yet.
+const unsigned char* country_by_id(const unsigned char* base, const WeeklyAiLayout& layout, std::uint32_t id) noexcept;
+
+// The pure decision: true when `country` is AI-controlled and today is not its weekday. Answers false for a human
+// country, an unknown day, a null country, an unarmed feature, or a session that reads as multiplayer.
+// The seam with Caspar's per-country split (C-92): his parallel pre-pass may call this, read-only, from any thread.
+bool ai_cadence_skip(const void* country) noexcept;
+
+// Binds the feature to the running image. Call once, before the planner hook is enabled.
+void configure_weekly_ai(const unsigned char* base, const WeeklyAiLayout& layout) noexcept;
+// How many planner runs the gate held back, and let through, since start-up (diagnostics).
+std::uint64_t weekly_ai_skipped() noexcept;
+std::uint64_t weekly_ai_passed() noexcept;
+
+// The base planner: (AI object) -> engine bool. MinHook fills the trampoline.
+using AiPlanner = std::uintptr_t(*)(void* ai);
+extern AiPlanner original_ai_planner;
+std::uintptr_t ai_planner_entry(void* ai);
+}

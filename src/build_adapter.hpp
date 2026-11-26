@@ -31,6 +31,28 @@ struct DefineReaders { Routine int32; Routine fixed64; };
 // state is the pointer at +8. Tests use `abi`; the hook forwards the one argument either way.
 struct FleetTraceTarget { std::uint32_t id; const char* name; std::uintptr_t rva; std::size_t size; const char* sha256; std::uint32_t abi; };
 
+// Weekly AI (feature weekly_ai, Melchior): the base AI planner the DLL gates, the country update that tail-calls it,
+// the engine's date helpers (fixture only), and the fields the gate reads. Empty when the build does not offer it.
+struct WeeklyAiLayout {
+    Routine planner; Routine country_update; Routine date_helpers;
+    std::uintptr_t day_of_week_rva=0, absolute_day_rva=0;          // entries inside date_helpers; tests only
+    std::uintptr_t game_state_global_rva=0; std::size_t date_offset=0; std::int32_t date_epoch=0; std::int32_t hours_per_day=0;
+    std::uintptr_t country_registry_global_rva=0;
+    std::size_t registry_entries_offset=0, registry_count_offset=0, registry_entry_stride=0, registry_entry_object_offset=0;
+    std::size_t country_id_offset=0, human_players_offset=0;       // CCountry: full id; human players (is_ai reads 0)
+    std::size_t ai_country_offset=0; std::uintptr_t country_ai_vtable_rva=0; // CCountryAI: its country's id; its vtable
+    std::uint32_t cadence_days=0;
+};
+
+// One reviewed in-place code patch (Balthazar; code_patch.hpp). `routine` is the whole engine routine that holds `site`;
+// the DLL writes `patched` over `original` only while that routine holds exactly its reviewed bytes. `feature` is the
+// one feature bit that turns the patch on.
+constexpr std::size_t code_patch_max_bytes = 16;
+struct CodePatch {
+    std::uint32_t feature; const char* name; Routine routine; std::uintptr_t site; std::uint32_t length;
+    std::uint8_t original[code_patch_max_bytes]; std::uint8_t patched[code_patch_max_bytes];
+};
+
 // Everything version-specific about one exact executable, generated from its
 // reviewed manifest (research/builds/<id>/manifest.json). A feature bit absent
 // from `features` is unavailable on that build and is never hooked.
@@ -61,6 +83,9 @@ struct BuildAdapter {
     DefineReaders define_readers;
     const FleetTraceTarget* fleet_traces;
     std::size_t fleet_trace_count;
+    WeeklyAiLayout weekly_ai;
+    const CodePatch* code_patches;
+    std::size_t code_patch_count;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

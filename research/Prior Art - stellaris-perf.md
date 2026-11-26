@@ -1,0 +1,109 @@
+# Prior art: stellaris-perf
+
+Survey of **stellaris-perf** by Yidhar (MIT licence, <https://github.com/Yidhar/stellaris-perf>), read at commit
+`a374d19` for Stellaris 4.5.4 (measurements on 4.5.2). Backlog task P1. Under line P every solution is adopted by default,
+re-implemented in this project's framework (recovered on 4.6.0, its own feature bit, our tests), and credited.
+
+## How they work, and how we differ
+
+They ship a launcher plugin: one DLL with MinHook hooks and a few code patches, each behind an `.ini` key that can change
+while the game runs. Addresses come from an SDK generated from the executable by their dumper (`sdk::fn`, `sdk::site`,
+`sdk::rt` and `sdk::vt`), not from hand-picked constants. Their verify modes (`=2`) run the engine's own answer next to
+the cached one and count disagreements in a live game.
+
+Our framework differs in three ways that shape each port:
+
+- **Exact builds.** A port is a reviewed manifest entry for one executable hash. Their structural rules become our
+  discovery tools, which a reviewer copies into the manifest.
+- **Standalone proof.** No agent runs the game, so each port is proven on code extracted from the executable. Where we
+  can, the test runs the engine's own instructions before and after.
+- **Fixed at start-up.** Our features are chosen when the DLL starts. Nothing toggles while the game runs, so the
+  between-ticks write discipline they need for toggling is replaced by writing once with every other thread suspended.
+
+## Every optimization, mapped
+
+Their numbers are from their `README.md` and `bench/RESULTS.md`. "Port" is this project's task or feature bit. Port
+order ranks by measured gain, then by how directly it serves the owner's fleet complaint.
+
+### Fleet, combat and GUI (B-24's share)
+
+| Theirs | What it does | Their measurement | Port | Order |
+|---|---|---|---|---|
+| `fleet_parallel_grain1` | Chunk the ship micro update's parallel-for one fleet at a time instead of `fleets / tasks / 3` | Part of the all-on set: −23 % wall time in a 16k-ship battle, −6.2 % late game | **Bit 4096 `fleet_parallel_grain`**, built in B-24 | 1 |
+| `combat_no_copy` | Pass the combat table's own `SCombatParticipants` instead of a deep copy per ship | Works in the arena; gain overlaps `alloc_cache` | **Bit 8192 `combat_no_copy`**, built in B-24 | 2 |
+| `tick_render_fps`, `render_cap_between_ticks` | Cap `RenderFrame` at 10 fps inside ticks, and between ticks while the simulation runs | −4.4 % (inside ticks), then −9.9 % more (between ticks), late game | New port **P2-render** (C9's line) | 3 |
+| `ui_power_cache`, `fleet_manager_cache` | Cache `CFleet::CalcMilitaryPower` inside per-frame GUI updates (≤1 s, never across a game day, keyed by fleet, ship array and count) | Fleet window entry 0.95 → 0.34 ms per GUI update with a 139-ship fleet selected | New port **P2-power** (C9's line) | 4 |
+| `fleet_upgrade_cache` | Keep the upgrade button's affordability check (≤1 s, no input, same day) | Largest item of the fleet window's update | New port **P2-upgrade** | 5 |
+| `tooltip_cache` | Keep a tooltip's content while nothing that could change it happened (≤250 ms) | Tooltips built 70–90 times less | New port **P2-tooltip** (C9) | 6 |
+| `cursor_path_cache` | Keep the cursor's and hover indicator's path check (≤0.5 s, same day) | 0.15–0.25 ms per GUI update, then twice a second | New port **P2-cursor** (B5's line) | 7 |
+| `fleet_manager_reinforce_ms` | Run the fleet manager's reinforcement pass at most once a second | Display only; window open only | New port **P2-reinforce** | 8 |
+
+**The owner's "100 ships lag even when stationary".** Their GUI measurements answer what the static reading in
+`research/Fleet Performance.md` could not. With a large fleet selected, the fleet window recomputes every ship's full
+stats every frame, only to print the fleet's power. It also prices the fleet's upgrade, component by component, for the
+upgrade button. The outliner recomputes every fleet's power ten times a second. None of this depends on whether the
+fleets move. The power, upgrade and tooltip caches are therefore the strongest lead for that complaint, and they sit at
+the top of the GUI port order after the render cap.
+
+### Other lines (port order for the other workers)
+
+| Theirs | What it does | Their measurement | Our task | Order |
+|---|---|---|---|---|
+| `save_fast_writer` | Save text written without per-token temporaries | Save phase 677 → 375 ms per autosave | New port (C10's line) | 1 |
+| `modifier_cascade_gate` | Invalidate a country's or the relay network's children only when its rebuilt modifier changed | Daily flush 10,100 → 3,500 rebuilds; normal day −7 ms | C4 | 2 |
+| `alloc_cache` | Per-thread recycler for blocks of 128 KB and more | Arena −7 to −8 % wall, −16 to −27 % CPU | C11 | 3 |
+| `pop_jobs_single_pass` | Skip the second, identical monthly `UpdatePopJobs` pass | Month start 346 → 310 ms | C3 / new port | 4 |
+| `save_fast_format` | Plain integer formatting for the save's `printf` formats (verified byte-identical at load) | Save phase 617 → 572 ms | C10 | 5 |
+| `colony_monthly_batch` (2) | Forced colony refreshes once per colony pass, node frozen during the pass | Month start 370 → 345 / 397 → 349 ms | C4 | 6 |
+| `pop_faction_batch` (2) | Faction support and approval once per monthly window | Month start 345 → 335 ms | C4 / C3 | 7 |
+| `pop_jobs_node_batch` (2) | Skip two forced node refreshes per new pop group | First pop-job pass 49.8 → 41.4 ms | C4 | 8 |
+| `flag_simd` | SSE2 scan for `has_*_flag` | Part of the all-on set | C7 | 9 |
+| `flag_expiry_skip` | Skip the daily expiry of flag containers without timers | Part of the all-on set | C7 | 10 |
+| `ai_weight_cache` | Memoise scripted weights per (weight, scope) within one AI phase | AI phase 15.5 → 15.4 ms | C8 / C5 | 11 |
+| `ai_nested_inline` (off) | Nested parallel-fors inside a country's AI update run inline | Within noise | A4 | 12 |
+| `ai_parallel_lpt` (off) | Heaviest country first in the AI parallel-for | No gain | A4 | 13 |
+| `opinion_cache`, `rule_cache` (off) | Per-day opinion and scripted rule caches (approximations) | Rule cache adaptive per rule | C7 / C8 (allowed: inexact AI is no cost) | 14 |
+| `modifier_flush` (off, experimental) | Serial flush of small dirty sets | Not recommended by them | C4 (measure only) | 15 |
+| `pop_jobs_flush_first` (off) | Flush before the pop-job pass, or skip its colony loop | Neither pays | not ported (measured as no gain or a loss) | — |
+| `frame_smoothing` | Sets the engine's own `g_bFrameSmoothing` | Setting, not an optimization | not ported (a player setting) | — |
+| Outliner every 500 ms | Interval change on `CCountryTabbedOutliner::Update` | −0.1 %, not shipped by them | C9 (cheap to stack) | — |
+| `profile`, `phase_profile`, `rule_profile`, `scope_profile` | Diagnostics | — | C1's kit; feature 16 and 2048 | — |
+
+Under line P, "not ported" applies only where they measured no gain or a loss.
+
+## The two ports built in B-24
+
+### Bit 4096 `fleet_parallel_grain`
+
+`UpdateShipParallel` (`0x2ee100` on 4.6.0, found by its own log string *"UpdateShipParallel, created %d random
+values"*) runs the ship micro update as a parallel-for over fleets. It computes the claim size as
+`max(1, count / tasks / 3)`: `mov eax, 1 ; cmp edx, eax ; cmovg eax, edx` at `0x2ee32a`. Five NOPs over `cmp ; cmovg`
+leave it at 1. A few very large fleets then no longer share one chunk while the other threads idle.
+
+Why the result cannot change: the routine draws one random value per item before the parallel-for, so an item's value
+does not depend on the thread that runs it. The engine already varies the partition with the machine's thread count.
+
+### Bit 8192 `combat_no_copy`
+
+The ship range body (`0x2edab0`, the callable of `CShipUpdateParallelFunc`) looks up the ship's fleet in the combat
+participants table. For a fleet with an entry, it copies the entry's `SCombatParticipants` (seven arrays) onto the
+stack, passes the copy to `CShip::MicroUpdateParallel` (`0xdb38f0`) by const reference, and destroys it. The patch at
+`0x2edbe8` is `lea r8, [rbx+10h] ; xor ebx, ebx ; jmp 0x2ede05`. The callee gets the table's own object, and the
+destructor flag (bit 0 of `r14d`) stays clear.
+
+Their pattern matches 4.6.0 exactly once. Tail and join are checked as they check them.
+
+### The framework they share
+
+A reviewed **code patch** is a manifest entry (`code_patches`): the whole routine that holds the site (address, size,
+SHA-256 and external references), the site, and the original and patched bytes. Pieces:
+
+- `tools/code_patches.py` finds both sites by the structural rules above and writes the private fixture.
+- The generator validates each entry. The site must lie inside its routine, the two images must have equal length
+  and differ, there must be no overlap, and every qualified patch feature needs at least one patch.
+- `src/code_patch.*` writes a patch only when the routine holds its reviewed bytes. All other threads are suspended
+  while it writes, and it refuses while any of them is stopped inside the patched bytes.
+
+`tests/code_patch_test.cpp` runs the engine's own instructions on both sides of each patch. The extracted routines
+run outside the game through `tests/relocated_routine.hpp`, which points each external call at a stub and each global
+at a stand-in.

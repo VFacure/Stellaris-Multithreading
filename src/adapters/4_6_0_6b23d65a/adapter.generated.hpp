@@ -37,9 +37,13 @@ inline constexpr FleetTraceTarget build_4_6_0_6b23d65a_fleet_traces[]={
     {113,"ship_upkeep",0x1843c20,661,"cf174e6493fd4cb12e0c7d639badc87b9c3ac3013289141933b31671f7776b74",0},
     {114,"fleet_upkeep_state",0x1843ec0,926,"c491782f1035c5c9f268f2ea9ffc3a35779e18c7d87b6a9cac0d2599e55065ca",0},
 };
+inline constexpr CodePatch build_4_6_0_6b23d65a_code_patches[]={
+    {4096,"fleet_parallel_grain1",{0x2ee100,765,"8032a169ff13427fdc42f7bb421e2e7374c8240fcbfbf88dd36affa65681930e"},0x2ee32a,5,{0x3b,0xd0,0x0f,0x4f,0xc2},{0x90,0x90,0x90,0x90,0x90}},
+    {8192,"combat_no_copy",{0x2edab0,1612,"32451602af6746a3aebb832b0de97f3313b66592c289ddf45e6822b9effdcc67"},0x2edbe8,11,{0x48,0x8d,0x05,0xe1,0x56,0x1e,0x02,0x48,0x89,0x45,0xd0},{0x4c,0x8d,0x43,0x10,0x33,0xdb,0xe9,0x12,0x02,0x00,0x00}},
+};
 inline constexpr BuildAdapter build_4_6_0_6b23d65a{
     "4_6_0_6b23d65a","Corona Borealis v4.6.0 (3d1a)","6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c",61132800,1794555372,
-    34943,
+    112767,
     {0x21dd480,199,"bb25b7df06bab2dbc8b2d54fb1df15e7b5cb1e9edcb553b06a82dde63998f27d"},
     {0x173d60,68,"c174dffbd4504ecb5a6293d4b9de670a9a346dd96bc5926f814b989f6064a07d"},
     {0x1840ce0,201,"ee1d8ad214dc9fd31e401b23cfafb53a81406adc4198cd149aedb22ad9d7d51d"},0x181d9c0,
@@ -49,6 +53,8 @@ inline constexpr BuildAdapter build_4_6_0_6b23d65a{
     build_4_6_0_6b23d65a_trace_targets,build_4_6_0_6b23d65a_trace_dependencies,7,2,{0x989,0x940,0x941},
     {{0x1b22c40,54,"37a70ff05b3f02a46b10ab18dc9803aa6d26cffc765df2b4caaaf674e6d6a0c9"},0x3341140,0x180},
     build_4_6_0_6b23d65a_defines,3,{{0x41cb30,244,"d1fdd13012e08c40475a7cd52ed3e07700114f35c054dd31f0e0f01417721aad"},{0x41cc30,237,"6b0589ec2cd219db5de27bcd000c4efc18e8b4f996b6fddd635ea942de1f34fc"}},
-    build_4_6_0_6b23d65a_fleet_traces,14
+    build_4_6_0_6b23d65a_fleet_traces,14,
+    {{0x1cb0f70,1105,"b069bab1672abf1145b22ff2cfc06257b05244ed60ec8b02b5bac517069accfc"},{0xc79860,267,"4ab4a37dd4cb72bdc91475390d61b84394e521a713607c8e751d5f786846729e"},{0xa62080,467,"bb85ad588692cad1ecf5508914a60ab9146b07384519eef582cc526afb0e7475"},0xa62080,0xa62230,0x3340908,0xc0,43800000,24,0x3340f38,0x18,0x20,16,0x8,0x20,0x35dc,0x3a0,0x25a9b78,7},
+    build_4_6_0_6b23d65a_code_patches,2
 };
 }

@@ -6,9 +6,16 @@ constexpr std::uint32_t api_magic = 0x534d5431;
 enum Feature : std::uint32_t { byte_compare = 1, string_equal = 2, economic_batch = 4, task_context = 8, task_trace = 16, modifier_scratch = 32, resource_scale = 64,
     // Melchior range (32768-262144). Engine defines tuned in memory over their vanilla values (define_tuning.hpp).
     define_tuning = 32768,
+    // Melchior. AI empires plan on their own weekday; human empires every day (weekly_ai.hpp).
+    weekly_ai = 65536,
     // Balthazar range (2048-16384). Worker spans of the fleet and ship kernels, observed only (fleet_trace.hpp).
-    fleet_trace = 2048 };
-constexpr std::uint32_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace;
+    fleet_trace = 2048,
+    // Balthazar. Code patches from stellaris-perf (Yidhar, MIT), re-implemented (code_patch.hpp):
+    // one fleet per work chunk in the ship micro update's parallel-for (same results, better balance);
+    fleet_parallel_grain = 4096,
+    // the ship micro update passes the combat table's own participants object instead of a deep copy per ship.
+    combat_no_copy = 8192 };
+constexpr std::uint32_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy;
 enum Status : std::uint32_t {
     ok=0, invalid_config=1, unsupported_build=2, modified_code=3,
     hook_error=4, already_initialized=5, system_error=6,

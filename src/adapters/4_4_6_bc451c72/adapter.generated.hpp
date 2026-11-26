@@ -27,6 +27,8 @@ inline constexpr BuildAdapter build_4_4_6_bc451c72{
     build_4_4_6_bc451c72_trace_targets,build_4_4_6_bc451c72_trace_dependencies,7,1,{0x949,0x900,0x901},
     {},
     nullptr,0,{},
+    nullptr,0,
+    {},
     nullptr,0
 };
 }

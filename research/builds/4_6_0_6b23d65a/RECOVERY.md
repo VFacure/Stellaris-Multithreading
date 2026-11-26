@@ -96,6 +96,16 @@ flush gates that alias, and a getter size without a harness variant (the generat
 the only reference the DLL needs. `tools/extract_parallel_fixtures.py` checks the bytes and the single RIP load and
 writes the fixture. `parallel_guard_test` runs it unmodified against the DLL's reader.
 
+## Weekly AI (M-53)
+
+`weekly_ai` gates the base AI planner `0x1cb0f70` (1,105 bytes), which only the country-AI daily update `0xc79860`
+(267 bytes, slot 8 of vtable `0x25a9b78`) reaches, by tail call. The country is AI exactly when the `is_ai` evaluator
+`0x1af4af0` (trigger id `0x47b6`) says so: human-player count `country+0x35dc` is zero. The day is the `CDate` at
+`CGameState+0xc0` (global `0x3340908`): hours since `0x29c55c0`, advanced by 24 at sub-tick 0 (`0x2ed225`); the AI
+runs at sub-tick 4 (`0x300080`). The country lookup is the registry `0x3340f38` the update inlines. Each field is
+re-proven from the instructions by `tools/extract_weekly_ai_fixtures.py`; the engine's date helpers
+(`0xa62080`..`0xa62253`) are the fixture. See `research/Weekly AI.md`.
+
 ## Unresolved
 
 Actual game TLS, allocator and registry behaviour; exception paths; output aliasing in the economic callback; hook

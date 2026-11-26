@@ -1209,6 +1209,21 @@
       "bit": 2048,
       "state": "standalone passed",
       "note": "Observes the worker spans of the fleet and ship parallel-for kernels listed under fleet_trace (task ids 101 and up) in the task_trace buffer; changes no calculation. Kernels found by their RTTI-named callables, measured by tools/fleet_kernels.py. SFleetAuraUpdater is left out: its switch keeps a jump table inside the routine. See research/Fleet Performance.md."
+    },
+    "weekly_ai": {
+      "bit": 65536,
+      "state": "standalone passed",
+      "note": "The base AI planner is gated: an AI country plans on its own weekday (country id mod 7), a human country every day. The DLL checks the planner, the country update that tail-calls it and the field facts listed under weekly_ai before hooking. Date helpers run unmodified in tests/weekly_ai_test.cpp. See research/Weekly AI.md."
+    },
+    "fleet_parallel_grain": {
+      "bit": 4096,
+      "state": "contract reviewed",
+      "note": "stellaris-perf fleet_parallel_grain1 (Yidhar, MIT), re-implemented: UpdateShipParallel 0x2ee100 (named by its own log string) clamps its parallel-for chunk to max(1, count / tasks / 3) at 0x2ee32a; five NOPs leave one item per claim. Each item has its own pre-drawn random value, so the thread that runs it does not change a result."
+    },
+    "combat_no_copy": {
+      "bit": 8192,
+      "state": "contract reviewed",
+      "note": "stellaris-perf combat_no_copy (Yidhar, MIT), re-implemented: the ship range body 0x2edab0 deep-copies the fleet's SCombatParticipants (seven arrays) per ship only to pass it as a const reference to CShip::MicroUpdateParallel 0xdb38f0; the patch at 0x2edbe8 passes the table entry's own object (+0x10) and skips the copy's destructors."
     }
   },
   "defines": {
@@ -4288,5 +4303,754 @@
         ]
       }
     ]
-  }
+  },
+  "weekly_ai": {
+    "planner": {
+      "rva": "0x1cb0f70",
+      "size": 1105,
+      "sha256": "b069bab1672abf1145b22ff2cfc06257b05244ed60ec8b02b5bac517069accfc",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x5b",
+          "target": "0x21dafd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x75",
+          "target": "0x256e088"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xb3",
+          "target": "0x278c3e0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x10f",
+          "target": "0x21da1b4"
+        },
+        {
+          "kind": "call",
+          "offset": "0x12d",
+          "target": "0x21dcc30"
+        },
+        {
+          "kind": "call",
+          "offset": "0x151",
+          "target": "0x21dcc30"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x16a",
+          "target": "0x252da0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x17a",
+          "target": "0x252da0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x26c",
+          "target": "0x256e088"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x3e3",
+          "target": "0x250f500"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x403",
+          "target": "0x250f4c8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x40e",
+          "target": "0x1cea210"
+        },
+        {
+          "kind": "call",
+          "offset": "0x422",
+          "target": "0x21da1ac"
+        }
+      ],
+      "note": "Base AI planner: walks the AI object's ministers (+0x348, count +0x354) and runs each. Reached only by the country update's tail call. The DLL hooks it."
+    },
+    "country_update": {
+      "rva": "0xc79860",
+      "size": 267,
+      "sha256": "4ab4a37dd4cb72bdc91475390d61b84394e521a713607c8e751d5f786846729e",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0xf",
+          "target": "0x3340f38"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x4b",
+          "target": "0x333ee98"
+        },
+        {
+          "kind": "call",
+          "offset": "0x62",
+          "target": "0x222ff0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x9c",
+          "target": "0x7b7c00"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xae",
+          "target": "0x2a2a193"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xb7",
+          "target": "0x3340908"
+        },
+        {
+          "kind": "call",
+          "offset": "0xbe",
+          "target": "0x2e7760"
+        },
+        {
+          "kind": "call",
+          "offset": "0xc6",
+          "target": "0x616cb0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xcb",
+          "target": "0x2a2a192"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xd4",
+          "target": "0x2a2a193"
+        },
+        {
+          "kind": "jump",
+          "offset": "0xf4",
+          "target": "0x1cb0f70"
+        }
+      ],
+      "note": "CCountryAI daily update, vtable slot 8 (+0x40) of country_ai_vtable_rva, called per AI by the AI functor (CUpdateAIFunctor kernel 0xc93860, serial paths 0xc91efe and 0xc926c1), whose callers ignore its result. Clears its per-day scratch (+0x4c0, +0x4d8), resolves its country, plans only for an AI country (or a human one under the AI debug flags), then tail-calls the planner."
+    },
+    "date_helpers": {
+      "rva": "0xa62080",
+      "size": 467,
+      "sha256": "bb85ad588692cad1ecf5508914a60ab9146b07384519eef582cc526afb0e7475",
+      "externals": [],
+      "note": "CDate helpers: day of week 0xa62080 ((year*360+day) mod 7), year 0xa621c0, day of year 0xa62140, absolute day 0xa62230. Tests run them unmodified; the DLL does not call them."
+    },
+    "is_ai_evaluator": {
+      "rva": "0x1af4af0",
+      "size": 40,
+      "sha256": "7e5e747ca16ca7cdd7bc103fbbec4623da7dab938c5933b1c31a3d92e27d8d34",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0xa",
+          "target": "0x425db0"
+        }
+      ],
+      "note": "Evaluator of the script trigger is_ai (id 0x47b6, registered by name at 0x1befc7; factory 0x12b650 builds vtable 0x27491c8, slot 3): AI when the human-player count is zero."
+    },
+    "country_ai_constructor": {
+      "rva": "0xc78da0",
+      "size": 733,
+      "sha256": "46c11fe761a3f24202f4c664119f5b9d61869c730f8d63781a20937f84a6f0cd",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x1c",
+          "target": "0x1cb0d30"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x23",
+          "target": "0x25a9b78"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x34",
+          "target": "0x25a9c10"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x42",
+          "target": "0x24d30f8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x50",
+          "target": "0x24d32d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0xd3",
+          "target": "0x17b8fa0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xd8",
+          "target": "0x25147c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0xfb",
+          "target": "0x17b8fa0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x115",
+          "target": "0x2514e30"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x15b",
+          "target": "0x25143b8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x188",
+          "target": "0x25ebd0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1ac",
+          "target": "0x25ebd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1b8",
+          "target": "0x24d3228"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1ec",
+          "target": "0x267a00"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1f8",
+          "target": "0x251f110"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x244",
+          "target": "0x24d3228"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x28c",
+          "target": "0x23e85b8"
+        }
+      ],
+      "note": "CCountryAI constructor, called by the AI list builder 0x300080 with the country id; stores the country-AI vtable."
+    },
+    "day_of_week_rva": "0xa62080",
+    "absolute_day_rva": "0xa62230",
+    "game_state_global_rva": "0x3340908",
+    "date_offset": "0xc0",
+    "date_epoch": 43800000,
+    "hours_per_day": 24,
+    "country_registry_global_rva": "0x3340f38",
+    "registry_entries_offset": "0x18",
+    "registry_count_offset": "0x20",
+    "registry_entry_stride": 16,
+    "registry_entry_object_offset": "0x8",
+    "country_id_offset": "0x20",
+    "human_players_offset": "0x35dc",
+    "ai_country_offset": "0x3a0",
+    "country_ai_vtable_rva": "0x25a9b78",
+    "cadence_days": 7,
+    "note": "CGameState* at game_state_global_rva; its CDate (hours since date_epoch) at +date_offset advances by 24 once per day, at sub-tick 0 of the ten (0x2ed225 in 0x2ecf40), before the daily update; the AI update 0x300080 runs at sub-tick 4 of the same day. See research/Weekly AI.md.",
+    "evidence": {
+      "tick_call_rva": "0x62337a",
+      "date_pointer_rva": "0x2ed09c",
+      "date_advance_rva": "0x2ed225",
+      "note": "Game loop 0x623150 loads the CGameState* global into rcx and calls the tick 0x2ecf40; the tick takes rdi = state+date_offset at the start of a new day and adds 24 hours to it (one day) before the daily update."
+    }
+  },
+  "code_patches": [
+    {
+      "name": "fleet_parallel_grain1",
+      "feature": "fleet_parallel_grain",
+      "site": "0x2ee32a",
+      "original": "3bd00f4fc2",
+      "patched": "9090909090",
+      "routine": {
+        "rva": "0x2ee100",
+        "size": 765,
+        "sha256": "8032a169ff13427fdc42f7bb421e2e7374c8240fcbfbf88dd36affa65681930e",
+        "externals": [
+          {
+            "kind": "rip",
+            "offset": "0x24",
+            "target": "0x2a1c80c"
+          },
+          {
+            "kind": "call",
+            "offset": "0x4c",
+            "target": "0x21dafd0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x66",
+            "target": "0x2521468"
+          },
+          {
+            "kind": "rip",
+            "offset": "0xac",
+            "target": "0x3381c53"
+          },
+          {
+            "kind": "rip",
+            "offset": "0xba",
+            "target": "0x3381c53"
+          },
+          {
+            "kind": "call",
+            "offset": "0xc1",
+            "target": "0x1cfb4b0"
+          },
+          {
+            "kind": "call",
+            "offset": "0xcc",
+            "target": "0x1cfb4b0"
+          },
+          {
+            "kind": "call",
+            "offset": "0xe2",
+            "target": "0x1cfac90"
+          },
+          {
+            "kind": "rip",
+            "offset": "0xeb",
+            "target": "0x2a29660"
+          },
+          {
+            "kind": "rip",
+            "offset": "0xf8",
+            "target": "0x2a29660"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x10b",
+            "target": "0x2523438"
+          },
+          {
+            "kind": "call",
+            "offset": "0x112",
+            "target": "0x1c2e1b0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x118",
+            "target": "0x2a29660"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x11e",
+            "target": "0x3381c53"
+          },
+          {
+            "kind": "call",
+            "offset": "0x125",
+            "target": "0x1cfb4b0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x13a",
+            "target": "0x1cfb4b0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x150",
+            "target": "0x1cfac90"
+          },
+          {
+            "kind": "call",
+            "offset": "0x158",
+            "target": "0x1cfb4b0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x167",
+            "target": "0x1cfb4b0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x188",
+            "target": "0x25239b0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x194",
+            "target": "0x2523438"
+          },
+          {
+            "kind": "call",
+            "offset": "0x19b",
+            "target": "0x1cfb6a0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x1a0",
+            "target": "0x2a1c844"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x1a7",
+            "target": "0x2a1c7f8"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x1ba",
+            "target": "0x372c980"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x1c5",
+            "target": "0x2a296d8"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x1d0",
+            "target": "0x2a29660"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x1dd",
+            "target": "0x2a29660"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x1e4",
+            "target": "0x382ff90"
+          },
+          {
+            "kind": "call",
+            "offset": "0x259",
+            "target": "0x2edab0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x275",
+            "target": "0x350e00"
+          },
+          {
+            "kind": "call",
+            "offset": "0x284",
+            "target": "0x351050"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x28a",
+            "target": "0x2a29660"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x2a5",
+            "target": "0x250f500"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x2c5",
+            "target": "0x250f4c8"
+          },
+          {
+            "kind": "call",
+            "offset": "0x2d0",
+            "target": "0x1cea210"
+          },
+          {
+            "kind": "call",
+            "offset": "0x2e4",
+            "target": "0x21da1ac"
+          }
+        ]
+      }
+    },
+    {
+      "name": "combat_no_copy",
+      "feature": "combat_no_copy",
+      "site": "0x2edbe8",
+      "original": "488d05e1561e02488945d0",
+      "patched": "4c8d431033dbe912020000",
+      "routine": {
+        "rva": "0x2edab0",
+        "size": 1612,
+        "sha256": "32451602af6746a3aebb832b0de97f3313b66592c289ddf45e6822b9effdcc67",
+        "externals": [
+          {
+            "kind": "call",
+            "offset": "0x40",
+            "target": "0x1cfb4b0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x48",
+            "target": "0x1cfa690"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x63",
+            "target": "0x333e920"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x9c",
+            "target": "0x333eea0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x138",
+            "target": "0x24d32d0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x15b",
+            "target": "0x16aef0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x161",
+            "target": "0x24d32d0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x184",
+            "target": "0x16aef0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x18a",
+            "target": "0x24d32d0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x1ad",
+            "target": "0x16aef0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x1b3",
+            "target": "0x24d32d0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x1d6",
+            "target": "0x16aef0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x1dc",
+            "target": "0x24d32d0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x202",
+            "target": "0x16aef0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x208",
+            "target": "0x2522b30"
+          },
+          {
+            "kind": "call",
+            "offset": "0x231",
+            "target": "0x343950"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x237",
+            "target": "0x2522b10"
+          },
+          {
+            "kind": "call",
+            "offset": "0x260",
+            "target": "0x343ae0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x28e",
+            "target": "0x24d32d0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x311",
+            "target": "0x2522b30"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x32e",
+            "target": "0x2522b10"
+          },
+          {
+            "kind": "call",
+            "offset": "0x36b",
+            "target": "0xdb38f0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x381",
+            "target": "0x2522b10"
+          },
+          {
+            "kind": "call",
+            "offset": "0x398",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x3a1",
+            "target": "0x2522b30"
+          },
+          {
+            "kind": "call",
+            "offset": "0x3b8",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x3c1",
+            "target": "0x24d32d0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x3d8",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0x3f4",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0x411",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0x42e",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0x44b",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x457",
+            "target": "0x24d32d0"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x45e",
+            "target": "0x2522b30"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x473",
+            "target": "0x2522b10"
+          },
+          {
+            "kind": "call",
+            "offset": "0x48a",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0x4a3",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0x4bc",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0x4d5",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0x4ee",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0x507",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0x520",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x561",
+            "target": "0x2522b10"
+          },
+          {
+            "kind": "call",
+            "offset": "0x584",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x597",
+            "target": "0x2522b30"
+          },
+          {
+            "kind": "call",
+            "offset": "0x5ad",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "rip",
+            "offset": "0x5bd",
+            "target": "0x24d32d0"
+          },
+          {
+            "kind": "call",
+            "offset": "0x5d0",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0x5e9",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0x602",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0x61b",
+            "target": "0x21da1ac"
+          },
+          {
+            "kind": "call",
+            "offset": "0x633",
+            "target": "0x21da1ac"
+          }
+        ]
+      }
+    }
+  ]
 }

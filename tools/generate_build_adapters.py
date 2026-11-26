@@ -17,12 +17,14 @@ ADAPTERS = ROOT / 'src' / 'adapters'
 QUALIFIED = ('contract reviewed', 'standalone passed', 'runtime passed', 'performance accepted')
 STATES = QUALIFIED + ('discovered', 'disabled')
 FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8, task_trace=16,
-                modifier_scratch=32, resource_scale=64, define_tuning=32768, fleet_trace=2048)
+                modifier_scratch=32, resource_scale=64, define_tuning=32768, fleet_trace=2048,
+                weekly_ai=65536, fleet_parallel_grain=4096, combat_no_copy=8192)
 # Routines each feature hooks or validates before any code is modified.
 NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'string_equal'],
              economic_batch=['economic_container_pass'], task_context=['task_context_getter'],
              task_trace=['economic_container_pass'], modifier_scratch=['modifier_scratch_getter'],
-             resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[])
+             resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[],
+             fleet_parallel_grain=[], combat_no_copy=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -31,6 +33,9 @@ GUARD = 'multiplayer_flag'
 PARALLEL_FEATURES_FROM = 128
 # Features at or above PARALLEL_FEATURES_FROM that split no work, so they need no multiplayer guard.
 SERIAL_FEATURES = ('define_tuning', 'fleet_trace')
+# Code patches (Balthazar): features whose only effect is a reviewed in-place patch (src/code_patch.hpp).
+CODE_PATCH_FEATURES = ('fleet_parallel_grain', 'combat_no_copy')
+CODE_PATCH_MAX_BYTES = 16
 DEFINE_KINDS = ('int32', 'fixed64')
 TRACE_IDS = (1, 2, 3, 4, 5, 6, 7)
 RANGE_TRACE_ID = 6
@@ -89,6 +94,43 @@ def check_defines(build, defines):
         globals_.add(global_rva)
 
 
+# Weekly AI (Melchior): reviewed routines and the fields the gate reads; tools/extract_weekly_ai_fixtures.py checks
+# the same fields against the instructions.
+WEEKLY_AI_ROUTINES = ('planner', 'country_update', 'date_helpers', 'is_ai_evaluator', 'country_ai_constructor')
+WEEKLY_AI_RVAS = ('day_of_week_rva', 'absolute_day_rva', 'game_state_global_rva', 'country_registry_global_rva',
+                  'country_ai_vtable_rva')
+WEEKLY_AI_OFFSETS = ('date_offset', 'registry_entries_offset', 'registry_count_offset', 'registry_entry_object_offset',
+                     'country_id_offset', 'human_players_offset', 'ai_country_offset')
+
+
+def check_weekly_ai(build, weekly):
+    for name in WEEKLY_AI_ROUTINES:
+        check_routine(f'{build}.weekly_ai.{name}', weekly[name])
+    for key in WEEKLY_AI_RVAS + WEEKLY_AI_OFFSETS:
+        hexnum(weekly[key], f'{build}.weekly_ai.{key}')
+    for key in ('date_epoch', 'hours_per_day', 'registry_entry_stride', 'cadence_days'):
+        if not isinstance(weekly[key], int) or not 0 < weekly[key] < 2**31:
+            raise SystemExit(f'{build}.weekly_ai.{key} must be a positive integer')
+    if not 2 <= weekly['cadence_days'] <= 30:
+        raise SystemExit(f'{build}.weekly_ai.cadence_days must be 2 to 30 days')
+    planner = weekly['planner']['rva']
+    if [e['target'] for e in weekly['country_update']['externals'] if e['kind'] == 'jump'] != [planner]:
+        raise SystemExit(f'{build}.weekly_ai: the country update must tail-call the planner')
+
+
+def weekly_ai_literal(manifest, mask):
+    if not mask & FEATURES['weekly_ai']:
+        return '{}'
+    w = manifest['weekly_ai']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return ('{' + ','.join([routine(w['planner']), routine(w['country_update']), routine(w['date_helpers']),
+                            w['day_of_week_rva'], w['absolute_day_rva'], w['game_state_global_rva'], w['date_offset'],
+                            str(w['date_epoch']), str(w['hours_per_day']), w['country_registry_global_rva'],
+                            w['registry_entries_offset'], w['registry_count_offset'], str(w['registry_entry_stride']),
+                            w['registry_entry_object_offset'], w['country_id_offset'], w['human_players_offset'],
+                            w['ai_country_offset'], w['country_ai_vtable_rva'], str(w['cadence_days'])]) + '}')
+
+
 def check_fleet_trace(build, fleet):
     targets = fleet['targets']
     if not 0 < len(targets) <= FLEET_TRACE_CAPACITY:
@@ -105,6 +147,55 @@ def check_fleet_trace(build, fleet):
         if target['rva'] in rvas:
             raise SystemExit(f'{build}: fleet_trace {target["name"]} duplicates a kernel')
         rvas.add(target['rva'])
+
+
+def check_code_patches(build, patches, mask):
+    """Each patch: one patch feature, a site inside its reviewed routine, equal-length distinct byte images.
+    Every qualified patch feature has at least one patch, and no patch names an unqualified feature."""
+    if not patches:
+        raise SystemExit(f'{build}: code_patches is empty')
+    names, sites = set(), []
+    for patch in patches:
+        what = f'{build}.code_patches.{patch["name"]}'
+        if patch['feature'] not in CODE_PATCH_FEATURES:
+            raise SystemExit(f'{what}: feature must be one of {CODE_PATCH_FEATURES}')
+        if not mask & FEATURES[patch['feature']]:
+            raise SystemExit(f'{what}: its feature is not qualified for this build')
+        check_routine(what, patch['routine'])
+        start, size = int(patch['routine']['rva'], 16), patch['routine']['size']
+        site = hexnum(patch['site'], f'{what}.site')
+        for key in ('original', 'patched'):
+            if not re.fullmatch(r'(?:[0-9a-f]{2})+', patch[key]):
+                raise SystemExit(f'{what}.{key} must be lowercase hex bytes')
+        length = len(patch['original']) // 2
+        if len(patch['patched']) // 2 != length or not 0 < length <= CODE_PATCH_MAX_BYTES:
+            raise SystemExit(f'{what}: original and patched must be 1 to {CODE_PATCH_MAX_BYTES} bytes, the same length')
+        if patch['original'] == patch['patched']:
+            raise SystemExit(f'{what}: patched equals original')
+        if not start <= site <= start + size - length:
+            raise SystemExit(f'{what}: site outside its routine')
+        if patch['name'] in names or any(s < site + length and site < s + n for s, n in sites):
+            raise SystemExit(f'{what}: duplicate name or overlapping site')
+        names.add(patch['name'])
+        sites.append((site, length))
+    for feature in CODE_PATCH_FEATURES:
+        if mask & FEATURES[feature] and not any(p['feature'] == feature for p in patches):
+            raise SystemExit(f'{build}.{feature}: qualified without a code patch')
+
+
+def code_patch_literal(ident, manifest, mask, lines):
+    """Appends the patch table to `lines`; returns the adapter fields (pointer, count)."""
+    if not any(mask & FEATURES[f] for f in CODE_PATCH_FEATURES):
+        return 'nullptr,0'
+    patches = manifest['code_patches']
+    as_bytes = lambda h: '{' + ','.join(f'0x{h[i:i + 2]}' for i in range(0, len(h), 2)) + '}'
+    lines.append(f'inline constexpr CodePatch {ident}_code_patches[]={{')
+    for p in patches:
+        r = p['routine']
+        lines.append(f'    {{{FEATURES[p["feature"]]},"{p["name"]}",{{{r["rva"]},{r["size"]},"{r["sha256"]}"}},{p["site"]},'
+                     f'{len(p["original"]) // 2},{as_bytes(p["original"])},{as_bytes(p["patched"])}}},')
+    lines.append('};')
+    return f'{ident}_code_patches,{len(patches)}'
 
 
 def trace_body(build, target, dependencies):
@@ -183,6 +274,14 @@ def load(path):
         check_fleet_trace(build, manifest['fleet_trace'])
     elif 'fleet_trace' in manifest:
         raise SystemExit(f'{build}: fleet trace data present while fleet tracing is not qualified')
+    if 'weekly_ai' in manifest:
+        check_weekly_ai(build, manifest['weekly_ai'])
+    elif mask & FEATURES['weekly_ai']:
+        raise SystemExit(f'{build}: weekly AI qualified without its weekly_ai section')
+    if any(mask & FEATURES[f] for f in CODE_PATCH_FEATURES):
+        check_code_patches(build, manifest['code_patches'], mask)
+    elif 'code_patches' in manifest:
+        raise SystemExit(f'{build}: code patch data present while no code patch feature is qualified')
     if GUARD in manifest['routines']:
         guard = manifest['routines'][GUARD]
         global_rva = hexnum(guard['global_rva'], f'{build} {GUARD}.global_rva')
@@ -260,6 +359,7 @@ def adapter_header(manifest, mask):
                   for t in targets]
         lines.append('};')
         fleet_traces, fleet_trace_count = f'{ident}_fleet_traces', len(targets)
+    code_patches = code_patch_literal(ident, manifest, mask, lines)
     lines += [f'inline constexpr BuildAdapter {ident}{{',
               f'    "{build}","{manifest["game_label"]}","{identity["sha256"]}",{identity["image_size"]},{identity["timestamp"]},',
               f'    {mask},',
@@ -272,7 +372,9 @@ def adapter_header(manifest, mask):
               f'    {trace_targets},{trace_dependencies},{trace_counts},{flush},',
               f'    {guard_literal(manifest)},',
               f'    {defines},{define_count},{readers},',
-              f'    {fleet_traces},{fleet_trace_count}',
+              f'    {fleet_traces},{fleet_trace_count},',
+              f'    {weekly_ai_literal(manifest, mask)},',
+              f'    {code_patches}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

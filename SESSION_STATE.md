@@ -2,6 +2,39 @@
 
 Updated 2026-11-25.
 
+## 2026-11-25 (M-53, Melchior): weekly AI, feature 65536 (C3, with C5 folded in)
+
+Every AI empire's planner now runs one day a week, on its own weekday (country index mod 7, so the AI load is spread
+over the week). Human-controlled empires run daily. The hook is the base AI planner `0x1cb0f70`, which `CCountryAI`'s
+daily update `0xc79860` tail-calls after its own per-day reset and the engine's AI/human test. On an off day the
+ministers keep their last plans. The decision is `smt::ai_cadence_skip(country)`: AI (`+0x35dc == 0`, as the `is_ai`
+trigger), single-player (live guard), and today, taken from the `CDate` at `CGameState+0xc0`, is not its weekday.
+New: `src/weekly_ai.*`, `tests/weekly_ai_test.cpp`, `tools/extract_weekly_ai_fixtures.py`, `research/Weekly AI.md`.
+Small additions: `build_adapter.hpp` (`WeeklyAiLayout`, `BuildAdapter::weekly_ai`), `smt_api.hpp` bit, generator,
+both manifests, `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, README row, `RECOVERY.md`.
+
+**Seam with Caspar (C-92), agreed by message.** Melchior never hooks the per-country daily loop
+`0x2fa590..0x2fa708`, its call `0x2fa6d9`, `CCountry::DailyUpdate` `0x7bdd90` or `0xa75e30`; Caspar never hooks the
+weekly-AI planner or the economy/job routines Melchior gates. Caspar's parallel pre-pass may call
+`smt::ai_cadence_skip(country)` read-only from any thread: it is pure, lock-free, allocation-free, and fixed for the
+whole game day (the date moves once, before the daily tick). The serial order of the original loop does not change.
+Neither edits the other's hook or source files. Balthazar (B-24 row 4) calls the same predicate the same way.
+
+Tests on `build-melchior\` (DLL `cd8cfa50…6b6a5e`): weekly AI passes. That covers 578,743 dates against the engine's
+own date helpers run unmodified, plus ten weeks of a 23-country galaxy: humans every day, AI on their weekday only,
+at most `ceil(n/7)` empires per weekday, stable all day and across eight threads, and nine refusal paths plan
+normally. 12 of 12 source mutations were caught; the extractor refused 14 wrong manifest values. Every other group
+passed except two:
+- the adapter table fails on the 4.4.6 pin until Balthazar adds his in-flight bits 4096/8192 (he was told);
+- the owned-process injection test was skipped (Star's order).
+
+`build-melchior` was built from a private copy of `build.ps1` that links Balthazar's `code_patch.cpp`, which the DLL
+line does not yet include, and builds no injection payload. Report:
+`research/private/4_6_0_6b23d65a/validation_build-melchior.json`.
+
+Not done: the economy recompute, planet jobs, planet daily and modifier gates. They are ranked, with reasons, in
+`research/Weekly AI.md`. The cheapest next step is daily planning for AI empires at war. Nothing ran in the game.
+
 ## 2026-11-25 (B-23, Balthazar): fleet research, feature 2048 (fleet trace)
 
 `research/Fleet Performance.md` maps the fleet and ship work on 4.6.0 and ranks the fixes. Findings: logistics upkeep
@@ -93,7 +126,7 @@ Not tested: the injector's remote refusal against a real game (no game may be ru
   generator, adapter types, `smt_api.hpp` bit, `extension.cpp`, `build.ps1`, `test.ps1`, and the 4.4.6 pin in
   `adapter_test.cpp`. Details, ranking and the values not applied are in `research/Defines Quick Wins.md`.
 
-Built into `build-melchior\` only. `toolsuild.ps1` stops at the DLL link while `parallel_guard.cpp` (Caspar's
+Built into `build-melchior\` only. `tools\build.ps1` stops at the DLL link while `parallel_guard.cpp` (Caspar's
 in-flight multiplayer guard) is missing from its DLL line, so the DLL and the adapter, guard and define-tuning tests
 were built by hand with it added. All three passed. The full `test.ps1` run waits for that build line.
 
