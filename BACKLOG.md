@@ -23,6 +23,8 @@ worker current whenever a task starts or finishes. Workers read it and never edi
 
 **Testing policy (owner, 2026-11-25).** The owner does not live-test each step. When the whole plan is done, the owner runs one profile of vanilla and one of the modded game, and compares them. Until then, the gate for every task is the project's standalone tests: fixtures, differential or behavioural tests, and caught mutations. **Any change that breaks nothing is kept, however small the gain; even 1% is worth taking.** Less accurate AI economics and the loss of multiplayer are not costs. **Until the owner says otherwise, skip the owned-process injection test** (the test DLL `smt_injection_payload.dll`, which Defender quarantines). Record it as skipped in the report; it does not fail a task.
 
+**Autonomy (owner, 2026-11-26).** The owner gave the Star full autonomy to complete the project. The Star, not the workers, may boot Stellaris for tests, including the A3 diagnostic session, through computer use. Before any test it backs up the game executable and every file that might be replaced or written beside it, and it restores them afterwards. The release ships **all** our solutions at once, enabled by default: parallelisation, the maths changes, every cache and cadence. Workers may add files to the release if they need to.
+
 ## Owner's decisions, 2026-11-25
 - **Single-player only.** The mod refuses multiplayer. Cross-machine determinism and desync are not constraints.
   Within one game, results must still be correct: no races, no corruption, no crashes.
