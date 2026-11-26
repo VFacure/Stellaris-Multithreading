@@ -387,6 +387,12 @@
     }
   },
   "features": {
+    "country_write_watch": {
+      "bit": 1,
+      "word": 2,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
     "byte_compare": {
       "bit": 1,
       "state": "standalone passed",
@@ -629,6 +635,11 @@
     },
     "ai_opportunist_wars": {
       "bit": 1152921504606846976,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "ai_war_plan_check": {
+      "bit": 2305843009213693952,
       "state": "disabled",
       "note": "Recovered on 4.6.0 only."
     }

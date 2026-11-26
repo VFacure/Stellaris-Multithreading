@@ -17,7 +17,12 @@ int wmain(int argc,wchar_t** argv) {
     auto active=reinterpret_cast<DWORD(WINAPI*)(void*)>(GetProcAddress(dll,"SMT_ActiveFeatures"));
     if(!init || !active) return 6;
     // No feature active: the export answers 0 and writes a zero 64-bit mask over whatever the caller's held.
-    auto features=[active](void*) { std::uint64_t mask=~0ull; return active(&mask) || mask || active(nullptr); };
+    auto active2=reinterpret_cast<DWORD(WINAPI*)(void*)>(GetProcAddress(dll,"SMT_ActiveFeatures2"));
+    if(!active2) return 6;
+    auto features=[active,active2](void*) {
+        std::uint64_t mask=~0ull,mask2=~0ull;
+        return active(&mask) || mask || active(nullptr) || active2(&mask2) || mask2 || active2(nullptr);
+    };
     smt::StartConfig config;
     if(init(nullptr)!=smt::invalid_config) return 7;
     config.features=0x80000000;
@@ -30,15 +35,34 @@ int wmain(int argc,wchar_t** argv) {
     if(init(&config)!=smt::invalid_config) return 22;
     // A loader built around the retired 32-bit layout (size 16, features 3) is refused by its size alone: read as
     // the current layout these bytes would be a valid request.
-    const std::uint32_t retired[6]={smt::api_magic,smt::retired_start_config_size,3,0,0,0};
-    if(init(const_cast<std::uint32_t*>(retired))!=smt::invalid_config) return 23;
+    // The same holds for the one-word layout (size 24).
+    for(const std::uint32_t size:smt::retired_start_config_sizes) {
+        const std::uint32_t retired[8]={smt::api_magic,size,3,0,0,0,0,0};
+        if(init(const_cast<std::uint32_t*>(retired))!=smt::invalid_config) return 23;
+    }
     config=smt::StartConfig{};config.features=3;config.size=sizeof(config)+8;
     if(init(&config)!=smt::invalid_config) return 24;
     config.size=sizeof(config);config.magic^=1;
     if(init(&config)!=smt::invalid_config) return 25;
-    config.magic=smt::api_magic;config.reserved=1;
+    // The second mask word: an unknown bit is refused, alone or beside a known first-word bit.
+    static_assert(!(smt::all_features2&(1ull<<63)));
+    config=smt::StartConfig{};config.features2=1ull<<63;
+    if(init(&config)!=smt::invalid_config) return 27;
+    config.features=smt::byte_compare;
+    if(init(&config)!=smt::invalid_config) return 28;
+    // The write watch's choice: refused without its feature, and with the feature when it names no candidate or
+    // carries an unknown bit.
+    config=smt::StartConfig{};config.features=3;config.write_watch=1;
     if(init(&config)!=smt::invalid_config) return 26;
-    config.reserved=0;
+    config=smt::StartConfig{};config.features2=smt::bit(smt::Feature2::country_write_watch);
+    if(init(&config)!=smt::invalid_config) return 29;
+    config.write_watch=smt::watch_reads;
+    if(init(&config)!=smt::invalid_config) return 30;
+    config.write_watch=1|0x200;
+    if(init(&config)!=smt::invalid_config) return 31;
+    config.write_watch=1|smt::watch_reads;
+    if(init(&config)!=smt::unsupported_build || features(nullptr)!=0) return 32;
+    config=smt::StartConfig{};
     config.features=3;
     if(init(&config)!=smt::unsupported_build || features(nullptr)!=0) return 9;
     if(init(&config)!=smt::unsupported_build) return 10;
@@ -63,5 +87,5 @@ int wmain(int argc,wchar_t** argv) {
     config.economic_maximum_chunk=1;
     if(init(&config)!=smt::invalid_config) return 20;
     FreeLibrary(dll);
-    std::puts("PASS: SHA-256 vectors, invalid configuration rejection (unknown high bits, other struct sizes, wrong magic), unsupported host refusal, zero active hooks.");
+    std::puts("PASS: SHA-256 vectors, invalid configuration rejection (unknown bits of either mask word, a write-watch choice without its feature or without a candidate, other struct sizes, wrong magic), unsupported host refusal, zero active hooks.");
 }

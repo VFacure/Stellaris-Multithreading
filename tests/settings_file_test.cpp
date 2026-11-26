@@ -11,34 +11,48 @@ static int failures=0;
 static void check(bool ok,const std::string& why){ if(!ok){ std::fprintf(stderr,"FAIL: %s\n",why.c_str()); ++failures; } }
 
 int main() {
-    // Every bit of all_features has exactly one name, each name is distinct, and no name is an unknown bit.
-    std::uint64_t named=0;
+    // Every bit of both mask words has exactly one name, each name is distinct, and no name is an unknown bit.
+    smt::FeatureSet named;
     for(std::size_t i=0;i<std::size(smt::feature_names);++i) {
         const auto& feature=smt::feature_names[i];
-        check(std::popcount(feature.bit)==1,std::string(feature.name)+" is one bit");
-        check((feature.bit&smt::all_features)==feature.bit,std::string(feature.name)+" is a known feature");
+        check(std::popcount(feature.bit.first)+std::popcount(feature.bit.second)==1,std::string(feature.name)+" is one bit of one word");
+        check((feature.bit&smt::every_feature)==feature.bit,std::string(feature.name)+" is a known feature");
         check(!(named&feature.bit),std::string(feature.name)+"'s bit is named once");
         named|=feature.bit;
         for(std::size_t j=0;j<i;++j) check(smt::feature_names[j].name!=feature.name,std::string(feature.name)+" is named once");
     }
-    check(named==smt::all_features,"every feature in all_features has a name in feature_names.hpp");
-    check((smt::observer_features&smt::all_features)==smt::observer_features && smt::default_features(smt::all_features)==(smt::all_features&~smt::observer_features),
-          "defaults are every offered feature but the observers");
+    check(named==smt::every_feature,"every feature of both mask words has a name in feature_names.hpp");
+    // The two words stay apart: a second-word feature is not the first-word feature with the same bit value.
+    check(smt::FeatureSet(smt::Feature2::country_write_watch)==smt::FeatureSet(0,1) &&
+          !(smt::FeatureSet(smt::Feature2::country_write_watch)&smt::FeatureSet(smt::byte_compare)),"a second-word bit is not a first-word bit");
+    const smt::FeatureSet startable=smt::every_feature&~smt::injector_only_features;
+    check((smt::observer_features&smt::every_feature)==smt::observer_features &&
+          (smt::injector_only_features&smt::every_feature)==smt::injector_only_features &&
+          smt::default_features(smt::every_feature)==(startable&~smt::observer_features),
+          "defaults are every offered feature but the observers and the injector-only ones");
 
-    // Round trip: what the installer writes reads back to the same choices, for each single feature and for all.
+    // Round trip: what the installer writes reads back to the same choices, for each single feature and for all. An
+    // injector-only feature is never written, whatever is offered or chosen.
     for(const auto& feature:smt::feature_names) {
-        const auto on=smt::parse_settings(smt::render_settings(smt::all_features,feature.bit,"9.99"));
-        check(on.valid && on.enabled==feature.bit && on.named==smt::all_features,std::string("round trip with only ")+std::string(feature.name)+" on");
+        const auto on=smt::parse_settings(smt::render_settings(smt::every_feature,feature.bit,"9.99"));
+        check(on.valid && on.enabled==(feature.bit&startable) && on.named==startable,std::string("round trip with only ")+std::string(feature.name)+" on");
     }
-    const auto offered=smt::all_features&~smt::fleet_trace;
+    for(const auto& feature:smt::feature_names) {
+        if(!(feature.bit&smt::injector_only_features)) continue;
+        const auto asked=smt::parse_settings("[features]\n"+std::string(feature.name)+" = on\n");
+        check(!asked.valid && !asked.enabled && asked.error_line==2,std::string("refuses the injector-only ")+std::string(feature.name));
+        const auto off=smt::parse_settings("[features]\n"+std::string(feature.name)+" = off\n");
+        check(!off.valid,std::string("refuses the injector-only ")+std::string(feature.name)+" set to off too");
+    }
+    const smt::FeatureSet offered=startable&~smt::FeatureSet(smt::fleet_trace);
     const auto subset=smt::parse_settings(smt::render_settings(offered,offered,"9.99"));
     check(subset.valid && subset.enabled==offered && subset.named==offered,"a feature the build does not offer is not written");
 
     // Accepted forms: a BOM, CRLF, comments, blank lines, spaces around '='; an empty file is valid and starts nothing.
     const auto forms=smt::parse_settings("\xEF\xBB\xBF; comment\r\n\r\n# another\r\n[features]\r\n  weekly_ai=on  \r\ntick_batch\t=\toff\r\n");
-    check(forms.valid && forms.enabled==smt::weekly_ai && forms.named==(smt::weekly_ai|smt::tick_batch),"BOM, CRLF, comments and spacing");
+    check(forms.valid && forms.enabled==smt::FeatureSet(smt::weekly_ai) && forms.named==smt::FeatureSet(smt::weekly_ai|smt::tick_batch),"BOM, CRLF, comments and spacing");
     const auto empty=smt::parse_settings("");
-    check(empty.valid && empty.enabled==0,"an empty file is valid and enables nothing");
+    check(empty.valid && !empty.enabled,"an empty file is valid and enables nothing");
 
     // Fails closed, naming the line: nothing is enabled when any line is wrong.
     const struct { const char* text; std::size_t line; const char* why; } bad[]={
@@ -52,17 +66,18 @@ int main() {
         {"[features]\n = on\n",2,"empty name"}};
     for(const auto& c:bad) {
         const auto result=smt::parse_settings(c.text);
-        check(!result.valid && result.enabled==0 && result.error_line==c.line && !result.error.empty(),std::string("refuses: ")+c.why);
+        check(!result.valid && !result.enabled && result.error_line==c.line && !result.error.empty(),std::string("refuses: ")+c.why);
     }
 
     // Upgrades: a valid file keeps the player's choices, new features take their defaults, an invalid file gives defaults.
     const auto player=smt::parse_settings("[features]\nweekly_ai = off\ntask_trace = on\n");
-    const auto merged=smt::merged_choices(player,smt::all_features);
+    const auto merged=smt::merged_choices(player,smt::every_feature);
     check(!(merged&smt::weekly_ai) && (merged&smt::task_trace) && (merged&smt::tick_batch) && !(merged&smt::fleet_trace),
           "upgrade keeps the player's on and off and gives new features their defaults");
-    check(smt::merged_choices(smt::parse_settings("[features]\nnope = on\n"),smt::all_features)==smt::default_features(smt::all_features),
+    check(!(merged&smt::injector_only_features),"an upgrade never turns an injector-only feature on");
+    check(smt::merged_choices(smt::parse_settings("[features]\nnope = on\n"),smt::every_feature)==smt::default_features(smt::every_feature),
           "an invalid file gives the defaults");
-    check(!(smt::merged_choices(player,smt::all_features&~smt::task_trace)&smt::task_trace),"a choice the build no longer offers is dropped");
+    check(!(smt::merged_choices(player,smt::every_feature&~smt::FeatureSet(smt::task_trace))&smt::task_trace),"a choice the build no longer offers is dropped");
 
     if(failures) return 1;
     std::printf("settings file: %zu feature names, %zu refusals, round trips and upgrades passed\n",std::size(smt::feature_names),std::size(bad));

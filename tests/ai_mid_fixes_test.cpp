@@ -53,6 +53,7 @@ struct PassRegs { std::uint64_t r14, rbp, r9, rbx, r10, rsi, rdi_out, rsi_out, r
 void mf_run_pass(PassRegs* regs, const void* window);
 extern unsigned char mf_pass_back[];
 PassRegs* mf_pass_regs = nullptr;
+std::uint64_t mf_run_toggle(void* ai, std::uint32_t wanted, const void* window);
 }
 
 asm(R"(
@@ -156,6 +157,15 @@ mf_pass_back:
     pop rbx
     ret
 
+.globl mf_run_toggle
+mf_run_toggle:
+    push rdi
+    mov rdi, rcx
+    mov eax, edx
+    call r8
+    pop rdi
+    ret
+
 .globl mf_run_boss
 mf_run_boss:
     push rbx
@@ -219,6 +229,43 @@ void set_orders(Fleet& f, const std::vector<std::uint32_t>& types, std::size_t o
     std::memcpy(f.object.data() + orders_offset, &head, 8);
 }
 
+// ---- the war plan check's stand-ins for the engine's declare-war action routines ------------------------------------
+namespace war {
+struct Action { std::uint32_t type; const unsigned char* attacker = nullptr; const unsigned char* defender = nullptr; };
+int created = 0, destroyed = 0;
+bool allowed = true, fail_create = false, type_ok = true, last_args_ok = false;
+std::uint32_t wanted_type = 0;
+std::int64_t next_score = 0;
+const unsigned char* last_attacker = nullptr;
+const unsigned char* last_defender = nullptr;
+void* factory(std::uint32_t type) {
+    type_ok &= type == wanted_type;
+    if (fail_create) return nullptr;
+    ++created;
+    return new Action{type};
+}
+void init(void* action, const unsigned char* attacker, const unsigned char* defender) {
+    auto* a = static_cast<Action*>(action);
+    a->attacker = last_attacker = attacker;
+    a->defender = last_defender = defender;
+}
+bool possible(void* action, void* context) {
+    const auto* a = static_cast<Action*>(action);
+    return context == nullptr && a->attacker && a->defender && allowed;
+}
+void destroy(void* action, unsigned flags) {
+    type_ok &= flags == 1;
+    ++destroyed;
+    delete static_cast<Action*>(action);
+}
+std::int64_t* score(void* minister, std::int64_t* out, const unsigned char* relation, bool* truce, const unsigned char* attacker,
+                    void* war_data) {
+    last_args_ok = minister == war_data && relation && truce && attacker;
+    *out = next_score;
+    return out;
+}
+}
+
 // ---- the construction searches' stand-in BuildStation ----------------------------------------------------------
 const void* outpost_window = nullptr;
 const void* station_window = nullptr;
@@ -240,7 +287,8 @@ int main(int argc, char** argv) {
     check(build != nullptr, "known build id");
     const auto& l = build->ai_mid_fixes;
     const auto& w = build->weekly_ai;
-    constexpr std::uint64_t features = smt::ai_colony_ships | smt::ai_construction_ships | smt::ai_boss_threat_floor | smt::ai_opportunist_wars;
+    constexpr std::uint64_t features = smt::ai_colony_ships | smt::ai_construction_ships | smt::ai_boss_threat_floor | smt::ai_opportunist_wars |
+                                     smt::ai_war_plan_check;
     check((build->features & features) == features && l.colony.length == 6 && l.boss.length == 8, "build offers the three fixes");
 
     std::ifstream file(argv[2], std::ios::binary);
@@ -259,7 +307,15 @@ int main(int argc, char** argv) {
         std::memcpy(image.commit(rva, size, PAGE_EXECUTE_READWRITE), data.data() + at, size);
         at += size;
     }
-    check(at == data.size() && routines == 7, "seven routines, nothing else");
+    check(at == data.size() && routines == 13, "thirteen routines, nothing else");
+    // The declare-war vtable holds the image's relocated addresses of the reviewed routines.
+    {
+        auto* vtable = image.commit(l.declare_war_vtable_rva, 0x58);
+        const std::uint64_t slots[3][2] = {{0, reinterpret_cast<std::uint64_t>(image.base + l.action_destroy.rva)},
+                                           {0x38, reinterpret_cast<std::uint64_t>(image.base + l.action_init.rva)},
+                                           {0x50, reinterpret_cast<std::uint64_t>(image.base + l.action_possible.rva)}};
+        for (const auto& slot : slots) std::memcpy(vtable + slot[0], &slot[1], 8);
+    }
     check(smt::routine_matches(l.colony.routine, image.base + l.colony.routine.rva, l.colony.routine.size) &&
           smt::routine_matches(l.build_station, image.base + l.build_station.rva, l.build_station.size) &&
           smt::routine_matches(l.loads[0].routine, image.base + l.loads[0].routine.rva, l.loads[0].routine.size) &&
@@ -278,10 +334,17 @@ int main(int argc, char** argv) {
     // Write the runs through the production path.
     check(smt::ai_mid_fixes_match(image.base, l, features), "the routines and runs hold their reviewed bytes");
     check(!smt::ai_mid_fixes_match(image.base + 1, l, smt::ai_colony_ships), "a moved image is refused");
-    smt::MidHookSpec specs[5];
+    for (std::size_t slot : {std::size_t{0}, std::size_t{0x38}, std::size_t{0x50}}) {
+        auto& entry = image.at<std::uint64_t>(l.declare_war_vtable_rva + slot);
+        const std::uint64_t kept = entry;
+        entry += 0x10;
+        check(!smt::ai_mid_fixes_match(image.base, l, smt::ai_war_plan_check), "a declare-war vtable naming other routines is refused");
+        entry = kept;
+    }
+    smt::MidHookSpec specs[6];
     const std::size_t count = smt::ai_mid_fix_specs(image.base, l, features, specs);
-    check(count == 5, "five runs");
-    smt::MidHook hooks[5];
+    check(count == 6, "six runs");
+    smt::MidHook hooks[6];
     check(smt::prepare_mid_hooks(specs, count, hooks), "prepare the stubs near the image");
 
     // ---- ai_colony_ships ----------------------------------------------------------------------------------------
@@ -630,6 +693,92 @@ int main(int argc, char** argv) {
         check(nonzero_plain > 50 && nonzero_fixed > 50 && differ > 50, "both rules add power, and they differ");
         check(smt::apply_mid_hooks(&hooks[4], 1, true), "restore the opportunist run");
         write_code(join, saved, sizeof saved);
+    }
+    // ---- ai_war_plan_check --------------------------------------------------------------------------------------
+    {
+        // The score hook, against stand-ins of the engine's action routines placed at their own RVAs.
+        auto thunk = [&](std::uintptr_t rva, const void* function) {
+            unsigned char code[14] = {0xff, 0x25, 0, 0, 0, 0};
+            std::memcpy(code + 6, &function, 8);
+            write_code(image.base + rva, code, sizeof code);
+        };
+        thunk(l.action_factory.rva, reinterpret_cast<const void*>(&war::factory));
+        thunk(l.action_init.rva, reinterpret_cast<const void*>(&war::init));
+        thunk(l.action_possible.rva, reinterpret_cast<const void*>(&war::possible));
+        thunk(l.action_destroy.rva, reinterpret_cast<const void*>(&war::destroy));
+        war::wanted_type = l.declare_war_type;
+        smt::original_war_score = &war::score;
+        constexpr int countries = 6;
+        std::vector<std::vector<unsigned char>> c(countries, std::vector<unsigned char>(0x100));
+        std::vector<unsigned char> entries(countries * 16), db(0x40);
+        for (int i = 0; i < countries; ++i) {
+            const std::uint32_t id = static_cast<std::uint32_t>(i) | 0x44u << 24;
+            std::memcpy(c[i].data() + l.war_country_id, &id, 4);
+            auto* p = c[i].data();
+            std::memcpy(entries.data() + i * 16 + 8, &p, 8);
+        }
+        auto* e = entries.data();
+        std::memcpy(db.data() + 0x18, &e, 8);
+        const std::uint32_t n = countries;
+        std::memcpy(db.data() + 0x20, &n, 4);
+        image.at<unsigned char*>(l.war_country_db_rva) = db.data();
+        std::vector<unsigned char> relation(0x40);
+        auto score_of = [&](int attacker, std::uint32_t defender_id, std::int64_t engine_score, bool allowed) {
+            std::memcpy(relation.data() + l.relation_country, &defender_id, 4);
+            war::next_score = engine_score;
+            war::allowed = allowed;
+            std::int64_t out = -99;
+            bool truce = false;
+            int token = 0;
+            auto* r = smt::war_score_entry(&token, &out, relation.data(), &truce, c[attacker].data(), &token);
+            check(r == &out && war::last_args_ok, "the engine's score routine gets the call's own arguments and its return");
+            return out;
+        };
+        const std::uint32_t defender = 3u | 0x44u << 24;
+        int created = war::created;
+        check(score_of(1, defender, 5000, true) == 5000, "a declarable war keeps its score");
+        check(war::created == created + 1 && war::last_attacker == c[1].data() && war::last_defender == c[3].data(),
+              "the declare-war action is built for (attacker, the relation's country)");
+        check(score_of(1, defender, 5000, false) == 0, "a war the rules forbid scores 0");
+        created = war::created;
+        check(score_of(1, defender, 0, false) == 0 && score_of(1, defender, -7, false) == -7 && war::created == created,
+              "a score of 0 or less is not checked");
+        check(score_of(2, 9u | 0x44u << 24, 4000, false) == 4000 && war::created == created, "an unknown defender is not checked");
+        check(score_of(2, 3u | 0x45u << 24, 4000, false) == 4000 && war::created == created, "a recycled defender id is not checked");
+        war::fail_create = true;
+        check(score_of(2, defender, 4000, false) == 4000, "no action could be built: the engine's score");
+        war::fail_create = false;
+        check(war::created == war::destroyed && war::type_ok, "every action built is destroyed, with the declare-war type");
+        check(smt::war_plans_refused() == 1, "one plan refused");
+
+        // The preparing toggle: the engine's own run, plain and hooked.
+        unsigned char* end = image.base + l.war_refresh.site + 15;
+        const unsigned char saved = *end;
+        write_code(end, "\xc3", 1);
+        const void* window = image.base + l.war_refresh.site;
+        std::vector<unsigned char> ai(l.ai_flags + 8);
+        std::size_t asked = 0;
+        for (int pass = 0; pass < 2; ++pass) {
+            if (pass == 1) check(smt::apply_mid_hooks(&hooks[5], 1), "write the toggle run");
+            for (std::uint32_t flags : {0u, 4u, 0x100u, 0x104u, 0x10u, 0x14u, 0x110u, 0x114u, 0xfffffeffu, 0xfffffffbu})
+                for (std::uint32_t wanted : {0u, 0xffffffffu}) {
+                    std::memcpy(ai.data() + l.ai_flags, &flags, 4);
+                    const std::uint64_t rax = mf_run_toggle(ai.data(), wanted, window);
+                    std::uint32_t after;
+                    std::memcpy(&after, ai.data() + l.ai_flags, 4);
+                    const std::uint32_t changed = (wanted ^ flags) & l.preparing_bit;
+                    std::uint32_t want = flags ^ changed;
+                    const bool stopped = changed && !(want & l.preparing_bit);
+                    if (pass == 1 && stopped) want |= l.need_refresh_bit;
+                    asked += pass == 1 && stopped;
+                    check(rax == changed, "eax holds the changed bit, zero-extended");
+                    check(after == want, pass ? "hooked: a stopped preparation also asks for a strategic refresh"
+                                              : "plain: the engine only toggles the preparing bit");
+                }
+        }
+        check(asked > 0, "some preparations stopped");
+        check(smt::apply_mid_hooks(&hooks[5], 1, true), "restore the toggle run");
+        write_code(end, &saved, 1);
     }
     std::printf("ai_mid_fixes_test: passed (colony fleets released %llu times, %llu widened searches, %llu boss estimates raised)\n",
                 static_cast<unsigned long long>(smt::colony_ships_released()),

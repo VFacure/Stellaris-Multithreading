@@ -53,6 +53,15 @@ def routine_record(binary, rva):
                 externals=[dict(kind=k, offset=hex(o), target=hex(t)) for k, o, t in externals(binary, code, start)])
 
 
+def hash_record(binary, rva):
+    """A routine pinned by its hash only: one the decoder cannot walk whole (a switch with data among its code). The
+    DLL only calls it, so its external references are not needed."""
+    start, size = routine_of(binary, rva)
+    if start != rva:
+        raise SystemExit(f'{rva:#x} is not the start of its routine')
+    return dict(rva=hex(start), size=size, sha256=hashlib.sha256(binary.read(start, size)).hexdigest(), externals=[])
+
+
 def one(text_rva, text, what, hexpattern, maskstring=None):
     pattern = bytes.fromhex(hexpattern.replace(' ', ''))
     mask = None if maskstring is None else [c == 'x' for c in maskstring.replace(' ', '')]
@@ -248,10 +257,89 @@ def opportunist(binary, text_rva, text):
                 power=hex(power), country_db=hex(country_db), null_country=hex(null_country), null_war=hex(null_war))
 
 
+def war_plan(binary, text_rva, text):
+    """The war-plan check (stellaris-engine-fixes `war_plan_check`). CAIForeignMinister::CalcGoingToWarScoreAgainst
+    (hooked at its entry) scores a war target for PrepareWar and for the weekly check that keeps a plan going; a
+    positive score for a war the game's own rules forbid declaring becomes 0, judged by the declare-war diplomatic
+    action's own IsPossible. CAIPrepareWarCommand::Execute toggles the AI's preparing bit; the run is that toggle, and
+    when it clears the bit the handler also sets the AI's strategic-refresh bit, the one CAIUpdateStrategicWarData clears
+    when it has rebuilt its targets."""
+    score = one(text_rva, text, 'CalcGoingToWarScoreAgainst',
+                '48895c2410 48894c2408 55 56 57 4154 4155 4156 4157 4881ec 00000000 4533f6 498bf1 41f680 00000000 01 498bd8 4c8bfa 4c8be1 74',
+                'xxxxx xxxxx x x x xx xx xx xx xxx ???? xxx xxx xxx ???? x xxx xxx xxx x')
+    lookup = score + 0x35
+    raw = binary.read(lookup, 0x40)
+    check_at = raw.find(bytes.fromhex('443947'))
+    if raw[:3] != bytes.fromhex('488b15') or raw[12:15] != bytes.fromhex('458b40') or not 0x20 < check_at < 0x3c:
+        raise SystemExit('ai_war_plan_check: the target lookup is not where expected')
+    country_db = lookup + 7 + struct.unpack_from('<i', raw, 3)[0]
+    relation_country, country_id = raw[15], raw[check_at + 3]
+    # CreateEmptyAction(type): the declare-war case allocates 0x90 bytes, constructs the action with its type id and
+    # stores its vtable; the declare_war script effect builds the same type with the same constructor.
+    case = one(text_rva, text, 'CreateEmptyAction declare-war case',
+               'b990000000 e8 00000000 488bf8 488945 00 ba 002d0000 488bc8 e8 00000000 488d05 00000000 488907 488d4f50 e8',
+               'xxxxx x ???? xxx xxx ? x ?xxx xxx x ???? xxx ???? xxx xxxx x')
+    action_type = struct.unpack_from('<I', binary.read(case + 18, 4))[0]
+    constructor = case + 30 + struct.unpack_from('<i', binary.read(case + 26, 4))[0]
+    vtable = case + 37 + struct.unpack_from('<i', binary.read(case + 33, 4))[0]
+    factory, _ = routine_of(binary, case)
+    effect = [r for r in binary.refs(r'^declare_war$') if r['function'] and int(r['function'][0], 16) > 0x1800000]
+    if len(effect) != 1:
+        raise SystemExit('ai_war_plan_check: the declare_war script effect was not found once')
+    e_start, e_end = (int(v, 16) for v in effect[0]['function'])
+    effect_code = binary.read(e_start, e_end - e_start)
+    built = False
+    for ins in binary.cs.disasm(effect_code, e_start):
+        if ins.mnemonic == 'mov' and ins.op_str == f'edx, {action_type:#x}':
+            following = list(binary.cs.disasm(binary.read(ins.address + ins.size, 16), ins.address + ins.size))[:3]
+            built |= any(f.mnemonic == 'call' and f.operands[0].type == capstone.CS_OP_IMM and f.operands[0].imm == constructor
+                         for f in following)
+    if not built:
+        raise SystemExit('ai_war_plan_check: the declare_war effect does not build the same action')
+    head = list(binary.cs.disasm(binary.read(factory, 0x40), factory))
+    if not any(i.mnemonic == 'cmp' and i.op_str.startswith('ecx, ') for i in head):
+        raise SystemExit('ai_war_plan_check: the factory does not switch on its type argument')
+    image_base = binary.pe.OPTIONAL_HEADER.ImageBase
+    slot = lambda n: struct.unpack_from('<Q', binary.read(vtable + n, 8))[0] - image_base
+    destroy, init, possible = slot(0), slot(0x38), slot(0x50)
+    p_start, p_size = routine_of(binary, possible)
+    code = binary.read(p_start, 0x100)
+    rule = bytes.fromhex('4d8bce488b0d')
+    hits = [i for i in range(len(code) - 21) if code[i:i + 6] == rule and code[i + 10] == 0xe8 and code[i + 15:i + 21] == bytes.fromhex('440fb6e084c0')]
+    if p_start != possible or len(hits) != 1:
+        raise SystemExit('ai_war_plan_check: the action vtable does not lead to the war rule')
+    toggle = one(text_rva, text, "CAIPrepareWarCommand::Execute's preparation flag",
+                 '0fb643 00 ba 0000 0000 488bbf 00000000 f7d8 3387 00000000 83e004 3187 00000000 488b05',
+                 'xxx ? x ??xx xxx ???? xx xx ???? xxx xx ???? xxx')
+    site = toggle + 18
+    flags = struct.unpack_from('<i', binary.read(site + 2, 4))[0]
+    if struct.unpack_from('<i', binary.read(site + 11, 4))[0] != flags:
+        raise SystemExit('ai_war_plan_check: the toggle reads and writes different fields')
+    clear = one(text_rva, text, "CAIUpdateStrategicWarData::Execute's refresh flag",
+                '81a7 00000000 fffeffff 488b9f 00000000 4885db 74 00 e8 00000000 f6403801 74',
+                'xx ???? xxxx xxx ???? xxx x ? x ???? xxxx x')
+    if struct.unpack_from('<i', binary.read(clear + 2, 4))[0] != flags:
+        raise SystemExit('ai_war_plan_check: the refresh bit lives in another field')
+    # The flags the run leaves are dead: the next instructions up to a call neither read nor test them.
+    for ins in binary.cs.disasm(binary.read(site + 15, 0x40), site + 15):
+        if ins.mnemonic == 'call':
+            break
+        if ins.mnemonic not in ('mov', 'lea'):
+            raise SystemExit(f'{ins.address:#x}: an instruction after the toggle could read its flags')
+    start, _ = prove_run(binary, site, 15)
+    return dict(score=routine_record(binary, score), relation_country=hex(relation_country), country_id=hex(country_id),
+                country_db=hex(country_db), factory=hash_record(binary, factory), declare_war=hex(action_type),
+                vtable=hex(vtable), destroy=routine_record(binary, destroy), init=routine_record(binary, init),
+                possible=routine_record(binary, possible),
+                refresh=dict(routine=routine_record(binary, start), site=hex(site), original=binary.read(site, 15).hex()),
+                ai_flags=hex(flags), preparing='0x4', need_refresh='0x100')
+
+
 def discover(binary):
     text_rva, text = text_section(binary)
     return dict(colony=colony(binary, text_rva, text), construction=construction(binary, text_rva, text),
-                boss=boss(binary, text_rva, text), opportunist=opportunist(binary, text_rva, text))
+                boss=boss(binary, text_rva, text), opportunist=opportunist(binary, text_rva, text),
+                war_plan=war_plan(binary, text_rva, text))
 
 
 def strip_notes(value):
@@ -285,7 +373,8 @@ def main():
         if strip_notes(manifest.get('ai_mid_fixes')) != found:
             raise SystemExit('ai_mid_fixes: the manifest differs from the instructions')
         routines = [found['colony']['routine'], found['construction']['build_station']] + \
-                   [l['routine'] for l in found['construction']['loads']] + [found['boss']['routine'], found['boss']['getter'], found['opportunist']['routine']]
+                   [l['routine'] for l in found['construction']['loads']] + [found['boss']['routine'], found['boss']['getter'], found['opportunist']['routine']] + \
+                   [found['war_plan'][k] for k in ('score', 'factory', 'destroy', 'init', 'possible')] + [found['war_plan']['refresh']['routine']]
         data = bytearray(b'SMTMID01' + struct.pack('<I', len(routines)))
         for record in routines:
             rva, size = int(record['rva'], 16), record['size']
@@ -301,7 +390,7 @@ def main():
     report = dict(executable_sha256=binary.sha256, game_launched=False, status='discovery report, not a manifest', **found)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8', newline='\n')
-    print(f'4 fixes, 5 runs proven; wrote {args.output}')
+    print(f'5 fixes, 6 runs proven; wrote {args.output}')
 
 
 if __name__ == '__main__':

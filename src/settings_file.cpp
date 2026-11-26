@@ -10,7 +10,7 @@ std::string_view trim(std::string_view text) {
 }
 Settings refuse(Settings settings, std::size_t line, std::string why) {
     settings.valid=false;
-    settings.enabled=0;
+    settings.enabled={};
     settings.error_line=line;
     settings.error=std::move(why);
     return settings;
@@ -39,9 +39,10 @@ Settings parse_settings(std::string_view text) {
         if(equals==std::string_view::npos) return refuse(settings,number,"not a 'name = on|off' line");
         const auto name=trim(line.substr(0,equals));
         const auto value=trim(line.substr(equals+1));
-        std::uint64_t bit=0;
+        FeatureSet bit;
         for(const auto& feature:feature_names) if(feature.name==name) bit=feature.bit;
         if(!bit) return refuse(settings,number,"unknown feature '"+std::string(name)+"'");
+        if(bit&injector_only_features) return refuse(settings,number,"feature '"+std::string(name)+"' is started by the injector only");
         if(settings.named&bit) return refuse(settings,number,"feature '"+std::string(name)+"' is listed twice");
         if(value!="on" && value!="off") return refuse(settings,number,"value for '"+std::string(name)+"' must be on or off");
         settings.named|=bit;
@@ -51,21 +52,21 @@ Settings parse_settings(std::string_view text) {
     return settings;
 }
 
-std::string render_settings(std::uint64_t offered, std::uint64_t enabled, std::string_view version) {
+std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_view version) {
     std::string file="; Stellaris Multithreading ";
     file+=version;
     file+=". The game reads this file when it starts; restart the game after a change.\r\n[features]\r\n";
     for(const auto& feature:feature_names) {
-        if(!(offered&feature.bit)) continue;
+        if(!(offered&feature.bit) || (feature.bit&injector_only_features)) continue;
         file+=feature.name;
         file+=(enabled&feature.bit)?" = on\r\n":" = off\r\n";
     }
     return file;
 }
 
-std::uint64_t merged_choices(const Settings& existing, std::uint64_t offered) {
+FeatureSet merged_choices(const Settings& existing, FeatureSet offered) {
     const auto defaults=default_features(offered);
     if(!existing.valid) return defaults;
-    return ((existing.enabled&existing.named)|(defaults&~existing.named))&offered;
+    return ((existing.enabled&existing.named)|(defaults&~existing.named))&offered&~injector_only_features;
 }
 }

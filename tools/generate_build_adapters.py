@@ -22,9 +22,17 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
                 render_cap=16384, weekly_jobs=131072, research_cadence=256,
                 combat_skip_empty=262144, fleet_power_cache=2**23,
                 mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, pop_jobs_single_pass=2**20, save_fast_format=2**21, modifier_cascade_gate=2**22, alloc_cache=2**32, colony_monthly_batch=2**33, pop_jobs_node_batch=2**35, flag_simd=2**36, flag_expiry_skip=2**37, ai_weight_cache=2**38, rule_cache=2**34, opinion_cache=2**39,
-                income_target_rounds=2**30, fleet_intel_cache=2**29, mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40, ship_exp_idle=2**41, ai_ship_regen_weekly=2**42, ai_war_distance=2**49, ai_survey_monthly=2**50, modifier_coalesce=2**51, ai_unmet_monthly=2**55, ai_colony_ships=2**52, ai_construction_ships=2**53, ai_boss_threat_floor=2**54, ai_opportunist_wars=2**60, logistics_class_cache=2**43)
-# The feature mask is 64 bits wide (smt_api.hpp): every feature is one distinct bit below 2**64.
-FEATURE_MASK_BITS = 64
+                income_target_rounds=2**30, fleet_intel_cache=2**29, mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40, ship_exp_idle=2**41, ai_ship_regen_weekly=2**42, ai_war_distance=2**49, ai_survey_monthly=2**50, modifier_coalesce=2**51, ai_unmet_monthly=2**55, ai_colony_ships=2**52, ai_construction_ships=2**53, ai_boss_threat_floor=2**54, ai_opportunist_wars=2**60, ai_war_plan_check=2**61, logistics_class_cache=2**43)
+# The feature mask is two 64-bit words (smt_api.hpp: Feature, then Feature2). Here it is one integer: a feature of the
+# second word is its bit shifted up by WORD_BITS. A manifest writes such a feature as its bit within the word plus
+# "word": 2, so no JSON reader meets an integer above 64 bits.
+WORD_BITS = 64
+WORD_MASK = 2**WORD_BITS - 1
+FEATURE_MASK_BITS = 2 * WORD_BITS
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0)
+if set(SECOND_WORD_FEATURES) & set(FEATURES):
+    raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
+FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
 if len(set(FEATURES.values())) != len(FEATURES) or any(
         bit <= 0 or bit & (bit - 1) or bit >= 2**FEATURE_MASK_BITS for bit in FEATURES.values()):
     raise SystemExit(f'FEATURES: each feature must be one distinct bit below 2**{FEATURE_MASK_BITS}')
@@ -35,7 +43,7 @@ NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'strin
              resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[],
              fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[],
              combat_skip_empty=[], fleet_power_cache=[],
-             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], logistics_class_cache=[])
+             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], ai_war_plan_check=[], logistics_class_cache=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -46,6 +54,9 @@ PARALLEL_FEATURES_FROM = 128
 SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_empty', 'fleet_power_cache',
                    'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'alloc_cache', 'colony_monthly_batch', 'pop_jobs_node_batch', 'flag_simd', 'flag_expiry_skip', 'ai_weight_cache', 'rule_cache', 'opinion_cache',
                    'income_target_rounds', 'fleet_intel_cache', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce', 'logistics_class_cache')
+# The second word's features: none needs a routine of the shared list, and none splits work.
+NEEDS.update({name: [] for name in SECOND_WORD_FEATURES})
+SERIAL_FEATURES += tuple(SECOND_WORD_FEATURES)
 # Code patches (Balthazar): features whose only effect is a reviewed in-place patch (src/code_patch.hpp).
 CODE_PATCH_FEATURES = ('fleet_parallel_grain', 'combat_no_copy', 'ai_war_distance', 'ai_survey_monthly')
 CODE_PATCH_MAX_BYTES = 16
@@ -1187,7 +1198,8 @@ def check_ai_update_caches(build, caches, mask):
 
 # AI fixes on mid-routine hooks (Melchior, M-58): each run's routine, site and reviewed bytes, and the fields the
 # handlers read; tools/ai_mid_fixes.py proves every value from the instructions.
-AI_MID_FEATURES = ('ai_colony_ships', 'ai_construction_ships', 'ai_boss_threat_floor', 'ai_opportunist_wars')
+AI_MID_FEATURES = ('ai_colony_ships', 'ai_construction_ships', 'ai_boss_threat_floor', 'ai_opportunist_wars',
+                   'ai_war_plan_check')
 OPPORTUNIST_FIELDS = ('target_slot', 'war_count', 'wars', 'personality', 'opportunist_flag', 'country_id', 'war_id',
                       'attackers', 'defenders', 'member_stride', 'member_id', 'power')
 OPPORTUNIST_GLOBALS = ('war_db', 'country_db', 'null_country', 'null_war')
@@ -1224,6 +1236,12 @@ def check_ai_mid_fixes(build, fixes, mask):
     check_mid_site(name + '.opportunist', o, 15)
     for key in ('join',) + OPPORTUNIST_FIELDS + OPPORTUNIST_GLOBALS:
         hexnum(o[key], f'{name}.opportunist.{key}')
+    w = fixes['war_plan']
+    for key in ('score', 'factory', 'destroy', 'init', 'possible'):
+        check_routine(f'{name}.war_plan.{key}', w[key])
+    check_mid_site(name + '.war_plan.refresh', w['refresh'], 15)
+    for key in ('relation_country', 'country_id', 'country_db', 'declare_war', 'vtable', 'ai_flags', 'preparing', 'need_refresh'):
+        hexnum(w[key], f'{name}.war_plan.{key}')
 
 
 def ai_mid_fixes_literal(manifest, mask):
@@ -1240,7 +1258,11 @@ def ai_mid_fixes_literal(manifest, mask):
                             '{' + ','.join(str(registers[l['register']]) for l in c['loads']) + '}', c['define'],
                             site(b), b['resume'], b['define'], b['cached_power_offset'], routine(b['getter']),
                             site(f['opportunist']), f['opportunist']['join']] +
-                           [f['opportunist'][k] for k in OPPORTUNIST_FIELDS + OPPORTUNIST_GLOBALS]) + '}')
+                           [f['opportunist'][k] for k in OPPORTUNIST_FIELDS + OPPORTUNIST_GLOBALS] +
+                           [routine(f['war_plan'][k]) for k in ('score', 'factory', 'destroy', 'init', 'possible')] +
+                           [site(f['war_plan']['refresh'])] +
+                           [f['war_plan'][k] for k in ('relation_country', 'country_id', 'country_db', 'declare_war', 'vtable',
+                                                        'ai_flags', 'preparing', 'need_refresh')]) + '}')
 
 
 def ai_update_caches_literal(manifest, mask):
@@ -1306,13 +1328,14 @@ def load(path):
         check_routine(f'{build}.{name}', routine)
     mask = 0
     for feature, entry in manifest['features'].items():
-        if entry['bit'] != FEATURES[feature] or entry['state'] not in STATES:
+        if entry.get('word', 1) not in (1, 2) or ('word' in entry) != (FEATURES[feature] > WORD_MASK) or \
+                entry['bit'] << WORD_BITS * (entry.get('word', 1) - 1) != FEATURES[feature] or entry['state'] not in STATES:
             raise SystemExit(f'{build}.{feature}: wrong bit or unknown state {entry["state"]!r}')
         if entry['state'] in QUALIFIED:
             missing = [r for r in NEEDS[feature] if r not in manifest['routines']]
             if missing:
                 raise SystemExit(f'{build}.{feature}: qualified without routines {missing}')
-            mask |= entry['bit']
+            mask |= FEATURES[feature]
     if mask & FEATURES['economic_batch']:
         hexnum(manifest['routines']['economic_container_pass']['callback_rva'], f'{build} callback_rva')
     if mask & FEATURES['task_context']:
@@ -1559,7 +1582,7 @@ def adapter_header(manifest, mask):
     colony_batch = colony_batch_literal(ident, manifest, mask, lines)
     lines += [f'inline constexpr BuildAdapter {ident}{{',
               f'    "{build}","{manifest["game_label"]}","{identity["sha256"]}",{identity["image_size"]},{identity["timestamp"]},',
-              f'    {mask}ull,',
+              f'    {mask & WORD_MASK}ull,{mask >> WORD_BITS}ull,',
               f'    {routine_literal(manifest, "byte_compare", mask)},',
               f'    {routine_literal(manifest, "string_equal", mask)},',
               f'    {routine_literal(manifest, "economic_container_pass", mask)},{economic_callback},',

@@ -3,7 +3,8 @@
 
 namespace smt {
 constexpr std::uint32_t api_magic = 0x534d5431;
-// One bit per feature. The mask is 64 bits wide everywhere it travels (StartConfig, the adapters, the injector).
+// One bit per feature. The mask is two 64-bit words everywhere it travels (StartConfig, the adapters, the injector, the
+// settings file): `Feature` names the bits of the first word, `Feature2` (below) the bits of the second.
 enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batch = 4, task_context = 8, task_trace = 16, modifier_scratch = 32, resource_scale = 64,
     // Melchior range (32768-262144). Engine defines tuned in memory over their vanilla values (define_tuning.hpp).
     define_tuning = 32768,
@@ -125,8 +126,37 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     ai_boss_threat_floor = 1ull << 54,
     // Melchior (2^60-2^63). An opportunist AI weighing war counts half the power of the target's enemies in the
     // target's own wars, not one side of its own wars (ai_mid_fixes.hpp; from stellaris-engine-fixes, Anodarai, MIT).
-    ai_opportunist_wars = 1ull << 60 };
-constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|pop_jobs_single_pass|save_fast_format|modifier_cascade_gate|alloc_cache|colony_monthly_batch|pop_jobs_node_batch|flag_simd|flag_expiry_skip|ai_weight_cache|rule_cache|opinion_cache|income_target_rounds|fleet_intel_cache|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly|ai_war_distance|ai_survey_monthly|modifier_coalesce|logistics_class_cache|ai_unmet_monthly|ai_colony_ships|ai_construction_ships|ai_boss_threat_floor|ai_opportunist_wars;
+    ai_opportunist_wars = 1ull << 60,
+    // Melchior. A war the game's own rules forbid declaring scores 0 for an AI's war plan, and a stopped preparation asks
+    // for a strategic refresh (ai_mid_fixes.hpp; from stellaris-engine-fixes, Anodarai, MIT).
+    ai_war_plan_check = 1ull << 61 };
+constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|pop_jobs_single_pass|save_fast_format|modifier_cascade_gate|alloc_cache|colony_monthly_batch|pop_jobs_node_batch|flag_simd|flag_expiry_skip|ai_weight_cache|rule_cache|opinion_cache|income_target_rounds|fleet_intel_cache|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly|ai_war_distance|ai_survey_monthly|modifier_coalesce|logistics_class_cache|ai_unmet_monthly|ai_colony_ships|ai_construction_ships|ai_boss_threat_floor|ai_opportunist_wars|ai_war_plan_check;
+// The second mask word. A scoped enum, so a bit of this word is never mistaken for the same bit of the first: write
+// `Feature2::name` where a FeatureSet is wanted, and `bit(Feature2::name)` against a raw second word.
+// Ranges: Caspar bits 0-20, Balthazar 21-41, Melchior 42-62.
+enum class Feature2 : std::uint64_t {
+    // Caspar. Diagnostic for the country split: while a chosen subtree of one country's daily update runs, every other
+    // country and the listed shared globals are write-protected, and each access that trips is logged and then let
+    // through; the game's results do not change (country_write_watch.hpp).
+    country_write_watch = 1ull<<0 };
+constexpr std::uint64_t bit(Feature2 feature) noexcept { return static_cast<std::uint64_t>(feature); }
+constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch);
+
+// Both words as one value: what the settings file, the installer and the injector pass around. A first-word bit or mask
+// converts by itself, and so does a Feature2.
+struct FeatureSet {
+    std::uint64_t first=0, second=0;
+    constexpr FeatureSet() noexcept=default;
+    constexpr FeatureSet(std::uint64_t first_word,std::uint64_t second_word=0) noexcept : first(first_word),second(second_word) {}
+    constexpr FeatureSet(Feature2 feature) noexcept : second(bit(feature)) {}
+    constexpr explicit operator bool() const noexcept { return (first|second)!=0; }
+    friend constexpr bool operator==(const FeatureSet&,const FeatureSet&) noexcept=default;
+    friend constexpr FeatureSet operator&(FeatureSet a,FeatureSet b) noexcept { return {a.first&b.first,a.second&b.second}; }
+    friend constexpr FeatureSet operator|(FeatureSet a,FeatureSet b) noexcept { return {a.first|b.first,a.second|b.second}; }
+    constexpr FeatureSet operator~() const noexcept { return {~first,~second}; }
+    constexpr FeatureSet& operator|=(FeatureSet other) noexcept { first|=other.first; second|=other.second; return *this; }
+};
+constexpr FeatureSet every_feature{all_features,all_features2};
 enum Status : std::uint32_t {
     ok=0, invalid_config=1, unsupported_build=2, modified_code=3,
     hook_error=4, already_initialized=5, system_error=6,
@@ -143,13 +173,21 @@ enum Status : std::uint32_t {
 struct StartConfig {
     std::uint32_t magic=api_magic;
     std::uint32_t size=sizeof(StartConfig);
-    std::uint64_t features=0;
+    std::uint64_t features=0;                  // first mask word (Feature)
     std::uint32_t economic_maximum_chunk=0;
-    std::uint32_t reserved=0;                  // must be zero
+    // Feature2::country_write_watch only: one bit per candidate of the build's list, in its order, plus
+    // watch_reads. Zero without the feature; at least one candidate with it.
+    std::uint32_t write_watch=0;
+    std::uint64_t features2=0;                 // second mask word (Feature2)
+    constexpr FeatureSet requested() const noexcept { return {features,features2}; }
 };
-static_assert(sizeof(StartConfig)==24);
-// The 32-bit-mask layout this one replaced; kept only so the size check can never accept it by accident.
-constexpr std::uint32_t retired_start_config_size=16;
-static_assert(sizeof(StartConfig)!=retired_start_config_size);
+static_assert(sizeof(StartConfig)==32);
+// StartConfig::write_watch: also trap reads of the other countries (their pages become inaccessible, not read-only).
+constexpr std::uint32_t watch_reads=0x100;
+constexpr std::uint32_t watch_candidate_bits=0xff;
+// The layouts this one replaced (a 32-bit mask, then one 64-bit word); kept only so the size check can never accept
+// one by accident.
+constexpr std::uint32_t retired_start_config_sizes[]={16,24};
+static_assert(sizeof(StartConfig)!=retired_start_config_sizes[0] && sizeof(StartConfig)!=retired_start_config_sizes[1]);
 // Supported executables and their features live in the generated build adapters (build_adapter.hpp).
 }

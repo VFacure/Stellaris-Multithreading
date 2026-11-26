@@ -10,13 +10,14 @@
 
 namespace smt {
 BuildStation original_build_station = nullptr;
+WarScore original_war_score = nullptr;
 
 namespace {
 // Written once by configure_ai_mid_fixes before any hook is written, then only read.
 const unsigned char* image = nullptr;
 WeeklyAiLayout weekly{};
 AiMidFixesLayout bound{};
-std::atomic<std::uint64_t> released{0}, widened{0}, raised{0};
+std::atomic<std::uint64_t> released{0}, widened{0}, raised{0}, refused{0}, refreshes{0};
 
 template <class T> T load(const unsigned char* at) noexcept { T v; std::memcpy(&v, at, sizeof v); return v; }
 
@@ -79,6 +80,18 @@ bool ai_mid_fixes_match(const unsigned char* base, const AiMidFixesLayout& l, st
         (!site_matches(base, l.boss) || !expected_code(base + l.power_getter.rva, l.power_getter.size, l.power_getter.sha256)))
         return false;
     if ((features & ai_opportunist_wars) && !site_matches(base, l.opportunist)) return false;
+    if (features & ai_war_plan_check) {
+        for (const Routine* r : {&l.war_score, &l.action_factory, &l.action_destroy, &l.action_init, &l.action_possible})
+            if (!r->size || !expected_code(base + r->rva, r->size, r->sha256)) return false;
+        if (!site_matches(base, l.war_refresh)) return false;
+        // The declare-war vtable must name the reviewed routines (its slots hold the image's relocated addresses).
+        const auto* vtable = base + l.declare_war_vtable_rva;
+        const auto slot = [&](std::size_t offset) { return load<std::uint64_t>(vtable + offset); };
+        if (slot(0) != reinterpret_cast<std::uint64_t>(base + l.action_destroy.rva) ||
+            slot(0x38) != reinterpret_cast<std::uint64_t>(base + l.action_init.rva) ||
+            slot(0x50) != reinterpret_cast<std::uint64_t>(base + l.action_possible.rva))
+            return false;
+    }
     return true;
 }
 
@@ -105,6 +118,7 @@ std::size_t ai_mid_fix_specs(unsigned char* base, const AiMidFixesLayout& l, std
         out[n].continuations[0] = base + l.opportunist_join;
         ++n;
     }
+    if (features & ai_war_plan_check) out[n++] = spec_for(base, l.war_refresh, &war_refresh_handler);
     return n;
 }
 
@@ -194,6 +208,42 @@ void opportunist_handler(MidContext& c) noexcept {
     if (our && target) c.gpr[MidContext::rdi] += static_cast<std::uint64_t>(opportunist_power(our, target));
 }
 
+// The run: xor eax,[rdi+flags] ; and eax,preparing ; xor [rdi+flags],eax (eax: the wanted bit, rdi: the AI). The
+// flags it leaves are dead (tools/ai_mid_fixes.py); eax is zero-extended as by the 32-bit operations.
+void war_refresh_handler(MidContext& c) noexcept {
+    auto* flags = reinterpret_cast<unsigned char*>(c.gpr[MidContext::rdi]) + bound.ai_flags;
+    const auto before = load<std::uint32_t>(flags);
+    const std::uint32_t changed = (static_cast<std::uint32_t>(c.gpr[MidContext::rax]) ^ before) & bound.preparing_bit;
+    std::uint32_t after = before ^ changed;
+    if ((changed & bound.preparing_bit) && !(after & bound.preparing_bit) && !(after & bound.need_refresh_bit)) {
+        after |= bound.need_refresh_bit;
+        refreshes.fetch_add(1, std::memory_order_relaxed);
+    }
+    std::memcpy(flags, &after, sizeof after);
+    c.gpr[MidContext::rax] = changed;
+}
+
+std::int64_t* war_score_entry(void* minister, std::int64_t* score, const unsigned char* relation, bool* truce,
+                              const unsigned char* attacker, void* war_data) {
+    std::int64_t* result = original_war_score(minister, score, relation, truce, attacker, war_data);
+    if (!image || !score || *score <= 0 || !relation || !attacker) return result;
+    const auto* defender = registry_object(bound.war_country_db_rva, load<std::uint32_t>(relation + bound.relation_country),
+                                           bound.war_country_id);
+    if (!defender) return result;
+    using Factory = void* (*)(std::uint32_t);
+    using Init = void (*)(void*, const unsigned char*, const unsigned char*);
+    using Possible = bool (*)(void*, void*);
+    using Destroy = void (*)(void*, unsigned);
+    const auto at = [](const Routine& r) { return reinterpret_cast<std::uintptr_t>(image + r.rva); };
+    void* action = reinterpret_cast<Factory>(at(bound.action_factory))(bound.declare_war_type);
+    if (!action) return result;
+    reinterpret_cast<Init>(at(bound.action_init))(action, attacker, defender);
+    const bool possible = reinterpret_cast<Possible>(at(bound.action_possible))(action, nullptr);
+    reinterpret_cast<Destroy>(at(bound.action_destroy))(action, 1);
+    if (!possible) { *score = 0; refused.fetch_add(1, std::memory_order_relaxed); }
+    return result;
+}
+
 std::uint64_t build_station_entry(void* minister, void* fleet, void* a3, std::uint64_t a4, void* a5, void* a6) {
     const std::int32_t day = image ? engine_day(image, weekly) : -1;
     if (day < 0 || !fleet) return original_build_station(minister, fleet, a3, a4, a5, a6);
@@ -213,6 +263,8 @@ std::uint64_t build_station_entry(void* minister, void* fleet, void* a3, std::ui
 std::uint64_t colony_ships_released() noexcept { return released.load(std::memory_order_relaxed); }
 std::uint64_t construction_searches_widened() noexcept { return widened.load(std::memory_order_relaxed); }
 std::uint64_t boss_estimates_raised() noexcept { return raised.load(std::memory_order_relaxed); }
+std::uint64_t war_plans_refused() noexcept { return refused.load(std::memory_order_relaxed); }
+std::uint64_t war_refreshes_requested() noexcept { return refreshes.load(std::memory_order_relaxed); }
 void reset_ai_mid_fixes() noexcept {
     try { colony_spans.clear(); construction_spans.clear(); } catch (...) {}
 }

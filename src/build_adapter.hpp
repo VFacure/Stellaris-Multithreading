@@ -1,4 +1,5 @@
 #pragma once
+#include "smt_api.hpp"
 #include <cstddef>
 #include <cstdint>
 
@@ -330,6 +331,13 @@ struct AiMidFixesLayout {
     std::size_t target_slot=0, war_count=0, wars=0, personality=0, opportunist_flag=0, country_id=0, war_id=0, attackers=0,
                 defenders=0, member_stride=0, member_id=0, power=0;
     std::uintptr_t war_db_rva=0, country_db_rva=0, null_country_rva=0, null_war_rva=0;
+    // ai_war_plan_check: the war score (hooked), CreateEmptyAction and the declare-war action's destroy, Init and
+    // IsPossible (all hash-checked); the toggle of the preparing bit (the run); the relation's country id and the
+    // country's id, the country registry, the declare-war type and its vtable; the AI's flags field, its preparing and
+    // strategic-refresh bits.
+    Routine war_score, action_factory, action_destroy, action_init, action_possible; MidSite war_refresh;
+    std::size_t relation_country=0, war_country_id=0; std::uintptr_t war_country_db_rva=0; std::uint32_t declare_war_type=0;
+    std::uintptr_t declare_war_vtable_rva=0; std::size_t ai_flags=0; std::uint32_t preparing_bit=0, need_refresh_bit=0;
 };
 
 struct BuildAdapter {
@@ -338,7 +346,8 @@ struct BuildAdapter {
     const char* executable_sha256;
     std::uint32_t image_size;
     std::uint32_t image_timestamp;
-    std::uint64_t features;
+    std::uint64_t features;     // first mask word (Feature)
+    std::uint64_t features2;    // second mask word (Feature2)
     Routine byte_compare;
     Routine string_equal;
     Routine economic_batch;
@@ -401,5 +410,10 @@ bool routine_matches(const Routine& routine,const void* code,std::size_t availab
 // Requested bits the build does not support; zero means every requested feature is available.
 constexpr std::uint64_t unavailable_features(const BuildAdapter& build,std::uint64_t requested) noexcept {
     return requested & ~build.features;
+}
+// Both mask words: what the build offers, and the requested features of either word it does not.
+constexpr FeatureSet offered_features(const BuildAdapter& build) noexcept { return {build.features,build.features2}; }
+constexpr FeatureSet unavailable_features(const BuildAdapter& build,FeatureSet requested) noexcept {
+    return requested & ~offered_features(build);
 }
 }

@@ -48,6 +48,8 @@
 
 static volatile LONG initialization=0;
 static volatile LONG64 active_features=0;
+// The second mask word's active bits (smt_api.hpp, Feature2).
+static volatile LONG64 active_features2=0;
 static bool trace_enabled=false,economic_enabled=false;
 // Trace targets are task ids 1..7 in order (validated by the adapter generator):
 // index 0 is the economic wrapper, index 5 the two-argument modifier range.
@@ -87,10 +89,10 @@ static smt::MultiplayerState latch_read(void*) { return smt::armed_multiplayer_s
 static smt::CallRedirect tooltip_redirects[2];
 static bool tooltip_redirected=false;
 // The mid-routine AI fixes (Melchior, ai_mid_fixes.hpp): their prepared runs, and whether they are written.
-static smt::MidHook ai_mid_hooks[5];
+static smt::MidHook ai_mid_hooks[6];
 static std::size_t ai_mid_count=0;
 static bool ai_mid_written=false;
-constexpr std::uint64_t ai_mid_features=smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars;
+constexpr std::uint64_t ai_mid_features=smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars|smt::ai_war_plan_check;
 
 static bool latch_shut_down(void*) {
     static bool hooks_off=false,defines_back=false,patches_back=false;
@@ -117,6 +119,7 @@ static bool latch_shut_down(void*) {
     }
     if(!(hooks_off && defines_back && patches_back)) return false;
     InterlockedExchange64(&active_features,static_cast<LONG64>(active&smt::mimalloc_heap));
+    InterlockedExchange64(&active_features2,0);
     return true;
 }
 
@@ -136,13 +139,18 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     std::memcpy(identity,parameter,sizeof(identity));
     if(identity[0]!=smt::api_magic || identity[1]!=sizeof(smt::StartConfig)) return smt::invalid_config;
     const auto config=*static_cast<const smt::StartConfig*>(parameter);
-    if(config.reserved || config.economic_maximum_chunk>1024 ||
+    // The write watch's choice travels only with its feature: at least one candidate, no unknown bit.
+    const bool watching=(config.features2&smt::bit(smt::Feature2::country_write_watch))!=0;
+    const bool watch_choice_valid=watching?((config.write_watch&smt::watch_candidate_bits)!=0 &&
+                                            !(config.write_watch&~(smt::watch_candidate_bits|smt::watch_reads)))
+                                          :config.write_watch==0;
+    if(!watch_choice_valid || config.economic_maximum_chunk>1024 ||
        (!(config.features&smt::economic_batch) && config.economic_maximum_chunk) ||
-       (config.features & ~smt::all_features)) return smt::invalid_config;
+       (config.features & ~smt::all_features) || (config.features2 & ~smt::all_features2)) return smt::invalid_config;
     if(InterlockedCompareExchange(&initialization,1,0)!=0) return smt::already_initialized;
     const smt::BuildAdapter* build=smt::supported_host();
     if(!build) { InterlockedExchange(&initialization,0); return smt::unsupported_build; }
-    if(smt::unavailable_features(*build,config.features) ||
+    if(smt::unavailable_features(*build,config.requested()) ||
        ((config.features&smt::task_trace) && build->trace_target_count!=trace_count)) {
         InterlockedExchange(&initialization,0); return smt::unavailable_feature;
     }
@@ -329,7 +337,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         }
         smt::arm_multiplayer_guard(base,build->multiplayer);
     }
-    if(config.features==0) { InterlockedExchange(&initialization,0); return smt::ok; }
+    if(!config.requested()) { InterlockedExchange(&initialization,0); return smt::ok; }
     HMODULE pinned;
     // The DLL stays resident until process exit. No unsafe hot-unload path.
     if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
@@ -507,7 +515,13 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                              reinterpret_cast<void**>(&smt::original_build_station))!=MH_OK || MH_QueueEnableHook(station)!=MH_OK)
                 return smt::hook_error;
         }
-        smt::MidHookSpec specs[5];
+        if(config.features&smt::ai_war_plan_check) {
+            void* score=base+build->ai_mid_fixes.war_score.rva;
+            if(MH_CreateHook(score,reinterpret_cast<void*>(&smt::war_score_entry),
+                             reinterpret_cast<void**>(&smt::original_war_score))!=MH_OK || MH_QueueEnableHook(score)!=MH_OK)
+                return smt::hook_error;
+        }
+        smt::MidHookSpec specs[6];
         ai_mid_count=smt::ai_mid_fix_specs(base,build->ai_mid_fixes,config.features&ai_mid_features,specs);
         if(!smt::prepare_mid_hooks(specs,ai_mid_count,ai_mid_hooks)) return smt::hook_error;
     }
@@ -707,6 +721,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Defines the game already read are tuned now; later reads are tuned by the reader hooks.
     if(config.features&smt::define_tuning) smt::tune_loaded_defines();
     InterlockedExchange64(&active_features,static_cast<LONG64>(config.features&~declined));
+    InterlockedExchange64(&active_features2,static_cast<LONG64>(config.features2));
     InterlockedExchange(&initialization,2);
     // Single-player for the rest of the process: a multiplayer session opened later turns every feature off. A build
     // without the guard keeps its old behaviour; the installer only accepts builds that have it.
@@ -733,10 +748,17 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_MultiplayerState(void*) {
     return static_cast<DWORD>(smt::read_multiplayer(base,build->multiplayer));
 }
 
-// The features hooked in this process. A thread routine returns 32 bits, so the whole 64-bit mask is written to
+// The first-word features hooked in this process. A thread routine returns 32 bits, so the whole 64-bit word is written to
 // `mask` (a std::uint64_t*, may be null) and the return value says only whether any feature is active.
 extern "C" __declspec(dllexport) DWORD WINAPI SMT_ActiveFeatures(void* mask) {
     const auto active=static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features,0,0));
+    if(mask) std::memcpy(mask,&active,sizeof(active));
+    return active!=0;
+}
+
+// The same for the second mask word (Feature2): its active bits go to `mask` (a std::uint64_t*, may be null).
+extern "C" __declspec(dllexport) DWORD WINAPI SMT_ActiveFeatures2(void* mask) {
+    const auto active=static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features2,0,0));
     if(mask) std::memcpy(mask,&active,sizeof(active));
     return active!=0;
 }

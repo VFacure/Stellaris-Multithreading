@@ -50,7 +50,15 @@ No game was launched. Files:
   both manifests (4.4.6: disabled), `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, README, TESTING step
   22, the CHANGELOG, `research/Fleet Performance.md` and the prior-art note.
 
-Evidence: FULL_RUN_PENDING
+**Evidence, and what is missing from it.** `tools\build.ps1 -OutputDirectory build-balthazar`, unmodified, is clean:
+DLL `f4a13111…6a684`, with Caspar's and Melchior's work of that moment in it.
+
+The recorded `test.ps1` run into `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `failed`. It
+stops at the adapter table, because of Melchior's M-58, which is in flight and not this work: five new bits
+(`ai_unmet_monthly`, `ai_colony_ships`, `ai_construction_ships`, `ai_boss_threat_floor`, `ai_opportunist_wars`) are in
+`all_features` but not yet in the test's 4.4.6 pin. A scratch copy of `test.ps1` that records a failed group and goes
+on ran all 55 groups: 54 passed, the logistics cache test and the owned-process injection test among them, and the
+adapter table failed on that pin alone. One full recorded run is still owed once M-58 lands.
 
 ## 2026-11-26 (C-97, Caspar): P2: seven more stellaris-perf features built (2^33 to 2^39); the faction batch does not apply to 4.6.0
 

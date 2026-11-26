@@ -132,7 +132,8 @@ void start_extension(const std::wstring& folder, Log& log) {
         log.line("settings: stellaris_mt.ini line %zu: %s; nothing started",settings.error_line,settings.error.c_str());
         return;
     }
-    log.line("settings: features 0x%llx",static_cast<unsigned long long>(settings.enabled));
+    log.line("settings: features 0x%llx, second word 0x%llx",static_cast<unsigned long long>(settings.enabled.first),
+             static_cast<unsigned long long>(settings.enabled.second));
     const std::wstring path=folder+L"stellaris_mt.dll";
     HMODULE extension=LoadLibraryExW(path.c_str(),nullptr,LOAD_WITH_ALTERED_SEARCH_PATH);
     if(!extension) { log.line("extension: stellaris_mt.dll cannot be loaded (error %lu); nothing started",GetLastError()); return; }
@@ -146,13 +147,17 @@ void start_extension(const std::wstring& folder, Log& log) {
     const auto start=reinterpret_cast<Exported>(reinterpret_cast<void*>(GetProcAddress(extension,"SMT_Initialize")));
     if(!start) { log.line("extension: SMT_Initialize is missing; nothing started"); FreeLibrary(extension); return; }
     smt::StartConfig config;
-    config.features=settings.enabled;
+    config.features=settings.enabled.first;
+    config.features2=settings.enabled.second;
     // From here the extension owns its module: on a hook error it keeps its trampolines, so it is never unloaded.
     const DWORD status=start(&config);
-    std::uint64_t active=0;
+    std::uint64_t active=0,active2=0;
     if(const auto query=reinterpret_cast<Exported>(reinterpret_cast<void*>(GetProcAddress(extension,"SMT_ActiveFeatures"))))
         query(&active);
-    log.line("extension: status %lu (%s), active features 0x%llx",status,status_name(status),static_cast<unsigned long long>(active));
+    if(const auto query=reinterpret_cast<Exported>(reinterpret_cast<void*>(GetProcAddress(extension,"SMT_ActiveFeatures2"))))
+        query(&active2);
+    log.line("extension: status %lu (%s), active features 0x%llx, second word 0x%llx",status,status_name(status),
+             static_cast<unsigned long long>(active),static_cast<unsigned long long>(active2));
 }
 
 // The game's real entry point runs right after this returns; the bytes are back before anything else reads them.

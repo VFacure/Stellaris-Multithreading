@@ -71,7 +71,7 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 | B2 | Implement the top fleet fixes from B1 | B1 | partly done (B-24, Balthazar: 4096 fleet_parallel_grain, 8192 combat_no_copy, 16384 render_cap, code-patch framework); the rest runs in B-25 |
 | B3 | Implement the remaining fleet fixes from B1, one task per fix | B2 | done (B-25..B-27, Balthazar: GUI caches 2^23–2^26 and 2^40, ship_exp_idle 2^41, ai_ship_regen_weekly 2^42; rows 5/6/8 settled with evidence; row 7's logistics cache moves to B-28) |
 | B4 | Pathfinding table: incremental rebuild, or coalesce rebuilds to once per day | B1 | done (B-25: the direct rebuilds are galaxy generation and one player command, so there is no gain in play) |
-| B5 | Pathfinding off the main thread: a fleet waits a tick for its path | B4 | running (B-28, Balthazar on Opus high) |
+| B5 | Pathfinding off the main thread: a fleet waits a tick for its path | B4 | running (B-29, Balthazar on Opus high: B-28 found fleet order pathfinding already on workers; next a day-scoped cache of the general path request 0xf49110 with a border/war/storm epoch) |
 
 ## Line C: less work, done less often (Melchior)
 
@@ -82,10 +82,10 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 | C3 | Weekly AI: every AI empire's planet economy, job reshuffles and country updates settle weekly (monthly where it fits) on cached values; the player stays daily | none | done (M-53/M-54, Melchior: 65536 weekly_ai with daily planning at war, 131072 weekly_jobs; country economy is already monthly; planet daily left to C7) |
 | C4 | Coalesce modifier recalculation: a planet or empire marked dirty many times in one day recalculates once | none | done (M-57, Melchior: 2^51 modifier_coalesce on Caspar's 2^22 gate, rebuilds −28%) |
 | C5 | Spread AI thinking: each AI empire evaluates on its own day | none | done (M-53: AI empires plan on their own weekday, country index mod 7) |
-| C6 | Even coarser updates for empires the player has not met (monthly, scaled results), on top of C3's weekly AI | C3 | running (M-58, Melchior on Opus high, after the P4 stub framework) |
+| C6 | Even coarser updates for empires the player has not met (monthly, scaled results), on top of C3's weekly AI | C3 | done (M-58, Melchior: 2^55 ai_unmet_monthly) |
 | C7 | Scripted events and triggers, engine side only (no event or script files edited): spread the periodic pulses across days and cache repeated trigger results within a day | none | queued |
 | C8 | Cheaper approximate maths where exactness doesn't matter (AI scoring, threat, fleet power estimates) | none | queued |
-| C9 | UI and rendering: throttle outliner, planet-view and tooltip refresh, and skip preparing off-screen systems (ghosting is acceptable) | none | queued |
+| C9 | UI and rendering: throttle outliner, planet-view and tooltip refresh, and skip preparing off-screen systems (ghosting is acceptable) | none | running (B-29: the cursor ETA path search every frame; the outliner settled at −0.1% upstream) |
 | C10 | Autosave off the main thread | none | queued |
 | C11 | Memory: reuse hot short-lived allocations through pools | none | queued |
 

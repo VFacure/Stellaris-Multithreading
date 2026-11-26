@@ -5,10 +5,11 @@
 
 // The name of every feature bit, as the settings file (stellaris_mt.ini) spells it. The names are the enum's own, so a
 // player and a developer use one word for one feature. tests/settings_file_test.cpp checks that this table names every
-// bit of all_features exactly once and nothing else.
+// bit of both mask words exactly once and nothing else. A feature of the second word is written `Feature2::name`.
 namespace smt {
-struct FeatureName { std::string_view name; std::uint64_t bit; };
+struct FeatureName { std::string_view name; FeatureSet bit; };
 inline constexpr FeatureName feature_names[]={
+    {"country_write_watch",Feature2::country_write_watch},
     {"byte_compare",byte_compare},{"string_equal",string_equal},{"economic_batch",economic_batch},
     {"task_context",task_context},{"task_trace",task_trace},{"modifier_scratch",modifier_scratch},
     {"resource_scale",resource_scale},{"research_cadence",research_cadence},{"fleet_trace",fleet_trace},
@@ -20,10 +21,13 @@ inline constexpr FeatureName feature_names[]={
     {"mega_afford_cache",mega_afford_cache},{"tick_batch",tick_batch},
     {"income_target_rounds",income_target_rounds},{"fleet_intel_cache",fleet_intel_cache},{"mimalloc_heap",mimalloc_heap},{"tooltip_cache",tooltip_cache},
     {"cursor_path_cache",cursor_path_cache},{"ship_exp_idle",ship_exp_idle},{"ai_ship_regen_weekly",ai_ship_regen_weekly},{"logistics_class_cache",logistics_class_cache},
-    {"ai_war_distance",ai_war_distance},{"ai_survey_monthly",ai_survey_monthly},{"modifier_coalesce",modifier_coalesce},{"ai_unmet_monthly",ai_unmet_monthly},{"ai_colony_ships",ai_colony_ships},{"ai_construction_ships",ai_construction_ships},{"ai_boss_threat_floor",ai_boss_threat_floor},{"ai_opportunist_wars",ai_opportunist_wars}};
+    {"ai_war_distance",ai_war_distance},{"ai_survey_monthly",ai_survey_monthly},{"modifier_coalesce",modifier_coalesce},{"ai_unmet_monthly",ai_unmet_monthly},{"ai_colony_ships",ai_colony_ships},{"ai_construction_ships",ai_construction_ships},{"ai_boss_threat_floor",ai_boss_threat_floor},{"ai_opportunist_wars",ai_opportunist_wars},{"ai_war_plan_check",ai_war_plan_check}};
 
 // Features that only observe (timing spans for the profiling kit). They change nothing in the game and cost time, so
 // a fresh install leaves them off; every other feature the build offers starts on.
-inline constexpr std::uint64_t observer_features=task_trace|fleet_trace;
-constexpr std::uint64_t default_features(std::uint64_t offered) noexcept { return offered&~observer_features; }
+inline constexpr FeatureSet observer_features=task_trace|fleet_trace;
+// Features only the injector starts: each needs a choice the settings file does not carry (StartConfig::write_watch).
+// The installer never writes one and the settings reader refuses one, so the loader never asks for it.
+inline constexpr FeatureSet injector_only_features=Feature2::country_write_watch;
+constexpr FeatureSet default_features(FeatureSet offered) noexcept { return offered&~observer_features&~injector_only_features; }
 }

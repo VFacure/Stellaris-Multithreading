@@ -189,7 +189,7 @@ Result io_failed(const Transaction& work) {
 std::wstring supported_labels() {
     std::wstring labels;
     for(const auto* build:smt::supported_builds) {
-        if(!build->features || !build->multiplayer.routine.size) continue;
+        if(!offered_features(*build) || !build->multiplayer.routine.size) continue;
         if(!labels.empty()) labels+=L", ";
         labels+=wide(build->game_label);
     }
@@ -204,7 +204,7 @@ bool check_game(const Environment& environment, Game& game, Result& result) {
     const auto hash=file_hash(game.executable);
     if(hash.empty()) { result=refused(io_failure,L"Cannot read "+game.executable+L"."); return false; }
     game.build=environment.identify(hash.c_str());
-    if(!game.build || !game.build->features || !game.build->multiplayer.routine.size) {
+    if(!game.build || !offered_features(*game.build) || !game.build->multiplayer.routine.size) {
         result=refused(unsupported_build,L"This Stellaris build is not supported (stellaris.exe SHA-256 "+wide(hash.substr(0,16))+
                        L"...). Supported: "+supported_labels()+L". Nothing was changed.");
         return false;
@@ -266,7 +266,7 @@ Result install(const Environment& environment, const Payload& payload, bool repl
     Settings existing;
     std::string text;
     if(read_file(join(folder,settings_name),text)) existing=parse_settings(text);
-    const auto offered=game.build->features;
+    const auto offered=offered_features(*game.build);
     const auto choices=merged_choices(existing,offered);
     const auto settings=render_settings(offered,choices,payload.version);
 
@@ -300,7 +300,8 @@ Result install(const Environment& environment, const Payload& payload, bool repl
     if(exists(superseded)) remove_tree(superseded);
 
     unsigned on=0,total=0;
-    for(const auto& feature:feature_names) if(offered&feature.bit) { ++total; on+=(choices&feature.bit)!=0; }
+    for(const auto& feature:feature_names)
+        if((offered&feature.bit) && !(feature.bit&injector_only_features)) { ++total; on+=static_cast<bool>(choices&feature.bit); }
     result.lines.push_back(L"Installed Stellaris Multithreading "+wide(payload.version)+L" for "+wide(game.build->game_label)+L" in "+folder+L".");
     result.lines.push_back(L"Features on: "+std::to_wstring(on)+L" of "+std::to_wstring(total)+L" (stellaris_mt.ini).");
     if(upgrading) result.lines.push_back(L"Version "+wide(current.version)+L" is kept; the rollback command restores it.");
