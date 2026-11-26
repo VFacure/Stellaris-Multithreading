@@ -122,6 +122,8 @@ try {
     Invoke-RecordedTest 'income target rounds: the engine CalculateIncomeTarget, plain and hooked, flat, nested and threaded' "$out\income_target_rounds_test.exe" @($BuildId, "$FixtureDirectory\income_target_rounds.bin") 'income_target_rounds'
     # Fleet intel cache (Melchior): fixture from tools\fleet_intel_cache.py --fixture.
     Invoke-RecordedTest 'fleet intel cache: the engine intel lookup, plain and behind the search-scoped cache, two threads' "$out\fleet_intel_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_intel_cache.bin") 'fleet_intel_cache'
+    # mimalloc heap (Melchior): fixture from tools\heap_swap.py --fixture.
+    Invoke-RecordedTest 'mimalloc heap: the engine C runtime heap routines behind the hooks, old and new blocks, threads' "$out\heap_swap_test.exe" @($BuildId, "$FixtureDirectory\heap_swap.bin") 'mimalloc_heap'
     # Fleet power cache (Balthazar): fixture from tools\fleet_power_cache.py --fixture.
     Invoke-RecordedTest 'fleet power cache: the engine CalcMilitaryPower behind the GUI-site cache, differential' "$out\fleet_power_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_power_cache.bin") 'fleet_power_cache'
     Invoke-RecordedTest 'fleet upgrade cache: the upgrade button answer with the engine CString append, differential' "$out\fleet_upgrade_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_upgrade_cache.bin") 'fleet_upgrade_cache'

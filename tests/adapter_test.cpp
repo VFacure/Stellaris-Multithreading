@@ -96,7 +96,7 @@ int main() {
     check(current->fleet_trace_count==14 && current->fleet_traces[0].rva==0x3a1a60 && current->fleet_traces[13].rva==0x1843ec0,
           "4.6.0 observes fourteen fleet and ship kernels, ship daily update first, fleet upkeep state last");
     const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
-    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::pop_jobs_single_pass|smt::save_fast_format|smt::modifier_cascade_gate|smt::alloc_cache|smt::income_target_rounds|smt::fleet_intel_cache|smt::tooltip_cache|smt::cursor_path_cache)),
+    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::pop_jobs_single_pass|smt::save_fast_format|smt::modifier_cascade_gate|smt::alloc_cache|smt::income_target_rounds|smt::fleet_intel_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::mimalloc_heap)),
           "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI and jobs, the code patches, the render cap and research cadence");
     check(prototype->fleet_trace_count==0 && prototype->fleet_traces==nullptr,"4.4.6 lists no fleet kernels");
     // Weekly AI (Melchior): 4.6.0 gates the base AI planner, which the country-AI update tail-calls; 4.4.6 has none.
@@ -187,6 +187,11 @@ int main() {
           current->fleet_intel_cache.searches[1].rva==0xf7bac0 && current->fleet_intel_cache.relations_data==0x30e0 &&
           current->fleet_intel_cache.hash_find_rva==0xbf99e0,"4.6.0 fleet intel cache: the lookup, both searches and the layout");
     check(prototype->fleet_intel_cache.lookup.size==0,"4.4.6 has no fleet intel cache");
+    check(current->mimalloc_heap.malloc_base.rva==0x220e1cc && current->mimalloc_heap.calloc_base.rva==0x220e0ec &&
+          current->mimalloc_heap.realloc_base.rva==0x2210b60 && current->mimalloc_heap.free_base.rva==0x220e0ac &&
+          current->mimalloc_heap.msize_base.rva==0x2204900 && current->mimalloc_heap.crt_heap_rva==0x3336fd0,
+          "4.6.0 mimalloc heap: the five C runtime heap routines and the heap handle");
+    check(prototype->mimalloc_heap.malloc_base.size==0,"4.4.6 has no mimalloc heap");
     // Fleet power cache (Balthazar): 4.6.0 answers 19 GUI call sites of CalcMilitaryPower from the cache; 4.4.6 has none.
     check(current->fleet_power_cache.power.rva==0xd947d0 && current->fleet_power_cache.power.size==244 &&
           current->fleet_power_cache.ships_offset==0x320 && current->fleet_power_cache.ship_count_offset==0x32c &&

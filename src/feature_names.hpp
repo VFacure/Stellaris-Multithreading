@@ -18,7 +18,7 @@ inline constexpr FeatureName feature_names[]={
     {"pop_jobs_single_pass",pop_jobs_single_pass},{"fleet_power_cache",fleet_power_cache},
     {"fleet_upgrade_cache",fleet_upgrade_cache},{"fleet_reinforce_throttle",fleet_reinforce_throttle},
     {"mega_afford_cache",mega_afford_cache},{"tick_batch",tick_batch},
-    {"income_target_rounds",income_target_rounds},{"fleet_intel_cache",fleet_intel_cache},{"tooltip_cache",tooltip_cache},
+    {"income_target_rounds",income_target_rounds},{"fleet_intel_cache",fleet_intel_cache},{"mimalloc_heap",mimalloc_heap},{"tooltip_cache",tooltip_cache},
     {"cursor_path_cache",cursor_path_cache}};
 
 // Features that only observe (timing spans for the profiling kit). They change nothing in the game and cost time, so

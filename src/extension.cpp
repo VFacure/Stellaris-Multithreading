@@ -33,7 +33,9 @@
 #include "multiplayer_latch.hpp"
 #include "income_target_rounds.hpp"
 #include "fleet_intel_cache.hpp"
+#include "heap_swap.hpp"
 #include <cstring>
+#include <initializer_list>
 
 static volatile LONG initialization=0;
 static volatile LONG64 active_features=0;
@@ -79,7 +81,17 @@ static bool tooltip_redirected=false;
 static bool latch_shut_down(void*) {
     static bool hooks_off=false,defines_back=false,patches_back=false;
     const auto active=static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features,0,0));
-    if(!hooks_off) hooks_off=MH_DisableHook(MH_ALL_HOOKS)==MH_OK;
+    if(!hooks_off) {
+        // The heap hooks stay on (heap_swap.hpp): turned off, they would hand mimalloc blocks to the Win32 heap. All other
+        // hooks go off in the same queued step, so no thread ever runs with the heap hooks off.
+        bool queued=MH_QueueDisableHook(MH_ALL_HOOKS)==MH_OK;
+        if(active&smt::mimalloc_heap) {
+            const auto& heap=latch_build->mimalloc_heap;
+            for(const smt::Routine* routine:{&heap.malloc_base,&heap.calloc_base,&heap.realloc_base,&heap.free_base,&heap.msize_base})
+                queued=queued && MH_QueueEnableHook(latch_base+routine->rva)==MH_OK;
+        }
+        hooks_off=queued && MH_ApplyQueued()==MH_OK;
+    }
     if(hooks_off && !defines_back) { if(active&smt::define_tuning) smt::restore_tuned_defines(); defines_back=true; }
     if(hooks_off && !patches_back) {
         std::uint64_t patched=0;
@@ -89,7 +101,7 @@ static bool latch_shut_down(void*) {
                      (!tooltip_redirected || smt::apply_call_redirects(tooltip_redirects,2,true));
     }
     if(!(hooks_off && defines_back && patches_back)) return false;
-    InterlockedExchange64(&active_features,0);
+    InterlockedExchange64(&active_features,static_cast<LONG64>(active&smt::mimalloc_heap));
     return true;
 }
 
@@ -151,6 +163,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // Megastructure affordability cache (Melchior): CanAfford and the placement search it scopes.
     if((config.features&smt::mega_afford_cache) && !smt::mega_afford_routines_match(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // mimalloc heap (Melchior): the static C runtime's five heap routines, all hooked.
+    if((config.features&smt::mimalloc_heap) && !smt::heap_swap_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Fleet intel cache (Melchior): the intel lookup and the fleet automation searches, all hooked.
@@ -329,6 +345,18 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(MH_CreateHook(check,reinterpret_cast<void*>(&smt::check_tick_entry),
                          reinterpret_cast<void**>(&smt::original_check_tick))!=MH_OK || MH_QueueEnableHook(check)!=MH_OK)
             return smt::hook_error;
+    }
+    if(config.features&smt::mimalloc_heap) {
+        const auto& heap=build->mimalloc_heap;
+        const struct { const smt::Routine* routine; void* entry; void** original; } heap_hooks[]={
+            {&heap.malloc_base,reinterpret_cast<void*>(&smt::malloc_base_entry),reinterpret_cast<void**>(&smt::original_malloc_base)},
+            {&heap.calloc_base,reinterpret_cast<void*>(&smt::calloc_base_entry),reinterpret_cast<void**>(&smt::original_calloc_base)},
+            {&heap.realloc_base,reinterpret_cast<void*>(&smt::realloc_base_entry),reinterpret_cast<void**>(&smt::original_realloc_base)},
+            {&heap.free_base,reinterpret_cast<void*>(&smt::free_base_entry),reinterpret_cast<void**>(&smt::original_free_base)},
+            {&heap.msize_base,reinterpret_cast<void*>(&smt::msize_base_entry),reinterpret_cast<void**>(&smt::original_msize_base)}};
+        for(const auto& hook:heap_hooks)
+            if(MH_CreateHook(base+hook.routine->rva,hook.entry,hook.original)!=MH_OK || MH_QueueEnableHook(base+hook.routine->rva)!=MH_OK)
+                return smt::hook_error;
     }
     if(config.features&smt::fleet_intel_cache) {
         const auto& intel=build->fleet_intel_cache;

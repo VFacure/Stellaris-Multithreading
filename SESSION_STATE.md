@@ -48,22 +48,22 @@ Small additions: `smt_api.hpp` (two bits), `feature_names.hpp`, `build_adapter.h
 `AllocCacheLayout`, the last two adapter fields), the generator, both manifests (4.4.6: disabled), `extension.cpp`,
 `build.ps1`, `test.ps1`, `adapter_test.cpp`, README, `CREDITS.md`, `CHANGELOG.md`.
 
-**Evidence, and what is missing from it.** The build of 01:51 to 01:54 into `build-caspar\` by the unmodified
-`tools\build.ps1` produced the DLL `9d6a9b30…6a10e1` with both features in it, and stopped at the installer step.
-The cause was not this work: the `mimalloc_heap` wiring was being written into `build_adapter.hpp`,
-`smt_api.hpp` and the generator while the build ran, and it then kept being re-applied, so the generator and every
-later build fail on repeated entries. On that build:
+**Evidence, and what is missing from it.** `tools\build.ps1 -OutputDirectory build-caspar`, unmodified, is clean:
+DLL `36a44bca…902afc0a`, with Balthazar's and Melchior's work of that moment in it. The full `test.ps1` run into
+`research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `failed`. It stops at the adapter table, and not
+because of this work. Three groups fail, each on another worker's item in flight:
 
-- both new tests pass, from `build-caspar\` and through `test.ps1`'s own lines;
-- `research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `failed`: it stops at the adapter table;
-- the adapter table and the DLL guard test fail because their binaries were compiled seconds after bit 2^48 entered
-  `smt_api.hpp`, while the DLL was compiled before. The DLL answers `unsupported_build` for 2^22 and 2^32 and
-  `invalid_config` for 2^48;
-- with those two tests left out, 38 groups pass and one fails: the installer test, whose binary is from an earlier
-  build. That run used a scratch copy of `test.ps1` and a scratch report; it is not the project's record.
+- the adapter table: its 4.4.6 pin does not yet exclude `mimalloc_heap` (M-56);
+- the settings file test: `mimalloc_heap` has no name in `feature_names.hpp` yet (M-56);
+- the cursor path cache test (B-26).
 
-A full recorded run is still owed once the shared files are consistent. It should include the owned-process
-injection test, which the backlog switched on again on 2026-11-26. `modifier_cascade_gate_verification.json` and
+With those three left out, the other 35 groups pass, the two new tests and the owned-process injection test among
+them. The injection test runs again since the backlog switched it on (2026-11-26). That run used a scratch copy of
+`test.ps1` and a scratch report; it is not the project's record, so one full recorded run is still owed once those
+two items land. Melchior was told of both gaps by message.
+
+An earlier build of this item stopped half-way because the `mimalloc_heap` wiring was being written into the shared
+files while it ran; Melchior repaired it. `modifier_cascade_gate_verification.json` and
 `alloc_cache_verification.json` are beside the report. No game was launched.
 
 ## 2026-11-26 (M-56, Melchior): I4 parked by the owner; P4: 2^30 income_target_rounds and 2^29 fleet_intel_cache built
