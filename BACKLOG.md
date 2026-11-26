@@ -17,7 +17,7 @@ private `VFacure/Stellaris-Multithreading` repository.
 **Assignment record.** This file is the single record of who does what. The Star keeps every row's Status and
 worker current whenever a task starts or finishes. Workers read it and never edit it.
 
-**Testing policy (owner, 2026-11-25).** The owner does not live-test each step. When the whole plan is done, the owner runs one profile of vanilla and one of the modded game, and compares them. Until then, the gate for every task is the project's standalone tests: fixtures, differential or behavioural tests, and caught mutations. **Any change that breaks nothing is kept, however small the gain; even 1% is worth taking.** Less accurate AI economics and the loss of multiplayer are not costs.
+**Testing policy (owner, 2026-11-25).** The owner does not live-test each step. When the whole plan is done, the owner runs one profile of vanilla and one of the modded game, and compares them. Until then, the gate for every task is the project's standalone tests: fixtures, differential or behavioural tests, and caught mutations. **Any change that breaks nothing is kept, however small the gain; even 1% is worth taking.** Less accurate AI economics and the loss of multiplayer are not costs. **Until the owner says otherwise, skip the owned-process injection test** (the test DLL `smt_injection_payload.dll`, which Defender quarantines). Record it as skipped in the report; it does not fail a task.
 
 ## Owner's decisions, 2026-11-25
 - **Single-player only.** The mod refuses multiplayer. Cross-machine determinism and desync are not constraints.
