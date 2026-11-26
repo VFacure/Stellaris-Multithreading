@@ -20,8 +20,10 @@
 #include "save_writer.hpp"
 #include "pop_jobs_single_pass.hpp"
 #include "modifier_cascade_gate.hpp"
+#include "modifier_coalesce.hpp"
 #include "alloc_cache.hpp"
 #include "colony_batch.hpp"
+#include "flag_scan.hpp"
 #include "save_format.hpp"
 #include "combat_skip_empty.hpp"
 #include "mega_afford_cache.hpp"
@@ -31,6 +33,7 @@
 #include "fleet_reinforce_throttle.hpp"
 #include "tooltip_cache.hpp"
 #include "cursor_path_cache.hpp"
+#include "ship_daily.hpp"
 #include "multiplayer_latch.hpp"
 #include "income_target_rounds.hpp"
 #include "fleet_intel_cache.hpp"
@@ -154,7 +157,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Code patches (Balthazar): every requested patch's routine must hold its reviewed bytes before anything is written.
-    constexpr std::uint64_t patch_features=smt::fleet_parallel_grain|smt::combat_no_copy;
+    constexpr std::uint64_t patch_features=smt::fleet_parallel_grain|smt::combat_no_copy|smt::ai_war_distance|smt::ai_survey_monthly;
     if((config.features&patch_features) && !smt::code_patches_match(base,*build,config.features&patch_features)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
@@ -205,6 +208,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features&smt::cursor_path_cache) && !smt::cursor_path_cache_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
+    // Ship daily update (Balthazar): task 101's per-ship update, the experience and regen routines it reaches, the owner chain.
+    if((config.features&(smt::ship_exp_idle|smt::ai_ship_regen_weekly)) && !smt::ship_daily_routines_match(base,build->ship_daily)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     if((config.features&smt::fleet_trace) && !smt::fleet_kernels_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
@@ -214,8 +221,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Weekly AI and weekly jobs share one predicate: the country update holds the field reads it relies on, the
     // is_at_war evaluator the war count. Weekly AI also checks the planner it hooks; weekly jobs the job pass it hooks,
     // the driver that pass calls, and the host resolver it re-implements.
-    // Research cadence (Caspar) asks the same predicate, so it shares these checks and the binding below.
-    constexpr std::uint64_t cadence_features=smt::weekly_ai|smt::weekly_jobs|smt::research_cadence;
+    // Research cadence (Caspar) and the AI ship regen cadence (Balthazar) ask the same predicate, so they share these
+    // checks and the binding below.
+    constexpr std::uint64_t cadence_features=smt::weekly_ai|smt::weekly_jobs|smt::research_cadence|smt::ai_ship_regen_weekly;
     if((config.features&cadence_features) && (!build->multiplayer.routine.size ||
        !expected_routine(base,build->weekly_ai.country_update) || !expected_routine(base,build->weekly_ai.at_war_evaluator))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
@@ -253,6 +261,15 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Colony monthly batch (Caspar): the pass, the rebuild, the cached-values routine and the flush, which it hooks, the
     // clear and invalidate routines it calls, and every routine that holds a site it acts on.
     if((config.features&smt::colony_monthly_batch) && !smt::colony_batch_routines_match(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Pop-job node batch (Caspar): the rebuild routine it hooks and the promotion routine that holds its two sites.
+    if((config.features&smt::pop_jobs_node_batch) && !smt::pop_jobs_node_routines_match(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Flag scan (Caspar): the has-flag evaluator and the flag container's daily update, each hooked by its own feature.
+    if(((config.features&smt::flag_simd) && !smt::flag_simd_routine_matches(base,*build)) ||
+       ((config.features&smt::flag_expiry_skip) && !smt::flag_expiry_routine_matches(base,*build))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Fast save formats (Caspar): the two printf thunks it hooks, and the runtime routines it calls in their place.
@@ -444,6 +461,21 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_calc_can_move_to))!=MH_OK || MH_QueueEnableHook(can_move)!=MH_OK)
             return smt::hook_error;
     }
+    if(config.features&(smt::ship_exp_idle|smt::ai_ship_regen_weekly)) {
+        smt::configure_ship_daily(base,build->weekly_ai,build->ship_daily,config.features);
+        if(config.features&smt::ship_exp_idle) {
+            void* experience=base+build->ship_daily.experience.rva;
+            if(MH_CreateHook(experience,reinterpret_cast<void*>(&smt::ship_experience_entry),
+                             reinterpret_cast<void**>(&smt::original_ship_experience))!=MH_OK || MH_QueueEnableHook(experience)!=MH_OK)
+                return smt::hook_error;
+        }
+        if(config.features&smt::ai_ship_regen_weekly) {
+            void* regen=base+build->ship_daily.regen.rva;
+            if(MH_CreateHook(regen,reinterpret_cast<void*>(&smt::ship_regen_entry),
+                             reinterpret_cast<void**>(&smt::original_ship_regen))!=MH_OK || MH_QueueEnableHook(regen)!=MH_OK)
+                return smt::hook_error;
+        }
+    }
     if(config.features&smt::fleet_reinforce_throttle) {
         void* grid=base+build->fleet_reinforce_throttle.grid_update.rva;
         smt::configure_fleet_reinforce_throttle(base,build->fleet_reinforce_throttle);
@@ -480,6 +512,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // Requested features that stay off because their own start-up check declined; reported as not active.
     std::uint64_t declined=0;
+    // C4 lives inside the gate's hook: without the gate, or without readable site offsets, it stays off.
+    if((config.features&smt::modifier_coalesce) &&
+       (!(config.features&smt::modifier_cascade_gate) || !smt::configure_modifier_coalesce(base,*build)))
+        declined|=smt::modifier_coalesce;
     if(config.features&smt::alloc_cache) {
         void* allocate=base+build->alloc_cache.operator_new.rva;
         void* release=base+build->alloc_cache.free.rva;
@@ -491,20 +527,42 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                 MH_QueueEnableHook(allocate)!=MH_OK || MH_QueueEnableHook(release)!=MH_OK)
             return smt::hook_error;
     }
+    if(config.features&(smt::flag_simd|smt::flag_expiry_skip)) smt::configure_flag_scan(build->flag_scan);
+    if(config.features&smt::flag_simd) {
+        void* evaluate=base+build->flag_scan.has_flag.rva;
+        if(MH_CreateHook(evaluate,reinterpret_cast<void*>(&smt::has_flag_entry),
+                         reinterpret_cast<void**>(&smt::original_has_flag))!=MH_OK || MH_QueueEnableHook(evaluate)!=MH_OK)
+            return smt::hook_error;
+    }
+    if(config.features&smt::flag_expiry_skip) {
+        void* update=base+build->flag_scan.update_flags.rva;
+        if(MH_CreateHook(update,reinterpret_cast<void*>(&smt::update_flags_entry),
+                         reinterpret_cast<void**>(&smt::original_update_flags))!=MH_OK || MH_QueueEnableHook(update)!=MH_OK)
+            return smt::hook_error;
+    }
+    // The node rebuild hook serves the colony batch and the pop-job node batch; both name the same routine.
+    constexpr std::uint64_t rebuild_features=smt::colony_monthly_batch|smt::pop_jobs_node_batch;
+    if(config.features&rebuild_features) {
+        const bool jobs=(config.features&smt::pop_jobs_node_batch)!=0;
+        void* rebuild=base+(jobs?build->pop_jobs_node_batch.rebuild.rva:build->colony_monthly_batch.rebuild.rva);
+        if(jobs && (config.features&smt::colony_monthly_batch) && rebuild!=base+build->colony_monthly_batch.rebuild.rva)
+            return smt::hook_error;
+        if(jobs) smt::configure_pop_jobs_node_batch(base,build->pop_jobs_node_batch);
+        if(MH_CreateHook(rebuild,reinterpret_cast<void*>(&smt::node_rebuild_entry),
+                         reinterpret_cast<void**>(&smt::original_node_rebuild))!=MH_OK || MH_QueueEnableHook(rebuild)!=MH_OK)
+            return smt::hook_error;
+    }
     if(config.features&smt::colony_monthly_batch) {
         const auto& colony=build->colony_monthly_batch;
         void* pass=base+colony.monthly_pass.rva;
-        void* rebuild=base+colony.rebuild.rva;
         void* cached=base+colony.cached_values.rva;
         void* flush=base+colony.flush.rva;
         smt::configure_colony_batch(base,colony);
         if(MH_CreateHook(pass,reinterpret_cast<void*>(&smt::colony_monthly_pass_entry),
                          reinterpret_cast<void**>(&smt::original_colony_monthly_pass))!=MH_OK ||
-           MH_CreateHook(rebuild,reinterpret_cast<void*>(&smt::node_rebuild_entry),
-                         reinterpret_cast<void**>(&smt::original_node_rebuild))!=MH_OK ||
            MH_CreateHook(cached,reinterpret_cast<void*>(&smt::colony_cached_values_entry),
                          reinterpret_cast<void**>(&smt::original_colony_cached_values))!=MH_OK ||
-           MH_QueueEnableHook(pass)!=MH_OK || MH_QueueEnableHook(rebuild)!=MH_OK || MH_QueueEnableHook(cached)!=MH_OK)
+           MH_QueueEnableHook(pass)!=MH_OK || MH_QueueEnableHook(cached)!=MH_OK)
             return smt::hook_error;
         // The task trace observes the flush too, and one routine takes one hook. With the trace on, its observer runs
         // the batch's entry, which runs the engine's flush.

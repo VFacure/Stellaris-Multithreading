@@ -2,6 +2,117 @@
 
 Updated 2026-11-26.
 
+## 2026-11-26 (B-27, Balthazar): fleet row 4 built (2^41 ship_exp_idle, 2^42 ai_ship_regen_weekly); rows 5 and 7 assessed; outliner still not located
+
+**Row 4: nothing needed scaling.** CShip's daily self-update (task 101, `0xdaf6e0`) holds no per-day repair or experience
+amount:
+
+- **Experience** (its tail call `0xdb3670`) grows by `SHIP_EXP_GAIN_COMBAT` only while the fleet is in combat, by the
+  engine's own test: participants at `[[fleet+0x810]+0x32c]` and the flag `[fleet+0x7b4]`.
+- **Repair** is applied by the serial update `0xdaf860` → `0xdb1bf0`, from three regen rates (`+0x1028`, `+0x1030`,
+  `+0x1038`). Task 101 recomputes them (`0xdcffc0`), and repair reads them only below the cap.
+
+Two features:
+
+- **2^41 `ship_exp_idle`, `standalone passed`.** It returns from the experience routine at once when the gain is zero.
+  Exact, for every ship.
+- **2^42 `ai_ship_regen_weekly`, `standalone passed`.** At the update's own call (return `0xdaf72f`) it keeps the rates
+  of an AI empire's ship when all of these hold:
+  - `ai_cadence_skip` holds for the owner;
+  - the fleet is not in combat;
+  - the ship is at its hull, armor and shield caps;
+  - every kept rate is non-negative.
+
+  The other caller (`0xdd0409`) always computes. Two things can differ: a new drain on such a ship starts on its
+  empire's weekday, and a ship damaged outside combat on an off day repairs that one day at its kept rate.
+
+`tools/ship_daily.py` reads every field and global from the instructions, starting at task 101's kernel, and checks the
+reviewed manifest against itself. `tests/ship_daily_test.cpp` runs the engine's update, experience, regen and owner
+routines at their own RVAs in a fake image (stubs only at their callees), unhooked and hooked, over two worlds of
+24 countries, 160 fleets and 640 ships for 42 days, one day on four threads:
+
+- Without drains, all 26,880 ship-days were equal, with 2,378 recomputes skipped.
+- With drains, the only differences were the documented late drains.
+- Targeted cases cover human, at war, in combat, half a combat test, damaged, over-cap, negative rate, unknown owner,
+  recycled and out-of-range fleet ids, weekday, other caller, each bit off, a zero gain define and multiplayer.
+- 23 of 25 source mutations were caught. The two survivors are equivalent: the null-fleet guard (the engine itself would
+  crash on a null null-fleet global) and the call-opcode test (the update's bytes are hash-checked, and the range check
+  keeps the return address inside it).
+- Two missing cases surfaced along the way and were added: half a combat test, and a real call outside the update.
+
+**Row 5 settled, not built.** The fleet aura updater `0xeabbc0` puts only aura carriers into each fleet's three lists,
+so "skip ships with no aura source" is already in the engine. `0xdd1470` returns at once when the lists are empty. The
+dedupe scans one entry per distinct aura type, not per ship, so a seen-set gains nothing.
+
+**Row 7 assessed, not built.** Tasks 105, 109 and 110 already exit early for fleets without an order, and 107 is
+per-fleet triggers. Only task 114's logistics class (`0xd9a470`) is shared: it depends on docked state, the system's
+owner and the fleet's owner. A per-thread (owner, system owner) cache is the one exact batch, worth a few hundred
+nanoseconds per fleet.
+
+**Outliner: still not located.** The window's set-up is `0x13f8a20` (vtable `0x2610410`, slot 53). Its slot 55 is a
+thunk to a base routine, and the fleet rows' vtables share no layout with the fleet view's. What was tried is in
+`research/Prior Art - stellaris-perf.md`.
+
+New files: `src/ship_daily.*`, `tests/ship_daily_test.cpp`, `tools/ship_daily.py`. Small additions:
+
+- `smt_api.hpp`, `feature_names.hpp`, `build_adapter.hpp` (`ShipDailyLayout`, the last `BuildAdapter` field);
+- the generator, both manifests (4.4.6: disabled), `extension.cpp` (and `cadence_features`);
+- `build.ps1`, `test.ps1`, `adapter_test.cpp`;
+- README rows, TESTING steps 20 and 21, the CHANGELOG, and both research notes.
+
+No game was launched; the gains in the game are unmeasured. Full run: `research/private/4_6_0_6b23d65a/validation_build-balthazar.json`
+reads `passed`, 48 of 48 groups, the owned-process injection test included. DLL `b7efcfdc…5348`, built by the unmodified
+`tools\build.ps1` into `build-balthazar\`.
+
+## 2026-11-26 (M-57, Melchior): P4: 2^49 ai_war_distance and 2^50 ai_survey_monthly; C4: 2^51 modifier_coalesce on the cascade gate
+
+**2^49 `ai_war_distance`, `standalone passed`** (stellaris-engine-fixes, `war_distance_slope`). `CalcGoingToWarScoreAgainst`
+(`0xd519f0`) scales a war target's score by `max(MINIMUM_SCORE, 1 - d * MALUS)` once `d > WAR_DECLARATION_MALUS_DISTANCE`.
+The define's comment says "per jump above the malus distance". The 11 bytes `cmp ebp,[DIST] ; jle skip ; movsxd rax,ebp`
+at `0xd5204d` become `mov eax,ebp ; sub eax,[DIST] ; jle skip ; nop`, so the engine's own `imul rax,[MALUS]` takes `d - DIST`.
+The three defines are checked against the defines map, and the skip target against the clamp's end. Their 19-byte form
+does not fit the code-patch table's 16-byte limit, so this one leaves the engine's `imul` in place.
+
+**2^50 `ai_survey_monthly`, `standalone passed`** (stellaris-engine-fixes, `survey_blacklist_monthly`). The AI's monthly update
+(routine `0xcc1b90`) empties its survey blacklist only when `id % 12` equals the month. The `jne +4` at `0xcc1c36` becomes
+a two-byte NOP.
+
+Both patches are entries of Balthazar's shared code-patch table (`code_patch.hpp`). `tools/ai_code_patches.py` finds them
+and writes their own fixture, `ai_code_patches.bin`. `tools/code_patches.py` and `tests/code_patch_test.cpp` now take only
+their own two features from the table, and `adapter_test` checks four patches. `tests/ai_code_patches_test.cpp` lays the
+engine's routines out at their own RVAs in a reserved fake image, with the defines at theirs. The production writer patches
+and restores them, and the engine's own window runs over 11,480 cases, plain and patched, against independent formulas.
+Seven mutations were caught in the test (wrong skip, `cmp` for `sub`, wrong operand, an inverted branch, a changed routine,
+a missing patch), and the fixture tool refused 7 wrong manifest values.
+
+**Not ported:** `truce_war_divisor` is a tuning value with no upstream default (0 keeps the game's 4), so it is a taste
+call, not a fix. **Rejected:** `expansion_refresh_monthly`, because it rebuilds the AI's expansion lists 12 times as often
+and so makes the game slower by construction.
+
+**2^51 `modifier_coalesce`, `standalone passed`** (C4, on top of Caspar's `modifier_cascade_gate`). For an AI country's node,
+the gate rebuilds only at the node's first held invalidation of a game day. Later ones that day are left to the engine's
+single rebuild of the dirty node. The next day's first one also compares with the content the children were last left with,
+so a child is at most a day behind. Human countries, unregistered nodes and unknown dates keep the gate. The node offsets
+(`0x35e0`, `0xa00`) are read from the gate's hash-pinned site routines, and `tools/modifier_coalesce.py` finds the same by
+disassembly, so there is no new layout. The gate gained one null-by-default pointer, `cascade_gate_coalescer`.
+`tests/modifier_coalesce_test.cpp` enters the production gate through the engine's own site `call` instructions. On the same
+random 60-day sequence, the gate alone rebuilds 3,600 times and the coalesced gate 2,592. 13 of 14 mutations were caught;
+the survivor is equivalent. Details and the one open risk are in `research/Modifier Coalesce.md`. The optional weekly
+planet step did not fall out: planets' own invalidations do not pass the held sites.
+
+**Not reached from P4:** idle colony and construction ships, the opportunist pass, the war plan check, the boss threat floor,
+the build plan pair and the numeric group. Nothing was tried and failed on them.
+
+**Evidence.** `tools\build.ps1 -OutputDirectory build-melchior`, unmodified, is clean: DLL `bc636c5e…8e5ffe`, with Caspar's and
+Balthazar's work of that moment in it. `test.ps1` into `research/private/4_6_0_6b23d65a/validation_build-melchior.json`
+reads `passed`: 48 groups, the owned-process injection test included. No game was launched.
+
+New files: `src/modifier_coalesce.*`, `tests/ai_code_patches_test.cpp`, `tests/modifier_coalesce_test.cpp`,
+`tools/ai_code_patches.py`, `tools/modifier_coalesce.py`, `research/Modifier Coalesce.md`, and the two discovery reports and
+the fixture in `research/private/`. Small additions: `smt_api.hpp` (three bits), `feature_names.hpp`, `extension.cpp`, the
+generator, both manifests (4.4.6: disabled), `code_patches.py`, `code_patch_test.cpp`, `adapter_test.cpp`,
+`modifier_cascade_gate.*` (the hook), `build.ps1`, `test.ps1`, README, CHANGELOG, CREDITS and the prior-art note.
+
 ## 2026-11-26 (C-96, Caspar): P2: the modifier cascade gate (2^22) and the allocation cache (2^32) built; seven ports not reached
 
 **P2 port 2, `modifier_cascade_gate`, bit 2^22 (4194304), `standalone passed`.** Adopted from stellaris-perf (Yidhar,

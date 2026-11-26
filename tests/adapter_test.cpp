@@ -10,7 +10,7 @@
 static void check(bool ok,const char* why){if(!ok){std::fprintf(stderr,"FAIL: %s\n",why);std::exit(1);}}
 
 static bool build_has_patches(const smt::BuildAdapter& build) {
-    return (build.features&(smt::fleet_parallel_grain|smt::combat_no_copy))!=0;
+    return (build.features&(smt::fleet_parallel_grain|smt::combat_no_copy|smt::ai_war_distance|smt::ai_survey_monthly))!=0;
 }
 
 int main() {
@@ -64,6 +64,8 @@ int main() {
         check((build->modifier_cascade_gate.cascade.size!=0)==((build->features&smt::modifier_cascade_gate)!=0),"cascade gate routines iff offered");
         check((build->alloc_cache.operator_new.size!=0)==((build->features&smt::alloc_cache)!=0),"allocation cache routines iff offered");
         check((build->colony_monthly_batch.monthly_pass.size!=0)==((build->features&smt::colony_monthly_batch)!=0),"colony batch routines iff offered");
+        check((build->pop_jobs_node_batch.promotions.size!=0)==((build->features&smt::pop_jobs_node_batch)!=0),"pop-job node batch routines iff offered");
+        check((build->flag_scan.has_flag.size!=0)==((build->features&(smt::flag_simd|smt::flag_expiry_skip))!=0),"flag scan routines iff offered");
         for(std::size_t i=0;i<build->trace_target_count;++i)check(build->trace_targets[i].id==i+1,"trace ids are 1..7 in order");
         std::size_t forwarded=0;
         for(std::size_t i=0;i<build->trace_target_count;++i) {
@@ -97,7 +99,7 @@ int main() {
     check(current->fleet_trace_count==14 && current->fleet_traces[0].rva==0x3a1a60 && current->fleet_traces[13].rva==0x1843ec0,
           "4.6.0 observes fourteen fleet and ship kernels, ship daily update first, fleet upkeep state last");
     const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
-    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::pop_jobs_single_pass|smt::save_fast_format|smt::modifier_cascade_gate|smt::alloc_cache|smt::colony_monthly_batch|smt::income_target_rounds|smt::fleet_intel_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::mimalloc_heap)),
+    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::pop_jobs_single_pass|smt::save_fast_format|smt::modifier_cascade_gate|smt::alloc_cache|smt::colony_monthly_batch|smt::pop_jobs_node_batch|smt::flag_simd|smt::flag_expiry_skip|smt::income_target_rounds|smt::fleet_intel_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::ship_exp_idle|smt::ai_ship_regen_weekly|smt::mimalloc_heap|smt::ai_war_distance|smt::ai_survey_monthly|smt::modifier_coalesce)),
           "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI and jobs, the code patches, the render cap and research cadence");
     check(prototype->fleet_trace_count==0 && prototype->fleet_traces==nullptr,"4.4.6 lists no fleet kernels");
     // Weekly AI (Melchior): 4.6.0 gates the base AI planner, which the country-AI update tail-calls; 4.4.6 has none.
@@ -160,10 +162,22 @@ int main() {
           current->colony_monthly_batch.group_sites[1].site==0xecebc6 && current->colony_monthly_batch.group_sites[2].site==0xecebcf,
           "4.6.0 colony pass, rebuild, cached values, flush, clear and invalidate routines, the colony fields and the five sites");
     check(prototype->colony_monthly_batch.monthly_pass.size==0,"4.4.6 has no colony monthly batch");
+    check(current->pop_jobs_node_batch.rebuild.rva==0x2d1270 && current->pop_jobs_node_batch.promotions.rva==0xc3fd70 &&
+          current->pop_jobs_node_batch.source_site==0xc4033b && current->pop_jobs_node_batch.created_site==0xc40344 &&
+          current->pop_jobs_node_batch.call_length==5,"4.6.0 rebuild and promotion routines and the two forced rebuild sites");
+    check(prototype->pop_jobs_node_batch.promotions.size==0,"4.4.6 has no pop-job node batch");
+    check(current->flag_scan.has_flag.rva==0x1b017c0 && current->flag_scan.update_flags.rva==0x1c2fd70 &&
+          current->flag_scan.trigger_dynamic==0x248 && current->flag_scan.trigger_flag==0x220 &&
+          current->flag_scan.trigger_get_flags==0xf8 && current->flag_scan.flags_ids==0x10 &&
+          current->flag_scan.flags_count==0x1c && current->flag_scan.flags_days==0x40,
+          "4.6.0 has-flag evaluator, daily flag update, and the trigger and container fields");
+    check(prototype->flag_scan.has_flag.size==0,"4.4.6 has no flag scan");
     // Code patches (Balthazar): a patch table iff a patch feature is offered; 4.6.0's two sites, each inside its routine.
-    check((build_has_patches(*current)) && current->code_patch_count==2 && current->code_patches[0].site==0x2ee32a &&
+    check((build_has_patches(*current)) && current->code_patch_count==4 && current->code_patches[2].site==0xd5204d &&
+          current->code_patches[2].routine.rva==0xd519f0 && current->code_patches[3].site==0xcc1c36 &&
+          current->code_patches[3].routine.rva==0xcc1b90 && current->code_patches[0].site==0x2ee32a &&
           current->code_patches[0].routine.rva==0x2ee100 && current->code_patches[1].site==0x2edbe8 &&
-          current->code_patches[1].routine.rva==0x2edab0,"4.6.0 patches the fleet chunk clamp and the combat participants copy");
+          current->code_patches[1].routine.rva==0x2edab0,"4.6.0 patches the fleet chunk clamp and the combat participants copy, and the two AI patches");
     check(prototype->code_patch_count==0 && prototype->code_patches==nullptr,"4.4.6 has no code patches");
     check(current->render_cap.render_frame.rva==0x2e6fb0 && current->render_cap.micro_update.rva==0x2ee400 &&
           current->render_cap.call_sites==35 && current->render_cap.max_fps==10 && current->render_cap.running_window_ms==250,
@@ -238,6 +252,11 @@ int main() {
           current->cursor_path_cache.site_count==2 && current->cursor_path_cache.sites[0].site==0xa31203 &&
           current->cursor_path_cache.sites[1].site==0x178d193,"4.6.0 CalcCanMoveTo, the cursor site and the hover site");
     check(prototype->cursor_path_cache.site_count==0,"4.4.6 has no cursor path cache");
+    check(current->ship_daily.update.rva==0xdaf6e0 && current->ship_daily.experience.rva==0xdb3670 &&
+          current->ship_daily.regen.rva==0xdcffc0 && current->ship_daily.owner.rva==0xdbb1b0 &&
+          current->ship_daily.regen_return==0xdaf72f && current->ship_daily.hull_rate==0x1028 &&
+          current->ship_daily.shield_ratio==0xfd0,"4.6.0 ship daily update, its hooked routines and the regen site");
+    check(prototype->ship_daily.update.size==0,"4.4.6 has no ship daily layout");
     check(prototype->task_context_layout.flags_offset==0x10650 && prototype->task_context_layout.pointer_offset==0x10658,"4.4.6 TLS layout unchanged");
     check(prototype->modifier_scratch_layout.flags_offset==0x10404 && prototype->modifier_scratch_layout.entries_offset==0x10410 &&
           prototype->modifier_scratch_layout.inline_count==30,"4.4.6 scratch layout unchanged");

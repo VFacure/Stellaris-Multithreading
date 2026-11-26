@@ -61,6 +61,22 @@ def disp(ins, index=None):
     return ops[0].mem.disp
 
 
+def routine_size(binary, rva):
+    """The unwind span that starts at rva plus the contiguous spans whose unwind data chains back into it (a routine
+    split by the compiler). A contiguous span with its own unwind data is the next routine."""
+    entries = binary.pe.DIRECTORY_ENTRY_EXCEPTION
+    index = binary.starts.index(rva) if rva in binary.starts else -1
+    if index < 0:
+        raise SystemExit(f'{rva:#x}: no unwind entry starts here')
+    end = binary.functions[index][1]
+    for entry in entries[index + 1:]:
+        info = getattr(entry, 'unwindinfo', None)
+        if entry.struct.BeginAddress != end or info is None or not info.Flags & 4:
+            break
+        end = entry.struct.EndAddress
+    return end - rva
+
+
 def leaf_size(binary, rva):
     """A leaf with no unwind entry: up to and including its first ret, with no stack adjustment."""
     for ins in binary.cs.disasm(binary.read(rva, 0x200), rva):
@@ -96,7 +112,7 @@ def fleet_lookup(code, what):
     mov rcx|rax,[rip+null]. Returns (first index, registry, ship fleet id, fleet id, null fleet)."""
     for i, ins in enumerate(code):
         if text(ins).startswith('mov rdx, qword ptr [rip + '):
-            window = code[i:i + 16]
+            window = code[i:i + 20]
             ids = [w for w in window if text(w).startswith('mov r8d, dword ptr [') and 'rip' not in w.op_str]
             cmps = [w for w in window if w.mnemonic == 'cmp' and w.op_str.endswith(', r8d')]
             nulls = [w for w in window if w.mnemonic == 'mov' and 'qword ptr [rip + ' in w.op_str and w is not ins]
@@ -160,7 +176,7 @@ def regen_fields(binary, update, update_size):
         span = binary.enclosing(target)
         if not span or span[0] != target:
             continue
-        inner = body(binary, target, kernel_size(binary, target))
+        inner = body(binary, target, routine_size(binary, target))
         calls = [j for j, i in enumerate(inner) if i.mnemonic == 'call' and i.op_str.startswith('0x')]
         if len(calls) != 3 or len({inner[j].op_str for j in calls}) != 1:
             continue
@@ -175,27 +191,34 @@ def regen_fields(binary, update, update_size):
             rates.append(disp(store[0]))
             maxima.append(disp(reads[0]))
         if len(rates) == 3:
-            return target, kernel_size(binary, target), ins.address + ins.size, rates, maxima
+            return target, routine_size(binary, target), ins.address + ins.size, rates, maxima
     raise SystemExit('update: no call stores three results of one routine into the ship')
 
 
 def repair_fields(binary, text_rva, code, regen, rates, maxima):
-    """The one routine besides regen that loads all three rates; read hull, armor and shield from it."""
+    """The one routine besides regen that loads all three rates and all three maxima; read hull, armor and shield
+    from it."""
     found = {}
-    for rate in rates:
+    wanted = set(rates) | set(maxima)
+    for rate in wanted:
         pattern = struct.pack('<i', rate)
         at = code.find(pattern)
         while at >= 0:
-            span = binary.enclosing(text_rva + at)
-            if span:
-                found.setdefault(span[0], set()).add(rate)
+            # Count only an instruction that loads the rate: mov r64, qword ptr [base + rate].
+            for back in range(3, 8):
+                ins = next(binary.cs.disasm(code[at - back:at - back + 15], text_rva + at - back), None)
+                if ins and ins.size >= back + 4 and ins.mnemonic == 'mov' and                         text(ins).split(', ', 1)[-1] .startswith('qword ptr [r') and disp(ins) == rate and                         not ins.op_str.startswith('qword'):
+                    span = binary.enclosing(text_rva + at)
+                    if span:
+                        found.setdefault(span[0], set()).add(rate)
+                    break
             at = code.find(pattern, at + 1)
     # The repair routine is one unwind span chain; group spans by their chain start.
-    users = [s for s, r in found.items() if r == set(rates) and s != regen]
+    users = [s for s, r in found.items() if r == wanted and s != regen]
     if len(users) != 1:
-        raise SystemExit(f'repair: expected one routine that reads all three rates, found {[hex(u) for u in users]}')
+        raise SystemExit(f'repair: expected one routine that loads every rate and maximum, found {[hex(u) for u in users]}')
     begin = users[0]
-    repair = body(binary, begin, kernel_size(binary, begin))
+    repair = body(binary, begin, routine_size(binary, begin))
     seq = [text(i) for i in repair]
     hull_rate, armor_rate, shield_rate = rates
     out = {}
@@ -228,7 +251,7 @@ def repair_fields(binary, text_rva, code, regen, rates, maxima):
 def discover(binary, manifest):
     kernel = next(int(t['rva'], 16) for t in manifest['fleet_trace']['targets'] if t['id'] == 101)
     update = find_update(binary, kernel, int(manifest['routines']['task_context_getter']['rva'], 16))
-    update_size = kernel_size(binary, update)
+    update_size = routine_size(binary, update)
     code = body(binary, update, update_size)
     last = code[-1]
     while last.mnemonic == 'int3':
@@ -237,7 +260,7 @@ def discover(binary, manifest):
     if len(jumps) != 1:
         raise SystemExit(f'update {update:#x}: expected one tail jump out, found {len(jumps)}')
     experience = int(jumps[0].op_str, 16)
-    experience_size = kernel_size(binary, experience)
+    experience_size = routine_size(binary, experience)
     exp = experience_fields(binary, experience, experience_size)
     owner_calls = [i for i in body(binary, experience, experience_size) if i.mnemonic == 'call' and i.op_str.startswith('0x')]
     owner = int(owner_calls[0].op_str, 16)

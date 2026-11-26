@@ -18,9 +18,10 @@
 // exact for every ship, the player's included.
 // ai_ship_regen_weekly skips the regen recompute, on the update's own call only, for a ship whose owner is an AI
 // empire on an off day of its week (weekly_ai.hpp), whose fleet is not in combat, that is at its hull, armor and
-// shield caps, and whose kept rates are all non-negative. Repair cannot use a kept rate on such a ship; the first day
-// it is damaged, or its empire's weekday, it recomputes. The one difference the game can show: a new drain on a
-// full-strength AI ship at peace (a negative rate) starts on its empire's weekday, up to six days late.
+// shield caps, and whose kept rates are all non-negative. Repair cannot use a kept rate on such a ship; from the day
+// after it is damaged, or on its empire's weekday, it recomputes. What the game can show: a new drain on a
+// full-strength AI ship at peace (a negative rate) starts on its empire's weekday, up to six days late, and a ship
+// damaged outside combat on an off day repairs that one day at its kept rate.
 namespace smt {
 // True when the update, both hooked routines and the owner chain hold exactly their reviewed bytes, and the regen
 // return address follows a call to the regen routine inside the update.

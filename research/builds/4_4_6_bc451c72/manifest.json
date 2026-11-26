@@ -546,6 +546,46 @@
       "bit": 8589934592,
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
+    },
+    "ai_war_distance": {
+      "bit": 562949953421312,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "ai_survey_monthly": {
+      "bit": 1125899906842624,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "ship_exp_idle": {
+      "bit": 2199023255552,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "ai_ship_regen_weekly": {
+      "bit": 4398046511104,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "pop_jobs_node_batch": {
+      "bit": 34359738368,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "modifier_coalesce": {
+      "bit": 2251799813685248,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "flag_simd": {
+      "bit": 68719476736,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "flag_expiry_skip": {
+      "bit": 137438953472,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
     }
   }
 }

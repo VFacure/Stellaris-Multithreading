@@ -69,9 +69,9 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 |---|---|---|---|
 | B1 | Fleet research: everything that scales with ship or fleet count, incl. logistics upkeep, the galaxy-changed flag, idle stationary fleets; `research/Fleet Performance.md` | none | done (B-23, Balthazar: `research/Fleet Performance.md`, 14 kernels mapped, defines map) |
 | B2 | Implement the top fleet fixes from B1 | B1 | partly done (B-24, Balthazar: 4096 fleet_parallel_grain, 8192 combat_no_copy, 16384 render_cap, code-patch framework); the rest runs in B-25 |
-| B3 | Implement the remaining fleet fixes from B1, one task per fix | B2 | running (B-27, Balthazar on Opus high; B-25/B-26 shipped the GUI caches 2^23–2^26 and 2^40) |
-| B4 | Pathfinding table: incremental rebuild, or coalesce rebuilds to once per day | B1 | queued |
-| B5 | Pathfinding off the main thread: a fleet waits a tick for its path | B4 | queued |
+| B3 | Implement the remaining fleet fixes from B1, one task per fix | B2 | done (B-25..B-27, Balthazar: GUI caches 2^23–2^26 and 2^40, ship_exp_idle 2^41, ai_ship_regen_weekly 2^42; rows 5/6/8 settled with evidence; row 7's logistics cache moves to B-28) |
+| B4 | Pathfinding table: incremental rebuild, or coalesce rebuilds to once per day | B1 | done (B-25: the direct rebuilds are galaxy generation and one player command, so there is no gain in play) |
+| B5 | Pathfinding off the main thread: a fleet waits a tick for its path | B4 | running (B-28, Balthazar on Opus high) |
 
 ## Line C: less work, done less often (Melchior)
 
@@ -80,9 +80,9 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 | C1 | End-of-project profiling kit: one guide and script for the owner's single vanilla-vs-modded comparison on the same late-game save (same seed, same days, same speed), plus the capture analysis that turns feature 16 and `smt_sample.exe` data into a hotspot list | none | done (M-52, Melchior) |
 | C2 | Engine-side defines: find the 4.6 defines that set update intervals and recalculation frequency, and have the DLL set better values in memory after load (no companion mod, no files); `research/Defines Quick Wins.md` lists each with its effect and risk | none | done (M-52, Melchior: feature 32768 define_tuning) |
 | C3 | Weekly AI: every AI empire's planet economy, job reshuffles and country updates settle weekly (monthly where it fits) on cached values; the player stays daily | none | done (M-53/M-54, Melchior: 65536 weekly_ai with daily planning at war, 131072 weekly_jobs; country economy is already monthly; planet daily left to C7) |
-| C4 | Coalesce modifier recalculation: a planet or empire marked dirty many times in one day recalculates once | none | running (M-57, Melchior, building on Caspar's modifier_cascade_gate 2^22) |
+| C4 | Coalesce modifier recalculation: a planet or empire marked dirty many times in one day recalculates once | none | done (M-57, Melchior: 2^51 modifier_coalesce on Caspar's 2^22 gate, rebuilds −28%) |
 | C5 | Spread AI thinking: each AI empire evaluates on its own day | none | done (M-53: AI empires plan on their own weekday, country index mod 7) |
-| C6 | Even coarser updates for empires the player has not met (monthly, scaled results), on top of C3's weekly AI | C3 | queued |
+| C6 | Even coarser updates for empires the player has not met (monthly, scaled results), on top of C3's weekly AI | C3 | running (M-58, Melchior on Opus high, after the P4 stub framework) |
 | C7 | Scripted events and triggers, engine side only (no event or script files edited): spread the periodic pulses across days and cache repeated trigger results within a day | none | queued |
 | C8 | Cheaper approximate maths where exactness doesn't matter (AI scoring, threat, fleet power estimates) | none | queued |
 | C9 | UI and rendering: throttle outliner, planet-view and tooltip refresh, and skip preparing off-screen systems (ghosting is acceptable) | none | queued |
@@ -113,7 +113,7 @@ that duplicates a task above; in that case fold their idea into that task instea
 | P1 | **stellaris-perf** ([Yidhar](https://github.com/Yidhar/stellaris-perf), 4.5.x, launcher plugin). Survey every optimization (fleet parallel grain, alloc cache, combat no-copy, flag SIMD and expiry skip, colony monthly batch, pop-jobs single pass, faction batch, modifier cascade gate, AI weight cache, fast save writer, render cap, GUI caches, and the off-by-default ones) into `research/Prior Art - stellaris-perf.md`. Map each to our task or a new port task, with their measured numbers. | none | done (B-24, Balthazar: `research/Prior Art - stellaris-perf.md`) |
 | P2 | Port the stellaris-perf solutions from P1, one task per solution or group, highest measured gain first | P1 | running (fleet/GUI ports: B-25 Balthazar; non-fleet ports: C-95 shipped save_fast_writer 2^19, pop_jobs_single_pass 2^20, save_fast_format 2^21, and C-96 Caspar on Fable medium does the rest) |
 | P3 | **stellaris-engine-fixes** ([Anodarai](https://github.com/Anodarai/stellaris-engine-fixes), 4.5.2–4.5.4, `winmm.dll` proxy). Survey every fix (file-lookup and script-loading speed-ups, frame skipping at max speed, combat bookkeeping, fleet automation, AI megastructure placement, AI income target, mimalloc, and the optional numeric fixes) into `research/Prior Art - stellaris-engine-fixes.md`. Map each to our tasks. Its `winmm.dll` proxy is the reference for the installer's loader (I4). | none | done (M-55, Melchior: `research/Prior Art - stellaris-engine-fixes.md`) |
-| P4 | Port the stellaris-engine-fixes solutions from P3, one task per solution or group | P3 | running (shipped: 262144 combat_skip_empty, 2^27 mega_afford_cache, 2^28 tick_batch, 2^29 fleet_intel_cache, 2^30 income_target_rounds, 2^48 mimalloc_heap; AI and numeric fixes in M-57, Melchior on Opus high; the four load-time ports wait for the loader) |
+| P4 | Port the stellaris-engine-fixes solutions from P3, one task per solution or group | P3 | running (M-57 added 2^49 ai_war_distance and 2^50 ai_survey_monthly; one rejected as slower, one tuning value skipped; the rest needs a mid-routine stub framework, M-58) |
 
 ## Integration (Star)
 
@@ -123,6 +123,7 @@ that duplicates a task above; in that case fold their idea into that task instea
 | I2 | Merge every finished line into one build and one validation report, and keep it merged as tasks land; the owner tests only the final build | finished tasks | queued |
 | I3 | Final audit: confirm the shipped product touches no script file (`.txt`, `.yml`, defines, mod folders); anything found moves into the DLL | all other tasks | queued |
 | I5 | Widen the feature mask from 32 to 64 bits (StartConfig, injector, adapters, tests), since the plan needs more features than 32 bits hold | none | done (C-95, Caspar: 64-bit mask) |
+| I6 | More than 64 features: a second mask word (or named features from the INI), since the 64 bits are nearly used | none | queued (Caspar after C-97) |
 | I4 | **Delivery: the release zip** (no installer exe, owner 2026-11-26). Finish the `winmm.dll` loader and the INI; a packaging script builds a stripped release `stellaris_mt.dll`, writes `SHA256SUMS` and the zip with player instructions (Defender exclusion, uninstall = delete). Earlier spec: It checks the exact Stellaris build, installs a loader so the DLL loads by itself when the game starts (no manual injection, no paused game), refuses multiplayer, and offers a clean uninstall and rollback. It changes nothing outside what it installs. Replaces today's manual `smt_inject.exe` step. | A1 | owner: parked. The installer waits until the owner considers the engine work stable (owner, 2026-11-26). Any loader work already started is kept, unfinished and unshipped |
 | V1 | **Review features 1–64** (Astra's work): check each against the vision and against how often the engine really calls it, improve whatever can be made faster or broader (for example cover more call sites or more routines of the same kind), keep what is already right, and rebuild anything that contradicts the vision | none | queued |
 

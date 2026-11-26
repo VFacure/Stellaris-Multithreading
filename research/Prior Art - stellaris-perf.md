@@ -54,11 +54,11 @@ the top of the GUI port order after the render cap.
 | `alloc_cache` | Per-thread recycler for blocks of 128 KB and more | Arena −7 to −8 % wall, −16 to −27 % CPU | C11 | 3 |
 | `pop_jobs_single_pass` | Skip the second, identical monthly `UpdatePopJobs` pass | Month start 346 → 310 ms | C3 / new port | 4 |
 | `save_fast_format` | Plain integer formatting for the save's `printf` formats (verified byte-identical at load) | Save phase 617 → 572 ms | C10 | 5 |
-| `colony_monthly_batch` (2) | Forced colony refreshes once per colony pass, node frozen during the pass | Month start 370 → 345 / 397 → 349 ms | C4 | 6 |
-| `pop_faction_batch` (2) | Faction support and approval once per monthly window | Month start 345 → 335 ms | C4 / C3 | 7 |
-| `pop_jobs_node_batch` (2) | Skip two forced node refreshes per new pop group | First pop-job pass 49.8 → 41.4 ms | C4 | 8 |
-| `flag_simd` | SSE2 scan for `has_*_flag` | Part of the all-on set | C7 | 9 |
-| `flag_expiry_skip` | Skip the daily expiry of flag containers without timers | Part of the all-on set | C7 | 10 |
+| `colony_monthly_batch` (2) | Forced colony refreshes once per colony pass, node frozen during the pass | Month start 370 → 345 / 397 → 349 ms | **Bit 2^33 `colony_monthly_batch`**, built ([Colony Monthly Batch](Colony%20Monthly%20Batch.md)) | 6 |
+| `pop_faction_batch` (2) | Faction support and approval once per monthly window | Month start 345 → 335 ms | not applicable on 4.6.0: the engine already refreshes factions once a day in parallel ([Pop Faction Batch](Pop%20Faction%20Batch.md)) | 7 |
+| `pop_jobs_node_batch` (2) | Skip two forced node refreshes per new pop group | First pop-job pass 49.8 → 41.4 ms | **Bit 2^35 `pop_jobs_node_batch`**, built ([Pop Jobs Node Batch](Pop%20Jobs%20Node%20Batch.md)) | 8 |
+| `flag_simd` | SSE2 scan for `has_*_flag` | Part of the all-on set | **Bit 2^36 `flag_simd`**, built ([Flag Scan](Flag%20Scan.md)) | 9 |
+| `flag_expiry_skip` | Skip the daily expiry of flag containers without timers | Part of the all-on set | **Bit 2^37 `flag_expiry_skip`**, built ([Flag Scan](Flag%20Scan.md)) | 10 |
 | `ai_weight_cache` | Memoise scripted weights per (weight, scope) within one AI phase | AI phase 15.5 → 15.4 ms | C8 / C5 | 11 |
 | `ai_nested_inline` (off) | Nested parallel-fors inside a country's AI update run inline | Within noise | A4 | 12 |
 | `ai_parallel_lpt` (off) | Heaviest country first in the AI parallel-for | No gain | A4 | 13 |
@@ -245,3 +245,26 @@ rule.
   vtables, and the engine reads its clock through `QueryPerformanceCounter` at 101 places, so the timer cannot be found
   from its import. The define `OUTLINER_UPDATE_EVERY_N_FRAMES` (`0x33412cc`) is still read by no instruction. They
   measured −0.1 % and did not ship it.
+
+### Outliner, tried from the widget side (B-27)
+
+Still not located. What was tried, so the next attempt starts further on:
+
+- **The GUI type strings.** The outliner's rows are named in `.rdata` (181 strings, from
+  `outliner_member_fleet_entry_window` `0x26385a0` to `outliner_title_entry_window` `0x26384e0` and the `OUTLINER_*` keys).
+- **The window.** `outliner_title_entry_window` is used only by `0x1623a40` (2,284 bytes, six uses), which builds the
+  group title rows. Its one caller, `0x13f8a20` (766 bytes), reads `outliner_min_size` and `outliner_window_margin`,
+  calls `0x1623a40` for 27 groups, and is the only pointer at `0x26105b8`. It is the outliner window's set-up.
+- **Its vtable.** There is no RTTI, and `.rdata` holds vtables back to back. Lined up against the fleet manager view's
+  vtable (start `0x25f3178`, its `Update` `0x125b660` in slot 55), the best match is a vtable at `0x2610410`, with
+  12 shared base slots. Set-up is in slot 53, as the fleet view's set-up is.
+- **Slot 55 is not the outliner's update.** It is a five-byte thunk (`0x13f8d20`: `xor edx, edx ; jmp [vtable+0xe0]`)
+  to a 50-byte base routine (`0x1df1c90`) that forwards to the window's child. `0x13f8d30` (1,634 bytes, next to the
+  set-up) makes about 40 virtual calls; it looks like layout, not a timed refresh.
+- **The fleet rows.** `OUTLINER_FLEET_STATUS` is read by `0x160f140`, `0x1610bc0` and `0x1613110`, each held in a vtable
+  of the row widgets (`.rdata` `0x2639a00`, `0x263bec0`, `0x263c288`, `0x263c758`). Lined up the same way, none of
+  those vtables shares more than four slots with the fleet view, so the row's update slot cannot be read off them.
+
+Next step: find which of the row routines the frame loop reaches, by walking from the GUI's per-frame update
+(`CTooltipManager::Update`'s caller, B-26) down to the outliner window's child. Then throttle that call at its site,
+as `fleet_reinforce_throttle` does.

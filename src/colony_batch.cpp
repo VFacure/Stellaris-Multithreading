@@ -33,6 +33,11 @@ thread_local Pass pass;
 
 std::atomic<std::uint64_t> passes{0}, refreshed{0}, frozen_rebuilds{0}, cached_skipped{0}, groups_deferred{0}, flushes_held{0};
 
+// pop_jobs_node_batch: where the two forced pop group rebuilds of the job assignment return to. Zero while the
+// feature is off; no call returns to address zero.
+std::uintptr_t job_returns[2] = {0, 0};
+std::atomic<std::uint64_t> job_rebuilds_skipped{0};
+
 bool listed(const std::uintptr_t* returns, std::size_t count, std::uintptr_t return_address) noexcept {
     for (std::size_t i = 0; i < count; ++i)
         if (returns[i] == return_address) return true;
@@ -80,6 +85,12 @@ void configure_colony_batch(const unsigned char* base, const ColonyBatchLayout& 
 }
 
 void node_rebuild_entry(void* node) {
+    // The hook is entered by a jump, so this is the engine caller's return address.
+    const auto caller = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
+    if (caller == job_returns[0] || caller == job_returns[1]) {
+        job_rebuilds_skipped.fetch_add(1, std::memory_order_relaxed);
+        return;
+    }
     Pass& running = pass;
     if (running.colony) {
         if (node == running.node) {
@@ -87,8 +98,6 @@ void node_rebuild_entry(void* node) {
             frozen_rebuilds.fetch_add(1, std::memory_order_relaxed);
             return;
         }
-        // The hook is entered by a jump, so this is the engine caller's return address.
-        const auto caller = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
         if (running.deferred_count < colony_batch_max_deferred && listed(group_returns, group_return_count, caller)) {
             running.deferred[running.deferred_count++] = node;
             groups_deferred.fetch_add(1, std::memory_order_relaxed);
@@ -148,6 +157,24 @@ std::uint64_t colony_monthly_pass_entry(void* colony, void* demography, void* ra
     }
     return result;
 }
+
+bool pop_jobs_node_routines_match(const unsigned char* base, const BuildAdapter& build) noexcept {
+    const auto& layout = build.pop_jobs_node_batch;
+    for (const Routine* routine : {&layout.rebuild, &layout.promotions})
+        if (!routine->size || !expected_code(base + routine->rva, routine->size, routine->sha256)) return false;
+    if (layout.call_length == 0 || layout.source_site == layout.created_site) return false;
+    for (const std::uintptr_t site : {layout.source_site, layout.created_site})
+        if (site < layout.promotions.rva || site + layout.call_length > layout.promotions.rva + layout.promotions.size) return false;
+    return true;
+}
+
+void configure_pop_jobs_node_batch(const unsigned char* base, const PopJobsNodeLayout& layout) noexcept {
+    const auto image = reinterpret_cast<std::uintptr_t>(base);
+    job_returns[0] = image + layout.source_site + layout.call_length;
+    job_returns[1] = image + layout.created_site + layout.call_length;
+}
+
+std::uint64_t pop_jobs_node_skipped() noexcept { return job_rebuilds_skipped.load(std::memory_order_relaxed); }
 
 ColonyBatchCounts colony_batch_counts() noexcept {
     return {passes.load(std::memory_order_relaxed), refreshed.load(std::memory_order_relaxed),

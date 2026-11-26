@@ -163,7 +163,8 @@ def fixture(binary, manifest_path, output):
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     if manifest['executable']['sha256'] != binary.sha256:
         raise SystemExit('The manifest names another executable')
-    patches = manifest['code_patches']
+    # Only this tool's features: other features' patches (tools/ai_code_patches.py) have fixtures of their own.
+    patches = [p for p in manifest['code_patches'] if p['feature'] in FEATURE_BITS]
     data = bytearray(b'SMTPAT01' + struct.pack('<I', len(patches)))
     for patch in patches:
         routine = patch['routine']

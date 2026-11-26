@@ -15,10 +15,10 @@ Both fixes are adopted from stellaris-engine-fixes by Anodarai (MIT, https://git
 - ai_war_distance: CalcGoingToWarScoreAgainst scales a war target's score by
       factor = max(WAR_DECLARATION_MINIMUM_SCORE, 1.0 - d * WAR_DECLARATION_MALUS)   for d > WAR_DECLARATION_MALUS_DISTANCE
   where d is the distance in jumps (0 when bordering). The define's own comment says the malus is "per jump above the
-  malus distance", and with the vanilla defines (6 jumps, 0.1) any target past the distance already gets the minimum.
-  The 19 bytes `cmp ebp,[DIST] ; jle skip ; movsxd rax,ebp ; imul rax,[MALUS]` become
-  `mov eax,ebp ; sub eax,[DIST] ; jle skip ; imul rax,[MALUS] ; nop`, which multiplies d - DIST instead. Every define
-  operand is checked against the defines map (NAI category) and the skip target against the clamp's end.
+  malus distance", so a target one jump past the distance is not meant to lose d * MALUS at once.
+  The 11 bytes `cmp ebp,[DIST] ; jle skip ; movsxd rax,ebp` become `mov eax,ebp ; sub eax,[DIST] ; jle skip ; nop`,
+  so the engine's own `imul rax,[MALUS]` that follows multiplies d - DIST (positive there, zero-extended) instead of d.
+  Every define operand is checked against the defines map (NAI category) and the skip target against the clamp's end.
 - ai_survey_monthly: an AI's MonthlyUpdate empties its list of systems its science ships could not survey only in the
   month equal to `country id % 12`: `cmp ecx,r8d ; jne +4 ; mov [rsi+5Ch],r14d` with r14d = 0. The `jne` becomes a
   two-byte NOP, so the list is emptied every month and each listed system is tried again once a month.
@@ -69,13 +69,12 @@ def war_distance_site(binary, text_rva, text):
     clamp_end = hits[0] + len(head)
     if skip != clamp_end:
         raise SystemExit(f'ai_war_distance: the skip lands at {skip:#x}, not after the clamp at {clamp_end:#x}')
-    # mov eax,ebp ; sub eax,[DIST] ; jle skip ; imul rax,[MALUS] ; nop
+    # mov eax,ebp ; sub eax,[DIST] ; jle skip ; nop   (the engine's imul rax,[MALUS] follows, unchanged)
     patched = (bytes.fromhex('89e8') + b'\x2b\x05' + struct.pack('<i', distance - (site + 8)) +
-               b'\x7e' + struct.pack('<b', skip - (site + 10)) +
-               bytes.fromhex('480faf05') + struct.pack('<i', malus - (site + 18)) + b'\x90')
+               b'\x7e' + struct.pack('<b', skip - (site + 10)) + b'\x90')
     start, size = routine_of(binary, site)
     return dict(name='ai_war_distance', feature='ai_war_distance', routine_rva=start, routine_size=size, site=site,
-                original=binary.read(site, 19), patched=patched,
+                original=binary.read(site, 11), patched=patched,
                 evidence=dict(distance_define=hex(distance), malus_define=hex(malus), minimum_define=hex(minimum),
                               skip=hex(skip)))
 

@@ -222,6 +222,21 @@ struct ColonyBatchLayout {
     const GuiCallSite* group_sites=nullptr; std::size_t group_site_count=0;
 };
 
+// Pop-job node batch (feature pop_jobs_node_batch, Caspar; colony_batch.hpp): the node rebuild routine, hooked, and
+// the job assignment's promotion routine, which holds the two rebuild calls the feature skips: the source pop group's
+// node, then the node of the pop group the promotion created. tools/pop_jobs_node_batch.py checks both sites against
+// the instructions. Empty when the build does not offer it.
+struct PopJobsNodeLayout { Routine rebuild; Routine promotions; std::uintptr_t source_site=0, created_site=0; std::uint32_t call_length=0; };
+
+// Flag scan (features flag_simd and flag_expiry_skip, Caspar; flag_scan.hpp): the has-flag trigger's evaluator and the
+// flag container's daily update, each hooked by its own feature. Then the trigger's dynamic-flag quad word, its
+// 16-bit flag id and the table offset of its container virtual, and the container's id array, count and days array.
+// tools/flag_scan.py checks every field against the instructions. Empty when the build offers neither feature.
+struct FlagScanLayout {
+    Routine has_flag; Routine update_flags;
+    std::size_t trigger_dynamic=0, trigger_flag=0, trigger_get_flags=0, flags_ids=0, flags_count=0, flags_days=0;
+};
+
 // Everything version-specific about one exact executable, generated from its
 // reviewed manifest (research/builds/<id>/manifest.json). A feature bit absent
 // from `features` is unavailable on that build and is never hooked.
@@ -308,7 +323,9 @@ struct BuildAdapter {
     CascadeGateLayout modifier_cascade_gate;
     AllocCacheLayout alloc_cache;
     ColonyBatchLayout colony_monthly_batch;
+    PopJobsNodeLayout pop_jobs_node_batch;
     ShipDailyLayout ship_daily;
+    FlagScanLayout flag_scan;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

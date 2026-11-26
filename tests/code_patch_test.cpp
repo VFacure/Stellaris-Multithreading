@@ -240,6 +240,14 @@ int main(int argc, char** argv) {
     const smt::BuildAdapter* build = smt::find_build_id(argv[1]);
     check(build, "named build is reviewed");
     constexpr std::uint32_t patch_features = smt::fleet_parallel_grain | smt::combat_no_copy;
+    // Only this test's features: the AI patches (ai_code_patches_test) share the table.
+    std::vector<smt::CodePatch> own_patches;
+    for (std::size_t i = 0; i < build->code_patch_count; ++i)
+        if (build->code_patches[i].feature & patch_features) own_patches.push_back(build->code_patches[i]);
+    smt::BuildAdapter own_build = *build;
+    own_build.code_patches = own_patches.data();
+    own_build.code_patch_count = own_patches.size();
+    build = &own_build;
     check((build->features & patch_features) == patch_features && build->code_patch_count == 2, "named build offers both patches");
     auto fixtures = read_fixture(argv[2]);
     check(fixtures.size() == build->code_patch_count, "one fixture record per reviewed patch");

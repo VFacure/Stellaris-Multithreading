@@ -35,6 +35,17 @@ changelog entry that lands it. Where code is ported closely, the original MIT no
   - each thread's last big blocks kept and handed out again (bit 2^32, their `alloc_cache`). The address table and
     the size classes follow their source closely. The cache here asks the allocator's own size routine instead of
     the heap, and hooks `free` instead of the base release, so that it stacks on a replaced allocator;
+  - a colony's modifier node frozen during its monthly pass, with the forced refreshes made once at the end and the
+    flush held (bit 2^33, their `colony_monthly_batch`). The hooks, the call sites and the order of the work at the
+    end of the pass follow their source closely. Here the node is rebuilt once when the pass begins, and one
+    invalidation ends the pass;
+  - the two forced rebuilds after a promotion into a new pop group skipped (bit 2^35, their `pop_jobs_node_batch`).
+    Telling the two calls by their return address on the shared rebuild hook is their method; here they are skipped
+    for every caller of the promotion routine, not only inside a pop-job pass;
+  - a has-flag trigger's scan eight ids per step, and the daily flag update skipped for containers with no timed flag
+    (bits 2^36 and 2^37, their `flag_simd` and `flag_expiry_skip`). The two SSE2 scans follow their source closely.
+    Here a container without flags to count is passed to the engine only when it is small, and the counters are
+    kept per thread;
   - the GUI's fleet power answers kept for up to a second (bit 2^23, their `ui_power_cache` and `fleet_manager_cache`);
   - the upgrade button's affordability answer kept while no input happens (bit 2^24, their `fleet_upgrade_cache`; the
     input rule follows their `perf_input`);
@@ -59,6 +70,9 @@ changelog entry that lands it. Where code is ported closely, the original MIT no
     answers to keep per (country, owner), per country and per system is their decomposition;
   - the income target loop's rounds after the first counted, not run (bit 2^30, their `fast_income_target`). Setting
     the total and the count to the round before the last, at round 1, and letting the engine finish is their method.
+  - the war score's distance malus counted per jump above the malus distance (bit 2^49, their `war_distance_slope`);
+    rewriting the comparison as a subtraction, so the engine's own multiply takes `d - DISTANCE`, is their method;
+  - the survey blacklist emptied every month (bit 2^50, their `survey_blacklist_monthly`).
 
   The idea is re-implemented; their code and byte patterns are not copied. `tools/engine_fixes_sites.py` reads their
   patterns from a local checkout to measure which still match an executable; it ships none of them.

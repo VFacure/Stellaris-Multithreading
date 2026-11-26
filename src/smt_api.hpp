@@ -56,6 +56,15 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     // Caspar. While a colony's monthly pass runs, its modifier node is frozen and the modifier flush is held; the
     // refreshes the pass forces are made once, when it ends (colony_batch.hpp; from stellaris-perf).
     colony_monthly_batch = 1ull<<33,
+    // Caspar. The two modifier rebuilds the pop-job assignment forces for every pop group a promotion creates are
+    // skipped; the nodes are rebuilt by their next reader (colony_batch.hpp; from stellaris-perf).
+    pop_jobs_node_batch = 1ull<<35,
+    // Caspar. A has-flag trigger's scan of the flag id array runs eight ids per step (flag_scan.hpp; from
+    // stellaris-perf).
+    flag_simd = 1ull<<36,
+    // Caspar. A flag container with no timed flag is not handed to the engine's daily flag update (flag_scan.hpp; from
+    // stellaris-perf).
+    flag_expiry_skip = 1ull<<37,
     // Balthazar (2^23-2^26, 2^40-2^47). The GUI's fleet power answers kept per fleet for up to a second, the same game
     // day (fleet_power_cache.hpp; from stellaris-perf).
     fleet_power_cache = 1ull<<23,
@@ -79,8 +88,18 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     ai_ship_regen_weekly = 1ull<<42,
     // Melchior (2^48-2^55). New blocks of the executable's C runtime heap come from mimalloc; blocks of the old heap
     // stay on it (heap_swap.hpp; from stellaris-engine-fixes by Anodarai, MIT; mimalloc by Microsoft, MIT).
-    mimalloc_heap = 1ull << 48 };
-constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|pop_jobs_single_pass|save_fast_format|modifier_cascade_gate|alloc_cache|colony_monthly_batch|income_target_rounds|fleet_intel_cache|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly;
+    mimalloc_heap = 1ull << 48,
+    // Melchior. Code patches from stellaris-engine-fixes (Anodarai, MIT), re-implemented (code_patch.hpp,
+    // tools/ai_code_patches.py): the AI war score's distance malus counts the jumps above
+    // WAR_DECLARATION_MALUS_DISTANCE, as the define says, instead of every jump;
+    ai_war_distance = 1ull << 49,
+    // an AI's list of systems its science ships could not survey is emptied every month, not once a year.
+    ai_survey_monthly = 1ull << 50,
+    // Melchior (C4). On top of modifier_cascade_gate: an AI country's node is rebuilt by the gate at its first held
+    // invalidation of a game day; later ones that day are left to the engine's own single rebuild
+    // (modifier_coalesce.hpp). Needs modifier_cascade_gate.
+    modifier_coalesce = 1ull << 51 };
+constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|pop_jobs_single_pass|save_fast_format|modifier_cascade_gate|alloc_cache|colony_monthly_batch|pop_jobs_node_batch|flag_simd|flag_expiry_skip|income_target_rounds|fleet_intel_cache|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly|ai_war_distance|ai_survey_monthly|modifier_coalesce;
 enum Status : std::uint32_t {
     ok=0, invalid_config=1, unsupported_build=2, modified_code=3,
     hook_error=4, already_initialized=5, system_error=6,

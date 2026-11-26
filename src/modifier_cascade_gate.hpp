@@ -45,4 +45,13 @@ struct CascadeGateCounts {
     std::uint64_t undecided;   // reviewed-site invalidations passed to the engine: lock taken or content unreadable
 };
 CascadeGateCounts cascade_gate_counts() noexcept;
+
+// Feature modifier_coalesce (Melchior, C4; modifier_coalesce.hpp) plugs in here. Null: the gate exactly as
+// described above. Set: `defer` is asked at every held invalidation before anything is read (true: return and
+// leave the node to the engine), and `settle` turns the gate's verdict after its rebuild into the one acted on.
+struct CascadeCoalescer {
+    bool (*defer)(const void* node, std::size_t site);
+    bool (*settle)(const void* node, std::size_t site, bool same, bool readable, std::uint64_t after);
+};
+extern const CascadeCoalescer* volatile cascade_gate_coalescer;
 }

@@ -21,8 +21,8 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
                 weekly_ai=65536, fleet_parallel_grain=4096, combat_no_copy=8192,
                 render_cap=16384, weekly_jobs=131072, research_cadence=256,
                 combat_skip_empty=262144, fleet_power_cache=2**23,
-                mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, pop_jobs_single_pass=2**20, save_fast_format=2**21, modifier_cascade_gate=2**22, alloc_cache=2**32, colony_monthly_batch=2**33,
-                income_target_rounds=2**30, fleet_intel_cache=2**29, mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40)
+                mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, pop_jobs_single_pass=2**20, save_fast_format=2**21, modifier_cascade_gate=2**22, alloc_cache=2**32, colony_monthly_batch=2**33, pop_jobs_node_batch=2**35, flag_simd=2**36, flag_expiry_skip=2**37,
+                income_target_rounds=2**30, fleet_intel_cache=2**29, mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40, ship_exp_idle=2**41, ai_ship_regen_weekly=2**42, ai_war_distance=2**49, ai_survey_monthly=2**50, modifier_coalesce=2**51)
 # The feature mask is 64 bits wide (smt_api.hpp): every feature is one distinct bit below 2**64.
 FEATURE_MASK_BITS = 64
 if len(set(FEATURES.values())) != len(FEATURES) or any(
@@ -35,7 +35,7 @@ NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'strin
              resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[],
              fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[],
              combat_skip_empty=[], fleet_power_cache=[],
-             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[])
+             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -44,10 +44,10 @@ GUARD = 'multiplayer_flag'
 PARALLEL_FEATURES_FROM = 128
 # Features at or above PARALLEL_FEATURES_FROM that split no work, so they need no multiplayer guard.
 SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_empty', 'fleet_power_cache',
-                   'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'alloc_cache', 'colony_monthly_batch',
-                   'income_target_rounds', 'fleet_intel_cache', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache')
+                   'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'alloc_cache', 'colony_monthly_batch', 'pop_jobs_node_batch', 'flag_simd', 'flag_expiry_skip',
+                   'income_target_rounds', 'fleet_intel_cache', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce')
 # Code patches (Balthazar): features whose only effect is a reviewed in-place patch (src/code_patch.hpp).
-CODE_PATCH_FEATURES = ('fleet_parallel_grain', 'combat_no_copy')
+CODE_PATCH_FEATURES = ('fleet_parallel_grain', 'combat_no_copy', 'ai_war_distance', 'ai_survey_monthly')
 CODE_PATCH_MAX_BYTES = 16
 DEFINE_KINDS = ('int32', 'fixed64')
 # mimalloc heap (Melchior): the static C runtime's heap routines, in HeapSwapLayout's order.
@@ -680,6 +680,48 @@ def tooltip_cache_literal(manifest, mask):
             f'{t["max_age_ms"]},{t["settle_ms"]}}}')
 
 
+# Ship daily update (Balthazar; src/ship_daily.hpp): its routines, the update's return address after the regen call, and
+# the fields, in ShipDailyLayout's order. tools/ship_daily.py reads every one from the instructions.
+SHIP_DAILY_ROUTINES = ('update', 'experience', 'regen', 'owner')
+SHIP_DAILY_GLOBALS = ('fleet_registry_global', 'null_fleet_global')
+SHIP_DAILY_FIELDS = ('ship_fleet_id', 'fleet_id', 'fleet_combat', 'combat_count', 'fleet_combat_flag')
+SHIP_DAILY_SHIP = ('hull', 'hull_max', 'hull_rate', 'armor', 'armor_max', 'armor_ratio', 'armor_rate',
+                   'shield', 'shield_max', 'shield_ratio', 'shield_rate')
+
+
+def check_ship_daily(build, daily, mask):
+    name = f'{build}.ship_daily'
+    if not mask & FEATURES['weekly_ai']:
+        raise SystemExit(f'{name}: needs weekly AI qualified (its registry shape, country lookup and cadence)')
+    for r in SHIP_DAILY_ROUTINES:
+        check_routine(f'{name}.{r}', daily[r])
+    update = daily['update']
+    ret = hexnum(daily['regen_return'], f'{name}.regen_return')
+    if not hexnum(update['rva'], 'update') + 5 <= ret <= hexnum(update['rva'], 'update') + update['size']:
+        raise SystemExit(f'{name}.regen_return must lie inside the update')
+    for key in SHIP_DAILY_GLOBALS + ('exp_gain_global',):
+        if hexnum(daily[key], f'{name}.{key}') % 8:
+            raise SystemExit(f'{name}.{key}: a pointer or fixed-point global is 8-byte aligned')
+    for key in SHIP_DAILY_FIELDS + ('fleet_owner_id',):
+        if hexnum(daily[key], f'{name}.{key}') % 4:
+            raise SystemExit(f'{name}.{key}: a 32-bit field is 4-byte aligned')
+    ship = [hexnum(daily[k], f'{name}.{k}') for k in SHIP_DAILY_SHIP]
+    if len(set(ship)) != len(ship) or any(v % 8 for v in ship):
+        raise SystemExit(f'{name}: the ship fields are distinct and 8-byte aligned')
+    if not daily.get('evidence'):
+        raise SystemExit(f'{name} needs its evidence')
+
+
+def ship_daily_literal(manifest, mask):
+    if not mask & (FEATURES['ship_exp_idle'] | FEATURES['ai_ship_regen_weekly']):
+        return '{}'
+    d = manifest['ship_daily']
+    routines = ','.join(f'{{{d[r]["rva"]},{d[r]["size"]},"{d[r]["sha256"]}"}}' for r in SHIP_DAILY_ROUTINES)
+    return (f'{{{routines},{d["regen_return"]},{d["fleet_registry_global"]},{d["null_fleet_global"]},'
+            f'{",".join(d[k] for k in SHIP_DAILY_FIELDS)},{d["exp_gain_global"]},{d["fleet_owner_id"]},'
+            f'{",".join(d[k] for k in SHIP_DAILY_SHIP)}}}')
+
+
 def check_cursor_path_cache(build, cache, mask):
     if not mask & FEATURES['weekly_ai']:
         raise SystemExit(f'{build}.cursor_path_cache: needs weekly AI qualified (its game date fields)')
@@ -938,6 +980,78 @@ def colony_batch_literal(ident, manifest, mask, lines):
                            [str(b['clear_node_bit']), str(b['call_length']), cached, group]) + '}')
 
 
+# Pop-job node batch (Caspar): the node rebuild routine, hooked, and the promotion routine that holds the two rebuild
+# calls the DLL skips. tools/pop_jobs_node_batch.py checks both sites against the instructions.
+POP_JOBS_NODE_ROUTINES = ('rebuild', 'promotions')
+POP_JOBS_NODE_SITES = ('source_site', 'created_site')
+POP_JOBS_NODE_CALL_LENGTH = 5
+
+
+def check_pop_jobs_node(build, batch):
+    name = f'{build}.pop_jobs_node_batch'
+    for routine in POP_JOBS_NODE_ROUTINES:
+        check_routine(f'{name}.{routine}', batch[routine])
+    if batch['rebuild']['rva'] == batch['promotions']['rva']:
+        raise SystemExit(f'{name}: the routines must differ')
+    if batch['call_length'] != POP_JOBS_NODE_CALL_LENGTH:
+        raise SystemExit(f'{name}: a reviewed site is a {POP_JOBS_NODE_CALL_LENGTH}-byte call')
+    holder = batch['promotions']
+    begin, rebuild = int(holder['rva'], 16), int(batch['rebuild']['rva'], 16)
+    sites = [hexnum(batch[key], f'{name}.{key}') for key in POP_JOBS_NODE_SITES]
+    if sites[0] == sites[1]:
+        raise SystemExit(f'{name}: the two sites must differ')
+    for key, at in zip(POP_JOBS_NODE_SITES, sites):
+        if not begin <= at <= begin + holder['size'] - POP_JOBS_NODE_CALL_LENGTH:
+            raise SystemExit(f'{name}.{key} lies outside the promotion routine')
+        if not any(e['kind'] == 'call' and int(e['offset'], 16) == at - begin and int(e['target'], 16) == rebuild
+                   for e in holder['externals']):
+            raise SystemExit(f'{name}.{key} is not a call of the rebuild routine')
+    if not batch.get('evidence'):
+        raise SystemExit(f'{name}: needs the evidence of what the two sites rebuild')
+
+
+def pop_jobs_node_literal(manifest, mask):
+    if not mask & FEATURES['pop_jobs_node_batch']:
+        return '{}'
+    b = manifest['pop_jobs_node_batch']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return ('{' + ','.join([routine(b[name]) for name in POP_JOBS_NODE_ROUTINES] + [b[name] for name in POP_JOBS_NODE_SITES] +
+                           [str(b['call_length'])]) + '}')
+
+
+# Flag scan (Caspar; features flag_simd and flag_expiry_skip): the has-flag trigger's evaluator and the flag
+# container's daily update, each hooked by its own feature, and the trigger and container fields the hooks read, in
+# FlagScanLayout's order. tools/flag_scan.py reads every one from the instructions.
+FLAG_SCAN_ROUTINES = ('has_flag', 'update_flags')
+FLAG_SCAN_FIELDS = ('trigger_dynamic', 'trigger_flag', 'trigger_get_flags', 'flags_ids', 'flags_count', 'flags_days')
+FLAG_SCAN_FEATURES = ('flag_simd', 'flag_expiry_skip')
+
+
+def check_flag_scan(build, scan):
+    name = f'{build}.flag_scan'
+    for routine in FLAG_SCAN_ROUTINES:
+        check_routine(f'{name}.{routine}', scan[routine])
+    if scan['has_flag']['rva'] == scan['update_flags']['rva']:
+        raise SystemExit(f'{name}: the routines must differ')
+    field = {key: hexnum(scan[key], f'{name}.{key}') for key in FLAG_SCAN_FIELDS}
+    if field['trigger_get_flags'] % 8 or field['trigger_dynamic'] % 8 or field['flags_ids'] % 8 or field['flags_days'] % 8:
+        raise SystemExit(f'{name}: a pointer, a quad word and a table offset are 8-byte aligned')
+    if field['trigger_flag'] % 2 or field['flags_count'] % 4:
+        raise SystemExit(f'{name}: the flag id is 2-byte aligned and the count 4-byte aligned')
+    if len({field['flags_ids'], field['flags_count'], field['flags_days']}) != 3 or field['trigger_dynamic'] == field['trigger_flag']:
+        raise SystemExit(f'{name}: the fields of one object must differ')
+    if not scan.get('evidence'):
+        raise SystemExit(f'{name}: needs the evidence of what the two routines are')
+
+
+def flag_scan_literal(manifest, mask):
+    if not mask & (FEATURES['flag_simd'] | FEATURES['flag_expiry_skip']):
+        return '{}'
+    s = manifest['flag_scan']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return '{' + ','.join([routine(s[name]) for name in FLAG_SCAN_ROUTINES] + [s[name] for name in FLAG_SCAN_FIELDS]) + '}'
+
+
 # Allocation cache (Caspar): the engine's operator new and free and the three base routines under them;
 # tools/alloc_cache.py checks them against the instructions.
 ALLOC_CACHE_ROUTINES = ('operator_new', 'free', 'malloc_base', 'free_base', 'size_base')
@@ -1112,10 +1226,25 @@ def load(path):
         check_alloc_cache(build, manifest['alloc_cache'])
     elif 'alloc_cache' in manifest:
         raise SystemExit(f'{build}: allocation cache data present while the feature is not qualified')
+    if mask & (FEATURES['ship_exp_idle'] | FEATURES['ai_ship_regen_weekly']):
+        check_ship_daily(build, manifest['ship_daily'], mask)
+    elif 'ship_daily' in manifest:
+        raise SystemExit(f'{build}: ship daily data present while neither ship daily feature is qualified')
     if mask & FEATURES['colony_monthly_batch']:
         check_colony_batch(build, manifest['colony_monthly_batch'])
     elif 'colony_monthly_batch' in manifest:
         raise SystemExit(f'{build}: colony batch data present while the feature is not qualified')
+    if mask & FEATURES['pop_jobs_node_batch']:
+        check_pop_jobs_node(build, manifest['pop_jobs_node_batch'])
+    elif 'pop_jobs_node_batch' in manifest:
+        raise SystemExit(f'{build}: pop-job node batch data present while the feature is not qualified')
+    if mask & (FEATURES['flag_simd'] | FEATURES['flag_expiry_skip']):
+        check_flag_scan(build, manifest['flag_scan'])
+    elif 'flag_scan' in manifest:
+        raise SystemExit(f'{build}: flag scan data present while neither flag feature is qualified')
+    coalesce_needs = FEATURES['modifier_cascade_gate'] | FEATURES['weekly_ai']
+    if mask & FEATURES['modifier_coalesce'] and mask & coalesce_needs != coalesce_needs:
+        raise SystemExit(f'{build}.modifier_coalesce: needs modifier_cascade_gate and weekly_ai qualified')
     if mask & FEATURES['mimalloc_heap']:
         check_mimalloc_heap(build, manifest['mimalloc_heap'])
     elif 'mimalloc_heap' in manifest:
@@ -1246,7 +1375,10 @@ def adapter_header(manifest, mask):
               f'    {cursor_path},',
               f'    {cascade_gate},',
               f'    {alloc_cache_literal(manifest, mask)},',
-              f'    {colony_batch}',
+              f'    {colony_batch},',
+              f'    {pop_jobs_node_literal(manifest, mask)},',
+              f'    {ship_daily_literal(manifest, mask)},',
+              f'    {flag_scan_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

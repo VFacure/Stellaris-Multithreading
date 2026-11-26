@@ -161,10 +161,11 @@ __attribute__((noinline)) static void fake_flush(void* manager) {
 }
 // Called through volatile pointers so that each call goes to the routine's entry, where the hook sits.
 static const smt::ModifierFlush volatile flush_entry = &fake_flush;
+static const smt::ColonyCachedValues volatile cached_entry = &fake_cached;
 
 // ---- A pass: the steps the stand-in monthly pass runs, on the engine's routines ----
 enum class Op { read, invalidate, add_pops, remove_pops, add_new, add_existing, move_new, move_existing, flush, nested_pass,
-                set_clear, cached_changes, dirty, other_thread };
+                set_clear, cached_changes, dirty, other_thread, cached_direct };
 struct Step { Op op; int a; int b; };
 struct Script { std::vector<Step> steps; std::vector<Step> nested; };
 static unsigned char pass_token_a, pass_token_b;
@@ -248,6 +249,8 @@ static void run_step(const Step& step, const Script& script) {
         case Op::set_clear: set_flag(at(step.a), step.b != 0); break;
         case Op::cached_changes: at(step.a).cached_changes = step.b != 0; break;
         case Op::dirty: at(step.a).node[node_dirty] = 1; break;
+        // The cached values asked for by a caller that is not one of the reviewed sites.
+        case Op::cached_direct: cached_entry(at(step.a).block.get(), at(step.a).block.get() + layout->colony_modifier); break;
         case Op::other_thread: {
             std::thread other([&] {
                 unsigned char other_key[16] = {};
@@ -346,6 +349,7 @@ struct Model {
             case Op::set_clear: clear[static_cast<std::size_t>(s.a)] = s.b != 0; break;
             case Op::cached_changes: changes[static_cast<std::size_t>(s.a)] = s.b != 0; break;
             case Op::dirty: dirty[static_cast<std::size_t>(s.a)] = 1; break;
+            case Op::cached_direct: out.push_back({Kind::cached, s.a}); break;
             case Op::other_thread: {  // another thread has no pass: everything it does is the engine's
                 const int running = frozen;
                 frozen = -1;
@@ -439,7 +443,8 @@ static Script random_script(std::mt19937& random) {
             case 27: case 28: case 29: return {Op::flush, 0, 0};
             case 30: return {Op::set_clear, colony(), static_cast<int>(random() % 4 == 0)};
             case 31: case 32: return {Op::cached_changes, colony(), static_cast<int>(random() % 2)};
-            case 33: case 34: case 35: case 36: return {Op::dirty, any(), 0};
+            case 33: case 34: case 35: return {Op::dirty, any(), 0};
+            case 36: return {Op::cached_direct, colony(), 0};
             case 37: return random() % 12 == 0 ? Step{Op::other_thread, colony(), 0} : Step{Op::read, any(), 0};
             default: return {Op::nested_pass, colony(), 0};
         }
@@ -518,8 +523,12 @@ int main(int argc, char** argv) {
         check(!smt::colony_batch_routines_match(image, broken), "a build without cached-value sites is refused"); ++refused;
         broken = local; broken.colony_monthly_batch.group_site_count = 0;
         check(!smt::colony_batch_routines_match(image, broken), "a build without pop group sites is refused"); ++refused;
-        broken = local; broken.colony_monthly_batch.group_site_count = smt::colony_batch_max_sites + 1;
+        // One site more than the hooks hold, every one of them valid: only the count can refuse it.
+        std::vector<smt::GuiCallSite> crowd(smt::colony_batch_max_sites + 1, group[0]);
+        broken = local; broken.colony_monthly_batch.group_sites = crowd.data(); broken.colony_monthly_batch.group_site_count = crowd.size();
         check(!smt::colony_batch_routines_match(image, broken), "more sites than the hooks hold are refused"); ++refused;
+        broken.colony_monthly_batch.group_site_count = smt::colony_batch_max_sites;
+        check(smt::colony_batch_routines_match(image, broken), "as many sites as the hooks hold are accepted");
         VirtualFree(image, 0, MEM_RELEASE);
     }
 
@@ -745,8 +754,7 @@ int main(int argc, char** argv) {
     std::printf("colony_batch_test: the engine's rebuild, clear, invalidate and four site routines on %s; %d passes plain and %d hooked "
                 "equal an independent model; hooked, %llu rebuild requests for a frozen node dropped, %llu cached-value computations "
                 "and %llu pop group rebuilds put off, %llu of %zu flushes held; limit, clear flag, other colonies, nested passes, "
-                "another thread and restore pass; %d fingerprint refusals
-",
+                "another thread and restore pass; %d fingerprint refusals\n",
                 argv[1], rounds, rounds, static_cast<unsigned long long>(tally.frozen_rebuilds),
                 static_cast<unsigned long long>(tally.cached_skipped), static_cast<unsigned long long>(tally.groups_deferred),
                 static_cast<unsigned long long>(tally.flushes_held), plain_flushes, refused);

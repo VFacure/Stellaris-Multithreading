@@ -26,6 +26,16 @@ public release. See `BACKLOG.md` for the plan and who works on what.
   Caspar).
 - 2^32 `alloc_cache`: each thread keeps the last big blocks it freed and gets them back from operator new. From
   stellaris-perf by Yidhar (MIT; they measured −7 to −8 % wall time in a large battle on 4.5.2) (P2, Caspar).
+- 2^33 `colony_monthly_batch`: a colony's modifiers are settled once per monthly pass instead of after every pop change
+  in it, and the modifier flush waits for the pass to end. From stellaris-perf by Yidhar (MIT; they measured the
+  month start at 370 → 345 ms and 397 → 349 ms on 4.5.2) (P2, Caspar).
+- 2^35 `pop_jobs_node_batch`: a pop group created by a promotion is no longer recalculated on the spot, only when
+  something reads it. From stellaris-perf by Yidhar (MIT; they measured the first pop-job pass at 49.8 → 41.4 ms on
+  4.5.2) (P2, Caspar).
+- 2^36 `flag_simd`: script checks for a flag search the flag list eight entries at a time. From stellaris-perf by Yidhar
+  (MIT; no separate measurement) (P2, Caspar).
+- 2^37 `flag_expiry_skip`: the daily countdown of timed flags skips every flag list that has none. From stellaris-perf
+  by Yidhar (MIT; no separate measurement) (P2, Caspar).
 - 2048 `fleet_trace`: times 14 fleet and ship kernels in the feature-16 buffer; observe only (B-23, Balthazar).
 - 2^23 `fleet_power_cache`: the fleet power numbers the GUI shows (fleet window, fleet manager, outliner, tooltips) are
   reused for up to a second on the same game day; only reviewed GUI call sites are answered, never the AI or the
@@ -41,6 +51,10 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 - 2^40 `cursor_path_cache`: with fleets selected, the cursor's and the hover indicator's "can move there" answers are
   reused per fleet and target for up to half a second on the same day. From stellaris-perf by Yidhar (MIT; they
   measured 0.15 to 0.25 ms per GUI update) (P2, Balthazar).
+- 2^41 `ship_exp_idle`: a ship's daily experience update returns at once when its fleet is not in combat, the only time
+  the engine adds experience; exact (fleet row 4, Balthazar).
+- 2^42 `ai_ship_regen_weekly`: an AI empire's full-strength ship at peace and out of combat recomputes its repair rates on
+  its empire's weekday only; repair cannot use them until the ship is damaged (fleet row 4, Balthazar).
 - 32768 `define_tuning`: `TRIGGERED_MODIFIER_UPDATE_DELAY` 5→10, `AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS` 30→60 and
   `DEFAULT_CHANGE_JOB_THRESHOLD` 1.05→1.10, set in memory and only over the vanilla value, so a mod's define wins
   (C2, Melchior).
@@ -60,6 +74,14 @@ public release. See `BACKLOG.md` for the plan and who works on what.
   until it passes the target; the hook works out the last round, so a loop of a billion rounds takes two. The
   result is the engine's own. From stellaris-engine-fixes by Anodarai (MIT; within noise on their save, it removes
   stalls of up to half an hour in very large economies) (P4, Melchior).
+- 2^49 `ai_war_distance`: the AI's war score counts the distance malus per jump above
+  `WAR_DECLARATION_MALUS_DISTANCE`, as the define says, instead of every jump. From stellaris-engine-fixes by Anodarai
+  (MIT, `war_distance_slope`). It changes how the AI picks war targets (P4, M-57, Melchior).
+- 2^50 `ai_survey_monthly`: an AI's survey blacklist is emptied every month instead of once a year. From
+  stellaris-engine-fixes by Anodarai (MIT, `survey_blacklist_monthly`) (P4, M-57, Melchior).
+- 2^51 `modifier_coalesce`: on top of the modifier cascade gate, an AI country's modifier node is rebuilt by the gate
+  once a game day; later invalidations that day are left to the engine's single rebuild, and the children are at
+  most a day behind. The gate gained a null-by-default hook for it (C4, M-57, Melchior).
 - 2^27 `mega_afford_cache`: an AI looking for a megastructure site works out whether it can afford each type once per
   search instead of once per system. From stellaris-engine-fixes by Anodarai (MIT; they measured −2.0 % per game day on
   4.5.4) (P4, Melchior).

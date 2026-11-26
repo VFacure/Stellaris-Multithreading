@@ -110,6 +110,10 @@ try {
     Invoke-RecordedTest 'fleet and ship kernel observation' "$out\fleet_trace_test.exe" @($BuildId, "$FixtureDirectory\fleet_kernels.bin") 'fleet_trace'
     # Code patches (Balthazar): fixture from tools\code_patches.py --fixture; one test covers both patch features.
     Invoke-RecordedTest 'code patches: fleet chunk clamp and combat participants copy, on the engine routines' "$out\code_patch_test.exe" @($BuildId, "$FixtureDirectory\code_patches.bin") 'combat_no_copy'
+    # AI code patches (Melchior): fixture from tools\ai_code_patches.py --fixture.
+    Invoke-RecordedTest 'AI code patches: war distance malus and monthly survey blacklist, on the engine windows' "$out\ai_code_patches_test.exe" @($BuildId, "$FixtureDirectory\ai_code_patches.bin") 'ai_war_distance'
+    # Coalesced modifier recalculation (Melchior, C4): the cascade gate's fixture, from tools\modifier_cascade_gate.py.
+    Invoke-RecordedTest 'modifier coalesce: AI country nodes rebuilt once a day by the gate, children at most a day behind' "$out\modifier_coalesce_test.exe" @($BuildId, "$FixtureDirectory\modifier_cascade_gate.bin") 'modifier_coalesce'
     # Render cap (Balthazar): fixture from tools\render_cap.py --fixture.
     Invoke-RecordedTest 'render cap: the engine RenderFrame behind the cap, paused, running and resumed' "$out\render_cap_test.exe" @($BuildId, "$FixtureDirectory\render_cap.bin") 'render_cap'
     # Combat skip-empty (Melchior): fixture from tools\combat_skip_empty.py --fixture.
@@ -130,6 +134,7 @@ try {
     Invoke-RecordedTest 'fleet reinforce throttle: the fleet manager expensive pass at most once a second' "$out\fleet_reinforce_throttle_test.exe" @($BuildId, "$FixtureDirectory\fleet_reinforce_throttle.bin") 'fleet_reinforce_throttle'
     Invoke-RecordedTest 'tooltip cache: the engine CString assign and reset behind the redirected provider calls, differential' "$out\tooltip_cache_test.exe" @($BuildId, "$FixtureDirectory\tooltip_cache.bin") 'tooltip_cache'
     Invoke-RecordedTest 'cursor path cache: the cursor and hover indicator CalcCanMoveTo answers, differential' "$out\cursor_path_cache_test.exe" @($BuildId, "$FixtureDirectory\cursor_path_cache.bin") 'cursor_path_cache'
+    Invoke-RecordedTest 'ship daily: the engine per-ship update, experience and regen, plain and hooked, differential' "$out\ship_daily_test.exe" @($BuildId, "$FixtureDirectory\ship_daily.bin") 'ship_exp_idle'
     # Fast save writer (Caspar): fixture from tools\save_writer.py --fixture.
     Invoke-RecordedTest 'fast save writer: the engine writer routines, plain and hooked, over random save text' "$out\save_writer_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_fast_writer'
     # Single pop-job pass (Caspar): fixture from tools\pop_jobs_single_pass.py --fixture.
@@ -142,6 +147,10 @@ try {
     Invoke-RecordedTest 'allocation cache: the engine operator new and free on a counted heap, reuse on one thread and on eight' "$out\alloc_cache_test.exe" @($BuildId, "$FixtureDirectory\alloc_cache.bin") 'alloc_cache'
     # Colony monthly batch (Caspar): fixture from tools\colony_monthly_batch.py --fixture.
     Invoke-RecordedTest 'colony monthly batch: the engine rebuild, clear, invalidate and site routines, passes plain and hooked against a model' "$out\colony_batch_test.exe" @($BuildId, "$FixtureDirectory\colony_monthly_batch.bin") 'colony_monthly_batch'
+    # Pop-job node batch (Caspar): fixture from tools\pop_jobs_node_batch.py --fixture.
+    Invoke-RecordedTest 'pop-job node batch: the engine promotion code, two forced rebuilds plain and none hooked' "$out\pop_jobs_node_batch_test.exe" @($BuildId, "$FixtureDirectory\pop_jobs_node_batch.bin") 'pop_jobs_node_batch'
+    # Flag scan (Caspar): fixture from tools\flag_scan.py --fixture.
+    Invoke-RecordedTest 'flag scan: the engine has-flag evaluator and daily flag update, plain and hooked, differential' "$out\flag_scan_test.exe" @($BuildId, "$FixtureDirectory\flag_scan.bin") 'flag_simd'
     Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard' "$out\parallel_pool_test.exe" @()
     Invoke-RecordedTest 'country split: one pass per country, serial replay in order, streams, failure' "$out\country_split_test.exe" @()
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.

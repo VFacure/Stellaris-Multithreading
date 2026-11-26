@@ -149,4 +149,9 @@ MIT notice, as it does for stellaris-perf.
 | 5 | Bit `2^29` `fleet_intel_cache` | Built and `standalone passed` (M-56). The lookup `0x828310` is hooked and the two searches fleet automation calls from `0xb6ad90` (`0xf7b000`, `0xf7bac0`) scope its caches; the lookup is reached from them within five levels of direct calls. A third qualifying search, `0xe09d80` (called from `0xe0ca00`), is listed in the evidence and not scoped |
 | 6 | Bit `2^30` `income_target_rounds` | Built and `standalone passed` (M-56). The engine's own `CalculateIncomeTarget` runs plain and behind the hook over flat and nested plan trees with identical tables; 201 rounds become 2. The hook sits on `CalcScalingSubplans` `0xc5ccb0` and acts only on its return to `0xc5c249` |
 | 7–10 | Load-time ports | Queued for I4, bits from 2^48 |
+| — | Bit `2^49` `ai_war_distance` | Built and `standalone passed` (M-57). An 11-byte patch at `0xd5204d` in the shared code-patch table; the engine's window runs plain and patched in a fake image at its own RVAs |
+| — | Bit `2^50` `ai_survey_monthly` | Built and `standalone passed` (M-57). A 2-byte patch at `0xcc1c36` |
+| — | `truce_war_divisor` | Not ported (M-57): a tuning value with no upstream default (0 keeps the game's 4); choosing one is a taste call, not a fix |
+| — | `expansion_refresh_monthly` | Rejected (M-57): it rebuilds the AI's expansion lists 12 times as often, so it makes the game slower by construction |
+| — | Other AI and numeric fixes | Not reached in M-57: idle colony and construction ships, the opportunist pass, the war plan check, the boss threat floor, the build plan pair, the numeric group |
 | — | AI and numeric fixes | Mapped above |

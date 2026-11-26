@@ -112,10 +112,10 @@ Gains are estimates from cost models; nothing has been timed in the game.
 | 1 | **Fleet trace** (bit `2048`): time all 14 fleet and ship kernels in the live profile | None by itself; it tells which of the rows below matters, and by how much | Very low: observe-only, hashes checked, one call per original | Done, standalone passed |
 | 2 | `TRIGGERED_MODIFIER_UPDATE_DELAY` 5 → 10 | Halves the scripted-trigger checks per ship, fleet and every other object | Triggered modifiers apply up to 10 days late | Done by Melchior (bit `32768`) |
 | 3 | `AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS` 30 → 60 | Halves failed galaxy-wide searches of idle automated fleets | Idle automated fleets pick up work later | Done by Melchior (bit `32768`) |
-| 4 | **AI ships on a weekly cadence** for task 101, through Melchior's `ai_cadence_skip(country)` (M-53): AI-owned ships run their daily self-update on their country's cadence day only, with the per-day amounts (repair, experience) multiplied by the days skipped | Up to six sevenths of task 101 for AI ships | Medium: the per-day amounts must be found and scaled, or AI fleets repair more slowly; needs the repair and experience routines in `0xdb3670` mapped | B-24: per-ship routine mapped to its ten calls (below); the repair and experience amounts are not yet identified, so nothing is built |
-| 5 | **Ship auras without the quadratic dedupe**: replace `0xdd1470`'s linear-search insert with a seen-set; skip ships whose nearby lists hold no aura source | Removes the S² term per system; matters with large stacks in one system | Medium: a 1.4 KB rewrite with exact result order to keep | Open: the 1.4 KB rewrite needs its own task |
+| 4 | **AI ships on a weekly cadence** for task 101 | The ship's experience routine and its regen-rate recompute, for most ships on most days | Exact for experience; for regen, a new drain on a full-strength AI ship at peace starts up to six days late | Done (B-27): bits `2^41` `ship_exp_idle` and `2^42` `ai_ship_regen_weekly`, standalone passed. No amount needed scaling (below) |
+| 5 | **Ship auras without the quadratic dedupe** | None measurable: the engine already does both parts (below) | — | Settled (B-27): not built. The lists hold only aura carriers, and the dedupe scans aura types, not ships |
 | 6 | **Defer forced pathfinding rebuilds to the daily gate**: the writers that call the builder directly (`0x985ed0`, `0xa9a970`, `RecalculateCachedData`) set bit 0 and leave the rebuild to `0xa0ea40`, so several hyperlane edits in one day rebuild once | One full all-pairs rebuild saved per extra edit in a day | Medium: anything that reads the table between the edit and the gate must tolerate the old table | B-24: the three direct sites and a 15-byte deferral patch are ready (below); not built, because two of the routines read on after the rebuild |
-| 7 | **Merge single-ship fleets** of the player when the owner spawns them, or batch per-fleet work for fleets that share a system and an order | Per-fleet work (tasks 105, 107, 109, 110, 114, map icons) drops by up to the merge ratio | Gameplay-visible if automatic; better as a profile-driven engine batch | Open: needs a profile-driven batching design |
+| 7 | **Batch per-fleet work** for fleets that share a system and an order | Small per fleet (below) | Each task reads fleet-own state, except 114 | Assessed (B-27): only task 114 has a shareable answer; not built this round |
 | 8 | **Stationary early-out** for tasks 108–111 when a fleet has no order and did not move | Movement work for idle fleets | Low once the movement state field is identified | B-24: 108, 109 and 111 already exit early for idle ships and fleets (below); only 110 lacks a gate |
 | 9 | Fleet aura kernel `0xeae8b0` in the trace | Completes the picture | Needs a jump-table-aware fixture harness | Open |
 
@@ -199,6 +199,85 @@ deferring adds a window in which GUI path queries read the old table.
 **Row 4, open.** In the closure of the per-ship daily update (`0xdaf6e0`, 124 routines), no instruction reads a
 repair or experience define. The amounts come from modifiers or ship data, not defines, and are still unidentified.
 The weekly gate stays unbuilt: without the scaling, AI fleets would repair and train at a seventh of the rate.
+
+## B-27 findings: row 4 built
+
+**Nothing in task 101 is a per-day amount.** The per-ship daily update `0xdaf6e0` (382 bytes) does, in order:
+
+- returns at once when the ship's virtual check at `[ship+0x40]` slot `+0x318` is true;
+- folds its dirty flags (`+0x1328`, `+0x1329`);
+- `0xdcffc0`: recomputes the three regen rates, hull `+0x1028`, armor `+0x1030` and shield `+0x1038`, each from a
+  modifier evaluation (`0xdcadb0`) with the `OUT_OF_COMBAT_*_REGEN_MULT` defines;
+- `0x883050`, then the jump-drive, astral-jump and phase cooldown flags (`0xdb2df0`, inline, `0xdb33c0`; bits 12 to 14
+  of `+0x510`) from date comparisons;
+- drops expired entries from the timed list at `+0x1068`;
+- tail-jumps to `0xdb3670`, the experience routine.
+
+The experience routine adds `SHIP_EXP_GAIN_COMBAT` (`0x337d4a0`) times `1 + ` two modifiers to the fixed-point
+experience at `+0xea8`, then sets the dirty bit if the veterancy level changed. The gain is selected by `cmovne` only
+when the ship's fleet has combat participants (`[[fleet+0x810]+0x32c]`) and its combat flag (`[fleet+0x7b4]`). On every
+other day it adds zero, after the owner chain twice, a design virtual and one or two modifier lookups.
+
+Repair is not in task 101. The serial per-ship update `0xdaf860` (called from `0x2f8660`) calls `0xdb1bf0`, which adds
+each rate to hull `+0xb00` up to `+0xfb8`, shields `+0xb08` up to `+0xfc0` times `+0xfd0`, and armor `+0xb10` up to
+`+0xfc8` times `+0xfd8`; a negative rate drains while above one point. No other routine reads the rates.
+
+So the weekly cadence needs no scaling. Two features take what can be taken:
+
+- **`2^41` `ship_exp_idle`** hooks `0xdb3670` and returns at once when the engine's own combat test gives a zero gain.
+  This is exact and applies to every ship.
+- **`2^42` `ai_ship_regen_weekly`** hooks `0xdcffc0`, acting only on the update's own call (return `0xdaf72f`; the second
+  caller, `0xdd0409`, always computes). It keeps the rates of a ship whose owner `ai_cadence_skip` holds (an AI at
+  peace, on an off day), whose fleet is not in combat, that is at all three caps (a cap ratio above one never counts)
+  and whose kept rates are all non-negative. Repair cannot read them on such a ship. Two things can differ:
+  - A new drain on a full ship starts on the empire's weekday.
+  - A ship damaged outside combat on an off day repairs that one day at its kept rate.
+
+  AI fleets after a battle repair exactly as before, because damaged ships recompute every day.
+
+`tools/ship_daily.py` finds all of it from task 101's kernel: the tail jump, the gain's `cmovne` and the two tests
+before it, the call that stores three results into the ship, and the repair routine (the one routine that loads every
+rate and maximum), whose maximum getters give the cap ratios. It also checks the owner chain (`0xdbb1b0`) against the
+weekly AI country registry. `tests/ship_daily_test.cpp` runs the engine's four routines at their own RVAs in a fake
+image, unhooked and hooked, over two worlds of 640 ships for 42 days. Every ship-day was equal.
+
+## B-27 findings: rows 5 and 7
+
+**Row 5, auras: the premise does not hold on 4.6.0.** The B-23 cost model assumed that each ship walks every nearby
+ship. The code shows otherwise:
+
+- The fleet aura updater `0xeabbc0` (task "SFleetAuraUpdater") builds one 0x98-byte record per fleet with three id
+  lists (`+0x00`, `+0x30`, `+0x60`) and a total at `+0x90`. A ship goes into a list only when its matching aura array is
+  non-empty (`cmp [ship+0x9dc], 0` and `cmp [ship+0x9f4], 0` before each insert), and the total sums the aura entries.
+  So the lists hold aura carriers only. That is the "skip ships with no aura source" part, already in the engine.
+- The ship updater `0xdd1470` (task 112, per ship, called by `0xeae670` with its fleet's record) returns at once when
+  the total is zero (`0xdd14aa`), after clearing auras the ship still holds (`+0xde4`).
+- Otherwise it walks each carrier's aura entries, evaluates an aura's trigger only when it has one (`[aura+0x24c]`), and
+  keeps one result per aura type (`[aura+0x38]`), the stronger one by `[aura+0x3c]`. The linear search runs over that
+  result array: one entry per distinct aura type that reaches the ship, a handful in practice, not per ship. A hash
+  set over so few entries would be no faster than this 32-byte-stride scan, and it would have to keep the engine's
+  insertion order.
+
+The cost is ships times aura entries from the carriers in range. What remains is sharing one fleet's result among
+its ships when none of the auras has a trigger. That means re-implementing the gather and the wrapping array it builds
+(`0x25af9d0`, grown by `0xdd89a0`) and handing the result to `0xdd1a00` per ship. The saving is a few lookups per ship,
+so it was not built.
+
+**Row 7, per-fleet batching.**
+
+- Tasks 105, 109 and 110 already return early for fleets without an order (row 8, B-24 and B-25). For fleets with
+  one, each run moves its own fleet; two fleets with the same order still have their own position, speed and path
+  state.
+- Task 107 evaluates each fleet's own triggered modifiers.
+- Task 114 (`0xd9a470`, 413 bytes) is the one per-fleet answer that fleets share. The logistics class depends only on:
+  - whether the fleet is docked: `0xf4aa60` on its movement manager, byte `+0x67c` equal to 2, and modifier `0x56`;
+  - the system's owner (`[system+0x1598]` through the system registry `0x3341100`);
+  - the fleet's owner (`+0x448`).
+
+  Then come up to three relation calls (`0x7e5a40`, `0x7cfbf0`, `0x7fb540`), and the result is one of four
+  `LOGISTIC_FLEET_UPKEEP_*` define addresses. A per-thread cache keyed by (fleet owner, system owner) for one run of
+  the economy graph would save the lookups and relation calls of every fleet after the first in each pair. That is a
+  few hundred nanoseconds per fleet, so it was not built this round. It is the only exact batch row 7 has.
 
 ## Feature 2048: fleet trace
 

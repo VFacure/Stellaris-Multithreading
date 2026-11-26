@@ -7,6 +7,7 @@
 
 namespace smt {
 InvalidateChildren original_invalidate_children = nullptr;
+const CascadeCoalescer* volatile cascade_gate_coalescer = nullptr;
 
 namespace {
 constexpr std::uint32_t every_category = 0xffffffffu;
@@ -43,10 +44,11 @@ std::uint64_t mix(std::uint64_t value) noexcept {
 
 bool inside_image(std::uintptr_t address) noexcept { return address >= image_begin && address < image_end; }
 
-bool held_site(std::uintptr_t return_address) noexcept {
+// The held site this return address belongs to, or held_return_count when none.
+std::size_t held_site_index(std::uintptr_t return_address) noexcept {
     for (std::size_t i = 0; i < held_return_count; ++i)
-        if (held_returns[i] == return_address) return true;
-    return false;
+        if (held_returns[i] == return_address) return i;
+    return held_return_count;
 }
 
 // A parent record's source name is an object made anew at every rebuild, so its address is not content. Its own
@@ -126,7 +128,10 @@ void invalidate_children_entry(void* node, std::uint32_t categories) {
     }
     // The hook is entered by a jump, so this is the engine caller's return address.
     const auto caller = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
-    if (categories != every_category || !held_site(caller)) return original_invalidate_children(node, categories);
+    const std::size_t site = held_site_index(caller);
+    if (categories != every_category || site == held_return_count) return original_invalidate_children(node, categories);
+    const CascadeCoalescer* coalescer = cascade_gate_coalescer;
+    if (coalescer && coalescer->defer(node, site)) return;
 
     auto* lock = reinterpret_cast<SRWLOCK*>(static_cast<unsigned char*>(node) + gate.node_lock);
     std::uint64_t before = 0, after = 0;
@@ -147,7 +152,9 @@ void invalidate_children_entry(void* node, std::uint32_t categories) {
         rebuild_node(node);
     }
     AcquireSRWLockExclusive(lock);
-    const bool same = cascade_gate_content(node, after) && after == before;
+    const bool readable_after = cascade_gate_content(node, after);
+    bool same = readable_after && after == before;
+    if (coalescer) same = coalescer->settle(node, site, same, readable_after, after);
     ReleaseSRWLockExclusive(lock);
     if (same) {
         suppressed.fetch_add(1, std::memory_order_relaxed);
