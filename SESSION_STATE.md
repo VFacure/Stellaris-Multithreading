@@ -55,6 +55,43 @@ bytes on guarded empty worksets: unhooked, observed, through trampolines and res
 were caught (listed in the research note). Next fleet tasks (B3) are in the note's ranked table: AI ships on Melchior's
 weekly cadence, the aura dedupe, stationary early-outs, and the profile to choose between them.
 
+## 2026-11-25 (C-93, Caspar): A3 walls: random streams and the split machinery built; no subtree on a worker yet
+
+Under the owner's bar (single-player, results need not match, nothing may break), the three walls of
+`CCountry::DailyUpdate` were taken in turn. The full account is `research/Country Daily Split.md`.
+
+- **Random numbers: done.** The generator `0x1c2df80` is counter-based (seed `0x334de0c`, counter `0x334de08`); its
+  two thread checks only report. `src/country_rng.*` gives each country a stream of the same generator, seeded from
+  the main generator on the main thread. `smt::random_entry` is the entry replacement: stream when one is bound, the
+  original otherwise.
+- **Messages: recovered, with a hazard.** Build is `0x3c2510`, post is `0x3c2620`; the post is what to defer. For a
+  country that receives no messages the constructor returns one shared scratch object (pointer at `0x333f970`) that
+  every caller fills, so two workers would corrupt it. Each worker needs its own scratch message first. Not built.
+- **Script: evaluation runs on workers in the engine itself.** New `tools/map_script_scopes.py` finds the inline
+  scope construction (vtable `0x25488c8`) inside two of the engine's own parallel passes
+  (`CAIInteriorMinister::HandleScriptedJobMicro` and `HandleAmenityJobs`). Effects are still unresolved virtual
+  calls: the script classes have no RTTI, so the effect vtables must come from the script loader's registration.
+- **Split machinery: done.** `src/country_split.*`: `run_country_split` (one country per worker on the guarded pool,
+  stream bound, `smt::defer` records calls) and the serial replay in country order.
+
+**Not done:** no engine subtree runs on a worker, nothing new is linked into the DLL, and the game is not faster from
+this work. The four heavy subtrees (`0x8f8480`, `0x8e3250`, `0x7c0d30`, `0x7bedb0`) each interleave virtual calls,
+message building and unclassified global writes; the note gives the reason per subtree and the five steps that move
+one, starting with recovering the effect dispatch.
+
+Tests, built into `build-caspar\` by `tools\build.ps1` and listed in `tools\test.ps1`:
+
+- `country_rng_test` runs the extracted generator unmodified (fixture `country_random.bin`, from
+  `tools/extract_parallel_fixtures.py`) and agrees with the mix, the streams and the entry replacement.
+- `country_split_test` runs model countries: each worked once, no two threads in one country, deferred calls on the
+  calling thread in country order, streams independent of scheduling, parallel equal to serial, failure and nesting.
+- Deliberate mutations, each seen to fail: six in the generator code, eight in the split.
+- `parallel_pool_test` and `parallel_guard_test` still pass.
+
+`tools\build.ps1 -OutputDirectory build-caspar` built these tests and then stopped at `code_patch_test`, which is
+Balthazar's in-flight work, so the DLL in `build-caspar\` is from that partial run and the full `test.ps1` was not
+run. The owned-process injection test was skipped (owner's policy). No game was launched.
+
 ## 2026-11-25 (C-92, Caspar): A3 target #1 recovered; no split proven safe yet
 
 `CCountry::DailyUpdate` `0x7bdd90` is recovered call by call in `research/Country Daily Split.md`, from the evidence

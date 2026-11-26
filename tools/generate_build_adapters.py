@@ -18,13 +18,14 @@ QUALIFIED = ('contract reviewed', 'standalone passed', 'runtime passed', 'perfor
 STATES = QUALIFIED + ('discovered', 'disabled')
 FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8, task_trace=16,
                 modifier_scratch=32, resource_scale=64, define_tuning=32768, fleet_trace=2048,
-                weekly_ai=65536, fleet_parallel_grain=4096, combat_no_copy=8192)
+                weekly_ai=65536, fleet_parallel_grain=4096, combat_no_copy=8192,
+                render_cap=16384)
 # Routines each feature hooks or validates before any code is modified.
 NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'string_equal'],
              economic_batch=['economic_container_pass'], task_context=['task_context_getter'],
              task_trace=['economic_container_pass'], modifier_scratch=['modifier_scratch_getter'],
              resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[],
-             fleet_parallel_grain=[], combat_no_copy=[])
+             fleet_parallel_grain=[], combat_no_copy=[], render_cap=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -32,7 +33,7 @@ ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_con
 GUARD = 'multiplayer_flag'
 PARALLEL_FEATURES_FROM = 128
 # Features at or above PARALLEL_FEATURES_FROM that split no work, so they need no multiplayer guard.
-SERIAL_FEATURES = ('define_tuning', 'fleet_trace')
+SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap')
 # Code patches (Balthazar): features whose only effect is a reviewed in-place patch (src/code_patch.hpp).
 CODE_PATCH_FEATURES = ('fleet_parallel_grain', 'combat_no_copy')
 CODE_PATCH_MAX_BYTES = 16
@@ -198,6 +199,29 @@ def code_patch_literal(ident, manifest, mask, lines):
     return f'{ident}_code_patches,{len(patches)}'
 
 
+def check_render_cap(build, cap):
+    """RenderFrame and the micro update, reviewed; a sane frame cap and running window."""
+    for name in ('render_frame', 'micro_update'):
+        check_routine(f'{build}.render_cap.{name}', cap[name])
+    if cap['render_frame']['rva'] == cap['micro_update']['rva']:
+        raise SystemExit(f'{build}.render_cap: the two routines must differ')
+    if not isinstance(cap['call_sites'], int) or cap['call_sites'] < 5:
+        raise SystemExit(f'{build}.render_cap: RenderFrame needs at least 5 agreeing call sites')
+    if not isinstance(cap['max_fps'], int) or not 1 <= cap['max_fps'] <= 240:
+        raise SystemExit(f'{build}.render_cap.max_fps must be 1 to 240')
+    if not isinstance(cap['running_window_ms'], int) or not 50 <= cap['running_window_ms'] <= 5000:
+        raise SystemExit(f'{build}.render_cap.running_window_ms must be 50 to 5000')
+
+
+def render_cap_literal(manifest, mask):
+    if not mask & FEATURES['render_cap']:
+        return '{}'
+    c = manifest['render_cap']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return (f'{{{routine(c["render_frame"])},{routine(c["micro_update"])},{c["call_sites"]},{c["max_fps"]},'
+            f'{c["running_window_ms"]}}}')
+
+
 def trace_body(build, target, dependencies):
     """Index of the dependency a forwarding entry jumps to, or -1. A forwarding entry has one external: the jump."""
     jumps = [e for e in target['externals'] if e['kind'] == 'jump']
@@ -282,6 +306,10 @@ def load(path):
         check_code_patches(build, manifest['code_patches'], mask)
     elif 'code_patches' in manifest:
         raise SystemExit(f'{build}: code patch data present while no code patch feature is qualified')
+    if mask & FEATURES['render_cap']:
+        check_render_cap(build, manifest['render_cap'])
+    elif 'render_cap' in manifest:
+        raise SystemExit(f'{build}: render cap data present while the render cap is not qualified')
     if GUARD in manifest['routines']:
         guard = manifest['routines'][GUARD]
         global_rva = hexnum(guard['global_rva'], f'{build} {GUARD}.global_rva')
@@ -374,7 +402,8 @@ def adapter_header(manifest, mask):
               f'    {defines},{define_count},{readers},',
               f'    {fleet_traces},{fleet_trace_count},',
               f'    {weekly_ai_literal(manifest, mask)},',
-              f'    {code_patches}',
+              f'    {code_patches},',
+              f'    {render_cap_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

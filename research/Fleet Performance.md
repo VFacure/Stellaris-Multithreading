@@ -112,14 +112,63 @@ Gains are estimates from cost models; nothing has been timed in the game.
 | 1 | **Fleet trace** (bit `2048`): time all 14 fleet and ship kernels in the live profile | None by itself; it tells which of the rows below matters, and by how much | Very low: observe-only, hashes checked, one call per original | Done, standalone passed |
 | 2 | `TRIGGERED_MODIFIER_UPDATE_DELAY` 5 → 10 | Halves the scripted-trigger checks per ship, fleet and every other object | Triggered modifiers apply up to 10 days late | Done by Melchior (bit `32768`) |
 | 3 | `AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS` 30 → 60 | Halves failed galaxy-wide searches of idle automated fleets | Idle automated fleets pick up work later | Done by Melchior (bit `32768`) |
-| 4 | **AI ships on a weekly cadence** for task 101, through Melchior's `ai_cadence_skip(country)` (M-53): AI-owned ships run their daily self-update on their country's cadence day only, with the per-day amounts (repair, experience) multiplied by the days skipped | Up to six sevenths of task 101 for AI ships | Medium: the per-day amounts must be found and scaled, or AI fleets repair more slowly; needs the repair and experience routines in `0xdb3670` mapped | B3 task |
-| 5 | **Ship auras without the quadratic dedupe**: replace `0xdd1470`'s linear-search insert with a seen-set; skip ships whose nearby lists hold no aura source | Removes the S² term per system; matters with large stacks in one system | Medium: a 1.4 KB rewrite with exact result order to keep | B3 task, after the profile shows task 112 |
-| 6 | **Defer forced pathfinding rebuilds to the daily gate**: the writers that call the builder directly (`0x985ed0`, `0xa9a970`, `RecalculateCachedData`) set bit 0 and leave the rebuild to `0xa0ea40`, so several hyperlane edits in one day rebuild once | One full all-pairs rebuild saved per extra edit in a day | Medium: anything that reads the table between the edit and the gate must tolerate the old table | Backlog B4 |
-| 7 | **Merge single-ship fleets** of the player when the owner spawns them, or batch per-fleet work for fleets that share a system and an order | Per-fleet work (tasks 105, 107, 109, 110, 114, map icons) drops by up to the merge ratio | Gameplay-visible if automatic; better as a profile-driven engine batch | Needs the profile |
-| 8 | **Stationary early-out** for tasks 108–111 when a fleet has no order and did not move | Movement work for idle fleets | Low once the movement state field is identified | Needs the profile to show these tasks |
+| 4 | **AI ships on a weekly cadence** for task 101, through Melchior's `ai_cadence_skip(country)` (M-53): AI-owned ships run their daily self-update on their country's cadence day only, with the per-day amounts (repair, experience) multiplied by the days skipped | Up to six sevenths of task 101 for AI ships | Medium: the per-day amounts must be found and scaled, or AI fleets repair more slowly; needs the repair and experience routines in `0xdb3670` mapped | B-24: per-ship routine mapped to its ten calls (below); the repair and experience amounts are not yet identified, so nothing is built |
+| 5 | **Ship auras without the quadratic dedupe**: replace `0xdd1470`'s linear-search insert with a seen-set; skip ships whose nearby lists hold no aura source | Removes the S² term per system; matters with large stacks in one system | Medium: a 1.4 KB rewrite with exact result order to keep | Open: the 1.4 KB rewrite needs its own task |
+| 6 | **Defer forced pathfinding rebuilds to the daily gate**: the writers that call the builder directly (`0x985ed0`, `0xa9a970`, `RecalculateCachedData`) set bit 0 and leave the rebuild to `0xa0ea40`, so several hyperlane edits in one day rebuild once | One full all-pairs rebuild saved per extra edit in a day | Medium: anything that reads the table between the edit and the gate must tolerate the old table | B-24: the three direct sites and a 15-byte deferral patch are ready (below); not built, because two of the routines read on after the rebuild |
+| 7 | **Merge single-ship fleets** of the player when the owner spawns them, or batch per-fleet work for fleets that share a system and an order | Per-fleet work (tasks 105, 107, 109, 110, 114, map icons) drops by up to the merge ratio | Gameplay-visible if automatic; better as a profile-driven engine batch | Open: needs a profile-driven batching design |
+| 8 | **Stationary early-out** for tasks 108–111 when a fleet has no order and did not move | Movement work for idle fleets | Low once the movement state field is identified | B-24: 108, 109 and 111 already exit early for idle ships and fleets (below); only 110 lacks a gate |
 | 9 | Fleet aura kernel `0xeae8b0` in the trace | Completes the picture | Needs a jump-table-aware fixture harness | Open |
 
-Line P of the backlog adds prior art (stellaris-perf's fleet chunking and fleet-manager caches) on top of these.
+Line P adds prior art on top of these. Three stellaris-perf ports landed in B-24: one fleet per work chunk
+(bit `4096`), combat participants shared instead of copied (bit `8192`) and the render cap (bit `16384`). Details are
+in `research/Prior Art - stellaris-perf.md`.
+
+## B-24 findings for the rows above
+
+**Row 8, stationary early-out.** The engine already has it where it matters:
+
+- Task 108, ship movement (`0xdb7e80`), returns at once when the ship's virtual check at `[ship+20h]` slot `+0x70` reads
+  false (`0xdb7e94`).
+- Task 111, finalization, makes the same check and also tests the byte at `+0x1320` (`0xf5bb05`, `0xf5bb10`).
+- Task 109, fleet movement (`0xf50720`), returns early on `0xd8eff0`, on bit 9 of `+0x1268` and on two order-state
+  tests, all before any work (`0xf50736` to `0xf50785`).
+
+Only task 110 (`0xf4f830`, 3.7 KB) runs unconditionally. It clears a 256-byte buffer and calls `0xf4c150`, `0xf4f690`
+and `0xf4aa60` for every fleet. A gate there is safe only once that body is mapped, so no gate was added.
+
+**Row 6, deferred pathfinding rebuilds.** The builder `0xb49640` has four callers. The gate `0xa0ea40` is one of them,
+and the micro update calls it at the start of every tick (`0x2ee44b`), not once a day. The other three call it
+directly, and each follows the call with `mov dword [0x2a1ca44], 2`:
+
+| Site | Routine |
+| --- | --- |
+| `0x2e3edf` | the command handler `0x2e3850` |
+| `0x986cb5` | `0x985ed0` |
+| `0xa9abc0` | `0xa9a970` |
+
+Deferring is a 15-byte code patch per site: a 5-byte NOP over the call, and the immediate 2 changed to 3, which marks
+the table dirty. The rebuild then happens at the next tick's gate, and edits within one tick coalesce. The patch is
+not built for two reasons:
+
+- `0x985ed0` and `0xa9a970` keep running after the rebuild (`0xa9a970` calls `0xa8d250` straight away), so they may
+  read the table they just rebuilt.
+- After rebuilding, the gate also runs a per-entry pass (`0x6bb1d0`) that the direct sites skip.
+
+Both readers must be mapped first. The gain is small either way, because these are rare galaxy edits.
+
+**Row 4, AI ships on the weekly cadence.** The per-ship daily self-update `0xdaf6e0` (382 bytes) makes these calls:
+
+- a virtual call at `+0x318`;
+- `0xdcffc0`, `0x883050` and `0xdb2df0`;
+- two pairs of `0xa621c0` / `0xa62140`;
+- `0xdb33c0`;
+- a tail call to `0xdb3670`, which calls `0xdbb1b0` twice, `0xe40d40`, `0x2d3750` and one virtual.
+
+The gate itself is ready. A hook on the task 101 kernel's per-item routine can call Melchior's
+`smt::ai_cadence_skip(owner)`, which is pure, lock-free and fixed for the whole day. What is missing is which of these
+calls carry the per-day repair and experience amounts that must be multiplied on the cadence day. Without that
+scaling, AI fleets would repair and train at a seventh of the rate, a visible weakening of the AI. So no gate was
+built.
 
 ## Feature 2048: fleet trace
 

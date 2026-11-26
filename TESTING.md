@@ -68,6 +68,20 @@ save with many ships, inject with `2048` (or `2064` for `2048` plus `16`), let i
 the spans with `tools\capture_task_trace.py ... --module build-balthazar\stellaris_mt.dll`. The analyzer names task
 ids 101 to 114. Its standalone report is `research\private\4_6_0_6b23d65a\validation_build-balthazar.json`.
 
+## Features 4096, 8192 and 16384: fleet and frame ports
+
+`build-balthazar\` adds three features adopted from stellaris-perf. Load them the same way, one per session, with
+`build-balthazar` in place of `build` in both paths:
+
+| Step | FEATURES | What it changes | What to watch |
+| --- | --- | --- | --- |
+| 11 | `4096` | The ship micro update takes one fleet per work claim | Fleets move and fight as before |
+| 12 | `8192` | Ships in combat read their fleet's combat table directly instead of a copy | Battles resolve as before, no crash in a large battle |
+| 13 | `16384` | At most 10 frames a second while the game runs | The map updates in steps while running, and smoothly when paused |
+| 14 | `28672` | All three | |
+
+The standalone report is `research\private\4_6_0_6b23d65a\validation_build-balthazar.json`.
+
 ## What to measure
 
 For each step, unpause at the fastest speed and let the save run for about ten in-game years:

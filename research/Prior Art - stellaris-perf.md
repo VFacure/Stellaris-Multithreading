@@ -31,8 +31,8 @@ order ranks by measured gain, then by how directly it serves the owner's fleet c
 |---|---|---|---|---|
 | `fleet_parallel_grain1` | Chunk the ship micro update's parallel-for one fleet at a time instead of `fleets / tasks / 3` | Part of the all-on set: −23 % wall time in a 16k-ship battle, −6.2 % late game | **Bit 4096 `fleet_parallel_grain`**, built in B-24 | 1 |
 | `combat_no_copy` | Pass the combat table's own `SCombatParticipants` instead of a deep copy per ship | Works in the arena; gain overlaps `alloc_cache` | **Bit 8192 `combat_no_copy`**, built in B-24 | 2 |
-| `tick_render_fps`, `render_cap_between_ticks` | Cap `RenderFrame` at 10 fps inside ticks, and between ticks while the simulation runs | −4.4 % (inside ticks), then −9.9 % more (between ticks), late game | New port **P2-render** (C9's line) | 3 |
-| `ui_power_cache`, `fleet_manager_cache` | Cache `CFleet::CalcMilitaryPower` inside per-frame GUI updates (≤1 s, never across a game day, keyed by fleet, ship array and count) | Fleet window entry 0.95 → 0.34 ms per GUI update with a 139-ship fleet selected | New port **P2-power** (C9's line) | 4 |
+| `tick_render_fps`, `render_cap_between_ticks` | Cap `RenderFrame` at 10 fps inside ticks, and between ticks while the simulation runs | −4.4 % (inside ticks), then −9.9 % more (between ticks), late game | **Bit 16384 `render_cap`**, built in B-24 | 3 |
+| `ui_power_cache`, `fleet_manager_cache` | Cache `CFleet::CalcMilitaryPower` inside per-frame GUI updates (≤1 s, never across a game day, keyed by fleet, ship array and count) | Fleet window entry 0.95 → 0.34 ms per GUI update with a 139-ship fleet selected | New port **P2-power**: entry not yet located on 4.6.0 (below) | 4 |
 | `fleet_upgrade_cache` | Keep the upgrade button's affordability check (≤1 s, no input, same day) | Largest item of the fleet window's update | New port **P2-upgrade** | 5 |
 | `tooltip_cache` | Keep a tooltip's content while nothing that could change it happened (≤250 ms) | Tooltips built 70–90 times less | New port **P2-tooltip** (C9) | 6 |
 | `cursor_path_cache` | Keep the cursor's and hover indicator's path check (≤0.5 s, same day) | 0.15–0.25 ms per GUI update, then twice a second | New port **P2-cursor** (B5's line) | 7 |
@@ -71,7 +71,7 @@ the top of the GUI port order after the render cap.
 
 Under line P, "not ported" applies only where they measured no gain or a loss.
 
-## The two ports built in B-24
+## The three ports built in B-24
 
 ### Bit 4096 `fleet_parallel_grain`
 
@@ -107,3 +107,49 @@ SHA-256 and external references), the site, and the original and patched bytes. 
 `tests/code_patch_test.cpp` runs the engine's own instructions on both sides of each patch. The extracted routines
 run outside the game through `tests/relocated_routine.hpp`, which points each external call at a stub and each global
 at a stand-in.
+
+### Bit 16384 `render_cap`
+
+Their two settings (`tick_render_fps=10`, `render_cap_between_ticks=1`) become one rule. While the simulation runs,
+`RenderFrame` draws at most 10 frames a second. "Running" means a micro update started in the last 250 ms. Paused,
+in a menu or while loading, every frame is drawn.
+
+| What | Where on 4.6.0 | How it was found |
+| --- | --- | --- |
+| `RenderFrame` | `0x2e6fb0` | Their rule: the one function called by all 35 inlined render-if-due sites (the `+0x5d0` gate) |
+| The micro update | `0x2ee400` | The only routine that calls `UpdateShipParallel` |
+
+Both hooks are safe for the same reason. `RenderFrame` reads no argument as data and returns nothing its callers use.
+The micro-update hook only stamps the time and calls through.
+
+`tests/render_cap_test.cpp` runs the engine's own `RenderFrame`, relocated, behind the production detour on a fake
+clock:
+
+| Phase | Frames drawn |
+| --- | --- |
+| Paused | 50 of 50 |
+| Running | 20 of 400 asked over 2 s |
+| Within 250 ms of the last tick | at most 3 |
+| After that window | every frame |
+
+Each drawn frame sets and restores `RenderFrame`'s own `+0x5d0` byte. The micro update's entry is hooked and restored
+byte for byte. Five mutations were caught.
+
+## The GUI caches: where they stand
+
+Their GUI caches key on four engine functions that 4.6.0 does not name: `CFleet::CalcMilitaryPower`, the per-frame
+GUI update (their `phase::GuiDepth` context), `NFleetUtil::CanAffordUpgrade` and `CFleetMovementManager::CalcCanMoveTo`.
+They also need the tooltip manager's two call sites. Their dumper locates all of these with rules kept in a different
+repository (`tools/sdk_dumper/functions.py`), which is not part of stellaris-perf.
+
+Anchors found for `CalcMilitaryPower`:
+
+- The script trigger `fleet_power` is registered as id `0x4907` at `0x1c10b7`. Its description object, with vtable
+  `0x274d3a8`, is built at `0x12fc70`.
+- Seven GUI routines use the widget name `"fleet_power"`, among them `0x12150f0`, `0x12d6ce0` and `0x161be00`.
+
+The trigger's evaluator is reached through the script loader's registration tables, the same wall Caspar met for
+`is_multiplayer`. Resolving those tables gives `CalcMilitaryPower`, and with it the power cache, the most direct
+answer to the owner's stationary-fleet lag. The render cap already removes most per-frame GUI work while the game runs
+(their measurement: `RenderFrame` from 14.4 % to 6.0 % of the main thread). What the caches add is the cost of each
+frame that is still drawn.

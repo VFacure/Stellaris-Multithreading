@@ -52,6 +52,11 @@ struct CodePatch {
     std::uint32_t feature; const char* name; Routine routine; std::uintptr_t site; std::uint32_t length;
     std::uint8_t original[code_patch_max_bytes]; std::uint8_t patched[code_patch_max_bytes];
 };
+// Render cap (feature render_cap, Balthazar; render_cap.hpp): the engine's RenderFrame and its per-tick micro update,
+// how many inlined call sites call RenderFrame (discovery evidence, pinned by tests), and the policy.
+struct RenderCapLayout {
+    Routine render_frame; Routine micro_update; std::uint32_t call_sites=0; std::uint32_t max_fps=0; std::uint32_t running_window_ms=0;
+};
 
 // Everything version-specific about one exact executable, generated from its
 // reviewed manifest (research/builds/<id>/manifest.json). A feature bit absent
@@ -86,6 +91,7 @@ struct BuildAdapter {
     WeeklyAiLayout weekly_ai;
     const CodePatch* code_patches;
     std::size_t code_patch_count;
+    RenderCapLayout render_cap;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

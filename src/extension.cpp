@@ -13,6 +13,7 @@
 #include "define_tuning.hpp"
 #include "fleet_trace.hpp"
 #include "code_patch.hpp"
+#include "render_cap.hpp"
 #include "weekly_ai.hpp"
 #include <cstring>
 
@@ -83,6 +84,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Code patches (Balthazar): every requested patch's routine must hold its reviewed bytes before anything is written.
     constexpr std::uint32_t patch_features=smt::fleet_parallel_grain|smt::combat_no_copy;
     if((config.features&patch_features) && !smt::code_patches_match(base,*build,config.features&patch_features)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    if((config.features&smt::render_cap) && !smt::render_cap_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     if((config.features&smt::fleet_trace) && !smt::fleet_kernels_match(base,*build)) {
@@ -178,6 +182,15 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(trace_enabled)for(std::size_t i=1;i<trace_count;++i)if(i!=range_trace)
         if(MH_QueueEnableHook(base+build->trace_targets[i].rva)!=MH_OK)return smt::hook_error;
     if(trace_enabled && MH_QueueEnableHook(base+build->trace_targets[range_trace].rva)!=MH_OK)return smt::hook_error;
+    if(config.features&smt::render_cap) {
+        void* frame=base+build->render_cap.render_frame.rva;
+        void* tick=base+build->render_cap.micro_update.rva;
+        smt::configure_render_cap(build->render_cap);
+        if(MH_CreateHook(frame,reinterpret_cast<void*>(&smt::render_frame_entry),reinterpret_cast<void**>(&smt::original_render_frame))!=MH_OK ||
+           MH_CreateHook(tick,reinterpret_cast<void*>(&smt::micro_update_entry),reinterpret_cast<void**>(&smt::original_micro_update))!=MH_OK ||
+           MH_QueueEnableHook(frame)!=MH_OK || MH_QueueEnableHook(tick)!=MH_OK)
+            return smt::hook_error;
+    }
     // Written with every other thread suspended and outside the patched bytes; nothing is hooked yet if this fails.
     if((config.features&patch_features) && !smt::apply_code_patches(base,*build,config.features&patch_features))
         return smt::hook_error;

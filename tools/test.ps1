@@ -3,7 +3,10 @@ param(
     [string]$FixtureDirectory = "$PSScriptRoot\..\research\private",
     [string]$ReportPath = "$PSScriptRoot\..\research\validation.json",
     # The folder tools\build.ps1 -OutputDirectory wrote; its DLL is the one the report names.
-    [string]$BuildDirectory = "$PSScriptRoot\..\build"
+    [string]$BuildDirectory = "$PSScriptRoot\..\build",
+    # Owner's order (BACKLOG.md testing policy): skip the owned-process injection test while Defender quarantines its
+    # test payload. The report records the test as skipped, not passed.
+    [switch]$SkipInjectionTest
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = (Resolve-Path -LiteralPath "$PSScriptRoot\..").Path
@@ -79,7 +82,13 @@ try {
     Invoke-RecordedTest 'build adapter table' "$out\adapter_test.exe" @()
     Invoke-RecordedTest 'isolated native byte/string kernels' "$out\kernels_test.exe" @($BuildId, "$FixtureDirectory\kernels.bin") 'string_equal'
     Invoke-RecordedTest 'DLL build guards' "$out\guard_test.exe" @("$out\stellaris_mt.dll")
-    Invoke-RecordedTest 'owned-process injection' "$out\injection_test.exe" @("$out\smt_injection_fixture.exe", "$out\smt_injection_payload.dll")
+    if ($SkipInjectionTest) {
+        $script:results += [ordered]@{name='owned-process injection'; feature=''; status='skipped'; exit_code=$null; executable=$null; inputs=@();
+                                      output="Skipped by the owner's order (BACKLOG.md testing policy): Defender quarantines the test payload."}
+        Save-Report
+    } else {
+        Invoke-RecordedTest 'owned-process injection' "$out\injection_test.exe" @("$out\smt_injection_fixture.exe", "$out\smt_injection_payload.dll")
+    }
     Invoke-RecordedTest 'economic outer-loop model' "$out\economic_batch_test.exe" @($BuildId, "$FixtureDirectory\economic_kernel.bin") 'economic_batch'
     Invoke-RecordedTest 'native resource fixed-point scaling' "$out\resource_scale_test.exe" @($BuildId, "$FixtureDirectory\resource_scale_kernel.bin") 'resource_scale'
     Invoke-RecordedTest 'task-context lookup and initializer model' "$out\task_context_test.exe" @($BuildId, "$FixtureDirectory\task_context_kernel.bin") 'task_context'
@@ -96,6 +105,10 @@ try {
     }
     # Fleet line (Balthazar): fixture from tools\fleet_kernels.py --fixture.
     Invoke-RecordedTest 'fleet and ship kernel observation' "$out\fleet_trace_test.exe" @($BuildId, "$FixtureDirectory\fleet_kernels.bin") 'fleet_trace'
+    # Code patches (Balthazar): fixture from tools\code_patches.py --fixture; one test covers both patch features.
+    Invoke-RecordedTest 'code patches: fleet chunk clamp and combat participants copy, on the engine routines' "$out\code_patch_test.exe" @($BuildId, "$FixtureDirectory\code_patches.bin") 'combat_no_copy'
+    # Render cap (Balthazar): fixture from tools\render_cap.py --fixture.
+    Invoke-RecordedTest 'render cap: the engine RenderFrame behind the cap, paused, running and resumed' "$out\render_cap_test.exe" @($BuildId, "$FixtureDirectory\render_cap.bin") 'render_cap'
     Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard' "$out\parallel_pool_test.exe" @()
     Invoke-RecordedTest 'country split: one pass per country, serial replay in order, streams, failure' "$out\country_split_test.exe" @()
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.

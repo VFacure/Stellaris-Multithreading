@@ -44,6 +44,7 @@ int main() {
             for(std::size_t j=0;j<i;++j)check(build->fleet_traces[j].rva!=kernel.rva,"fleet kernels are distinct routines");
         }
         check((build->code_patch_count!=0)==build_has_patches(*build),"code patches listed iff a patch feature is offered");
+        check((build->render_cap.render_frame.size!=0)==((build->features&smt::render_cap)!=0),"render cap routines iff offered");
         for(std::size_t i=0;i<build->code_patch_count;++i) {
             const auto& patch=build->code_patches[i];
             check((patch.feature&build->features)==patch.feature && patch.length>0 && patch.length<=smt::code_patch_max_bytes &&
@@ -83,8 +84,8 @@ int main() {
     check(current->fleet_trace_count==14 && current->fleet_traces[0].rva==0x3a1a60 && current->fleet_traces[13].rva==0x1843ec0,
           "4.6.0 observes fourteen fleet and ship kernels, ship daily update first, fleet upkeep state last");
     const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
-    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy)),
-          "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI and the code patches");
+    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap)),
+          "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI, the code patches and the render cap");
     check(prototype->fleet_trace_count==0 && prototype->fleet_traces==nullptr,"4.4.6 lists no fleet kernels");
     // Weekly AI (Melchior): 4.6.0 gates the base AI planner, which the country-AI update tail-calls; 4.4.6 has none.
     check(current->weekly_ai.planner.rva==0x1cb0f70 && current->weekly_ai.country_update.rva==0xc79860 &&
@@ -95,6 +96,10 @@ int main() {
           current->code_patches[0].routine.rva==0x2ee100 && current->code_patches[1].site==0x2edbe8 &&
           current->code_patches[1].routine.rva==0x2edab0,"4.6.0 patches the fleet chunk clamp and the combat participants copy");
     check(prototype->code_patch_count==0 && prototype->code_patches==nullptr,"4.4.6 has no code patches");
+    check(current->render_cap.render_frame.rva==0x2e6fb0 && current->render_cap.micro_update.rva==0x2ee400 &&
+          current->render_cap.call_sites==35 && current->render_cap.max_fps==10 && current->render_cap.running_window_ms==250,
+          "4.6.0 caps RenderFrame (35 call sites) at 10 frames a second within 250 ms of a micro update");
+    check(prototype->render_cap.render_frame.size==0,"4.4.6 has no render cap");
     check(prototype->task_context_layout.flags_offset==0x10650 && prototype->task_context_layout.pointer_offset==0x10658,"4.4.6 TLS layout unchanged");
     check(prototype->modifier_scratch_layout.flags_offset==0x10404 && prototype->modifier_scratch_layout.entries_offset==0x10410 &&
           prototype->modifier_scratch_layout.inline_count==30,"4.4.6 scratch layout unchanged");

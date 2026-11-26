@@ -162,7 +162,7 @@ struct World {
     struct Callable { Holder* ships; Holder* randoms; Table* table; } callable{};
     World() {
         std::memset(entries.data(), 0, entries.size() * sizeof(TableEntry));
-        entries[mask + 1 + probe + 1].distance = 0xff;  // the end marker the lookup lands on when nothing matches
+        entries[mask + 1 + probe].distance = 0xff;  // the end marker the lookup lands on when nothing matches
         for (int f = 0; f < fleets; ++f) {
             fleet[f].id = 0x01000000u * (f + 1) + 3 + f;  // index in the low 24 bits, a generation above
             db_slots[3 + f].object = &fleet[f];
@@ -219,10 +219,18 @@ static std::vector<Seen> run_range(relocated::Routine& routine, const Fixture& f
     return seen;
 }
 
-static bool same_view(const std::vector<Seen>& a, const std::vector<Seen>& b) {
-    if (a.size() != b.size()) return false;
+static bool same_view(const std::vector<Seen>& a, const std::vector<Seen>& b, bool report = false) {
+    if (a.size() != b.size()) {
+        if (report) std::fprintf(stderr, "ships seen: %zu against %zu\n", a.size(), b.size());
+        return false;
+    }
     for (std::size_t i = 0; i < a.size(); ++i)
-        if (a[i].ship != b[i].ship || a[i].random != b[i].random || a[i].arrays != b[i].arrays || a[i].flags != b[i].flags) return false;
+        if (a[i].ship != b[i].ship || a[i].random != b[i].random || a[i].arrays != b[i].arrays || a[i].flags != b[i].flags) {
+            if (report)
+                std::fprintf(stderr, "ship %zu differs: random %#x/%#x, flags %#x/%#x, first array %d/%d\n", i, a[i].random,
+                             b[i].random, a[i].flags, b[i].flags, a[i].arrays[0].second, b[i].arrays[0].second);
+            return false;
+        }
     return true;
 }
 
@@ -348,8 +356,8 @@ int main(int argc, char** argv) {
     const std::uint64_t combat_rva = build->code_patches[combat].routine.rva;
     std::vector<Seen> engine, shared;
     int engine_inserts = 0, engine_frees = 0;
+    World world;  // one world for every run, so the views can be compared address for address
     {
-        World world;
         relocated::Routine routine;
         engine = run_range(routine, cf, image + combat * slot, combat_rva, false, world, nullptr);
         engine_inserts = inserts; engine_frees = frees;
@@ -370,10 +378,9 @@ int main(int argc, char** argv) {
     }
     check(smt::apply_code_patches(image, local, smt::combat_no_copy), "combat patch written");
     {
-        World world;
         relocated::Routine routine;
         shared = run_range(routine, cf, image + combat * slot, combat_rva, true, world, nullptr);
-        check(same_view(engine, shared), "patched: every ship sees exactly what it saw unpatched");
+        check(same_view(engine, shared, true), "patched: every ship sees exactly what it saw unpatched");
         check(inserts == 0, "patched: nothing is copied");
         check(frees < engine_frees, "patched: fewer frees (the copies are gone)");
         for (const auto& s : shared) {
@@ -389,7 +396,6 @@ int main(int argc, char** argv) {
         unsigned char wrong[0x1000];
         std::memcpy(wrong, image + combat * slot, cf.size);
         wrong[cf.site + 3] = 0x18;
-        World world;
         relocated::Routine routine;
         auto off = run_range(routine, cf, wrong, combat_rva, true, world, nullptr);
         check(!same_view(engine, off), "a wrong participants pointer is detected");

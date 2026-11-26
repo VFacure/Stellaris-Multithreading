@@ -446,6 +446,11 @@
       "bit": 8192,
       "state": "disabled",
       "note": "Not recovered on 4.4.6; the executable is no longer installed."
+    },
+    "render_cap": {
+      "bit": 16384,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6; the executable is no longer installed."
     }
   }
 }

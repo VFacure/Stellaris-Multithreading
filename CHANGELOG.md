@@ -3,6 +3,15 @@
 Versions start at 0.01. Each build handed to the owner for a live test bumps the version by 0.01, and 1.0 is the official
 public release. See `BACKLOG.md` for the plan and who works on what.
 
+## Unreleased
+
+- 4096 `fleet_parallel_grain`: the ship micro update's parallel-for takes one fleet per claim, so a few huge fleets no
+  longer leave threads idle. From stellaris-perf by Yidhar (MIT).
+- 8192 `combat_no_copy`: ships in combat get their fleet's combat participants by reference instead of a deep copy per
+  ship. From stellaris-perf by Yidhar (MIT).
+- 16384 `render_cap`: at most 10 frames a second while the simulation runs; paused, every frame. From stellaris-perf
+  by Yidhar (MIT).
+
 ## 0.01 (2026-11-25)
 
 The starting point, imported into git.

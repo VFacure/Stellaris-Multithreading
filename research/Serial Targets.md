@@ -78,5 +78,6 @@ Target #1 first. The order of work:
    original order, with the pre-computed answers. Differential test: the serial original against the split on recorded
    country fixtures, plus mutations.
 
-The pool and the guard this needs are built and tested (C-91). The split itself is not: it needs step 1's recovery,
-which no static pass in this session completed.
+The pool and the guard this needs are built and tested (C-91). Step 1 is done, and so are the per-country random
+streams and the split machinery (deferred calls replayed serially in country order). No engine subtree runs on a
+worker yet. The state of each wall and the next step are in [Country Daily Split](Country%20Daily%20Split.md).
