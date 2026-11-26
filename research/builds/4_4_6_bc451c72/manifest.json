@@ -496,6 +496,16 @@
       "bit": 1048576,
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
+    },
+    "fleet_reinforce_throttle": {
+      "bit": 33554432,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "save_fast_format": {
+      "bit": 2097152,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
     }
   }
 }

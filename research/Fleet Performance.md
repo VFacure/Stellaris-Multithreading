@@ -170,6 +170,36 @@ calls carry the per-day repair and experience amounts that must be multiplied on
 scaling, AI fleets would repair and train at a seventh of the rate, a visible weakening of the AI. So no gate was
 built.
 
+## B-25 findings for the rows above
+
+**Row 8, settled: no new gate.** Task 110 (`0xf4f830`) already exits early. After its preamble it walks the fleet's
+order chain and returns at `0xf4f950` or `0xf4f964` (both jump to `0xf50692`) when the current order reports no work.
+
+The preamble runs for every fleet and writes state the rest of the day depends on:
+
+- a 256-byte memset;
+- the default state `0xf4c150`, assigned to `+0x188` by `0xf4f690`;
+- the check `0xf4aa60`;
+- a snapshot of the position fields `+0x58..+0x75` into `+0x260..+0x27d`.
+
+A gate placed before the preamble would skip those writes, to save a memset and three short calls.
+
+**Row 6, settled: not shipped.** The three direct rebuild sites are:
+
+| Site | Routine | What it is |
+| --- | --- | --- |
+| `0xa9abc0` | `0xa9a970` | Galaxy generation ("Generating World!"), once per new game. It reads the fresh table at once through `0x309510` (`lea rcx, [rbx+0x378]`) |
+| `0x986cb5` | `0x985ed0` | Galaxy generation, called from the generator; after the rebuild it only frees memory |
+| `0x2e3edf` | `0x2e3850` | One case of the player command dispatcher. It updates the table's source (`0x3506f0`), rebuilds, and leaves the case |
+
+Deferring the two generator sites saves nothing during play. The command case rebuilds once and the tick's gate would
+rebuild anyway, so a deferral only merges several such commands in one tick. In normal play the gain is zero, and
+deferring adds a window in which GUI path queries read the old table.
+
+**Row 4, open.** In the closure of the per-ship daily update (`0xdaf6e0`, 124 routines), no instruction reads a
+repair or experience define. The amounts come from modifiers or ship data, not defines, and are still unidentified.
+The weekly gate stays unbuilt: without the scaling, AI fleets would repair and train at a seventh of the rate.
+
 ## Feature 2048: fleet trace
 
 `src/fleet_trace.cpp` hooks each kernel in the manifest's `fleet_trace` table and records every worker span into the

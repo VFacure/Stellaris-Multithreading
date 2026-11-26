@@ -15,7 +15,20 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 - 2^19 `save_fast_writer`: save text goes straight into the save's memory buffer when the engine's own writes would be plain
   appends; everything else runs the engine's routine. From stellaris-perf by Yidhar (MIT; they measured the save phase
   of an autosave at 677 → 375 ms on 4.5.2) (P2, Caspar).
+- 2^20 `pop_jobs_single_pass`: the monthly colony update assigns pop jobs once instead of twice in a row. From
+  stellaris-perf by Yidhar (MIT; they measured the month start at 346 → 310 ms on 4.5.2) (P2, Caspar).
+- 2^21 `save_fast_format`: the numbers of a save are formatted by plain integer code instead of the C runtime's printf,
+  each format only after it matched the game's own runtime at start-up. From stellaris-perf by Yidhar (MIT; they
+  measured the save phase at 617 → 572 ms on 4.5.2) (P2, Caspar).
 - 2048 `fleet_trace`: times 14 fleet and ship kernels in the feature-16 buffer; observe only (B-23, Balthazar).
+- 2^23 `fleet_power_cache`: the fleet power numbers the GUI shows (fleet window, fleet manager, outliner, tooltips) are
+  reused for up to a second on the same game day; only reviewed GUI call sites are answered, never the AI or the
+  simulation. From stellaris-perf by Yidhar (MIT; they measured the fleet window entry at 0.95 → 0.34 ms per GUI update
+  with a 139-ship fleet selected) (P2, Balthazar).
+- 2^24 `fleet_upgrade_cache`: the upgrade button's "can afford" answer and its cost text are reused for up to a second
+  while no key or mouse button changes. From stellaris-perf by Yidhar (MIT) (P2, Balthazar).
+- 2^25 `fleet_reinforce_throttle`: with the fleet manager open, its reinforcement and navy usage pass runs at most once
+  a second instead of one frame in eight. From stellaris-perf by Yidhar (MIT) (P2, Balthazar).
 - 32768 `define_tuning`: `TRIGGERED_MODIFIER_UPDATE_DELAY` 5→10, `AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS` 30→60 and
   `DEFAULT_CHANGE_JOB_THRESHOLD` 1.05→1.10, set in memory and only over the vanilla value, so a mod's define wins
   (C2, Melchior).

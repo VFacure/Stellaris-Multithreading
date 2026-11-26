@@ -60,6 +60,7 @@ int main() {
         }
         check((build->save_writer.write_data.size!=0)==((build->features&smt::save_fast_writer)!=0),"save writer routines iff offered");
         check((build->pop_jobs_pass.job_routine.size!=0)==((build->features&smt::pop_jobs_single_pass)!=0),"pop-job pass routines iff offered");
+        check((build->save_format.sprintf_thunk.size!=0)==((build->features&smt::save_fast_format)!=0),"save format thunks iff offered");
         for(std::size_t i=0;i<build->trace_target_count;++i)check(build->trace_targets[i].id==i+1,"trace ids are 1..7 in order");
         std::size_t forwarded=0;
         for(std::size_t i=0;i<build->trace_target_count;++i) {
@@ -93,7 +94,7 @@ int main() {
     check(current->fleet_trace_count==14 && current->fleet_traces[0].rva==0x3a1a60 && current->fleet_traces[13].rva==0x1843ec0,
           "4.6.0 observes fourteen fleet and ship kernels, ship daily update first, fleet upkeep state last");
     const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
-    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::pop_jobs_single_pass)),
+    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::pop_jobs_single_pass|smt::save_fast_format)),
           "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI and jobs, the code patches, the render cap and research cadence");
     check(prototype->fleet_trace_count==0 && prototype->fleet_traces==nullptr,"4.4.6 lists no fleet kernels");
     // Weekly AI (Melchior): 4.6.0 gates the base AI planner, which the country-AI update tail-calls; 4.4.6 has none.
@@ -128,6 +129,12 @@ int main() {
           current->pop_jobs_pass.daily_second_call==0xf66b46 && current->pop_jobs_pass.call_length==5,
           "4.6.0 pop-job routine, its two paired callers and their second calls");
     check(prototype->pop_jobs_pass.job_routine.size==0,"4.4.6 has no single pop-job pass");
+    // Fast save formats (Caspar): 4.6.0 hooks the sprintf and snprintf thunks the save's numbers go through.
+    check(current->save_format.sprintf_thunk.rva==0xe50500 && current->save_format.snprintf_thunk.rva==0x1cfb990 &&
+          current->save_format.vsnprintf.rva==0x1cfb920 && current->save_format.options_getter.rva==0x173720 &&
+          current->save_format.runtime.rva==0x21ed494 && current->save_format.sprintf_option==1 &&
+          current->save_format.snprintf_option==2,"4.6.0 printf thunks, the runtime entry and the option bits");
+    check(prototype->save_format.sprintf_thunk.size==0,"4.4.6 has no fast save formats");
     // Code patches (Balthazar): a patch table iff a patch feature is offered; 4.6.0's two sites, each inside its routine.
     check((build_has_patches(*current)) && current->code_patch_count==2 && current->code_patches[0].site==0x2ee32a &&
           current->code_patches[0].routine.rva==0x2ee100 && current->code_patches[1].site==0x2edbe8 &&
@@ -171,6 +178,12 @@ int main() {
           current->fleet_upgrade_cache.settle_ms==100 && current->fleet_upgrade_cache.site_count==1 &&
           current->fleet_upgrade_cache.sites[0].site==0x16cc911,"4.6.0 CanAffordUpgrade, its CString append and the upgrade button site");
     check(prototype->fleet_upgrade_cache.site_count==0,"4.4.6 has no fleet upgrade cache");
+    // Fleet reinforce throttle (Balthazar): 4.6.0 throttles the fleet manager's expensive pass; 4.4.6 has none.
+    check(current->fleet_reinforce_throttle.grid_update.rva==0x15f85d0 && current->fleet_reinforce_throttle.controller_offset==0x690 &&
+          current->fleet_reinforce_throttle.flag_offset==0x32f0 && current->fleet_reinforce_throttle.interval_ms==1000 &&
+          current->fleet_reinforce_throttle.site_count==1 && current->fleet_reinforce_throttle.sites[0].site==0x125b837,
+          "4.6.0 fleet manager grid update, its controller and flag in the view, and the view update's call");
+    check(prototype->fleet_reinforce_throttle.site_count==0,"4.4.6 has no reinforce throttle");
     check(prototype->task_context_layout.flags_offset==0x10650 && prototype->task_context_layout.pointer_offset==0x10658,"4.4.6 TLS layout unchanged");
     check(prototype->modifier_scratch_layout.flags_offset==0x10404 && prototype->modifier_scratch_layout.entries_offset==0x10410 &&
           prototype->modifier_scratch_layout.inline_count==30,"4.4.6 scratch layout unchanged");

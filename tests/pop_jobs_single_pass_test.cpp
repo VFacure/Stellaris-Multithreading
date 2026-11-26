@@ -25,12 +25,14 @@ static void check(bool ok, const char* message) {
 // The stand-in job routine: records the colony range each call is given.
 struct Seen { void* date; std::uint32_t* first; std::uint32_t* last; std::uint64_t stack[4]; };
 static std::vector<Seen> seen;
+// The answer is read from a volatile, and the routine is called through one, so the compiler cannot assume either.
+static volatile std::uint64_t answer = 0x1234;
 __attribute__((noinline)) static std::uint64_t fake_job_routine(void* date, void* range, void*, void*, std::uint64_t e,
                                                                 std::uint64_t f, std::uint64_t g, std::uint64_t h) {
     auto** bounds = static_cast<std::uint32_t**>(range);
     seen.push_back({date, bounds ? bounds[0] : nullptr, bounds ? bounds[1] : nullptr, {e, f, g, h}});
     asm volatile("");
-    return 0x1234;
+    return answer;
 }
 
 int main(int argc, char** argv) {
@@ -121,8 +123,9 @@ int main(int argc, char** argv) {
     // Any other caller reaches the routine with all eight arguments and gets its answer.
     seen.clear();
     void* range[2] = {colonies + 1, colonies + 3};
-    const auto direct = reinterpret_cast<smt::UpdatePopJobs>(target);
-    check(direct(&date, range, nullptr, nullptr, 5, 6, 7, 8) == 0x1234 && seen.size() == 1 && seen[0].first == colonies + 1 &&
+    const smt::UpdatePopJobs volatile direct = reinterpret_cast<smt::UpdatePopJobs>(target);
+    answer = 0x5678;
+    check(direct(&date, range, nullptr, nullptr, 5, 6, 7, 8) == 0x5678 && seen.size() == 1 && seen[0].first == colonies + 1 &&
           seen[0].last == colonies + 3 && seen[0].stack[0] == 5 && seen[0].stack[1] == 6 && seen[0].stack[2] == 7 && seen[0].stack[3] == 8,
           "hooked: another caller reaches the engine with every argument");
     check(MH_DisableHook(target) == MH_OK && MH_Uninitialize() == MH_OK, "unhooked");

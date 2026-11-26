@@ -89,6 +89,20 @@ std::size_t tune_loaded_defines() noexcept {
     return tuned;
 }
 
+std::size_t restore_tuned_defines() noexcept {
+    std::size_t restored = 0;
+    for (std::size_t i = 0; image_base && i < table_count; ++i) {
+        DefineTuning back = table[i];
+        back.vanilla = table[i].tuned;
+        back.tuned = table[i].vanilla;
+        if (tune_define(back, image_base + table[i].global_rva)) {
+            writes.fetch_sub(1, std::memory_order_relaxed);  // a restore is not a tuning write
+            ++restored;
+        }
+    }
+    return restored;
+}
+
 std::size_t tuned_define_writes() noexcept { return writes.load(std::memory_order_relaxed); }
 
 std::uintptr_t int32_reader_entry(void* reader, const char* section, const char* key, void* destination) {

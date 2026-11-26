@@ -21,7 +21,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
                 weekly_ai=65536, fleet_parallel_grain=4096, combat_no_copy=8192,
                 render_cap=16384, weekly_jobs=131072, research_cadence=256,
                 combat_skip_empty=262144, fleet_power_cache=2**23,
-                mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, pop_jobs_single_pass=2**20)
+                mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, pop_jobs_single_pass=2**20, save_fast_format=2**21)
 # The feature mask is 64 bits wide (smt_api.hpp): every feature is one distinct bit below 2**64.
 FEATURE_MASK_BITS = 64
 if len(set(FEATURES.values())) != len(FEATURES) or any(
@@ -34,7 +34,7 @@ NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'strin
              resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[],
              fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[],
              combat_skip_empty=[], fleet_power_cache=[],
-             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], pop_jobs_single_pass=[])
+             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -43,7 +43,7 @@ GUARD = 'multiplayer_flag'
 PARALLEL_FEATURES_FROM = 128
 # Features at or above PARALLEL_FEATURES_FROM that split no work, so they need no multiplayer guard.
 SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_empty', 'fleet_power_cache',
-                   'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass')
+                   'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass', 'fleet_reinforce_throttle', 'save_fast_format')
 # Code patches (Balthazar): features whose only effect is a reviewed in-place patch (src/code_patch.hpp).
 CODE_PATCH_FEATURES = ('fleet_parallel_grain', 'combat_no_copy')
 CODE_PATCH_MAX_BYTES = 16
@@ -514,6 +514,27 @@ def fleet_upgrade_cache_literal(ident, manifest, mask, lines):
             f'{c["reason_text_offset"]},{c["max_age_ms"]},{c["settle_ms"]},{sites}}}')
 
 
+def check_fleet_reinforce_throttle(build, throttle):
+    check_routine(f'{build}.fleet_reinforce_throttle.grid_update', throttle['grid_update'])
+    controller = hexnum(throttle['controller_offset'], f'{build}.fleet_reinforce_throttle.controller_offset')
+    flag = hexnum(throttle['flag_offset'], f'{build}.fleet_reinforce_throttle.flag_offset')
+    if controller % 8 or flag == controller:
+        raise SystemExit(f'{build}.fleet_reinforce_throttle: an aligned controller and a separate flag byte')
+    if not isinstance(throttle['interval_ms'], int) or not 100 <= throttle['interval_ms'] <= 5000:
+        raise SystemExit(f'{build}.fleet_reinforce_throttle.interval_ms must be 100 to 5000')
+    check_gui_sites(build, 'fleet_reinforce_throttle', throttle['sites'], FLEET_POWER_MAX_SITES)
+
+
+def fleet_reinforce_throttle_literal(ident, manifest, mask, lines):
+    if not mask & FEATURES['fleet_reinforce_throttle']:
+        return '{}'
+    t = manifest['fleet_reinforce_throttle']
+    sites = gui_sites_literal(ident, 'reinforce_sites', t['sites'], lines)
+    g = t['grid_update']
+    return (f'{{{{{g["rva"]},{g["size"]},"{g["sha256"]}"}},{t["controller_offset"]},{t["flag_offset"]},{t["interval_ms"]},'
+            f'{sites}}}')
+
+
 def fleet_power_cache_literal(ident, manifest, mask, lines):
     if not mask & FEATURES['fleet_power_cache']:
         return '{}'
@@ -596,6 +617,34 @@ def pop_jobs_pass_literal(manifest, mask):
     routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
     return ('{' + ','.join([routine(j[name]) for name in POP_JOBS_ROUTINES] +
                            [j['monthly_second_call'], j['daily_second_call'], str(j['call_length'])]) + '}')
+
+
+# Fast save formats (Caspar): the two printf thunks, the routines they end in and their option bits;
+# tools/save_format.py checks them against the instructions.
+SAVE_FORMAT_ROUTINES = ('sprintf_thunk', 'snprintf_thunk', 'vsnprintf', 'options_getter', 'runtime')
+
+
+def check_save_format(build, formats):
+    for name in SAVE_FORMAT_ROUTINES:
+        check_routine(f'{build}.save_format.{name}', formats[name])
+    if len({formats[name]['rva'] for name in SAVE_FORMAT_ROUTINES}) != len(SAVE_FORMAT_ROUTINES):
+        raise SystemExit(f'{build}.save_format: the routines must differ')
+    options = [formats['sprintf_option'], formats['snprintf_option']]
+    if any(not isinstance(o, int) or o <= 0 or o & (o - 1) or o >= 0x80 for o in options) or options[0] == options[1]:
+        raise SystemExit(f'{build}.save_format: the two options must be distinct single bits')
+    calls = lambda name: {e['target'] for e in formats[name]['externals'] if e['kind'] == 'call'}
+    ends = {formats['options_getter']['rva'], formats['runtime']['rva']}
+    if calls('sprintf_thunk') != ends or calls('vsnprintf') != ends or calls('snprintf_thunk') != {formats['vsnprintf']['rva']}:
+        raise SystemExit(f'{build}.save_format: each thunk must end in the options getter and the runtime, and nothing else')
+
+
+def save_format_literal(manifest, mask):
+    if not mask & FEATURES['save_fast_format']:
+        return '{}'
+    f = manifest['save_format']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return ('{' + ','.join([routine(f[name]) for name in SAVE_FORMAT_ROUTINES] +
+                           [str(f['sprintf_option']), str(f['snprintf_option'])]) + '}')
 
 
 def trace_body(build, target, dependencies):
@@ -706,6 +755,10 @@ def load(path):
         check_fleet_upgrade_cache(build, manifest['fleet_upgrade_cache'], mask)
     elif 'fleet_upgrade_cache' in manifest:
         raise SystemExit(f'{build}: fleet upgrade cache data present while the feature is not qualified')
+    if mask & FEATURES['fleet_reinforce_throttle']:
+        check_fleet_reinforce_throttle(build, manifest['fleet_reinforce_throttle'])
+    elif 'fleet_reinforce_throttle' in manifest:
+        raise SystemExit(f'{build}: reinforce throttle data present while the feature is not qualified')
     if mask & FEATURES['mega_afford_cache']:
         check_mega_afford_cache(build, manifest['mega_afford_cache'])
     elif 'mega_afford_cache' in manifest:
@@ -722,6 +775,10 @@ def load(path):
         check_pop_jobs_pass(build, manifest['pop_jobs_pass'])
     elif 'pop_jobs_pass' in manifest:
         raise SystemExit(f'{build}: pop-job pass data present while the single pass is not qualified')
+    if mask & FEATURES['save_fast_format']:
+        check_save_format(build, manifest['save_format'])
+    elif 'save_format' in manifest:
+        raise SystemExit(f'{build}: save format data present while the fast save formats are not qualified')
     if GUARD in manifest['routines']:
         guard = manifest['routines'][GUARD]
         global_rva = hexnum(guard['global_rva'], f'{build} {GUARD}.global_rva')
@@ -802,6 +859,7 @@ def adapter_header(manifest, mask):
     code_patches = code_patch_literal(ident, manifest, mask, lines)
     fleet_power = fleet_power_cache_literal(ident, manifest, mask, lines)
     fleet_upgrade = fleet_upgrade_cache_literal(ident, manifest, mask, lines)
+    fleet_reinforce = fleet_reinforce_throttle_literal(ident, manifest, mask, lines)
     lines += [f'inline constexpr BuildAdapter {ident}{{',
               f'    "{build}","{manifest["game_label"]}","{identity["sha256"]}",{identity["image_size"]},{identity["timestamp"]},',
               f'    {mask}ull,',
@@ -826,7 +884,9 @@ def adapter_header(manifest, mask):
               f'    {save_writer_literal(manifest, mask)},',
               f'    {tick_batch_literal(manifest, mask)},',
               f'    {fleet_upgrade},',
-              f'    {pop_jobs_pass_literal(manifest, mask)}',
+              f'    {pop_jobs_pass_literal(manifest, mask)},',
+              f'    {fleet_reinforce},',
+              f'    {save_format_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

@@ -19,11 +19,14 @@
 #include "research_cadence.hpp"
 #include "save_writer.hpp"
 #include "pop_jobs_single_pass.hpp"
+#include "save_format.hpp"
 #include "combat_skip_empty.hpp"
 #include "mega_afford_cache.hpp"
 #include "tick_batch.hpp"
 #include "fleet_power_cache.hpp"
 #include "fleet_upgrade_cache.hpp"
+#include "fleet_reinforce_throttle.hpp"
+#include "multiplayer_latch.hpp"
 #include <cstring>
 
 static volatile LONG initialization=0;
@@ -55,6 +58,37 @@ static bool expected_targets(unsigned char* base,const smt::TraceTarget* targets
         if(!smt::expected_code(base+targets[i].rva,targets[i].size,targets[i].sha256)) return false;
     return true;
 }
+
+// Multiplayer latch (Melchior, multiplayer_latch.hpp): bound once by a successful SMT_Initialize.
+static unsigned char* latch_base=nullptr;
+static const smt::BuildAdapter* latch_build=nullptr;
+static smt::MultiplayerState latch_read(void*) { return smt::armed_multiplayer_state(); }
+// Every hook off, every tuned define back to vanilla, every code patch reverted, in that order. Disabling the hooks
+// first stops the define reader hooks from tuning again. A patch revert that meets a thread inside its range is
+// retried at the next poll; the steps already done are not repeated.
+static bool latch_shut_down(void*) {
+    static bool hooks_off=false,defines_back=false,patches_back=false;
+    const auto active=static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features,0,0));
+    if(!hooks_off) hooks_off=MH_DisableHook(MH_ALL_HOOKS)==MH_OK;
+    if(hooks_off && !defines_back) { if(active&smt::define_tuning) smt::restore_tuned_defines(); defines_back=true; }
+    if(hooks_off && !patches_back) {
+        std::uint64_t patched=0;
+        for(std::size_t i=0;i<latch_build->code_patch_count;++i) patched|=latch_build->code_patches[i].feature;
+        patched&=active;
+        patches_back=!patched || smt::apply_code_patches(latch_base,*latch_build,patched,true);
+    }
+    if(!(hooks_off && defines_back && patches_back)) return false;
+    InterlockedExchange64(&active_features,0);
+    return true;
+}
+
+// The version of this DLL (the project's VERSION file). The loader starts only a DLL of its own version.
+#define SMT_STRINGIZE2(x) #x
+#define SMT_STRINGIZE(x) SMT_STRINGIZE2(x)
+#ifndef SMT_VERSION
+#error "SMT_VERSION must be defined by the build (the VERSION file)"
+#endif
+extern "C" __declspec(dllexport) const char* WINAPI SMT_Version() { return SMT_STRINGIZE(SMT_VERSION); }
 
 extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(!parameter) return smt::invalid_config;
@@ -123,6 +157,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features&smt::fleet_upgrade_cache) && !smt::fleet_upgrade_cache_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
+    // Fleet reinforce throttle (Balthazar): the grid update and the view update that holds the reviewed call.
+    if((config.features&smt::fleet_reinforce_throttle) && !smt::fleet_reinforce_throttle_routines_match(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     if((config.features&smt::fleet_trace) && !smt::fleet_kernels_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
@@ -156,6 +194,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // Single pop-job pass (Caspar): the job routine it hooks and the two callers whose second call it skips.
     if((config.features&smt::pop_jobs_single_pass) && !smt::pop_jobs_routines_match(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Fast save formats (Caspar): the two printf thunks it hooks, and the runtime routines it calls in their place.
+    if((config.features&smt::save_fast_format) && !smt::save_format_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     if((config.features&smt::resource_scale) && !expected_routine(base,build->resource_scale)) {
@@ -303,6 +345,13 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_can_afford_upgrade))!=MH_OK || MH_QueueEnableHook(afford)!=MH_OK)
             return smt::hook_error;
     }
+    if(config.features&smt::fleet_reinforce_throttle) {
+        void* grid=base+build->fleet_reinforce_throttle.grid_update.rva;
+        smt::configure_fleet_reinforce_throttle(base,build->fleet_reinforce_throttle);
+        if(MH_CreateHook(grid,reinterpret_cast<void*>(&smt::grid_update_entry),
+                         reinterpret_cast<void**>(&smt::original_grid_update))!=MH_OK || MH_QueueEnableHook(grid)!=MH_OK)
+            return smt::hook_error;
+    }
     if(config.features&smt::save_fast_writer) {
         const auto& writer=build->save_writer;
         smt::configure_save_writer(base,writer);
@@ -323,6 +372,16 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_update_pop_jobs))!=MH_OK || MH_QueueEnableHook(jobs)!=MH_OK)
             return smt::hook_error;
     }
+    if(config.features&smt::save_fast_format) {
+        void* text=base+build->save_format.sprintf_thunk.rva;
+        void* bounded=base+build->save_format.snprintf_thunk.rva;
+        // Compares each fast format with the engine's own runtime; a format that differs stays the runtime's.
+        smt::configure_save_format(base,build->save_format);
+        if(MH_CreateHook(text,reinterpret_cast<void*>(&smt::sprintf_entry),nullptr)!=MH_OK ||
+           MH_CreateHook(bounded,reinterpret_cast<void*>(&smt::snprintf_entry),nullptr)!=MH_OK ||
+           MH_QueueEnableHook(text)!=MH_OK || MH_QueueEnableHook(bounded)!=MH_OK)
+            return smt::hook_error;
+    }
     // Written with every other thread suspended and outside the patched bytes; nothing is hooked yet if this fails.
     if((config.features&patch_features) && !smt::apply_code_patches(base,*build,config.features&patch_features))
         return smt::hook_error;
@@ -337,6 +396,16 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(config.features&smt::define_tuning) smt::tune_loaded_defines();
     InterlockedExchange64(&active_features,static_cast<LONG64>(config.features));
     InterlockedExchange(&initialization,2);
+    // Single-player for the rest of the process: a multiplayer session opened later turns every feature off. A build
+    // without the guard keeps its old behaviour; the installer only accepts builds that have it.
+    if(build->multiplayer.routine.size) {
+        latch_base=base;
+        latch_build=build;
+        if(!smt::start_multiplayer_latch({&latch_read,&latch_shut_down,nullptr})) {
+            for(unsigned attempt=0;attempt<50 && !latch_shut_down(nullptr);++attempt) Sleep(10);
+            return smt::system_error;
+        }
+    }
     return smt::ok;
 }
 

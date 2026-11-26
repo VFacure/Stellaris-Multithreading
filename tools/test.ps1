@@ -121,15 +121,25 @@ try {
     # Fleet power cache (Balthazar): fixture from tools\fleet_power_cache.py --fixture.
     Invoke-RecordedTest 'fleet power cache: the engine CalcMilitaryPower behind the GUI-site cache, differential' "$out\fleet_power_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_power_cache.bin") 'fleet_power_cache'
     Invoke-RecordedTest 'fleet upgrade cache: the upgrade button answer with the engine CString append, differential' "$out\fleet_upgrade_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_upgrade_cache.bin") 'fleet_upgrade_cache'
+    Invoke-RecordedTest 'fleet reinforce throttle: the fleet manager expensive pass at most once a second' "$out\fleet_reinforce_throttle_test.exe" @($BuildId, "$FixtureDirectory\fleet_reinforce_throttle.bin") 'fleet_reinforce_throttle'
     # Fast save writer (Caspar): fixture from tools\save_writer.py --fixture.
     Invoke-RecordedTest 'fast save writer: the engine writer routines, plain and hooked, over random save text' "$out\save_writer_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_fast_writer'
     # Single pop-job pass (Caspar): fixture from tools\pop_jobs_single_pass.py --fixture.
     Invoke-RecordedTest 'single pop-job pass: the engine daily caller, two passes plain and one hooked' "$out\pop_jobs_single_pass_test.exe" @($BuildId, "$FixtureDirectory\pop_jobs_single_pass.bin") 'pop_jobs_single_pass'
+    # Fast save formats (Caspar): fixture from tools\save_format.py --fixture.
+    Invoke-RecordedTest 'fast save formats: the engine printf thunks, plain and hooked, against the C runtime' "$out\save_format_test.exe" @($BuildId, "$FixtureDirectory\save_format.bin") 'save_fast_format'
     Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard' "$out\parallel_pool_test.exe" @()
     Invoke-RecordedTest 'country split: one pass per country, serial replay in order, streams, failure' "$out\country_split_test.exe" @()
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.
     Invoke-RecordedTest 'trace protocol, overlap analysis and owned-process capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_task_trace.py", "$out\task_trace_test.exe")
     Invoke-RecordedTest 'profiling report on a synthetic capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_profile_report.py")
+    # Delivery (Melchior, I4): the settings file, the multiplayer latch, the installer on fake game folders, the loader in a
+    # stand-in game, and the installer's command line. Never the real game folder.
+    Invoke-RecordedTest 'settings file: one name per feature bit, fail-closed reader, round trips, upgrades' "$out\settings_file_test.exe" @()
+    Invoke-RecordedTest 'multiplayer latch: single-player idle, multiplayer or unknown shuts every feature off once' "$out\multiplayer_latch_test.exe" @()
+    Invoke-RecordedTest 'installer: refusals, install, upgrade, rollback, uninstall, foreign files, undone failures (fake game folder)' "$out\installer_test.exe" @()
+    Invoke-RecordedTest 'loader: forwards every winmm export, starts the chosen features before the C runtime, refusals start nothing' "$out\loader_test.exe" @("$out\winmm.dll")
+    Invoke-RecordedTest 'installer command line: carries the built loader and DLL, refusals change nothing' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_installer_cli.py", "$out\smt_install.exe")
     $report.status='passed'
 } catch {
     $report.status='failed'

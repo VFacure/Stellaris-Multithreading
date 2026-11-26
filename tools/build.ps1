@@ -9,6 +9,10 @@ $compiler = Join-Path $Toolchain 'bin\clang++.exe'
 if (-not (Test-Path -LiteralPath $compiler)) { throw 'Portable LLVM-MinGW toolchain is missing.' }
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $out = (Resolve-Path -LiteralPath $OutputDirectory).Path
+# The project version (VERSION) is compiled into the DLL, the loader and the installer; the loader starts only a DLL of
+# its own version.
+$version = (Get-Content -LiteralPath "$projectRoot\VERSION" -Raw).Trim()
+if ($version -notmatch '^\d+\.\d+$') { throw "VERSION must read like 0.01, not '$version'" }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode "$projectRoot\src\sampler.cpp" -ldbghelp -o "$out\smt_sample.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Sampler build failed' }
 $cCompiler = Join-Path $Toolchain 'bin\clang.exe'
@@ -22,7 +26,7 @@ foreach ($source in @('buffer.c','hook.c','trampoline.c','hde\hde64.c')) {
 }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\kernels_test.cpp" "$projectRoot\src\kernels.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\kernels_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Kernel test build failed' }
-& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -shared -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\src\extension.cpp" "$projectRoot\src\fleet_trace.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\define_tuning.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\weekly_jobs.cpp" "$projectRoot\src\research_cadence.cpp" "$projectRoot\src\save_writer.cpp" "$projectRoot\src\pop_jobs_single_pass.cpp" "$projectRoot\src\code_patch.cpp" "$projectRoot\src\render_cap.cpp" "$projectRoot\src\fleet_power_cache.cpp" "$projectRoot\src\fleet_upgrade_cache.cpp" "$projectRoot\src\gui_cache.cpp" "$projectRoot\src\combat_skip_empty.cpp" "$projectRoot\src\mega_afford_cache.cpp" "$projectRoot\src\tick_batch.cpp" "$projectRoot\src\kernels.cpp" "$projectRoot\src\economic_batch.cpp" "$projectRoot\src\resource_scale.cpp" "$projectRoot\src\task_context.cpp" "$projectRoot\src\modifier_scratch.cpp" "$projectRoot\src\task_trace.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\stellaris_mt.dll"
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -shared "-DSMT_VERSION=$version" -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\src\extension.cpp" "$projectRoot\src\multiplayer_latch.cpp" "$projectRoot\src\fleet_trace.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\define_tuning.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\weekly_jobs.cpp" "$projectRoot\src\research_cadence.cpp" "$projectRoot\src\save_writer.cpp" "$projectRoot\src\pop_jobs_single_pass.cpp" "$projectRoot\src\save_format.cpp" "$projectRoot\src\code_patch.cpp" "$projectRoot\src\render_cap.cpp" "$projectRoot\src\fleet_power_cache.cpp" "$projectRoot\src\fleet_upgrade_cache.cpp" "$projectRoot\src\fleet_reinforce_throttle.cpp" "$projectRoot\src\gui_cache.cpp" "$projectRoot\src\combat_skip_empty.cpp" "$projectRoot\src\mega_afford_cache.cpp" "$projectRoot\src\tick_batch.cpp" "$projectRoot\src\kernels.cpp" "$projectRoot\src\economic_batch.cpp" "$projectRoot\src\resource_scale.cpp" "$projectRoot\src\task_context.cpp" "$projectRoot\src\modifier_scratch.cpp" "$projectRoot\src\task_trace.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\stellaris_mt.dll"
 if ($LASTEXITCODE -ne 0) { throw 'Extension build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode -I "$projectRoot\src" "$projectRoot\tests\guard_test.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\guard_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Guard test build failed' }
@@ -88,9 +92,46 @@ if ($LASTEXITCODE -ne 0) { throw 'Tick batching test build failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Fleet power cache test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\fleet_upgrade_cache_test.cpp" "$projectRoot\src\fleet_upgrade_cache.cpp" "$projectRoot\src\gui_cache.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\fleet_upgrade_cache_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Fleet upgrade cache test build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\fleet_reinforce_throttle_test.cpp" "$projectRoot\src\fleet_reinforce_throttle.cpp" "$projectRoot\src\gui_cache.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\fleet_reinforce_throttle_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Fleet reinforce throttle test build failed' }
 # Fast save writer (Caspar): the engine's writer routines, plain and behind the hooks (feature save_fast_writer).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\save_writer_test.cpp" "$projectRoot\src\save_writer.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\save_writer_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Save writer test build failed' }
 # Single pop-job pass (Caspar): the engine's daily caller around a stand-in job routine (feature pop_jobs_single_pass).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\pop_jobs_single_pass_test.cpp" "$projectRoot\src\pop_jobs_single_pass.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\pop_jobs_single_pass_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Single pop-job pass test build failed' }
+# Fast save formats (Caspar): the engine's printf thunks, plain and behind the hooks (feature save_fast_format).
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\save_format_test.cpp" "$projectRoot\src\save_format.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\save_format_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Save format test build failed' }
+# Delivery (Melchior, I4): the loader (winmm.dll), the installer (smt_install.exe) that carries it and the DLL, and
+# their tests. The loader and the installer embed VERSION; the loader starts only a DLL of the same version.
+$versionDefine = "-DSMT_VERSION=$version"
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -shared $versionDefine -I "$projectRoot\src" "$projectRoot\src\loader\winmm_proxy.cpp" "$projectRoot\src\settings_file.cpp" "$projectRoot\src\loader\winmm.def" -o "$out\winmm.dll"
+if ($LASTEXITCODE -ne 0) { throw 'Loader build failed' }
+$installerPayload = Join-Path $out 'installer_payload.rc'
+$versionParts = ($version.Split('.') + @('0','0')) | Select-Object -First 4
+@(
+    "SMT_LOADER RCDATA `"$($out.Replace('\','/'))/winmm.dll`""
+    "SMT_EXTENSION RCDATA `"$($out.Replace('\','/'))/stellaris_mt.dll`""
+    "1 VERSIONINFO FILEVERSION $($versionParts -join ',') PRODUCTVERSION $($versionParts -join ',')"
+    'BEGIN BLOCK "StringFileInfo" BEGIN BLOCK "040904b0" BEGIN'
+    "VALUE `"ProductName`", `"Stellaris Multithreading`" VALUE `"FileDescription`", `"Stellaris Multithreading installer`""
+    "VALUE `"ProductVersion`", `"$version`" VALUE `"FileVersion`", `"$version`""
+    'END END BLOCK "VarFileInfo" BEGIN VALUE "Translation", 0x409, 1200 END END'
+) | Set-Content -LiteralPath $installerPayload -Encoding ascii
+& (Join-Path $Toolchain 'bin\x86_64-w64-mingw32-windres.exe') $installerPayload -O coff -o "$out\installer_payload.res.o"
+if ($LASTEXITCODE -ne 0) { throw 'Installer payload build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode $versionDefine -I "$projectRoot\src" "$projectRoot\src\installer\installer_main.cpp" "$projectRoot\src\installer\install.cpp" "$projectRoot\src\settings_file.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" "$out\installer_payload.res.o" -lbcrypt -o "$out\smt_install.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\installer_test.cpp" "$projectRoot\src\installer\install.cpp" "$projectRoot\src\settings_file.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\installer_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Installer test build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\settings_file_test.cpp" "$projectRoot\src\settings_file.cpp" -o "$out\settings_file_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Settings file test build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\multiplayer_latch_test.cpp" "$projectRoot\src\multiplayer_latch.cpp" -o "$out\multiplayer_latch_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Multiplayer latch test build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -shared $versionDefine -I "$projectRoot\src" "$projectRoot\tests\loader_fake_extension.cpp" -o "$out\loader_fake_extension.dll"
+if ($LASTEXITCODE -ne 0) { throw 'Loader stand-in extension build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode "$projectRoot\tests\loader_host.cpp" -lwinmm -o "$out\loader_host.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Loader stand-in game build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode $versionDefine -I "$projectRoot\src" "$projectRoot\tests\loader_test.cpp" -o "$out\loader_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Loader test build failed' }

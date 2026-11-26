@@ -164,6 +164,20 @@ void reviewed_build(const smt::BuildAdapter& build, const char* fixture) {
         else *static_cast<std::int64_t*>(global) = define.vanilla;
     }
     check(smt::tune_loaded_defines() == build.define_count, "loaded vanilla defines are tuned at initialization");
+    // Multiplayer latch: every tuned define goes back to vanilla; one a mod set since is left as the mod set it.
+    auto value = [&](const smt::DefineTuning& define) {
+        void* global = image.data() + define.global_rva;
+        return define.kind == smt::DefineKind::int32 ? std::int64_t{*static_cast<std::int32_t*>(global)}
+                                                      : *static_cast<std::int64_t*>(global);
+    };
+    read(build.defines[0], build.defines[0].vanilla + 1);
+    const auto writes_restoring = smt::tuned_define_writes();
+    check(smt::restore_tuned_defines() == build.define_count - 1, "every tuned define is restored, a mod's value is not");
+    check(value(build.defines[0]) == build.defines[0].vanilla + 1, "a mod's value survives the restore");
+    for (std::size_t i = 1; i < build.define_count; ++i)
+        check(value(build.defines[i]) == build.defines[i].vanilla, "a restored define holds its vanilla value");
+    check(smt::restore_tuned_defines() == 0, "restoring twice changes nothing");
+    check(smt::tuned_define_writes() == writes_restoring, "a restore is not counted as a tuning write");
     smt::configure_define_tuning(nullptr, nullptr, 0);
     VirtualFree(image.bytes, 0, MEM_RELEASE);
 }

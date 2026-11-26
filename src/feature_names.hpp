@@ -1,0 +1,26 @@
+#pragma once
+#include "smt_api.hpp"
+#include <cstdint>
+#include <string_view>
+
+// The name of every feature bit, as the settings file (stellaris_mt.ini) spells it. The names are the enum's own, so a
+// player and a developer use one word for one feature. tests/settings_file_test.cpp checks that this table names every
+// bit of all_features exactly once and nothing else.
+namespace smt {
+struct FeatureName { std::string_view name; std::uint64_t bit; };
+inline constexpr FeatureName feature_names[]={
+    {"byte_compare",byte_compare},{"string_equal",string_equal},{"economic_batch",economic_batch},
+    {"task_context",task_context},{"task_trace",task_trace},{"modifier_scratch",modifier_scratch},
+    {"resource_scale",resource_scale},{"research_cadence",research_cadence},{"fleet_trace",fleet_trace},
+    {"fleet_parallel_grain",fleet_parallel_grain},{"combat_no_copy",combat_no_copy},{"render_cap",render_cap},
+    {"define_tuning",define_tuning},{"weekly_ai",weekly_ai},{"weekly_jobs",weekly_jobs},
+    {"combat_skip_empty",combat_skip_empty},{"save_fast_writer",save_fast_writer},{"save_fast_format",save_fast_format},
+    {"pop_jobs_single_pass",pop_jobs_single_pass},{"fleet_power_cache",fleet_power_cache},
+    {"fleet_upgrade_cache",fleet_upgrade_cache},{"fleet_reinforce_throttle",fleet_reinforce_throttle},
+    {"mega_afford_cache",mega_afford_cache},{"tick_batch",tick_batch}};
+
+// Features that only observe (timing spans for the profiling kit). They change nothing in the game and cost time, so
+// a fresh install leaves them off; every other feature the build offers starts on.
+inline constexpr std::uint64_t observer_features=task_trace|fleet_trace;
+constexpr std::uint64_t default_features(std::uint64_t offered) noexcept { return offered&~observer_features; }
+}

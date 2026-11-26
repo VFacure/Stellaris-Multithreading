@@ -178,11 +178,34 @@ byte for byte what the engine would have written.
 A kept answer is reused for the same fleet, ship array and count, on the same game day, while no key or mouse button
 has changed since it was computed, for less than a second. An answer computed within 100 ms of an input is not kept.
 
+### Bit 33554432 `fleet_reinforce_throttle` (their `fleet_manager_reinforce_ms`)
+
+`CFleetManagerView::Update` is `0x125b660` on 4.6.0, the routine that names `FLEET_MANAGER_NEW_TEMPLATE` and
+`NAVY_LIMIT_VALUE`. The pattern is theirs:
+
+- It stores its expensive-frame flag at view `+0x32f0` from a clock test that is true one frame in eight (`0x125b814`).
+- It calls the template grid update `0x15f85d0` with the grid controller at view `+0x690` (`0x125b837`).
+- It reads the flag twice: the reinforcement pass `0xf6ea30` with its text `0x125d640`, and the navy usage text.
+- It clears the flag at the end (`0x125c375`).
+
+The hook is on the grid update, from that one call site only. It clears a set flag when the last pass was let through
+less than a second ago. `tools/fleet_reinforce_throttle.py` checks each of these instructions.
+
 ### Not reached in B-25
 
-- `tooltip_cache`: needs the tooltip manager's update and its two call sites.
-- `cursor_path_cache`: needs `CFleetMovementManager::CalcCanMoveTo` and the cursor and hover-indicator call sites.
-- The reinforcement throttle: needs the fleet manager view's update and its "due" flag.
-- The outliner every 500 ms: needs `CCountryTabbedOutliner::Update`.
-
-All four use the same site-keyed mechanism once their functions are located.
+- `tooltip_cache`: located on 4.6.0, not built. The port needs both call sites redirected through our code, a
+  snapshot and restore of the static tooltip with the engine's own CString assign, and the mouse position as the
+  engine reads it. The anchors:
+  - `CTooltipManager::Update` is `0x11432b0`. It reads `TOOLTIP_TIME`, `TOOLTIP_DELAYED_TIME` and
+    `TOOLTIP_TIMER_LOCK_TIME`.
+  - The handler getter is the 6-byte `call [rax+0x230]` (vtable slot 70) at `0x1143536`, on the hovered object.
+  - The handler's `GetToolTip` is `call [rax]` at `0x114356f`, called with (handler, object, tip).
+  - The idler's `BuildToolTip` is the 6-byte `call [rax+0x100]` (slot 32) at `0x11435a6`, on the idler global
+    `0x3341138`, with (idler, object, tip).
+  - The static tooltip is at `0x2a997c0`, and its strings are reset just before.
+- `cursor_path_cache`: needs `CFleetMovementManager::CalcCanMoveTo` and the cursor and hover-indicator call sites. The
+  movement routine `0xe32f70`, which names `FLEET_NO_PATH`, is not it: its third argument is an output.
+- The outliner every 500 ms: the define `OUTLINER_UPDATE_EVERY_N_FRAMES` (`NInterface`, global `0x33412cc`) is
+  registered on 4.6.0 but read by no instruction, so define tuning cannot set the interval.
+  `CCountryTabbedOutliner::Update` (their hook; "two wall-clock timers") is not yet located. They measured −0.1 %
+  (inconclusive) and did not ship it.

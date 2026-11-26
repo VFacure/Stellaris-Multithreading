@@ -106,6 +106,13 @@ struct FleetUpgradeCacheLayout {
     Routine afford; Routine append; std::size_t ships_offset=0, ship_count_offset=0, reason_text_offset=0;
     std::uint32_t max_age_ms=0, settle_ms=0; const GuiCallSite* sites=nullptr; std::size_t site_count=0;
 };
+// Fleet reinforce throttle (feature fleet_reinforce_throttle, Balthazar; fleet_reinforce_throttle.hpp): the fleet
+// manager's template grid update, where the view keeps its grid controller and its expensive-frame flag, the interval,
+// and the reviewed call site in the view's update.
+struct ReinforceThrottleLayout {
+    Routine grid_update; std::size_t controller_offset=0, flag_offset=0; std::uint32_t interval_ms=0;
+    const GuiCallSite* sites=nullptr; std::size_t site_count=0;
+};
 
 // Megastructure affordability cache (feature mega_afford_cache, Melchior; mega_afford_cache.hpp): CMegaStructureType::
 // CanAfford, hooked to answer from a per-search cache, and CAIInteriorMinister::FindBestPositionForMegaStructure, hooked
@@ -147,6 +154,15 @@ struct TickBatchLayout {
 struct PopJobsPassLayout {
     Routine job_routine; Routine monthly_update; Routine daily_update;
     std::uintptr_t monthly_second_call=0, daily_second_call=0; std::uint32_t call_length=0;
+};
+
+// Fast save formats (feature save_fast_format, Caspar; save_format.hpp): the engine's sprintf and snprintf thunks the
+// DLL hooks, the vsnprintf the second one calls, the getter of the runtime's option word, the runtime's printf entry,
+// and the option bit each thunk ORs in. tools/save_format.py checks the thunks against the instructions. Empty when
+// the build does not offer it.
+struct SaveFormatLayout {
+    Routine sprintf_thunk; Routine snprintf_thunk; Routine vsnprintf; Routine options_getter; Routine runtime;
+    std::uint64_t sprintf_option=0, snprintf_option=0;
 };
 
 // Everything version-specific about one exact executable, generated from its
@@ -192,6 +208,8 @@ struct BuildAdapter {
     TickBatchLayout tick_batch;
     FleetUpgradeCacheLayout fleet_upgrade_cache;
     PopJobsPassLayout pop_jobs_pass;
+    ReinforceThrottleLayout fleet_reinforce_throttle;
+    SaveFormatLayout save_format;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

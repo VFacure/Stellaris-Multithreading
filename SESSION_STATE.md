@@ -1,6 +1,63 @@
 # Current session state
 
-Updated 2026-11-25.
+Updated 2026-11-26.
+
+## 2026-11-26 (B-25, Balthazar): three fleet GUI ports (P2): 2^23, 2^24, 2^25; fleet rows 6 and 8 settled
+
+The GUI caches recognise the GUI by **call site**: each hook answers from its cache only the calls that return into
+reviewed GUI call sites, on the GUI thread. Every other caller, the AI and the simulation included, gets the engine's
+computation. The shared pieces are in `src/gui_cache.*` (site matching, the GUI thread, key and mouse input).
+
+- **2^23 `fleet_power_cache`.** `CFleet::CalcMilitaryPower` is `0xd947d0`, found from the `fleet_power` trigger's value
+  getter. It has 43 call sites, and 19 are in GUI routines; each one is in the manifest with its evidence. A kept answer
+  is reused for the same fleet, type, flag, ship array and count, on the same game day, for less than a second.
+- **2^24 `fleet_upgrade_cache`.** `NFleetUtil::CanAffordUpgrade` is `0xf92820`. Only the upgrade button's call
+  (`0x16cc911`) is cached; the upgrade command's own check never is. The answer is kept while no key or mouse button
+  changes. The reason text is written back with the engine's own CString append `0x1ce2220`.
+- **2^25 `fleet_reinforce_throttle`.** With the fleet manager open, `CFleetManagerView::Update` (`0x125b660`) runs
+  its reinforcement and navy usage pass at most once a second. The hook clears the view's own expensive-frame flag
+  (`+0x32f0`) from the reviewed grid update call (`0x125b837`).
+- **Rows 6 and 8 settled; row 4 open.** Row 8 needs no new gate: task 110 already exits early, after a preamble that
+  writes daily state. Row 6 is not shipped: two of the three direct rebuild sites are galaxy generation, and the third
+  is a single player-command case, so there is no gain in play. Row 4's repair and experience amounts are still not
+  identified. The details are in `research/Fleet Performance.md`.
+- **Not reached:**
+  - `tooltip_cache` is located (`CTooltipManager::Update` `0x11432b0`, both 6-byte provider calls) but not built.
+  - `cursor_path_cache`: `CalcCanMoveTo` is not located.
+  - The 500 ms outliner: its define `OUTLINER_UPDATE_EVERY_N_FRAMES` is never read on 4.6.0, and the outliner's update
+    is not located.
+  - Rows 5 and 7.
+
+  Anchors and reasons are in `research/Prior Art - stellaris-perf.md`.
+
+New files:
+
+- `src/gui_cache.*`, `src/fleet_power_cache.*`, `src/fleet_upgrade_cache.*`, `src/fleet_reinforce_throttle.*`;
+- `tests/fleet_power_cache_test.cpp`, `tests/fleet_upgrade_cache_test.cpp`, `tests/fleet_reinforce_throttle_test.cpp`;
+- `tools/fleet_power_cache.py`, `tools/fleet_upgrade_cache.py`, `tools/fleet_reinforce_throttle.py`.
+
+Small additions: `smt_api.hpp` (three bits), `build_adapter.hpp` (`GuiCallSite` and three layouts, the last fields of
+`BuildAdapter`), the generator, both manifests (4.4.6: disabled), `extension.cpp`, `build.ps1`, `test.ps1` and
+`adapter_test.cpp`. README rows, TESTING steps 15 to 17, CREDITS and the CHANGELOG are updated.
+
+**Evidence.** Each test runs the engine's own code where it can:
+
+- **Power cache:** the engine's `CalcMilitaryPower`, relocated, behind the production detour. 40,000 differential GUI
+  calls over 300 fleets were all equal to the engine's answer, and about three in four were kept. 14 of 14 source
+  mutations and 8 fingerprint and layout mutations were caught.
+- **Upgrade cache:** the engine's CString append writes every kept reason, behind a stand-in check. 30,000
+  differential button calls were all equal. 12 of 12 source mutations were caught.
+- **Reinforce throttle:** a stand-in grid update, driven the way the view update runs. 10 of 76 expensive frames over
+  10 s ran their pass, never two within a second. 8 of 8 source mutations were caught.
+
+No game was launched; the gains in the game are unmeasured.
+
+Full run: `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`.
+
+- 30 groups passed; the injection test was skipped by the owner's order.
+- DLL `6afcc9c2…eb889e`, built by the unmodified `tools\build.ps1` into `build-balthazar\`.
+- Run under PowerShell 7 (`pwsh`). Windows PowerShell 5.1 stops at the Python trace-protocol group, because it treats
+  unittest's progress dots on stderr as an error.
 
 ## 2026-11-25 (M-55, Melchior): stellaris-engine-fixes surveyed (P3); three ports built (P4): 262144, 2^27, 2^28
 
@@ -49,7 +106,7 @@ and `tools/engine_fixes_sites.py`. Small additions: `smt_api.hpp`, `build_adapte
 both manifests (4.4.6: disabled), `RECOVERY.md`, `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, README,
 CHANGELOG and CREDITS.
 
-## 2026-11-25 (C-95, Caspar): I5 done (64-bit feature mask); P2: the fast save writer (bit 2^19) and the single pop-job pass (bit 2^20) built; the other non-fleet ports not reached
+## 2026-11-26 (C-95, Caspar): I5 done (64-bit feature mask); P2: the fast save writer (2^19), the single pop-job pass (2^20) and the fast save formats (2^21) built; seven ports not reached
 
 **I5, done.** The feature mask is 64 bits wide everywhere it travels.
 
@@ -82,17 +139,47 @@ phase at 677 → 375 ms; the saving here is not measured.
   carries the counts. Eighteen source mutations were each seen to fail. Two of them survived the first version of the
   test, which lacked files that differ only in the text-write or data-write slot; those two file kinds were added.
 
-**P2 port 4, `pop_jobs_single_pass`, bit 2^20, `standalone passed`, close-out not finished.** The monthly colony update
-`0xf66b60` and its daily variant `0xf66ae0` each call the job routine `0xc2f8a0` twice in a row; the hook on the job
-routine skips a call that returns to just after either second call (`0xf66d6e`, `0xf66b46`). `tools/pop_jobs_single_pass.py`
-proves the pairs from the instructions, and `tests/pop_jobs_single_pass_test.cpp` runs the engine's daily caller (two
-passes plain, one hooked). The session ran out of usage before three things were done for this port: the deliberate
-mutations, the wrong-manifest-value check, and its README, `CHANGELOG.md` and `CREDITS.md` lines. New files:
-`src/pop_jobs_single_pass.*`, its test and tool; `PopJobsPassLayout` is the last adapter field.
+**P2 port 4, `pop_jobs_single_pass`, bit 2^20 (1048576), `standalone passed`.** Adopted from stellaris-perf (Yidhar,
+MIT). The monthly colony update `0xf66b60` and its daily variant `0xf66ae0` each call the job routine `0xc2f8a0` twice
+in a row over every colony. The hook on the job routine returns at once for a call that returns to just after either
+second call (`0xf66d6e`, `0xf66b46`); every other caller reaches the engine. The month's job assignment is then one
+pass, which is what the engine's own recompute of a single colony gives. Their measurement was the month start at
+346 → 310 ms; the saving here is not measured.
 
-**Not reached:** ports 2, 3 and 5 to 12 of the item's list (`modifier_cascade_gate`, `alloc_cache`,
-`save_fast_format`, `colony_monthly_batch`, `pop_faction_batch`, `pop_jobs_node_batch`, `flag_simd`,
-`flag_expiry_skip`, `ai_weight_cache`, `opinion_cache` and `rule_cache`). Nothing was tried and failed on them. Two
+- `tools/pop_jobs_single_pass.py` proves both pairs from the instructions: two calls, nothing between them but the
+  rebuilt range argument, and a return value nobody reads. It refused every wrong manifest value tried.
+- `tests/pop_jobs_single_pass_test.cpp` runs the engine's daily caller, relocated: two passes plain, one behind the
+  production hook, the same colonies. Ten source mutations were each seen to fail. One survived the first version of
+  the test, because the compiler had folded the stand-in routine's constant answer; the answer is now read from a
+  volatile. The monthly caller is proven from its instructions only: it is not run.
+- It was taken out of the list's order because both pairs were plain to see on 4.6.0, while ports 2 and 3 are far
+  larger.
+
+New files: `src/pop_jobs_single_pass.*`, its test and tool; `PopJobsPassLayout` is an adapter field.
+
+**P2 port 5, `save_fast_format`, bit 2^21 (2097152), `standalone passed`.** Adopted from stellaris-perf (Yidhar, MIT).
+The save's numbers reach the C runtime's printf through two engine thunks, `sprintf` `0xe50500` and `snprintf`
+`0x1cfb990`. Both are hooked. Seven number formats are written by plain integer code; everything else goes to the
+runtime's entry `0x21ed494` exactly as the thunk sends it. At start-up each fast format is compared with the engine's
+own runtime over a battery of values, and a format that differs anywhere stays the runtime's. The format list is
+4.6.0's, read off the thunks' call sites; it is not theirs. Details are in `research/Save Writer.md`. Their
+measurement was the save phase at 617 → 572 ms; the saving here is not measured.
+
+- `tools/save_format.py` proves the thunks from the instructions. It first accepted one wrong manifest value (the
+  runtime entry replaced by the options getter); it now requires the call that takes the option word to be the
+  runtime entry, and refuses every wrong value tried.
+- `tests/save_format_test.cpp` runs the engine's thunks, relocated, plain and behind the production hooks, against
+  this process's C runtime: identical buffers and return values. Nineteen source mutations were each seen to fail.
+  Two survived the first version of the test (the option word handed to the runtime, and the negative-result rule);
+  the test now compares the option word and count each copy hands the runtime, and includes a runtime call that fails.
+- Not provable offline: that the game's own runtime agrees with the fast formats. The start-up comparison decides that
+  in the game, per format.
+
+**Not reached:** ports 2, 3 and 6 to 12 of the item's list (`modifier_cascade_gate`, `alloc_cache`,
+`colony_monthly_batch`, `pop_faction_batch`, `pop_jobs_node_batch`, `flag_simd`, `flag_expiry_skip`,
+`ai_weight_cache`, `opinion_cache` and `rule_cache`). Nothing was tried and failed on them. Their source was read for
+ports 2 and 3 only: both are far larger than the three built (the cascade gate holds a node's cascade at three call
+sites and compares rebuilt modifier content; the allocation cache hooks the engine's `operator new` and `free`). Two
 facts for whoever takes them next:
 
 - The executable has no type names for these classes, and stellaris-perf's locating rules live in another repository.
@@ -103,16 +190,14 @@ facts for whoever takes them next:
   allocator and calls whatever `_malloc_base` and `_free_base` the executable has. It must not hook the five CRT
   entries Melchior listed without telling him which.
 
-New files: `src/save_writer.*`, `tests/save_writer_test.cpp`, `tools/save_writer.py`, `research/Save Writer.md`. Small
+New files: `src/save_writer.*`, `src/pop_jobs_single_pass.*`, `src/save_format.*`, a test and a tool for each, and
+`research/Save Writer.md`. Small
 additions: `smt_api.hpp`, `build_adapter.hpp` (`SaveWriterLayout`, last adapter field), the generator, both manifests
 (4.4.6: disabled), `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, README, `CREDITS.md`, `CHANGELOG.md`.
 For I5 also: `code_patch.*`, `task_trace.*`, `inject_main.cpp`, `capture_task_trace.py`, `guard_test.cpp`,
 `task_trace_test.cpp`, `test_task_trace.py`.
 
-Evidence: `research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `passed`: 28 groups passed and the
-injection test skipped by the owner's order, DLL `db68962d…847951c3` in `build-caspar\`, built by the unmodified
-`toolsuild.ps1` with Balthazar's and Melchior's features of that moment in it. `save_writer_verification.json` and
-`pop_jobs_single_pass_verification.json` are beside it. No game was launched.
+Evidence: EVIDENCE_PLACEHOLDER No game was launched.
 
 ## 2026-11-25 (C-94, Caspar): A3: no subtree can be proven safe on a worker offline; research cadence shipped (bit 256); script classes recovered
 

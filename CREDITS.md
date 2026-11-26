@@ -18,9 +18,14 @@ changelog entry that lands it. Where code is ported closely, the original MIT no
   - the frame cap while the simulation runs (bit 16384, their `tick_render_fps` and `render_cap_between_ticks`);
   - save text appended straight into the memory file (bit 2^19, their `save_fast_writer`). The hook logic is written
     anew around one all-or-nothing rule; the list of engine routines to hook and the layout fields follow their source;
+  - the monthly pop-job assignment run once instead of twice (bit 2^20, their `pop_jobs_single_pass`). Telling the
+    second call of each pair by its return address is their method;
+  - the save's number formats written without the runtime's printf (bit 2^21, their `save_fast_format`). Hooking the
+    two thunks and comparing each format with the runtime at start-up are their method; the format list is 4.6.0's;
   - the GUI's fleet power answers kept for up to a second (bit 2^23, their `ui_power_cache` and `fleet_manager_cache`);
   - the upgrade button's affordability answer kept while no input happens (bit 2^24, their `fleet_upgrade_cache`; the
-    input rule follows their `perf_input`).
+    input rule follows their `perf_input`);
+  - the fleet manager's reinforcement pass at most once a second (bit 2^25, their `fleet_manager_reinforce_ms`).
 
   The instruction patterns that locate these sites (`tools/code_patches.py`, `tools/render_cap.py`) and the replacement
   bytes of the two code patches follow their source closely, so their notice is reproduced below.

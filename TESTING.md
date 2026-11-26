@@ -82,15 +82,16 @@ ids 101 to 114. Its standalone report is `research\private\4_6_0_6b23d65a\valida
 
 The standalone report is `research\private\4_6_0_6b23d65a\validation_build-balthazar.json`.
 
-## Features 8388608 and 16777216: fleet GUI caches
+## Features 8388608, 16777216 and 33554432: fleet GUI caches
 
-`build-balthazar\` adds two GUI caches adopted from stellaris-perf. They change only what the GUI shows, and only
+`build-balthazar\` adds three GUI features adopted from stellaris-perf. They change only what the GUI shows, and only
 for up to a second. Load them the same way as the steps above, one per session:
 
 | Step | FEATURES | What it changes | What to watch |
 | --- | --- | --- | --- |
 | 15 | `8388608` | The fleet power numbers the GUI shows (fleet window, fleet manager, outliner, tooltips) are reused for up to a second | Select a large fleet: the window stays smooth. In a battle the power numbers may lag by up to a second |
 | 16 | `16777216` | The upgrade button's "can afford" answer and its tooltip are reused for up to a second while you press nothing | The button changes at most a second after income arrives; after a click it updates at once |
+| 17 | `33554432` | With the fleet manager open, its reinforcement list and navy usage refresh at most once a second | The reinforce cost and the navy usage text change within a second of a change |
 
 ## What to measure
 

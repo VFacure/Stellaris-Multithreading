@@ -1274,6 +1274,16 @@
       "bit": 1048576,
       "state": "standalone passed",
       "note": "stellaris-perf pop_jobs_single_pass (Yidhar, MIT), re-implemented: the monthly colony update 0xf66b60 and its daily variant 0xf66ae0 each call the job routine 0xc2f8a0 twice in a row over every colony; the hook on the job routine returns at once for a call that returns to just after either second call (0xf66d6e, 0xf66b46). The pairs were found as the job routine's callers: two functions, two back-to-back calls each, the same shape as their two sites. Facts: tools/pop_jobs_single_pass.py; proof: tests/pop_jobs_single_pass_test.cpp runs the engine's daily caller. The month's job assignment is then one pass, not two: a result the engine's own single-colony recompute already gives."
+    },
+    "fleet_reinforce_throttle": {
+      "bit": 33554432,
+      "state": "standalone passed",
+      "note": "stellaris-perf fleet_manager_reinforce_ms (Yidhar, MIT), re-implemented: the fleet manager view's expensive pass (ships to reinforce, their cost, navy usage) at most once a second, by clearing the view's own flag from the reviewed grid update call."
+    },
+    "save_fast_format": {
+      "bit": 2097152,
+      "state": "standalone passed",
+      "note": "stellaris-perf save_fast_format (Yidhar, MIT), re-implemented: the sprintf thunk 0xe50500 and the snprintf thunk 0x1cfb990 are hooked; seven number formats the save uses are written by integer code, each only after it matched the engine's own runtime over a battery of values at start-up; everything else goes to the runtime entry 0x21ed494 the way the thunks send it. The thunks were found as the callers of the runtime entry whose call sites pass the save's formats (the token constructors and the fixed-point writer). Facts: tools/save_format.py; proof: tests/save_format_test.cpp runs the engine's thunks plain and hooked. See research/Save Writer.md."
     }
   },
   "defines": {
@@ -11738,5 +11748,213 @@
     "monthly_second_call": "0xf66d6e",
     "daily_second_call": "0xf66b46",
     "call_length": 5
+  },
+  "fleet_reinforce_throttle": {
+    "grid_update": {
+      "rva": "0x15f85d0",
+      "size": 1044,
+      "sha256": "9663c672dc8314ebd000d2c41304fa6a5335945a31936e756fd5edadc544a82d",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x5e",
+          "target": "0x21dafd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x78",
+          "target": "0x2521468"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xac",
+          "target": "0x278c3e0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xb4",
+          "target": "0x252da0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xc0",
+          "target": "0x3341020"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xf5",
+          "target": "0x333f558"
+        },
+        {
+          "kind": "call",
+          "offset": "0x152",
+          "target": "0x21da1b4"
+        },
+        {
+          "kind": "call",
+          "offset": "0x171",
+          "target": "0x21dcc30"
+        },
+        {
+          "kind": "call",
+          "offset": "0x195",
+          "target": "0x21dcc30"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1b7",
+          "target": "0x252da0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2ba",
+          "target": "0x1cf63b0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2c9",
+          "target": "0x1cf63b0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2dd",
+          "target": "0x10a0840"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2fc",
+          "target": "0x21da170"
+        },
+        {
+          "kind": "call",
+          "offset": "0x312",
+          "target": "0x1712340"
+        },
+        {
+          "kind": "call",
+          "offset": "0x328",
+          "target": "0x3c74f0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x369",
+          "target": "0x2521468"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x385",
+          "target": "0x250f500"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x3a5",
+          "target": "0x250f4c8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x3b0",
+          "target": "0x1cea210"
+        },
+        {
+          "kind": "call",
+          "offset": "0x3c4",
+          "target": "0x21da1ac"
+        },
+        {
+          "kind": "call",
+          "offset": "0x3e4",
+          "target": "0x1712a40"
+        }
+      ]
+    },
+    "controller_offset": "0x690",
+    "flag_offset": "0x32f0",
+    "interval_ms": 1000,
+    "sites": [
+      {
+        "site": "0x125b837",
+        "routine": {
+          "rva": "0x125b660",
+          "size": 3414,
+          "sha256": "48d09328abb945b491a11ebfbb9bf14fbb416dab56623dec8cf8b3994dffe349"
+        },
+        "evidence": "the fleet manager view update (FLEET_MANAGER_NEW_TEMPLATE, NAVY_LIMIT_VALUE): flag stored at 0x125b814, read at 0x125bd96, 0x125c0c1 (reinforce pass 0xf6ea30 and its text 0x125d640; navy usage text), cleared at 0x125c375"
+      }
+    ],
+    "note": "stellaris-perf fleet_manager_reinforce_ms (Yidhar, MIT). CFleetManagerView::Update 0x125b660 sets its expensive-frame flag (+0x32f0) one frame in eight, then calls the template grid update 0x15f85d0 with the controller at +0x690, then runs the reinforcement and navy usage passes when the flag is set. The other caller of the grid update (0x125c418) is not throttled. Discovery: tools/fleet_reinforce_throttle.py."
+  },
+  "save_format": {
+    "sprintf_thunk": {
+      "rva": "0xe50500",
+      "size": 93,
+      "sha256": "a53ebde5d922bdf97dad305867cdaeed8c22daf5018fe29a912a0c718866a02c",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x21",
+          "target": "0x173720"
+        },
+        {
+          "kind": "call",
+          "offset": "0x4b",
+          "target": "0x21ed494"
+        }
+      ]
+    },
+    "snprintf_thunk": {
+      "rva": "0x1cfb990",
+      "size": 29,
+      "sha256": "bd166fb4af46d95ce2de58465ae2144c25dfafe29f987452f92b5fef494a7bfc",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x13",
+          "target": "0x1cfb920"
+        }
+      ]
+    },
+    "vsnprintf": {
+      "rva": "0x1cfb920",
+      "size": 103,
+      "sha256": "11c926ecd21ac0d0a67a4acc3e2716310399e53715b94a1b30a14beba639a80f",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x20",
+          "target": "0x173720"
+        },
+        {
+          "kind": "call",
+          "offset": "0x43",
+          "target": "0x21ed494"
+        }
+      ]
+    },
+    "options_getter": {
+      "rva": "0x173720",
+      "size": 8,
+      "sha256": "bf9861e00962147b256a69645051dfcb7472732533ec6ec2edfdd0601d27d76a",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x0",
+          "target": "0x3337090"
+        }
+      ]
+    },
+    "runtime": {
+      "rva": "0x21ed494",
+      "size": 5,
+      "sha256": "d1a327002ff24de4d6639f81576f03d9ef71acd7ca1c9393ba6a9c2dec12e73b",
+      "externals": [
+        {
+          "kind": "jump",
+          "offset": "0x0",
+          "target": "0x21e9208"
+        }
+      ]
+    },
+    "sprintf_option": 1,
+    "snprintf_option": 2
   }
 }

@@ -38,13 +38,19 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     // Caspar. The second of the two back-to-back pop-job passes of the monthly colony update, and of its daily
     // variant, is skipped (pop_jobs_single_pass.hpp; from stellaris-perf).
     pop_jobs_single_pass = 1ull<<20,
+    // Caspar. The save's number formats written by plain integer code instead of the runtime's printf, each one only
+    // after it matched the runtime at start-up (save_format.hpp; from stellaris-perf).
+    save_fast_format = 1ull<<21,
     // Balthazar (2^23-2^26, 2^40-2^47). The GUI's fleet power answers kept per fleet for up to a second, the same game
     // day (fleet_power_cache.hpp; from stellaris-perf).
     fleet_power_cache = 1ull<<23,
     // Balthazar. The fleet window upgrade button's affordability answer kept for up to a second while no input happens
     // (fleet_upgrade_cache.hpp; from stellaris-perf).
-    fleet_upgrade_cache = 1ull<<24 };
-constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|pop_jobs_single_pass;
+    fleet_upgrade_cache = 1ull<<24,
+    // Balthazar. The fleet manager's reinforcement and navy usage pass at most once a second while its window is open
+    // (fleet_reinforce_throttle.hpp; from stellaris-perf).
+    fleet_reinforce_throttle = 1ull<<25 };
+constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|pop_jobs_single_pass|save_fast_format;
 enum Status : std::uint32_t {
     ok=0, invalid_config=1, unsupported_build=2, modified_code=3,
     hook_error=4, already_initialized=5, system_error=6,

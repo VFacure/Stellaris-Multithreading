@@ -85,3 +85,41 @@ The test's printed line and the validation report carry the counts.
 
 What is not proven: the gain in the game, and that a real save takes the fast paths as often as theirs did. The
 owner's end-of-project profile measures both (the save phase).
+
+## The fast number formats (feature `save_fast_format`)
+
+Backlog task P2, fifth in the survey's order. Adopted from stellaris-perf's `save_fast_format`. Their measurement: the
+save phase went from 617 ms to 572 ms. The saving in this build is not measured.
+
+Every number of a save is formatted by the C runtime's printf machinery. On 4.6.0 the save reaches it through two
+engine thunks:
+
+| Role | RVA | What its call sites pass |
+|---|---|---|
+| `sprintf` thunk (hooked) | `0xe50500` | The token constructors: `%d`, `%u`, `%lld`, `%llu`, `%f`, `%s` |
+| `snprintf` thunk (hooked) | `0x1cfb990` | The fixed-point writer: `%s%lld.%0.5d`, `%0*lld`, `-%lld`, `%lld`, `%d` |
+| `vsnprintf` | `0x1cfb920` | Called only by the `snprintf` thunk |
+| Option word getter | `0x173720` | Called by both |
+| The runtime's printf entry | `0x21ed494` | Called by both, and by nine other routines the feature leaves alone |
+
+Both thunks were found as callers of the runtime's entry; the formats are read off their call sites
+(`tools/save_format.py` lists them in its report). The executable has a third thunk, `0x1d15a60`, whose call sites
+pass only path formats; it is not hooked.
+
+The hooks write seven formats themselves: `%d`, `%u`, `%lld`, `%llu`, `%s%lld.%0.5d`, `%0*lld` and `-%lld`. Anything
+else goes to the runtime exactly as the thunk sends it: the same option word, count, format and argument list, and a
+negative result turned into -1. So do a negative or very large width and a sign string longer than 32 bytes.
+
+Two differences from stellaris-perf. Their list has `%lld.%s` and `-%lld.%s`, which no call site of 4.6.0 passes, and
+lacks `%llu` and `-%lld`, which 4.6.0 does pass. And they reach the runtime's core directly; we call the same entry
+the thunks call.
+
+**The text must be identical, so the feature checks itself against the game.** When it starts, each fast format is
+compared with the engine's own runtime, byte for byte and return value for return value, over a battery of values.
+A format that differs anywhere is left to the runtime for the whole session. This is their method, and it is the
+part of the proof that runs in the real game: the standalone test can only use this process's C runtime.
+
+`tests/save_format_test.cpp` loads the engine's thunks twice, one copy plain and one behind the production hooks, and
+makes every call on both. The buffers (whole, including the bytes past the terminator) and the return values must be
+equal, for the fast formats over a grid of values, counts and widths and for formats the hooks leave alone. The fast
+formats are shown to reach the runtime zero times. A runtime that formats `%u` differently is shown to keep `%u`.

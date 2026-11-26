@@ -1,0 +1,185 @@
+// The loader (winmm.dll) in a stand-in game, in temporary folders; never the real game.
+//
+// Usage: loader_test BUILD_DIRECTORY\winmm.dll
+// The loader's folder holds winmm.dll (the loader), stellaris_mt.dll (the real extension), loader_host.exe and
+// loader_fake_extension.dll (tests/loader_host.cpp, tests/loader_fake_extension.cpp).
+//
+// What it shows: every winmm export of this machine resolves through the loader to the system copy; in a host named
+// stellaris.exe the loader starts the extension with exactly the features stellaris_mt.ini turns on, before the host's
+// C runtime starts and with the entry point's bytes already put back; a missing or invalid settings file, a missing
+// extension or one of another version start nothing; a host with another name is left alone; the real extension
+// refuses the stand-in game as an unknown build. In every case the host runs to the end.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include "smt_api.hpp"
+#include <cstdio>
+#include <map>
+#include <string>
+
+#define SMT_STRINGIZE2(x) #x
+#define SMT_STRINGIZE(x) SMT_STRINGIZE2(x)
+
+static int failures=0;
+static void check(bool ok,const std::string& why){ if(!ok){ std::fprintf(stderr,"FAIL: %s\n",why.c_str()); ++failures; } }
+
+static std::wstring join(const std::wstring& a,const std::wstring& b) { return a+L"\\"+b; }
+static std::string read(const std::wstring& path) {
+    std::string text;
+    HANDLE file=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr);
+    if(file==INVALID_HANDLE_VALUE) return {};
+    char buffer[8192]; DWORD got=0;
+    while(ReadFile(file,buffer,sizeof(buffer),&got,nullptr) && got) text.append(buffer,got);
+    CloseHandle(file);
+    return text;
+}
+static void write(const std::wstring& path,const std::string& text) {
+    HANDLE file=CreateFileW(path.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,0,nullptr);
+    DWORD written=0;
+    WriteFile(file,text.data(),static_cast<DWORD>(text.size()),&written,nullptr);
+    CloseHandle(file);
+}
+static void remove_tree(const std::wstring& folder) {
+    WIN32_FIND_DATAW row;
+    HANDLE find=FindFirstFileW(join(folder,L"*").c_str(),&row);
+    if(find!=INVALID_HANDLE_VALUE) {
+        do {
+            const std::wstring name=row.cFileName;
+            if(name==L"." || name==L"..") continue;
+            if(row.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY) remove_tree(join(folder,name)); else DeleteFileW(join(folder,name).c_str());
+        } while(FindNextFileW(find,&row));
+        FindClose(find);
+    }
+    RemoveDirectoryW(folder.c_str());
+}
+
+struct Run { DWORD exit=~0u; std::map<std::string,std::string> facts; std::string log; bool has_log=false; };
+struct Case {
+    const char* name;
+    const wchar_t* host_name;      // what the stand-in game is called
+    const wchar_t* extension;      // which DLL becomes stellaris_mt.dll, or nullptr for none
+    const char* settings;          // stellaris_mt.ini, or nullptr for none
+    const char* fake_version;      // SMT_FAKE_VERSION, or nullptr
+};
+
+static Run run(const std::wstring& build,const std::wstring& root,const Case& c) {
+    const std::wstring folder=join(root,std::wstring(c.name,c.name+std::char_traits<char>::length(c.name)));
+    remove_tree(folder);
+    CreateDirectoryW(folder.c_str(),nullptr);
+    CopyFileW(join(build,L"loader_host.exe").c_str(),join(folder,c.host_name).c_str(),FALSE);
+    CopyFileW(join(build,L"winmm.dll").c_str(),join(folder,L"winmm.dll").c_str(),FALSE);
+    if(c.extension) CopyFileW(join(build,c.extension).c_str(),join(folder,L"stellaris_mt.dll").c_str(),FALSE);
+    if(c.settings) write(join(folder,L"stellaris_mt.ini"),c.settings);
+    SetEnvironmentVariableA("SMT_FAKE_VERSION",c.fake_version);
+    Run result;
+    std::wstring command=L"\""+join(folder,c.host_name)+L"\"";
+    STARTUPINFOW startup{}; startup.cb=sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if(CreateProcessW(nullptr,command.data(),nullptr,nullptr,FALSE,0,nullptr,folder.c_str(),&startup,&process)) {
+        if(WaitForSingleObject(process.hProcess,30000)!=WAIT_OBJECT_0) TerminateProcess(process.hProcess,99);
+        GetExitCodeProcess(process.hProcess,&result.exit);
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+    }
+    SetEnvironmentVariableA("SMT_FAKE_VERSION",nullptr);
+    const std::string facts=read(join(folder,L"host_result.txt"));
+    for(std::size_t at=0;at<facts.size();) {
+        auto end=facts.find('\n',at);
+        if(end==std::string::npos) end=facts.size();
+        std::string line=facts.substr(at,end-at);
+        if(!line.empty() && line.back()=='\r') line.pop_back();  // the host writes in text mode
+        const auto equals=line.find('=');
+        if(equals!=std::string::npos) result.facts[line.substr(0,equals)]=line.substr(equals+1);
+        at=end+1;
+    }
+    result.has_log=GetFileAttributesW(join(folder,L"stellaris_mt.log").c_str())!=INVALID_FILE_ATTRIBUTES;
+    result.log=read(join(folder,L"stellaris_mt.log"));
+    return result;
+}
+static bool logged(const Run& run,const char* words) { return run.log.find(words)!=std::string::npos; }
+
+// Every export of the system winmm.dll, by name and by ordinal, resolves through the loader to the same address.
+static void check_forwarders(const std::wstring& build) {
+    HMODULE system=LoadLibraryW(L"C:\\Windows\\System32\\winmm.dll");
+    HMODULE loader=LoadLibraryExW(join(build,L"winmm.dll").c_str(),nullptr,0);
+    check(system && loader && system!=loader,"the loader and the system winmm.dll load side by side");
+    if(!system || !loader) return;
+    auto* base=reinterpret_cast<const unsigned char*>(system);
+    const auto* nt=reinterpret_cast<const IMAGE_NT_HEADERS64*>(base+reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    const auto& directory=nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
+    const auto* exports=reinterpret_cast<const IMAGE_EXPORT_DIRECTORY*>(base+directory.VirtualAddress);
+    const auto* names=reinterpret_cast<const DWORD*>(base+exports->AddressOfNames);
+    const auto* name_ordinals=reinterpret_cast<const WORD*>(base+exports->AddressOfNameOrdinals);
+    unsigned named=0,by_ordinal=0;
+    for(DWORD i=0;i<exports->NumberOfNames;++i) {
+        const char* name=reinterpret_cast<const char*>(base+names[i]);
+        const FARPROC expected=GetProcAddress(system,name),found=GetProcAddress(loader,name);
+        check(expected && expected==found,std::string("export ")+name+" resolves to the system copy");
+        named+=expected && expected==found;
+    }
+    for(DWORD index=0;index<exports->NumberOfFunctions;++index) {
+        bool has_name=false;
+        for(DWORD i=0;i<exports->NumberOfNames;++i) has_name|=name_ordinals[i]==index;
+        const auto* functions=reinterpret_cast<const DWORD*>(base+exports->AddressOfFunctions);
+        if(has_name || !functions[index]) continue;
+        const WORD ordinal=static_cast<WORD>(exports->Base+index);
+        const FARPROC expected=GetProcAddress(system,MAKEINTRESOURCEA(ordinal)),found=GetProcAddress(loader,MAKEINTRESOURCEA(ordinal));
+        check(expected && expected==found,"ordinal-only export "+std::to_string(ordinal)+" resolves to the system copy");
+        by_ordinal+=expected && expected==found;
+    }
+    check(named>=100,"the system winmm.dll has its usual exports ("+std::to_string(named)+")");
+    std::printf("forwarders: %u named and %u ordinal-only exports resolve to the system winmm.dll\n",named,by_ordinal);
+    FreeLibrary(loader);
+}
+
+int wmain(int argc,wchar_t** argv) {
+    if(argc!=2) { std::fprintf(stderr,"usage: loader_test BUILD_DIRECTORY\\winmm.dll\n"); return 2; }
+    wchar_t full[MAX_PATH];
+    GetFullPathNameW(argv[1],MAX_PATH,full,nullptr);
+    std::wstring build=full;
+    build=build.substr(0,build.find_last_of(L'\\'));
+    wchar_t temp[MAX_PATH];
+    GetTempPathW(MAX_PATH,temp);
+    const std::wstring root=std::wstring(temp)+L"smt_loader_test_"+std::to_wstring(GetCurrentProcessId());
+    remove_tree(root);
+    CreateDirectoryW(root.c_str(),nullptr);
+
+    check_forwarders(build);
+
+    const char* chosen="; a comment\r\n[features]\r\nweekly_ai = on\r\ntick_batch = off\r\ncombat_skip_empty = on\r\n";
+    const unsigned long long chosen_mask=smt::weekly_ai|smt::combat_skip_empty;
+    auto started=run(build,root,{"started",L"stellaris.exe",L"loader_fake_extension.dll",chosen,nullptr});
+    check(started.exit==0 && started.facts["host_main_ran"]=="1","the host runs to the end with the loader (exit "+std::to_string(started.exit)+")");
+    check(started.facts["winmm_from_host_folder"]=="1","the host got the loader from its own folder");
+    check(started.facts["time_works"]=="1","a forwarded winmm call works in the host");
+    check(started.facts["started"]=="1","the loader starts the extension");
+    check(started.facts["features"]==std::to_string(chosen_mask),"the extension gets exactly the features turned on ("+started.facts["features"]+")");
+    check(started.facts["started_before_crt"]=="1","the extension starts before the host's C runtime");
+    check(started.facts["entry_restored"]=="1","the entry point holds its own bytes when the extension starts");
+    check(logged(started,"status 0 (ok)") && logged(started,"loader " SMT_STRINGIZE(SMT_VERSION)),"the log names the version and the status:\n"+started.log);
+
+    const struct { Case c; const char* log; const char* why; } refusals[]={
+        {{"no_settings",L"stellaris.exe",L"loader_fake_extension.dll",nullptr,nullptr},"stellaris_mt.ini cannot be read (error 2); nothing started","no settings file"},
+        {{"bad_settings",L"stellaris.exe",L"loader_fake_extension.dll","[features]\r\nweekly_ai = on\r\nweekly_aj = on\r\n",nullptr},
+         "line 3: unknown feature 'weekly_aj'; nothing started","an invalid settings file"},
+        {{"no_extension",L"stellaris.exe",nullptr,chosen,nullptr},"cannot be loaded","no extension"},
+        {{"other_version",L"stellaris.exe",L"loader_fake_extension.dll",chosen,"0.00"},"version 0.00, the loader is","an extension of another version"}};
+    for(const auto& refusal:refusals) {
+        auto result=run(build,root,refusal.c);
+        check(result.exit==0 && result.facts["host_main_ran"]=="1",std::string("the host runs to the end with ")+refusal.why);
+        check(result.facts["started"]!="1",std::string("nothing is started with ")+refusal.why);
+        check(logged(result,refusal.log),std::string("the log says why for ")+refusal.why+":\n"+result.log);
+    }
+
+    auto other=run(build,root,{"other_host",L"dowser.exe",L"loader_fake_extension.dll",chosen,nullptr});
+    check(other.exit==0 && other.facts["host_main_ran"]=="1" && other.facts["winmm_from_host_folder"]=="1","a host with another name still gets winmm");
+    check(other.facts["extension_loaded"]=="0" && !other.has_log,"a host with another name is left alone (no extension, no log)");
+
+    auto real=run(build,root,{"real_extension",L"stellaris.exe",L"stellaris_mt.dll",chosen,nullptr});
+    check(real.exit==0 && real.facts["host_main_ran"]=="1","the host runs to the end with the real extension");
+    check(logged(real,"status 2 (unsupported game build), active features 0x0"),"the real extension refuses the stand-in game:\n"+real.log);
+
+    remove_tree(root);
+    if(failures) return 1;
+    std::printf("loader: starts before the C runtime with the chosen features; refusals start nothing; other hosts untouched; real extension refuses an unknown build\n");
+    return 0;
+}

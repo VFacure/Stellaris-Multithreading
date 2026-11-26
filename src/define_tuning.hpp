@@ -31,6 +31,9 @@ bool tune_define(const DefineTuning& define, void* global) noexcept;
 void configure_define_tuning(unsigned char* base, const DefineTuning* defines, std::size_t count) noexcept;
 // Tunes every define whose global holds its vanilla value now. Returns how many it wrote.
 std::size_t tune_loaded_defines() noexcept;
+// Puts the vanilla value back into every define that still holds its tuned value (the multiplayer latch, after the
+// reader hooks are disabled). A value a mod set is left alone. Returns how many it wrote.
+std::size_t restore_tuned_defines() noexcept;
 // How many writes the DLL has made, at start-up and through the reader hooks.
 std::size_t tuned_define_writes() noexcept;
 
