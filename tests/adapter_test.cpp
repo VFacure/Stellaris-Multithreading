@@ -84,13 +84,27 @@ int main() {
     check(current->fleet_trace_count==14 && current->fleet_traces[0].rva==0x3a1a60 && current->fleet_traces[13].rva==0x1843ec0,
           "4.6.0 observes fourteen fleet and ship kernels, ship daily update first, fleet upkeep state last");
     const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
-    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap)),
-          "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI, the code patches and the render cap");
+    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence)),
+          "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI and jobs, the code patches, the render cap and research cadence");
     check(prototype->fleet_trace_count==0 && prototype->fleet_traces==nullptr,"4.4.6 lists no fleet kernels");
     // Weekly AI (Melchior): 4.6.0 gates the base AI planner, which the country-AI update tail-calls; 4.4.6 has none.
     check(current->weekly_ai.planner.rva==0x1cb0f70 && current->weekly_ai.country_update.rva==0xc79860 &&
           current->weekly_ai.human_players_offset==0x35dc && current->weekly_ai.cadence_days==7,"4.6.0 weekly AI planner and fields");
     check(prototype->weekly_ai.planner.size==0,"4.4.6 has no weekly AI");
+    // Weekly jobs (Melchior): 4.6.0 filters the daily job pass; the war count gates both; 4.4.6 has none.
+    check(current->weekly_ai.at_war_evaluator.rva==0x1b03010 && current->weekly_ai.at_war_offset==0x303c,"4.6.0 is_at_war war count");
+    check(current->weekly_jobs.daily_jobs.rva==0xf66ae0 && current->weekly_jobs.job_driver.rva==0xc2f8a0 &&
+          current->weekly_jobs.host_resolver.rva==0xde29c0 && current->weekly_jobs.manager_ids_offset==0x8 &&
+          current->weekly_jobs.manager_count_offset==0x14 && current->weekly_jobs.colony_host_offset==0x10f8 &&
+          current->weekly_jobs.hosts[0].registry_global_rva==0x33410d0 && current->weekly_jobs.hosts[1].interface_offset==0x40 &&
+          current->weekly_jobs.owner_slot_offset==0x58,"4.6.0 weekly jobs pass, colony fields and host registries");
+    check(prototype->weekly_jobs.daily_jobs.size==0,"4.4.6 has no weekly jobs");
+    // Research cadence (Caspar): 4.6.0 caches the research speed modifier of held AI countries; 4.4.6 has none.
+    check(current->research_cadence.modifier.rva==0x8f6f40 && current->research_cadence.gain.rva==0x8f7f60 &&
+          current->research_cadence.daily_update.rva==0x8f8480 && current->research_cadence.owner_offset==0x10 &&
+          current->research_cadence.status_offset==0x1aa0 && current->research_cadence.categories==3,
+          "4.6.0 research modifier, its daily callers and the status embedding");
+    check(prototype->research_cadence.modifier.size==0,"4.4.6 has no research cadence");
     // Code patches (Balthazar): a patch table iff a patch feature is offered; 4.6.0's two sites, each inside its routine.
     check((build_has_patches(*current)) && current->code_patch_count==2 && current->code_patches[0].site==0x2ee32a &&
           current->code_patches[0].routine.rva==0x2ee100 && current->code_patches[1].site==0x2edbe8 &&

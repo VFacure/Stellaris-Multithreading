@@ -19,6 +19,11 @@ namespace smt {
 inline bool country_is_ai(const unsigned char* country, const WeeklyAiLayout& layout) noexcept {
     return *reinterpret_cast<const volatile std::int32_t*>(country+layout.human_players_offset)==0;
 }
+// The engine's war test, exactly as the `is_at_war` trigger evaluates it: the country's war count is not zero.
+// A build without the reviewed field (offset 0) reports peace, which keeps the weekly cadence.
+inline bool country_at_war(const unsigned char* country, const WeeklyAiLayout& layout) noexcept {
+    return layout.at_war_offset && *reinterpret_cast<const volatile std::int32_t*>(country+layout.at_war_offset)!=0;
+}
 // Days since the engine's date epoch, or -1 before the game state exists or before the epoch.
 std::int32_t engine_day(const unsigned char* base, const WeeklyAiLayout& layout) noexcept;
 // True on the country's own weekday. The weekday is the country id's index (low 24 bits) modulo the cadence, which
@@ -30,12 +35,16 @@ constexpr bool cadence_day(std::uint32_t country_id, std::int32_t day, std::uint
 // the id is stale or the registry does not exist yet.
 const unsigned char* country_by_id(const unsigned char* base, const WeeklyAiLayout& layout, std::uint32_t id) noexcept;
 
-// The pure decision: true when `country` is AI-controlled and today is not its weekday. Answers false for a human
-// country, an unknown day, a null country, an unarmed feature, or a session that reads as multiplayer.
+// The pure decision: true when `country` is AI-controlled, at peace, and today is not its weekday. Answers false for a
+// human country, an AI at war (it keeps its daily response), an unknown day, a null country, an unarmed feature, or a
+// session that reads as multiplayer. Every weekly gate (the planner here, the job pass in weekly_jobs.hpp) asks this.
 // The seam with Caspar's per-country split (C-92): his parallel pre-pass may call this, read-only, from any thread.
+// The date part is fixed for the whole day. The war part changes when a war starts or ends during the day, so a caller
+// that needs one decision for the whole day takes it once and keeps it.
 bool ai_cadence_skip(const void* country) noexcept;
 
-// Binds the feature to the running image. Call once, before the planner hook is enabled.
+// Binds the predicate to the running image (features weekly_ai and weekly_jobs). Call once, before any hook that asks
+// ai_cadence_skip is enabled.
 void configure_weekly_ai(const unsigned char* base, const WeeklyAiLayout& layout) noexcept;
 // How many planner runs the gate held back, and let through, since start-up (diagnostics).
 std::uint64_t weekly_ai_skipped() noexcept;

@@ -2,6 +2,151 @@
 
 Updated 2026-11-25.
 
+## 2026-11-25 (C-94, Caspar): A3: no subtree can be proven safe on a worker offline; research cadence shipped (bit 256); script classes recovered
+
+**Not done: nothing of `CCountry::DailyUpdate` runs in parallel.** The item asked for one heavy subtree on the
+workers behind bit 128. All four were tried against the evidence that exists without running the game, and none
+can be shown safe. The account is in `research/Country Daily Split.md`, *Why no subtree went to a worker*:
+
+- The four subtrees are now named from their strings: `0x8f8480` is the research daily update, `0x8e3250` special
+  projects, situations and delayed events, `0x7c0d30` diplomacy (federation votes, transmissions), and `0x7bedb0`
+  fleet detection and first contact. The last three act on other countries by purpose.
+- The engine's own 192 worker kernels reach none of this code (direct-call closure, 517 functions); only logging and
+  formatting helpers are shared.
+- The static map sees stores to fixed addresses, not stores through pointers, which is how game code writes another
+  country or a manager. The research gain routine alone has 259 unresolved virtual calls below it.
+
+What unblocks it is one owner-run game session with a diagnostic that write-protects other countries while a
+candidate routine runs (the note's *What moves a subtree next*, step 1). Bit 128 stays reserved for the split.
+
+**Shipped instead, the serial layer the item allows: feature `256` `research_cadence`, `standalone passed`.** The
+research speed modifier routine `0x8f6f40` (seven allocated and sorted modifier lists per call, three calls per
+country per day) is hooked. For an AI empire the weekly-AI predicate holds today, the hook returns the value kept
+from the last computation. Humans, AI empires at war, tooltips and every doubtful case ask the engine. The saving in
+the game is not measured.
+
+**Script classes recovered** (step 2 of the item): `tools/map_script_classes.py` lists 514 trigger classes (base
+constructor `0x3dafc0`, own work in vtable slot 3) and 507 effect classes (`0x43c4a0`, slot 11), each family checked
+by the source file names its functions carry. Call sites still cannot be classified; effects have to be hooked at
+their entry.
+
+Not done from the item's list: the per-worker scratch message (step 1) and the second generator routine and its
+twelve functions (step 5). Both only matter once a subtree runs on a worker.
+
+New files: `src/research_cadence.*`, `tests/research_cadence_test.cpp`, `tools/verify_research_cadence.py`,
+`tools/map_script_classes.py`. Small additions: `smt_api.hpp` (bit 256), `build_adapter.hpp`
+(`ResearchCadenceLayout`, last adapter field), the generator, both manifests (4.4.6: disabled), `extension.cpp`
+(`research_cadence` joins Melchior's `cadence_features`, agreed by message), `build.ps1`, `test.ps1`,
+`adapter_test.cpp`, the README row.
+
+Evidence: `research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `passed`, 21 groups, injection test
+skipped by the owner's order, DLL `06f2ef61…42dbdd15` in `build-caspar\`, built by the unmodified `tools\build.ps1`.
+`research_cadence_verification.json` and `script_classes.json` are beside it. Eleven mutations of the hook were each
+seen to fail; the verifier refused eight wrong manifest values. No game was launched.
+
+## 2026-11-25 (M-54, Melchior): C3 continued: AI at war plans daily; weekly AI jobs (bit 131072); economy and planet layers assessed
+
+All five layers the Star listed were examined. Two were built; three were not gated, each with evidence. Details,
+addresses and the proof are in `research/Weekly AI.md` and the build's `RECOVERY.md`.
+
+1. **AI at war plans daily (built).** The engine's `is_at_war` evaluator `0x1b03010` reads the war count at
+   `country+0x303c`. `ai_cadence_skip()` now returns false for an AI at war, so every weekly gate keeps it daily. The war
+   part of the answer can change the day a war starts or ends (Caspar told by message).
+2. **Country economy recompute (nothing to gate).** `SUpdateCountryDontReadOthersParallel<0>` runs from
+   `CGameState::MonthlyUpdate` (`0x17cd4b0`), and `<1>` from a load-time initializer. It already runs monthly, coarser
+   than weekly.
+3. **Planet job reassignment (built, bit `131072` `weekly_jobs`).** The daily job pass `0xf66ae0` reads only the colony
+   manager's id list and count, and hands them to the job driver `0xc2f8a0`. The driver reassigns every colony in the
+   range and then clears its jobs-dirty bit. The hook passes a stand-in manager listing only colonies whose owner is not
+   held today, so a held AI colony keeps its jobs and its dirty bit until the owner's weekday. The owner is read as the
+   engine reads it: host handle `+0x10f8`, the resolver `0xde29c0` (re-implemented, never its fatal path), virtual
+   `+0x58`. New: `src/weekly_jobs.*`, `tests/weekly_jobs_test.cpp`. Small additions: `smt_api.hpp`, `build_adapter.hpp`
+   (`WeeklyJobsLayout`, last `BuildAdapter` field; `at_war_*` in `WeeklyAiLayout`), the generator, both manifests,
+   `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, the extractor, the README row and `RECOVERY.md`.
+4. **Planet daily update (not gated).** The four `CPlanetManager::DailyUpdate` lambdas are planet
+   `mean_time_to_happen` events and triggered planet, deposit and colony modifiers. Their per-planet random value
+   comes from a shared table indexed by planet id, so skipping is safe for the other planets. Gating the events weekly
+   would cut AI-planet event rates about sevenfold, which is gameplay. A rate-preserving version belongs to C7.
+5. **Modifier refresh / C4 (not done).** The triggered modifiers ride per-day planet lists whose selection (`0xf61c30`)
+   was not recovered. A weekly gate could stack on an engine stagger and starve a planet. C4 is too big for this item
+   and was not started.
+
+Tests on `build-melchior\` (DLL `690d91b6…2ddba1`, built by `tools\build.ps1` with Caspar's `research_cadence` in it):
+the full `test.ps1` run for 4.6.0 passed, report `research/private/4_6_0_6b23d65a/validation_build-melchior.json`,
+status `passed`. The owned-process injection test was skipped (owner's order). `weekly_jobs_test` runs the engine's
+daily job pass and host resolver unmodified in a fake image. 231 host handles agree with the engine's resolver. Over
+three weeks of 38 colonies, the driver got exactly the expected colonies each day. `weekly_ai_test` runs the engine's
+`is_at_war` evaluator unmodified. 14 of 14 source mutations were caught, and the extractor refused 17 wrong manifest
+values. Nothing ran in the game; the gain is unmeasured (profile bucket `POP_JOBS`).
+
+## 2026-11-25 (B-24, Balthazar): stellaris-perf survey (P1) and three ports; fleet rows 4, 6 and 8 assessed
+
+**Survey.** `research/Prior Art - stellaris-perf.md` maps every stellaris-perf optimization to our task or a new
+port, with their measured numbers and a port order for each line.
+
+**Ports, all `standalone passed` on 4.6.0:**
+
+- Bit `4096` `fleet_parallel_grain`. `UpdateShipParallel` `0x2ee100` (found by its log string) clamps its chunk at
+  `0x2ee32a`. Five NOPs give one fleet per claim.
+- Bit `8192` `combat_no_copy`. The ship range body `0x2edab0` passes the combat table's own `SCombatParticipants`
+  (patch at `0x2edbe8`, joining at `0x2ede05`) instead of a deep copy per ship.
+- Bit `16384` `render_cap`. `RenderFrame` `0x2e6fb0` (35 agreeing call sites) draws at most 10 frames a second while
+  the micro update `0x2ee400` has started within 250 ms.
+
+**New framework: reviewed code patches.** A manifest `code_patches` entry gives a routine (hash and externals), a
+site, and the original and patched bytes.
+
+- The generator validates each entry.
+- `src/code_patch.*` writes the patches with every other thread suspended, refuses while any thread is stopped inside
+  the patched bytes, and is all or nothing.
+- `tests/relocated_routine.hpp` runs extracted engine routines outside the game, with external calls sent to stubs and
+  globals sent to stand-ins.
+
+New files:
+
+- `src/code_patch.*`, `src/render_cap.*`;
+- `tools/code_patches.py`, `tools/render_cap.py` (discovery reports and `--fixture`);
+- `tests/code_patch_test.cpp`, `tests/render_cap_test.cpp`, `tests/relocated_routine.hpp`.
+
+Small additions:
+
+- `build_adapter.hpp`: `CodePatch` and `RenderCapLayout`, and two fields;
+- `smt_api.hpp`: three bits;
+- the generator, both manifests (4.4.6: disabled) and `extension.cpp`;
+- `build.ps1`, `test.ps1` and `adapter_test.cpp`.
+
+`test.ps1` gained a `-SkipInjectionTest` switch. It records the owned-process injection test as `skipped`, by the
+owner's order.
+
+**Evidence.** `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`:
+
+- 19 groups passed, and the injection test is recorded as skipped.
+- DLL `10b003b9…3c8063`, in `build-balthazar\`.
+
+What the tests showed:
+
+- The chunk patch: the engine's own computation, over 160 item and thread counts.
+- The combat patch: the engine's whole ship range body on 12 fake ships. Patched or not, each ship sees identical
+  participants. 35 array copies happen unpatched and none patched.
+- The render cap: the engine's own `RenderFrame` behind the production detour drew 50 of 50 frames paused, 20 of 400
+  running, and every frame again after the ticks stopped.
+- Eleven mutations were caught.
+
+**Fleet rows assessed, not built.** The evidence is in `research/Fleet Performance.md`.
+
+- **Row 8:** tasks 108, 109 and 111 already exit early for idle ships and fleets. Only 110 (`0xf4f830`) has no
+  gate.
+- **Row 6:** three direct rebuild sites, with a 15-byte deferral patch ready. Not built: two of those routines run on
+  after the rebuild, and their readers are not mapped yet.
+- **Row 4:** the per-ship daily routine `0xdaf6e0` is mapped down to its ten calls. Not built: the repair and
+  experience amounts are not yet identified.
+- **Rows 5 and 7:** not started.
+- **GUI caches:** `CalcMilitaryPower` was not located. The anchors are the `fleet_power` trigger (id `0x4907`) and its
+  GUI widgets.
+
+Not done: anything at runtime (no game was launched or injected). One process slip: a single test binary was compiled
+while Melchior held `COMPILE.lock` (5 seconds, into `build-balthazar\` only).
+
 ## 2026-11-25 (M-53, Melchior): weekly AI, feature 65536 (C3, with C5 folded in)
 
 Every AI empire's planner now runs one day a week, on its own weekday (country index mod 7, so the AI load is spread

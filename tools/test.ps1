@@ -96,7 +96,10 @@ try {
     Invoke-RecordedTest 'native task observation' "$out\task_trace_test.exe" @($BuildId, "$FixtureDirectory\trace_entries.bin") 'task_trace'
     Invoke-RecordedTest 'define tuning: vanilla-only writes, reviewed thunks and readers, reader hooks' "$out\define_tuning_test.exe" @($BuildId, "$FixtureDirectory\define_tuning.bin") 'define_tuning'
     # Weekly AI (Melchior): fixture from tools\extract_weekly_ai_fixtures.py.
-    Invoke-RecordedTest 'weekly AI: engine date helpers, human daily, AI on its weekday, refusal paths' "$out\weekly_ai_test.exe" @($BuildId, "$FixtureDirectory\weekly_ai_dates.bin") 'weekly_ai'
+    Invoke-RecordedTest 'weekly AI: engine date helpers and is_at_war, human and at-war daily, AI on its weekday, refusal paths' "$out\weekly_ai_test.exe" @($BuildId, "$FixtureDirectory\weekly_ai_dates.bin", "$FixtureDirectory\weekly_ai_at_war.bin") 'weekly_ai'
+    Invoke-RecordedTest 'weekly jobs: engine job pass and host resolver, AI colonies on their weekday, refusal paths' "$out\weekly_jobs_test.exe" @($BuildId, "$FixtureDirectory\weekly_jobs.bin") 'weekly_jobs'
+    # Research cadence (Caspar): no fixture; the engine routine's contract is checked by tools\verify_research_cadence.py.
+    Invoke-RecordedTest 'research cadence: human and at-war daily, AI on its weekday from kept values, refusal paths' "$out\research_cadence_test.exe" @($BuildId) 'research_cadence'
     # Multiplayer guard: only a build whose manifest has the guard routine; its fixture comes from tools\extract_parallel_fixtures.py.
     if ($manifest.routines.PSObject.Properties.Name -contains 'multiplayer_flag') {
         Invoke-RecordedTest 'multiplayer guard against the engine is_multiplayer evaluator' "$out\parallel_guard_test.exe" @($BuildId, "$FixtureDirectory\multiplayer_flag.bin")

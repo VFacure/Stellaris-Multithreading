@@ -1,8 +1,8 @@
 # Splitting the per-country daily update (A3, target #1)
 
-Caspar, 2026-11-25 (C-92 recovery, C-93 walls and split machinery). Build `4_6_0_6b23d65a`. Static analysis and
-standalone tests only: Stellaris was not launched, injected into or profiled. Addresses are RVAs of that exact
-executable.
+Caspar, 2026-11-25 (C-92 recovery, C-93 walls and split machinery, C-94 script classes, subtree identities and the
+research cadence). Build `4_6_0_6b23d65a`. Static analysis and standalone tests only: Stellaris was not launched,
+injected into or profiled. Addresses are RVAs of that exact executable.
 
 ## Result
 
@@ -14,14 +14,16 @@ unsplit game), the three walls stand like this:
 |---|---|---|
 | Random numbers | **Broken, built and proven** | `src/country_rng.*`: per-country streams of the engine's own generator. See *Random numbers*. |
 | Messages | **Recovered; deferral built; one hazard found** | `smt::defer` (`src/country_split.*`) carries the post to the main thread. The message constructor hands every non-recipient country one shared scratch message, which two workers would both write. See *Messages*. |
-| Script | **Evaluation is worker-safe by the developers' own design; effects cannot yet be told apart** | Two of the engine's own worker passes build script scopes (`tools/map_script_scopes.py`). The effect calls inside the heavy subtrees are still unresolved virtual calls. See *Script*. |
+| Script | **Classes recovered; evaluation is worker-safe by the developers' own design; effect call sites are not** | 514 trigger classes and 507 effect classes, from the loader's factories (`tools/map_script_classes.py`). Two of the engine's own worker passes build script scopes (`tools/map_script_scopes.py`). See *Script*. |
 
 The split machinery is built and tested: `smt::run_country_split` runs one country per worker on the guarded pool
 with that country's stream bound, records every deferred call, and replays them on the main thread in country order.
 
-**No engine subtree runs on a worker yet, so the DLL is not faster from this work, and nothing here is linked into
-it.** The four heavy subtrees stay serial for one stated reason each (*Why each heavy subtree is still serial*). The
-next step that moves one of them is named in *What moves a subtree next*.
+**No engine subtree runs on a worker.** C-94 identified what each of the four heavy subtrees is and tried each one
+against the evidence that can be had without running the game. None can be shown safe on a worker that way: the
+reasons are in *Why no subtree went to a worker*. What C-94 ships instead is the serial layer the task allows for
+that case, on the research subtree: *Research cadence (feature 256)*. It is linked into the DLL and tested. Its gain
+is not measured; the owner's end-of-project profile (C1) measures it.
 
 ## Random numbers
 
@@ -97,10 +99,30 @@ virtual calls.
 
 What it establishes: script *evaluation* (scope building, trigger and weight evaluation) is reentrant and written to
 run on workers. What it does not establish: that every trigger type is read-only, or which virtual calls in the
-country subtrees are effects. The script classes carry no RTTI in this executable (its RTTI inventory holds only the
-standard-library and parallel-for types), so triggers and effects cannot be told apart by class name. The edict
-trigger object at `edict + 0x288` is evaluated through virtual slot 2; the leaf `is_multiplayer` trigger (vtable
-`0x2743130`) through slot 3. Their vtables have to be recovered from the script loader's registration tables.
+country subtrees are effects.
+
+### The script classes (C-94)
+
+The script classes carry no RTTI in this executable (its RTTI inventory holds only the standard-library and
+parallel-for types), so they cannot be told apart by name. They can be told apart by how the loader makes them.
+The registration at `0x1c03fe` only binds a name to a token id (`0x1d5fc00` fills a name record). The classes
+themselves come from small factories: `operator new`, a memset, the family's base constructor, then the store of the
+class's own vtable. `tools/map_script_classes.py` lists them (evidence:
+`research/private/4_6_0_6b23d65a/script_classes.json`):
+
+| Family | Base constructor | Base vtable | Classes | The class's own work | Check |
+|---|---|---|---|---|---|
+| Triggers | `0x3dafc0` | `0x2527810` | 514 (629 factories) | slot 3 (`+0x18`): 509 different functions, pure virtual in the base | those functions name `trigger_impl*.cpp` |
+| Effects | `0x43c4a0` | `0x2549fe0` | 507 (534 factories) | slot 11 (`+0x58`): 497 different functions | those functions name `effect_impl*.cpp` |
+
+The trigger family is anchored on the `is_multiplayer` trigger the single-player guard already uses. Slot 2
+(`0x3db240`) is the wrapper that 512 of the 514 trigger classes share, which is why the edict triggers are entered
+through slot 2 and the leaf through slot 3. An effect is executed through slot 11.
+
+What this does not give is a classification of call *sites*. A site holds a slot offset, not a class, and other
+class families use the same offsets: the eleven `+0x58` calls in phase 6 are on the country's own components, not on
+effects. Deferring effects therefore means hooking effect execution at its entry (the functions in slot 11, or the
+list executor that calls them), not marking sites.
 
 ## Why each heavy subtree is still serial
 
@@ -115,8 +137,66 @@ interleaved, so no prefix of it is a parallel head:
 | `0x7bedb0` | Fires the `on_fleet_detected` on_action (`onaction.cpp`), which is an effect by definition, and calls `0x804170` and `0x7bfc20`, which reach the message constructor. |
 
 In each, an effect that runs on a worker could write another country or a shared manager while a second worker reads
-it. Deferring the effects needs their call sites, which are the unresolved virtual calls. That is one missing fact,
-not three: the vtable slots that mean "run this effect".
+it.
+
+## Why no subtree went to a worker (C-94)
+
+Each subtree was named from the strings its routines use, then tested against the two kinds of evidence available
+offline.
+
+| Subtree | What it is | What it does that is not the country's own |
+|---|---|---|
+| `0x8f8480` (`+0x1aa0`) | The research daily update (`technology_status.cpp`): research gain per category, progress, finishing a technology, special projects, drawing new options | Finishing a technology (`0x8f9450`) posts `MESSAGE_TECHNOLOGY_RESEARCH_FINISH` and reads the global game state; `0x8e1a20` and the special projects draw random numbers and post messages. The daily path up to a finish is the country's own. |
+| `0x8e3250` (`+0x28f0`) | Special projects, situations and the delayed-event manager (`special_project_instance.cpp`, `situation.cpp`, `delayed_events.cpp`, `mission.cpp`) | `0xb99350` fires delayed events (`DEM: ToFire`), which are effects on any scope; situations evaluate abort triggers and then act. |
+| `0x7c0d30` | Diplomacy: federation law votes and incoming transmissions (`0x80ea30`, `0x7cc7c0`) | A vote and a transmission each involve other countries and the federation they share. |
+| `0x7bedb0` | Fleet detection and first contact (`on_fleet_detected`, `MESSAGE_FIRST_CONTACT_DISCOVERED`) | It fires an on_action and creates the contact between two countries: two workers would create the same contact from both sides. |
+
+**The engine's own workers do not run any of it.** The direct-call closure of all 192 parallel-for kernels the
+engine runs on workers (depth 8, 517 functions) was intersected with the call sites of `CCountry::DailyUpdate`, the
+four subtrees and `0x7cc7c0`. The only shared callees are logging, string formatting and static-initialisation
+helpers (`0x173dd0`, `0x252da0`, `0x1cea210`, `0x21da4c4`). So there is no routine here that the developers already
+run concurrently, which was the one kind of evidence that settled script evaluation.
+
+**The static map cannot prove the rest.** The map sees stores to fixed addresses. It does not see stores through
+pointers, which is how game code writes another country, a federation, a contact or a manager. The research
+subtree alone holds 259 unresolved virtual calls under its gain routine and 872 under the finish routine. Running
+that code on a worker would be a claim that none of those calls writes shared state, with nothing to check it
+against, since no agent may run the game. That is a crash or a corrupted save waiting for the owner's one test, and
+the owner's bar is that nothing may break. Three of the four subtrees are also cross-country by purpose, so for them
+deferral would have to cover most of what they do.
+
+What would change this is in *What moves a subtree next*.
+
+## Research cadence (feature 256)
+
+The research subtree's daily path is: for each of the three categories, ask the gain routine `0x8f7f60` for the
+research gain, then add it to the progress. The gain is the country's research income times a speed modifier, and
+the modifier routine `0x8f6f40` (4,125 bytes) is the expensive half: seven times over, it allocates a list, copies
+and sorts modifier ids into it and walks the country's modifiers; 144 KB of code is reachable below it.
+
+`0x8f6f40(status, out, category, breakdown)` is a getter. `tools/verify_research_cadence.py` checks this from its
+instructions: it returns at one place; both ways there store one 64-bit value through `out` and return `out`; the
+register holding `status` is never the base of a store; every other store is a 32-bit element of the scratch lists
+it allocates itself; a category of 3 or more returns zero at once.
+
+Feature `research_cadence` (bit 256, `src/research_cadence.*`) hooks it. For an AI empire that the weekly-AI
+predicate holds today (`smt::ai_cadence_skip`: AI, at peace, not its weekday, single-player), the hook returns the
+value it kept from the last time the engine computed it. Everything else asks the engine: the player's empire and
+any human one, an AI empire at war, an AI empire on its weekday, every tooltip, a category out of range, a status
+that is not the one embedded in its country (`country + 0x1aa0`, pointing back at `+0x10`), a kept value of another
+country id or a week old, a date that went backwards, and multiplayer.
+
+What changes for the player: an AI empire's research speed follows a change to its modifiers within a week instead
+of within a day. Its income, its reserves and its progress still move every day. This is the owner's weekly-AI
+decision applied to one more value.
+
+What it saves: three modifier computations per held AI empire per day, six days out of seven. The size of that
+saving is not measured.
+
+Tests (`tests/research_cadence_test.cpp`, with the reviewed 4.6.0 layout on a model galaxy): ten weeks of 16 AI
+empires, a human and an empire at war, and each refusal path above; several threads at once. Eleven deliberate
+mutations of the hook were each seen to fail, and the verifier refused eight wrong manifest values (both offsets,
+the category count, a routine's bytes, a missing external, both evidence addresses, and two routines swapped).
 
 ## The loop around it
 
@@ -206,17 +286,27 @@ Where it attaches to the engine, unchanged from the C-92 design:
 
 ## What moves a subtree next
 
-In order; each step is offline work with a fixture:
+Step 1 of the C-93 list is done: the effect and trigger classes are recovered (*The script classes*). The rest, in
+order:
 
-1. **Recover the effect dispatch.** Find the script loader's registration of effects and of triggers (the trigger
-   side is anchored: id `0x4885` is registered by name at `0x1c03fe`) and take the vtables from there. With the
-   effect vtable slots known, `tools/map_country_daily.py` can mark each virtual call site as trigger or effect.
-2. **Hook effect execution** so that inside a split it becomes `smt::defer`. Check from the disassembly that no
-   caller in the subtree uses an effect's result before the subtree returns.
+1. **A runtime check that a subtree writes only its own country.** This is the missing evidence, and it cannot be
+   had statically. The cheapest form is a diagnostic feature that runs the candidate routine on the main thread,
+   as today, with the pages of every other country and of the shared managers write-protected, and records each
+   fault. It needs one game session, which only the owner can run. Without it, steps 2 to 5 build on a guess.
+2. **Hook effect execution** at its entry (slot 11 of the 507 effect classes, or the list executor that calls
+   them) so that inside a split it becomes `smt::defer`. Check from the disassembly that no caller in the subtree
+   uses an effect's result before the subtree returns.
 3. **Give each worker its own scratch message**, and defer the post at `0x3c2620`.
 4. **Classify the global writes** of the chosen subtree (the list is in `country_daily_callgraph.json`) the way the
-   first pass's logger and locale writes were classified.
+   first pass's logger and locale writes were classified. For the research gain routine the 27 addresses are the
+   same locale, logger and one-time-initialisation set, plus five in `0x2a1bb00..0x2a1c038` that are not yet read.
 5. Then attach `run_country_split` at `0x2fa6d9` for that subtree, behind bit 128, with the generator hooked through
    `smt::random_entry`.
 
-The owner's end-of-project profile (C1) says which of the four subtrees is worth going first.
+The research gain routine is the first candidate: its daily path is the country's own, and the research cadence
+already shows where a precomputed value can be handed back to the serial pass (the hook on `0x8f6f40`). A parallel
+pre-pass would fill that same cache from workers before the country loop starts.
+
+More serial layers of the same kind as the research cadence, each provable offline: the gain routine's other
+callers, and the other getters the daily update calls for values that an AI empire can hold for a week. The owner's
+end-of-project profile (C1) says which are worth taking.

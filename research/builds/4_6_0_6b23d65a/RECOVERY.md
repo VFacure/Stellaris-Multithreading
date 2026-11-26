@@ -106,6 +106,30 @@ runs at sub-tick 4 (`0x300080`). The country lookup is the registry `0x3340f38` 
 re-proven from the instructions by `tools/extract_weekly_ai_fixtures.py`; the engine's date helpers
 (`0xa62080`..`0xa62253`) are the fixture. See `research/Weekly AI.md`.
 
+## Weekly jobs, and AI at war (M-54)
+
+**At war.** The `is_at_war` evaluator `0x1b03010` (40 bytes; trigger id `0x4817`, registered by name at `0x1bf940`,
+creator vtable `0x274d478`, trigger vtable `0x27456d0`, slot 3) reads the country's war count at `+0x303c` after the
+same scope-to-country call `0x425db0` as `is_ai`. The cadence predicate treats a non-zero count as "plan daily".
+
+**Jobs.** `CGameState::DailyUpdate` calls the daily job pass `0xf66ae0` (123 bytes) once, at `0x2faa34`, with the colony
+manager `state+0x398`, run flag 1 and the date. The pass reads only the manager's colony-id list (`+0x8`, count `+0x14`)
+and hands it as a range to the job driver `0xc2f8a0` (883 bytes), when the flag equals the byte at `0x2a2a1be`. The
+driver reassigns jobs on every colony in the range, then clears each one's jobs-dirty bit (`0x10` at `+0x1210`); about
+twenty engine sites set that bit. Colonies live in the registry `0x33410f0` (id `+0x10`, the shared registry layout).
+A colony's host handle is at `+0x10f8`; the host resolver `0xde29c0` (194 bytes) sends type 0 to registry `0x33410d0`
+(id `+0x18`, interface `+0x20`) and every other live type to `0x3340f50` (id `+0x18`, interface `+0x40`); type -1 is
+fatal (`0x60f900`). The owner is the country whose id the interface's virtual at `+0x58` returns, as the job collector
+reads it at `0xc38557`. Each fact is re-proven from the instructions by `tools/extract_weekly_ai_fixtures.py`; the pass
+and the resolver are the `weekly_jobs.bin` fixture. See `research/Weekly AI.md`.
+
+**Looked at, not gated.** `SUpdateCountryDontReadOthersParallel<0>` (`0x1844810`, the country budget) runs from
+`CGameState::MonthlyUpdate` (`0x2fcfc0` → `0x17cd4b0`), and `<1>` from a load-time initializer (`0x30e010`): neither is
+daily. `CPlanetManager::DailyUpdate` (`0xf60f80`) runs four per-planet lambdas: `0xf23c00` / `0xf23fb0` evaluate planet
+`mean_time_to_happen` events (events database `0x333e878`), and `0xf23470` / `0xf237c0` evaluate triggered planet,
+deposit and colony modifiers. All four read a per-planet random value from a shared 1,000-entry table indexed by the
+planet id, so skipping a planet does not shift the others' draws.
+
 ## Unresolved
 
 Actual game TLS, allocator and registry behaviour; exception paths; output aliasing in the economic callback; hook

@@ -19,13 +19,13 @@ STATES = QUALIFIED + ('discovered', 'disabled')
 FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8, task_trace=16,
                 modifier_scratch=32, resource_scale=64, define_tuning=32768, fleet_trace=2048,
                 weekly_ai=65536, fleet_parallel_grain=4096, combat_no_copy=8192,
-                render_cap=16384)
+                render_cap=16384, weekly_jobs=131072, research_cadence=256)
 # Routines each feature hooks or validates before any code is modified.
 NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'string_equal'],
              economic_batch=['economic_container_pass'], task_context=['task_context_getter'],
              task_trace=['economic_container_pass'], modifier_scratch=['modifier_scratch_getter'],
              resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[],
-             fleet_parallel_grain=[], combat_no_copy=[], render_cap=[])
+             fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -97,11 +97,12 @@ def check_defines(build, defines):
 
 # Weekly AI (Melchior): reviewed routines and the fields the gate reads; tools/extract_weekly_ai_fixtures.py checks
 # the same fields against the instructions.
-WEEKLY_AI_ROUTINES = ('planner', 'country_update', 'date_helpers', 'is_ai_evaluator', 'country_ai_constructor')
+WEEKLY_AI_ROUTINES = ('planner', 'country_update', 'date_helpers', 'is_ai_evaluator', 'country_ai_constructor',
+                      'at_war_evaluator')
 WEEKLY_AI_RVAS = ('day_of_week_rva', 'absolute_day_rva', 'game_state_global_rva', 'country_registry_global_rva',
                   'country_ai_vtable_rva')
 WEEKLY_AI_OFFSETS = ('date_offset', 'registry_entries_offset', 'registry_count_offset', 'registry_entry_object_offset',
-                     'country_id_offset', 'human_players_offset', 'ai_country_offset')
+                     'country_id_offset', 'human_players_offset', 'ai_country_offset', 'at_war_offset')
 
 
 def check_weekly_ai(build, weekly):
@@ -129,7 +130,86 @@ def weekly_ai_literal(manifest, mask):
                             str(w['date_epoch']), str(w['hours_per_day']), w['country_registry_global_rva'],
                             w['registry_entries_offset'], w['registry_count_offset'], str(w['registry_entry_stride']),
                             w['registry_entry_object_offset'], w['country_id_offset'], w['human_players_offset'],
-                            w['ai_country_offset'], w['country_ai_vtable_rva'], str(w['cadence_days'])]) + '}')
+                            w['ai_country_offset'], w['country_ai_vtable_rva'], str(w['cadence_days']),
+                            routine(w['at_war_evaluator']), w['at_war_offset']]) + '}')
+
+
+# Weekly jobs (Melchior): the daily job pass the DLL filters, the driver it calls, the host resolver, and the fields
+# from a colony id to its owner; tools/extract_weekly_ai_fixtures.py checks them against the instructions.
+WEEKLY_JOBS_ROUTINES = ('daily_jobs', 'job_driver', 'host_resolver')
+WEEKLY_JOBS_OFFSETS = ('manager_ids_offset', 'manager_count_offset', 'colony_id_offset', 'colony_host_offset',
+                       'owner_slot_offset')
+WEEKLY_JOBS_STAND_IN = 0x40  # WeeklyJobsLayout::stand_in_size
+
+
+def check_weekly_jobs(build, jobs, manifest):
+    if 'weekly_ai' not in manifest:
+        raise SystemExit(f'{build}.weekly_jobs: needs the weekly_ai section (its predicate and registry layout)')
+    for name in WEEKLY_JOBS_ROUTINES:
+        check_routine(f'{build}.weekly_jobs.{name}', jobs[name])
+    for key in WEEKLY_JOBS_OFFSETS + ('colony_registry_global_rva',):
+        hexnum(jobs[key], f'{build}.weekly_jobs.{key}')
+    ids, count = hexnum(jobs['manager_ids_offset'], 'ids'), hexnum(jobs['manager_count_offset'], 'count')
+    if ids % 8 or count % 4 or ids + 8 > WEEKLY_JOBS_STAND_IN or count + 4 > WEEKLY_JOBS_STAND_IN or ids < count + 4 and count < ids + 8:
+        raise SystemExit(f'{build}.weekly_jobs: the id list and count must be aligned, apart, and fit the stand-in')
+    if hexnum(jobs['owner_slot_offset'], 'owner_slot_offset') % 8:
+        raise SystemExit(f'{build}.weekly_jobs: the owner getter is an 8-byte vtable slot')
+    if len(jobs['hosts']) != 2:
+        raise SystemExit(f'{build}.weekly_jobs: two host registries (type 0, every other type)')
+    for i, host in enumerate(jobs['hosts']):
+        for key in ('registry_global_rva', 'id_offset', 'interface_offset'):
+            hexnum(host[key], f'{build}.weekly_jobs.hosts[{i}].{key}')
+    calls = {e['target'] for e in jobs['daily_jobs']['externals'] if e['kind'] in ('call', 'jump')}
+    if calls != {jobs['job_driver']['rva']}:
+        raise SystemExit(f'{build}.weekly_jobs: the daily pass must call the job driver and nothing else')
+
+
+def weekly_jobs_literal(manifest, mask):
+    if not mask & FEATURES['weekly_jobs']:
+        return '{}'
+    j = manifest['weekly_jobs']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    host = lambda h: f'{{{h["registry_global_rva"]},{h["id_offset"]},{h["interface_offset"]}}}'
+    return ('{' + ','.join([routine(j['daily_jobs']), routine(j['job_driver']), routine(j['host_resolver']),
+                            j['manager_ids_offset'], j['manager_count_offset'], j['colony_registry_global_rva'],
+                            j['colony_id_offset'], j['colony_host_offset'],
+                            '{' + ','.join(host(h) for h in j['hosts']) + '}', j['owner_slot_offset']]) + '}')
+
+
+# Research cadence (Caspar): the modifier routine the DLL caches, its daily caller chain and the two offsets that tie
+# a research status to its country; tools/verify_research_cadence.py checks them against the instructions.
+RESEARCH_CADENCE_ROUTINES = ('modifier', 'gain', 'daily_update')
+
+
+def check_research_cadence(build, research, manifest, mask):
+    if not mask & FEATURES['weekly_ai']:
+        raise SystemExit(f'{build}.research_cadence: needs weekly AI qualified (its predicate, date and country fields)')
+    for name in RESEARCH_CADENCE_ROUTINES:
+        check_routine(f'{build}.research_cadence.{name}', research[name])
+    if len({research[name]['rva'] for name in RESEARCH_CADENCE_ROUTINES}) != len(RESEARCH_CADENCE_ROUTINES):
+        raise SystemExit(f'{build}.research_cadence: the three routines must differ')
+    owner = hexnum(research['owner_offset'], f'{build}.research_cadence.owner_offset')
+    status = hexnum(research['status_offset'], f'{build}.research_cadence.status_offset')
+    if owner % 8 or status % 8 or not status:
+        raise SystemExit(f'{build}.research_cadence: the owner pointer and the embedded status must be 8-byte aligned')
+    if research['categories'] != 3:
+        raise SystemExit(f'{build}.research_cadence: the DLL keeps three research categories')
+    calls = lambda name, target: [e for e in research[name]['externals'] if e['kind'] == 'call' and e['target'] == target]
+    if len(calls('gain', research['modifier']['rva'])) != 1 or \
+            len(calls('daily_update', research['gain']['rva'])) != research['categories']:
+        raise SystemExit(f'{build}.research_cadence: the daily update must call the gain routine once per category, '
+                         'and the gain routine the modifier once')
+    for key in ('array_new_rva', 'country_call_rva'):
+        hexnum(research['evidence'][key], f'{build}.research_cadence.evidence.{key}')
+
+
+def research_cadence_literal(manifest, mask):
+    if not mask & FEATURES['research_cadence']:
+        return '{}'
+    r = manifest['research_cadence']
+    routine = lambda x: f'{{{x["rva"]},{x["size"]},"{x["sha256"]}"}}'
+    return ('{' + ','.join([routine(r['modifier']), routine(r['gain']), routine(r['daily_update']),
+                            r['owner_offset'], r['status_offset'], str(r['categories'])]) + '}')
 
 
 def check_fleet_trace(build, fleet):
@@ -302,6 +382,10 @@ def load(path):
         check_weekly_ai(build, manifest['weekly_ai'])
     elif mask & FEATURES['weekly_ai']:
         raise SystemExit(f'{build}: weekly AI qualified without its weekly_ai section')
+    if mask & FEATURES['weekly_jobs']:
+        check_weekly_jobs(build, manifest['weekly_jobs'], manifest)
+    elif 'weekly_jobs' in manifest:
+        raise SystemExit(f'{build}: weekly jobs data present while weekly jobs is not qualified')
     if any(mask & FEATURES[f] for f in CODE_PATCH_FEATURES):
         check_code_patches(build, manifest['code_patches'], mask)
     elif 'code_patches' in manifest:
@@ -310,6 +394,10 @@ def load(path):
         check_render_cap(build, manifest['render_cap'])
     elif 'render_cap' in manifest:
         raise SystemExit(f'{build}: render cap data present while the render cap is not qualified')
+    if mask & FEATURES['research_cadence']:
+        check_research_cadence(build, manifest['research_cadence'], manifest, mask)
+    elif 'research_cadence' in manifest:
+        raise SystemExit(f'{build}: research cadence data present while research cadence is not qualified')
     if GUARD in manifest['routines']:
         guard = manifest['routines'][GUARD]
         global_rva = hexnum(guard['global_rva'], f'{build} {GUARD}.global_rva')
@@ -403,7 +491,9 @@ def adapter_header(manifest, mask):
               f'    {fleet_traces},{fleet_trace_count},',
               f'    {weekly_ai_literal(manifest, mask)},',
               f'    {code_patches},',
-              f'    {render_cap_literal(manifest, mask)}',
+              f'    {render_cap_literal(manifest, mask)},',
+              f'    {weekly_jobs_literal(manifest, mask)},',
+              f'    {research_cadence_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

@@ -1,6 +1,6 @@
 // Weekly AI (feature weekly_ai): the gate against the engine's own date helpers, then its behaviour over ten weeks.
 //
-//   weekly_ai_test <build-id> <weekly_ai_dates.bin>
+//   weekly_ai_test <build-id> <weekly_ai_dates.bin> <weekly_ai_at_war.bin>
 //
 // 1. The date helpers run unmodified (they have no external reference). For every date in the range, the engine's
 //    absolute day and day of week must equal engine_day() and engine_day() mod 7 read through a fake game state.
@@ -11,11 +11,15 @@
 //    - no weekday carries more than its share of AI empires (C5);
 //    - ai_cadence_skip() gives the same answer from eight threads at once, and all day long;
 //    - multiplayer, a foreign AI class, a stale or unknown country, no game state and a pre-epoch date all plan.
+// 3. The engine's is_at_war evaluator runs from its extracted bytes (its one call, scope to country, bound to an
+//    identity stub). For every war count it must agree with country_at_war(); an AI at war plans every day, and the
+//    weekly cadence returns once its wars end.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "build_adapter.hpp"
 #include "parallel_guard.hpp"
 #include "weekly_ai.hpp"
+#include "relocated_routine.hpp"
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -86,7 +90,7 @@ std::uintptr_t recording_planner(void* ai) {
 }
 
 int main(int argc,char** argv) {
-    check(argc==3,"usage: weekly_ai_test <build-id> <weekly_ai_dates.bin>");
+    check(argc==4,"usage: weekly_ai_test <build-id> <weekly_ai_dates.bin> <weekly_ai_at_war.bin>");
     const smt::BuildAdapter* build=smt::find_build_id(argv[1]);
     check(build!=nullptr,"known build id");
     const auto& w=build->weekly_ai;
@@ -239,8 +243,54 @@ int main(int argc,char** argv) {
     check(runs(1),"pre-epoch date: plans");
     check(!smt::ai_cadence_skip(nullptr),"a null country is not skipped");
 
+    // 3. War: the engine's own is_at_war evaluator against country_at_war(), then the gate.
+    std::ifstream war_file(argv[3],std::ios::binary);
+    std::vector<unsigned char> war((std::istreambuf_iterator<char>(war_file)),std::istreambuf_iterator<char>());
+    check(w.at_war_offset && war.size()==w.at_war_evaluator.size && smt::routine_matches(w.at_war_evaluator,war.data(),war.size()),
+          "fixture is this build's reviewed is_at_war evaluator");
+    // Its one external is the scope-to-country call at offset 10 (the extractor checked the shape): bind it to
+    // `mov rax, rcx; ret`, written as bytes so the evaluator's r8 survives the call as it does in the engine.
+    check(war[10]==0xe8,"the evaluator's scope call is where the reviewed shape puts it");
+    std::int32_t rel=0;
+    std::memcpy(&rel,war.data()+11,4);
+    const std::uint64_t scope_call=w.at_war_evaluator.rva+15+static_cast<std::int64_t>(rel);
+    auto* identity=static_cast<unsigned char*>(VirtualAlloc(nullptr,page,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE));
+    check(identity!=nullptr,"allocate the identity stub");
+    const unsigned char identity_code[]={0x48,0x89,0xc8,0xc3};
+    std::memcpy(identity,identity_code,sizeof identity_code);
+    FlushInstructionCache(GetCurrentProcess(),identity,sizeof identity_code);
+    relocated::Routine evaluator_space;
+    evaluator_space.bind(scope_call,identity);
+    using Evaluator=bool(*)(const void* trigger,const void* scope);
+    const auto evaluate=reinterpret_cast<Evaluator>(evaluator_space.load(war.data(),war.size(),w.at_war_evaluator.rva,{{0,10,11,scope_call}}));
+    std::vector<unsigned char> trigger(0x240);
+    std::vector<unsigned char> probe(country_size);
+    int war_values=0;
+    for(std::int32_t wars:{0,1,2,7,-1,0x10000,0x7fffffff}) {
+        std::memcpy(probe.data()+w.at_war_offset,&wars,4);
+        for(unsigned char yes:{1,0}) {
+            trigger[0x220]=yes;
+            check(evaluate(trigger.data(),probe.data())==(smt::country_at_war(probe.data(),w)==(yes!=0)),
+                  "country_at_war agrees with the engine's is_at_war for every war count");
+        }
+        ++war_values;
+    }
+    // An AI country at war plans every day; when its wars end, it is back on its weekday.
+    image.at<unsigned char*>(w.game_state_global_rva)=state.data();
+    const std::int32_t at_war=1, at_peace=0;
+    std::memcpy(g.countries[1].data()+w.at_war_offset,&at_war,4);
+    for(int d=0;d<14;++d) {
+        set_date(w.date_epoch+(first_day+d)*w.hours_per_day);
+        check(!smt::ai_cadence_skip(g.countries[1].data()) && runs(1),"an AI at war plans every day");
+    }
+    std::memcpy(g.countries[1].data()+w.at_war_offset,&at_peace,4);
+    set_date(w.date_epoch+off_day*w.hours_per_day);
+    check(smt::ai_cadence_skip(g.countries[1].data()) && !runs(1),"at peace again: held off its weekday");
+    check(!smt::ai_cadence_skip(g.countries[0].data()),"a human at peace is never held");
+
     std::printf("weekly_ai: %zu dates agree with the engine helpers; %d days x %u countries (%zu human): humans every day, "
-                "AI on their weekday (<= %u per day), %llu runs held; concurrency, all-day stability and 9 refusal paths pass\n",
-                dates,days,count,humans.size(),share,static_cast<unsigned long long>(skipped));
+                "AI on their weekday (<= %u per day), %llu runs held; concurrency, all-day stability and 9 refusal paths pass; "
+                "is_at_war agrees with the engine for %d war counts, an AI at war plans daily\n",
+                dates,days,count,humans.size(),share,static_cast<unsigned long long>(skipped),war_values);
     return 0;
 }

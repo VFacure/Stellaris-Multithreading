@@ -1,0 +1,33 @@
+#pragma once
+#include "build_adapter.hpp"
+#include <cstdint>
+
+// Feature research_cadence (Caspar, task A3's serial layer): an AI empire's research speed modifier settles on the
+// empire's own weekday; the player's empire, and any empire a human controls or that is at war, computes it every day.
+//
+// The research daily update (inside CCountry::DailyUpdate) asks for the research gain of each of the three research
+// categories every day. The gain is the country's research income times a speed modifier, and the modifier routine is
+// the expensive half: it builds seven sorted modifier lists on the heap and walks the country's modifiers for each.
+// The routine is a getter. It returns one 64-bit fixed-point value through `out`, keeps no state and never writes
+// through its `status` argument (tools/verify_research_cadence.py checks this in the instructions).
+//
+// The hook keeps the last value per empire and category. On a day the weekly-AI predicate holds the empire
+// (smt::ai_cadence_skip, the agreed seam with the weekly-AI line), it answers from that value instead of calling the
+// routine. An AI empire's research speed therefore follows a change to its modifiers within a week, not within a day.
+// The research income and the reserve arithmetic around the modifier still run every day.
+//
+// The engine is always asked first when: a breakdown is wanted (a tooltip), the category is out of range, the status
+// is not the one embedded in its country, no value is kept yet, the kept value belongs to another empire or is a
+// week old or older, the date went backwards (a loaded save), or the session is multiplayer.
+namespace smt {
+// modifier(status, out, category, breakdown): returns `out` after storing the modifier (fixed point, 100000 = 1.0).
+using ResearchModifier=std::int64_t*(*)(void* status,std::int64_t* out,std::uint8_t category,void* breakdown);
+extern ResearchModifier original_research_modifier;
+std::int64_t* research_modifier_entry(void* status,std::int64_t* out,std::uint8_t category,void* breakdown);
+
+// Binds the feature to the running image. Call once, after configure_weekly_ai() and before the hook is enabled.
+void configure_research_cadence(const unsigned char* base,const WeeklyAiLayout& weekly,const ResearchCadenceLayout& layout) noexcept;
+// How many modifier requests were answered from a kept value, and how many the engine computed (diagnostics).
+std::uint64_t research_cadence_reused() noexcept;
+std::uint64_t research_cadence_computed() noexcept;
+}

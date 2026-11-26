@@ -39,7 +39,7 @@ const unsigned char* country_by_id(const unsigned char* base,const WeeklyAiLayou
 bool ai_cadence_skip(const void* country) noexcept {
     if(!image || !country || !parallel_work_allowed()) return false;
     const auto* c=static_cast<const unsigned char*>(country);
-    if(!country_is_ai(c,bound)) return false;
+    if(!country_is_ai(c,bound) || country_at_war(c,bound)) return false;
     return !cadence_day(load<std::uint32_t>(c+bound.country_id_offset),engine_day(image,bound),bound.cadence_days);
 }
 

@@ -42,6 +42,20 @@ struct WeeklyAiLayout {
     std::size_t country_id_offset=0, human_players_offset=0;       // CCountry: full id; human players (is_ai reads 0)
     std::size_t ai_country_offset=0; std::uintptr_t country_ai_vtable_rva=0; // CCountryAI: its country's id; its vtable
     std::uint32_t cadence_days=0;
+    Routine at_war_evaluator; std::size_t at_war_offset=0;          // is_at_war: CCountry war count (0 = at peace)
+};
+
+// Weekly jobs (feature weekly_jobs, Melchior; weekly_jobs.hpp): the daily job pass the DLL filters, the job driver it
+// calls, the engine's host resolver, and the fields that lead from a colony id to its owner. Registries share the
+// weekly AI layout's registry_* fields. Empty when the build does not offer it.
+struct ColonyHost { std::uintptr_t registry_global_rva=0; std::size_t id_offset=0, interface_offset=0; };
+struct WeeklyJobsLayout {
+    static constexpr std::size_t stand_in_size=0x40;                // the hook's stand-in manager; both fields fit in it
+    Routine daily_jobs; Routine job_driver; Routine host_resolver;
+    std::size_t manager_ids_offset=0, manager_count_offset=0;       // colony manager: id list, its count
+    std::uintptr_t colony_registry_global_rva=0; std::size_t colony_id_offset=0, colony_host_offset=0;
+    ColonyHost hosts[2];                                             // handle type 0; every other live type
+    std::size_t owner_slot_offset=0;                                 // host interface vtable: owner getter
 };
 
 // One reviewed in-place code patch (Balthazar; code_patch.hpp). `routine` is the whole engine routine that holds `site`;
@@ -56,6 +70,15 @@ struct CodePatch {
 // how many inlined call sites call RenderFrame (discovery evidence, pinned by tests), and the policy.
 struct RenderCapLayout {
     Routine render_frame; Routine micro_update; std::uint32_t call_sites=0; std::uint32_t max_fps=0; std::uint32_t running_window_ms=0;
+};
+
+// Research cadence (feature research_cadence, Caspar; research_cadence.hpp): the research speed modifier routine the
+// DLL caches for held AI countries, its caller on the daily path, and the research daily update. A research status is
+// embedded in its country at `status_offset` and points back to it at `owner_offset`. Uses the weekly AI layout's
+// date and country fields. Empty when the build does not offer it.
+struct ResearchCadenceLayout {
+    Routine modifier; Routine gain; Routine daily_update;
+    std::size_t owner_offset=0, status_offset=0; std::uint32_t categories=0;
 };
 
 // Everything version-specific about one exact executable, generated from its
@@ -92,6 +115,8 @@ struct BuildAdapter {
     const CodePatch* code_patches;
     std::size_t code_patch_count;
     RenderCapLayout render_cap;
+    WeeklyJobsLayout weekly_jobs;
+    ResearchCadenceLayout research_cadence;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

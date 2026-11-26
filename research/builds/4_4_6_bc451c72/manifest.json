@@ -451,6 +451,16 @@
       "bit": 16384,
       "state": "disabled",
       "note": "Not recovered on 4.4.6; the executable is no longer installed."
+    },
+    "weekly_jobs": {
+      "bit": 131072,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6; the prototype build is no longer installed."
+    },
+    "research_cadence": {
+      "bit": 256,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6; the executable is no longer installed."
     }
   }
 }

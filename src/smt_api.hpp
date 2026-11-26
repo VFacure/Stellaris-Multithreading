@@ -6,8 +6,10 @@ constexpr std::uint32_t api_magic = 0x534d5431;
 enum Feature : std::uint32_t { byte_compare = 1, string_equal = 2, economic_batch = 4, task_context = 8, task_trace = 16, modifier_scratch = 32, resource_scale = 64,
     // Melchior range (32768-262144). Engine defines tuned in memory over their vanilla values (define_tuning.hpp).
     define_tuning = 32768,
-    // Melchior. AI empires plan on their own weekday; human empires every day (weekly_ai.hpp).
+    // Melchior. AI empires plan on their own weekday; human empires, and AI empires at war, every day (weekly_ai.hpp).
     weekly_ai = 65536,
+    // Melchior. AI colonies reassign jobs on their owner's weekday; the rest every day (weekly_jobs.hpp).
+    weekly_jobs = 131072,
     // Balthazar range (2048-16384). Worker spans of the fleet and ship kernels, observed only (fleet_trace.hpp).
     fleet_trace = 2048,
     // Balthazar. Code patches from stellaris-perf (Yidhar, MIT), re-implemented (code_patch.hpp):
@@ -16,8 +18,11 @@ enum Feature : std::uint32_t { byte_compare = 1, string_equal = 2, economic_batc
     // the ship micro update passes the combat table's own participants object instead of a deep copy per ship.
     combat_no_copy = 8192,
     // Balthazar. At most 10 frames a second while the simulation runs (render_cap.hpp; from stellaris-perf).
-    render_cap = 16384 };
-constexpr std::uint32_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap;
+    render_cap = 16384,
+    // Caspar range (128-1024); 128 is kept for the country split. An AI empire's research speed modifier settles on
+    // its own weekday; human empires, and AI empires at war, compute it every day (research_cadence.hpp).
+    research_cadence = 256 };
+constexpr std::uint32_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence;
 enum Status : std::uint32_t {
     ok=0, invalid_config=1, unsupported_build=2, modified_code=3,
     hook_error=4, already_initialized=5, system_error=6,

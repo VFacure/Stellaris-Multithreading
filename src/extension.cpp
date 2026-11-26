@@ -15,6 +15,8 @@
 #include "code_patch.hpp"
 #include "render_cap.hpp"
 #include "weekly_ai.hpp"
+#include "weekly_jobs.hpp"
+#include "research_cadence.hpp"
 #include <cstring>
 
 static volatile LONG initialization=0;
@@ -95,9 +97,25 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features&smt::define_tuning) && !smt::defines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Weekly AI: the planner it hooks and the country update whose tail call and field reads the gate relies on.
-    if((config.features&smt::weekly_ai) && (!build->multiplayer.routine.size ||
-       !expected_routine(base,build->weekly_ai.planner) || !expected_routine(base,build->weekly_ai.country_update))) {
+    // Weekly AI and weekly jobs share one predicate: the country update holds the field reads it relies on, the
+    // is_at_war evaluator the war count. Weekly AI also checks the planner it hooks; weekly jobs the job pass it hooks,
+    // the driver that pass calls, and the host resolver it re-implements.
+    // Research cadence (Caspar) asks the same predicate, so it shares these checks and the binding below.
+    constexpr std::uint32_t cadence_features=smt::weekly_ai|smt::weekly_jobs|smt::research_cadence;
+    if((config.features&cadence_features) && (!build->multiplayer.routine.size ||
+       !expected_routine(base,build->weekly_ai.country_update) || !expected_routine(base,build->weekly_ai.at_war_evaluator))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    if((config.features&smt::weekly_ai) && !expected_routine(base,build->weekly_ai.planner)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    if((config.features&smt::weekly_jobs) && (!expected_routine(base,build->weekly_jobs.daily_jobs) ||
+       !expected_routine(base,build->weekly_jobs.job_driver) || !expected_routine(base,build->weekly_jobs.host_resolver))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Research cadence: the modifier routine it hooks, and the two callers that tie a research status to its country.
+    if((config.features&smt::research_cadence) && (!expected_routine(base,build->research_cadence.modifier) ||
+       !expected_routine(base,build->research_cadence.gain) || !expected_routine(base,build->research_cadence.daily_update))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     if((config.features&smt::resource_scale) && !expected_routine(base,build->resource_scale)) {
@@ -172,11 +190,25 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
            MH_QueueEnableHook(define_readers[0])!=MH_OK || MH_QueueEnableHook(define_readers[1])!=MH_OK)
             return smt::hook_error;
     }
+    if(config.features&cadence_features) smt::configure_weekly_ai(base,build->weekly_ai);
+    if(config.features&smt::weekly_jobs) {
+        void* pass=base+build->weekly_jobs.daily_jobs.rva;
+        smt::configure_weekly_jobs(base,build->weekly_ai,build->weekly_jobs);
+        if(MH_CreateHook(pass,reinterpret_cast<void*>(&smt::daily_jobs_entry),
+                         reinterpret_cast<void**>(&smt::original_daily_jobs))!=MH_OK || MH_QueueEnableHook(pass)!=MH_OK)
+            return smt::hook_error;
+    }
     if(config.features&smt::weekly_ai) {
         void* planner=base+build->weekly_ai.planner.rva;
-        smt::configure_weekly_ai(base,build->weekly_ai);
         if(MH_CreateHook(planner,reinterpret_cast<void*>(&smt::ai_planner_entry),
                          reinterpret_cast<void**>(&smt::original_ai_planner))!=MH_OK || MH_QueueEnableHook(planner)!=MH_OK)
+            return smt::hook_error;
+    }
+    if(config.features&smt::research_cadence) {
+        void* modifier=base+build->research_cadence.modifier.rva;
+        smt::configure_research_cadence(base,build->weekly_ai,build->research_cadence);
+        if(MH_CreateHook(modifier,reinterpret_cast<void*>(&smt::research_modifier_entry),
+                         reinterpret_cast<void**>(&smt::original_research_modifier))!=MH_OK || MH_QueueEnableHook(modifier)!=MH_OK)
             return smt::hook_error;
     }
     if(trace_enabled)for(std::size_t i=1;i<trace_count;++i)if(i!=range_trace)
