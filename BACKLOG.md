@@ -58,10 +58,10 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 |---|---|---|---|
 | A1 | Multiplayer refusal (DLL/injector), and the single-player decision recorded in `DECISIONS.md` and `Project Conception.md` | none | done (C-91, Caspar: DLL refuses multiplayer, status 8; injector exit 9) |
 | A2 | Map the largest serial stretches of the daily and monthly tick; ranked list in `research/` | none | done (C-91, Caspar: `research/Serial Targets.md`, 9 stretches) |
-| A3 | Parallelise the top one or two serial stretches from A2 | A2 | running (C-98, Caspar on Fable medium: the diagnostic DLL; the Star runs the in-game session under the owner's autonomy grant) |
+| A3 | **Diagnostic first (owner agreed 2026-11-26):** Caspar builds the diagnostic DLL (C-98), the Star runs it in game with backups, and the logged cross-empire writes decide which pieces go parallel. Parallelise the top one or two serial stretches from A2 | A2 | running (C-98, Caspar on Fable medium: the diagnostic DLL; the Star runs the in-game session under the owner's autonomy grant) |
 | A4 | One AI empire per thread for daily and monthly country work | A2 | queued |
 | A5 | Work ahead: compute the next day's independent work while today finishes | A3 | queued |
-| A6 | Parallelise the next targets from A2's list, one task per target | A3 | queued |
+| A6 | Parallelise the next targets from A2's list, one task per target | A3 | queued (Caspar after C-98: first the engine's own `…DontReadOthers` routines, which the developers marked self-contained; then the country split with a runtime safety net that discards and re-runs serially any piece that writes another empire's data, guided by the A3 diagnostic run) |
 
 ## Line B: fleets and pathfinding (Balthazar)
 
