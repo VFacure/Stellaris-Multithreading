@@ -132,6 +132,10 @@ equivalent. A process slip: a non-idempotent wiring retry loop wrote 23 copies o
 ports. Those act while the game loads its databases; an injected DLL arrives after that, so they cannot work
 through the injection path and wait for a loader. C4 was not started.
 
+**Evidence.** `research/private/4_6_0_6b23d65a/validation_build-melchior.json` reads `passed`: 43 groups, the owned-process
+injection test included (run again after the Defender exclusion), DLL `deaf6d86…ba020f43` in `build-melchior\`, built by
+the unmodified `tools\build.ps1` with Caspar's and Balthazar's features of that moment in it. No game was launched.
+
 New files: `src/income_target_rounds.*`, `src/fleet_intel_cache.*`, `src/multiplayer_latch.*`, `tests/` for each,
 `tools/income_target_rounds.py`, `tools/fleet_intel_cache.py`, and the parked I4 files above. Small additions:
 `smt_api.hpp` (two bits), `build_adapter.hpp` (`IncomeTargetLayout`, `FleetIntelLayout`), the generator, both
@@ -277,7 +281,7 @@ Three mutation escapes on the first pass exposed weak tests, which were fixed: t
 the function under test, the megastructure test asked about one country per search and called one search directly,
 and the tick test did not compare an unknown speed with the engine.
 
-**Evidence.** `toolsuild.ps1 -OutputDirectory build-melchior` is clean (DLL `fbd9fa97…0206a9f`).
+**Evidence.** `tools\build.ps1 -OutputDirectory build-melchior` is clean (DLL `fbd9fa97…0206a9f`).
 `test.ps1 -SkipInjectionTest` into `research/private/4_6_0_6b23d65a/validation_build-melchior.json` reads `failed`:
 it stops at Balthazar's in-progress "fleet upgrade cache" test (B-25), not at mine. Every group before it passes,
 including the adapter table and the three new tests, and the five groups after it pass when run directly. The

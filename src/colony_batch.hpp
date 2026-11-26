@@ -1,0 +1,64 @@
+#pragma once
+#include "build_adapter.hpp"
+#include <cstdint>
+
+// Feature colony_monthly_batch (Caspar; adopted from stellaris-perf by Yidhar, MIT: colony_monthly_batch, their
+// default mode). A colony's monthly pass applies growth, migration, assembly and decline one pop group at a time. The
+// amounts were computed before the pass. Every change invalidates the colony's modifier node, and the next reader
+// rebuilds it: the triggers of the events the change fires, the refresh the engine forces after each change, a new pop
+// group's refresh. The modifier manager's flush also runs inside the pass.
+//
+// With the batch, while a colony's pass runs on a thread:
+//
+// - the colony's own node is frozen. It is rebuilt once when the pass begins, and every later rebuild request for it
+//   on that thread is dropped, so each reader inside the pass sees the node as it was when the pass began;
+// - the cached values the engine recomputes after each change (at the reviewed call sites) are left alone;
+// - the rebuild of a pop group's node at a reviewed call site is put off;
+// - the modifier manager's flush is held. Its pending mark stays set, so the next flush after the pass does the work.
+//
+// When the pass ends, the pop group nodes put off are rebuilt in the order they were asked for. If anything of the
+// colony's was dropped, its node is rebuilt, its cached values are recomputed, and the colony is invalidated, so what
+// was built from the frozen node inside the pass is rebuilt from the fresh one.
+//
+// What differs from the engine: a reader inside the pass sees the colony's modifier and cached values from the start
+// of the pass, not from after the pass's latest change.
+//
+// Hooks: the pass, the node rebuild routine, the cached-values routine and the manager's flush. A pass that starts
+// while another runs on the same thread runs as the engine's. Other threads are never affected.
+namespace smt {
+// The most call sites of one kind a build may list, and the most pop group rebuilds one pass puts off. A rebuild
+// beyond that runs at once, as the engine's.
+constexpr std::size_t colony_batch_max_sites = 4;
+constexpr std::size_t colony_batch_max_deferred = 64;
+
+// True when every routine the batch hooks or calls, and every routine that holds a reviewed site, has its reviewed
+// bytes.
+bool colony_batch_routines_match(const unsigned char* base, const BuildAdapter& build) noexcept;
+// Binds the hooks to the running image. Call once, before the hooks are enabled.
+void configure_colony_batch(const unsigned char* base, const ColonyBatchLayout& layout) noexcept;
+
+using NodeRebuild = void (*)(void* node);
+using ColonyCachedValues = std::uint64_t (*)(void* colony, void* modifier);
+// The pass takes three arguments; the fourth register travels on untouched.
+using ColonyMonthlyPass = std::uint64_t (*)(void* colony, void* demography, void* randoms, void* unused);
+using ModifierFlush = void (*)(void* manager);
+extern NodeRebuild original_node_rebuild;
+extern ColonyCachedValues original_colony_cached_values;
+extern ColonyMonthlyPass original_colony_monthly_pass;
+extern ModifierFlush original_modifier_flush;
+void node_rebuild_entry(void* node);
+std::uint64_t colony_cached_values_entry(void* colony, void* modifier);
+std::uint64_t colony_monthly_pass_entry(void* colony, void* demography, void* randoms, void* unused);
+void modifier_flush_entry(void* manager);
+
+// What the batch did since start-up.
+struct ColonyBatchCounts {
+    std::uint64_t passes;           // colony passes run with the batch
+    std::uint64_t refreshed;        // of those, passes that ended with the colony's one refresh
+    std::uint64_t frozen_rebuilds;  // rebuild requests for the frozen node, dropped
+    std::uint64_t cached_skipped;   // cached-value recomputations left to the end of the pass
+    std::uint64_t groups_deferred;  // pop group rebuilds put off to the end of the pass
+    std::uint64_t flushes_held;     // manager flushes held during a pass
+};
+ColonyBatchCounts colony_batch_counts() noexcept;
+}
