@@ -1,0 +1,164 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include "research_split.hpp"
+#include "parallel_guard.hpp"
+#include "research_cadence.hpp"
+#include "weekly_ai.hpp"
+#include <atomic>
+#include <limits>
+#include <mutex>
+#include <unordered_map>
+
+namespace smt {
+ResearchDailyUpdate original_research_daily=nullptr;
+namespace {
+constexpr std::size_t categories=3;
+constexpr std::int32_t never=std::numeric_limits<std::int32_t>::min();
+
+// Written once by configure_research_split before the hooks are enabled, then only read.
+const unsigned char* image=nullptr;
+WeeklyAiLayout weekly{};
+ResearchCadenceLayout research{};
+CountryWriteWatchLayout countries{};
+bool cadence=false;
+
+// One empire computed ahead. The array lives in pages of its own, so the engine's stores through `out` never land on a
+// fenced page (a heap block could share one with a country array).
+struct Ahead { unsigned char* status; std::uint32_t id; std::int64_t values[categories]; };
+template<class T> struct PageArray {
+    T* items=nullptr; std::size_t size=0, capacity=0;
+    bool resize(std::size_t count) noexcept {
+        if(count>capacity) {
+            if(items) VirtualFree(items,0,MEM_RELEASE);
+            const std::size_t room=count<64?64:count*2;
+            items=static_cast<T*>(VirtualAlloc(nullptr,room*sizeof(T),MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));
+            capacity=items?room:0;
+        }
+        size=items?count:0;
+        return items!=nullptr;
+    }
+};
+// Main thread only: the daily update is called from CCountry::DailyUpdate.
+PageArray<Ahead> ahead;
+PageArray<FenceRange> fence;
+std::int32_t pass_day=never;
+
+struct Entry { std::uint32_t id; std::int64_t values[categories]; };
+// Written by the pass on the main thread, read by the modifier hook from whichever thread asks.
+std::mutex guard;
+std::unordered_map<const void*,Entry> values;
+std::int32_t values_day=never;
+std::atomic<std::uint64_t> served{0};
+SafetyNetStats counts{};
+
+template<class T> T load(const unsigned char* at) noexcept { return *reinterpret_cast<const volatile T*>(at); }
+
+void compute(void*,std::size_t index) {
+    Ahead& a=ahead.items[index];
+    for(std::size_t c=0;c<categories;++c) original_research_modifier(a.status,&a.values[c],static_cast<std::uint8_t>(c),nullptr);
+}
+void keep(void*,std::size_t index) {
+    const Ahead& a=ahead.items[index];
+    Entry entry{a.id,{}};
+    for(std::size_t c=0;c<categories;++c) entry.values[c]=a.values[c];
+    std::lock_guard<std::mutex> lock(guard);
+    values[a.status]=entry;
+}
+void compute_serially(void* context,std::size_t index) {
+    compute(context,index);
+    keep(context,index);
+}
+
+// The registry's country objects, fenced, and the AI empires that compute today, computed ahead.
+bool collect(std::int32_t today) {
+    const auto* registry=load<const unsigned char*>(image+weekly.country_registry_global_rva);
+    const std::uint32_t count=registry?load<std::uint32_t>(registry+weekly.registry_count_offset):0;
+    const auto* entries=registry?load<const unsigned char*>(registry+weekly.registry_entries_offset):nullptr;
+    if(!entries || !count) return false;
+    if(!ahead.resize(count) || !fence.resize(count+countries.global_count)) return false;
+    std::size_t empires=0, fenced=0;
+    for(std::uint32_t i=0;i<count;++i) {
+        auto* object=load<unsigned char*>(entries+i*weekly.registry_entry_stride+weekly.registry_entry_object_offset);
+        if(!object || load<const unsigned char*>(object)!=image+countries.country_vtable_rva) continue;
+        fence.items[fenced++]={reinterpret_cast<std::uintptr_t>(object),reinterpret_cast<std::uintptr_t>(object)+countries.country_size};
+        if(!country_is_ai(object,weekly) || (cadence && ai_cadence_skip(object))) continue;
+        unsigned char* status=object+research.status_offset;
+        // The status must be the one embedded in its country, as the modifier hook requires.
+        if(load<const unsigned char*>(status+research.owner_offset)!=object) continue;
+        ahead.items[empires++]={status,load<std::uint32_t>(object+weekly.country_id_offset),{}};
+    }
+    for(std::size_t i=0;i<countries.global_count;++i) {
+        const auto& g=countries.globals[i];
+        const unsigned char* at=image+g.rva;
+        if(g.pointer) at=load<const unsigned char*>(at);
+        if(at) fence.items[fenced++]={reinterpret_cast<std::uintptr_t>(at),reinterpret_cast<std::uintptr_t>(at)+g.size};
+    }
+    ahead.size=empires;
+    fence.size=fenced;
+    {
+        std::lock_guard<std::mutex> lock(guard);
+        values.clear();
+        values_day=today;
+    }
+    return empires!=0;
+}
+}
+
+void configure_research_split(const unsigned char* base,const WeeklyAiLayout& weekly_layout,const ResearchCadenceLayout& research_layout,
+                              const CountryWriteWatchLayout& country_layout,bool cadence_on) noexcept {
+    weekly=weekly_layout;
+    research=research_layout;
+    countries=country_layout;
+    cadence=cadence_on;
+    image=base;
+}
+
+std::uintptr_t research_daily_entry(void* status,void* b,void* c,void* d) {
+    const std::int32_t today=image?engine_day(image,weekly):-1;
+    if(today>=0 && today!=pass_day && parallel_work_allowed() && !inside_guarded_run()) {
+        pass_day=today;
+        try {
+            if(collect(today)) {
+                SafetyNetPass pass;
+                pass.count=ahead.size;
+                pass.work=compute;
+                pass.commit=keep;
+                pass.serial=compute_serially;
+                pass.fence=fence.items;
+                pass.fence_count=fence.size;
+                const SafetyNetStats stats=run_guarded_country_split(pass);
+                std::lock_guard<std::mutex> lock(guard);
+                counts.passes+=stats.passes; counts.countries+=stats.countries; counts.kept+=stats.kept;
+                counts.fallbacks+=stats.fallbacks; counts.violations+=stats.violations; counts.neighbour_writes+=stats.neighbour_writes;
+                counts.faults+=stats.faults; counts.tainted+=stats.tainted; counts.foreign_steps+=stats.foreign_steps;
+                counts.bystander_waits+=stats.bystander_waits; counts.bystander_steps+=stats.bystander_steps;
+                counts.stepped_windows+=stats.stepped_windows; counts.unfenced_passes+=stats.unfenced_passes;
+                counts.protect_failures+=stats.protect_failures;
+            }
+        } catch(...) {
+            // Out of memory while collecting: nothing computed ahead today; the serial loop asks the engine.
+            std::lock_guard<std::mutex> lock(guard);
+            values.clear();
+        }
+    }
+    return original_research_daily(status,b,c,d);
+}
+
+bool research_split_value(const void* status,std::uint32_t country_id,std::int32_t today,std::uint8_t category,
+                          std::int64_t* out) noexcept {
+    if(!image || category>=categories) return false;
+    std::lock_guard<std::mutex> lock(guard);
+    if(values_day!=today) return false;
+    const auto found=values.find(status);
+    if(found==values.end() || found->second.id!=country_id) return false;
+    *out=found->second.values[category];
+    served.fetch_add(1,std::memory_order_relaxed);
+    return true;
+}
+
+std::uint64_t research_split_served() noexcept { return served.load(std::memory_order_relaxed); }
+SafetyNetStats research_split_counts() noexcept {
+    std::lock_guard<std::mutex> lock(guard);
+    return counts;
+}
+}

@@ -17,6 +17,8 @@ constexpr std::int32_t never=std::numeric_limits<std::int32_t>::min();
 const unsigned char* image=nullptr;
 WeeklyAiLayout weekly{};
 ResearchCadenceLayout bound{};
+bool hold_off_days=true;     // research_cadence itself; off when only research_split uses the hook
+ResearchValueLookup split=nullptr;   // research_split hands back the values its pass computed
 
 struct Kept {
     std::uint32_t country_id=0;
@@ -38,9 +40,12 @@ void forget_if_rewound(std::int32_t today) {
 }
 }
 
-void configure_research_cadence(const unsigned char* base,const WeeklyAiLayout& weekly_layout,const ResearchCadenceLayout& layout) noexcept {
+void configure_research_cadence(const unsigned char* base,const WeeklyAiLayout& weekly_layout,const ResearchCadenceLayout& layout,
+                                bool cadence,ResearchValueLookup ahead) noexcept {
     weekly=weekly_layout;
     bound=layout;
+    hold_off_days=cadence;
+    split=ahead;
     image=base;
 }
 std::uint64_t research_cadence_reused() noexcept { return reused.load(std::memory_order_relaxed); }
@@ -56,7 +61,7 @@ std::int64_t* research_modifier_entry(void* status,std::int64_t* out,std::uint8_
     if(!country || country+bound.status_offset!=object || today<0)
         return original_research_modifier(status,out,category,breakdown);
     const std::uint32_t id=load<std::uint32_t>(country+weekly.country_id_offset);
-    if(ai_cadence_skip(country)) {
+    if(hold_off_days && ai_cadence_skip(country)) {
         std::lock_guard<std::mutex> lock(guard);
         forget_if_rewound(today);
         const auto found=kept.find(status);
@@ -70,8 +75,11 @@ std::int64_t* research_modifier_entry(void* status,std::int64_t* out,std::uint8_
             }
         }
     }
-    std::int64_t* result=original_research_modifier(status,out,category,breakdown);
-    computed.fetch_add(1,std::memory_order_relaxed);
+    std::int64_t* result=out;
+    if(!split || !split(status,id,today,category,out)) {
+        result=original_research_modifier(status,out,category,breakdown);
+        computed.fetch_add(1,std::memory_order_relaxed);
+    }
     std::lock_guard<std::mutex> lock(guard);
     forget_if_rewound(today);
     Kept& entry=kept[status];

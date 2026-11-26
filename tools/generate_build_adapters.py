@@ -22,14 +22,14 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
                 render_cap=16384, weekly_jobs=131072, research_cadence=256,
                 combat_skip_empty=262144, fleet_power_cache=2**23,
                 mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, pop_jobs_single_pass=2**20, save_fast_format=2**21, modifier_cascade_gate=2**22, alloc_cache=2**32, colony_monthly_batch=2**33, pop_jobs_node_batch=2**35, flag_simd=2**36, flag_expiry_skip=2**37, ai_weight_cache=2**38, rule_cache=2**34, opinion_cache=2**39,
-                income_target_rounds=2**30, fleet_intel_cache=2**29, mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40, ship_exp_idle=2**41, ai_ship_regen_weekly=2**42, ai_war_distance=2**49, ai_survey_monthly=2**50, modifier_coalesce=2**51, ai_unmet_monthly=2**55, ai_colony_ships=2**52, ai_construction_ships=2**53, ai_boss_threat_floor=2**54, ai_opportunist_wars=2**60, ai_war_plan_check=2**61, logistics_class_cache=2**43, path_day_cache=2**44, cursor_eta_throttle=2**45, galaxy_offscreen_skip=2**46, ai_build_plan_keep=2**62, ai_build_plan_skip=2**63)
+                income_target_rounds=2**30, fleet_intel_cache=2**29, mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40, ship_exp_idle=2**41, ai_ship_regen_weekly=2**42, ai_war_distance=2**49, ai_survey_monthly=2**50, modifier_coalesce=2**51, ai_unmet_monthly=2**55, ai_colony_ships=2**52, ai_construction_ships=2**53, ai_boss_threat_floor=2**54, ai_opportunist_wars=2**60, ai_war_plan_check=2**61, logistics_class_cache=2**43, path_day_cache=2**44, cursor_eta_throttle=2**45, ai_build_plan_keep=2**62, ai_build_plan_skip=2**63)
 # The feature mask is two 64-bit words (smt_api.hpp: Feature, then Feature2). Here it is one integer: a feature of the
 # second word is its bit shifted up by WORD_BITS. A manifest writes such a feature as its bit within the word plus
 # "word": 2, so no JSON reader meets an integer above 64 bits.
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -43,7 +43,7 @@ NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'strin
              resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[],
              fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[],
              combat_skip_empty=[], fleet_power_cache=[],
-             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], ai_war_plan_check=[], logistics_class_cache=[], path_day_cache=[], cursor_eta_throttle=[], galaxy_offscreen_skip=[], ai_build_plan_keep=[], ai_build_plan_skip=[])
+             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], ai_war_plan_check=[], logistics_class_cache=[], path_day_cache=[], cursor_eta_throttle=[], ai_build_plan_keep=[], ai_build_plan_skip=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -53,10 +53,10 @@ PARALLEL_FEATURES_FROM = 128
 # Features at or above PARALLEL_FEATURES_FROM that split no work, so they need no multiplayer guard.
 SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_empty', 'fleet_power_cache',
                    'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'alloc_cache', 'colony_monthly_batch', 'pop_jobs_node_batch', 'flag_simd', 'flag_expiry_skip', 'ai_weight_cache', 'rule_cache', 'opinion_cache',
-                   'income_target_rounds', 'fleet_intel_cache', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce', 'logistics_class_cache', 'path_day_cache', 'cursor_eta_throttle', 'galaxy_offscreen_skip', 'ai_build_plan_keep', 'ai_build_plan_skip')
-# The second word's features: none needs a routine of the shared list, and none splits work.
+                   'income_target_rounds', 'fleet_intel_cache', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce', 'logistics_class_cache', 'path_day_cache', 'cursor_eta_throttle', 'ai_build_plan_keep', 'ai_build_plan_skip')
+# The second word's features: none needs a routine of the shared list. Only research_split splits work.
 NEEDS.update({name: [] for name in SECOND_WORD_FEATURES})
-SERIAL_FEATURES += tuple(SECOND_WORD_FEATURES)
+SERIAL_FEATURES += tuple(name for name in SECOND_WORD_FEATURES if name != 'research_split')
 # Code patches (Balthazar): features whose only effect is a reviewed in-place patch (src/code_patch.hpp).
 CODE_PATCH_FEATURES = ('fleet_parallel_grain', 'combat_no_copy', 'ai_war_distance', 'ai_survey_monthly')
 CODE_PATCH_MAX_BYTES = 16
@@ -1710,6 +1710,10 @@ def load(path):
         check_country_write_watch(build, manifest['country_write_watch'], mask)
     elif 'country_write_watch' in manifest:
         raise SystemExit(f'{build}: country write watch data present while the feature is not qualified')
+    # Research split (Caspar, A6): the research cadence routines and offsets, and the country class and watched globals
+    # of the write watch, which become its fence.
+    if mask & FEATURES['research_split'] and not (mask & FEATURES['research_cadence'] and mask & FEATURES['country_write_watch']):
+        raise SystemExit(f'{build}.research_split: needs research_cadence and country_write_watch qualified')
     if mask & FEATURES['combat_skip_empty']:
         check_combat_skip_empty(build, manifest['combat_skip_empty'])
     elif 'combat_skip_empty' in manifest:

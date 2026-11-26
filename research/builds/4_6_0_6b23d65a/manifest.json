@@ -1251,6 +1251,12 @@
       "state": "standalone passed",
       "note": "Second mask word, bit 0 (Caspar). Diagnostic for the country split, started by the injector only; see research/A3 Diagnostic Run.md."
     },
+    "research_split": {
+      "bit": 2,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 1 (Caspar, A6). At the start of each game day the research speed modifier 0x8f6f40 runs for every AI empire that computes it today, in parallel on the safety net: every country object (country_write_watch.country_vtable_rva, country_size) and the watched globals are read-only for the pass, and a run whose engine code tries to write one is abandoned and computed serially afterwards. The modifier hook of research_cadence hands the values back that day. Humans and tooltips keep the engine's path. See research/Country Daily Split.md, The safety net."
+    },
     "byte_compare": {
       "bit": 1,
       "state": "standalone passed",
@@ -1540,7 +1546,8 @@
       "note": "Second mask word, bit 44 (Melchior, C8). The system threat sum 0xcb0e90 (every fleet of a system through CalcMilitaryPowerOfHostileFleet 0xcb0bc0) is hooked; called from one of its nine AI call sites for an AI country in single player, its answer is kept per thread for the game day, keyed by system id, country id and mode. The hostile_military_power trigger (0x1b17160), other callers and human countries compute. Discovery: tools/threat_cache.py; proof: tests/threat_cache_test.cpp."
     },
     "galaxy_offscreen_skip": {
-      "bit": 70368744177664,
+      "bit": 2097152,
+      "word": 2,
       "state": "standalone passed",
       "note": "Balthazar, C9. The galaxy map system entry (vtable 0x2657b80) is prepared (slot 2, 0x178dc40, builds the icon state) and updated (slot 3, 0x178dcc0) every frame from parallel-for bodies when due: refresh byte +0x93b, or system id + GUI frame counter a multiple of four. The engine tests only that a system is in front of the camera. A due entry that projects outside the viewport plus 256 px (the engine camera getter, direction 0xfca9a0 and projection 0x1c2ae10) is not prepared and is marked stale; its update is skipped at its stagger run 0x178dd61 (mid-routine hook) while stale; on coming back it gets the refresh byte and is prepared and updated that frame. Refreshed entries are always prepared. Proof: tests/galaxy_offscreen_test.cpp, discovery: tools/galaxy_offscreen.py."
     }

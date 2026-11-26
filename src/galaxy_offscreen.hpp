@@ -3,8 +3,8 @@
 #include "mid_hook.hpp"
 #include <cstdint>
 
-// Feature galaxy_offscreen_skip (bit 2^46, Balthazar; C9). In the galaxy view every system has a map entry. Every frame
-// the engine runs each shown entry's prepare (it builds the system's whole icon state: owner, intel, fleets, names) and
+// Feature galaxy_offscreen_skip (second word, bit 21, Balthazar; C9). In the galaxy view every system has a map entry.
+// Every frame the engine runs each shown entry's prepare (it builds the system's whole icon state: owner, intel, fleets, names) and
 // then its update (it applies that state to the icons), both from parallel-for bodies, on the worker threads. Each one
 // works only when the entry is due: its refresh byte is set, or the system's id plus the GUI frame counter is a multiple
 // of four. Only afterwards does the engine project the entries to the screen, and it tests only that a system lies in

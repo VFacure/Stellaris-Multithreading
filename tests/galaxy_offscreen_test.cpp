@@ -1,4 +1,4 @@
-// Feature galaxy_offscreen_skip (bit 2^46): the galaxy map system entry's prepare and update, the camera direction and
+// Feature galaxy_offscreen_skip (second word, bit 21): the galaxy map system entry's prepare and update, the camera direction and
 // the projection, extracted from the installed executable and run for real at their own RVAs in a fake image. Their
 // callees are stubs at their RVAs: the state builder records a prepare, the update's first callee records an update
 // (and fails the test if the entry's state was not built on that frame), the projection's transform is a pinhole camera
@@ -248,7 +248,7 @@ int main(int argc, char** argv) {
     check(argc == 3, "usage: galaxy_offscreen_test <build-id> <galaxy_offscreen.bin>");
     const smt::BuildAdapter* build = smt::find_build_id(argv[1]);
     check(build != nullptr, "known build id");
-    check((build->features & smt::galaxy_offscreen_skip) != 0, "the build offers galaxy_offscreen_skip");
+    check((build->features2 & smt::bit(smt::Feature2::galaxy_offscreen_skip)) != 0, "the build offers galaxy_offscreen_skip");
     L = &build->galaxy_offscreen;
     image_size = build->image_size;
 

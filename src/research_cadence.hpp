@@ -25,8 +25,14 @@ using ResearchModifier=std::int64_t*(*)(void* status,std::int64_t* out,std::uint
 extern ResearchModifier original_research_modifier;
 std::int64_t* research_modifier_entry(void* status,std::int64_t* out,std::uint8_t category,void* breakdown);
 
-// Binds the feature to the running image. Call once, after configure_weekly_ai() and before the hook is enabled.
-void configure_research_cadence(const unsigned char* base,const WeeklyAiLayout& weekly,const ResearchCadenceLayout& layout) noexcept;
+// A value computed ahead for today (Feature2::research_split, research_split.hpp): true after storing it through `out`.
+using ResearchValueLookup=bool(*)(const void* status,std::uint32_t country_id,std::int32_t today,std::uint8_t category,
+                                  std::int64_t* out) noexcept;
+// Binds the hook to the running image. `cadence` is this feature (AI empires held on their off days); `ahead`, when set,
+// is asked before the engine for every request the hook would otherwise compute. The DLL hooks the routine when either
+// is on. Call once, after configure_weekly_ai() and before the hook is enabled.
+void configure_research_cadence(const unsigned char* base,const WeeklyAiLayout& weekly,const ResearchCadenceLayout& layout,
+                                bool cadence=true,ResearchValueLookup ahead=nullptr) noexcept;
 // How many modifier requests were answered from a kept value, and how many the engine computed (diagnostics).
 std::uint64_t research_cadence_reused() noexcept;
 std::uint64_t research_cadence_computed() noexcept;

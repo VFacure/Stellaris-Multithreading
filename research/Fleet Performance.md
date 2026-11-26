@@ -492,6 +492,74 @@ owned-process injection test, DLL `f8a0f32c…0f646cc` from the unmodified `tool
 day, and the ETA's search on all but about four frames a second. War and storm writers were not found. B5's
 asynchronous path (a fleet waits a tick) is still not built, for the reasons in the B-28 section.
 
+## B-30: the rest of C9 (GUI and rendering)
+
+**The views that refresh by the clock are already throttled below 250 ms while the game runs.** Six GUI routines
+read the GUI clock (`[[0x3341138]+0x110]`, virtual `+0x28`, seconds) and do their expensive work only when the
+hundredths of a second fall on a multiple of N:
+
+| Routine | What | N | Flag |
+| --- | --- | --- | --- |
+| `0x125b660` | Fleet manager view update | 8 | `+0x32f0` (throttled further by 2^25) |
+| `0x1311f70` | Planet view update | 10 | `+0xe244` |
+| `0x13ea1d0` | A list row's update | 10 | `+0x1989` |
+| `0x14778c0` | A list row's update, staggered per item | 9 to 11 | `+0x6e0` |
+| `0x12bd6f0` | A window near `planet_window` | 5 | none (a branch) |
+| `0x114a730` | A helper `(n)`, called by `0x13a44c0` | n | none |
+
+Each test is true for one 10 ms window per period. The planet view's flag is also set by its event handlers (at least
+nine stores of 1), so a click refreshes it at once. GUI work runs inside `RenderFrame`, on the simulation thread, and
+`render_cap` lets 10 frames a second through while the game runs. At 100 ms per frame a 10 ms window is met by about
+one frame in ten, so these views already refresh about once a second while the game runs, below the 250 ms target. A
+throttle on them would gain nothing, so none was built. Paused, they refresh up to ten times a second, but then the
+simulation is not waiting on them.
+
+**The galaxy map's systems: built, second word bit 21 `galaxy_offscreen_skip`.**
+
+- **The entries.** In the galaxy view, the map icon manager (`0x1770ce0`) keeps one entry per known system (vtable
+  `0x2657b80`, created by `0x1773da0`, 0x940 bytes). Every frame it moves each entry to its system's position (slot 13),
+  then runs two parallel-fors over the shown entries (`+0x8c`): the prepare (slot 2, `0x178dc40`, called from 12
+  templated bodies such as `0x177796a`) and the update (slot 3, `0x178dcc0`, from 11 bodies such as `0x17752b4`).
+- **The work.** The prepare builds the system's icon state at `+0x800`: the state builder `0x178d7c0` (owner, intel,
+  fleets, names; the one reader of `GALAXY_SHOW_STARNAME_ZOOM`), then `0x17aa820` and `0x178b4c0`. The update applies
+  it through about fifteen routines. Each works only when the entry is due: its refresh byte `+0x93b` is set (the
+  creator sets it when it gives an entry to another system; the update clears it), or the system id plus the GUI frame
+  counter `[[[0x3341138]+0x140]+0x420]` is a multiple of four.
+- **What was missing.** The manager's own on-screen routine (`0x17970f0`) tests only that a system is in front of the
+  camera, and it runs after the prepare. No routine compares an entry with the viewport, so every known system is
+  prepared and updated every fourth frame, on or off the screen.
+- **The feature.** The prepare is hooked. A due entry whose system projects outside the viewport plus 256 px is not
+  prepared, and it is marked stale. The projection is the engine's own: the view object `[0x3341140]`'s camera virtual
+  (`+0xe8`), the direction `0xfca9a0`, the camera position `+0x180`, and `0x1c2ae10`, the routine `0x17970f0` itself
+  calls, which writes pixels against the viewport `[[[0x3381c40]+0x58]+0x30]`. While an entry is stale, its update is
+  skipped at its stagger run `add rax,[rcx+0x420] ; test al,3 ; jne` (`0x178dd61`, 15 bytes, a mid-routine hook with
+  two continuations), so the update never applies a state the prepare did not build. When a stale entry comes back on
+  screen, the hook sets the refresh byte and prepares it at once; the update takes its full path on its next call. An
+  entry whose refresh byte is set is always prepared. Anything the test cannot read (no view, no renderer, a zero
+  viewport) counts as on screen.
+- **Threads.** Both phases run on the worker threads. The stale set is an open-addressed table of entry addresses with
+  tombstones: the engine hands each entry to one thread per phase, so only different entries race, for free slots, and
+  a compare-exchange settles that. An insert that finds no slot within 64 probes leaves the entry to the engine.
+- **The gain.** One state build and one icon update saved per off-screen system every fourth frame. Zoomed in on a
+  large galaxy, most systems are off the screen; zoomed out, none are, and the cost is one projection per due entry.
+  Unmeasured in the game.
+
+`tools/galaxy_offscreen.py` finds every routine, field and site from the instructions, starting from the define's
+global, and checks the reviewed manifest. `tests/galaxy_offscreen_test.cpp` runs the engine's prepare, update,
+direction and projection at their RVAs in a fake image, with stubs at their callees:
+
+- The engine alone prepared 5,896 off-screen due entries in 40 frames.
+- With the feature, over 400 panning frames on one thread and 400 on four, every prepare and update matched the rule:
+  on-screen entries worked exactly when the engine's would, off-screen ones never unless refreshed, and a returning entry
+  was prepared and updated on the frame it returned. 116,383 prepares and as many updates were skipped and 1,118 stale
+  entries refreshed. No update applied a state not built on its frame.
+- Also checked: entries given to another system off screen, a zero viewport (behind the camera stays off), no view
+  object, the prepare unhooked with the run still written, and the run restored to its bytes.
+- 18 of 18 source mutations were caught. Two survived the first round: the camera sat at the origin (moved to z = 2),
+  and one mutant was equivalent (re-inserting a stale entry already succeeds); it was replaced.
+
+**The outliner** stays settled: not found on the way.
+
 ## Feature 2048: fleet trace
 
 `src/fleet_trace.cpp` hooks each kernel in the manifest's `fleet_trace` table and records every worker span into the

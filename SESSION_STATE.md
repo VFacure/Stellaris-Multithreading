@@ -2,6 +2,99 @@
 
 Updated 2026-11-26.
 
+## 2026-11-26 (B-30, Balthazar): C9 finished (second word bit 21, galaxy_offscreen_skip; the clock-throttled views need nothing); C11 settled (nothing left to pool)
+
+**Second word, bit 21 `galaxy_offscreen_skip`, `standalone passed`.** In the galaxy view every known system has a map entry (vtable
+`0x2657b80`). Every frame the engine runs each shown entry's prepare (`0x178dc40`, builds the icon state) and update
+(`0x178dcc0`, applies it) in parallel-fors, one system in four per frame, on or off the screen: its only on-screen test
+(`0x17970f0`) asks whether the system is in front of the camera.
+
+- The prepare is hooked. A due entry whose system projects outside the viewport plus 256 px is not prepared and is
+  marked stale. The projection is the engine's own camera getter, direction and projection, the routines `0x17970f0`
+  calls.
+- While an entry is stale its update is skipped at its stagger run `0x178dd61` (a 15-byte mid-routine hook with two
+  continuations), so no update applies a state that was not built.
+- A stale entry coming back on screen gets the engine's own refresh byte (`+0x93b`) and is prepared and updated on that
+  frame. An entry the engine asks to refresh is always prepared. What the test cannot read counts as on screen.
+- The stale set is a lock-free open-addressed table: both phases run on worker threads, one thread per entry per phase.
+
+`tools/galaxy_offscreen.py` derives every routine, field and site from the instructions (starting from the one reader
+of `GALAXY_SHOW_STARNAME_ZOOM`) and checks the manifest. `tests/galaxy_offscreen_test.cpp` runs the engine's prepare,
+update, direction and projection at their RVAs in a fake image:
+
+- The engine alone prepared 5,896 off-screen due entries in 40 frames.
+- Over 400 panning frames on one thread and 400 on four, every prepare and update matched the rule; 116,383 prepares
+  and as many updates were skipped, 1,118 stale entries refreshed on return, and no update applied an unbuilt state.
+- Reassigned entries, a zero viewport, no view object, the prepare unhooked with the run written, and the restore pass.
+- 18 of 18 source mutations caught (one test gap and one equivalent mutant fixed along the way).
+
+**The clock-throttled views need nothing.** The planet view, the fleet manager and four list rows or windows already do
+their expensive work only when the GUI clock's hundredths fall on a multiple of 5 to 11. Under `render_cap` (10 frames
+a second while the game runs) that is about once a second, below the 250 ms target, so no throttle was built.
+
+**C11: nothing left to pool** (`research/Memory Pools.md`). Every runtime allocation goes through the C runtime, which
+`mimalloc_heap` serves from per-thread size-class pages, and `alloc_cache` keeps 128 KB to 8 MB blocks per thread. The
+only other allocator, `0x1cfb9b0` (`VirtualAlloc`), is reached from 338 lazy once-per-global initialisers. mimalloc's
+purge option was measured by the prior art as no gain.
+
+No game was launched; the gain in the game is unmeasured. The outliner was not found on the way.
+
+Files:
+
+- New: `src/galaxy_offscreen.*`, `tests/galaxy_offscreen_test.cpp`, `tools/galaxy_offscreen.py`,
+  `research/Memory Pools.md`, and the discovery report and fixture in `research/private/4_6_0_6b23d65a/`.
+- Small additions: `smt_api.hpp`, `feature_names.hpp`, `build_adapter.hpp` (`GalaxyOffscreenLayout`, the last
+  `BuildAdapter` field), the generator, both manifests (4.4.6: disabled), `extension.cpp` (`ai_mid_hooks` grows to 9),
+  `build.ps1`, `test.ps1`, README, TESTING step 25, the CHANGELOG and `research/Fleet Performance.md` (B-30).
+
+Evidence: FULL_RUN_PENDING
+
+## 2026-11-26 (M-60, Melchior): C7 and C8 built (second word, bits 43 and 44); C10 blocked with evidence
+
+**Feature2 bit 43 `pulse_spread` (C7), `standalone passed`.** An AI empire's `on_monthly_pulse_country` fires on day
+`id % 30` of each month and its `on_yearly_pulse_country` on day `(id % 12) * 30 + id % 30` of each year, instead of all
+empires on the first. The on_action runner `0x5429c0` is hooked and holds the engine's fire when it comes from the
+monthly site (`0x7c291c` in CCountry::MonthlyUpdateSerial) or the yearly site (`0x2fef7f`) for an AI empire off its day;
+`0xa75e30`, which CGameState::DailyUpdate calls after each CCountry::DailyUpdate (`0x2fa6e5`), is hooked and fires the
+pulses due with the engine's random draw, scope constructor `0x428040`, runner and destructor `0x2cec40`. Stateless (id
+and date), so save/load loses nothing. Human empires and multiplayer keep the engine's timing. The work is spread, not
+removed: expect a lighter month start, not a lighter month.
+
+**Feature2 bit 44 `ai_threat_day_cache` (C8), `standalone passed`.** The system threat sum `0xcb0e90` (every fleet of a
+system through CalcMilitaryPowerOfHostileFleet `0xcb0bc0`) is hooked; from its nine AI call sites, for an AI empire in
+single player, its answer is kept per thread for the game day (8,192-entry table keyed by system, country and mode). The
+`hostile_military_power` trigger, other callers and human empires compute.
+
+**C10: blocked, with evidence.** The engine already zips and writes saves on its job system (CSaveGameTaskManager: job
+built in `0xb802f0`, callable `0xb80920` -> zip and write `0xb7f7a0`); what stops the game is the gamestate
+serialization, and moving that off the main thread needs a snapshot of the whole game state, which the engine has no
+routine for. Details in `research/Event Pulses and AI Maths.md`.
+
+Evidence:
+- `tests/pulse_spread_test.cpp`: the ten routines at their RVAs, driven through the engine's own call instructions;
+  3 years x 61 countries, 1,968 pulses on their own day and 153 at the engine's time, exactly one a month and a year
+  each; a mid-month, mid-year start fires each pulse still due once; 9 of 9 layout mutations caught. 8 of 8 source
+  mutations (run from scratch copies) caught.
+- `tests/threat_cache_test.cpp`: the engine's `0xcb0e90` in place under a real MinHook hook; 40 days x 800 queries,
+  11,824 answers from the table; three forced table collisions; four threads; multiplayer computes; 3 of 3 layout and
+  8 of 8 source mutations caught. A first version of the slot hash mixed the mode in after the multiply, so keys that
+  differed in system or country collided for every mode or none; the forced-collision cases found it, and the hash and a
+  larger table (1,024 entries thrashed even on the test's 336 keys) replaced it.
+- **No full DLL and no recorded suite run this round, because of Caspar's in-flight C-99.** `toolsuild.ps1 -OutputDirectory
+  build-melchior` stops at the DLL link: `extension.cpp` already calls `research_split_*`, `start_parallel_pool` and
+  `configure_safety_net`, whose sources are not on the DLL line yet; a scratch copy of the script that adds them stops at
+  `research_split.cpp:135` (`SafetyNetStats::stepped_windows` does not exist yet). Every source of this item compiled in
+  that DLL command; only the link failed, on those symbols. Rebuilt and passed standalone: `adapter_test` (both
+  builds' feature sets, the 4.6.0 second word complete), `settings_file_test` (60 names, one per bit),
+  `pulse_spread_test`, `threat_cache_test`. The full build, `test.ps1` and the injection test are owed once C-99 lands.
+  One read-only `git status` was run by mistake during the item (the rule is never to run git); it changed nothing.
+
+No game was launched or injected into. New files: `src/pulse_spread.*`, `src/threat_cache.*`, `tests/pulse_spread_test.cpp`,
+`tests/threat_cache_test.cpp`, `tools/pulse_spread.py`, `tools/threat_cache.py`, the discovery reports and fixtures in
+`research/private/4_6_0_6b23d65a/`. Small scripted additions: `smt_api.hpp`, `feature_names.hpp`, `build_adapter.hpp`,
+the generator (and the misplaced M-59 build plan `elif`, moved to its own `if`), both manifests (4.4.6: disabled),
+`extension.cpp`, `build.ps1`, `test.ps1`, CHANGELOG, TESTING and the research note.
+
 ## 2026-11-26 (B-29, Balthazar): B5 day path cache (2^44 path_day_cache) and C9 cursor ETA throttle (2^45 cursor_eta_throttle)
 
 Both bits are `standalone passed`. One detour on the general path request `0xf49110` serves both, told apart by

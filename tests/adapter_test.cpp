@@ -89,6 +89,7 @@ int main() {
         check((build->ai_update_caches.game_rule.size!=0)==((build->features&(smt::rule_cache|smt::opinion_cache))!=0),"rule and opinion cache routines iff offered");
         check((build->logistics_class_cache.class_routine.size!=0)==((build->features&smt::logistics_class_cache)!=0),"logistics class cache routines iff offered");
         check((build->path_cache.request.size!=0)==((build->features&(smt::path_day_cache|smt::cursor_eta_throttle))!=0),"path cache routines iff offered");
+        check((build->galaxy_offscreen.prepare.size!=0)==((build->features2&smt::bit(smt::Feature2::galaxy_offscreen_skip))!=0),"galaxy off-screen routines iff offered");
         for(std::size_t i=0;i<build->trace_target_count;++i)check(build->trace_targets[i].id==i+1,"trace ids are 1..7 in order");
         std::size_t forwarded=0;
         for(std::size_t i=0;i<build->trace_target_count;++i) {
@@ -308,6 +309,12 @@ int main() {
           current->path_cache.waypoint_size==0x30 && current->path_cache.eta_max_age_ms==250,
           "4.6.0 path cache: the request, its context builder and append, both epoch writers and the sites");
     check(prototype->path_cache.request.size==0,"4.4.6 has no path cache");
+    check(current->galaxy_offscreen.prepare.rva==0x178dc40 && current->galaxy_offscreen.update.rva==0x178dcc0 &&
+          current->galaxy_offscreen.run.site==0x178dd61 && current->galaxy_offscreen.run.length==15 &&
+          current->galaxy_offscreen.due==0x178dd70 && current->galaxy_offscreen.skip==0x178e200 &&
+          current->galaxy_offscreen.refresh_offset==0x93b && current->galaxy_offscreen.margin_px==256,
+          "4.6.0 galaxy off-screen skip: the prepare, the update's run and its two continuations");
+    check(prototype->galaxy_offscreen.prepare.size==0,"4.4.6 has no galaxy off-screen skip");
     check(prototype->task_context_layout.flags_offset==0x10650 && prototype->task_context_layout.pointer_offset==0x10658,"4.4.6 TLS layout unchanged");
     check(prototype->modifier_scratch_layout.flags_offset==0x10404 && prototype->modifier_scratch_layout.entries_offset==0x10410 &&
           prototype->modifier_scratch_layout.inline_count==30,"4.4.6 scratch layout unchanged");

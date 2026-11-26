@@ -37,7 +37,7 @@ is wrong.
 
 ## One run
 
-One run is one game session: the watch binds once per game process, so a new choice needs a new game start.
+One run is one game session: the watch binds once per game process, so the whole choice is made at injection.
 
 1. Start Stellaris and load the copied save. Let it run a few days, then **pause**.
 
@@ -67,15 +67,41 @@ One run is one game session: the watch binds once per game process, so a new cho
 If one game day takes more than a minute, stop the run and keep the log: that itself is a finding (the subtree touches
 other countries very often), and the log already holds what it touched.
 
-## The runs to make
+## The run to make
 
-| Run | Choice | Game days | Why |
-|---|---|---|---|
-| 1 | `research` | 31 | Every country passes its monthly slot once. Writes outside the country decide whether research can go to a worker. |
-| 2 | `research,reads` | 10 | Which other countries' fields the research subtree reads. Slower. |
-| 3 | `projects,diplomacy,detection` | 31 | The three subtrees that are cross-country by purpose: how much of each would have to be deferred. |
+Run 1 (`research`, 31 days) is done: the owner ran it on 2026-11-26 on a 2245 save. 1,792 watched calls touched
+nothing outside their country but the main random generator (`random_state` and `random_last`, 11 each, from
+`0x1c2df80` via `0x8f6350` < `0x8f9450`, the finish path). The log is
+`research/private/4_6_0_6b23d65a/a3_run1_research_2245.jsonl`, with its summary beside it.
 
-Run 1 alone unblocks the next step for the research subtree. Runs 2 and 3 can follow in later sessions.
+What is left is **one run, in the one test sitting** (BACKLOG.md):
+
+| Choice | Game days | Why |
+|---|---|---|
+| `research,projects,diplomacy,detection` | 31 | Every candidate at once. Each trip line names its candidate, so one log answers for all four. Research comes again on a second save and month. |
+
+Step 2 above becomes:
+
+```powershell
+& "$b\smt_inject.exe" $game "$b\stellaris_mt.dll" 0,1 0 research,projects,diplomacy,detection
+```
+
+**One run works.** The watch hooks each chosen candidate on its own (up to eight), and each candidate has a single
+call site, directly in `CCountry::DailyUpdate`. So the four never nest: a country's day opens four windows one after
+the other, each tagged with its candidate. Nothing in the hooks depends on how many candidates are chosen.
+`tests/country_write_watch_test.cpp` chooses several candidates in one process.
+
+**It stays fast enough.** A window costs one protection change per run of country pages, and run 1 showed that
+cheap. Four candidates mean four windows per country per day, which is about four times run 1's cost. Each trip costs
+one exception, a stack walk and a single step, and only the first sighting of a key is written to the log. Diplomacy
+and detection are expected to trip more than research did, because they write other countries by purpose. The
+one-minute rule above still applies: a day slower than that ends the run, and the log already holds the answer.
+
+**`reads` stays out.** In reads mode every other country becomes inaccessible, so every cross-country read trips.
+Diplomacy and detection read other countries all the time, which would slow the sitting a great deal. The answer is
+also no longer needed. The safety net (`src/country_safety_net.hpp`) runs only code that writes nothing inside the
+fence, and every country is read-only for the whole pass, so reads from workers never race a writer. Reads would
+matter only for running a subtree that writes its own country on a worker, and the net does not do that.
 
 ## Reading the result
 

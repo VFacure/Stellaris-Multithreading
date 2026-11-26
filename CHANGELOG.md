@@ -78,6 +78,8 @@ public release. See `BACKLOG.md` for the plan and who works on what.
   game day, until a hyperlane rebuild or a border change moves its epoch; a human's fleets always compute (B5, Balthazar).
 - 2^45 `cursor_eta_throttle`: the cursor's ETA path for the selected fleet is kept for 250 ms and drawn again, instead of
   a full path search every frame (C9, Balthazar).
+- Second word, bit 21 `galaxy_offscreen_skip`: in the galaxy view, a system's map icons are no longer prepared and updated while the
+  system is off the screen; a system coming back into view is rebuilt on that frame (C9, Balthazar).
 - 32768 `define_tuning`: `TRIGGERED_MODIFIER_UPDATE_DELAY` 5→10, `AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS` 30→60 and
   `DEFAULT_CHANGE_JOB_THRESHOLD` 1.05→1.10, set in memory and only over the vanilla value, so a mod's define wins
   (C2, Melchior).

@@ -103,7 +103,8 @@ for up to a second. Load them the same way as the steps above, one per session:
 
 `build-balthazar\` adds two features to every ship's daily self-update (fleet row 4 in
 [Fleet Performance](research/Fleet%20Performance.md)) and one to the fleet upkeep pass (row 7). Steps 23 and 24 cache
-the general path request for AI fleets and throttle the cursor's ETA path (B-29 in the same note). Load them one per
+the general path request for AI fleets and throttle the cursor's ETA path (B-29 in the same note), and step 25 skips
+off-screen galaxy map systems (B-30). Load them one per
 session, the same way:
 
 | Step | FEATURES | What it changes | What to watch |
@@ -113,6 +114,7 @@ session, the same way:
 | 22 | `8796093022208` | The fleet upkeep pass reuses its logistics class answer for fleets of the same owner in systems of the same owner, within one run; exact | Fleet upkeep in the budget is the same as without it, docked, in own space, in friendly and in hostile space |
 | 23 | `17592186044416` | AI fleets reuse a path request's answer within one day, until a hyperlane or border changes; your own fleets always compute | AI fleets still route around closed borders after a war starts (from the next day at the latest); your fleets move exactly as before |
 | 24 | `35184372088832` | With a fleet selected, the ETA under the cursor is recomputed at most four times a second | Move the mouse over systems with a fleet selected: the ETA text never flickers and follows the target at once |
+| 25 | `0,2097152` | In the galaxy view, systems off the screen no longer rebuild their map icons; a system coming into view rebuilds them on that frame | Pan and zoom quickly across a big galaxy: icons, owner colours, fleet counts and names are right the moment a system appears; no system shows another's icons |
 
 ## Features 2^62, 2^63 and second-word bit 42: the AI build plan and AddResource
 

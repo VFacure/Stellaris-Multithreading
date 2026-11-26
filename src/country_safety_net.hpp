@@ -31,8 +31,8 @@
 // If the write lands inside a fence range the run is discarded as well, and `tainted` counts it: the one case where a
 // discarded run left a write behind. A thread that is not in a run (a game thread beside the pass) and writes a fenced
 // page waits until the fence comes down, then makes its write; past `bystander_wait_ms` it is stepped through instead.
-// While any page is stepped open, a fenced write by another thread on that page is not seen, so every run that was in
-// progress during such a window is discarded too (`stepped_windows`).
+// While a page is stepped open, every other thread inside a run is suspended, so no run's write can pass the open page
+// unseen; a thread does not start a run during a step.
 //
 // Limits, by construction:
 //   - Only the fence ranges are watched. A write to the heap outside them (a list another country owns, a manager's
@@ -71,7 +71,6 @@ struct SafetyNetStats {
     std::uint64_t foreign_steps=0;      // code outside the engine stepped over a fenced page inside a run
     std::uint64_t bystander_waits=0;    // a thread outside the pass waited for the fence to come down
     std::uint64_t bystander_steps=0;    // ... and was stepped through instead, past the wait
-    std::uint64_t stepped_windows=0;    // runs discarded because a page was stepped open while they ran
     std::uint64_t unfenced_passes=0;    // passes whose fence could not be put up whole, or that were nested
     std::uint64_t protect_failures=0;
     std::uint64_t deferred_calls=0;     // replayed calls of kept runs

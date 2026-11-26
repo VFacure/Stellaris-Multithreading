@@ -18,6 +18,8 @@
 #include "weekly_jobs.hpp"
 #include "research_cadence.hpp"
 #include "country_write_watch.hpp"
+#include "research_split.hpp"
+#include "parallel_pool.hpp"
 #include "save_writer.hpp"
 #include "pop_jobs_single_pass.hpp"
 #include "modifier_cascade_gate.hpp"
@@ -283,7 +285,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // Galaxy map off-screen skip (Balthazar): the system entry's prepare (hooked) and update (its stagger run), the
     // engine's on-screen routine the camera fields come from, and the direction and projection the hook calls.
-    if((config.features&smt::galaxy_offscreen_skip) && !smt::galaxy_offscreen_routines_match(base,build->galaxy_offscreen)) {
+    if((config.features2&smt::bit(smt::Feature2::galaxy_offscreen_skip)) && !smt::galaxy_offscreen_routines_match(base,build->galaxy_offscreen)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     if((config.features&smt::fleet_trace) && !smt::fleet_kernels_match(base,*build)) {
@@ -318,6 +320,17 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Research cadence: the modifier routine it hooks, and the two callers that tie a research status to its country.
     if((config.features&smt::research_cadence) && (!expected_routine(base,build->research_cadence.modifier) ||
        !expected_routine(base,build->research_cadence.gain) || !expected_routine(base,build->research_cadence.daily_update))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Research split (Caspar, A6, second word): the research cadence routines (the modifier it computes ahead, the daily
+    // update it hooks), and the write watch's routines, whose country class and globals are its fence. The watch hooks
+    // the same daily update, and must see the unmodified game, so the two never run together.
+    const bool splitting=(config.features2&smt::bit(smt::Feature2::research_split))!=0;
+    if(splitting && watching) { InterlockedExchange(&initialization,0); return smt::invalid_config; }
+    if(splitting && (!build->multiplayer.routine.size || !build->weekly_ai.country_registry_global_rva ||
+       !build->weekly_ai.game_state_global_rva || !expected_routine(base,build->research_cadence.modifier) ||
+       !expected_routine(base,build->research_cadence.gain) || !expected_routine(base,build->research_cadence.daily_update) ||
+       !smt::country_write_watch_routines_match(base,build->country_write_watch))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Country write watch (Caspar): the daily update that holds the candidates' call sites, the deleting destructor the
@@ -518,11 +531,24 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_combat_insert))!=MH_OK || MH_QueueEnableHook(insert)!=MH_OK)
             return smt::hook_error;
     }
-    if(config.features&smt::research_cadence) {
+    // The modifier hook serves research_cadence and research_split: the first holds AI empires on their off days, the
+    // second hands back the values its pass computed ahead.
+    if((config.features&smt::research_cadence) || splitting) {
         void* modifier=base+build->research_cadence.modifier.rva;
-        smt::configure_research_cadence(base,build->weekly_ai,build->research_cadence);
+        smt::configure_research_cadence(base,build->weekly_ai,build->research_cadence,(config.features&smt::research_cadence)!=0,
+                                        splitting?&smt::research_split_value:nullptr);
         if(MH_CreateHook(modifier,reinterpret_cast<void*>(&smt::research_modifier_entry),
                          reinterpret_cast<void**>(&smt::original_research_modifier))!=MH_OK || MH_QueueEnableHook(modifier)!=MH_OK)
+            return smt::hook_error;
+    }
+    if(splitting) {
+        void* daily=base+build->research_cadence.daily_update.rva;
+        smt::start_parallel_pool();
+        if(!smt::configure_safety_net(base,build->image_size)) return smt::system_error;
+        smt::configure_research_split(base,build->weekly_ai,build->research_cadence,build->country_write_watch,
+                                      (config.features&smt::research_cadence)!=0);
+        if(MH_CreateHook(daily,reinterpret_cast<void*>(&smt::research_daily_entry),
+                         reinterpret_cast<void**>(&smt::original_research_daily))!=MH_OK || MH_QueueEnableHook(daily)!=MH_OK)
             return smt::hook_error;
     }
     if(trace_enabled)for(std::size_t i=1;i<trace_count;++i)if(i!=range_trace)
@@ -606,7 +632,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
         ai_mid_count+=runs;
     }
-    if(config.features&smt::galaxy_offscreen_skip) {
+    if(config.features2&smt::bit(smt::Feature2::galaxy_offscreen_skip)) {
         const auto& galaxy=build->galaxy_offscreen;
         smt::configure_galaxy_offscreen(base,galaxy);
         void* prepare=base+galaxy.prepare.rva;
@@ -907,6 +933,17 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_ActiveFeatures2(void* mask) {
     const auto active=static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features2,0,0));
     if(mask) std::memcpy(mask,&active,sizeof(active));
     return active!=0;
+}
+
+// The safety net's counts for the research split (Feature2::research_split; country_safety_net.hpp), for the profile:
+// `counts` (an smt::SafetyNetStats*, may be null) gets the totals since start-up, and `served` (in the same struct's
+// trailing std::uint64_t, see SafetyNetCounters) the values the modifier hook handed back. Returns whether the
+// feature is active.
+extern "C" __declspec(dllexport) DWORD WINAPI SMT_ResearchSplitCounts(void* counts) {
+    struct SafetyNetCounters { smt::SafetyNetStats net; std::uint64_t served; };
+    const SafetyNetCounters now{smt::research_split_counts(),smt::research_split_served()};
+    if(counts) std::memcpy(counts,&now,sizeof(now));
+    return (static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features2,0,0))&smt::bit(smt::Feature2::research_split))!=0;
 }
 
 BOOL WINAPI DllMain(HINSTANCE, DWORD, LPVOID) { return TRUE; }

@@ -393,6 +393,12 @@
       "state": "disabled",
       "note": "Recovered on 4.6.0 only."
     },
+    "research_split": {
+      "bit": 2,
+      "word": 2,
+      "state": "disabled",
+      "note": "Not recovered for this build."
+    },
     "byte_compare": {
       "bit": 1,
       "state": "standalone passed",
@@ -682,7 +688,8 @@
       "note": "Recovered on 4.6.0 only."
     },
     "galaxy_offscreen_skip": {
-      "bit": 70368744177664,
+      "bit": 2097152,
+      "word": 2,
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
     }
