@@ -45,12 +45,21 @@ int main() {
         }
         check((build->code_patch_count!=0)==build_has_patches(*build),"code patches listed iff a patch feature is offered");
         check((build->render_cap.render_frame.size!=0)==((build->features&smt::render_cap)!=0),"render cap routines iff offered");
+        check((build->fleet_power_cache.site_count!=0)==((build->features&smt::fleet_power_cache)!=0) &&
+              (build->fleet_power_cache.power.size!=0)==((build->features&smt::fleet_power_cache)!=0),"fleet power cache iff offered");
+        for(std::size_t i=0;i<build->fleet_power_cache.site_count;++i) {
+            const auto& site=build->fleet_power_cache.sites[i];
+            check(site.site>=site.routine.rva && site.site+5<=site.routine.rva+site.routine.size && std::strlen(site.routine.sha256)==64,
+                  "each fleet power GUI site lies inside its reviewed routine");
+        }
         for(std::size_t i=0;i<build->code_patch_count;++i) {
             const auto& patch=build->code_patches[i];
             check((patch.feature&build->features)==patch.feature && patch.length>0 && patch.length<=smt::code_patch_max_bytes &&
                   patch.site>=patch.routine.rva && patch.site+patch.length<=patch.routine.rva+patch.routine.size &&
                   std::memcmp(patch.original,patch.patched,patch.length)!=0,"code patch inside its routine, offered, and changes bytes");
         }
+        check((build->save_writer.write_data.size!=0)==((build->features&smt::save_fast_writer)!=0),"save writer routines iff offered");
+        check((build->pop_jobs_pass.job_routine.size!=0)==((build->features&smt::pop_jobs_single_pass)!=0),"pop-job pass routines iff offered");
         for(std::size_t i=0;i<build->trace_target_count;++i)check(build->trace_targets[i].id==i+1,"trace ids are 1..7 in order");
         std::size_t forwarded=0;
         for(std::size_t i=0;i<build->trace_target_count;++i) {
@@ -84,7 +93,7 @@ int main() {
     check(current->fleet_trace_count==14 && current->fleet_traces[0].rva==0x3a1a60 && current->fleet_traces[13].rva==0x1843ec0,
           "4.6.0 observes fourteen fleet and ship kernels, ship daily update first, fleet upkeep state last");
     const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
-    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence)),
+    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::pop_jobs_single_pass)),
           "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI and jobs, the code patches, the render cap and research cadence");
     check(prototype->fleet_trace_count==0 && prototype->fleet_traces==nullptr,"4.4.6 lists no fleet kernels");
     // Weekly AI (Melchior): 4.6.0 gates the base AI planner, which the country-AI update tail-calls; 4.4.6 has none.
@@ -105,6 +114,20 @@ int main() {
           current->research_cadence.status_offset==0x1aa0 && current->research_cadence.categories==3,
           "4.6.0 research modifier, its daily callers and the status embedding");
     check(prototype->research_cadence.modifier.size==0,"4.4.6 has no research cadence");
+    // Fast save writer (Caspar): 4.6.0 hooks the memory file's data write and four writer entries; 4.4.6 has none.
+    check(current->save_writer.write_data.rva==0x1cfd200 && current->save_writer.write_token.rva==0x182c10 &&
+          current->save_writer.write_indent.rva==0x1d61010 && current->save_writer.write_key.rva==0x1d62300 &&
+          current->save_writer.write_string.rva==0x1d60af0 && current->save_writer.file_blob==0x80 &&
+          current->save_writer.file_position==0x94 && current->save_writer.slot_write_data==0x48 &&
+          current->save_writer.token_indent==0x11 && current->save_writer.token_fixed_point==0x167,
+          "4.6.0 save writer entries, memory-file fields and token ids");
+    check(prototype->save_writer.write_data.size==0,"4.4.6 has no fast save writer");
+    // Single pop-job pass (Caspar): 4.6.0 skips the second job pass of the monthly colony update and its daily variant.
+    check(current->pop_jobs_pass.job_routine.rva==0xc2f8a0 && current->pop_jobs_pass.monthly_update.rva==0xf66b60 &&
+          current->pop_jobs_pass.daily_update.rva==0xf66ae0 && current->pop_jobs_pass.monthly_second_call==0xf66d6e &&
+          current->pop_jobs_pass.daily_second_call==0xf66b46 && current->pop_jobs_pass.call_length==5,
+          "4.6.0 pop-job routine, its two paired callers and their second calls");
+    check(prototype->pop_jobs_pass.job_routine.size==0,"4.4.6 has no single pop-job pass");
     // Code patches (Balthazar): a patch table iff a patch feature is offered; 4.6.0's two sites, each inside its routine.
     check((build_has_patches(*current)) && current->code_patch_count==2 && current->code_patches[0].site==0x2ee32a &&
           current->code_patches[0].routine.rva==0x2ee100 && current->code_patches[1].site==0x2edbe8 &&
@@ -114,6 +137,40 @@ int main() {
           current->render_cap.call_sites==35 && current->render_cap.max_fps==10 && current->render_cap.running_window_ms==250,
           "4.6.0 caps RenderFrame (35 call sites) at 10 frames a second within 250 ms of a micro update");
     check(prototype->render_cap.render_frame.size==0,"4.4.6 has no render cap");
+    // Combat skip-empty (Melchior): the combat map insert and its layout on 4.6.0; 4.4.6 has none.
+    check(current->combat_skip_empty.insert.rva==0x362ed0 && current->combat_skip_empty.micro_update.rva==0x2ee400 &&
+          current->combat_skip_empty.count_rva==0x372c990 && current->combat_skip_empty.first_count_offset==0x14 &&
+          current->combat_skip_empty.array_stride==0x18 && current->combat_skip_empty.array_count==7 &&
+          current->combat_skip_empty.tail_offset==0xa8 && current->combat_skip_empty.inserted_offset==8,
+          "4.6.0 combat map insert, entry count and SCombatParticipants layout");
+    check(prototype->combat_skip_empty.insert.size==0,"4.4.6 has no combat skip-empty");
+    // Megastructure affordability cache (Melchior): CanAfford and the placement search on 4.6.0; 4.4.6 has none.
+    check(current->mega_afford_cache.can_afford.rva==0xe69400 && current->mega_afford_cache.can_afford.size==299 &&
+          current->mega_afford_cache.find_best.rva==0xce6400 && current->mega_afford_cache.find_best.size==1047,
+          "4.6.0 CanAfford and FindBestPositionForMegaStructure");
+    check(prototype->mega_afford_cache.can_afford.size==0,"4.4.6 has no megastructure affordability cache");
+    // Tick batching (Melchior): CheckTick, HandleTurnTick and the fields on 4.6.0; 4.4.6 has none.
+    check(current->tick_batch.check_tick.rva==0xa3e2d0 && current->tick_batch.turn_tick.rva==0x2ecf40 &&
+          current->tick_batch.game_state_global_rva==0x3340908 && current->tick_batch.state_tick_offset==8 &&
+          current->tick_batch.idler_speed_offset==0x590 && current->tick_batch.idler_multiplayer_offset==0x180 &&
+          current->tick_batch.turn_times_rva==0x2588630 && current->tick_batch.speed_count==5 &&
+          current->tick_batch.commands_per_turn_rva==0x3341a9c && current->tick_batch.ticks_per_turn_rva==0x2a1c844 &&
+          current->tick_batch.ai_tick==4 && current->tick_batch.day_ticks==10,
+          "4.6.0 CheckTick, HandleTurnTick, the tick and speed fields, the define and the AI and day ticks");
+    check(prototype->tick_batch.check_tick.size==0,"4.4.6 has no tick batching");
+    // Fleet power cache (Balthazar): 4.6.0 answers 19 GUI call sites of CalcMilitaryPower from the cache; 4.4.6 has none.
+    check(current->fleet_power_cache.power.rva==0xd947d0 && current->fleet_power_cache.power.size==244 &&
+          current->fleet_power_cache.ships_offset==0x320 && current->fleet_power_cache.ship_count_offset==0x32c &&
+          current->fleet_power_cache.max_age_ms==1000 && current->fleet_power_cache.site_count==19 &&
+          current->fleet_power_cache.sites[0].site==0xd87055 && current->fleet_power_cache.sites[18].site==0x17b6180,
+          "4.6.0 CalcMilitaryPower, the ship array and 19 GUI call sites, fleet tooltip first, hover fleet list last");
+    check(prototype->fleet_power_cache.site_count==0,"4.4.6 has no fleet power cache");
+    // Fleet upgrade cache (Balthazar): 4.6.0 answers the upgrade button's CanAffordUpgrade call; 4.4.6 has none.
+    check(current->fleet_upgrade_cache.afford.rva==0xf92820 && current->fleet_upgrade_cache.append.rva==0x1ce2220 &&
+          current->fleet_upgrade_cache.reason_text_offset==0x10 && current->fleet_upgrade_cache.max_age_ms==1000 &&
+          current->fleet_upgrade_cache.settle_ms==100 && current->fleet_upgrade_cache.site_count==1 &&
+          current->fleet_upgrade_cache.sites[0].site==0x16cc911,"4.6.0 CanAffordUpgrade, its CString append and the upgrade button site");
+    check(prototype->fleet_upgrade_cache.site_count==0,"4.4.6 has no fleet upgrade cache");
     check(prototype->task_context_layout.flags_offset==0x10650 && prototype->task_context_layout.pointer_offset==0x10658,"4.4.6 TLS layout unchanged");
     check(prototype->modifier_scratch_layout.flags_offset==0x10404 && prototype->modifier_scratch_layout.entries_offset==0x10410 &&
           prototype->modifier_scratch_layout.inline_count==30,"4.4.6 scratch layout unchanged");

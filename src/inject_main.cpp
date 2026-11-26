@@ -6,10 +6,12 @@
 #include "smt_api.hpp"
 #include "parallel_guard.hpp"
 #include <tlhelp32.h>
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
 #include <cwchar>
+#include <cwctype>
 
 // The target's own is_multiplayer answer, read without running code in it: the guard routine's bytes must match the
 // reviewed hash, then the pointer global and the flag byte are read. Any failure is `unknown`.
@@ -39,15 +41,19 @@ static smt::MultiplayerState remote_multiplayer(HANDLE target,DWORD pid,const sm
 
 int wmain(int argc,wchar_t** argv) {
     if(argc!=4 && argc!=5) {
-        std::fprintf(stderr,"usage: smt_inject PID ABSOLUTE_DLL_PATH FEATURES [ECONOMIC_MAX_CHUNK]\nFeature bits: 1=byte comparator, 2=string equality, 4=experimental economic batching, 8=experimental task-context lookup, 16=task timing only, 32=experimental modifier scratch-cache hits, 64=experimental resource scaling; 0=validate only. Chunk 0 preserves native size; 1..1024 caps it. Each supported game build offers only the features qualified for it. Does not launch the game.\n");
+        std::fprintf(stderr,"usage: smt_inject PID ABSOLUTE_DLL_PATH FEATURES [ECONOMIC_MAX_CHUNK]\nFEATURES is a 64-bit mask, decimal or 0x hexadecimal. Feature bits: 1=byte comparator, 2=string equality, 4=experimental economic batching, 8=experimental task-context lookup, 16=task timing only, 32=experimental modifier scratch-cache hits, 64=experimental resource scaling; 0=validate only. Chunk 0 preserves native size; 1..1024 caps it. Each supported game build offers only the features qualified for it. Does not launch the game.\n");
         return 2;
     }
     wchar_t* end=nullptr;
     DWORD pid=std::wcstoul(argv[1],&end,10);
     if(!pid || *end)return 2;
     smt::StartConfig config;
-    config.features=std::wcstoul(argv[3],&end,10);
-    if(*end || (config.features & ~smt::all_features))return 2;
+    // Decimal, or hexadecimal with a 0x prefix. Overflow and unknown bits are refused.
+    const bool hexadecimal=argv[3][0]==L'0' && (argv[3][1]==L'x' || argv[3][1]==L'X');
+    if(!std::iswdigit(argv[3][0]))return 2;
+    errno=0;
+    config.features=std::wcstoull(argv[3],&end,hexadecimal?16:10);
+    if(*end || errno==ERANGE || (config.features & ~smt::all_features))return 2;
     if(argc==5) {
         config.economic_maximum_chunk=std::wcstoul(argv[4],&end,10);
         if(*end || config.economic_maximum_chunk>1024 || !(config.features&smt::economic_batch))return 2;
@@ -61,8 +67,8 @@ int wmain(int argc,wchar_t** argv) {
     if(!build){CloseHandle(target);std::fprintf(stderr,"Unsupported executable; no DLL loaded.\n");return 4;}
     if(const auto missing=smt::unavailable_features(*build,config.features)) {
         CloseHandle(target);
-        std::fprintf(stderr,"Feature bits %lu are not qualified for %s (%s); available: %lu. No DLL loaded.\n",
-                     static_cast<unsigned long>(missing),build->game_label,build->id,static_cast<unsigned long>(build->features));
+        std::fprintf(stderr,"Feature bits %llu are not qualified for %s (%s); available: %llu. No DLL loaded.\n",
+                     static_cast<unsigned long long>(missing),build->game_label,build->id,static_cast<unsigned long long>(build->features));
         return 8;
     }
     // Single-player only. A build with the guard must read single-player; the DLL checks again inside the game.

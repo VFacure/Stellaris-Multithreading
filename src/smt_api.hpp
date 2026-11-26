@@ -3,13 +3,23 @@
 
 namespace smt {
 constexpr std::uint32_t api_magic = 0x534d5431;
-enum Feature : std::uint32_t { byte_compare = 1, string_equal = 2, economic_batch = 4, task_context = 8, task_trace = 16, modifier_scratch = 32, resource_scale = 64,
+// One bit per feature. The mask is 64 bits wide everywhere it travels (StartConfig, the adapters, the injector).
+enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batch = 4, task_context = 8, task_trace = 16, modifier_scratch = 32, resource_scale = 64,
     // Melchior range (32768-262144). Engine defines tuned in memory over their vanilla values (define_tuning.hpp).
     define_tuning = 32768,
     // Melchior. AI empires plan on their own weekday; human empires, and AI empires at war, every day (weekly_ai.hpp).
     weekly_ai = 65536,
     // Melchior. AI colonies reassign jobs on their owner's weekday; the rest every day (weekly_jobs.hpp).
     weekly_jobs = 131072,
+    // Melchior. Empty combat-participant entries are not inserted into the per-tick fleet map; a missing entry already
+    // reads as empty (combat_skip_empty.hpp; from stellaris-engine-fixes by Anodarai, MIT).
+    combat_skip_empty = 262144,
+    // Melchior. Within one AI megastructure placement search, a (type, country) affordability answer is computed once
+    // (mega_afford_cache.hpp; from stellaris-engine-fixes by Anodarai, MIT).
+    mega_afford_cache = 1ull << 27,
+    // Melchior. At the fastest speed, a frame queues the ticks up to the next AI or day tick instead of 2
+    // (tick_batch.hpp; from stellaris-engine-fixes by Anodarai, MIT).
+    tick_batch = 1ull << 28,
     // Balthazar range (2048-16384). Worker spans of the fleet and ship kernels, observed only (fleet_trace.hpp).
     fleet_trace = 2048,
     // Balthazar. Code patches from stellaris-perf (Yidhar, MIT), re-implemented (code_patch.hpp):
@@ -21,8 +31,20 @@ enum Feature : std::uint32_t { byte_compare = 1, string_equal = 2, economic_batc
     render_cap = 16384,
     // Caspar range (128-1024); 128 is kept for the country split. An AI empire's research speed modifier settles on
     // its own weekday; human empires, and AI empires at war, compute it every day (research_cadence.hpp).
-    research_cadence = 256 };
-constexpr std::uint32_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence;
+    research_cadence = 256,
+    // Caspar (2^19-2^22, 2^32-2^39). Save text appended straight into the memory file's blob when the engine's own
+    // writes would be plain in-capacity appends (save_writer.hpp; from stellaris-perf).
+    save_fast_writer = 1ull<<19,
+    // Caspar. The second of the two back-to-back pop-job passes of the monthly colony update, and of its daily
+    // variant, is skipped (pop_jobs_single_pass.hpp; from stellaris-perf).
+    pop_jobs_single_pass = 1ull<<20,
+    // Balthazar (2^23-2^26, 2^40-2^47). The GUI's fleet power answers kept per fleet for up to a second, the same game
+    // day (fleet_power_cache.hpp; from stellaris-perf).
+    fleet_power_cache = 1ull<<23,
+    // Balthazar. The fleet window upgrade button's affordability answer kept for up to a second while no input happens
+    // (fleet_upgrade_cache.hpp; from stellaris-perf).
+    fleet_upgrade_cache = 1ull<<24 };
+constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|pop_jobs_single_pass;
 enum Status : std::uint32_t {
     ok=0, invalid_config=1, unsupported_build=2, modified_code=3,
     hook_error=4, already_initialized=5, system_error=6,
@@ -33,12 +55,19 @@ enum Status : std::uint32_t {
     // multiplayer later runs the original code (parallel_guard.hpp).
     multiplayer_session=8
 };
+// The start-up contract between a loader and the DLL. `size` is its version: SMT_Initialize reads `magic` and `size`
+// first and refuses any other size, so a loader and a DLL built around different layouts refuse each other
+// (invalid_config) before a feature field is read.
 struct StartConfig {
     std::uint32_t magic=api_magic;
     std::uint32_t size=sizeof(StartConfig);
-    std::uint32_t features=0;
+    std::uint64_t features=0;
     std::uint32_t economic_maximum_chunk=0;
+    std::uint32_t reserved=0;                  // must be zero
 };
-static_assert(sizeof(StartConfig)==16);
+static_assert(sizeof(StartConfig)==24);
+// The 32-bit-mask layout this one replaced; kept only so the size check can never accept it by accident.
+constexpr std::uint32_t retired_start_config_size=16;
+static_assert(sizeof(StartConfig)!=retired_start_config_size);
 // Supported executables and their features live in the generated build adapters (build_adapter.hpp).
 }

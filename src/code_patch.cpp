@@ -10,7 +10,7 @@ namespace smt {
 namespace {
 std::atomic<std::uint32_t> thread_conflicts{0};
 
-bool requested(const CodePatch& patch, std::uint32_t features) noexcept { return (patch.feature & features) != 0; }
+bool requested(const CodePatch& patch, std::uint64_t features) noexcept { return (patch.feature & features) != 0; }
 
 bool site_in_routine(const CodePatch& patch) noexcept {
     return patch.length > 0 && patch.length <= code_patch_max_bytes && patch.routine.size &&
@@ -68,7 +68,7 @@ bool write_code(unsigned char* at, const std::uint8_t* bytes, std::size_t length
 }
 }
 
-bool code_patches_match(const unsigned char* base, const BuildAdapter& build, std::uint32_t features) noexcept {
+bool code_patches_match(const unsigned char* base, const BuildAdapter& build, std::uint64_t features) noexcept {
     for (std::size_t i = 0; i < build.code_patch_count; ++i) {
         const auto& patch = build.code_patches[i];
         if (!requested(patch, features)) continue;
@@ -78,7 +78,7 @@ bool code_patches_match(const unsigned char* base, const BuildAdapter& build, st
     }
     // Every requested bit must have at least one patch on this build: a feature with nothing to write is refused,
     // never a silent no-op.
-    for (std::uint32_t bit = 1; bit; bit <<= 1) {
+    for (std::uint64_t bit = 1; bit; bit <<= 1) {
         if (!(features & bit)) continue;
         bool listed = false;
         for (std::size_t i = 0; i < build.code_patch_count; ++i) listed |= (build.code_patches[i].feature == bit);
@@ -87,7 +87,7 @@ bool code_patches_match(const unsigned char* base, const BuildAdapter& build, st
     return true;
 }
 
-bool apply_code_patches(unsigned char* base, const BuildAdapter& build, std::uint32_t features, bool restore) noexcept {
+bool apply_code_patches(unsigned char* base, const BuildAdapter& build, std::uint64_t features, bool restore) noexcept {
     std::vector<const CodePatch*> chosen;
     for (std::size_t i = 0; i < build.code_patch_count; ++i)
         if (requested(build.code_patches[i], features)) {

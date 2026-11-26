@@ -19,13 +19,22 @@ STATES = QUALIFIED + ('discovered', 'disabled')
 FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8, task_trace=16,
                 modifier_scratch=32, resource_scale=64, define_tuning=32768, fleet_trace=2048,
                 weekly_ai=65536, fleet_parallel_grain=4096, combat_no_copy=8192,
-                render_cap=16384, weekly_jobs=131072, research_cadence=256)
+                render_cap=16384, weekly_jobs=131072, research_cadence=256,
+                combat_skip_empty=262144, fleet_power_cache=2**23,
+                mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, pop_jobs_single_pass=2**20)
+# The feature mask is 64 bits wide (smt_api.hpp): every feature is one distinct bit below 2**64.
+FEATURE_MASK_BITS = 64
+if len(set(FEATURES.values())) != len(FEATURES) or any(
+        bit <= 0 or bit & (bit - 1) or bit >= 2**FEATURE_MASK_BITS for bit in FEATURES.values()):
+    raise SystemExit(f'FEATURES: each feature must be one distinct bit below 2**{FEATURE_MASK_BITS}')
 # Routines each feature hooks or validates before any code is modified.
 NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'string_equal'],
              economic_batch=['economic_container_pass'], task_context=['task_context_getter'],
              task_trace=['economic_container_pass'], modifier_scratch=['modifier_scratch_getter'],
              resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[],
-             fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[])
+             fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[],
+             combat_skip_empty=[], fleet_power_cache=[],
+             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], pop_jobs_single_pass=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -33,7 +42,8 @@ ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_con
 GUARD = 'multiplayer_flag'
 PARALLEL_FEATURES_FROM = 128
 # Features at or above PARALLEL_FEATURES_FROM that split no work, so they need no multiplayer guard.
-SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap')
+SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_empty', 'fleet_power_cache',
+                   'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass')
 # Code patches (Balthazar): features whose only effect is a reviewed in-place patch (src/code_patch.hpp).
 CODE_PATCH_FEATURES = ('fleet_parallel_grain', 'combat_no_copy')
 CODE_PATCH_MAX_BYTES = 16
@@ -203,6 +213,117 @@ def check_research_cadence(build, research, manifest, mask):
         hexnum(research['evidence'][key], f'{build}.research_cadence.evidence.{key}')
 
 
+def check_combat_skip_empty(build, combat):
+    """The map insert and the micro update, reviewed; the count global both use; the SCombatParticipants layout the
+    DLL reads (seven arrays 0x18 apart, the 16-bit field after the last count) and the result's flag at +8."""
+    for name in ('insert', 'micro_update'):
+        check_routine(f'{build}.combat_skip_empty.{name}', combat[name])
+    insert, tick = combat['insert'], combat['micro_update']
+    if insert['rva'] == tick['rva']:
+        raise SystemExit(f'{build}.combat_skip_empty: the two routines must differ')
+    count = hexnum(combat['count_rva'], f'{build}.combat_skip_empty.count_rva')
+    if count % 4:
+        raise SystemExit(f'{build}.combat_skip_empty.count_rva must be 4-byte aligned')
+    rips = lambda r: {int(e['target'], 16) for e in r['externals'] if e['kind'] == 'rip'}
+    # The map's fields as the insert reads them: slot array (count - 8), count, hash mask (+4), longest probe (+8).
+    if not {count - 8, count, count + 4, count + 8} <= rips(insert):
+        raise SystemExit(f'{build}.combat_skip_empty: the insert must read the slot array, count, hash mask and probe limit')
+    if count not in rips(tick) or insert['rva'] not in {e['target'] for e in tick['externals'] if e['kind'] == 'call'}:
+        raise SystemExit(f'{build}.combat_skip_empty: the micro update must empty the map (count) and call the insert')
+    first = hexnum(combat['first_count_offset'], f'{build}.combat_skip_empty.first_count_offset')
+    stride = hexnum(combat['array_stride'], f'{build}.combat_skip_empty.array_stride')
+    tail = hexnum(combat['tail_offset'], f'{build}.combat_skip_empty.tail_offset')
+    if combat['array_count'] != 7 or stride != 0x18 or first % 4 or tail != first + 6 * stride + 4:
+        raise SystemExit(f'{build}.combat_skip_empty: unexpected SCombatParticipants layout')
+    if hexnum(combat['inserted_offset'], f'{build}.combat_skip_empty.inserted_offset') != 8:
+        raise SystemExit(f'{build}.combat_skip_empty: the insert result keeps `inserted` at +8')
+
+
+def check_mega_afford_cache(build, cache):
+    """CanAfford and FindBestPosition, reviewed and distinct; the evidence that the search reaches CanAfford and that its
+    one call site passes seven arguments (the hook forwards seven)."""
+    for name in ('can_afford', 'find_best'):
+        check_routine(f'{build}.mega_afford_cache.{name}', cache[name])
+    afford, best = cache['can_afford'], cache['find_best']
+    if afford['rva'] == best['rva']:
+        raise SystemExit(f'{build}.mega_afford_cache: the two routines must differ')
+    evidence = cache['evidence']
+    chain = evidence['call_chain']
+    if len(chain) < 2 or chain[0] != best['rva'] or chain[-1] != afford['rva']:
+        raise SystemExit(f'{build}.mega_afford_cache: the call chain must lead from FindBestPosition to CanAfford')
+    for rva in chain:
+        hexnum(rva, f'{build}.mega_afford_cache.call_chain')
+    if len(set(chain)) != len(chain):
+        raise SystemExit(f'{build}.mega_afford_cache: the call chain repeats a routine')
+    if chain[1] not in {e['target'] for e in best['externals'] if e['kind'] in ('call', 'jump')}:
+        raise SystemExit(f'{build}.mega_afford_cache: FindBestPosition must call the next routine of the chain directly')
+    if evidence['find_best_arguments'] != 7:
+        raise SystemExit(f'{build}.mega_afford_cache: the hook forwards exactly seven arguments')
+    hexnum(evidence['find_best_call_site'], f'{build}.mega_afford_cache.find_best_call_site')
+
+
+def check_tick_batch(build, batch):
+    """CheckTick and HandleTurnTick, reviewed and distinct; every global CheckTick reads, among its externals; a
+    turn-time table of 1 to 16 speeds ending at the fastest (0.0); the AI tick inside a day of at most 10 ticks; no
+    reader of the define besides CheckTick and its load-time registration."""
+    for name in ('check_tick', 'turn_tick'):
+        check_routine(f'{build}.tick_batch.{name}', batch[name])
+    tick, turn = batch['check_tick'], batch['turn_tick']
+    if tick['rva'] == turn['rva']:
+        raise SystemExit(f'{build}.tick_batch: the two routines must differ')
+    rips = {int(e['target'], 16) for e in tick['externals'] if e['kind'] == 'rip'}
+    for key in ('game_state_global_rva', 'turn_times_rva', 'commands_per_turn_rva', 'ticks_per_turn_rva'):
+        if hexnum(batch[key], f'{build}.tick_batch.{key}') not in rips:
+            raise SystemExit(f'{build}.tick_batch: CheckTick does not read {key}')
+    # The batch computation reads the define and then, within a few instructions, g_nTicksPerTurn.
+    offsets = lambda key: [int(e['offset'], 16) for e in tick['externals'] if e['kind'] == 'rip' and e['target'] == batch[key]]
+    last_define = max(offsets('commands_per_turn_rva'))
+    if not any(last_define < o <= last_define + 0x20 for o in offsets('ticks_per_turn_rva')):
+        raise SystemExit(f'{build}.tick_batch: g_nTicksPerTurn must be read right after the define')
+    if hexnum(batch['commands_per_turn_rva'], 'commands') % 4 or hexnum(batch['ticks_per_turn_rva'], 'per turn') % 4:
+        raise SystemExit(f'{build}.tick_batch: the define and g_nTicksPerTurn are aligned ints')
+    for key in ('state_tick_offset', 'idler_speed_offset', 'idler_multiplayer_offset'):
+        hexnum(batch[key], f'{build}.tick_batch.{key}')
+    if not isinstance(batch['speed_count'], int) or not 1 <= batch['speed_count'] <= 16:
+        raise SystemExit(f'{build}.tick_batch.speed_count must be 1 to 16')
+    if not (isinstance(batch['ai_tick'], int) and isinstance(batch['day_ticks'], int) and
+            0 < batch['ai_tick'] < batch['day_ticks'] <= 10):
+        raise SystemExit(f'{build}.tick_batch: the AI tick must lie inside a day of at most 10 ticks')
+    times = batch['evidence']['turn_times']
+    if len(times) != batch['speed_count'] or times[-1] != 0:
+        raise SystemExit(f'{build}.tick_batch: the turn-time table must end at the fastest speed (0.0)')
+    readers = [r for r in batch['evidence']['define_readers'] if r != tick['rva']]
+    if readers not in ([], ['registration thunk']):
+        raise SystemExit(f'{build}.tick_batch: the define has readers besides CheckTick and its registration: {readers}')
+
+
+def tick_batch_literal(manifest, mask):
+    if not mask & FEATURES['tick_batch']:
+        return '{}'
+    c = manifest['tick_batch']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return (f'{{{routine(c["check_tick"])},{routine(c["turn_tick"])},{c["game_state_global_rva"]},{c["state_tick_offset"]},'
+            f'{c["idler_speed_offset"]},{c["idler_multiplayer_offset"]},{c["turn_times_rva"]},{c["speed_count"]},'
+            f'{c["commands_per_turn_rva"]},{c["ticks_per_turn_rva"]},{c["ai_tick"]},{c["day_ticks"]}}}')
+
+
+def mega_afford_cache_literal(manifest, mask):
+    if not mask & FEATURES['mega_afford_cache']:
+        return '{}'
+    c = manifest['mega_afford_cache']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return f'{{{routine(c["can_afford"])},{routine(c["find_best"])}}}'
+
+
+def combat_skip_empty_literal(manifest, mask):
+    if not mask & FEATURES['combat_skip_empty']:
+        return '{}'
+    c = manifest['combat_skip_empty']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return (f'{{{routine(c["insert"])},{routine(c["micro_update"])},{c["count_rva"]},{c["first_count_offset"]},'
+            f'{c["array_stride"]},{c["array_count"]},{c["tail_offset"]},{c["inserted_offset"]}}}')
+
+
 def research_cadence_literal(manifest, mask):
     if not mask & FEATURES['research_cadence']:
         return '{}'
@@ -273,7 +394,7 @@ def code_patch_literal(ident, manifest, mask, lines):
     lines.append(f'inline constexpr CodePatch {ident}_code_patches[]={{')
     for p in patches:
         r = p['routine']
-        lines.append(f'    {{{FEATURES[p["feature"]]},"{p["name"]}",{{{r["rva"]},{r["size"]},"{r["sha256"]}"}},{p["site"]},'
+        lines.append(f'    {{{FEATURES[p["feature"]]}ull,"{p["name"]}",{{{r["rva"]},{r["size"]},"{r["sha256"]}"}},{p["site"]},'
                      f'{len(p["original"]) // 2},{as_bytes(p["original"])},{as_bytes(p["patched"])}}},')
     lines.append('};')
     return f'{ident}_code_patches,{len(patches)}'
@@ -300,6 +421,181 @@ def render_cap_literal(manifest, mask):
     routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
     return (f'{{{routine(c["render_frame"])},{routine(c["micro_update"])},{c["call_sites"]},{c["max_fps"]},'
             f'{c["running_window_ms"]}}}')
+
+
+# Fleet power cache (Balthazar): CalcMilitaryPower, the fleet's ship array (a CPdxArray: data pointer, count 12 bytes
+# after it), and the reviewed GUI call sites. tools/fleet_power_cache.py --fixture checks each site is a call to it.
+FLEET_POWER_MAX_SITES = 64  # src/fleet_power_cache.cpp
+
+
+def check_fleet_power_cache(build, cache, mask):
+    if not mask & FEATURES['weekly_ai']:
+        raise SystemExit(f'{build}.fleet_power_cache: needs weekly AI qualified (its game date fields)')
+    check_routine(f'{build}.fleet_power_cache.power', cache['power'])
+    ships = hexnum(cache['ships_offset'], f'{build}.fleet_power_cache.ships_offset')
+    if ships % 8 or hexnum(cache['ship_count_offset'], f'{build}.fleet_power_cache.ship_count_offset') != ships + 12:
+        raise SystemExit(f'{build}.fleet_power_cache: the ship array is an aligned pointer with its count 12 bytes after it')
+    if not isinstance(cache['max_age_ms'], int) or not 50 <= cache['max_age_ms'] <= 5000:
+        raise SystemExit(f'{build}.fleet_power_cache.max_age_ms must be 50 to 5000')
+    sites = cache['sites']
+    if not 1 <= len(sites) <= FLEET_POWER_MAX_SITES:
+        raise SystemExit(f'{build}.fleet_power_cache: 1 to {FLEET_POWER_MAX_SITES} GUI call sites')
+    seen = set()
+    for site in sites:
+        at = hexnum(site['site'], f'{build}.fleet_power_cache site')
+        span = site['routine']
+        begin = hexnum(span['rva'], f'{build}.fleet_power_cache {site["site"]} routine.rva')
+        if not isinstance(span['size'], int) or not begin <= at <= begin + span['size'] - 5:
+            raise SystemExit(f'{build}.fleet_power_cache: site {site["site"]} lies outside its routine')
+        if not re.fullmatch(r'[0-9a-f]{64}', span['sha256']):
+            raise SystemExit(f'{build}.fleet_power_cache: site {site["site"]} routine sha256')
+        if not site.get('evidence'):
+            raise SystemExit(f'{build}.fleet_power_cache: site {site["site"]} needs the evidence that it is GUI code')
+        if at in seen:
+            raise SystemExit(f'{build}.fleet_power_cache: duplicate site {site["site"]}')
+        seen.add(at)
+
+
+def check_gui_sites(build, feature, sites, limit):
+    """Reviewed GUI call sites: each inside its routine span, with a hash and the evidence that it is GUI code."""
+    if not 1 <= len(sites) <= limit:
+        raise SystemExit(f'{build}.{feature}: 1 to {limit} GUI call sites')
+    seen = set()
+    for site in sites:
+        at = hexnum(site['site'], f'{build}.{feature} site')
+        span = site['routine']
+        begin = hexnum(span['rva'], f'{build}.{feature} {site["site"]} routine.rva')
+        if not isinstance(span['size'], int) or not begin <= at <= begin + span['size'] - 5:
+            raise SystemExit(f'{build}.{feature}: site {site["site"]} lies outside its routine')
+        if not re.fullmatch(r'[0-9a-f]{64}', span['sha256']):
+            raise SystemExit(f'{build}.{feature}: site {site["site"]} routine sha256')
+        if not site.get('evidence'):
+            raise SystemExit(f'{build}.{feature}: site {site["site"]} needs the evidence that it is GUI code')
+        if at in seen:
+            raise SystemExit(f'{build}.{feature}: duplicate site {site["site"]}')
+        seen.add(at)
+
+
+def gui_sites_literal(ident, name, sites, lines):
+    lines.append(f'inline constexpr GuiCallSite {ident}_{name}[]={{')
+    lines += [f'    {{{s["site"]},{{{s["routine"]["rva"]},{s["routine"]["size"]},"{s["routine"]["sha256"]}"}}}},' for s in sites]
+    lines.append('};')
+    return f'{ident}_{name},{len(sites)}'
+
+
+def check_fleet_upgrade_cache(build, cache, mask):
+    if not mask & FEATURES['weekly_ai']:
+        raise SystemExit(f'{build}.fleet_upgrade_cache: needs weekly AI qualified (its game date fields)')
+    for name in ('afford', 'append'):
+        check_routine(f'{build}.fleet_upgrade_cache.{name}', cache[name])
+    if cache['afford']['rva'] == cache['append']['rva']:
+        raise SystemExit(f'{build}.fleet_upgrade_cache: the two routines must differ')
+    if cache['append']['rva'] not in [e['target'] for e in cache['afford']['externals'] if e['kind'] == 'call']:
+        raise SystemExit(f'{build}.fleet_upgrade_cache: CanAffordUpgrade must call the append it is answered with')
+    ships = hexnum(cache['ships_offset'], f'{build}.fleet_upgrade_cache.ships_offset')
+    if ships % 8 or hexnum(cache['ship_count_offset'], f'{build}.fleet_upgrade_cache.ship_count_offset') != ships + 12:
+        raise SystemExit(f'{build}.fleet_upgrade_cache: the ship array is an aligned pointer with its count 12 bytes after it')
+    if hexnum(cache['reason_text_offset'], f'{build}.fleet_upgrade_cache.reason_text_offset') % 8:
+        raise SystemExit(f'{build}.fleet_upgrade_cache.reason_text_offset must be 8-byte aligned')
+    if not isinstance(cache['max_age_ms'], int) or not 50 <= cache['max_age_ms'] <= 5000:
+        raise SystemExit(f'{build}.fleet_upgrade_cache.max_age_ms must be 50 to 5000')
+    if not isinstance(cache['settle_ms'], int) or not 0 < cache['settle_ms'] < cache['max_age_ms']:
+        raise SystemExit(f'{build}.fleet_upgrade_cache.settle_ms must be positive and below max_age_ms')
+    check_gui_sites(build, 'fleet_upgrade_cache', cache['sites'], FLEET_POWER_MAX_SITES)
+
+
+def fleet_upgrade_cache_literal(ident, manifest, mask, lines):
+    if not mask & FEATURES['fleet_upgrade_cache']:
+        return '{}'
+    c = manifest['fleet_upgrade_cache']
+    sites = gui_sites_literal(ident, 'fleet_upgrade_sites', c['sites'], lines)
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return (f'{{{routine(c["afford"])},{routine(c["append"])},{c["ships_offset"]},{c["ship_count_offset"]},'
+            f'{c["reason_text_offset"]},{c["max_age_ms"]},{c["settle_ms"]},{sites}}}')
+
+
+def fleet_power_cache_literal(ident, manifest, mask, lines):
+    if not mask & FEATURES['fleet_power_cache']:
+        return '{}'
+    c = manifest['fleet_power_cache']
+    lines.append(f'inline constexpr GuiCallSite {ident}_fleet_power_sites[]={{')
+    lines += [f'    {{{s["site"]},{{{s["routine"]["rva"]},{s["routine"]["size"]},"{s["routine"]["sha256"]}"}}}},'
+              for s in c['sites']]
+    lines.append('};')
+    p = c['power']
+    return (f'{{{{{p["rva"]},{p["size"]},"{p["sha256"]}"}},{c["ships_offset"]},{c["ship_count_offset"]},{c["max_age_ms"]},'
+            f'{ident}_fleet_power_sites,{len(c["sites"])}}}')
+
+
+# Fast save writer (Caspar): the routines the DLL hooks, calls or relies on and the fields it reads, in the order of
+# SaveWriterLayout; tools/save_writer.py checks them against the instructions.
+SAVE_WRITER_ROUTINES = ('write_data', 'get_size', 'write_text', 'blob_append', 'blob_grow', 'write_token',
+                        'write_indent', 'write_key', 'write_string', 'write_token_value', 'write_many', 'write_raw',
+                        'lexer_table', 'lexer_rebuild')
+SAVE_WRITER_OFFSETS = ('file_blob', 'file_position', 'blob_data', 'blob_capacity', 'blob_size', 'writer_depth',
+                       'writer_file', 'writer_binary', 'lexer_entries', 'lexer_built', 'lexer_wanted',
+                       'lexer_entry_size', 'string_text', 'slot_write_text', 'slot_write_data', 'slot_get_size')
+SAVE_WRITER_TOKENS = ('token_end_of_line', 'token_indent', 'token_fixed_point')
+SAVE_WRITER_POINTERS = ('file_blob', 'blob_data', 'writer_file', 'lexer_entries', 'string_text', 'slot_write_text',
+                        'slot_write_data', 'slot_get_size')
+
+
+def check_save_writer(build, writer):
+    for name in SAVE_WRITER_ROUTINES:
+        check_routine(f'{build}.save_writer.{name}', writer[name])
+    if len({writer[name]['rva'] for name in SAVE_WRITER_ROUTINES}) != len(SAVE_WRITER_ROUTINES):
+        raise SystemExit(f'{build}.save_writer: the routines must differ')
+    value = {key: hexnum(writer[key], f'{build}.save_writer.{key}') for key in SAVE_WRITER_OFFSETS + SAVE_WRITER_TOKENS}
+    if any(value[key] % 8 for key in SAVE_WRITER_POINTERS):
+        raise SystemExit(f'{build}.save_writer: pointer fields and virtual slots must be 8-byte aligned')
+    if any(value[key] % 4 for key in ('file_position', 'blob_capacity', 'blob_size', 'writer_depth', 'lexer_built', 'lexer_wanted')):
+        raise SystemExit(f'{build}.save_writer: 32-bit fields must be 4-byte aligned')
+    if len({value[key] for key in ('slot_write_text', 'slot_write_data', 'slot_get_size')}) != 3 or not value['lexer_entry_size']:
+        raise SystemExit(f'{build}.save_writer: three distinct virtual slots and a token entry size')
+    if value['token_fixed_point'] in (value['token_end_of_line'], value['token_indent']):
+        raise SystemExit(f'{build}.save_writer: the end-of-line and indent tokens must not be the fixed-point token')
+    for key in ('quote_rva', 'escaped_backslash_rva', 'escaped_quote_rva'):
+        hexnum(writer['evidence'][key], f'{build}.save_writer.evidence.{key}')
+
+
+def save_writer_literal(manifest, mask):
+    if not mask & FEATURES['save_fast_writer']:
+        return '{}'
+    w = manifest['save_writer']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return ('{' + ','.join([routine(w[name]) for name in SAVE_WRITER_ROUTINES] +
+                           [w[key] for key in SAVE_WRITER_OFFSETS + SAVE_WRITER_TOKENS]) + '}')
+
+
+# Single pop-job pass (Caspar): the job routine, its two paired callers and the second call of each pair;
+# tools/pop_jobs_single_pass.py checks the pairs against the instructions.
+POP_JOBS_ROUTINES = ('job_routine', 'monthly_update', 'daily_update')
+POP_JOBS_CALL_LENGTH = 5  # a rel32 call
+
+
+def check_pop_jobs_pass(build, jobs):
+    for name in POP_JOBS_ROUTINES:
+        check_routine(f'{build}.pop_jobs_pass.{name}', jobs[name])
+    if len({jobs[name]['rva'] for name in POP_JOBS_ROUTINES}) != len(POP_JOBS_ROUTINES):
+        raise SystemExit(f'{build}.pop_jobs_pass: the three routines must differ')
+    if jobs['call_length'] != POP_JOBS_CALL_LENGTH:
+        raise SystemExit(f'{build}.pop_jobs_pass: the second call is a {POP_JOBS_CALL_LENGTH}-byte call')
+    for caller, key in (('monthly_update', 'monthly_second_call'), ('daily_update', 'daily_second_call')):
+        site = hexnum(jobs[key], f'{build}.pop_jobs_pass.{key}')
+        start = int(jobs[caller]['rva'], 16)
+        calls = [start + int(e['offset'], 16) for e in jobs[caller]['externals']
+                 if e['kind'] == 'call' and e['target'] == jobs['job_routine']['rva']]
+        if len(calls) != 2 or calls[1] != site:
+            raise SystemExit(f'{build}.pop_jobs_pass.{key}: must be the second of exactly two calls of the job routine')
+
+
+def pop_jobs_pass_literal(manifest, mask):
+    if not mask & FEATURES['pop_jobs_single_pass']:
+        return '{}'
+    j = manifest['pop_jobs_pass']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return ('{' + ','.join([routine(j[name]) for name in POP_JOBS_ROUTINES] +
+                           [j['monthly_second_call'], j['daily_second_call'], str(j['call_length'])]) + '}')
 
 
 def trace_body(build, target, dependencies):
@@ -398,6 +694,34 @@ def load(path):
         check_research_cadence(build, manifest['research_cadence'], manifest, mask)
     elif 'research_cadence' in manifest:
         raise SystemExit(f'{build}: research cadence data present while research cadence is not qualified')
+    if mask & FEATURES['combat_skip_empty']:
+        check_combat_skip_empty(build, manifest['combat_skip_empty'])
+    elif 'combat_skip_empty' in manifest:
+        raise SystemExit(f'{build}: combat skip-empty data present while the feature is not qualified')
+    if mask & FEATURES['fleet_power_cache']:
+        check_fleet_power_cache(build, manifest['fleet_power_cache'], mask)
+    elif 'fleet_power_cache' in manifest:
+        raise SystemExit(f'{build}: fleet power cache data present while the feature is not qualified')
+    if mask & FEATURES['fleet_upgrade_cache']:
+        check_fleet_upgrade_cache(build, manifest['fleet_upgrade_cache'], mask)
+    elif 'fleet_upgrade_cache' in manifest:
+        raise SystemExit(f'{build}: fleet upgrade cache data present while the feature is not qualified')
+    if mask & FEATURES['mega_afford_cache']:
+        check_mega_afford_cache(build, manifest['mega_afford_cache'])
+    elif 'mega_afford_cache' in manifest:
+        raise SystemExit(f'{build}: megastructure affordability data present while the feature is not qualified')
+    if mask & FEATURES['tick_batch']:
+        check_tick_batch(build, manifest['tick_batch'])
+    elif 'tick_batch' in manifest:
+        raise SystemExit(f'{build}: tick batching data present while the feature is not qualified')
+    if mask & FEATURES['save_fast_writer']:
+        check_save_writer(build, manifest['save_writer'])
+    elif 'save_writer' in manifest:
+        raise SystemExit(f'{build}: save writer data present while the fast save writer is not qualified')
+    if mask & FEATURES['pop_jobs_single_pass']:
+        check_pop_jobs_pass(build, manifest['pop_jobs_pass'])
+    elif 'pop_jobs_pass' in manifest:
+        raise SystemExit(f'{build}: pop-job pass data present while the single pass is not qualified')
     if GUARD in manifest['routines']:
         guard = manifest['routines'][GUARD]
         global_rva = hexnum(guard['global_rva'], f'{build} {GUARD}.global_rva')
@@ -476,9 +800,11 @@ def adapter_header(manifest, mask):
         lines.append('};')
         fleet_traces, fleet_trace_count = f'{ident}_fleet_traces', len(targets)
     code_patches = code_patch_literal(ident, manifest, mask, lines)
+    fleet_power = fleet_power_cache_literal(ident, manifest, mask, lines)
+    fleet_upgrade = fleet_upgrade_cache_literal(ident, manifest, mask, lines)
     lines += [f'inline constexpr BuildAdapter {ident}{{',
               f'    "{build}","{manifest["game_label"]}","{identity["sha256"]}",{identity["image_size"]},{identity["timestamp"]},',
-              f'    {mask},',
+              f'    {mask}ull,',
               f'    {routine_literal(manifest, "byte_compare", mask)},',
               f'    {routine_literal(manifest, "string_equal", mask)},',
               f'    {routine_literal(manifest, "economic_container_pass", mask)},{economic_callback},',
@@ -493,7 +819,14 @@ def adapter_header(manifest, mask):
               f'    {code_patches},',
               f'    {render_cap_literal(manifest, mask)},',
               f'    {weekly_jobs_literal(manifest, mask)},',
-              f'    {research_cadence_literal(manifest, mask)}',
+              f'    {research_cadence_literal(manifest, mask)},',
+              f'    {combat_skip_empty_literal(manifest, mask)},',
+              f'    {fleet_power},',
+              f'    {mega_afford_cache_literal(manifest, mask)},',
+              f'    {save_writer_literal(manifest, mask)},',
+              f'    {tick_batch_literal(manifest, mask)},',
+              f'    {fleet_upgrade},',
+              f'    {pop_jobs_pass_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

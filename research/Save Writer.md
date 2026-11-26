@@ -1,0 +1,87 @@
+# The fast save writer (feature `save_fast_writer`)
+
+Caspar, backlog task P2 (non-fleet ports, first in the survey's order). Build `4_6_0_6b23d65a`. Static analysis and
+standalone tests only: Stellaris was not launched, injected into or profiled. Addresses are RVAs of that executable.
+
+Adopted from **stellaris-perf** by Yidhar (MIT), their `save_fast_writer`, read at commit `a374d19`. The idea is
+theirs; the implementation here is this project's (recovered on 4.6.0, its own feature bit, its own tests). Their
+measurement: the save phase of an autosave went from 677 ms to 375 ms. The saving in this build is not measured.
+
+## What the engine does
+
+A save is serialized as text by one thread while the game waits. Every piece (indentation, key, `=`, value, end of
+line) takes this path:
+
+1. A writer routine copies the piece into a temporary token (a 256-byte array with a grow check).
+2. The token writer hands its C string to the file's text write, which measures it with `strlen`.
+3. The text write calls the file's data write through the virtual table.
+4. The data write asks the file's size through the virtual table, then calls the blob append.
+5. The blob append calls the grow check and the C runtime's `memcpy`, usually for one to a few bytes.
+
+Indentation repeats that once per tab. A quoted string is first copied into a string object and scanned twice for
+characters to escape.
+
+## What the feature does
+
+It writes the same bytes straight into the memory file's blob. One rule decides every fast path:
+
+> The whole operation is taken only when each write the engine would make is an append inside the capacity of a plain
+> memory file over a blob, by a text writer.
+
+Then the engine's result is those bytes at the end of the blob, with the size and the position advanced, and that is
+what the hook does. Everything else runs the engine's routine untouched:
+
+- a binary writer;
+- a file of another class, or one whose size query is not the memory file's;
+- a file over a fixed buffer instead of a blob;
+- a position that is not the end of the blob;
+- a blob that has to grow;
+- a string with a quote or a backslash in it;
+- the fixed-point token, an empty token, and an id outside the token table;
+- a token table the engine is about to rebuild.
+
+The hooks keep no state, so writers on different threads do not meet in them.
+
+One difference from stellaris-perf: theirs writes part of an operation through the fast path and part through the
+engine. Ours is all or nothing per operation, which keeps the proof to one sentence.
+
+## The routines on 4.6.0
+
+| Role | RVA | How it was found |
+|---|---|---|
+| Memory file text write | `0x1cfd1a0` | Its whole body is `strlen`, then a tail call through slot 9 |
+| Memory file data write (hooked) | `0x1cfd200` | Slot 9 of the three virtual tables that hold the text write in slot 6 |
+| Memory file size query | `0x1cfd120` | Slot 16 of those tables: the blob's size when the file has a blob |
+| Blob append, grow check | `0x1cfe960`, `0x182fa0` | Called by the data write; the grow check returns at once when the size fits |
+| Token by id (hooked) | `0x182c10` | Called by the string writer with the end-of-line id `0x10` |
+| Indentation (hooked) | `0x1d61010` | Builds token `0x11` and writes it `depth` times |
+| Key (hooked) | `0x1d62300` | Builds a string token (`0xf`) from an engine string |
+| String (hooked) | `0x1d60af0` | Writes the quote literal, escapes `\` and `"`, ends the line |
+| Token writer, repeated token writer, raw writer | `0x1d611e0`, `0x1d615b0`, `0x1d61510` | Called by the four above; text mode ends in the file's text write |
+| Token table getter, rebuild | `0x1d6a430`, `0x1d6a4a0` | Called by the token and indentation routines |
+
+The memory-file routines sit at the same distances from each other as in the 4.5 build stellaris-perf lists, and so
+do the writer routines, which is how the candidates were first picked. Each was then read instruction by instruction.
+The executable carries no type names for these classes.
+
+`tools/save_writer.py` checks every field the DLL reads against the instructions of these routines, and writes the
+test fixture. The manifest section is `save_writer`.
+
+## Proof
+
+`tests/save_writer_test.cpp` runs the engine's own routines, relocated out of the executable:
+
+- **Same saves, plain and hooked.** Random save text is written to five kinds of file, first by the engine's routines
+  alone and then with the production hooks installed on them through MinHook. The file kinds are a roomy blob, a blob
+  that has to grow, a file with another size query, a fixed buffer that overflows, and a file of another class. Every
+  file must end with the same bytes, size, position and overflow flag, and the token table must be rebuilt as often.
+- **The fast paths are taken.** With the engine's routines replaced by recorders, text that fits a plain memory file
+  reaches none of them and reads as expected.
+- **Each case left to the engine reaches it**, with the file untouched: every bullet of the list above.
+- **Fingerprints.** A changed byte in any of the fourteen routines, or a missing routine, is refused before a hook is
+  installed.
+
+The test's printed line and the validation report carry the counts.
+
+What is not proven: the gain in the game, and that a real save takes the fast paths as often as theirs did. The
+owner's end-of-project profile measures both (the save phase).

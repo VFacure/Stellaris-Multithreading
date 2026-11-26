@@ -63,7 +63,7 @@ struct WeeklyJobsLayout {
 // one feature bit that turns the patch on.
 constexpr std::size_t code_patch_max_bytes = 16;
 struct CodePatch {
-    std::uint32_t feature; const char* name; Routine routine; std::uintptr_t site; std::uint32_t length;
+    std::uint64_t feature; const char* name; Routine routine; std::uintptr_t site; std::uint32_t length;
     std::uint8_t original[code_patch_max_bytes]; std::uint8_t patched[code_patch_max_bytes];
 };
 // Render cap (feature render_cap, Balthazar; render_cap.hpp): the engine's RenderFrame and its per-tick micro update,
@@ -81,6 +81,74 @@ struct ResearchCadenceLayout {
     std::size_t owner_offset=0, status_offset=0; std::uint32_t categories=0;
 };
 
+// Combat skip-empty (feature combat_skip_empty, Melchior; combat_skip_empty.hpp): the static fleet id ->
+// SCombatParticipants map's insert the DLL hooks, the micro update that empties the map each tick and reads it, the map's
+// entry count, and the SCombatParticipants layout: `array_count` arrays `array_stride` apart whose counts start at
+// `first_count_offset`, then a 16-bit field at `tail_offset`. `inserted_offset` is the result's flag. Empty when the
+// build does not offer it.
+struct CombatSkipEmptyLayout {
+    Routine insert; Routine micro_update; std::uintptr_t count_rva=0;
+    std::size_t first_count_offset=0, array_stride=0; std::uint32_t array_count=0; std::size_t tail_offset=0, inserted_offset=0;
+};
+
+// Fleet power cache (feature fleet_power_cache, Balthazar; fleet_power_cache.hpp): CFleet::CalcMilitaryPower, the fleet's
+// ship array and its count, how long a kept answer lives, and the reviewed GUI call sites the cache may answer. Each
+// site is a call to `power` inside its reviewed `routine` (the unwind span that holds it).
+struct GuiCallSite { std::uintptr_t site=0; Routine routine; };
+struct FleetPowerCacheLayout {
+    Routine power; std::size_t ships_offset=0, ship_count_offset=0; std::uint32_t max_age_ms=0;
+    const GuiCallSite* sites=nullptr; std::size_t site_count=0;
+};
+// Fleet upgrade cache (feature fleet_upgrade_cache, Balthazar; fleet_upgrade_cache.hpp): NFleetUtil::CanAffordUpgrade,
+// the engine's CString append it writes the reason with, where a CString keeps its text, the fleet's ship array, the
+// policy, and the reviewed upgrade button site.
+struct FleetUpgradeCacheLayout {
+    Routine afford; Routine append; std::size_t ships_offset=0, ship_count_offset=0, reason_text_offset=0;
+    std::uint32_t max_age_ms=0, settle_ms=0; const GuiCallSite* sites=nullptr; std::size_t site_count=0;
+};
+
+// Megastructure affordability cache (feature mega_afford_cache, Melchior; mega_afford_cache.hpp): CMegaStructureType::
+// CanAfford, hooked to answer from a per-search cache, and CAIInteriorMinister::FindBestPositionForMegaStructure, hooked
+// to open and close that cache. Empty when the build does not offer it.
+struct MegaAffordLayout { Routine can_afford; Routine find_best; };
+
+// Fast save writer (feature save_fast_writer, Caspar; save_writer.hpp): the memory file's data write, text write and
+// size query, the blob append and grow they rely on, the four writer entries the DLL hooks, the routines those call,
+// and the token table's getter and rebuild. Then the fields the hooks read: the file's blob and position, the blob's
+// data, capacity and size, the writer's depth, file and binary flag, the token table's entries and counts, the text
+// field of an engine string, the three virtual slots (byte offsets), and the three token ids the hooks name.
+// tools/save_writer.py checks every field against the instructions. Empty when the build does not offer it.
+struct SaveWriterLayout {
+    Routine write_data; Routine get_size; Routine write_text; Routine blob_append; Routine blob_grow;
+    Routine write_token; Routine write_indent; Routine write_key; Routine write_string;
+    Routine write_token_value; Routine write_many; Routine write_raw; Routine lexer_table; Routine lexer_rebuild;
+    std::size_t file_blob=0, file_position=0, blob_data=0, blob_capacity=0, blob_size=0;
+    std::size_t writer_depth=0, writer_file=0, writer_binary=0;
+    std::size_t lexer_entries=0, lexer_built=0, lexer_wanted=0, lexer_entry_size=0, string_text=0;
+    std::size_t slot_write_text=0, slot_write_data=0, slot_get_size=0;
+    std::uint32_t token_end_of_line=0, token_indent=0, token_fixed_point=0;
+};
+
+// Tick batching (feature tick_batch, Melchior; tick_batch.hpp): CInGameIdler::CheckTick, hooked, and HandleTurnTick,
+// whose AI tick and day length the batches respect (hash-checked only). The game state global and its tick of the day;
+// the idler's speed index and multiplayer byte; the per-speed turn-time table and its length; the
+// NUM_COMMANDS_PER_TURN define and g_nTicksPerTurn. Empty when the build does not offer it.
+struct TickBatchLayout {
+    Routine check_tick; Routine turn_tick;
+    std::uintptr_t game_state_global_rva=0; std::size_t state_tick_offset=0, idler_speed_offset=0, idler_multiplayer_offset=0;
+    std::uintptr_t turn_times_rva=0; std::uint32_t speed_count=0;
+    std::uintptr_t commands_per_turn_rva=0, ticks_per_turn_rva=0; std::uint32_t ai_tick=0, day_ticks=0;
+};
+
+// Single pop-job pass (feature pop_jobs_single_pass, Caspar; pop_jobs_single_pass.hpp): the job routine the DLL
+// hooks, the monthly colony update and its daily variant that each call it twice in a row, where the second call of
+// each pair sits, and how long that call instruction is. tools/pop_jobs_single_pass.py checks the pairs against the
+// instructions. Empty when the build does not offer it.
+struct PopJobsPassLayout {
+    Routine job_routine; Routine monthly_update; Routine daily_update;
+    std::uintptr_t monthly_second_call=0, daily_second_call=0; std::uint32_t call_length=0;
+};
+
 // Everything version-specific about one exact executable, generated from its
 // reviewed manifest (research/builds/<id>/manifest.json). A feature bit absent
 // from `features` is unavailable on that build and is never hooked.
@@ -90,7 +158,7 @@ struct BuildAdapter {
     const char* executable_sha256;
     std::uint32_t image_size;
     std::uint32_t image_timestamp;
-    std::uint32_t features;
+    std::uint64_t features;
     Routine byte_compare;
     Routine string_equal;
     Routine economic_batch;
@@ -117,6 +185,13 @@ struct BuildAdapter {
     RenderCapLayout render_cap;
     WeeklyJobsLayout weekly_jobs;
     ResearchCadenceLayout research_cadence;
+    CombatSkipEmptyLayout combat_skip_empty;
+    FleetPowerCacheLayout fleet_power_cache;
+    MegaAffordLayout mega_afford_cache;
+    SaveWriterLayout save_writer;
+    TickBatchLayout tick_batch;
+    FleetUpgradeCacheLayout fleet_upgrade_cache;
+    PopJobsPassLayout pop_jobs_pass;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.
@@ -127,7 +202,7 @@ const BuildAdapter* find_build_id(const char* id) noexcept;
 // across builds, so a fixture is bound to a build by name, then checked with this.
 bool routine_matches(const Routine& routine,const void* code,std::size_t available) noexcept;
 // Requested bits the build does not support; zero means every requested feature is available.
-constexpr std::uint32_t unavailable_features(const BuildAdapter& build,std::uint32_t requested) noexcept {
+constexpr std::uint64_t unavailable_features(const BuildAdapter& build,std::uint64_t requested) noexcept {
     return requested & ~build.features;
 }
 }

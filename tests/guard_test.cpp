@@ -14,12 +14,31 @@ int wmain(int argc,wchar_t** argv) {
     HMODULE dll=LoadLibraryExW(argv[1],nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
     if(!dll) { std::printf("LoadLibrary error %lu\n",GetLastError()); return 5; }
     auto init=reinterpret_cast<DWORD(WINAPI*)(void*)>(GetProcAddress(dll,"SMT_Initialize"));
-    auto features=reinterpret_cast<DWORD(WINAPI*)(void*)>(GetProcAddress(dll,"SMT_ActiveFeatures"));
-    if(!init || !features) return 6;
+    auto active=reinterpret_cast<DWORD(WINAPI*)(void*)>(GetProcAddress(dll,"SMT_ActiveFeatures"));
+    if(!init || !active) return 6;
+    // No feature active: the export answers 0 and writes a zero 64-bit mask over whatever the caller's held.
+    auto features=[active](void*) { std::uint64_t mask=~0ull; return active(&mask) || mask || active(nullptr); };
     smt::StartConfig config;
     if(init(nullptr)!=smt::invalid_config) return 7;
     config.features=0x80000000;
     if(init(&config)!=smt::invalid_config) return 8;
+    // The 64-bit mask: an unknown bit of the high half is refused, not truncated away.
+    static_assert(!(smt::all_features&(1ull<<63)));
+    config.features=1ull<<63;
+    if(init(&config)!=smt::invalid_config) return 21;
+    config.features=(1ull<<63)|smt::byte_compare;
+    if(init(&config)!=smt::invalid_config) return 22;
+    // A loader built around the retired 32-bit layout (size 16, features 3) is refused by its size alone: read as
+    // the current layout these bytes would be a valid request.
+    const std::uint32_t retired[6]={smt::api_magic,smt::retired_start_config_size,3,0,0,0};
+    if(init(const_cast<std::uint32_t*>(retired))!=smt::invalid_config) return 23;
+    config=smt::StartConfig{};config.features=3;config.size=sizeof(config)+8;
+    if(init(&config)!=smt::invalid_config) return 24;
+    config.size=sizeof(config);config.magic^=1;
+    if(init(&config)!=smt::invalid_config) return 25;
+    config.magic=smt::api_magic;config.reserved=1;
+    if(init(&config)!=smt::invalid_config) return 26;
+    config.reserved=0;
     config.features=3;
     if(init(&config)!=smt::unsupported_build || features(nullptr)!=0) return 9;
     if(init(&config)!=smt::unsupported_build) return 10;
@@ -44,5 +63,5 @@ int wmain(int argc,wchar_t** argv) {
     config.economic_maximum_chunk=1;
     if(init(&config)!=smt::invalid_config) return 20;
     FreeLibrary(dll);
-    std::puts("PASS: SHA-256 vectors, invalid configuration rejection, unsupported host refusal, zero active hooks.");
+    std::puts("PASS: SHA-256 vectors, invalid configuration rejection (unknown high bits, other struct sizes, wrong magic), unsupported host refusal, zero active hooks.");
 }

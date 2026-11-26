@@ -26,7 +26,10 @@ static void nested_task(void* argument){smt::observe_task(*static_cast<smt::Trac
 static std::unique_ptr<smt::TraceBuffer> fresh() {
     auto buffer=std::make_unique<smt::TraceBuffer>();
     check(smt::begin_trace(*buffer,1)==nullptr,"uninitialized trace is inactive");
-    check(smt::initialize_trace(*buffer,16),"initialize trace");
+    // A mask with a bit in each half: the header carries both halves.
+    check(smt::initialize_trace(*buffer,(1ull<<40)|16),"initialize trace");
+    check(buffer->header.requested_features==16 && buffer->header.requested_features_high==(1u<<8),
+          "trace header keeps both halves of the 64-bit feature mask");
     check(!smt::initialize_trace(*buffer,16),"reject buffer reuse");return buffer;
 }
 static smt::ObservedTask trampoline=nullptr;

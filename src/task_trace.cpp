@@ -5,7 +5,7 @@ extern "C" {
 __declspec(dllexport) constinit smt::TraceBuffer SMT_TraceData{};
 }
 namespace smt {
-bool initialize_trace(TraceBuffer& buffer,std::uint32_t features) noexcept {
+bool initialize_trace(TraceBuffer& buffer,std::uint64_t features) noexcept {
     auto& h=buffer.header;
     if(InterlockedCompareExchange(&h.initialized,-1,0)!=0)return false;
     LARGE_INTEGER frequency,start;
@@ -14,7 +14,8 @@ bool initialize_trace(TraceBuffer& buffer,std::uint32_t features) noexcept {
     }
     h.magic=trace_magic;h.version=trace_version;h.record_size=sizeof(TraceRecord);h.capacity=trace_capacity;
     h.frequency=frequency.QuadPart;h.started=start.QuadPart;
-    h.process_id=GetCurrentProcessId();h.requested_features=features;
+    h.process_id=GetCurrentProcessId();
+    h.requested_features=static_cast<std::uint32_t>(features);h.requested_features_high=static_cast<std::uint32_t>(features>>32);
     InterlockedExchange(&h.initialized,1);return true;
 }
 TraceRecord* begin_trace(TraceBuffer& buffer,std::uint32_t task) noexcept {

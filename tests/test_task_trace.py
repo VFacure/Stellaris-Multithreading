@@ -12,9 +12,9 @@ from capture_task_trace import HEADER,RECORD,MAGIC,CAPACITY,decode_snapshots,cap
 from analyze_task_trace import summarize
 FIXTURE=Path(sys.argv.pop(1)).resolve() if len(sys.argv)>1 else ROOT/'build/task_trace_test.exe'
 
-def snapshot(records,claimed=None):
+def snapshot(records,claimed=None,features_high=0):
     count=len(records) if claimed is None else claimed
-    h=HEADER.pack(MAGIC,1,64,CAPACITY,1000,77,16,0,count,0,1,0)
+    h=HEADER.pack(MAGIC,1,64,CAPACITY,1000,77,16,0,count,0,1,features_high)
     return h+b''.join(RECORD.pack(*record) for record in records)
 
 def event(state=2,sequence=1,start=10,end=20):return (state,1,99,0,sequence,start,end,0,0,0)
@@ -37,6 +37,13 @@ class TraceTests(unittest.TestCase):
             with self.assertRaises(ValueError):decode_snapshots(good,bad,1,77)
         with self.assertRaises(ValueError):decode_snapshots(good,good,1,78)
         with self.assertRaises(ValueError):decode_snapshots(good,b'x'*len(good),1,77)
+
+    def test_feature_mask_high_half_is_not_dropped(self):
+        result=decode_snapshots(snapshot([]),snapshot([]),0,77)
+        self.assertEqual(result['header']['requested_features'],16)
+        wide=snapshot([],features_high=1<<8)
+        self.assertEqual(decode_snapshots(wide,wide,0,77)['header']['requested_features'],(1<<40)|16)
+        with self.assertRaises(ValueError):decode_snapshots(snapshot([]),wide,0,77)
 
     def test_empty_capture(self):
         result=decode_snapshots(snapshot([]),snapshot([]),0,77)

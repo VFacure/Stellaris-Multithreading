@@ -22,8 +22,10 @@ CAPACITY=16384
 def header(raw):
     if len(raw)<64:raise ValueError('Truncated trace header')
     names=('magic','version','record_size','capacity','frequency','process_id','requested_features',
-           'started','claimed','dropped','initialized','reserved')
+           'started','claimed','dropped','initialized','requested_features_high')
     h=dict(zip(names,HEADER.unpack_from(raw)))
+    # The 64-bit feature mask travels as two halves, so the header layout is the one version 1 always had.
+    h['requested_features']|=h.pop('requested_features_high')<<32
     if (h['magic'],h['version'],h['record_size'],h['capacity'],h['initialized'])!=(MAGIC,1,64,CAPACITY,1):
         raise ValueError('Unsupported or uninitialized trace layout')
     if h['frequency']<=0 or h['claimed']<0 or h['dropped']<0 or h['dropped']>h['claimed']:

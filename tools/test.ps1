@@ -112,6 +112,19 @@ try {
     Invoke-RecordedTest 'code patches: fleet chunk clamp and combat participants copy, on the engine routines' "$out\code_patch_test.exe" @($BuildId, "$FixtureDirectory\code_patches.bin") 'combat_no_copy'
     # Render cap (Balthazar): fixture from tools\render_cap.py --fixture.
     Invoke-RecordedTest 'render cap: the engine RenderFrame behind the cap, paused, running and resumed' "$out\render_cap_test.exe" @($BuildId, "$FixtureDirectory\render_cap.bin") 'render_cap'
+    # Combat skip-empty (Melchior): fixture from tools\combat_skip_empty.py --fixture.
+    Invoke-RecordedTest 'combat skip-empty: the engine combat map insert, plain and hooked, over random ticks' "$out\combat_skip_empty_test.exe" @($BuildId, "$FixtureDirectory\combat_skip_empty.bin") 'combat_skip_empty'
+    # Megastructure affordability cache (Melchior): fixture from tools\mega_afford_cache.py --fixture.
+    Invoke-RecordedTest 'megastructure affordability: the engine CanAfford behind the per-search cache, two threads' "$out\mega_afford_cache_test.exe" @($BuildId, "$FixtureDirectory\mega_afford_cache.bin") 'mega_afford_cache'
+    # Tick batching (Melchior): fixture from tools\tick_batch.py --fixture.
+    Invoke-RecordedTest 'tick batching: the engine CheckTick, plain and hooked, at every speed' "$out\tick_batch_test.exe" @($BuildId, "$FixtureDirectory\tick_batch.bin") 'tick_batch'
+    # Fleet power cache (Balthazar): fixture from tools\fleet_power_cache.py --fixture.
+    Invoke-RecordedTest 'fleet power cache: the engine CalcMilitaryPower behind the GUI-site cache, differential' "$out\fleet_power_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_power_cache.bin") 'fleet_power_cache'
+    Invoke-RecordedTest 'fleet upgrade cache: the upgrade button answer with the engine CString append, differential' "$out\fleet_upgrade_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_upgrade_cache.bin") 'fleet_upgrade_cache'
+    # Fast save writer (Caspar): fixture from tools\save_writer.py --fixture.
+    Invoke-RecordedTest 'fast save writer: the engine writer routines, plain and hooked, over random save text' "$out\save_writer_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_fast_writer'
+    # Single pop-job pass (Caspar): fixture from tools\pop_jobs_single_pass.py --fixture.
+    Invoke-RecordedTest 'single pop-job pass: the engine daily caller, two passes plain and one hooked' "$out\pop_jobs_single_pass_test.exe" @($BuildId, "$FixtureDirectory\pop_jobs_single_pass.bin") 'pop_jobs_single_pass'
     Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard' "$out\parallel_pool_test.exe" @()
     Invoke-RecordedTest 'country split: one pass per country, serial replay in order, streams, failure' "$out\country_split_test.exe" @()
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.

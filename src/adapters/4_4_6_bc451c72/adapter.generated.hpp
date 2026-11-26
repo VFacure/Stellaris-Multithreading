@@ -17,7 +17,7 @@ inline constexpr TraceTarget build_4_4_6_bc451c72_trace_dependencies[]={
 };
 inline constexpr BuildAdapter build_4_4_6_bc451c72{
     "4_4_6_bc451c72","Pegasus v4.4.6 (fdde)","bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a",60096512,1783514653,
-    127,
+    127ull,
     {0x21a9c90,199,"bb25b7df06bab2dbc8b2d54fb1df15e7b5cb1e9edcb553b06a82dde63998f27d"},
     {0x160470,68,"248abcd0575300ffea3b8ee553161e4ae84314d22acbacb5d91b41ae0deb08ff"},
     {0x18012d0,201,"bf960df7de4110e451b76cf7142778ac7a1a4f11234583eec4cced6a98e5fea3"},0x17de350,
@@ -30,6 +30,13 @@ inline constexpr BuildAdapter build_4_4_6_bc451c72{
     nullptr,0,
     {},
     nullptr,0,
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
     {},
     {},
     {}

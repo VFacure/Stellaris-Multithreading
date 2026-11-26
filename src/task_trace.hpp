@@ -19,19 +19,20 @@ struct alignas(64) TraceRecord {
 struct alignas(64) TraceHeader {
     std::uint32_t magic=0,version=0,record_size=0,capacity=0;
     std::uint64_t frequency=0;
-    std::uint32_t process_id=0,requested_features=0;
+    std::uint32_t process_id=0,requested_features=0;       // the low half of the 64-bit feature mask
     std::uint64_t started=0;
     volatile LONG64 claimed=0,dropped=0;
     volatile LONG initialized=0;
-    std::uint32_t reserved=0;
+    std::uint32_t requested_features_high=0;                // its high half; the layout is unchanged
 };
 struct TraceBuffer { TraceHeader header;TraceRecord records[trace_capacity]; };
 static_assert(sizeof(TraceHeader)==64 && sizeof(TraceRecord)==64);
 static_assert(offsetof(TraceRecord,sequence)==16 && offsetof(TraceRecord,start)==24 && offsetof(TraceRecord,end)==32);
 static_assert(offsetof(TraceHeader,claimed)==40 && offsetof(TraceHeader,initialized)==56);
+static_assert(offsetof(TraceHeader,requested_features)==28 && offsetof(TraceHeader,requested_features_high)==60);
 static_assert(offsetof(TraceBuffer,records)==64);
 
-bool initialize_trace(TraceBuffer& buffer,std::uint32_t features) noexcept;
+bool initialize_trace(TraceBuffer& buffer,std::uint64_t features) noexcept;
 TraceRecord* begin_trace(TraceBuffer& buffer,std::uint32_t task) noexcept;
 // The owner finishes a non-null ticket exactly once.
 void finish_trace(TraceRecord* record) noexcept;

@@ -5,10 +5,16 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **64-bit feature mask:** the mask is 64 bits wide in the DLL, the injector and the build adapters, so the plan has
+  room for more than 32 features. The start-up structure changed size, and a DLL and an injector from different
+  sides of the change refuse each other. `smt_inject.exe` takes the mask in decimal or `0x` hexadecimal (I5, Caspar).
 - **Multiplayer refused:** the DLL reads the engine's own multiplayer check and hooks nothing in multiplayer (status 8).
   The injector refuses with exit 9 (A1, Caspar).
 - 256 `research_cadence`: an AI empire held by the weekly cadence keeps its last research-speed value; everyone else
   asks the engine (C-94, Caspar).
+- 2^19 `save_fast_writer`: save text goes straight into the save's memory buffer when the engine's own writes would be plain
+  appends; everything else runs the engine's routine. From stellaris-perf by Yidhar (MIT; they measured the save phase
+  of an autosave at 677 → 375 ms on 4.5.2) (P2, Caspar).
 - 2048 `fleet_trace`: times 14 fleet and ship kernels in the feature-16 buffer; observe only (B-23, Balthazar).
 - 32768 `define_tuning`: `TRIGGERED_MODIFIER_UPDATE_DELAY` 5→10, `AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS` 30→60 and
   `DEFAULT_CHANGE_JOB_THRESHOLD` 1.05→1.10, set in memory and only over the vanilla value, so a mod's define wins
@@ -16,6 +22,17 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 - 65536 `weekly_ai`: an AI empire's planner runs on its own weekday, which spreads the AI across the week. Your empire,
   and an AI at war, plan daily (C3/C5, Melchior).
 - 131072 `weekly_jobs`: an AI empire's colonies reshuffle jobs on its weekday only (C3, Melchior).
+- 262144 `combat_skip_empty`: fleets not in combat no longer get an empty entry in the per-tick combat map, which both
+  readers already treat as empty. From stellaris-engine-fixes by Anodarai (MIT; they measured −4.0 % per game day on
+  4.5.4) (P4, Melchior).
+- 2^27 `mega_afford_cache`: an AI looking for a megastructure site works out whether it can afford each type once per
+  search instead of once per system. From stellaris-engine-fixes by Anodarai (MIT; they measured −2.0 % per game day on
+  4.5.4) (P4, Melchior).
+- 2^28 `tick_batch`: at the fastest speed, a game day takes 2 frames instead of 5; batches stop at the AI's tick and at
+  the day's tick, so their commands still run in order. From stellaris-engine-fixes by Anodarai (MIT; they measured
+  −2.5 % per game day on 4.5.4) (P4, Melchior).
+- **Survey:** `research/Prior Art - stellaris-engine-fixes.md` maps every stellaris-engine-fixes fix to our tasks,
+  with their numbers and its `winmm.dll` loader as the reference for the installer (P3, Melchior).
 - **Tools:** an end-of-project profiling kit (`PROFILING.md`, `tools/profile_report.py`) and a map of the serial
   stretches of the engine tick (`research/Serial Targets.md`).
 

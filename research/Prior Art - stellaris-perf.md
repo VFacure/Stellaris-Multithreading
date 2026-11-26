@@ -32,8 +32,8 @@ order ranks by measured gain, then by how directly it serves the owner's fleet c
 | `fleet_parallel_grain1` | Chunk the ship micro update's parallel-for one fleet at a time instead of `fleets / tasks / 3` | Part of the all-on set: −23 % wall time in a 16k-ship battle, −6.2 % late game | **Bit 4096 `fleet_parallel_grain`**, built in B-24 | 1 |
 | `combat_no_copy` | Pass the combat table's own `SCombatParticipants` instead of a deep copy per ship | Works in the arena; gain overlaps `alloc_cache` | **Bit 8192 `combat_no_copy`**, built in B-24 | 2 |
 | `tick_render_fps`, `render_cap_between_ticks` | Cap `RenderFrame` at 10 fps inside ticks, and between ticks while the simulation runs | −4.4 % (inside ticks), then −9.9 % more (between ticks), late game | **Bit 16384 `render_cap`**, built in B-24 | 3 |
-| `ui_power_cache`, `fleet_manager_cache` | Cache `CFleet::CalcMilitaryPower` inside per-frame GUI updates (≤1 s, never across a game day, keyed by fleet, ship array and count) | Fleet window entry 0.95 → 0.34 ms per GUI update with a 139-ship fleet selected | New port **P2-power**: entry not yet located on 4.6.0 (below) | 4 |
-| `fleet_upgrade_cache` | Keep the upgrade button's affordability check (≤1 s, no input, same day) | Largest item of the fleet window's update | New port **P2-upgrade** | 5 |
+| `ui_power_cache`, `fleet_manager_cache` | Cache `CFleet::CalcMilitaryPower` inside per-frame GUI updates (≤1 s, never across a game day, keyed by fleet, ship array and count) | Fleet window entry 0.95 → 0.34 ms per GUI update with a 139-ship fleet selected | **Bit 8388608 `fleet_power_cache`**, built in B-25 (below) | 4 |
+| `fleet_upgrade_cache` | Keep the upgrade button's affordability check (≤1 s, no input, same day) | Largest item of the fleet window's update | **Bit 16777216 `fleet_upgrade_cache`**, built in B-25 (below) | 5 |
 | `tooltip_cache` | Keep a tooltip's content while nothing that could change it happened (≤250 ms) | Tooltips built 70–90 times less | New port **P2-tooltip** (C9) | 6 |
 | `cursor_path_cache` | Keep the cursor's and hover indicator's path check (≤0.5 s, same day) | 0.15–0.25 ms per GUI update, then twice a second | New port **P2-cursor** (B5's line) | 7 |
 | `fleet_manager_reinforce_ms` | Run the fleet manager's reinforcement pass at most once a second | Display only; window open only | New port **P2-reinforce** | 8 |
@@ -135,21 +135,54 @@ clock:
 Each drawn frame sets and restores `RenderFrame`'s own `+0x5d0` byte. The micro update's entry is hooked and restored
 byte for byte. Five mutations were caught.
 
-## The GUI caches: where they stand
+## The GUI caches (B-25)
 
-Their GUI caches key on four engine functions that 4.6.0 does not name: `CFleet::CalcMilitaryPower`, the per-frame
-GUI update (their `phase::GuiDepth` context), `NFleetUtil::CanAffordUpgrade` and `CFleetMovementManager::CalcCanMoveTo`.
-They also need the tooltip manager's two call sites. Their dumper locates all of these with rules kept in a different
-repository (`tools/sdk_dumper/functions.py`), which is not part of stellaris-perf.
+Their GUI caches recognise the GUI by context: a thread-local depth set by hooks on the per-frame GUI update and the
+fleet windows' update functions. 4.6.0 names none of those, so our ports recognise the GUI by the **call site**
+instead. Each port hooks the engine function and answers from its cache only the calls that return into reviewed GUI
+call sites (each a call inside a routine whose bytes are checked at start-up), on the one thread that runs the GUI.
+Every other caller, the AI and the simulation included, gets the engine's computation. The shared pieces (site
+matching, the GUI thread, key and mouse input) are `src/gui_cache.*`.
 
-Anchors found for `CalcMilitaryPower`:
+### Bit 8388608 `fleet_power_cache` (their `ui_power_cache` and `fleet_manager_cache`)
 
-- The script trigger `fleet_power` is registered as id `0x4907` at `0x1c10b7`. Its description object, with vtable
-  `0x274d3a8`, is built at `0x12fc70`.
-- Seven GUI routines use the widget name `"fleet_power"`, among them `0x12150f0`, `0x12d6ce0` and `0x161be00`.
+`CFleet::CalcMilitaryPower` is `0xd947d0` (244 bytes): `(fleet, out, type, cached) -> out`. It sums the per-ship power
+`0xdd0890` over the fleet's ship array (`+0x320`, count `+0x32c`). It was found from the script trigger:
+`"Invalid scope for fleet power trigger in %s"` marks the trigger's value getter, which calls it for a fleet scope
+with the cached flag set.
 
-The trigger's evaluator is reached through the script loader's registration tables, the same wall Caspar met for
-`is_multiplayer`. Resolving those tables gives `CalcMilitaryPower`, and with it the power cache, the most direct
-answer to the owner's stationary-fleet lag. The render cap already removes most per-frame GUI work while the game runs
-(their measurement: `RenderFrame` from 14.4 % to 6.0 % of the main thread). What the caches add is the cost of each
-frame that is still drawn.
+It has 43 call sites. The manifest lists 19 in GUI routines, each with its evidence: the fleet tooltip and its wrapper,
+the federation fleet entry, the fleet window, the fleet manager's fleet rows and templates, the outliner's fleet rows,
+the military power widget, and the eight calls of the hover tooltip's fleet lists. Three more call sites sit in
+routines that name no GUI string, so they are not listed. The AI and simulation callers are not listed either.
+
+A kept answer is reused for the same fleet, type and flag, ship array and ship count, on the same game day, for less
+than a second. `tools/fleet_power_cache.py` writes the discovery report and the fixture.
+
+`tests/fleet_power_cache_test.cpp` runs the engine's own routine behind the production detour. 40,000 differential GUI
+calls over 300 fleets were all equal to the engine's answer, and about three in four were kept. 14 source mutations and
+8 fingerprint and layout mutations were caught.
+
+### Bit 16777216 `fleet_upgrade_cache` (their `fleet_upgrade_cache`)
+
+`NFleetUtil::CanAffordUpgrade` is `0xf92820`: `(fleet, reason) -> bool`. It is the only routine that names both
+`FLEET_UPGRADE_CANT_AFFORD_NOW_TOOLTIP` and `_EVER_TOOLTIP`. It has two callers:
+
+- the upgrade button's validity check, `0x16cc911` (it names `SHIPS_NOT_UPGRADABLE`), which is cached;
+- the upgrade command's own check, `0xb4e53c`, which never is.
+
+The engine writes the reason by appending to the CString with `0x1ce2220`; the text is an MSVC string at `+0x10`. A
+cached answer is used only when the reason arrives empty. It is written back with that same append, so the result is
+byte for byte what the engine would have written.
+
+A kept answer is reused for the same fleet, ship array and count, on the same game day, while no key or mouse button
+has changed since it was computed, for less than a second. An answer computed within 100 ms of an input is not kept.
+
+### Not reached in B-25
+
+- `tooltip_cache`: needs the tooltip manager's update and its two call sites.
+- `cursor_path_cache`: needs `CFleetMovementManager::CalcCanMoveTo` and the cursor and hover-indicator call sites.
+- The reinforcement throttle: needs the fleet manager view's update and its "due" flag.
+- The outliner every 500 ms: needs `CCountryTabbedOutliner::Update`.
+
+All four use the same site-keyed mechanism once their functions are located.

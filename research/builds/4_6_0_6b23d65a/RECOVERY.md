@@ -130,6 +130,56 @@ daily. `CPlanetManager::DailyUpdate` (`0xf60f80`) runs four per-planet lambdas: 
 deposit and colony modifiers. All four read a per-planet random value from a shared 1,000-entry table indexed by the
 planet id, so skipping a planet does not shift the others' draws.
 
+## Combat skip-empty (M-55)
+
+The micro update `0x2ee400` (render_cap's) empties a static fleet id -> `SCombatParticipants` map every tick: the loop at
+`0x2ee7bd` destroys each occupied slot and counts the entry count `0x372c990` down to zero. Its first fleet loop then
+hashes each fleet id (FNV-1a) and calls the map's insert-or-find `0x362ed0` (789 bytes) once, at `0x2eea4f`, with
+`rdx` = a `{entry, inserted}` result and the fleet's participants as the fifth argument. The caller reads only `inserted`
+(`+8`); when it is false it assigns its value to the found entry (`0x34e050`, `0x34e260`), and it destroys its own copy
+either way. The map's fields: slot array `0x372c988`, count `0x372c990`, hash mask `0x372c994`, longest probe
+`0x372c998` (byte), load factor `0x372c99c`. Slots are `0xc0` bytes: hash `+0`, probe distance `+4` (0 empty, `0xff`
+end), fleet id `+8`, participants `+0x10`. The insert re-enters itself once after growing the table (`0x3631db`).
+
+`SCombatParticipants` (from the micro update's copy of a found entry): seven arrays `0x18` apart, data at `+0x8` and
+count at `+0x14` for the first, through `+0x98` / `+0xa4` for the last, then a 16-bit field at `+0xa8`.
+
+Both readers build an empty `SCombatParticipants` when a fleet has no entry: the micro update's second loop (`test rdi,
+rdi ; je 0x2ef0a0` at `0x2eef2f`) and the ship range body `0x2edab0` (`cmp byte [rbx+4], 0xff ; je 0x2edd2f` at
+`0x2edbe2`); the ship body then calls `CShip::MicroUpdateParallel` exactly as on a hit. Only the insert, the micro
+update, `UpdateShipParallel` (which passes the map to the ship body) and the static initialiser reference the map.
+Every fact is re-derived from the instructions by `tools/combat_skip_empty.py`; the insert and the micro update are the
+`combat_skip_empty.bin` fixture.
+
+## Megastructure affordability cache (M-55)
+
+`CAIInteriorMinister::FindBestPositionForMegaStructure` `0xce6400` (1,047 bytes) is called once, at `0xce5c97`, with
+seven arguments (four in registers, three stored at `[rsp+0x20]`, `[rsp+0x28]`, `[rsp+0x30]`). It seeds a CCrudeRandom
+(`0x4ad685b3`, `0x5ea6ba9f`) and scores each reachable system through `0xce5f90`, which calls `CanQueue` `0xe64c90`,
+which calls `CMegaStructureType::CanAfford` `0xe69400` (299 bytes) at `0xe64e09`; the only other caller is `0x116a8c4`.
+
+`CanAfford(type, country, why)` sizes a stack cost table by the resource count (`[0x333e858]+0x64`, `__chkstk`
+`0x21dafd0`), fills it with the type's cost for the country (`0x79f560(ctx, table, 100000, 0)`, or `0x836950(ctx, table,
+why)` with a reason string; ctx is the country id from `+0x20`, `country+0x3630` and the type), then asks the country's
+resource object at `+0x2f00`: virtual `+0x88` chooses it or the global object at `0x333fab8`, and virtual `+0xb8`(object,
+table, why) is the answer. Nothing in it depends on a system, and it writes nothing outside its frame.
+`tools/mega_afford_cache.py` re-derives each fact; both routines are the `mega_afford_cache.bin` fixture.
+
+## Tick batching (M-55)
+
+`CInGameIdler::CheckTick` `0xa3e2d0` (1,122 bytes; called once a frame from `0x9ca4fb` and `0xa326b2`) adds the frame time
+to the idler's accumulator (`+0x5cc`). When that passes the current speed's turn time (`+0x590` indexes the table
+`0x2588630`: 0.3, 0.15, 0.075, 0.04 and 0.0 seconds), it queues `max(min(NUM_COMMANDS_PER_TURN, 10), g_nTicksPerTurn)`
+tick commands (computed at `0xa3e471`; the define `0x3341a9c`, the constant 10 at `0x2588320`, `g_nTicksPerTurn`
+`0x2a1c844`): each one is `new`ed (`0x21da170`, 0x50 bytes) and posted (`0x68d690`). It returns early while the idler is
+stopped (`+0x594`) or busy (`+0x5d0`). In multiplayer (`+0x180`) it also holds back for lagging players. The game state
+is `[0x3340908]`; its tick of the day is at `+8`.
+
+`CGameState::HandleTurnTick` `0x2ecf40` runs each tick command: it increments `+8` (`0x2ecffe`), runs the day when the
+tick modulo 10 is 0, and the AI (`0x300080`) when it is 4 (`0x2ed38c`). The define is read only by `CheckTick` and by its
+29-byte registration thunk `0x40e970`, which tail-calls the int32 define reader `0x41cb30` at load.
+`tools/tick_batch.py` re-derives each fact; both routines are the `tick_batch.bin` fixture.
+
 ## Unresolved
 
 Actual game TLS, allocator and registry behaviour; exception paths; output aliasing in the economic callback; hook

@@ -15,11 +15,23 @@ changelog entry that lands it. Where code is ported closely, the original MIT no
 - **stellaris-perf** by Yidhar, MIT licence: <https://github.com/Yidhar/stellaris-perf>. Adopted so far:
   - one fleet per work chunk (bit 4096, their `fleet_parallel_grain1`);
   - the combat participants shared instead of copied (bit 8192, their `combat_no_copy`);
-  - the frame cap while the simulation runs (bit 16384, their `tick_render_fps` and `render_cap_between_ticks`).
+  - the frame cap while the simulation runs (bit 16384, their `tick_render_fps` and `render_cap_between_ticks`);
+  - save text appended straight into the memory file (bit 2^19, their `save_fast_writer`). The hook logic is written
+    anew around one all-or-nothing rule; the list of engine routines to hook and the layout fields follow their source;
+  - the GUI's fleet power answers kept for up to a second (bit 2^23, their `ui_power_cache` and `fleet_manager_cache`);
+  - the upgrade button's affordability answer kept while no input happens (bit 2^24, their `fleet_upgrade_cache`; the
+    input rule follows their `perf_input`).
 
   The instruction patterns that locate these sites (`tools/code_patches.py`, `tools/render_cap.py`) and the replacement
   bytes of the two code patches follow their source closely, so their notice is reproduced below.
-- **stellaris-engine-fixes** by Anodarai, MIT licence: <https://github.com/Anodarai/stellaris-engine-fixes>
+- **stellaris-engine-fixes** by Anodarai, MIT licence: <https://github.com/Anodarai/stellaris-engine-fixes>. Surveyed
+  in `research/Prior Art - stellaris-engine-fixes.md`. Adopted so far:
+  - empty combat participant entries not inserted (bit 262144, their `skip_empty_combat_entries`);
+  - the megastructure affordability answer kept for one placement search (bit 2^27, their `mega_afford_cache`);
+  - ticks batched up to the AI's tick or the day's tick at the fastest speed (bit 2^28, their `batch_ticks`).
+
+  The idea is re-implemented; their code and byte patterns are not copied. `tools/engine_fixes_sites.py` reads their
+  patterns from a local checkout to measure which still match an executable; it ships none of them.
 
 ### stellaris-perf licence
 

@@ -461,6 +461,41 @@
       "bit": 256,
       "state": "disabled",
       "note": "Not recovered on 4.4.6; the executable is no longer installed."
+    },
+    "combat_skip_empty": {
+      "bit": 262144,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "fleet_power_cache": {
+      "bit": 8388608,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "mega_afford_cache": {
+      "bit": 134217728,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "save_fast_writer": {
+      "bit": 524288,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "tick_batch": {
+      "bit": 268435456,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "fleet_upgrade_cache": {
+      "bit": 16777216,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "pop_jobs_single_pass": {
+      "bit": 1048576,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
     }
   }
 }

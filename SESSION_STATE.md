@@ -2,6 +2,118 @@
 
 Updated 2026-11-25.
 
+## 2026-11-25 (M-55, Melchior): stellaris-engine-fixes surveyed (P3); three ports built (P4): 262144, 2^27, 2^28
+
+**Survey.** `research/Prior Art - stellaris-engine-fixes.md` maps every fix of stellaris-engine-fixes (Anodarai, MIT,
+commit `60c406d`, v0.3.1) to our tasks, with their measured numbers, a port order and the `winmm.dll` loader as I4's
+reference. `tools/engine_fixes_sites.py` scans their byte patterns against an executable: on 4.6.0, 128 of 226 match
+once, including 12 of 12 tick patterns, 12 of 14 speed patterns and 5 of 5 heap patterns. Their in-tick frame cap is
+already covered by Balthazar's `render_cap`.
+
+**Ports, all `standalone passed` on 4.6.0, each with its own discovery tool, fixture and test:**
+
+- Bit `262144` `combat_skip_empty` (their `skip_empty_combat_entries`, −4.0 % per day for them). The micro update's
+  per-tick fleet → `SCombatParticipants` map no longer stores empty entries. Both readers build an empty object on a miss
+  (`0x2ef0a0`, `0x2edd2f`), so the result is the same. Hook: the map insert `0x362ed0`. The test runs the engine's
+  insert relocated, plain and behind the hook, over 300 random ticks: identical reader results for 12,251 fleet-ticks,
+  with 2,812 entries stored instead of 12,251.
+- Bit `2^27` `mega_afford_cache` (their `mega_afford_cache`, −2.0 %). Within one `FindBestPositionForMegaStructure`
+  (`0xce6400`) search, `CanAfford(type, country)` (`0xe69400`) is computed once per pair on the searching thread. A
+  call asking for the reason, and every call outside a search, asks the engine. The test runs the engine's `CanAfford`
+  behind the hooks: the engine's answers, 6 computations instead of 240 in a 40-system search, two countries in one
+  search, a stockpile change seen by the next search, and two threads at once.
+- Bit `2^28` `tick_batch` (their `batch_ticks`, −2.5 %). At the fastest speed, `CheckTick` (`0xa3e2d0`) queues the
+  ticks up to the next AI tick (4) or day tick (10) instead of 2. `HandleTurnTick` `0x2ecf40` runs the day at tick 0
+  mod 10 and the AI at 4. The define is raised only for the call. The test runs the engine's `CheckTick` relocated,
+  plain and hooked: 30 days in 150 frames plain and 60 hooked, batches of 4 and 6, the define restored after every
+  call, and exactly the engine's count at slower speeds, in multiplayer, with a stopped queue and at an unknown speed.
+
+Each port had 12 deliberate source mutations, all caught; the generator refused 12 wrong manifest values for each.
+Three mutation escapes on the first pass exposed weak tests, which were fixed: the combat test classified values with
+the function under test, the megastructure test asked about one country per search and called one search directly,
+and the tick test did not compare an unknown speed with the engine.
+
+**Evidence.** `toolsuild.ps1 -OutputDirectory build-melchior` is clean (DLL `fbd9fa97…0206a9f`).
+`test.ps1 -SkipInjectionTest` into `research/private/4_6_0_6b23d65a/validation_build-melchior.json` reads `failed`:
+it stops at Balthazar's in-progress "fleet upgrade cache" test (B-25), not at mine. Every group before it passes,
+including the adapter table and the three new tests, and the five groups after it pass when run directly. The
+injection test is skipped by the owner's order. No game was launched. The gains in the game are not measured.
+
+**Not reached, in port order:** mimalloc (it needs the I4 loader, because the heap must be swapped before the CRT
+starts; its stacking with Caspar's `alloc_cache` is agreed), `fleet_intel_cache` (2^29; the 4.6.0 search entry is
+`0xf7b000`, but it reaches the lookup `0x828310` only through callbacks, which are not yet recovered),
+`income_target_rounds` (2^30), the four load-time ports (with I4), and the AI and numeric fixes (mapped only).
+
+New files: `src/combat_skip_empty.*`, `src/mega_afford_cache.*`, `src/tick_batch.*`, their three tests and three tools,
+and `tools/engine_fixes_sites.py`. Small additions: `smt_api.hpp`, `build_adapter.hpp` (three layouts), the generator,
+both manifests (4.4.6: disabled), `RECOVERY.md`, `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, README,
+CHANGELOG and CREDITS.
+
+## 2026-11-25 (C-95, Caspar): I5 done (64-bit feature mask); P2: the fast save writer (bit 2^19) and the single pop-job pass (bit 2^20) built; the other non-fleet ports not reached
+
+**I5, done.** The feature mask is 64 bits wide everywhere it travels.
+
+- `StartConfig` is 24 bytes: magic, size, a 64-bit mask, the chunk cap and a reserved field that must be zero. The
+  size field is its version. `SMT_Initialize` checks magic and size before it reads anything else, so a DLL and an
+  injector from different sides of the change refuse each other with `invalid_config`.
+- `BuildAdapter::features`, `CodePatch::feature` and `unavailable_features` are 64-bit. The generator emits `ull`
+  masks and rejects a feature that is not one distinct bit below 2^64.
+- `code_patch.*` (Balthazar's, by agreement): 64-bit parameters, and the loop that requires a patch per requested bit
+  now walks all 64 bits. It walked 32 and would have skipped a high bit silently.
+- `SMT_ActiveFeatures` writes the 64-bit mask through its pointer argument and returns 0 or 1.
+- The trace header keeps its layout: the high half of the mask sits in the field that was reserved.
+- `smt_inject.exe` takes the mask in decimal or `0x` hexadecimal.
+
+Tests: `guard_test` refuses an unknown high bit, the retired 16-byte layout, a larger size, a wrong magic and a
+non-zero reserved field; `task_trace_test` and `test_task_trace.py` check both halves of the mask. Eight deliberate
+mutations were each seen to fail. Both workers were told by message; the ranges are in `BACKLOG.md`.
+
+**P2 port 1, `save_fast_writer`, bit 2^19 (524288), `standalone passed`.** Adopted from stellaris-perf (Yidhar, MIT).
+Save text goes straight into the memory file's blob when every write the engine would make is an in-capacity append
+to a plain memory file by a text writer. Anything else runs the engine's routine. The rule, the routines on 4.6.0 and
+the proof are in `research/Save Writer.md`. Hooks: the memory file's data write `0x1cfd200` and the writer's token
+`0x182c10`, indentation `0x1d61010`, key `0x1d62300` and string `0x1d60af0` entries. Their measurement was the save
+phase at 677 → 375 ms; the saving here is not measured.
+
+- `tools/save_writer.py` proves each field the DLL reads from the 4.6.0 instructions; it refused every wrong
+  manifest value tried.
+- `tests/save_writer_test.cpp` runs the engine's own routines, relocated, plain and behind the production hooks
+  through MinHook, over the same random save text on seven kinds of file. The test's line in the validation report
+  carries the counts. Eighteen source mutations were each seen to fail. Two of them survived the first version of the
+  test, which lacked files that differ only in the text-write or data-write slot; those two file kinds were added.
+
+**P2 port 4, `pop_jobs_single_pass`, bit 2^20, `standalone passed`, close-out not finished.** The monthly colony update
+`0xf66b60` and its daily variant `0xf66ae0` each call the job routine `0xc2f8a0` twice in a row; the hook on the job
+routine skips a call that returns to just after either second call (`0xf66d6e`, `0xf66b46`). `tools/pop_jobs_single_pass.py`
+proves the pairs from the instructions, and `tests/pop_jobs_single_pass_test.cpp` runs the engine's daily caller (two
+passes plain, one hooked). The session ran out of usage before three things were done for this port: the deliberate
+mutations, the wrong-manifest-value check, and its README, `CHANGELOG.md` and `CREDITS.md` lines. New files:
+`src/pop_jobs_single_pass.*`, its test and tool; `PopJobsPassLayout` is the last adapter field.
+
+**Not reached:** ports 2, 3 and 5 to 12 of the item's list (`modifier_cascade_gate`, `alloc_cache`,
+`save_fast_format`, `colony_monthly_batch`, `pop_faction_batch`, `pop_jobs_node_batch`, `flag_simd`,
+`flag_expiry_skip`, `ai_weight_cache`, `opinion_cache` and `rule_cache`). Nothing was tried and failed on them. Two
+facts for whoever takes them next:
+
+- The executable has no type names for these classes, and stellaris-perf's locating rules live in another repository.
+  What worked for port 1: the engine routines keep their distances from each other between the 4.5 build their SDK
+  header lists (`sdk/stellaris_sdk.hpp`) and 4.6.0. Find one routine of a group by a byte pattern, then look for its
+  neighbours at the same distances and read each one.
+- `alloc_cache` and Melchior's mimalloc (waits for I4) were agreed by message: the cache stays a layer above the
+  allocator and calls whatever `_malloc_base` and `_free_base` the executable has. It must not hook the five CRT
+  entries Melchior listed without telling him which.
+
+New files: `src/save_writer.*`, `tests/save_writer_test.cpp`, `tools/save_writer.py`, `research/Save Writer.md`. Small
+additions: `smt_api.hpp`, `build_adapter.hpp` (`SaveWriterLayout`, last adapter field), the generator, both manifests
+(4.4.6: disabled), `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, README, `CREDITS.md`, `CHANGELOG.md`.
+For I5 also: `code_patch.*`, `task_trace.*`, `inject_main.cpp`, `capture_task_trace.py`, `guard_test.cpp`,
+`task_trace_test.cpp`, `test_task_trace.py`.
+
+Evidence: `research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `passed`: 28 groups passed and the
+injection test skipped by the owner's order, DLL `db68962d…847951c3` in `build-caspar\`, built by the unmodified
+`toolsuild.ps1` with Balthazar's and Melchior's features of that moment in it. `save_writer_verification.json` and
+`pop_jobs_single_pass_verification.json` are beside it. No game was launched.
+
 ## 2026-11-25 (C-94, Caspar): A3: no subtree can be proven safe on a worker offline; research cadence shipped (bit 256); script classes recovered
 
 **Not done: nothing of `CCountry::DailyUpdate` runs in parallel.** The item asked for one heavy subtree on the

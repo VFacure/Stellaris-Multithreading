@@ -15,12 +15,12 @@
 namespace smt {
 // True when every patch of a requested feature sits in a routine that holds its reviewed bytes, in executable memory,
 // with the reviewed original bytes at the site. Patches of features not in `features` are not looked at.
-bool code_patches_match(const unsigned char* base, const BuildAdapter& build, std::uint32_t features) noexcept;
+bool code_patches_match(const unsigned char* base, const BuildAdapter& build, std::uint64_t features) noexcept;
 
 // Writes the patched bytes of every requested feature's patches (or, with `restore`, the original bytes back).
 // All or nothing: on any failure, everything already written is put back. False when a thread stays inside a range,
 // when the bytes at a site are neither the expected before- nor after-image, or on a system error.
-bool apply_code_patches(unsigned char* base, const BuildAdapter& build, std::uint32_t features, bool restore = false) noexcept;
+bool apply_code_patches(unsigned char* base, const BuildAdapter& build, std::uint64_t features, bool restore = false) noexcept;
 
 // How many patch writes were refused because another thread was inside a patched range (tests and diagnostics).
 std::uint32_t code_patch_thread_conflicts() noexcept;
