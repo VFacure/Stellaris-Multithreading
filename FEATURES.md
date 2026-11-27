@@ -6,13 +6,13 @@ is stale.
 
 **The release defaults** are one function, `release_features()` in `src/release_defaults.hpp`: every feature the
 running build offers, except the observers (`task_trace`, `fleet_trace`), which only time spans, and the
-injector-only `country_write_watch`, a diagnostic, and the evidence-gated country pieces (`piece_*`), each of
-which waits for the owner's A3 sitting to read clean for it. `tools/build.ps1` writes them into the build folder's
-`stellaris_mt.ini` with `smt_settings.exe`, which the loader reads, and `smt_inject PID DLL defaults` starts the same
-set. `tools/hook_overlaps.py` checks that all of them, and every feature at once, install without a double detour
-or an overlapping write.
+injector-only `country_write_watch`, a diagnostic, and the evidence-gated features (default `off (waits for the
+A3 sitting)` below), each of which waits for the owner's sitting to read clean for it. `tools/build.ps1` writes
+them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which the loader reads, and
+`smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every
+feature at once, install without a double detour or an overlapping write.
 
-On 4.6.0 (4_6_0_6b23d65a) 61 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
+On 4.6.0 (4_6_0_6b23d65a) 63 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
 bit is the power of two inside its word. Owners follow `BACKLOG.md`'s ranges. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
@@ -75,8 +75,8 @@ bit is the power of two inside its word. Owners follow `BACKLOG.md`'s ranges. Th
 | `country_write_watch` | 2 | 0 | off (injector only) | Caspar | standalone passed | disabled | `country_write_watch_test` | Diagnostic for the country split: while a chosen subtree of one country's daily update runs, every other country and the listed shared globals are write-protected, and each acce... |
 | `research_split` | 2 | 1 | on | Caspar | standalone passed | disabled | `country_safety_net_test`, `country_safety_net_test` | The research speed modifiers of the AI empires that compute them today are computed in parallel at the start of the day, on the safety net: every country object and the watched... |
 | `piece_research` | 2 | 2 | off (waits for the A3 sitting) | Caspar | standalone passed | disabled | `country_pieces_test` | One whole piece of the country daily update runs for every AI empire on the worker pool at the start of the day, with each empire's own random stream, its own null message and i... |
-| `piece_projects` | 2 | 3 | off (waits for the A3 sitting) | Caspar | standalone passed | disabled | `country_pieces_test` | Second mask word, bit 3 (Caspar, A7 option 1, C-102). |
-| `piece_diplomacy` | 2 | 4 | off (waits for the A3 sitting) | Caspar | standalone passed | disabled | `country_pieces_test` | Second mask word, bit 4 (Caspar, A7 option 1, C-102). |
+| `piece_projects` | 2 | 3 | on | Caspar | standalone passed | disabled | `country_pieces_test` | Second mask word, bit 3 (Caspar, A7 option 1, C-102). |
+| `piece_diplomacy` | 2 | 4 | on | Caspar | standalone passed | disabled | `country_pieces_test` | Second mask word, bit 4 (Caspar, A7 option 1, C-102). |
 | `piece_detection` | 2 | 5 | off (waits for the A3 sitting) | Caspar | standalone passed | disabled | `country_pieces_test` | Second mask word, bit 5 (Caspar, A7 option 1, C-102). |
 | `ships_monthly` | 2 | 6 | off (waits for the A3 sitting) | Caspar | standalone passed | disabled | `ships_monthly_test` | CGameState::MonthlyUpdate's per-fleet work runs on the safety net, one run per fleet, each fleet its run's own range on the sub-page fence; off by default until the A3 evidence... |
 | `galaxy_offscreen_skip` | 2 | 21 | on | Balthazar | standalone passed | disabled | `galaxy_offscreen_test` | A galaxy map system entry that is due but projects outside the viewport is neither prepared nor updated; it is refreshed with the engine's own refresh byte when it comes back on... |

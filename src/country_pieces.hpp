@@ -18,8 +18,8 @@
 // What this relies on, and what guards it. A piece writes its own country by purpose, so it cannot run behind the
 // safety net's fence (country_safety_net.hpp): a page fence is the same for every thread. It runs on evidence instead:
 // a piece is switched on only when the owner's A3 sitting reads `clean` or `clean apart from the random generator` for
-// it (research/A3 Diagnostic Run.md). That is why the four bits are evidence-gated (feature_names.hpp): off in a fresh
-// install, each one turned on by its own verdict.
+// it (research/A3 Diagnostic Run.md). That is why each bit is evidence-gated (feature_names.hpp) until its own verdict
+// reads clean, and then starts on in a fresh install.
 //
 // What a piece writes beyond its country's object, it writes into objects its country's lists name (C-104,
 // country_owned.hpp: the projects piece's special projects and situations) and into the calling thread's own scratch pool

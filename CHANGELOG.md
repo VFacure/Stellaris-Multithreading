@@ -5,6 +5,13 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **Projects and diplomacy run on worker threads by default** (A7, Caspar, C-105; the Star's go from the sitting of
+  2026-11-27). Second word, bits 3 `piece_projects` and 4 `piece_diplomacy`, now start on in a fresh install. In the
+  narrow re-verify, diplomacy wrote nothing outside its own empire and projects nothing but its own random stream, and
+  two game years with both on ran without a crash, with flat memory (`research/Sitting 2026-11-27.md`). Research,
+  detection, ships monthly and the save split stay off until their own verdicts read clean. Roll back by setting either
+  bit to `off` in `stellaris_mt.ini`.
+
 - **The save watch no longer crashes the game** (A8, Melchior, M-67). In the first sitting, the save under the full
   watch killed the game in Windows' CoreMessaging.dll: with the heap fence on, another thread's system call wrote a
   fenced page and failed. Now every other thread of the process is stopped for each save section's window. The stop waits

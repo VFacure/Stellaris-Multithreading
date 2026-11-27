@@ -251,8 +251,9 @@ should watch for a stutter at the change of day and for any error popup.
 
 ## Second-word bits 2 to 6: the country pieces and ships monthly
 
-`piece_research`, `piece_projects`, `piece_diplomacy`, `piece_detection` and `ships_monthly` are off by default and stay
-off until the A3 sitting reads clean for their piece (`research/A3 Diagnostic Run.md`, *Reading the result*). Turned on,
+`piece_research`, `piece_detection` and `ships_monthly` are off by default and stay off until the A3 sitting reads clean
+for their piece (`research/A3 Diagnostic Run.md`, *Reading the result*). `piece_projects` and `piece_diplomacy` are on
+by default: their verdicts read clean in the sitting of 2026-11-27 (`research/Sitting 2026-11-27.md`). Turned on,
 a piece runs for every AI empire on worker threads at its first call of the day, and ships monthly runs every fleet's
 monthly work on the safety net. In the profile, expect one burst of worker activity per piece at the start of each day
 (for ships, of each month), and a shorter country loop. `SMT_CountryPieceCounts` and `SMT_ShipsMonthlyCounts` report

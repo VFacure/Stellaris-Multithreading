@@ -2,6 +2,21 @@
 
 Updated 2026-11-27.
 
+## 2026-11-27 (C-105, Caspar): projects and diplomacy on by default
+
+The Star's go from the sitting (`research/Sitting 2026-11-27.md`, *Second round*). Nothing ran in the game.
+
+- `piece_projects` and `piece_diplomacy` left `evidence_gated_features` (`src/feature_names.hpp`) and its mirror
+  `EVIDENCE_GATED` (`tools/hook_overlaps.py`), so `release_features()` starts them. `piece_research`,
+  `piece_detection`, `ships_monthly` and `save_split` stay gated.
+- `build-merged\` rebuilt with the unmodified `tools\build.ps1` (one warning, the old `fleet_intel_cache_test.cpp:161`):
+  DLL `dc6d6b3987e345ced80ccb31ab3b332d03c93e269847afc608a5ecc576be4380`. Its `stellaris_mt.ini` has both pieces `on`;
+  `smt_settings --mask` reads `0xf0ff3fff7ffff16f,0x3c0001e0001a`.
+- The recorded run `research/private/4_6_0_6b23d65a/validation_build-merged.json` reads `passed`, 80 of 80 groups,
+  under pwsh 7 with Stellaris closed, against that DLL.
+- `FEATURES.md` regenerated (63 features on by default); CHANGELOG, TESTING (second-word bits 2 to 6) and README's
+  pieces row say the two are on.
+
 ## 2026-11-27 (M-67, Melchior): the save watch's crash found and fixed (the world stop); CPU per game day in the kit
 
 `research/Save Watch Crash.md` has the evidence, the fix, the proof, what is left and the Star's re-run line. Nothing
