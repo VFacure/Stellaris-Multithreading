@@ -611,8 +611,9 @@ int heap_mode() {
         if(((w.country_registry_global_rva^data_rva)&~(page-1))==0) { data_rva+=page; clash=true; }
     }
     world.commit(data_rva,8);
-    // A block the run did not make: the heap of the process, as a shared container's storage is.
-    auto* shared=static_cast<unsigned char*>(std::malloc(512));
+    // A block the run did not make, as a shared container's storage is: plain private memory, on a page of its own,
+    // because a process heap page may also hold a vectored handler entry, which the fence leaves open.
+    auto* shared=static_cast<unsigned char*>(VirtualAlloc(nullptr,page,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE));
     check(shared!=nullptr,"a shared heap block");
     const DWORD shared_before=protection_of(shared);
     check(shared_before==PAGE_READWRITE,"the shared block lies on a plain read-write page");
@@ -680,7 +681,7 @@ int heap_mode() {
           "outside a window the heap is open and nothing is counted");
     smt::watch_free_entry(outside);
     for(void* block:own_made) smt::watch_free_entry(block);
-    std::free(shared);
+    VirtualFree(shared,0,MEM_RELEASE);
 
     MH_DisableHook(MH_ALL_HOOKS);
     DeleteFileW(log_path.c_str());

@@ -697,8 +697,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         const bool day=(config.features&smt::path_day_cache)!=0;
         const bool keep=day && (config.features2&smt::bit(smt::Feature2::path_keep_days))!=0;
         void* request=base+paths.request.rva;
-        if(!smt::configure_path_cache(base,build->weekly_ai,paths,day,(config.features&smt::cursor_eta_throttle)!=0,nullptr,keep))
-            return smt::system_error;
+        // False only when the thread marker has no inline TLS slot: then the day cache keeps the day, as without the bit.
+        const bool keeping=smt::configure_path_cache(base,build->weekly_ai,paths,day,(config.features&smt::cursor_eta_throttle)!=0,nullptr,keep);
         if(MH_CreateHook(request,reinterpret_cast<void*>(&smt::path_request_entry),
                          reinterpret_cast<void**>(&smt::original_path_request))!=MH_OK || MH_QueueEnableHook(request)!=MH_OK)
             return smt::hook_error;
@@ -713,7 +713,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         }
         // path_keep_days: the rebuilders move the table sequence, the storm writers and the load fixup the epoch, and
         // the live routines mark the computing thread.
-        if(keep) {
+        if(keep && keeping) {
             const smt::Routine* rebuilders[3]={&paths.rebuild_nodes,&paths.rebuild_systems,&paths.rebuild_relations};
             const smt::Routine* storms[3]={&paths.storm_add,&paths.storm_remove,&paths.load_fixup};
             for(int i=0;i<3;++i) {

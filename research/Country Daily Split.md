@@ -413,3 +413,38 @@ pre-pass would fill that same cache from workers before the country loop starts.
 More serial layers of the same kind as the research cadence, each provable offline: the gain routine's other
 callers, and the other getters the daily update calls for values that an AI empire can hold for a week. The owner's
 end-of-project profile (C1) says which are worth taking.
+
+## A7 (C-101, Caspar, 2026-11-27): the evidence widened, and what option 1 still needs
+
+**Option 2 is built: the watch's heap fence** (choice `heap`). `research/A3 Diagnostic Run.md` has the details and the
+sitting's command. With it, the combined A3 run sees a candidate's writes into the heap and the game's own data, not
+only into other countries and the three named globals. Its own temporaries are told apart, and
+`tools/analyze_write_watch.py` gives each candidate a verdict. Building it found one Windows constraint:
+exception dispatch writes a reference count beside each vectored handler entry, and those live in the process heap. A
+fence over them deadlocks the first fault, so those pages stay open. The test proves both.
+
+**Option 1 is not built.** Running a whole piece (research's full `0x8f8480`, projects, diplomacy, detection) on the
+pool needs three things the code does not have yet. C-101 found the evidence for each:
+
+1. **A per-worker scratch message.** An AI empire receives no messages, so the build `0x3c2510` hands it the one
+   shared object at `0x333f970` (`mov rax,[rip+…]` at `0x3c253c`, no other work), and the caller fills it. Two workers
+   filling it at once corrupt the heap. The shared object is made once by `0x1ec140`: a once-flag, then zero its
+   0xd00 bytes (`0x21dd2e0`), run `0x3b9a40` on it, and store two vtables at `+0` and `+8`. A worker's own copy can be
+   made the same way, copying the two vtable pointers from the shared object once it exists. A hook on the build
+   then returns the worker's copy where the engine returns the shared one.
+2. **The post deferred.** The post `0x3c2620` asks the message's own slot 7 (`+0x38`) whether it may post, checks
+   duplicates against the game state's list, then writes shared state: the game state's message counter (`+0x16c`)
+   into the message (`+0xb0`) and the message into the list at `+0x280` (`0x2965e0`). That must run on the main
+   thread, so a worker records it with `smt::defer` and the replay posts it in country order. A scratch message
+   takes the failure path at slot 7, as it does serially. What the callers do with the post's result is not read
+   yet. It decides what the deferred hook must return.
+3. **The generator on streams.** `0x1c2df80` must be hooked through `smt::random_entry` while a piece runs. The 12
+   other routines that touch its state words (listed under *Random numbers* above) must be read first, so that
+   none is reachable from a piece unrouted.
+
+Then each piece gets its own second-word bit, off by default. `release_features()` must leave those off until the
+sitting's verdict says `clean` or `clean apart from the random generator` for that piece. A piece whose verdict is
+`touches shared state` stays off.
+
+**Target #4 (ships monthly).** The per-object-kind fence the Star asked for here needs the net's fence to own memory
+below page size. Fleets are about 1.1 KB, several to a page. It belongs to the same work as option 1's step 1.

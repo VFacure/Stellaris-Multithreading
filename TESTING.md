@@ -155,6 +155,16 @@ profile, expect the AI update to cost less where the AI asks the same building, 
 It changes no save and no answer. Roll back by turning it off in `stellaris_mt.ini`. A live test should watch that
 AI empires still build, staff and decide as before.
 
+## Second-word bit 22: AI paths kept across days
+
+`path_keep_days` is on by default and works with step 23 (`path_day_cache`). An AI fleet's path is no longer thrown
+away every morning: it is kept until something the engine's path search reads changes (a war, peace, closed borders,
+hostile presence the engine notes, intel, a storm, a hyperlane or a border). A path that crossed systems where the
+AI watches live fleets is still kept for one day only. Your own fleets always compute. In the profile, expect fewer AI
+path searches on quiet days. It changes no save. Roll back by turning it off in `stellaris_mt.ini`. A live test should
+watch that AI fleets still route around closed borders and storms, and stop doing so once borders open or a storm
+leaves.
+
 ## The one test sitting
 
 `OWNER_SITTING.md` is the owner's page; `tools/owner_sitting.ps1` runs it: the vanilla profile, the modded profile

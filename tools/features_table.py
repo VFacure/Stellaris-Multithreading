@@ -27,7 +27,7 @@ BUILDS = ["4_6_0_6b23d65a", "4_4_6_bc451c72"]
 # Features whose recorded test names another feature of the same group.
 SIBLING_TESTS = {
     "byte_compare": "kernels_test", "fleet_parallel_grain": "code_patch_test", "ai_survey_monthly": "ai_code_patches_test",
-    "ai_ship_regen_weekly": "ship_daily_test", "flag_expiry_skip": "flag_scan_test", "cursor_eta_throttle": "path_cache_test",
+    "ai_ship_regen_weekly": "ship_daily_test", "flag_expiry_skip": "flag_scan_test", "cursor_eta_throttle": "path_cache_test", "path_keep_days": "path_cache_test",
     "opinion_cache": "ai_update_caches_test", "ai_construction_ships": "ai_mid_fixes_test",
     "ai_boss_threat_floor": "ai_mid_fixes_test", "ai_opportunist_wars": "ai_mid_fixes_test",
     "ai_war_plan_check": "ai_mid_fixes_test", "ai_build_plan_skip": "ai_build_plan_test",

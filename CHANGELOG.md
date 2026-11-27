@@ -5,6 +5,18 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **The write watch sees the heap** (A7, Caspar): the injector word `heap` widens the country write watch. While a
+  watched call runs, the rest of the game's writable memory is fenced too, the heap and the game's own data, so the
+  owner's one diagnostic run also shows writes into message lists, shared containers and allocator lists. Blocks the
+  watched call allocates itself are told apart. `tools/analyze_write_watch.py` now gives each candidate a verdict
+  (clean, clean apart from the random generator, or touches shared state). The DLL refuses `heap` beside
+  `mimalloc_heap` and `alloc_cache`.
+- Second word, bit 22 `path_keep_days` (with 2^44): a kept AI fleet path now lasts across days until something the
+  galaxy search reads changes, instead of being thrown away every morning. Wars, access and hostile presence reach the
+  search through three per-country tables that only three engine rebuilders write, and storms through a field that the
+  storm's add and remove and the game load write; those writers are hooked. The intel table, remembered systems and
+  the storm table have no writer found and are checked at every request. A path whose computation read live fleets
+  keeps the day, as before; a human's fleets always compute (B-32, Balthazar).
 - **The I3 audit** (Melchior): a check, run with the tests, that the shipped DLL and loader read and write only their own
   files and the game's executable, and name no script, defines, localisation or mod path. It passes. The release
   notes for players are drafted in `RELEASE_README.md`, not yet released.

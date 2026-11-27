@@ -85,6 +85,12 @@ Hooks on the war list's writers and on the storm movers would give `path_day_cac
 cache could then keep a path across days for as long as no epoch moves. That would be a longer-lived cache, not work
 ahead, and it needs those writers first (open since B-29).
 
+Built in B-32 as `path_keep_days` (second word, bit 22): the search reads wars and access through three per-country
+tables that only three engine rebuilders write, and storms through a field that two storm virtuals and the load fixup
+write. Their entries are hooked; what has no writer is hashed at each request, and a computation that reads live
+fleets keeps the day. See [Fleet Performance](Fleet%20Performance.md), B-32. It does not change A5's verdict: nothing is
+computed ahead.
+
 ## C9: the empire and economy panels
 
 All of these run inside `RenderFrame` on the simulation thread. `render_cap` limits that to 10 frames a second while

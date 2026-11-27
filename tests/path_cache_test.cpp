@@ -969,8 +969,11 @@ int main(int argc, char** argv) {
             for (int c = 1; c <= 4; ++c) {
                 if (which == 0) tables[c].lanes[static_cast<std::size_t>(rnd(0, lane_count - 1))] ^= 1;
                 if (which == 1) tables[c].systems[static_cast<std::size_t>(rnd(0, system_count - 1))] ^= 0x200;
-                if (which == 2) tables[c].relations[static_cast<std::size_t>(rnd(0, country_count - 1))] ^= 1;
             }
+            // Relations: only countries that own no warm query (the human and the override owner), so only the
+            // every-country hash can see it: the search reads a system owner's table too.
+            if (which == 2)
+                for (int c : {0, 5}) tables[c].relations[static_cast<std::size_t>(rnd(0, country_count - 1))] ^= 1;
             const int stale = stale_now();
             check(stale > 0, "a table changed without its rebuilder is not seen (the cache is used)");
             call_rebuild(which, 0, rnd(0, country_count - 1));

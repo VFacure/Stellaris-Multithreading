@@ -60,7 +60,8 @@ bool path_cache_routines_match(const unsigned char* base, const PathCacheLayout&
 // routine hold their reviewed bytes, and the layout fits.
 bool path_keep_routines_match(const unsigned char* base, const PathCacheLayout& layout) noexcept;
 // Binds the hooks to the running image and turns each part on. Call before enabling the hooks. keep_days needs
-// day_cache; it is ignored without it, and refused (false) when the thread marker cannot be set up.
+// day_cache and is ignored without it. Returns false only when keep_days was asked for with day_cache and the thread
+// marker has no inline TLS slot: the day cache then keeps the day, and the caller installs none of keep_days' hooks.
 bool configure_path_cache(const unsigned char* base, const WeeklyAiLayout& weekly, const PathCacheLayout& layout,
                           bool day_cache, bool eta_throttle, PathClock clock = nullptr, bool keep_days = false) noexcept;
 

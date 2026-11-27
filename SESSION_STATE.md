@@ -37,6 +37,72 @@ launched or injected into. Files: new `tools/i3_audit.py`, `tests/test_i3_audit.
 `tests/safety_net_overhead_benchmark.cpp`, `research/I3 Audit.md`, `research/Market and Armies.md`,
 `RELEASE_README.md`. One line each in `build.ps1` and `test.ps1`, and a section in `research/Serial Targets.md`.
 
+## 2026-11-27 (C-101, Caspar): A7 option 2 built (the write watch's heap fence); option 1 not built, its path found
+
+**Option 2: the heap fence** (injector word `heap`, `StartConfig::write_watch` bit `0x200`, `watch_heap`). In a watched
+window the watch also fences every committed private read-write region and the executable's writable image pages.
+It leaves open:
+
+- every thread's stack and environment block, and the process environment block;
+- the pages of the vectored handler entries and their reference counts;
+- the watched country's own pages.
+
+Writes are logged as `image` (by RVA), `heap` (by storing instruction) or `own`: a block the run allocated through
+the hooked `_malloc_base`, `_calloc_base` and `_realloc_base`, forgotten by `_free_base`. Other threads' heap writes
+are counted, not traced.
+
+- `tools/analyze_write_watch.py` gives each candidate a verdict: clean, clean apart from the random generator, or
+  touches shared state. On run 1 it reads "clean apart from the random generator", as recorded.
+- The DLL refuses `heap` beside `mimalloc_heap` and `alloc_cache` (`guard_test` checks both).
+  `tools/hook_overlaps.py` lists the pair as refused.
+- `research/A3 Diagnostic Run.md` now gives the sitting's step C as
+  `research,projects,diplomacy,detection,heap`, with the cost and the one risk: a system call that writes a fenced
+  page fails instead of tripping. Melchior's kit change went to the Star to queue.
+
+**Found while building it.** Windows' exception dispatch writes a reference count beside every vectored handler
+entry, and those live in the process heap. With them fenced, the first fault deadlocked. A probe
+(`AddVectoredExceptionHandler`, then fencing the entry's page) hung the same way. The entry is Flink, Blink, then a
+pointer to its count, and the watch now walks the list from its own entry and keeps those pages open.
+
+**Evidence.**
+
+- `tests/country_write_watch_test.cpp` gained a third mode, `heap`, in its own child process. A bump arena stands in
+  for the engine's allocator, so every block lies on a fenced page. It checks:
+  - a store into a block the run did not make is a heap trip with its call chain;
+  - the model image's data is an image trip at its RVA;
+  - both stores into the run's own blocks (malloc, and calloc grown by realloc) are one own key, seen twice;
+  - a block another thread allocated in the window is heap, not own;
+  - the subject's own pages stay open;
+  - the object watch still works beside the fence, another thread's heap store is counted, every value lands, and
+    every region has its protection back;
+  - outside a window nothing trips.
+- 8 of 8 source mutations were caught. Two escaped at first (the subject's pages fenced, another thread's
+  allocation taken as the run's) until the test put the subject's store first and added the other thread's block.
+- A first version of the test drew its shared block from the process heap. It failed now and then, when the block
+  shared a page with a vectored handler entry, so the block now has a page of its own.
+- The full recorded run of `research/private/4_6_0_6b23d65a/validation_build-merged.json` reads `passed`: 68 groups,
+  the owned-process injection test included, DLL `91375f95…6122e110`, built by the unmodified `tools\build.ps1` into
+  `build-merged\` with every worker's work of that moment. Its one warning is Melchior's
+  (`tests/fleet_intel_cache_test.cpp:161`). No game was launched.
+
+**Option 1 (whole pieces on the pool, off by default) was not built.** Running research's full update, projects,
+diplomacy or detection on workers needs three things first, and C-101 found the evidence for each.
+`research/Country Daily Split.md`, *A7*, has the detail:
+
+- a per-worker scratch message. AI empires receive no messages, and the build `0x3c2510` hands them the one shared
+  object at `0x333f970`. Its one-time initialiser is `0x1ec140` (zero 0xd00 bytes, `0x3b9a40`, two vtables);
+- the post `0x3c2620` deferred. It asks the message's slot 7, then writes the game state's message counter and list;
+- the generator `0x1c2df80` on streams, after the 12 other routines on its state words are read.
+
+Target #4's per-object-kind fence belongs to the same work: fleets are about 1.1 KB, several to a page.
+
+**Files.**
+
+- Changed: `src/country_write_watch.*`, `src/watch_choice.hpp`, `src/smt_api.hpp` (`watch_heap`,
+  `watch_choice_bits`), `src/extension.cpp`, `src/inject_main.cpp`, `tests/country_write_watch_test.cpp`,
+  `tests/guard_test.cpp`, `tools/analyze_write_watch.py`, `tools/hook_overlaps.py`, `research/A3 Diagnostic Run.md`,
+  `research/Country Daily Split.md`, CHANGELOG.
+
 ## 2026-11-26 (C-100, Caspar): I2, the merged build and its recorded run; A6 targets 3, 4, 5 and 7 settled with evidence
 
 **I2: `build-merged\`.** The unmodified `tools\build.ps1 -OutputDirectory build-merged` built clean. Its one warning is
