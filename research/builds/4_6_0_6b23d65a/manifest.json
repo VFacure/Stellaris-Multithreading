@@ -32848,7 +32848,7 @@
             "displacement": 11408
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "player",
@@ -32870,7 +32870,7 @@
             "displacement": 0
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "species_db",
@@ -32892,7 +32892,7 @@
             "displacement": 5792
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "spy_networks",
@@ -32914,7 +32914,7 @@
             "displacement": 5848
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "espionage_assets",
@@ -32936,7 +32936,7 @@
             "displacement": 5904
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "vivarium_critters",
@@ -32958,7 +32958,7 @@
             "displacement": 6016
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "exhibits",
@@ -32980,7 +32980,7 @@
             "displacement": 5960
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "focus_cards",
@@ -33002,7 +33002,7 @@
             "displacement": 6072
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "patron_relations",
@@ -33024,7 +33024,7 @@
             "displacement": 6128
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "nebula",
@@ -33046,7 +33046,7 @@
             "displacement": 0
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "pop_groups",
@@ -33068,7 +33068,7 @@
             "displacement": 4504
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "pop_jobs",
@@ -33090,7 +33090,7 @@
             "displacement": 4560
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "galactic_object",
@@ -33112,7 +33112,7 @@
             "displacement": 4280
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "colony",
@@ -33134,7 +33134,7 @@
             "displacement": 4000
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "country",
@@ -33178,7 +33178,7 @@
             "displacement": 6624
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "dead_astral_rift",
@@ -33200,7 +33200,7 @@
             "displacement": 6720
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "dead_cosmic_storm",
@@ -33222,7 +33222,7 @@
             "displacement": 6816
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "dead_country",
@@ -33244,7 +33244,7 @@
             "displacement": 6912
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "dead_federation",
@@ -33266,7 +33266,7 @@
             "displacement": 7008
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "dead_fleet",
@@ -33288,7 +33288,7 @@
             "displacement": 7104
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "dead_leader",
@@ -33310,7 +33310,7 @@
             "displacement": 7200
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "dead_mega_structure",
@@ -33332,7 +33332,7 @@
             "displacement": 7392
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "dead_planet",
@@ -33354,7 +33354,7 @@
             "displacement": 7296
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "dead_ship",
@@ -33376,7 +33376,7 @@
             "displacement": 7488
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "dead_situation",
@@ -33398,7 +33398,7 @@
             "displacement": 7584
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "dead_war",
@@ -33420,7 +33420,7 @@
             "displacement": 7680
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "federation",
@@ -33442,7 +33442,7 @@
             "displacement": 4672
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "truce",
@@ -33464,7 +33464,7 @@
             "displacement": 4728
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "trade_deal",
@@ -33486,7 +33486,7 @@
             "displacement": 4784
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "leaders",
@@ -33508,7 +33508,7 @@
             "displacement": 4224
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "system_initializer_counter",
@@ -33530,7 +33530,7 @@
             "displacement": 0
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "ships",
@@ -33596,7 +33596,7 @@
             "displacement": 4112
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "army",
@@ -33618,7 +33618,7 @@
             "displacement": 4392
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "deposit",
@@ -33640,7 +33640,7 @@
             "displacement": 4448
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "ground_combat",
@@ -33662,7 +33662,7 @@
             "displacement": 4336
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "war",
@@ -33684,7 +33684,7 @@
             "displacement": 4616
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "debris",
@@ -33706,7 +33706,7 @@
             "displacement": 4840
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "missile",
@@ -33728,7 +33728,7 @@
             "displacement": 4896
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "strike_craft",
@@ -33750,7 +33750,7 @@
             "displacement": 4952
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "ambient_object",
@@ -33772,7 +33772,7 @@
             "displacement": 5064
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "orbital_line",
@@ -33794,7 +33794,7 @@
             "displacement": 5008
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "message",
@@ -33860,7 +33860,7 @@
             "displacement": 400
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "random_name_database",
@@ -33882,7 +33882,7 @@
             "displacement": 0
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "name_list",
@@ -33904,7 +33904,7 @@
             "displacement": 0
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "galaxy",
@@ -33926,7 +33926,7 @@
             "displacement": 0
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "flags",
@@ -33948,7 +33948,7 @@
             "displacement": 664
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "saved_event_target",
@@ -33970,7 +33970,7 @@
             "displacement": 0
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "ship_design",
@@ -34014,7 +34014,7 @@
             "displacement": 5176
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "megastructures",
@@ -34036,7 +34036,7 @@
             "displacement": 5232
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "bypasses",
@@ -34058,7 +34058,7 @@
             "displacement": 5288
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "natural_wormholes",
@@ -34124,7 +34124,7 @@
             "displacement": 5512
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "districts",
@@ -34146,7 +34146,7 @@
             "displacement": 5568
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "zone_slots",
@@ -34168,7 +34168,7 @@
             "displacement": 6568
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "zones",
@@ -34190,7 +34190,7 @@
             "displacement": 5624
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "resolution",
@@ -34212,7 +34212,7 @@
             "displacement": 0
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "lawsuit",
@@ -34250,7 +34250,7 @@
             "displacement": 0
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "market",
@@ -34272,7 +34272,7 @@
             "displacement": 0
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "slave_market_manager",
@@ -34294,7 +34294,7 @@
             "displacement": 0
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "galactic_community",
@@ -34316,7 +34316,7 @@
             "displacement": 0
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "waystation_networks",
@@ -34338,7 +34338,7 @@
             "displacement": 6264
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "missions",
@@ -34360,7 +34360,7 @@
             "displacement": 6320
           }
         ],
-        "parallel": false
+        "parallel": true
       },
       {
         "key": "tenets",
@@ -34382,7 +34382,7 @@
             "displacement": 6512
           }
         ],
-        "parallel": false
+        "parallel": true
       }
     ],
     "writer_clone_size": "0x20",

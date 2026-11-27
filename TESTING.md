@@ -232,7 +232,8 @@ stops, refusals and early resumes. `research/Save Watch Crash.md` has the cause,
 
 ## Second-word bit 46: the save split
 
-`save_split` is off by default: it waits for the sitting's save watch. With it on, the save sections the manifest (or,
+`save_split` is on by default since the sitting's save watch of 2026-11-27, which read 62 of the 71 sections clean; the
+manifest marks those 62 parallel. With it on, the save sections the manifest (or,
 for the sitting, `stellaris_mt_save_parallel.ini`) marks parallel are written on worker threads when the save's writer
 returns, and spliced in their order. The first save of a session writes them both ways and compares them; a difference
 turns the split off for the session. In the profile, expect a shorter save pause, never a different save file. Roll back

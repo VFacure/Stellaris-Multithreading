@@ -5,6 +5,13 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **The save split is on by default** (A8, Melchior, M-68; the Star's go from the sitting of 2026-11-27). Second word,
+  bit 46 `save_split`, now starts on in a fresh install. The sitting's save watch, with the world stop, saw 134 section
+  windows and refused none, and read 62 of the 71 save sections clean; the 4.6.0 manifest now marks those 62 parallel
+  and keeps `country`, `ships`, `fleet`, `message`, `player_event`, `ship_design`, `natural_wormholes`, `sectors` and
+  `lawsuit` serial. The first save of each game session still writes every split section both ways and compares them;
+  any difference turns the split off for that session. Roll back by setting `save_split` to `off` in `stellaris_mt.ini`.
+
 - **Projects and diplomacy run on worker threads by default** (A7, Caspar, C-105; the Star's go from the sitting of
   2026-11-27). Second word, bits 3 `piece_projects` and 4 `piece_diplomacy`, now start on in a fresh install. In the
   narrow re-verify, diplomacy wrote nothing outside its own empire and projects nothing but its own random stream, and

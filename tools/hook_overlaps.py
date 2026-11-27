@@ -32,7 +32,7 @@ QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "perfor
 OBSERVERS = {"task_trace", "fleet_trace"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the owner's A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
-EVIDENCE_GATED = {"piece_research", "piece_detection", "save_split", "ships_monthly"}
+EVIDENCE_GATED = {"piece_research", "piece_detection", "ships_monthly"}
 PROLOGUE = 16  # MinHook relocates up to the first instructions covering 5 bytes; 16 bounds any x64 prologue it copies.
 
 # The features that listen to the game epoch (extension.cpp's epoch_listeners; src/game_epoch.hpp).

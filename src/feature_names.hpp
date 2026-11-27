@@ -32,10 +32,11 @@ inline constexpr FeatureSet injector_only_features=Feature2::country_write_watch
 // Features that wait for evidence: each runs engine code on workers that only the owner's A3 sitting can show writes
 // nothing shared (research/A3 Diagnostic Run.md). The settings file may name one; a fresh install leaves them off until
 // the sitting's verdict for that piece reads clean, and then the bit leaves this set. piece_projects and
-// piece_diplomacy left it on the sitting of 2026-11-27 (research/Sitting 2026-11-27.md, Second round).
+// piece_diplomacy left it on the sitting of 2026-11-27 (research/Sitting 2026-11-27.md, Second round), and save_split
+// on that sitting's save watch: the manifest marks its 62 clean sections parallel, and the first save of a process
+// still writes both ways and turns the split off on any difference.
 inline constexpr FeatureSet evidence_gated_features=FeatureSet{Feature2::piece_research}|Feature2::piece_detection|
-                                                    Feature2::ships_monthly|  // a fleet's ships: the A3 evidence
-                                                    Feature2::save_split;  // the save sections: the sitting's save watch
+                                                    Feature2::ships_monthly;  // a fleet's ships: the A3 evidence
 constexpr FeatureSet default_features(FeatureSet offered) noexcept {
     return offered&~observer_features&~injector_only_features&~evidence_gated_features;
 }

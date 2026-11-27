@@ -12,7 +12,7 @@ them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which t
 `smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every
 feature at once, install without a double detour or an overlapping write.
 
-On 4.6.0 (4_6_0_6b23d65a) 63 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
+On 4.6.0 (4_6_0_6b23d65a) 64 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
 bit is the power of two inside its word. Owners follow `BACKLOG.md`'s ranges. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
@@ -87,4 +87,4 @@ bit is the power of two inside its word. Owners follow `BACKLOG.md`'s ranges. Th
 | `pulse_spread` | 2 | 43 | on | Melchior | standalone passed | disabled | `pulse_spread_test` | An AI country's on_monthly_pulse_country and on_yearly_pulse_country fire on its own day of the month and year instead of the first; each still fires once a month and once a yea... |
 | `ai_threat_day_cache` | 2 | 44 | on | Melchior | standalone passed | disabled | `threat_cache_test` | The system threat sum the AI asks from its own call sites is kept per thread for one game day, for AI countries only; the hostile_military_power trigger and human countries comp... |
 | `scripted_trigger_cache` | 2 | 45 | on | Melchior | standalone passed | disabled | `scripted_trigger_cache_test` | Inside one country's AI update on a thread, a scripted trigger call site asked again for the same scope gets the answer it gave in that update; outside an update every evaluatio... |
-| `save_split` | 2 | 46 | off (waits for the A3 sitting) | Melchior | standalone passed | disabled | `save_sections_test` | The save sections the manifest marks parallel are written on the worker pool into private memory files and spliced into the save in section order; the first save of a process wr... |
+| `save_split` | 2 | 46 | on | Melchior | standalone passed | disabled | `save_sections_test` | The save sections the manifest marks parallel are written on the worker pool into private memory files and spliced into the save in section order; the first save of a process wr... |
