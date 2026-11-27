@@ -2,6 +2,72 @@
 
 Updated 2026-11-27.
 
+## 2026-11-27 (M-66, Melchior): cache invalidation on load and new game (I8, second half); the game epoch
+
+**Seven features could serve an old game's answer** after a load in the same process at the same day count, when the
+new game reuses addresses and ids. Each now listens to one signal, **the game epoch** (`src/game_epoch.hpp`):
+- the threat day cache;
+- the modifier coalescer;
+- the idle-fleet spans of `ai_colony_ships` and `ai_construction_ships`;
+- research cadence and research split;
+- the four country pieces;
+- ships monthly.
+Every other feature was checked and is safe by construction. `research/Cache Invalidation.md` has the verdict per
+feature.
+
+**The signal.** The epoch moves at the entry of the load's key handler `0x2e3850` (a save's reader calls it once per
+top-level key) and of galaxy generation `0xa99530` (once per new game). Both are naked counting detours, installed
+whenever a listening feature is on. It also moves when a read of the day goes backwards, or when the game state object
+changes. `tools/game_epoch.py` proves both routines from the instructions (manifest `game_epoch`; layout
+`GameEpochLayout`). Listeners stamp with `game_day_key`, (epoch << 32) | (day + 1), or empty their state when the
+epoch differs.
+
+**Proof.**
+- `tests/game_epoch_test.cpp`: the entries keep every argument (four registers and two stack slots) and the result; a
+  backwards day moves the epoch once, also under 8 threads; another game state object moves it; the menu gives no key.
+- One simulated-load case in each listener's own test: the same day, the same objects and ids, another world; each
+  asks the engine, or runs a new pass.
+- 7 of 7 mutations caught, each by its load case: each mutation drops the epoch from one listener's key, or skips its
+  reset.
+- `hook_overlaps.py` passes on both builds, with the two detours as one hook serving every listener.
+- The recorded suite on `build-melchior` passed 77 of 77 groups (DLL `ae120bb4...151917`).
+
+**Not shown.** A real load in one process. The sitting loads each session in a new process, so it does not exercise
+this either.
+
+**Files of other lanes, by small blocks.**
+- Caspar: `research_cadence.cpp` (the epoch in `forget_if_rewound`); `research_split.cpp`, `country_pieces.cpp` and
+  `ships_monthly.cpp` (pass and value days become day keys; their unused `never` constants are removed); a load case
+  in each of their four tests.
+- Shared: `build_adapter.hpp`, the generator, `extension.cpp`, `build.ps1`, `test.ps1`, `hook_overlaps.py` and the
+  4.6.0 manifest.
+
+## 2026-11-27 (C-103, Caspar): pre-sitting integration (I9), the Star's go
+
+- **`tools/star_go.py <results folder>`** reads step C's log (`step_C/a3_combined.jsonl`) and the kit's analysis of it,
+  checks they agree (verdict, accesses, other threads, shared targets and windows, per candidate and run), and writes
+  `star_go.json` (`{"enable": [...], "save_parallel": [...]}`) with `star_go_reasons.json` beside it. In: a country piece
+  with at least `--min-windows` windows reading `clean` or `clean apart from the random generator`, untouched by another
+  thread; `ships_monthly` by the same rule once the watch has such a candidate (it has none, so it stays out, named as
+  such); a save section whose window ran, reading strictly `clean`; `save_split` with the first such section. A run with
+  no totals line, dropped trips, protection failures or no heap fence (unless `--allow-unfenced`) switches nothing on.
+  Every name is checked against the manifest; the go is written through a `.part` rename so the kit never reads half.
+- **The watch counts windows per candidate.** Reading the analyser found that a candidate whose hook never opened a
+  window reads `clean`. The totals line now carries `candidate_windows` by name (`src/country_write_watch.*`), the
+  analyser reports `windows` per candidate (None for an older log, which star_go refuses for pieces), and
+  `tests/country_write_watch_test.cpp` checks the counts in all three modes.
+- **Evidence.** `tests/test_star_go.py` (in `test.ps1`): 29 cases on synthetic logs; with `--mutations`, 19 of 19
+  source mutations of star_go caught. `tests/test_owner_sitting.py` gained a case where the kit pauses after step C,
+  `star_go.py` runs on its results folder, and step B injects exactly `defaults+` the four pieces `+save_split` with the
+  go's sections beside the DLL (the stand-in injector now writes `candidate_windows`, and save_section lines from
+  `SMT_FAKE_A3_SECTIONS`). The whole kit dry-run passed against a fresh `build-caspar\`. The 4.6.0 adapter offers all six
+  evidence-gated bits, so the injector will not refuse the go's names.
+- **Kit and build mismatch found:** `build-caspar\`'s stand-in game (00:27) predated the save control (01:22), so the
+  dry sitting failed at "the owner saves once". Rebuilt; any build folder used for the kit's dry run must be fresh.
+
+Shared files, my entries only: `tools/analyze_write_watch.py`, `tools/test.ps1` (one row), `tests/test_owner_sitting.py`
+(one case), `tests/owner_sitting_fake_inject.ps1`, TESTING, CHANGELOG, `research/A3 Diagnostic Run.md`.
+
 ## 2026-11-27 (B-34, Balthazar): lifecycle robustness of every hook (I8)
 
 `research/Lifecycle Robustness.md` has the verdict per feature and the five stages (injection mid-game, load and menu,

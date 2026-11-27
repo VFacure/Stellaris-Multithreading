@@ -22,6 +22,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "build_adapter.hpp"
+#include "game_epoch.hpp"
 #include "country_safety_net.hpp"
 #include "parallel_guard.hpp"
 #include "parallel_pool.hpp"
@@ -202,6 +203,14 @@ int main(int argc,char** argv) {
         std::int64_t out=0;
         check(smt::research_split_value(status(2),field<std::uint32_t>(2,w.country_id_offset),120,0,&out) && out==truth(2,0,120),"an empire at war was computed ahead yesterday");
         check(!smt::research_split_value(status(2),field<std::uint32_t>(2,w.country_id_offset),121,0,&out),"yesterday's values are not today's");
+    }
+    // M-66: another save loads on day count 120, its research status objects at the same addresses and its empires under
+    // the same ids. The values computed ahead for the old game are never served once the game epoch has moved.
+    {
+        std::int64_t out=0;
+        smt::note_game_replaced();
+        check(!smt::research_split_value(status(2),field<std::uint32_t>(2,w.country_id_offset),120,0,&out),
+              "after a load, the old game's values are not served");
     }
     // Multiplayer: no pass at all.
     std::vector<unsigned char> session(build->multiplayer.flag_offset+0x10,0);

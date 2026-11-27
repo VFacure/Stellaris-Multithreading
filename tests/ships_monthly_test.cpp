@@ -21,6 +21,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "build_adapter.hpp"
+#include "game_epoch.hpp"
 #include "country_safety_net.hpp"
 #include "country_rng.hpp"
 #include "parallel_guard.hpp"
@@ -215,6 +216,25 @@ int main(int argc,char** argv) {
         check(smt::ships_monthly_counts().net.passes==after.net.passes,"no second pass on the same day");
         at<std::uint64_t>(fleet(0),f_update)=at<std::uint64_t>(fleet(0),f_update)-1;
         at<std::uint64_t>(fleet(0),f_far)=at<std::uint64_t>(fleet(0),f_far)-1;
+    }
+    // M-66: a load in the middle of a month's day. The old game's pass ran every fleet ahead, but only three called in
+    // before the load. The new game, on the same day count with its fleets at the same addresses, must update each fleet
+    // once, and not take the old game's pass as its own.
+    {
+        *reinterpret_cast<std::int32_t*>(state.data()+w.date_offset)=w.date_epoch+25*30*w.hours_per_day;
+        // The case leaves the month counts as it found them, for the checks after it.
+        std::vector<std::uint64_t> pre_update(fleets), pre_far(fleets);
+        for(std::size_t i=0;i<fleets;++i) { pre_update[i]=at<std::uint64_t>(fleet(i),f_update); pre_far[i]=at<std::uint64_t>(fleet(i),f_far); }
+        for(std::size_t i=0;i<3;++i) smt::fleet_update_entry(fleet(i));
+        smt::note_game_replaced();
+        std::vector<std::uint64_t> was(fleets);
+        for(std::size_t i=0;i<fleets;++i) was[i]=at<std::uint64_t>(fleet(i),f_update);
+        const std::uint64_t passes_before=smt::ships_monthly_counts().net.passes;
+        loop();
+        check(smt::ships_monthly_counts().net.passes==passes_before+1,"after a load the same day runs a new pass");
+        for(std::size_t i=0;i<fleets;++i)
+            check(at<std::uint64_t>(fleet(i),f_update)==was[i]+1,"after a load each fleet is updated once in the new game");
+        for(std::size_t i=0;i<fleets;++i) { at<std::uint64_t>(fleet(i),f_update)=pre_update[i]; at<std::uint64_t>(fleet(i),f_far)=pre_far[i]; }
     }
     // Multiplayer: no pass.
     std::vector<unsigned char> session(build->multiplayer.flag_offset+0x10,0);

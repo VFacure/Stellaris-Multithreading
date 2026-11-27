@@ -20,6 +20,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "build_adapter.hpp"
+#include "game_epoch.hpp"
 #include "parallel_guard.hpp"
 #include "research_cadence.hpp"
 #include "smt_api.hpp"
@@ -217,6 +218,19 @@ int main(int argc,char** argv) {
     world.set_day(later+1); set_truths(later+1);
     if(!weekday(held_id,later+1,cadence))
         check(!ask(world,held,2).from_engine,"and the new value is reused the next held day");
+
+    // 6b. A load on the same day count (M-66): the same status object and country id, another game. The kept value is
+    //     the old game's: once the game epoch has moved (the load's key handler ran), the held empire computes.
+    {
+        std::int32_t at=later+1;
+        while(weekday(held_id,at,cadence)) ++at;
+        world.set_day(at); set_truths(at);
+        ask(world,held,2);
+        check(!ask(world,held,2).from_engine,"held before the load");
+        smt::note_game_replaced();
+        check(ask(world,held,2).from_engine,"after a load on the same day the held empire computes");
+        check(!ask(world,held,2).from_engine,"and then keeps the new game's value");
+    }
 
     // 7. Multiplayer: the predicate holds nobody, so every request computes.
     std::vector<unsigned char> session(world.build->multiplayer.flag_offset+8,0);

@@ -28,6 +28,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "build_adapter.hpp"
+#include "game_epoch.hpp"
 #include "country_pieces.hpp"
 #include "country_rng.hpp"
 #include "country_split.hpp"
@@ -353,6 +354,21 @@ int main(int argc,char** argv) {
     const smt::SplitEnablerCounts counts=smt::split_enabler_counts();
     check(counts.own_null_messages>0 && counts.deferred_posts>0 && counts.refused_replays>0 && counts.scoped_seeds>0,
           "every enabler path ran");
+
+    // M-66: a load in the middle of a day. The old game's pass ran every empire ahead, but only the first three called
+    // in before the load. The new game, on the same day count with its countries at the same addresses, must run each
+    // empire's piece once, and not take the old game's pass as its own.
+    {
+        *reinterpret_cast<std::int32_t*>(state.data()+w.date_offset)=w.date_epoch+230*w.hours_per_day;
+        for(std::size_t i=0;i<3;++i) entry(country(i)+diplomacy_offset,expected_date);
+        smt::note_game_replaced();
+        for(auto& r:ran) r.store(0);
+        const smt::PieceCounts before=smt::country_piece_counts(piece);
+        for(std::size_t i=0;i<countries;++i) entry(country(i)+diplomacy_offset,expected_date);
+        check(smt::country_piece_counts(piece).passes==before.passes+1,"after a load the same day runs a new pass");
+        for(std::size_t i=0;i<countries;++i) check(ran[i].load()==1,"after a load each empire's piece runs once in the new game");
+        posted.clear();
+    }
 
     // Multiplayer: no pass at all.
     std::vector<unsigned char> session(build->multiplayer.flag_offset+0x10,0);

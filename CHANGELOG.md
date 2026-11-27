@@ -5,6 +5,12 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **No cache survives a load** (I8, Melchior, M-66). Loading another save, or starting a new game, in the same session
+  can reuse the old game's addresses, ids and day count. Seven features could have answered from the old game in that
+  case: the threat day cache, the modifier coalescer, the idle-fleet counts, research cadence, research split, the
+  country pieces and ships monthly. They now all forget the old game. The DLL notices a load (the save reader's key
+  handler), a new game (galaxy generation), and a date going backwards. `research/Cache Invalidation.md` has a verdict
+  for every feature.
 - **The Star's go in minutes** (I9, Caspar, C-103). `tools/star_go.py` turns the sitting's diagnostic into
   `star_go.json`: the country pieces and save sections it shows clean, and nothing else. The write watch's totals line
   now counts each candidate's windows, so a piece whose hook never ran cannot pass for clean.
