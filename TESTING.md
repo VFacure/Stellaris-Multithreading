@@ -186,7 +186,15 @@ up the settings files and the save's whole folder, writes nothing into the game 
 everything by hash at the end; the results stay in `research\private\<build>\owner_sitting_<date>\`.
 `-ManageDefender` (elevated) adds and removes per-file Defender exclusions for the three files it runs; it is not
 needed while the project folder is excluded. `tests/test_owner_sitting.py` runs the whole sitting dry, against a
-stand-in game and injector, from both PowerShell editions.
+stand-in game and injector, from both PowerShell editions, including a pause in which `tools/star_go.py` makes the go.
+
+**The Star's go** (I9): in the pause, run `.\.venv\Scripts\python.exe tools\star_go.py <results folder>`. It reads
+`step_C\a3_combined.jsonl` and the kit's analysis of it, checks they agree, and writes `star_go.json` with every country
+piece that opened a window and reads clean (or clean apart from the random generator) and every save section whose window
+ran and reads clean, plus `save_split` when there is one. `star_go_reasons.json` beside it says why each switch is in or
+out. A run with dropped trips, protection failures, no totals line or no heap fence switches nothing on
+(`--allow-unfenced` accepts a `-WithoutHeap` run). `tests/test_star_go.py` checks it on synthetic logs, and with
+`--mutations` that each of its rules is needed.
 
 ## Second-word bit 46: the save split
 

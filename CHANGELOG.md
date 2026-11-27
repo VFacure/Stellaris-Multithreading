@@ -5,6 +5,9 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **The Star's go in minutes** (I9, Caspar, C-103). `tools/star_go.py` turns the sitting's diagnostic into
+  `star_go.json`: the country pieces and save sections it shows clean, and nothing else. The write watch's totals line
+  now counts each candidate's windows, so a piece whose hook never ran cannot pass for clean.
 - **Whole country pieces on worker threads, waiting for the sitting** (A7 option 1, Caspar, C-102). Second word, bits
   2 to 5: `piece_research`, `piece_projects`, `piece_diplomacy` and `piece_detection` each run one piece of an AI
   empire's daily update for every AI empire on the worker threads at the start of the day. They are off until the

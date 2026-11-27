@@ -18,6 +18,7 @@ stand-in, times the game days, samples the process, restores the owner's files a
 - The fallback: session C alone with -WithoutHeap injects the four candidates and the save without the heap fence.
 - No go from the Star in time: the modded session runs on the release defaults alone, and nothing is put beside the DLL.
 - A go that names an unknown feature is refused the same way.
+- The go made in the pause by tools/star_go.py from the kit's own analysis is taken, and the modded session injects it.
 - A game executable of the wrong build is refused before anything is touched.
 - A dry run refuses the real Stellaris executable.
 """
@@ -28,6 +29,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 import pefile
@@ -243,6 +246,48 @@ def no_go(build):
             check(world.restored() and no_stand_in_left(world), f'no go ({status}): the files are restored and the game closed')
 
 
+def star_go_in_the_pause(build):
+    """The Star's go as the sitting makes it (Caspar, C-103, I9): the kit analyses step C and waits; tools/star_go.py
+    reads the results folder and writes star_go.json; the kit takes it and the modded session injects exactly that."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
+        world = World(base, build)
+        environment = dict(SMT_FAKE_A3_SECTIONS='country,ships')
+        waiting = threading.Event()
+        made = {}
+
+        def the_star():
+            summary = world.out / 'step_C' / 'a3_combined.jsonl.summary.json'
+            deadline = time.monotonic() + 300
+            while time.monotonic() < deadline and not waiting.is_set():
+                log = world.out / 'sitting_log.jsonl'
+                # The kit writes the analyser's summary, then logs nothing until the go: wait for both.
+                if summary.exists() and log.exists() and 'wait for the Star' in log.read_text(encoding='utf-8-sig', errors='replace'):
+                    made['run'] = subprocess.run([sys.executable, str(ROOT / 'tools' / 'star_go.py'), str(world.out)],
+                                                 capture_output=True, text=True)
+                    return
+                time.sleep(0.2)
+        star = threading.Thread(target=the_star)
+        star.start()
+        try:
+            result, summary = world.run('-Steps', 'C,B', '-StarGoSeconds', '240', env=environment)
+        finally:
+            waiting.set()
+            star.join()
+        run = made.get('run')
+        check(run is not None and run.returncode == 0, f'star go in the pause: star_go.py ran in the pause ({run and run.stdout + run.stderr})')
+        go = json.loads((world.out / 'star_go.json').read_text(encoding='utf-8'))
+        pieces = ['piece_research', 'piece_projects', 'piece_diplomacy', 'piece_detection']
+        check(go == dict(enable=pieces + ['save_split'], save_parallel=['country', 'ships']),
+              f'star go in the pause: the four clean pieces with their windows, and the two watched sections ({go})')
+        check(result.returncode == 0 and summary['star_go']['status'] == 'accepted' and summary['steps']['B']['status'] == 'passed',
+              f'star go in the pause: the kit accepts the go and the modded session passes ({summary["star_go"]})')
+        injected = world.injections()
+        check(len(injected) == 2 and injected[1]['mask'] == 'defaults+' + '+'.join(pieces + ['save_split']),
+              f'star go in the pause: the modded session injects the release defaults and the go ({injected[-1]["mask"]})')
+        check(not (world.build / 'stellaris_mt_save_parallel.ini').exists() and world.restored() and no_stand_in_left(world),
+              'star go in the pause: the sections list is gone, the files are restored and the game closed')
+
+
 def wrong_build(build):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
         world = World(base, build)
@@ -278,13 +323,15 @@ def main():
         stalled_day(build)
         without_heap(build)
         no_go(build)
+        star_go_in_the_pause(build)
         wrong_build(build)
         real_game_refused(build)
     finally:
         stop_stand_ins(tempfile.gettempdir())
     print('test_owner_sitting: the full dry sitting (C with its save, the Star\'s go, then B on the release defaults and the '
           'go\'s features, then A; exact day windows, captures and logs kept, owner files restored and verified), a refused '
-          'injection, a stalled day, the step C fallback without the heap fence, no go and a refused go, a wrong build and the '
+          'injection, a stalled day, the step C fallback without the heap fence, no go and a refused go, the go star_go.py made in '
+          'the pause, a wrong build and the '
           'real game refused; no game started')
 
 

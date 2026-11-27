@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "ships_monthly.hpp"
+#include "game_epoch.hpp"
 #include "country_split.hpp"
 #include "parallel_guard.hpp"
 #include "parallel_pool.hpp"
@@ -16,7 +17,6 @@ FleetRoutine original_fleet_update=nullptr;
 FleetRoutine original_fleet_navy=nullptr;
 FleetRoutine original_fleet_growth=nullptr;
 namespace {
-constexpr std::int32_t never=std::numeric_limits<std::int32_t>::min();
 
 // Written once by configure_ships_monthly before the hooks are enabled, then only read.
 const unsigned char* image=nullptr;
@@ -42,7 +42,7 @@ template<class T> struct PageArray {
 // Main thread only: the monthly loop calls the hooks from CGameState::MonthlyUpdate.
 PageArray<Fleet> fleets;
 PageArray<FenceRange> fence;
-std::int32_t pass_day=never;
+std::int64_t pass_day=0;   // the day key of the last pass (game_epoch.hpp, M-66); 0 before the first
 std::unordered_set<const void*> updated, paired;
 
 std::mutex counts_guard;
@@ -163,18 +163,20 @@ void configure_ships_monthly(const unsigned char* base,const WeeklyAiLayout& wee
     weekly=weekly_layout;
     countries=country_layout;
     ships=ships_layout;
-    pass_day=never;
+    pass_day=0;
     image=base;
 }
 
 void fleet_update_entry(void* fleet) {
     if(on_loop()) {
-        const std::int32_t today=engine_day(image,weekly);
-        if(today>=0 && today!=pass_day) {
+        // The day key: another game state on the same day count runs a new pass, so `updated` never holds another
+        // game's fleets (a load may reuse their addresses).
+        const std::int64_t today=game_day_key(image,weekly);
+        if(today && today!=pass_day) {
             pass_day=today;
             try { run_pass(); } catch(...) { updated.clear(); paired.clear(); }
         }
-        if(today>=0 && ran_ahead(updated,fleet)) return;
+        if(today && ran_ahead(updated,fleet)) return;
     }
     original_fleet_update(fleet);
 }

@@ -11,6 +11,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "build_adapter.hpp"
+#include "game_epoch.hpp"
 #include "modifier_cascade_gate.hpp"
 #include "modifier_coalesce.hpp"
 #include "smt_api.hpp"
@@ -282,6 +283,14 @@ int main(int argc, char** argv) {
     rebuilds = 0;
     invalidate(ai, 0);
     check(rebuilds == 0 && smt::coalesce_counts().deferred > 0, "settled today: deferred without reading the node");
+    // M-66: another save loads on the same day count, and its node sits at the same address. The settlement belongs to
+    // the old game: once the game epoch has moved the invalidation is not deferred.
+    smt::note_game_replaced();
+    put<std::int32_t>(ai->node(0) + gate.node_modifier + gate.entry_count, 0);
+    write_content(ai->node(0), models[ai->node(0)]);
+    rebuilds = 0;
+    invalidate(ai, 0);
+    check(rebuilds == 1, "after a load, the same node on the same day is rebuilt, not deferred");
     set_day(105);
     write_content(ai->node(0), models[ai->node(0)]);
     // Unreadable after the rebuild: the settlement is forgotten, so tomorrow's first invalidation is the gate's own.

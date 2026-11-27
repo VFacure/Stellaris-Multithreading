@@ -1,5 +1,6 @@
 #include "threat_cache.hpp"
 #include "build_guard.hpp"
+#include "game_epoch.hpp"
 #include "parallel_guard.hpp"
 #include "weekly_ai.hpp"
 #include <atomic>
@@ -17,8 +18,9 @@ std::atomic<std::uint64_t> hits{0}, misses{0};
 
 template <class T> T load(const unsigned char* at) noexcept { T v; std::memcpy(&v, at, sizeof v); return v; }
 
-// One thread's table: direct-mapped, every entry stamped with its day, so a new day needs no clearing.
-struct Entry { std::int32_t day; std::uint32_t system, country; std::int32_t mode; std::int64_t value; };
+// One thread's table: direct-mapped, every entry stamped with its day key (game_epoch.hpp: the day and the game state),
+// so neither a new day nor another game state needs clearing. 0 marks an empty entry.
+struct Entry { std::int64_t day; std::uint32_t system, country; std::int32_t mode; std::int64_t value; };
 constexpr std::size_t table_size = 8192;  // 192 KB per thread: a day's AI keys (systems x AI empires x modes) mostly fit
 thread_local Entry table[table_size]{};
 
@@ -66,18 +68,18 @@ std::int64_t* threat_sum(std::int64_t* out, void* system, void* country, std::in
     if (!image || !out || !system || !country || !reviewed_site(caller) || !parallel_work_allowed() ||
         !country_is_ai(static_cast<const unsigned char*>(country), weekly))
         return original_threat_sum(out, system, country, mode);
-    const std::int32_t day = engine_day(image, weekly);
-    if (day < 0) return original_threat_sum(out, system, country, mode);
+    const std::int64_t day = game_day_key(image, weekly);
+    if (!day) return original_threat_sum(out, system, country, mode);
     const auto s = load<std::uint32_t>(static_cast<const unsigned char*>(system) + bound.system_id_offset);
     const auto c = load<std::uint32_t>(static_cast<const unsigned char*>(country) + weekly.country_id_offset);
     Entry& e = table[slot(s, c, mode)];
-    if (e.day == day + 1 && e.system == s && e.country == c && e.mode == mode) {  // day + 1: 0 marks an empty entry
+    if (e.day == day && e.system == s && e.country == c && e.mode == mode) {
         *out = e.value;
         hits.fetch_add(1, std::memory_order_relaxed);
         return out;
     }
     std::int64_t* result = original_threat_sum(out, system, country, mode);
-    e = Entry{day + 1, s, c, mode, *result};
+    e = Entry{day, s, c, mode, *result};
     misses.fetch_add(1, std::memory_order_relaxed);
     return result;
 }

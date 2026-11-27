@@ -21,6 +21,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "ai_mid_fixes.hpp"
+#include "game_epoch.hpp"
 #include "build_adapter.hpp"
 #include "build_guard.hpp"
 #include "mid_hook.hpp"
@@ -408,6 +409,9 @@ int main(int argc, char** argv) {
             smt::reset_ai_mid_fixes();
             model.clear();
             for (int day = 0; day < 600; day += 5) {   // every 5 days: a sighting falls on exactly 180 idle days
+                // M-66: at day 300 another save loads, later in time, whose fleets reuse the old ids. Only the game epoch
+                // (the load's key handler) tells the two games apart: every fleet starts again, in the model and the hook.
+                if (hooked && day == 300) { smt::note_game_replaced(); model.clear(); }
                 set_day(30000 + day);
                 for (int i = 0; i < fleets; ++i) set_orders(f[i], orders_on(i, day), orders_at);
                 std::uint64_t out[2] = {0, 0};

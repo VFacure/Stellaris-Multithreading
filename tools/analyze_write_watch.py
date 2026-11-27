@@ -20,6 +20,10 @@ writes nothing else reads `clean`. Only `clean` lets a section be written on a w
 save. The summary lists those sections under `save_parallel`, with their sites, for the manifest's `parallel` flags. With
 --manifest, a section that was never trapped is listed too, but only when a `save_section` line shows its window ran.
 
+Each candidate also gets `windows`, how many windows it opened: the totals line's `candidate_windows` for a country
+candidate (None for a log from a build before them), its `save_section` lines for a section. A candidate that never
+opened a window reads `clean` only because nothing could trip; tools/star_go.py switches nothing on without a window.
+
 The log's count lines are cumulative; the last one for a key is its total. A key with no count line was seen at
 least once (its trip line) and is counted as 1. A log that ends before its last totals line was written (the game was
 closed between two of them) undercounts by what happened since; the totals line used is printed.

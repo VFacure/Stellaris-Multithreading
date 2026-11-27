@@ -18,6 +18,7 @@
 #include <windows.h>
 #include "MinHook.h"
 #include "build_adapter.hpp"
+#include "game_epoch.hpp"
 #include "parallel_guard.hpp"
 #include "smt_api.hpp"
 #include "threat_cache.hpp"
@@ -411,6 +412,24 @@ int main(int argc, char** argv) {
             });
         for (auto& t : threads) t.join();
         check(bad == 0, "four threads at once get the engine's answers");
+    }
+
+    // 3b. A load in the same process (M-66): the same day count, the same system and country objects and ids, another
+    // world. Within one game the table answers what it kept for the day, as designed; once the game epoch has moved
+    // (the load's key handler ran), the same question asks the engine.
+    {
+        set_day(w, 2200 * 360 + 200);
+        std::size_t si = 0;
+        while (systems[si].a.empty()) ++si;
+        void* s = systems[si].bytes;
+        void* c = countries[1].data();
+        const std::int64_t old_game = query(l.sites[0].site, s, c, 0);
+        check(old_game == engine_now(s, c, 0), "the old game's answer");
+        for (std::size_t f = 0; f < power->size(); ++f) (*power)[f] = (*power)[f].load() + 1000;
+        check(engine_now(s, c, 0) != old_game, "the new game answers otherwise");
+        check(query(l.sites[0].site, s, c, 0) == old_game, "within one game the day's answer is kept");
+        smt::note_game_replaced();
+        check(query(l.sites[0].site, s, c, 0) == engine_now(s, c, 0), "after a load, the same day, objects and ids ask the engine");
     }
 
     // 4. Multiplayer: every caller gets the engine's answer now.

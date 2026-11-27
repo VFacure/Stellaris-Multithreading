@@ -1,4 +1,5 @@
 #include "country_pieces.hpp"
+#include "game_epoch.hpp"
 #include "country_safety_net.hpp"
 #include "country_split.hpp"
 #include "parallel_guard.hpp"
@@ -14,7 +15,6 @@
 
 namespace smt {
 namespace {
-constexpr std::int32_t never=std::numeric_limits<std::int32_t>::min();
 using KillCheck=bool(*)(const void* country);
 
 struct Piece {
@@ -23,7 +23,7 @@ struct Piece {
     std::size_t country_offset=0;
     PieceArgument second=PieceArgument::none;
     // Main thread only: the country loop calls the piece from CCountry::DailyUpdate.
-    std::int32_t day=never;
+    std::int64_t day=0;   // the day key of the last pass (game_epoch.hpp, M-66); 0 before the first
     std::vector<unsigned char*> ahead;
     std::unordered_set<const unsigned char*> done;
     void* second_value=nullptr;
@@ -107,7 +107,7 @@ bool configure_country_pieces(const unsigned char* base,const WeeklyAiLayout& we
         pieces[i].enabled=(enabled&p.feature2)!=0;
         pieces[i].country_offset=watch.candidates[p.candidate].country_offset;
         pieces[i].second=p.second;
-        pieces[i].day=never;
+        pieces[i].day=0;
     }
     return true;
 }
@@ -130,8 +130,10 @@ bool country_piece_call(std::size_t index,void* first,void* second) {
     // engine's own.
     if(!piece.enabled || inside_country_split() || inside_guarded_run() || inside_parallel_for() || !parallel_work_allowed())
         return false;
-    const std::int32_t today=engine_day(image,weekly);
-    if(today<0) return false;
+    // The day key: another game state on the same day count runs a new pass, so `done` never holds another game's
+    // countries (a load may reuse their addresses).
+    const std::int64_t today=game_day_key(image,weekly);
+    if(!today) return false;
     if(today!=piece.day) {
         piece.day=today;
         piece.done.clear();

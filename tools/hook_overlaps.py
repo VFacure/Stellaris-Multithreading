@@ -35,6 +35,10 @@ INJECTOR_ONLY = {"country_write_watch"}
 EVIDENCE_GATED = {"piece_research", "piece_projects", "piece_diplomacy", "piece_detection", "save_split", "ships_monthly"}
 PROLOGUE = 16  # MinHook relocates up to the first instructions covering 5 bytes; 16 bounds any x64 prologue it copies.
 
+# The features that listen to the game epoch (extension.cpp's epoch_listeners; src/game_epoch.hpp).
+EPOCH_LISTENERS = ("modifier_coalesce", "ai_colony_ships", "ai_construction_ships", "research_cadence", "ai_threat_day_cache",
+                   "research_split", "piece_research", "piece_projects", "piece_diplomacy", "piece_detection", "ships_monthly")
+
 # (features that install it, manifest path of the routine). One entry per MH_CreateHook in extension.cpp and the
 # modules it calls (fleet_trace.cpp queue_fleet_trace_hooks). `*` expands a list.
 PIECES = ("piece_research", "piece_projects", "piece_diplomacy", "piece_detection")
@@ -114,6 +118,9 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     # Save sections (Melchior, M-65): the gamestate writer, hooked for the save split or the watch's `save` (one hook; the
     # DLL refuses the two together).
     (("save_split", "country_write_watch"), "save_sections.writer"),
+    # The game epoch (Melchior, M-66): the load's key handler and galaxy generation, detoured (one hook each) whenever a
+    # feature that listens to the epoch is on.
+    (EPOCH_LISTENERS, "game_epoch.load_key"), (EPOCH_LISTENERS, "game_epoch.new_game"),
     # Country pieces (Caspar, A7 option 1): the split enablers, hooked for any piece, and the other three pieces (the
     # write watch's candidates 1 to 3; the DLL refuses each piece beside the watch).
     *[(PIECES + ("ships_monthly",), f"split_enablers.{name}") for name in ("build", "post", "post_or_destroy", "generator",

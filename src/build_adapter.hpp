@@ -512,6 +512,10 @@ struct ShipsMonthlyLayout {
     std::size_t country_type_offset=0, type_flag_offset=0; std::uint8_t type_flag_mask=0;
 };
 
+// The game epoch (Melchior, M-66; game_epoch.hpp): the load's key handler and galaxy generation, each detoured at its
+// entry by a naked counting hook (hash-checked whole). tools/game_epoch.py proves both. Empty when not offered.
+struct GameEpochLayout { Routine load_key; Routine new_game; };
+
 struct BuildAdapter {
     const char* id;
     const char* game_label;
@@ -581,6 +585,7 @@ struct BuildAdapter {
     SplitEnablersLayout split_enablers;
     ShipsMonthlyLayout ships_monthly;
     SaveSectionsLayout save_sections;
+    GameEpochLayout game_epoch;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

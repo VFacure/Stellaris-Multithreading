@@ -166,7 +166,10 @@ try {
     Invoke-RecordedTest 'fast save writer: the engine writer routines, plain and hooked, over random save text' "$out\save_writer_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_fast_writer'
     # Save sections (Melchior, M-65): the save split and the save watch, over the same fixture (the engine's writer routines).
     Invoke-RecordedTest 'save split and save watch: splice, section hook path, split saves equal the serial save after a verifying save, refusals; each save section in its own window' "$out\save_sections_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_split'
+    # The game epoch (Melchior, M-66): no fixture; tools\game_epoch.py checks its two routines against the executable.
+    Invoke-RecordedTest 'game epoch: the load and new-game entries move it with every argument kept; a backwards day and another game state move it once' "$out\game_epoch_test.exe" @($BuildId)
     Invoke-RecordedTest 'save sections: the 71 section runs match the executable, wrong manifests caught, the save verdicts need a watched window' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_save_sections.py")
+    Invoke-RecordedTest "I9 Star's go: step C's verdicts as star_go.json, only clean pieces with a window and clean save sections, untrustworthy runs switch nothing on" "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_star_go.py")
     # Single pop-job pass (Caspar): fixture from tools\pop_jobs_single_pass.py --fixture.
     Invoke-RecordedTest 'single pop-job pass: the engine daily caller, two passes plain and one hooked' "$out\pop_jobs_single_pass_test.exe" @($BuildId, "$FixtureDirectory\pop_jobs_single_pass.bin") 'pop_jobs_single_pass'
     # Fast save formats (Caspar): fixture from tools\save_format.py --fixture.

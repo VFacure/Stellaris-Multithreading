@@ -1,4 +1,5 @@
 #include "ai_mid_fixes.hpp"
+#include "game_epoch.hpp"
 #include "build_guard.hpp"
 #include "smt_api.hpp"
 #include "weekly_ai.hpp"
@@ -25,9 +26,13 @@ template <class T> T load(const unsigned char* at) noexcept { T v; std::memcpy(&
 class IdleSpans {
 public:
     // Notes the fleet as idle on `day` and returns for how many days it has been. A fleet not seen for more than `gap`
-    // days, or seen on an earlier day than last time (a loaded save), starts again.
+    // days, or seen on an earlier day than last time (a loaded save), starts again; so does every fleet when the game
+    // epoch has moved (game_epoch.hpp: another game state may reuse the id).
     std::int64_t seen(std::uint32_t id, std::int64_t day, std::int64_t gap) {
+        game_day_key_of(static_cast<std::int32_t>(day));
+        const std::uint64_t epoch = game_epoch();
         std::lock_guard<std::mutex> lock(lock_);
+        if (epoch != epoch_) { spans_.clear(); epoch_ = epoch; }
         if (spans_.size() > 4096)
             for (auto it = spans_.begin(); it != spans_.end();)
                 it = (day < it->second.last || day - it->second.last > gap) ? spans_.erase(it) : std::next(it);
@@ -42,6 +47,7 @@ private:
     struct Span { std::int64_t first, last; };
     std::mutex lock_;
     std::unordered_map<std::uint32_t, Span> spans_;
+    std::uint64_t epoch_ = 0;
 };
 IdleSpans colony_spans, construction_spans;
 

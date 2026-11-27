@@ -165,6 +165,13 @@ verdict of `clean` or `clean apart from the random generator` lets that bit leav
 of `touches shared state` keeps the bit off; the named routine is the next thing to defer. `ships_monthly` has no
 candidate here yet: a fleet's ships would need a watch of their own.
 
+**The Star's go (I9, C-103).** In the sitting's pause, `tools/star_go.py <results folder>` applies the rules above and
+writes `star_go.json`. It needs a window for every switch: the totals line now carries `candidate_windows`, each
+candidate's windows by name, because a candidate whose hook never ran reads `clean` with nothing to show for it. It also
+keeps out a candidate touched by another thread during its windows, takes a save section only when it reads strictly
+`clean` (the streams do not cover a save) and adds `save_split` with the first one. A run with dropped trips,
+protection failures, no totals line or no heap fence switches nothing on.
+
 A code address such as `0x8f9450` is an RVA of the game executable. An address such as `ucrtbase.dll+0x...` is outside
 it: a C runtime copy made on the game's behalf, and the call chain names the engine routine that asked for it.
 

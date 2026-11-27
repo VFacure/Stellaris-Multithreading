@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "research_split.hpp"
+#include "game_epoch.hpp"
 #include "country_pieces.hpp"
 #include "parallel_guard.hpp"
 #include "research_cadence.hpp"
@@ -14,7 +15,6 @@ namespace smt {
 ResearchDailyUpdate original_research_daily=nullptr;
 namespace {
 constexpr std::size_t categories=3;
-constexpr std::int32_t never=std::numeric_limits<std::int32_t>::min();
 
 // Written once by configure_research_split before the hooks are enabled, then only read.
 const unsigned char* image=nullptr;
@@ -44,13 +44,14 @@ template<class T> struct PageArray {
 // Main thread only: the daily update is called from CCountry::DailyUpdate.
 PageArray<Ahead> ahead;
 PageArray<FenceRange> fence;
-std::int32_t pass_day=never;
+// The day key of the last pass (game_epoch.hpp, M-66: the day and the game state); 0 before the first.
+std::int64_t pass_day=0;
 
 struct Entry { std::uint32_t id; std::int64_t values[categories]; };
 // Written by the pass on the main thread, read by the modifier hook from whichever thread asks.
 std::mutex guard;
 std::unordered_map<const void*,Entry> values;
-std::int32_t values_day=never;
+std::int64_t values_day=0;   // the day key the values belong to
 std::atomic<std::uint64_t> served{0};
 SafetyNetStats counts{};
 
@@ -101,7 +102,7 @@ bool collect(std::int32_t today) {
     {
         std::lock_guard<std::mutex> lock(guard);
         values.clear();
-        values_day=today;
+        values_day=game_day_key_of(today);
     }
     return empires!=0;
 }
@@ -117,9 +118,10 @@ void configure_research_split(const unsigned char* base,const WeeklyAiLayout& we
 }
 
 std::uintptr_t research_daily_entry(void* status,void* b,void* c,void* d) {
-    const std::int32_t today=image?engine_day(image,weekly):-1;
-    if(today>=0 && today!=pass_day && parallel_work_allowed() && !inside_guarded_run()) {
-        pass_day=today;
+    const std::int64_t key=image?game_day_key(image,weekly):0;
+    const std::int32_t today=day_of_key(key);
+    if(key && key!=pass_day && parallel_work_allowed() && !inside_guarded_run()) {
+        pass_day=key;
         try {
             if(collect(today)) {
                 SafetyNetPass pass;
@@ -156,7 +158,7 @@ bool research_split_value(const void* status,std::uint32_t country_id,std::int32
                           std::int64_t* out) noexcept {
     if(!image || category>=categories) return false;
     std::lock_guard<std::mutex> lock(guard);
-    if(values_day!=today) return false;
+    if(!values_day || values_day!=game_day_key_of(today)) return false;
     const auto found=values.find(status);
     if(found==values.end() || found->second.id!=country_id) return false;
     *out=found->second.values[category];

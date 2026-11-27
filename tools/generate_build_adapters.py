@@ -1773,6 +1773,25 @@ def save_sections_literal(ident, manifest, mask, lines):
             f'{s["writer_clone_size"]},{s["file_clone_size"]},{s["blob_clone_size"]}}}')
 
 
+# The game epoch (Melchior, M-66; src/game_epoch.hpp): two routines the DLL detours whenever the build offers them, so
+# every day- or id-keyed cache can tell one game state from the next. tools/game_epoch.py proves them. Present only
+# with weekly_ai qualified (every cache that listens reads the date through its layout).
+def check_game_epoch(build, g, mask):
+    name = f'{build}.game_epoch'
+    if not mask & FEATURES['weekly_ai']:
+        raise SystemExit(f'{name}: needs weekly_ai qualified (the game date and the game state global)')
+    for key in ('load_key', 'new_game'):
+        check_routine(f'{name}.{key}', g[key])
+
+
+def game_epoch_literal(manifest, mask):
+    if not mask & FEATURES['weekly_ai'] or 'game_epoch' not in manifest:
+        return '{}'
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    g = manifest['game_epoch']
+    return '{' + routine(g['load_key']) + ',' + routine(g['new_game']) + '}'
+
+
 def galaxy_offscreen_literal(manifest, mask):
     if not mask & FEATURES['galaxy_offscreen_skip']:
         return '{}'
@@ -2038,6 +2057,8 @@ def load(path):
         check_scripted_trigger(build, manifest['scripted_trigger_cache'], mask)
     elif 'scripted_trigger_cache' in manifest:
         raise SystemExit(f'{build}: scripted trigger cache data present while the feature is not qualified')
+    if 'game_epoch' in manifest:
+        check_game_epoch(build, manifest['game_epoch'], mask)
     if mask & FEATURES['save_split'] and 'save_sections' not in manifest:
         raise SystemExit(f'{build}.save_split: needs the save_sections data')
     if 'save_sections' in manifest:
@@ -2206,7 +2227,8 @@ def adapter_header(manifest, mask):
               f'    {scripted_trigger_literal(manifest, mask)},',
               f'    {split_enablers},',
               f'    {ships_monthly_literal(manifest, mask)},',
-              f'    {save_sections}',
+              f'    {save_sections},',
+              f'    {game_epoch_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

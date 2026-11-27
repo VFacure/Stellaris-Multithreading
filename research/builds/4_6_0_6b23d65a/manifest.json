@@ -34451,5 +34451,196 @@
     "country_type_offset": "0x2ee8",
     "type_flag_offset": "0x86",
     "type_flag_mask": "0x1"
+  },
+  "game_epoch": {
+    "load_key": {
+      "rva": "0x2e3850",
+      "size": 10120,
+      "sha256": "340d75e1fef1c7e2e58cde5e5b6e6322474261627978eb556d58c5efb6660dff",
+      "externals": []
+    },
+    "new_game": {
+      "rva": "0xa99530",
+      "size": 652,
+      "sha256": "952dd7dcb79d4fd9f7bb6f153a287634417f708e9f14e7cac6d884c5ea9c457e",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x20",
+          "target": "0x3341108"
+        },
+        {
+          "kind": "call",
+          "offset": "0x29",
+          "target": "0x1cfb4b0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x34",
+          "target": "0x251bb98"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x40",
+          "target": "0x251bb50"
+        },
+        {
+          "kind": "call",
+          "offset": "0x47",
+          "target": "0x1cfb6a0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x4c",
+          "target": "0x3340908"
+        },
+        {
+          "kind": "call",
+          "offset": "0x5a",
+          "target": "0x650c60"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x64",
+          "target": "0x33429a4"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x89",
+          "target": "0x258abd0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x95",
+          "target": "0x173630"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xa3",
+          "target": "0x258b188"
+        },
+        {
+          "kind": "call",
+          "offset": "0xad",
+          "target": "0x622880"
+        },
+        {
+          "kind": "call",
+          "offset": "0xb7",
+          "target": "0x3d8ff0"
+        },
+        {
+          "kind": "call",
+          "offset": "0xcb",
+          "target": "0x16ab70"
+        },
+        {
+          "kind": "call",
+          "offset": "0xd6",
+          "target": "0x16c060"
+        },
+        {
+          "kind": "call",
+          "offset": "0xde",
+          "target": "0x171750"
+        },
+        {
+          "kind": "call",
+          "offset": "0xec",
+          "target": "0x1ce9850"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xf2",
+          "target": "0x24be558"
+        },
+        {
+          "kind": "call",
+          "offset": "0x109",
+          "target": "0x21d6b8c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x15b",
+          "target": "0x258abd0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x162",
+          "target": "0x1c2df80"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1b5",
+          "target": "0x258abd0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1c1",
+          "target": "0x173630"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1cf",
+          "target": "0x258b188"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1d9",
+          "target": "0x622880"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1e3",
+          "target": "0x3d8ff0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1f7",
+          "target": "0x16ab70"
+        },
+        {
+          "kind": "call",
+          "offset": "0x202",
+          "target": "0x16c060"
+        },
+        {
+          "kind": "call",
+          "offset": "0x20a",
+          "target": "0x171750"
+        },
+        {
+          "kind": "call",
+          "offset": "0x218",
+          "target": "0x1ce9850"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x21e",
+          "target": "0x24be558"
+        },
+        {
+          "kind": "call",
+          "offset": "0x235",
+          "target": "0x21d6b8c"
+        },
+        {
+          "kind": "call",
+          "offset": "0x259",
+          "target": "0xa9a970"
+        },
+        {
+          "kind": "call",
+          "offset": "0x26e",
+          "target": "0xa997c0"
+        }
+      ]
+    },
+    "evidence": {
+      "writer_keys": 124,
+      "shared_keys": 37,
+      "table_builder_site": "0xa9abc0",
+      "builder_host": "0xa9a970"
+    }
   }
 }

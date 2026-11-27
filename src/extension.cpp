@@ -25,6 +25,7 @@
 #include "parallel_pool.hpp"
 #include "save_writer.hpp"
 #include "save_split.hpp"
+#include "game_epoch.hpp"
 #include "pop_jobs_single_pass.hpp"
 #include "modifier_cascade_gate.hpp"
 #include "modifier_coalesce.hpp"
@@ -410,6 +411,18 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         InterlockedExchange(&initialization,0); return smt::unavailable_feature;
     }
     if((save_splitting || save_watching) && (!smt::save_sections_routines_match(base,*build) || !smt::save_writer_routines_match(base,*build))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // The game epoch (Melchior, M-66; game_epoch.hpp): every feature that keeps an answer across calls under a day, id or
+    // address listens to it. Its two routines are detoured whenever one of them is on and the build offers them.
+    const bool epoch_listeners=(config.features&(smt::modifier_coalesce|smt::ai_colony_ships|smt::ai_construction_ships|
+                                                 smt::research_cadence))!=0 ||
+        (config.features2&(smt::bit(smt::Feature2::ai_threat_day_cache)|smt::bit(smt::Feature2::research_split)|
+                           smt::bit(smt::Feature2::piece_research)|smt::bit(smt::Feature2::piece_projects)|
+                           smt::bit(smt::Feature2::piece_diplomacy)|smt::bit(smt::Feature2::piece_detection)|
+                           smt::bit(smt::Feature2::ships_monthly)))!=0;
+    const bool epoch_hooks=epoch_listeners && build->game_epoch.load_key.size!=0;
+    if(epoch_hooks && !smt::game_epoch_routines_match(base,build->game_epoch)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Fast save writer (Caspar): the five entries it hooks and the nine routines their engine paths rely on.
@@ -888,6 +901,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             {writer.write_string.rva,reinterpret_cast<void*>(&smt::write_string_entry),reinterpret_cast<void**>(&smt::original_write_string)}};
         for(const auto& hook:hooks)
             if(MH_CreateHook(base+hook.rva,hook.entry,hook.original)!=MH_OK || MH_QueueEnableHook(base+hook.rva)!=MH_OK)
+                return smt::hook_error;
+    }
+    if(epoch_hooks) {
+        const struct { std::uintptr_t rva; void* entry; void* volatile* original; } epoch[]={
+            {build->game_epoch.load_key.rva,reinterpret_cast<void*>(&smt::smt_game_load_key_entry),&smt::smt_game_original_load_key},
+            {build->game_epoch.new_game.rva,reinterpret_cast<void*>(&smt::smt_game_new_game_entry),&smt::smt_game_original_new_game}};
+        for(const auto& hook:epoch)
+            if(MH_CreateHook(base+hook.rva,hook.entry,const_cast<void**>(hook.original))!=MH_OK || MH_QueueEnableHook(base+hook.rva)!=MH_OK)
                 return smt::hook_error;
     }
     if(save_splitting || save_watching) {

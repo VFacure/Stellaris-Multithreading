@@ -1,4 +1,5 @@
 #include "modifier_coalesce.hpp"
+#include "game_epoch.hpp"
 #include "modifier_cascade_gate.hpp"
 #include "weekly_ai.hpp"
 #include <atomic>
@@ -17,6 +18,12 @@ std::size_t site_count = 0;
 struct Settled { std::int32_t day; std::uint64_t content; };
 std::mutex lock;
 std::unordered_map<const void*, Settled> settled;  // by node address; read only for a node the engine handed over
+// The game epoch the settlements belong to (game_epoch.hpp): another game state may reuse a node's address, so the
+// map is emptied when the epoch moves.
+std::uint64_t settled_epoch = 0;
+void forget_other_games(std::uint64_t epoch) {
+    if (epoch != settled_epoch) { settled.clear(); settled_epoch = epoch; }
+}
 constexpr std::size_t prune_above = 4096;
 constexpr std::int32_t prune_age_days = 30;
 
@@ -75,8 +82,11 @@ bool coalesce_defer(const void* node, std::size_t site) noexcept {
     if (!ai_country_of(node, site)) return false;
     const std::int32_t today = engine_day(image, weekly);
     if (today < 0) return false;
+    game_day_key_of(today);
+    const std::uint64_t epoch = game_epoch();
     {
         const std::lock_guard<std::mutex> guard(lock);
+        forget_other_games(epoch);
         const auto found = settled.find(node);
         if (found == settled.end() || found->second.day != today) return false;
     }
@@ -87,7 +97,10 @@ bool coalesce_defer(const void* node, std::size_t site) noexcept {
 bool coalesce_settle(const void* node, std::size_t site, bool same, bool readable, std::uint64_t after) noexcept {
     if (!ai_country_of(node, site)) return same;
     const std::int32_t today = engine_day(image, weekly);
+    game_day_key_of(today);
+    const std::uint64_t epoch = game_epoch();
     const std::lock_guard<std::mutex> guard(lock);
+    forget_other_games(epoch);
     if (!readable || today < 0) {
         settled.erase(node);
         return same;

@@ -22,7 +22,7 @@ new game, the multiplayer latch, exit).
 - **Not shown:** nothing ran in the game; per-feature menu behaviour outside the path group is by reading plus the audit;
   the static destructors at exit and the rebuild-while-hashing guard are untested.
 
-RUN_LINE
+**Recorded full run (owed from B-33):** `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`, 75 of 75 groups with the owned-process injection test, DLL `8a9f6796…c74fb8` from the unmodified `tools\build.ps1` into `build-balthazar\`, with Caspar's and Melchior's work of that moment in it. It covers B-32's `path_keep_days`, B-33's `route_line_throttle` and B-34's lifecycle audit. The groups ran from a scratch copy of `tools/test.ps1` that records a failed group and goes on (the project's own script stops at the first failure); every group passed, so the two scripts give the same verdict. Earlier in the session the build was blocked by other workers' in-flight sources, and the I3 audit failed once on Melchior's save-split file name before he fixed it.
 
 Shared files, my entries only: `tools/test.ps1` (one `Invoke-RecordedTest` row for the audit).
 
@@ -195,8 +195,7 @@ build at that line. The test compiles now. I also ran one read-only `git status`
 - Full recorded run: not possible at close. At 01:20 the tree did not link (Caspar's C-102 sources were not yet
   on `tools/build.ps1`'s DLL line). Once he added them, the unmodified `tools\build.ps1 -OutputDirectory build-balthazar`
   built and linked the DLL with this work in it (`a49d2084…4518d4`, 01:22). It then stopped at Melchior's in-flight
-  save sections test (`build.ps1:167`, M-64), before the test binaries. So `validation_build-balthazar.json` is still
-  B-32's passed run (68 groups). The suite should be run again once M-64's test builds.
+  save sections test (`build.ps1:167`, M-64), before the test binaries. The B-34 run below is the record for B-33 too.
 
 Shared files, my entries only:
 - `PathCacheLayout::route_sites`, the generator's path cache section, the manifest's `route_sites` and the new feature

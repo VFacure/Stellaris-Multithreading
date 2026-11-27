@@ -99,8 +99,7 @@ frames in three). A fork-join would only split what is left, at the cost of a pa
   the same final source, all 27 caught.
 
 The DLL with this feature was built and linked by the unmodified `tools\build.ps1` into `build-balthazar\` (`a49d2084…4518d4`).
-The recorded full suite could not run at close: another worker's in-flight test stopped the build before the test
-binaries (see `SESSION_STATE.md`).
+The recorded full suite ran later, in B-34: 75 of 75 groups passed (see `SESSION_STATE.md`).
 
 ## Not done
 
