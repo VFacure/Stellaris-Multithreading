@@ -27,6 +27,8 @@ worker current whenever a task starts or finishes. Workers read it and never edi
 
 **One test sitting (owner, 2026-11-26).** The owner needs their PC, so every remaining in-game test happens in **one sitting** at the end. That covers the remaining A3 diagnostic runs, the load checks of the merged build, and the vanilla-vs-modded profile. The Star prepares a single script and a one-page checklist, so the owner only loads a save and presses keys when told. Nobody asks the owner for extra in-game runs in between. Workers design for this: diagnostics must accept every candidate in one run, and anything that needs the game waits for the sitting.
 
+**Overnight test window (owner, 2026-11-27 01:50 until 10:20 local).** Once everything is final, the Star has full control of the machine and runs the sitting itself: boot the game, run the kit (C, then the Star's go, then B and A), read the results, turn on clean switches, test more, send fixes back to the workers, retest, and repeat as often as useful. Then deploy. A hard stop at 10:12 restores and verifies the game files and writes the owner a morning report.
+
 ## Owner's decisions, 2026-11-25
 - **Single-player only.** The mod refuses multiplayer. Cross-machine determinism and desync are not constraints.
   Within one game, results must still be correct: no races, no corruption, no crashes.
