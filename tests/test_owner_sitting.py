@@ -139,7 +139,7 @@ def full_sitting(build):
         world.out.mkdir()
         (world.out / 'star_go.json').write_text(json.dumps(dict(enable=['save_split', 'piece_research'], save_parallel=['country', 'ships'])),
                                                 encoding='utf-8')
-        list_file = world.build / 'stellaris_mt_save_parallel.txt'
+        list_file = world.build / 'stellaris_mt_save_parallel.ini'
         result, summary = world.run()
         check(result.returncode == 0 and summary and summary['status'] == 'passed',
               f'full sitting: the kit passes ({result.returncode}): {result.stderr[-2000:]} {summary and summary["steps"]}')
@@ -238,7 +238,7 @@ def no_go(build):
             result, summary = world.run('-Steps', 'C,B', '-StarGoSeconds', '2')
             injected = world.injections()
             check(result.returncode == 0 and summary['star_go']['status'].startswith(status) and len(injected) == 2 and
-                  injected[1]['mask'] == 'defaults' and not (world.build / 'stellaris_mt_save_parallel.txt').exists(),
+                  injected[1]['mask'] == 'defaults' and not (world.build / 'stellaris_mt_save_parallel.ini').exists(),
                   f'no go ({status}): the modded session runs on the release defaults alone ({summary["star_go"]})')
             check(world.restored() and no_stand_in_left(world), f'no go ({status}): the files are restored and the game closed')
 

@@ -138,12 +138,14 @@ static_assert(sizeof(Key) == 2 * max_position + max_context + max_params + 40, "
 // A kept path: its waypoints as the engine's append wrote them, on the process heap, reused while it fits.
 struct Path { std::uint32_t count = 0, capacity = 0; unsigned char* waypoints = nullptr; };
 struct Entry { Key key; Path path; std::int32_t day; bool valid; };
-// path_keep_days: the owner's three path tables as last hashed on this thread, at a table sequence.
-struct Memo { std::uint32_t id; std::uint32_t used; std::uint64_t sequence; std::uint64_t hash; };
+// path_keep_days: the owner's three path tables as last hashed on this thread, at a table sequence, for this very country
+// object (a load or a new game that reuses an id or an address is another object or another sequence, never a stale hit).
+struct Memo { std::uint32_t id; std::uint32_t used; std::uint64_t sequence; std::uint64_t hash; const unsigned char* object; };
 struct Table {
     Entry slots[slot_count];
     Memo owners[memo_countries];
     std::uint64_t relations_sequence, relations_hash;   // every country's relation table, at a sequence (0: never)
+    const unsigned char* relations_entries; std::uint32_t relations_count;   // the registry that hash was made over
 };
 thread_local Table* table = nullptr;
 thread_local PathCounts counts{};
@@ -237,23 +239,23 @@ bool owner_tables(Table& t, const unsigned char* owner, std::uint64_t sequence, 
     const std::uint32_t index = id & 0xffffffu;
     if (index >= memo_countries) return false;
     Memo& m = t.owners[index];
-    if (m.used && m.id == id && m.sequence == sequence) { out = m.hash; return true; }
+    if (m.used && m.id == id && m.sequence == sequence && m.object == owner) { out = m.hash; return true; }
     std::uint64_t h = id;
     if (!mix_table(h, owner, bound.nodes_data, bound.nodes_count, 1) || !mix_table(h, owner, bound.systems_data, bound.systems_count, 2) ||
         !mix_table(h, owner, bound.relations_data, bound.relations_count, 1))
         return false;
-    m.id = id; m.used = 1; m.sequence = sequence; m.hash = h;
+    m.id = id; m.used = 1; m.sequence = sequence; m.hash = h; m.object = owner;
     out = h;
     return true;
 }
 // Every country's relation table (a system's owner's table is read for the fleet's owner), at the same rule.
 bool every_relation(Table& t, std::uint64_t sequence, std::uint64_t& out) noexcept {
-    if (t.relations_sequence == sequence) { out = t.relations_hash; return true; }
     const auto* registry = load<const unsigned char*>(image + weekly.country_registry_global_rva);
-    if (!registry) return false;
+    if (!registry) return false;   // the main menu: no countries, so nothing lasts
     const std::uint32_t count = load<std::uint32_t>(registry + weekly.registry_count_offset);
     const auto* entries = load<const unsigned char*>(registry + weekly.registry_entries_offset);
     if (count > max_table || (count && !entries)) return false;
+    if (t.relations_sequence == sequence && t.relations_entries == entries && t.relations_count == count) { out = t.relations_hash; return true; }
     std::uint64_t h = count;
     for (std::uint32_t i = 0; i < count; ++i) {
         const auto* c = load<const unsigned char*>(entries + i * weekly.registry_entry_stride + weekly.registry_entry_object_offset);
@@ -261,7 +263,7 @@ bool every_relation(Table& t, std::uint64_t sequence, std::uint64_t& out) noexce
         h = mix(h, load<std::uint32_t>(c + weekly.country_id_offset));
         if (!mix_table(h, c, bound.relations_data, bound.relations_count, 1)) return false;
     }
-    t.relations_sequence = sequence; t.relations_hash = h;
+    t.relations_sequence = sequence; t.relations_hash = h; t.relations_entries = entries; t.relations_count = count;
     out = h;
     return true;
 }

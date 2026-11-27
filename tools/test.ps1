@@ -165,8 +165,7 @@ try {
     # Fast save writer (Caspar): fixture from tools\save_writer.py --fixture.
     Invoke-RecordedTest 'fast save writer: the engine writer routines, plain and hooked, over random save text' "$out\save_writer_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_fast_writer'
     # Save sections (Melchior, M-65): the save split and the save watch, over the same fixture (the engine's writer routines).
-    Invoke-RecordedTest 'save split: splice, section hook path, split saves equal the serial save after a verifying save, refusals' "$out\save_sections_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_split'
-    Invoke-RecordedTest 'save watch: each save section in its own window, a store outside its output logged under its section' "$out\save_sections_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin", 'watch') 'country_write_watch'
+    Invoke-RecordedTest 'save split and save watch: splice, section hook path, split saves equal the serial save after a verifying save, refusals; each save section in its own window' "$out\save_sections_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_split'
     Invoke-RecordedTest 'save sections: the 71 section runs match the executable, wrong manifests caught, the save verdicts need a watched window' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_save_sections.py")
     # Single pop-job pass (Caspar): fixture from tools\pop_jobs_single_pass.py --fixture.
     Invoke-RecordedTest 'single pop-job pass: the engine daily caller, two passes plain and one hooked' "$out\pop_jobs_single_pass_test.exe" @($BuildId, "$FixtureDirectory\pop_jobs_single_pass.bin") 'pop_jobs_single_pass'
@@ -204,6 +203,8 @@ try {
     # The merged build (Caspar, I2): the release defaults the loader and the injector start, and every feature together
     # on both reviewed builds with no double detour and no overlapping write (tools\hook_overlaps.py).
     Invoke-RecordedTest 'merged build: release defaults written and read, every feature together without a double detour or an overlapping write' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_merged_build.py", $out)
+    # I8 (Balthazar, B-34): the lifecycle audit of the DLL's sources (tools\lifecycle_audit.py): threads, unloading, the latch's undo, the detour queue.
+    Invoke-RecordedTest 'I8 lifecycle audit: threads, no unloading, the latch undoes every change kind, detours queued and applied together' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_lifecycle_audit.py", $out)
     # I3 (Melchior): the shipped DLL and loader touch no script, defines, localisation or mod file (tools\i3_audit.py).
     Invoke-RecordedTest 'I3 audit: the shipped binaries read and write only their own files and name no script path' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_i3_audit.py", $out)
     # A8, first half (Melchior, M-64): the AI, message and save facts research\Main Thread Offload.md rests on (tools\main_thread_offload.py).

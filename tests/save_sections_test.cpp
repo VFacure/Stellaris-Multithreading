@@ -1,7 +1,7 @@
 // The save's sections (Melchior, M-65; save_split.hpp): the save split and the write watch's `save` windows.
 //
-//   save_sections_test <build-id> <save_writer.bin>           splice, mid-routine path, split
-//   save_sections_test <build-id> <save_writer.bin> watch     the save watch (a process binds the watch once)
+//   save_sections_test <build-id> <save_writer.bin>           splice, mid-routine path, split, then itself with `watch`
+//   save_sections_test <build-id> <save_writer.bin> watch     the save watch alone (a process binds the watch once)
 //
 // The engine's own memory-file and writer routines run here, relocated out of the executable (Caspar's save writer
 // fixture), behind the fast save writer's production hooks, as in the game. A model gamestate writer writes a header
@@ -647,6 +647,21 @@ int main(int argc, char** argv) {
     alone("a file position before the end", [] { start_behind = true; }, [] { start_behind = false; });
 
     check(MH_DisableHook(MH_ALL_HOOKS) == MH_OK && MH_Uninitialize() == MH_OK, "unhooked");
+    // The save watch, in a process of its own: the watch is bound once per process.
+    {
+        char self[MAX_PATH];
+        check(GetModuleFileNameA(nullptr, self, MAX_PATH) < MAX_PATH, "find the test's own path");
+        std::string command = "\"" + std::string(self) + "\" " + argv[1] + " \"" + argv[2] + "\" watch";
+        STARTUPINFOA startup{}; startup.cb = sizeof(startup);
+        PROCESS_INFORMATION child{};
+        std::fflush(stdout);
+        check(CreateProcessA(self, command.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &startup, &child), "start the save watch run");
+        WaitForSingleObject(child.hProcess, INFINITE);
+        DWORD exit_code = 1;
+        GetExitCodeProcess(child.hProcess, &exit_code);
+        CloseHandle(child.hThread); CloseHandle(child.hProcess);
+        check(exit_code == 0, "the save watch run passes");
+    }
     std::printf("save_sections_test: %d splices equal a naive build; the mid-routine path makes the run's call and is restored; "
                 "%d split saves (%zu bytes) equal the serial save after their verifying save; a dirty section is refused; "
                 "%d saves the split leaves alone\n", splices, saves, bytes, refusals);

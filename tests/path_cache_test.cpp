@@ -1162,6 +1162,69 @@ int main(int argc, char** argv) {
         check(smt::path_cache_thread_counts().carried == 0, "without path_keep_days no path outlasts its day");
     }
 
+    // ==== lifecycle (B-34): the main menu, a new game, and the hooks switched off =====================================
+    int lifecycle_cases = 0;
+    {
+        check(smt::configure_path_cache(image, *W, *L, true, true, &test_clock, true, true), "all path features configure for the lifecycle");
+        std::int32_t day_for_lifecycle = 7000;
+        const auto call_rebuild_all = [&](int which) {
+            for (auto& v : writer_arguments) v = (static_cast<std::uint64_t>(rnd(1, 1 << 30)) << 20) | rnd(0, 1 << 20);
+            writer_arguments[0] = reinterpret_cast<std::uint64_t>(country(rnd(0, country_count - 1)));
+            rebuild_change = 0;
+            rebuilders[which](writer_arguments[0], writer_arguments[1], writer_arguments[2], writer_arguments[3], writer_arguments[4]);
+        };
+        std::vector<Query> some;
+        for (int k = 0; k < 40; ++k) some.push_back(random_query());
+        const auto all_exact = [&](const char* what) {
+            // The ETA and route throttles keep a path for eta_max_age_ms by design; the clock moves past it for each phase.
+            test_now += L->eta_max_age_ms + 1;
+            for (std::size_t k = 0; k < some.size(); ++k) {
+                check(engine_agrees(fleet_calls[k % fleet_call_count], some[k]), what);
+                check(engine_agrees(eta_call, some[k]), what);
+                ++lifecycle_cases;
+            }
+        };
+        const auto warm_all = [&] { for (std::size_t k = 0; k < some.size(); ++k) { Out o; ask(fleet_calls[k % fleet_call_count], o, some[k]); } };
+        // The main menu: the engine has no game state yet. Every request is the engine's, and nothing is kept or counted as a hit.
+        warm_all();
+        void* const state = get<void*>(image + W->game_state_global_rva);
+        put<void*>(image + W->game_state_global_rva, nullptr);
+        smt::path_cache_thread_counts();
+        all_exact("at the menu (no game state) every request is the engine's");
+        check(smt::path_cache_thread_counts().hits == 0, "at the menu nothing is served from the cache");
+        put<void*>(image + W->game_state_global_rva, state);
+        // Game state present, but no countries and no storms yet (a new game being made): lasting keys are refused, never a crash.
+        void* const countries_global = get<void*>(image + W->country_registry_global_rva);
+        void* const storms_global = get<void*>(image + L->storm_table_rva);
+        put<void*>(image + W->country_registry_global_rva, nullptr);
+        smt::path_cache_thread_counts();
+        warm_all(); set_day(++day_for_lifecycle);
+        all_exact("with no country registry every request is the engine's");
+        check(smt::path_cache_thread_counts().carried == 0, "with no country registry no path outlasts its day");
+        put<void*>(image + W->country_registry_global_rva, countries_global);
+        put<void*>(image + L->storm_table_rva, nullptr);
+        warm_all(); set_day(++day_for_lifecycle);
+        all_exact("with no storm table every request is the engine's");
+        put<void*>(image + L->storm_table_rva, storms_global);
+        // A new game: a new world and a new day count that may repeat an old one. The galaxy builder runs (the epoch
+        // moves) and every table is rebuilt (the sequence moves), as the engine does; no path of the old game is served.
+        warm_all();
+        move_world();
+        for (int c = 0; c < country_count; ++c) { for (auto& b : tables[c].lanes) b ^= 1; bind_tables(c); }
+        set_day(1000);
+        call_writer(builder, 0);
+        for (int which = 0; which < 3; ++which) call_rebuild_all(which);
+        all_exact("a new game starts with none of the old game's paths");
+        lifecycle_cases += 0;
+        // The hooks off (the latch's shutdown): every entry goes back to the engine's routine; a call afterwards is the engine's.
+        smt::path_cache_thread_counts();
+        check(MH_DisableHook(MH_ALL_HOOKS) == MH_OK, "disable every hook");
+        all_exact("with every hook off the engine answers");
+        check(smt::path_cache_thread_counts().hits == 0, "with every hook off nothing is served from the cache");
+        check(MH_EnableHook(MH_ALL_HOOKS) == MH_OK, "enable the hooks again");
+        std::printf("lifecycle: %d cases (menu, no registry, no storms, a new game, hooks off) equal to the engine's\n", lifecycle_cases);
+    }
+
     check(MH_DisableHook(MH_ALL_HOOKS) == MH_OK && MH_Uninitialize() == MH_OK, "remove the hooks");
     std::printf("path cache: 24 rounds x %d threads x 600 requests equal to the engine's request; %llu kept, %llu computed, "
                 "%llu for a human's fleets; searches %llu; %d refusals checked\n",

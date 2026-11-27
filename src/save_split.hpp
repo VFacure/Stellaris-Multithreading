@@ -49,7 +49,7 @@ bool save_sections_routines_match(const unsigned char* base, const BuildAdapter&
 bool configure_save_sections(unsigned char* base, const BuildAdapter& build, SaveSectionsMode mode,
                              const wchar_t* parallel_list = nullptr) noexcept;
 // The file name of the parallel list, beside the DLL.
-inline constexpr wchar_t save_parallel_list_name[] = L"stellaris_mt_save_parallel.txt";
+inline constexpr wchar_t save_parallel_list_name[] = L"stellaris_mt_save_parallel.ini";
 // Writes the prepared section sites (or their original bytes back, with `restore`), by the code-patch rules.
 bool apply_save_sections(bool restore = false) noexcept;
 

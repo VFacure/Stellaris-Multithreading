@@ -148,7 +148,7 @@ A session also refuses, and the save runs exactly as without the feature, when:
 - the token table is not built for every id.
 
 **Which sections are parallel.** Each manifest section has a `parallel` flag, false until the sitting. For the
-sitting itself, a file beside the DLL, `stellaris_mt_save_parallel.txt` (one key per line), replaces the flags, so the
+sitting itself, a file beside the DLL, `stellaris_mt_save_parallel.ini` (one key per line), replaces the flags, so the
 Star can turn on the clean sections in the pause after step C without a rebuild. The kit writes it from the Star's go
 and removes it afterwards. For release, the Star copies the verdicts into the manifest's flags.
 

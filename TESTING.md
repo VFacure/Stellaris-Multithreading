@@ -179,7 +179,7 @@ that a moving fleet's line never trails it for more than a moment.
 diagnostic (`0,1` with all four candidates and `save`, ending with one save by the owner), a pause in which the Star
 reads the diagnostic and writes `star_go.json` (features to add, save sections to split), the modded profile
 (`smt_inject.exe ... defaults+name+...` on the merged build, the go's save sections in
-`stellaris_mt_save_parallel.txt` beside the DLL for that session only) and the vanilla profile, one game session each,
+`stellaris_mt_save_parallel.ini` beside the DLL for that session only) and the vanilla profile, one game session each,
 every one from a fresh copy of the same save. Without a go in time, the modded profile runs on the release defaults. It reads the game date from the process
 (read-only) and times exactly the same game days in A and B, so `summary.json` compares seconds per game day. It backs
 up the settings files and the save's whole folder, writes nothing into the game folder, and restores and checks
@@ -191,7 +191,7 @@ stand-in game and injector, from both PowerShell editions.
 ## Second-word bit 46: the save split
 
 `save_split` is off by default: it waits for the sitting's save watch. With it on, the save sections the manifest (or,
-for the sitting, `stellaris_mt_save_parallel.txt`) marks parallel are written on worker threads when the save's writer
+for the sitting, `stellaris_mt_save_parallel.ini`) marks parallel are written on worker threads when the save's writer
 returns, and spliced in their order. The first save of a session writes them both ways and compares them; a difference
 turns the split off for the session. In the profile, expect a shorter save pause, never a different save file. Roll back
 by turning it off. A live test should load a save written with it on, and compare it byte for byte with one written
@@ -206,6 +206,17 @@ one short burst of worker activity at the start of each day. A run that the safe
 once on the main thread, so discards cost time, never a wrong value. The DLL keeps the counts: `SMT_ResearchSplitCounts`
 reports passes, kept and discarded runs and why. Roll back by turning it off in `stellaris_mt.ini`. A live test
 should watch for a stutter at the change of day and for any error popup.
+
+## Second-word bits 2 to 6: the country pieces and ships monthly
+
+`piece_research`, `piece_projects`, `piece_diplomacy`, `piece_detection` and `ships_monthly` are off by default and stay
+off until the A3 sitting reads clean for their piece (`research/A3 Diagnostic Run.md`, *Reading the result*). Turned on,
+a piece runs for every AI empire on worker threads at its first call of the day, and ships monthly runs every fleet's
+monthly work on the safety net. In the profile, expect one burst of worker activity per piece at the start of each day
+(for ships, of each month), and a shorter country loop. `SMT_CountryPieceCounts` and `SMT_ShipsMonthlyCounts` report
+passes, empires or fleets, skipped calls, deferred and refused posts, and the net's counts. Roll back by turning the bit
+off in `stellaris_mt.ini`. A live test should watch for an error popup, a message that arrives twice or never, and a
+stutter at the change of day.
 
 ## What to measure
 

@@ -5,6 +5,17 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **Whole country pieces on worker threads, waiting for the sitting** (A7 option 1, Caspar, C-102). Second word, bits
+  2 to 5: `piece_research`, `piece_projects`, `piece_diplomacy` and `piece_detection` each run one piece of an AI
+  empire's daily update for every AI empire on the worker threads at the start of the day. They are off until the
+  owner's diagnostic run shows that piece writes nothing shared. Beneath them, three enablers: each worker gets its own
+  null message (the one the game shares between empires that receive no messages), posts wait and are made in country
+  order, and random numbers come from each empire's own stream, including the batch form and the scoped-seed routine
+  the portrait selector uses.
+- **The safety net fences below a page** (A7, Caspar, C-102): a fence range can belong to one run, which may write it.
+  A discarded run's own writes are put back before it runs again serially.
+- **Ships monthly on the net** (A6 target #4, Caspar, C-102). Second word, bit 6 `ships_monthly`, off until the
+  evidence covers a fleet's ships: the monthly per-fleet work runs on the net, one run per fleet.
 - **The save, watched and split** (A8, Melchior, M-65). The write watch gets the word `save`: each of a save's 71
   sections runs in its own watch window, and `tools/analyze_write_watch.py` names the sections that write nothing but
   their own output. Second word, bit 46 `save_split` (off until the sitting's verdicts): those sections are written on

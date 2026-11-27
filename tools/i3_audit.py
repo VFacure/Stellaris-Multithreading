@@ -42,7 +42,11 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
                                                         "INI refuses (injector-only)"),
     ("src/country_write_watch.cpp", "WriteFile"): (1, "appends to stellaris_mt_a3.jsonl (diagnostic only)"),
     ("src/country_write_watch.cpp", "GetModuleFileNameW"): (1, "names a module in a diagnostic log line"),
-    ("src/extension.cpp", "GetModuleFileNameW"): (1, "puts the diagnostic log beside the DLL"),
+    ("src/extension.cpp", "GetModuleFileNameW"): (2, "puts the diagnostic log, and the save split's parallel list, beside "
+                                                      "the DLL"),
+    ("src/save_split.cpp", "CreateFileW"): (1, "opens stellaris_mt_save_parallel.ini read-only when it exists: the "
+                                               "sitting's list of save sections to split (save_split, off by default)"),
+    ("src/save_split.cpp", "ReadFile"): (1, "reads that list"),
     ("src/loader/winmm_proxy.cpp", "CreateFileW"): (2, "reads stellaris_mt.ini; writes stellaris_mt.log"),
     ("src/loader/winmm_proxy.cpp", "ReadFile"): (1, "reads stellaris_mt.ini"),
     ("src/loader/winmm_proxy.cpp", "WriteFile"): (1, "writes stellaris_mt.log, one short file per start"),
@@ -66,7 +70,8 @@ SCRIPT_PATH = re.compile(
     r"history|music|sound|mod)[\\/]|\.(?:txt|yml|yaml|mod|gui|gfx|asset|shader|csv)\b|descriptor\.mod|"
     r"Paradox Interactive|dlc_load\.json|settings\.txt|game_data\.json")
 # File names the product owns. Any other `name.ext` with a file extension in a binary is reported.
-OWNED_FILES = {"stellaris_mt.dll", "stellaris_mt.ini", "stellaris_mt.log", "stellaris_mt_a3.jsonl", "stellaris.exe"}
+OWNED_FILES = {"stellaris_mt.dll", "stellaris_mt.ini", "stellaris_mt.log", "stellaris_mt_a3.jsonl", "stellaris_mt_save_parallel.ini",
+               "stellaris.exe"}
 FILE_NAME = re.compile(r"(?i)\b[\w.-]+\.(?:dll|ini|log|jsonl|json|exe|txt|yml|mod|sav|csv|zip)\b")
 # System modules a binary may name (imports and runtime lookups by name). Not files the product drops.
 SYSTEM_MODULES = re.compile(r"(?i)^(?:kernel32|kernelbase|ntdll|advapi32|user32|bcrypt|psapi|winmm|ucrtbase|"
@@ -81,7 +86,8 @@ FORBIDDEN_IMPORTS = re.compile(
     r"_wremove|remove|_wrename|rename|_wunlink|_unlink|_findfirst\w*|_wfindfirst\w*)$")
 # File APIs a binary may import, and why. Third-party entries come from mimalloc and the mingw C runtime.
 ALLOWED_IMPORTS = {
-    "CreateFileW": "the build check reads stellaris.exe; the loader reads the INI and writes its log; the diagnostic log",
+    "CreateFileW": "the build check reads stellaris.exe; the loader reads the INI and writes its log; the diagnostic log; "
+                   "the save split reads its parallel list",
     "ReadFile": "the same reads",
     "WriteFile": "the loader's log and the diagnostic log; the C runtime's console output (no console in the game)",
     "GetFileSizeEx": "the loader sizes the INI before reading it",

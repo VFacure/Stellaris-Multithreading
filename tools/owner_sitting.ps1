@@ -12,7 +12,7 @@ One run of this script walks the owner through every in-game test that is left, 
                         the verdicts. No go within StarGoSeconds: B runs on the release defaults alone.
   B  modded profile     the same save, a warm-up, then ProfileDays days at the fastest speed, timed day by day, with a
                         sampler capture: the release defaults plus the Star's features (`smt_inject.exe ...
-                        defaults+name+...`), and the Star's save sections in stellaris_mt_save_parallel.txt beside the DLL
+                        defaults+name+...`), and the Star's save sections in stellaris_mt_save_parallel.ini beside the DLL
                         (removed again afterwards). So the profile measures the final configuration. This is also the
                         load check of the merged build.
   A  vanilla profile    the same save, warm-up, days and speed as B. No DLL.
@@ -366,9 +366,9 @@ function Wait-StarGo {
         $go.status = 'accepted'
         if ($enable.Count) { $script:masks.release = 'defaults+' + ($enable -join '+') }
         if ($sections.Count) {
-            $list = Join-Path $script:build 'stellaris_mt_save_parallel.txt'
+            $list = Join-Path $script:build 'stellaris_mt_save_parallel.ini'
             if ((Test-Path -LiteralPath $list) -and -not $script:listBackup) {
-                $script:listBackup = Join-Path $script:out 'stellaris_mt_save_parallel.before.txt'
+                $script:listBackup = Join-Path $script:out 'stellaris_mt_save_parallel.before.ini'
                 Copy-Item -LiteralPath $list -Destination $script:listBackup
             }
             [IO.File]::WriteAllText($list, "# The owner's sitting: the save sections the Star found clean (star_go.json).`n" + ($sections -join "`n") + "`n",

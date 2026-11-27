@@ -2,6 +2,103 @@
 
 Updated 2026-11-27.
 
+## 2026-11-27 (B-34, Balthazar): lifecycle robustness of every hook (I8)
+
+`research/Lifecycle Robustness.md` has the verdict per feature and the five stages (injection mid-game, load and menu,
+new game, the multiplayer latch, exit).
+
+- **No crash path found at process level.** The DLL never unloads (pinned, `DllMain` empty, no `MH_Uninitialize` or
+  `FreeLibrary`). It starts two kinds of thread (the latch's watcher and the pool's detached workers, never joined). The
+  latch's shutdown undoes all five change kinds after disabling every detour but the heap hooks.
+- **`tools/lifecycle_audit.py`** checks those facts on the sources, and `tests/test_lifecycle_audit.py` (in `test.ps1`)
+  catches 18 of 18 mutations of them. It also lists the 10 global reads with no visible null test: each is an inlined engine
+  lookup that falls back to the engine's null object, or a scalar.
+- **One hardening fix:** `path_keep_days`' per-country memo now needs the same country object, and the relation hash the
+  same registry address and count, so a load or new game that reuses an id or address cannot serve a stale hash.
+- **A lifecycle phase in `tests/path_cache_test.cpp`** (200 cases): no game state (the menu), no country registry, no storm
+  table, a new game that repeats a day count, and every hook off. Each request is the engine's.
+- **One known one-time effect:** `pulse_spread` injected mid-month repeats a pulse once for a country whose day is later; a
+  latch trip mid-month skips one.
+- **Not shown:** nothing ran in the game; per-feature menu behaviour outside the path group is by reading plus the audit;
+  the static destructors at exit and the rebuild-while-hashing guard are untested.
+
+RUN_LINE
+
+Shared files, my entries only: `tools/test.ps1` (one `Invoke-RecordedTest` row for the audit).
+
+## 2026-11-27 (C-102, Caspar): A7 option 1 built, off by default (the enablers, four pieces); the sub-page fence; target #4 built
+
+`research/Country Daily Split.md`, *A7*, has the design and the evidence. Nothing here was run in the game.
+
+**The three enablers** (`src/split_enablers.*`). Each hook is the engine's routine outside a split.
+
+- *A worker's own null message.* Inside a split, the build `0x3c2510` hands an empire that receives no messages a new
+  null message instead of the shared one (`[0x333f970]`): engine operator new, zeroed, default constructor `0x3b9a40`,
+  and a copy of the null message's two vtables whose destructor slots are the ordinary message's. Reading the
+  initialiser found why the copy is needed: the null message's own destructor `0x20dee0` clears the shared pointer and
+  frees its protected region.
+- *Posts deferred.* The post `0x3c2620` and the post-or-destroy wrapper `0x3c2770` record real messages and answer
+  true; the replay posts them in country order and destroys a refused one. A null message answers false, as its slot 7
+  does. All 12 direct callers of the post either ignore its result or destroy a refused message unless it is the shared
+  one, so ownership ends where it ends serially.
+- *Random numbers.* The generator `0x1c2df80`, its batch form `0x1c2e1b0` and the scoped-seed routine `0x10dea60` are
+  routed to the bound stream. 18 routines touch the generator's words: the other 15 run at load, save, new game,
+  hotjoin or multiplayer commands, or only read them. By direct calls the pieces reach the generator, a seed-reading log
+  line, and (diplomacy, through the portrait selector) the scoped seed, which runs on a zero stream under one lock.
+
+**The four pieces** (`src/country_pieces.*`; second word bits 2-5 `piece_research`, `piece_projects`, `piece_diplomacy`,
+`piece_detection`). At a piece's first call of the day, one split runs it for every AI empire the loop will not kill
+today (the loop's own read-only kill predicate `0x7b7b00`), with streams, own null messages and deferred posts. An
+empire's own call then returns at once. The diplomacy piece gets the game date, as the loop passes it. The research
+piece shares research_split's hook. All four are **evidence-gated**: `evidence_gated_features` in
+`src/feature_names.hpp` keeps them out of the release defaults until the sitting reads clean for each.
+`research/A3 Diagnostic Run.md` says which verdict switches which bit.
+
+**The sub-page fence** (`src/country_safety_net.*`, `FenceRange::owner`). A range may belong to one run, whose engine code
+writes it through a single step with the other runners held. Building it found a flaw in the first design: a discarded
+run's own writes had already landed, and its serial call would make them twice. The net now copies every owned range
+before the pass and puts a discarded run's back. `step_neighbours` optionally steps engine writes to unowned bytes of
+a fenced page.
+
+**Target #4, ships monthly** (second word bit 6 `ships_monthly`, `src/ships_monthly.*`, evidence-gated). The monthly
+loop calls three routines per fleet, each with exactly one caller: the update `0xd77720`, then the navy and growth pair
+for an owner whose type has the flag. At the first update of a day, the net runs all three for every CFleet of the
+game state's id array. Each fleet is its run's own range; the countries and watched globals are fenced for everyone.
+A CFleet is `0x13a8` bytes (deleting destructor `0xd71f70`), not 1.1 KB as recorded before. It waits because a fleet's
+ships are not fenced, and every own write is stepped, so only the profile can say it gains.
+
+**Evidence.**
+
+- `tools/split_enablers.py` and `tools/ships_monthly.py` check every fact above against the executable
+  (`research/private/4_6_0_6b23d65a/split_enablers_discovery.json`, `ships_monthly_discovery.json`). Each refused three
+  wrong manifest values.
+- `tests/country_pieces_test.cpp`: three weeks of a model galaxy behind the real hooks, with thunks at the reviewed RVAs
+  of the fake image. It checks own null messages (the shared one never written or destroyed), posts in country order,
+  every refused or unposted message freed exactly once, streams, the zero-seed scoped routine on every worker, the kill
+  predicate, the date argument, and multiplayer.
+- `tests/safety_net_owner_test.cpp`: 400 passes over 40 objects sharing pages, equal to the serial run.
+- `tests/ships_monthly_test.cpp`: 24 months of fleets of the reviewed size on shared pages. Each call is made once a
+  month, cross-fleet and country writers run serially, and each fleet holds exactly one month's work.
+- 20 of 20 source mutations caught, from scratch copies: 11 of the enablers and pieces, 4 of the fence, 5 of ships
+  monthly. `country_safety_net_test` and `research_split_test` still pass.
+- `tools/hook_overlaps.py` passes on both builds, with the defaults and with every feature. `FEATURES.md` regenerated.
+- The unmodified `toolsuild.ps1 -OutputDirectory build-merged` built clean (one warning, Melchior's known
+  `tests/fleet_intel_cache_test.cpp:161`), DLL `fa394efb…5856b88`, with every worker's work of that moment. The
+  recorded run `research/private/4_6_0_6b23d65a/validation_build-merged.json` reads **failed**: 56 of 57 groups passed,
+  including this item's four and the owned-process injection test. It stopped at `path_cache_test` ("a new game starts
+  with none of the old game's paths"), Balthazar's B-32 work, whose source and test changed during the build. The 18
+  groups after it, run by hand on the same folder, pass, except the I3 audit. It fails on Melchior's in-flight
+  `save_split` list file (`stellaris_mt_save_parallel.ini`, its CreateFileW/ReadFile, and a second
+  GetModuleFileNameW). Neither failure touches this item's code. The recorded run needs repeating once both land.
+
+**Files.** New: `src/split_enablers.*`, `src/country_pieces.*`, `src/ships_monthly.*`, `tests/country_pieces_test.cpp`,
+`tests/safety_net_owner_test.cpp`, `tests/ships_monthly_test.cpp`, `tools/split_enablers.py`, `tools/ships_monthly.py`,
+and the two discovery reports. Changed: `src/country_safety_net.*`, `src/research_split.*`, `src/extension.cpp`,
+`src/smt_api.hpp`, `src/feature_names.hpp`, `src/build_adapter.hpp`, both manifests, `tools/generate_build_adapters.py`
+(and the adapters), `tools/hook_overlaps.py`, `tools/features_table.py`, `tools/build.ps1`, `tools/test.ps1`,
+`tests/settings_file_test.cpp`, `tests/test_merged_build.py`, `FEATURES.md`, README, TESTING, CHANGELOG,
+`research/Country Daily Split.md`, `research/Serial Targets.md`, `research/A3 Diagnostic Run.md`.
+
 ## 2026-11-27 (M-65, Melchior): the save watch (choice `save`), the save split (second word, bit 46, `save_split`, off), the sitting reordered
 
 **The save's sections.** `tools/save_sections.py` derives them from the gamestate writer `0x2e0c80`. The writer makes 74
@@ -31,7 +128,7 @@ to open and close a save's session.
   - storage inside the blob;
   - a self-pointing writer;
   - an unbuilt token table.
-  No manifest section is parallel yet. For the sitting, `stellaris_mt_save_parallel.txt` beside the DLL replaces the
+  No manifest section is parallel yet. For the sitting, `stellaris_mt_save_parallel.ini` beside the DLL replaces the
   flags without a rebuild.
 
 **Proof.** `tests/save_sections_test.cpp` runs on the engine's own writer routines (Caspar's `save_writer.bin`)
