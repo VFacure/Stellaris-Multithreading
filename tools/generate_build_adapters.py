@@ -29,7 +29,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -58,7 +58,9 @@ SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_em
 NEEDS.update({name: [] for name in SECOND_WORD_FEATURES})
 # Country pieces (Caspar, A7 option 1): each runs a whole piece of the country daily update on the worker pool.
 PIECE_FEATURES = ('piece_research', 'piece_projects', 'piece_diplomacy', 'piece_detection')
-SERIAL_FEATURES += tuple(name for name in SECOND_WORD_FEATURES if name != 'research_split' and name not in PIECE_FEATURES)
+# Ships monthly (Caspar, A6 target #4): the monthly per-fleet work on the safety net.
+SHIPS_FEATURES = ('ships_monthly',)
+SERIAL_FEATURES += tuple(name for name in SECOND_WORD_FEATURES if name != 'research_split' and name not in PIECE_FEATURES + SHIPS_FEATURES)
 # The save split (Melchior, M-65) writes save sections on worker threads, so it needs the multiplayer guard.
 SERIAL_FEATURES = tuple(name for name in SERIAL_FEATURES if name != 'save_split')
 # Code patches (Balthazar): features whose only effect is a reviewed in-place patch (src/code_patch.hpp).
@@ -1687,6 +1689,37 @@ def split_enablers_literal(ident, manifest, mask, lines):
                            [f'{ident}_split_pieces', str(len(e['pieces']))]) + '}')
 
 
+
+SHIPS_ROUTINES = ('monthly_update', 'fleet_update', 'navy', 'growth', 'fleet_deleting_destructor')
+SHIPS_FIELDS = ('fleet_ids_offset', 'fleet_count_offset', 'fleet_registry_global_rva', 'fleet_id_offset', 'fleet_vtable_rva',
+                'fleet_size', 'owner_offset', 'null_country_global_rva', 'country_type_offset', 'type_flag_offset',
+                'type_flag_mask')
+
+
+def check_ships_monthly(build, ships, mask):
+    name = f'{build}.ships_monthly'
+    if not all(mask & FEATURES[f] for f in ('country_write_watch', 'weekly_ai')) or not any(mask & FEATURES[f] for f in PIECE_FEATURES):
+        raise SystemExit(f'{name}: needs country_write_watch (countries, globals), weekly_ai (registries) and the split '
+                         'enablers (the pieces qualified) for the streams')
+    for key in SHIPS_ROUTINES:
+        check_routine(f'{name}.{key}', dict(ships[key], externals=[]))
+    values = {k: hexnum(ships[k], f'{name}.{k}') for k in SHIPS_FIELDS}
+    if values['fleet_size'] < 0x400 or values['fleet_size'] % 8:
+        raise SystemExit(f'{name}.fleet_size must be a multiple of 8, at least 0x400')
+    if values['owner_offset'] + 4 > values['fleet_size'] or values['fleet_id_offset'] + 4 > values['fleet_size']:
+        raise SystemExit(f'{name}: the owner and id fields lie inside the fleet')
+    if not 0 < values['type_flag_mask'] < 0x100:
+        raise SystemExit(f'{name}.type_flag_mask is one byte')
+
+
+def ships_monthly_literal(manifest, mask):
+    if not mask & FEATURES['ships_monthly']:
+        return '{}'
+    e = manifest['ships_monthly']
+    routine = lambda x: f'{{{x["rva"]},{x["size"]},"{x["sha256"]}"}}'
+    return '{' + ','.join([routine(e[k]) for k in SHIPS_ROUTINES] + [e[k] for k in SHIPS_FIELDS]) + '}'
+
+
 def scripted_trigger_literal(manifest, mask):
     if not mask & FEATURES['scripted_trigger_cache']:
         return '{}'
@@ -1895,6 +1928,10 @@ def load(path):
         check_split_enablers(build, manifest['split_enablers'], manifest, mask)
     elif 'split_enablers' in manifest:
         raise SystemExit(f'{build}: split enabler data present while no piece is qualified')
+    if mask & FEATURES['ships_monthly']:
+        check_ships_monthly(build, manifest['ships_monthly'], mask)
+    elif 'ships_monthly' in manifest:
+        raise SystemExit(f'{build}: ships monthly data present while the feature is not qualified')
     if mask & FEATURES['combat_skip_empty']:
         check_combat_skip_empty(build, manifest['combat_skip_empty'])
     elif 'combat_skip_empty' in manifest:
@@ -2168,6 +2205,7 @@ def adapter_header(manifest, mask):
               f'    {galaxy_offscreen_literal(manifest, mask)},',
               f'    {scripted_trigger_literal(manifest, mask)},',
               f'    {split_enablers},',
+              f'    {ships_monthly_literal(manifest, mask)},',
               f'    {save_sections}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'

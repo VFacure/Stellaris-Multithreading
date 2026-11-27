@@ -6,12 +6,13 @@ is stale.
 
 **The release defaults** are one function, `release_features()` in `src/release_defaults.hpp`: every feature the
 running build offers, except the observers (`task_trace`, `fleet_trace`), which only time spans, and the
-injector-only `country_write_watch`, a diagnostic. `tools/build.ps1` writes them into the build folder's
+injector-only `country_write_watch`, a diagnostic, and the evidence-gated country pieces (`piece_*`), each of
+which waits for the owner's A3 sitting to read clean for it. `tools/build.ps1` writes them into the build folder's
 `stellaris_mt.ini` with `smt_settings.exe`, which the loader reads, and `smt_inject PID DLL defaults` starts the same
 set. `tools/hook_overlaps.py` checks that all of them, and every feature at once, install without a double detour
 or an overlapping write.
 
-On 4.6.0 (4_6_0_6b23d65a) 59 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
+On 4.6.0 (4_6_0_6b23d65a) 60 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
 bit is the power of two inside its word. Owners follow `BACKLOG.md`'s ranges. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
@@ -73,9 +74,16 @@ bit is the power of two inside its word. Owners follow `BACKLOG.md`'s ranges. Th
 | `ai_build_plan_skip` | 1 | 63 | on | Melchior | standalone passed | disabled | `ai_build_plan_test` | The weekly walk passes over an item it cannot order instead of stopping there. |
 | `country_write_watch` | 2 | 0 | off (injector only) | Caspar | standalone passed | disabled | `country_write_watch_test` | Diagnostic for the country split: while a chosen subtree of one country's daily update runs, every other country and the listed shared globals are write-protected, and each acce... |
 | `research_split` | 2 | 1 | on | Caspar | standalone passed | disabled | `country_safety_net_test`, `country_safety_net_test` | The research speed modifiers of the AI empires that compute them today are computed in parallel at the start of the day, on the safety net: every country object and the watched... |
+| `piece_research` | 2 | 2 | off (waits for the A3 sitting) | Caspar | standalone passed | disabled | `country_pieces_test` | One whole piece of the country daily update runs for every AI empire on the worker pool at the start of the day, with each empire's own random stream, its own null message and i... |
+| `piece_projects` | 2 | 3 | off (waits for the A3 sitting) | Caspar | standalone passed | disabled | `country_pieces_test` | Second mask word, bit 3 (Caspar, A7 option 1, C-102). |
+| `piece_diplomacy` | 2 | 4 | off (waits for the A3 sitting) | Caspar | standalone passed | disabled | `country_pieces_test` | Second mask word, bit 4 (Caspar, A7 option 1, C-102). |
+| `piece_detection` | 2 | 5 | off (waits for the A3 sitting) | Caspar | standalone passed | disabled | `country_pieces_test` | Second mask word, bit 5 (Caspar, A7 option 1, C-102). |
+| `ships_monthly` | 2 | 6 | off (waits for the A3 sitting) | Caspar | standalone passed | disabled | `ships_monthly_test` | CGameState::MonthlyUpdate's per-fleet work runs on the safety net, one run per fleet, each fleet its run's own range on the sub-page fence; off by default until the A3 evidence... |
 | `galaxy_offscreen_skip` | 2 | 21 | on | Balthazar | standalone passed | disabled | `galaxy_offscreen_test` | A galaxy map system entry that is due but projects outside the viewport is neither prepared nor updated; it is refreshed with the engine's own refresh byte when it comes back on... |
 | `path_keep_days` | 2 | 22 | on | Balthazar | standalone passed | disabled | `path_cache_test` | A kept AI fleet path lasts across days until something the galaxy search reads changes (its parameters, the owner's path tables and intel, the relations, the storms, hyperlanes... |
+| `route_line_throttle` | 2 | 23 | on | Balthazar | standalone passed | disabled | `path_cache_test` | The route line of each of the player's selected fleets, asked for every drawn frame, is kept for 250 ms on the GUI thread and drawn again; the line can lag the fleet by that lon... |
 | `numeric_resource_amount` | 2 | 42 | on | Melchior | standalone passed | disabled | `numeric_fixes_test` | CEconomyCountryModule::AddResource keeps whole units in 64 bits instead of wrapping above 2,147,483,647 (numeric_fixes.hpp; from stellaris-engine-fixes, Anodarai, MIT, resource_... |
 | `pulse_spread` | 2 | 43 | on | Melchior | standalone passed | disabled | `pulse_spread_test` | An AI country's on_monthly_pulse_country and on_yearly_pulse_country fire on its own day of the month and year instead of the first; each still fires once a month and once a yea... |
 | `ai_threat_day_cache` | 2 | 44 | on | Melchior | standalone passed | disabled | `threat_cache_test` | The system threat sum the AI asks from its own call sites is kept per thread for one game day, for AI countries only; the hostile_military_power trigger and human countries comp... |
 | `scripted_trigger_cache` | 2 | 45 | on | Melchior | standalone passed | disabled | `scripted_trigger_cache_test` | Inside one country's AI update on a thread, a scripted trigger call site asked again for the same scope gets the answer it gave in that update; outside an update every evaluatio... |
+| `save_split` | 2 | 46 | off (waits for the A3 sitting) | Melchior | standalone passed | disabled | `save_sections_test` | The save sections the manifest marks parallel are written on the worker pool into private memory files and spliced into the save in section order; the first save of a process wr... |

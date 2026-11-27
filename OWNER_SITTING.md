@@ -1,7 +1,8 @@
 # The test sitting
 
 One sitting covers every in-game test that is left. You start the game three times, load the same save each time,
-and do what the PowerShell window tells you. Plan for about an hour. Nothing has to be sent back afterwards.
+and do what the PowerShell window tells you. Plan for about an hour and a quarter, including a pause of about ten
+minutes in the middle. Nothing has to be sent back afterwards.
 
 ## Before you start
 
@@ -17,29 +18,39 @@ powershell -ExecutionPolicy Bypass -File tools\owner_sitting.ps1 -Save "<the ful
 ```
 
 The script checks that `stellaris.exe` is the build it was made for. It backs up your settings and the save's folder,
-because autosaves land there, then walks you through three sessions.
+because autosaves land there, then walks you through three sessions, in this order:
 
 | Session | What it is | Speed |
 | --- | --- | --- |
-| A | The game as it is, no mod | fastest |
-| B | The same save, with the mod's full release build | fastest |
 | C | The same save, with the diagnostic for the multithreading split | normal |
+| *Pause* | **Wait for the Star's go, about 10 minutes.** The Star reads the diagnostic and switches on what it shows safe | |
+| B | The same save, with the mod's final build | fastest |
+| A | The game as it is, no mod | fastest |
 
 ## In each session
 
 1. **Start Stellaris** the way you always do and load the save named **`smt_sitting`**. It sits in the same list as
    your campaign. When it has loaded, leave it **paused** and press **Enter** in the PowerShell window.
 2. **Unpause** at the speed the window names, then leave the game alone.
-3. In sessions B and C the window asks you to **pause** after a few days (press Space), then **Enter**. It loads the mod,
-   then tells you to unpause again.
-4. When the window says so, **pause and close the game** (Esc menu, Quit, Exit to desktop). **Do not save.**
+3. In sessions C and B the window asks you to **pause** after a few days (press Space), then **Enter**. It loads the
+   mod, then tells you to unpause again.
+4. **At the end of session C only**, the window asks you to **save once**: pause, press Esc, click Save Game, keep the
+   name it offers, click Save. When the game shows the save is done, press **Enter**. This lets the diagnostic watch a
+   save.
+5. When the window says so, **pause and close the game** (Esc menu, Quit, Exit to desktop). Do not save again.
 
 The window counts the game days itself. It says when to keep the game running for a little longer.
 
+## The pause
+
+After session C the window says **"wait for the Star's go, about 10 minutes"**. Leave the window open and the game
+closed. The window carries on by itself when the Star is done, and then asks you to start session B.
+
 ## Afterwards
 
-The script restores your settings and the save's folder, then checks every file, and the game itself, by hash. It
-ends with **"Done, thank you!"**, and the Star reads the results folder it names.
+The script restores your settings and the save's folder, then checks every file, and the game itself, by hash. Your
+save from session C is removed with the rest. It ends with **"Done, thank you!"**, and the Star reads the results
+folder it names.
 
 If it says the restore could not be verified, leave the `backup` folder it names alone: it holds your files.
 

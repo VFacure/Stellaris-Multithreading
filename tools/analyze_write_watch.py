@@ -14,6 +14,12 @@ too: they are not the candidate's. Each candidate gets a verdict: `clean` (nothi
 apart from the random generator` (only random_state and random_last, which the per-country streams cover), or
 `touches shared state`.
 
+With the save watch (choice `save`, save_split.hpp) each section of a save is its own candidate, `save:<key>`. Its
+writes into its own output (the writer, the memory file, the blob and its storage) are not trapped, so a section that
+writes nothing else reads `clean`. Only `clean` lets a section be written on a worker: the random streams do not cover a
+save. The summary lists those sections under `save_parallel`, with their sites, for the manifest's `parallel` flags. With
+--manifest, a section that was never trapped is listed too, but only when a `save_section` line shows its window ran.
+
 The log's count lines are cumulative; the last one for a key is its total. A key with no count line was seen at
 least once (its trip line) and is counted as 1. A log that ends before its last totals line was written (the game was
 closed between two of them) undercounts by what happened since; the totals line used is printed.
@@ -41,7 +47,7 @@ def read_log(path):
             print(f'line {number}: not complete, left out')
             continue
         if record['type'] == 'start':
-            runs.append(dict(start=record, trips={}, counts={}, totals=None))
+            runs.append(dict(start=record, trips={}, counts={}, totals=None, watched_sections={}))
         elif not runs:
             raise SystemExit(f'line {number}: a {record["type"]} line before any start line')
         elif record['type'] == 'trip':
@@ -50,6 +56,9 @@ def read_log(path):
             runs[-1]['counts'][record['key']] = record['count']
         elif record['type'] == 'totals':
             runs[-1]['totals'] = record
+        elif record['type'] == 'save_section':
+            watched = runs[-1]['watched_sections']
+            watched[record['section']] = watched.get(record['section'], 0) + 1
     return runs
 
 
@@ -73,11 +82,15 @@ def verdict(shared_targets):
     return 'touches shared state'
 
 
-def summarise(run, binary):
+def candidate_of(trip):
+    return f'save:{trip["section"]}' if trip['candidate'] == 'save' else trip['candidate']
+
+
+def summarise(run, binary, sections=()):
     candidates = {}
     for key, trip in run['trips'].items():
         count = run['counts'].get(key, 1)
-        candidate = candidates.setdefault(trip['candidate'], dict(accesses=0, own=0, other_threads=0, shared=set(),
+        candidate = candidates.setdefault(candidate_of(trip), dict(accesses=0, own=0, other_threads=0, shared=set(),
                                                                   by_target=defaultdict(int), routines={}))
         target = target_of(trip)
         watched = trip['thread'] == 'watched'
@@ -104,8 +117,18 @@ def summarise(run, binary):
         result['candidates'][name] = dict(accesses=candidate['accesses'], own=candidate['own'], other_threads=candidate['other_threads'],
                                           verdict=verdict(candidate['shared']), shared=sorted(candidate['shared']),
                                           by_target=dict(candidate['by_target']), routines=rows)
-    for name in run['start']['candidates']:
+    names = list(run['start']['candidates'])
+    if run['start'].get('save'):
+        names += [f'save:{s["key"]}' for s in sections if s['key'] in run['watched_sections']]
+    for name in names:
         result['candidates'].setdefault(name, dict(accesses=0, own=0, other_threads=0, verdict='clean', shared=[], by_target={}, routines=[]))
+    if run['start'].get('save'):
+        sites = {f'save:{s["key"]}': s['site'] for s in sections}
+        sites.update({candidate_of(t): t.get('site') for t in run['trips'].values() if t['candidate'] == 'save'})
+        result['save_parallel'] = [dict(section=name[5:], site=sites.get(name), saves=run['watched_sections'][name[5:]])
+                                   for name, c in result['candidates'].items()
+                                   if name.startswith('save:') and c['verdict'] == 'clean' and name[5:] in run['watched_sections']]
+        result['save_unwatched'] = [s['key'] for s in sections if s['key'] not in run['watched_sections']]
     return result
 
 
@@ -117,19 +140,20 @@ def main():
     parser.add_argument('--output', type=Path)
     parser.add_argument('--top', type=int, default=25, help='routines printed per candidate')
     args = parser.parse_args()
-    binary = None
+    binary, sections = None, []
     if args.manifest:
         from binary_query import Binary
         manifest = json.loads(args.manifest.read_text(encoding='utf-8'))
-        binary = Binary(args.exe, expected_sha256=manifest['executable']['sha256'])
+        sections = manifest.get('save_sections', {}).get('sections', [])
+        binary = Binary(args.exe, expected_sha256=manifest['executable']['sha256']) if Path(args.exe).exists() else None
     runs = read_log(args.log)
     if not runs:
         raise SystemExit('the log holds no start line')
-    summaries = [summarise(run, binary) for run in runs]
+    summaries = [summarise(run, binary, sections) for run in runs]
     for number, summary in enumerate(summaries, 1):
         start, totals = summary['start'], summary['totals']
         print(f'run {number}: candidates {", ".join(start["candidates"])}; reads {"trapped" if start["reads"] else "not trapped"}; '
-              f'heap {"fenced" if start.get("heap") else "not fenced"}')
+              f'heap {"fenced" if start.get("heap") else "not fenced"}; save {"watched" if start.get("save") else "not watched"}')
         if totals is None:
             print('  no totals line: the game closed before the first one; counts below are lower bounds')
         else:
@@ -153,6 +177,11 @@ def main():
                 offsets = ', '.join(row['offsets'][:6]) + (' ...' if len(row['offsets']) > 6 else '')
                 print(f'    {row["count"]:>10}  {row["routine"]}  {row["access"]}  offsets {offsets}')
                 print(f'                called from {" < ".join(row["first_stack"][:4])}')
+        if 'save_parallel' in summary:
+            print(f'  save sections clean enough for the split: {len(summary["save_parallel"])}: '
+                  f'{", ".join(s["section"] for s in summary["save_parallel"])}')
+            if summary['save_unwatched']:
+                print(f'  save sections never watched (no save, or the section did not run): {len(summary["save_unwatched"])}')
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(summaries, indent=2) + '\n', encoding='utf-8')

@@ -99,6 +99,13 @@ None of the four was built, because each needs one of those larger pieces first.
 net are the getters of `0x8e3250`, `0x7c0d30` and `0x7bedb0` that the combined A3 run shows touching only their own
 country.
 
+**C-102: target #4 built, off by default** (`ships_monthly`, second word bit 6; `research/Country Daily Split.md`, *A7*).
+The net gained the sub-page fence, so each fleet is its run's own range. Two corrections to the row above: the loop
+calls three routines per fleet, not two (the update `0xd77720` always, then the pair for a flagged owner), and a CFleet is
+`0x13a8` bytes (its deleting destructor `0xd71f70`), not about 1.1 KB. Each of the three has exactly one caller, this
+loop, and a CFleet's validity virtual answers true. `tools/ships_monthly.py` checks the loop. It waits for evidence on a
+fleet's ships, which the fence does not cover, and for the profile, because every own write is stepped.
+
 ## M-63: targets 5 and 7 measured against the net's own cost (Melchior, 2026-11-27)
 
 The detail is in [Market and Armies](Market%20and%20Armies.md). A measured pass of the safety net costs 60 µs with 64

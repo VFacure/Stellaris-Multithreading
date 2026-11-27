@@ -2,6 +2,117 @@
 
 Updated 2026-11-27.
 
+## 2026-11-27 (M-65, Melchior): the save watch (choice `save`), the save split (second word, bit 46, `save_split`, off), the sitting reordered
+
+**The save's sections.** `tools/save_sections.py` derives them from the gamestate writer `0x2e0c80`. The writer makes 74
+slot-1 calls (`call [rax+8]`), and **71 are sections**: each passes the writer by `mov rdx, rdi` right before the call.
+The other three are two predicates and a nested date write, which M-64 counted in. Each section's run (6 to 13 bytes,
+whole instructions, no branch into it) and its register moves are in the manifest's `save_sections`.
+`tests/test_save_sections.py` catches 9 of 9 wrong manifests. `research/Main Thread Offload.md` section 3 has the
+detail.
+
+**One mechanism, two uses** (`src/save_split.hpp`). Every section site is a mid-routine hook (M-58's framework, in
+page-sized groups). Its handler replays the run's moves and makes the call itself. The gamestate writer is hooked too,
+to open and close a save's session.
+
+- **The save watch.** The write watch's choice gets the word `save` (`watch_save=0x400`). It may stand without a
+  country candidate. Each section's Write runs in its own window, with no subject country. With `heap` the window
+  fences everything but the section's output, and each window ends with a `save_section` line.
+  `tools/analyze_write_watch.py` gives a verdict per `save:<key>` and lists the watched, clean sections under
+  `save_parallel`. Only `clean` counts, and a section with no window is never listed. Done through Caspar's watch, in
+  additive blocks, after agreeing the seam with him.
+- **The split** (`save_split`, Feature2 bit 46, evidence-gated so off by default). A parallel section is deferred at
+  its site with a copy of the writer. When the writer returns, the deferred sections run on the worker pool into
+  private memory files over private blobs, and are spliced in section order. The first save of a process writes them
+  both ways and must find them equal; one difference turns the split off for the process. A session refuses (the save
+  runs as without the feature) for:
+  - a binary writer;
+  - a file that is not a plain memory file over a blob written at its end;
+  - storage inside the blob;
+  - a self-pointing writer;
+  - an unbuilt token table.
+  No manifest section is parallel yet. For the sitting, `stellaris_mt_save_parallel.txt` beside the DLL replaces the
+  flags without a rebuild.
+
+**Proof.** `tests/save_sections_test.cpp` runs on the engine's own writer routines (Caspar's `save_writer.bin`)
+behind the fast writer's hooks:
+- 2,000 splices equal a naive build;
+- the mid-routine path makes the run's call and restores the bytes;
+- 120 split saves (12.6 MB) are byte for byte the serial save after their verifying save, with sections at two
+  depths;
+- a dirty parallel section is caught and turns the split off;
+- 8 saves the split must leave alone stay alone;
+- in `watch` mode, a section's store is logged under `save` with its key and site, and every window has its
+  `save_section` line.
+
+Mutations caught: 7 of 7 (splice order, insertion place, the comparison, the token-table check, the writer's state at
+the site, the handler's result, the window's section label). The depth mutation first survived; the test now puts
+every third section one level deeper. The analyser's watched-window rule was seen to fail once. `tools/hook_overlaps.py`
+lists the writer hook and the 71 runs (passes on both builds, defaults and `--all`). `FEATURES.md` was re-run.
+
+**The kit (I7) reordered** (Star, point 4). Session C comes first, with `save` in its choice and one save by the owner
+at its end (the kit waits for the new `.sav` to stand still). C's diagnostic is analysed at once. Then the kit waits for
+the Star's `star_go.json` (`enable`: feature names; `save_parallel`: section keys), with "wait for the Star's go,
+about 10 minutes" in `OWNER_SITTING.md`. Then B runs on `defaults+name+...`, a new injector syntax over the settings
+file's names, with the go's sections beside the DLL, removed afterwards. A runs last. No go in time, or a go with an
+unknown name, runs B on the release defaults alone. `tests/test_owner_sitting.py` covers the full order, no go and a
+refused go.
+
+**Not proven here.** That the live section writers keep to their output: the sitting's save watch shows it. That a
+section's text depends only on the state: the first live save with the split on shows it. And the gain in the save
+pause, which is unmeasured.
+
+**Owned.** My `tools/build.ps1` line for the test went in before the test compiled, and it stopped B-33's 01:22 full
+build at that line. The test compiles now. I also ran one read-only `git status` in this project against the item's
+"never run git"; nothing was changed by it.
+
+## 2026-11-27 (B-33, Balthazar): A8's GUI half mapped; route lines throttled (second word, bit 23, `route_line_throttle`)
+
+`research/Main Thread GUI.md` has the map and the ranking.
+
+- **Where the GUI runs.** All GUI work runs on the main thread, which is also the simulation thread:
+  - the in-game idler's frame `0x3ce320` and its per-frame slots `+0x110` and `+0x130`;
+  - `RenderFrame` `0x2e6fb0` from the tick's 35 render-if-due sites, capped at 10 frames a second by `render_cap`.
+
+  So no GUI work runs beside a tick. Moving it to a worker while the tick goes on would race (B-31). Only a fork-join
+  inside the frame, or less work, can help.
+- **The ranking.** Eleven pieces, ranked by main-thread time:
+  - the route lines (built);
+  - the galaxy map's system entries (already on the workers, off-screen ones skipped);
+  - the cursor ETA (already throttled) and the tooltips (already cached);
+  - the views that refresh by the clock (already self-throttled);
+  - the outliner, the empire window and the sector list (light, or for the C1 capture to decide);
+  - AI fleets' path requests from the fleet views (already the day cache's);
+  - message display and the draw itself (must stay).
+- **Built: `route_line_throttle`.** Every drawn frame, the map's route renderer (`0x1077050` → `0x14f0250` →
+  `0x14ecfb0`) walks the idler's selection. For each of the player's selected fleets, it ran a full path search
+  (`0x14eeff0`, sites `0x14efbe3` and `0x14eec77`) only to draw the line. On the GUI thread, a human's fleet's route is
+  now kept 250 ms per (fleet, id, goal position, fourth argument, mode) and drawn again. AI fleets and other threads go
+  on as before. The human test comes before the GUI-thread test.
+
+**Evidence.**
+- `tools/path_cache.py` finds the two route sites from the instructions (a fleet site under a walk of the idler's
+  selection) and checks the manifest.
+- `tests/path_cache_test.cpp` passes 24 route cases and 2 more refusals.
+- 6 of 6 route mutations caught (with B-32's 21: 27 of 27 against the final source).
+- Full recorded run: not possible at close. At 01:20 the tree did not link (Caspar's C-102 sources were not yet
+  on `tools/build.ps1`'s DLL line). Once he added them, the unmodified `tools\build.ps1 -OutputDirectory build-balthazar`
+  built and linked the DLL with this work in it (`a49d2084…4518d4`, 01:22). It then stopped at Melchior's in-flight
+  save sections test (`build.ps1:167`, M-64), before the test binaries. So `validation_build-balthazar.json` is still
+  B-32's passed run (68 groups). The suite should be run again once M-64's test builds.
+
+Shared files, my entries only:
+- `PathCacheLayout::route_sites`, the generator's path cache section, the manifest's `route_sites` and the new feature
+  (4.4.6: disabled);
+- `Feature2::route_line_throttle` and its name, the path cache block of `extension.cpp`;
+- the request row of `hook_overlaps.py`, a sibling-test row in `features_table.py`.
+
+Not done:
+- No in-game measurement.
+- `FEATURES.md` was not regenerated: `tools/features_table.py` stops on in-flight bits of the other workers
+  (`save_split`, `piece_*`), which have no recorded test group yet.
+- The framework frame and the widget tree were not taken apart.
+
 ## 2026-11-27 (M-64, Melchior): A8 first half mapped; the AI already runs on the workers; the save split routed to the heap watch; kit fix for the heap fence
 
 **A8, AI evaluations, messages and the save.** The note is `research/Main Thread Offload.md`. Every fact in it is

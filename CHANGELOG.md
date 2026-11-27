@@ -5,6 +5,16 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **The save, watched and split** (A8, Melchior, M-65). The write watch gets the word `save`: each of a save's 71
+  sections runs in its own watch window, and `tools/analyze_write_watch.py` names the sections that write nothing but
+  their own output. Second word, bit 46 `save_split` (off until the sitting's verdicts): those sections are written on
+  worker threads into private buffers when the save's writer returns, then spliced into the save in their own order,
+  so the file is byte for byte the serial one. The first save of a session writes them both ways and compares; any
+  difference turns the split off. No section is switched on yet.
+- **The sitting, reordered** (I7, Melchior, M-65): the diagnostic runs first and ends with one save, then the kit waits
+  about ten minutes for the Star's go, then the modded profile runs on the release defaults plus what the diagnostic
+  showed clean (`smt_inject.exe ... defaults+name+...`), then the vanilla profile. So the profile measures the final
+  configuration.
 - **The write watch sees the heap** (A7, Caspar): the injector word `heap` widens the country write watch. While a
   watched call runs, the rest of the game's writable memory is fenced too, the heap and the game's own data, so the
   owner's one diagnostic run also shows writes into message lists, shared containers and allocator lists. Blocks the

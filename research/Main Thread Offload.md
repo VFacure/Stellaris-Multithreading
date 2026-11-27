@@ -1,6 +1,6 @@
 # Main-thread offload, first half: AI evaluations, messages and the save (A8)
 
-M-64 (Melchior), 2026-11-27. Build `4_6_0_6b23d65a`. Static analysis only: Stellaris was not launched or injected
+M-64 and M-65 (Melchior), 2026-11-27. Build `4_6_0_6b23d65a`. Static analysis only: Stellaris was not launched or injected
 into. Addresses are RVAs of that executable. Balthazar's B-33 takes the other half (GUI, map, outliner, tooltips, UI
 path requests).
 
@@ -15,9 +15,9 @@ mutations: 12 wrong claims, and 4 byte changes made to in-memory copies of the e
 |---|---|---|---|---|
 | 1 | AI evaluations: candidate scoring, threat and war planning, build planning | **No.** Every country AI update already runs as a job on the engine's workers | None | Nothing to move. The serial remainder is the AI's commands, which are actions |
 | 2 | Message building and checks | Only the player's messages are posted, with a short duplicate check and an append | Tens of microseconds a day at most | Not built. The display side belongs to B-33 |
-| 3 | Save serialization | **Yes.** One thread writes the whole gamestate while the game waits | A share of each autosave pause (the gamestate text), not of the daily tick | Mapped (74 sections). Running the sections in parallel needs the write set of their writers, which only the sitting's heap watch can give. Routed to the A7 run |
+| 3 | Save serialization | **Yes.** One thread writes the whole gamestate while the game waits | A share of each autosave pause (the gamestate text), not of the daily tick | Built (M-65): the save watch (choice `save`) in step C, and the split (`save_split`, Feature2 bit 46), default off until the watch's verdicts |
 
-No feature bit was taken. Feature2 bits 46 and 47 stay unused.
+M-64 took no feature bit. M-65 took Feature2 bit 46 (`save_split`). The save watch is a word of the write watch's choice, not a bit, so bit 47 stays unused.
 
 ## 1. AI evaluations already run on the workers
 
@@ -75,17 +75,20 @@ tens of microseconds. It cannot move to a worker, because each builder runs insi
 state at that moment. Skipping it would mean patching 139 call sites for a gain below the cost of the patches. Turning
 message texts into display text happens when the GUI shows them, which is B-33's half.
 
-## 3. The save: sections mapped, the parallel split waits for the watch
+## 3. The save: the save watch and the split (M-65)
 
 **A correction to C10.** C10 (`research/Event Pulses and AI Maths.md`) called parallel serialization blocked because
 it "needs a consistent snapshot of every object". It does not. The gamestate writer runs while the game waits, so the
-game state stands still for the whole write. A section could be serialized on a worker straight from the live objects.
+game state stands still for the whole write. A section can be serialized on a worker straight from the live objects.
 The hazard is something else: whatever the writers themselves change while they write.
 
 **The writer.** `0x2e0c80(game state, writer)` is a virtual of the game state (slot at `0x2522c20`). It writes the
-header itself (first key `version`, then the date, the player, flags and the rest). It then writes 74 sections, each as
-a key token (`0x1d61de0`) followed by a virtual `Write(writer)` (slot 1) of one object. 58 of the 74 are databases
-held by the game state's container (`[state+0x750]`). Among them:
+header itself (first key `version`, then the date, the player, flags and the rest). Its second argument, the writer,
+lives in `rdi`. The routine makes 74 slot-1 virtual calls (`call [rax+8]`). 71 of them are sections, each a key token
+followed by the `Write(writer)` of one object, with the writer passed by `mov rdx, rdi` right before the call. The other
+three are not sections: two are predicates (`test al, al` follows), and one writes a date through a nested object
+without the writer in `rdx`. M-64's count of 74 included them. Of the 71, 58 are databases held by the game state's
+container (`[state+0x750]`). Among them:
 
 | Key | Container offset | | Key | Container offset |
 |---|---|---|---|---|
@@ -95,45 +98,79 @@ held by the game state's container (`[state+0x750]`). Among them:
 | `pop_jobs` | `0x11d0` | | `buildings` | `0x1588` |
 | `species_db` | `0x16a0` | | `districts` | `0x15c0` |
 
-The full list, with each call site, is in the report. The writer object holds its depth at `+8`, its file at `+0x10`
-and a binary flag at `+0x18`. The file is the memory file of `save_fast_writer`: blob `+0x80`, position `+0x94`.
+The writer object holds its depth at `+8`, its file at `+0x10` and a binary flag at `+0x18`. The file is the memory
+file of `save_fast_writer`: blob `+0x80`, position `+0x94`. The blob is `{vtable, storage +8, capacity +0x10,
+size +0x14}`; its grow check allocates new storage and frees the old through the blob's own slot 3. The writer never
+reads the file's size or position between sections: its direct uses of the file are the text write (slot `0x30`), a
+yes/no query (slot `0x98`) and the file's name (`+0x20`).
 
-**The split that would work.**
+`tools/save_sections.py` derives all of it from the instructions: each section's run (`mov rdx, rdi`, at most one more
+`mov`/`lea`, the call: 6 to 13 bytes, no branch into it), the register moves the run makes, and the key. The
+manifest's `save_sections` holds them, and `tests/test_save_sections.py` catches 9 kinds of wrong manifest.
 
-1. Hook `0x2e0c80`.
-2. Inside it, catch each database's `Write` when it is called with the top-level writer, from a section site.
-3. Run that `Write` on a worker into a private memory file, with the writer's depth and mode.
-4. Before `0x2e0c80` returns, join the workers and splice the private blobs into the real one, in section order.
+### The save watch (choice `save`)
 
-The text would be byte for byte the engine's, as long as each section's output depends only on the state and the
-depth.
+Each section call site is a mid-routine hook (`src/save_split.hpp`). Its handler replays the run's register moves,
+then makes the call itself. With the write watch's choice `save`, the call runs inside its own watch window
+(`country_write_watch.hpp`, the save window). That window has no subject country: every country and watched global is
+protected, and with `heap` the rest of writable memory too, except the section's own output (the writer, the memory
+file, the blob and its storage). Each window ends with a `save_section` line, so the log proves which sections were
+watched. `tools/analyze_write_watch.py` gives each section a verdict as `save:<key>`, and lists the watched sections
+that wrote nothing else under `save_parallel`. Only `clean` counts there: no per-country stream covers a random draw in
+a save.
 
-**Why it was not built: the blocker, with evidence.**
+Step C of the sitting now asks the owner to save once at its end (`OWNER_SITTING.md`), with the choice
+`research,projects,diplomacy,detection,save,heap`.
 
-- **The writers' write set is unknown.** The 58 `Write` targets are known only at run time: the container
-  constructor sets their vtables, and no direct reference names them. Each reaches the objects' own writers through
-  further virtual calls. A static proof would have to cover every database class and everything it calls.
-- **There are known shared-state touches.** These include the token table's lazy rebuild (`0x1d6a4a0` on the global
-  table `0x3830150`, taken while it is incomplete) and the engine's thread checks (`Illegal call to
-  AccessCurrentGameState!`, which reads the `0x3341108` flag and a thread-local bit). Any lazily filled cache in an
-  object's getter is a third kind, and a static scan cannot rule it out.
-- **No standalone test can run the section writers**, because they need a live game state. The project's gate is
-  standalone tests plus caught mutations, so the move could not be proven here. The C-99 safety net does not cover it
-  either: it fences countries and named globals, not the planets, pops, fleets and caches the sections read.
+### The split (Feature2 bit 46, `save_split`, default off)
 
-**What would unblock it: the sitting's heap watch.** Caspar's C-101 widens the write watch to general heap memory
-(`heap`), and step C of the sitting now runs it. If the watch also gets a `save` candidate, it can record every write
-the gamestate writer makes during one save in step C. That candidate is a watch window around `0x2e0c80` and is
-Caspar's to add. The kit would also have to ask for one save in step C: today it tells the owner not to save, and the
-save would go to the sitting's copy of the save folder, which the kit restores afterwards. If the run shows no shared
-write apart from the token table and the thread checks, the split above can be built on that evidence, exactly as A7
-(1) does for country pieces. The hand-off is recorded in Melchior's queue for the Star.
+1. A section marked parallel is not written at its site. The handler keeps a copy of the writer as it is there (the
+   depth), and where the text belongs (the blob's size).
+2. When the gamestate writer returns, those sections are written on the worker pool (`parallel_pool.hpp`). Each goes
+   into a private memory file over a private blob, clones of the real ones. The engine's own grow check allocates the
+   private storage, and the blob's slot 3 frees it.
+3. The texts are spliced into the real blob in section order (`splice_sections`), after one grow. The size and position
+   move by what was inserted.
 
-**The cheap parts.** Splitting off a static-database snapshot (`species_db`, `random_name_database`, `name_list`)
-would gain nothing on its own, because those sections are small. The pause is dominated by the large live databases.
-The `save_fast_writer` and `save_fast_format` features already make every section cheaper. The engine already zips and
-writes the file on a job (`CSaveGameTaskManager`, C10).
+The save is then byte for byte the serial one, if two things hold:
 
-**Gain, honestly.** This applies only to the autosave pause, never to the daily tick. stellaris-perf measured a 4.5
-save phase of 677 ms, and 375 ms with their fast writer. Splitting the largest databases across the workers could take
-a further large share of what remains. That is unmeasured, and it depends on the evidence above.
+- **A section's text depends only on the game state and the writer.** The first save of a process proves this on the
+  live game. It writes every parallel section both ways, at its site and on the workers, and compares them. One
+  difference turns the split off for the process, and saves stay serial.
+- **No section writes what another reads.** This is the save watch's to show, and the reason no section is parallel
+  before its verdict. The comparison cannot see it, because such a write changes the other section's text, not its own.
+
+A session also refuses, and the save runs exactly as without the feature, when:
+- the writer is binary;
+- the file is not a plain memory file over a blob, written at its end;
+- the blob's storage lies inside the blob;
+- a writer copy would point into the writer itself;
+- the token table is not built for every id.
+
+**Which sections are parallel.** Each manifest section has a `parallel` flag, false until the sitting. For the
+sitting itself, a file beside the DLL, `stellaris_mt_save_parallel.txt` (one key per line), replaces the flags, so the
+Star can turn on the clean sections in the pause after step C without a rebuild. The kit writes it from the Star's go
+and removes it afterwards. For release, the Star copies the verdicts into the manifest's flags.
+
+**Proof (standalone).** `tests/save_sections_test.cpp` runs the engine's own writer routines (Caspar's save writer
+fixture) behind the fast writer's hooks. Across random model saves and random parallel sets:
+- the verifying save and every split save after it are byte for byte the serial save, size and position included;
+- every private storage is released;
+- a parallel section whose text depends on a later section's write is caught by the verifying save, which turns the
+  split off;
+- a binary writer, an unbuilt token table, a position before the end and a self-pointing writer each leave the save
+  alone.
+
+The splice is checked against a naive build. The section hook path is checked on a model routine with the 4.6.0 run
+shape: replay, call, result and the restored bytes. The `watch` mode logs a section's store into a watched global
+under `save`, with its key and site.
+
+**Not proven here.** That the live writers keep to their output: the save watch shows it in the sitting. That a
+section's text depends only on the state: the first live save shows it. And the gain. stellaris-perf measured a 4.5
+save phase of 677 ms, and 375 ms with their fast writer. The split runs the parallel sections side by side after the
+serial ones, so the pause shrinks by about the parallel sections' share, less one splice copy. That share is unmeasured.
+
+**Risks left.** A section writer that throws, or that calls into engine code expecting the saving thread, would fail
+on a worker. The `AccessCurrentGameState` guard (`0x7bddb7`) reads a global flag and a settings bit, not the thread,
+so it is not such a check. Neither risk appears in the reviewed routines, and the live verifying save is the first
+place either would show.

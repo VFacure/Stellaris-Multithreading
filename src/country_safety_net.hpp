@@ -44,7 +44,9 @@
 //   - The page size is the grain of the protection, not of the fence. A range may name the run that owns it (`owner`,
 //     a pass index): that run's engine code may write it, and each such write is stepped over its page like code outside
 //     the engine (`own_steps`), with every other runner held. So objects smaller than a page, several to a page (fleets),
-//     can each be one run's own while the rest of the page stays fenced. A write by engine code to an unfenced byte of a
+//     can each be one run's own while the rest of the page stays fenced. Those writes land in place, so the net keeps a
+//     copy of every owned range from before the pass and puts a discarded run's ranges back before its serial call (and
+//     every run's, when the fence breaks or `work` throws). Owned ranges must not overlap one another. A write by engine code to an unfenced byte of a
 //     fenced page discards the run (`neighbour_writes`), unless the pass steps neighbours (`step_neighbours`,
 //     `neighbour_steps`). Either way it is never a wrong result.
 //

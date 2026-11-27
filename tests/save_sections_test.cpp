@@ -33,6 +33,7 @@
 #include "watch_choice.hpp"
 #include "weekly_ai.hpp"
 #include <algorithm>
+#include <atomic>
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -92,7 +93,7 @@ static void* engine_memcpy(void* to, const void* from, std::size_t count) { retu
 static void* engine_memchr(const void* at, int value, std::size_t count) { return const_cast<void*>(std::memchr(at, value, count)); }
 static void* engine_allocate(std::uint32_t count) { return std::malloc(count); }
 static void engine_release(void* block) { std::free(block); }
-static long live_storages = 0;  // blob storages allocated by the grow check and not yet released
+static std::atomic<long> live_storages{0};  // blob storages allocated and not yet released (workers allocate too)
 static void release_array_storage(void* array) {
     void*& storage = *reinterpret_cast<void**>(static_cast<unsigned char*>(array) + 8);
     if (storage) --live_storages;
@@ -221,7 +222,6 @@ struct Save {
     std::vector<EngineString> section_keys;
     EngineString header_key;
 };
-static Save* current = nullptr;
 // The gamestate writer's shape: a header, then per section a key token and the section's slot-1 Write through the
 // production call, as the section hooks make it.
 static std::uintptr_t model_gamestate_writer(void* state, void* w) {
@@ -230,10 +230,15 @@ static std::uintptr_t model_gamestate_writer(void* state, void* w) {
     call_token(w, 1);
     call_string(w, "4.6.0", 0, 0);
     for (std::size_t i = 0; i < save->sections.size(); ++i) {
+        // Every third section sits one level deeper: its text depends on the writer's state at its site.
+        const bool deeper = i % 3 == 1;
+        if (deeper) ++field<std::int32_t>(w, layout.writer_depth);
+        call_indent(w);
         call_key(w, &save->section_keys[i]);
         call_token(w, 1);
         Section& s = save->sections[i];
         smt::save_section_call(i, &s, w, reinterpret_cast<smt::SectionWrite>(s.vtable[1]));
+        if (deeper) --field<std::int32_t>(w, layout.writer_depth);
     }
     call_string(w, "end", 0, 1);
     return 0x77;
@@ -276,7 +281,6 @@ static std::string run_save(Save& save, bool through_entry, std::int32_t capacit
         field<std::int32_t>(&file, layout.file_position) = 1;
     }
     shared_counter = 0;
-    current = &save;
     if (through_entry) smt::gamestate_writer_entry(&save, &w);
     else model_gamestate_writer(&save, &w);
     const std::string state = state_of(file);
@@ -497,18 +501,30 @@ int main(int argc, char** argv) {
         smt::flush_country_write_watch();
         const auto totals = smt::save_split_totals();
         check(totals.watched == 4, "every section ran in its own window (" + std::to_string(totals.watched) + ")");
-        std::ifstream in(log);
+        std::ifstream in(log.c_str());
         std::stringstream text;
         text << in.rdbuf();
         const std::string lines = text.str();
         check(lines.find("\"type\":\"start\"") != std::string::npos && lines.find("\"save\":true") != std::string::npos, "the start line says `save`");
         char site[32];
         std::snprintf(site, sizeof site, "\"site\":\"0x%llx\"", static_cast<unsigned long long>(sections[2].site));
-        const std::size_t trip = lines.find("\"candidate\":\"save\"");
-        check(trip != std::string::npos && lines.find("\"section\":\"ships\"") != std::string::npos && lines.find(site) != std::string::npos &&
-              lines.find("\"global\":\"shared_block\"") != std::string::npos, "the store is logged under `save`, its section and site");
-        check(lines.find("\"section\":\"species_db\"") == std::string::npos && lines.find("\"section\":\"country\"") == std::string::npos &&
-              lines.find("\"section\":\"fleet\"") == std::string::npos, "sections that wrote only their output are not logged");
+        // The trip lines, one by one: exactly the store of "ships", under `save`, with its site and the global it hit.
+        std::vector<std::string> trips;
+        for (std::size_t from = 0; from < lines.size();) {
+            const std::size_t end = lines.find('\n', from);
+            const std::string one = lines.substr(from, end == std::string::npos ? std::string::npos : end - from);
+            if (one.find("\"type\":\"trip\"") != std::string::npos) trips.push_back(one);
+            from = end == std::string::npos ? lines.size() : end + 1;
+        }
+        check(!trips.empty(), "the store is logged");
+        for (const auto& one : trips)
+            check(one.find("\"candidate\":\"save\"") != std::string::npos && one.find("\"section\":\"ships\"") != std::string::npos &&
+                  one.find(site) != std::string::npos && one.find("\"global\":\"shared_block\"") != std::string::npos,
+                  "every trip is the store of `ships`, under `save`, with its site and the global: sections that wrote only "
+                  "their output are not logged (" + one + ")");
+        for (const char* key : {"species_db", "country", "ships", "fleet"})
+            check(lines.find(std::string("{\"type\":\"save_section\",\"section\":\"") + key + "\"") != std::string::npos,
+                  std::string("a save_section line proves the window of ") + key);
         DeleteFileW(log.c_str());
         std::printf("save_sections_test watch: 4 sections in their own windows, one store outside its output logged under its section\n");
         return 0;

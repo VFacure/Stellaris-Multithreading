@@ -740,6 +740,12 @@
       "word": 2,
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
+    },
+    "ships_monthly": {
+      "bit": 64,
+      "word": 2,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
     }
   }
 }

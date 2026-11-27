@@ -94,7 +94,13 @@ frames in three). A fork-join would only split what is left, at the cost of a pa
   - An AI fleet at a route site is served by the day cache, not the throttle; no other fleet site throttles the
     player's fleet; with the bit off nothing is drawn again.
   - 24 cases over the two sites, and 2 layout refusals.
-- MUTATIONS
+- 6 of 6 source mutations were caught, each by the check written for it: the goal or the mode left out of the key, no
+  age limit, an AI fleet throttled, any thread throttled, every fleet site throttled. They ran with B-32's 21 against
+  the same final source, all 27 caught.
+
+The DLL with this feature was built and linked by the unmodified `tools\build.ps1` into `build-balthazar\` (`a49d2084…4518d4`).
+The recorded full suite could not run at close: another worker's in-flight test stopped the build before the test
+binaries (see `SESSION_STATE.md`).
 
 ## Not done
 

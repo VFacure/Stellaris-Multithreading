@@ -109,6 +109,10 @@ try {
     # Safety net and research split (Caspar, A6): model countries and a model galaxy; no fixture.
     Invoke-RecordedTest 'safety net: fenced runs kept or discarded and run serially, results equal the serial run, threads beside the pass wait' "$out\country_safety_net_test.exe" @() 'research_split'
     Invoke-RecordedTest 'research split: AI modifiers computed ahead on the net, lazy writers serial, humans and tooltips on the engine path, no pass in multiplayer' "$out\research_split_test.exe" @($BuildId) 'research_split'
+    # The net's sub-page fence and the country pieces on the split enablers (Caspar, A7 option 1): models; no fixture.
+    Invoke-RecordedTest 'safety net owners: objects smaller than a page, each owned by one run, discarded own writes put back, results equal the serial run' "$out\safety_net_owner_test.exe" @() 'research_split'
+    Invoke-RecordedTest 'country pieces: each AI empire piece runs ahead once a day with its own null messages, posts replayed in country order, streams, no pass in multiplayer' "$out\country_pieces_test.exe" @($BuildId) 'piece_diplomacy'
+    Invoke-RecordedTest 'ships monthly: each fleet on the net as its run own range, cross-fleet writers serial, each call once a month, no pass in multiplayer' "$out\ships_monthly_test.exe" @($BuildId) 'ships_monthly'
     # Multiplayer guard: only a build whose manifest has the guard routine; its fixture comes from tools\extract_parallel_fixtures.py.
     if ($manifest.routines.PSObject.Properties.Name -contains 'multiplayer_flag') {
         Invoke-RecordedTest 'multiplayer guard against the engine is_multiplayer evaluator' "$out\parallel_guard_test.exe" @($BuildId, "$FixtureDirectory\multiplayer_flag.bin")
@@ -160,6 +164,10 @@ try {
     Invoke-RecordedTest 'ship daily: the engine per-ship update, experience and regen, plain and hooked, differential' "$out\ship_daily_test.exe" @($BuildId, "$FixtureDirectory\ship_daily.bin") 'ship_exp_idle'
     # Fast save writer (Caspar): fixture from tools\save_writer.py --fixture.
     Invoke-RecordedTest 'fast save writer: the engine writer routines, plain and hooked, over random save text' "$out\save_writer_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_fast_writer'
+    # Save sections (Melchior, M-65): the save split and the save watch, over the same fixture (the engine's writer routines).
+    Invoke-RecordedTest 'save split: splice, section hook path, split saves equal the serial save after a verifying save, refusals' "$out\save_sections_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_split'
+    Invoke-RecordedTest 'save watch: each save section in its own window, a store outside its output logged under its section' "$out\save_sections_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin", 'watch') 'country_write_watch'
+    Invoke-RecordedTest 'save sections: the 71 section runs match the executable, wrong manifests caught, the save verdicts need a watched window' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_save_sections.py")
     # Single pop-job pass (Caspar): fixture from tools\pop_jobs_single_pass.py --fixture.
     Invoke-RecordedTest 'single pop-job pass: the engine daily caller, two passes plain and one hooked' "$out\pop_jobs_single_pass_test.exe" @($BuildId, "$FixtureDirectory\pop_jobs_single_pass.bin") 'pop_jobs_single_pass'
     # Fast save formats (Caspar): fixture from tools\save_format.py --fixture.

@@ -4,6 +4,7 @@
 // in hours, sits at +0xc0. The "owner" is a control file the kit writes in its unattended mode:
 //   paused      the date stands still
 //   run:<ms>    the date advances by one day (24 hours) every <ms> milliseconds
+//   save        the owner saves: a new save file in SMT_FAKE_SAVE_DIR (once), the date standing still
 //   close       the game exits
 // The game state appears only after a short "load", as a loaded save would.
 // Like the real game, it may touch the owner's files (environment, for the test): SMT_FAKE_SAVE_DIR gets a new autosave
@@ -62,9 +63,15 @@ int wmain(int argc, wchar_t** argv) {
     state.date_hours = 19008000;  // 2200.01.01 in a 360-day calendar
     smt_fake_game_state = &state;
     ULONGLONG last = GetTickCount64();
+    bool saved = false;
     for (;;) {
         const std::string control = read_control(argv[1]);
         if (control == "close") return 0;
+        wchar_t dir[1024];
+        if (control == "save" && !saved && GetEnvironmentVariableW(L"SMT_FAKE_SAVE_DIR", dir, 1024)) {
+            if (FILE* file = _wfopen((std::wstring(dir) + L"\\manual_save.sav").c_str(), L"wb")) { std::fputs("a manual save", file); std::fclose(file); }
+            saved = true;
+        }
         const ULONGLONG now = GetTickCount64();
         if (control.rfind("run:", 0) == 0) {
             const unsigned long ms = std::strtoul(control.c_str() + 4, nullptr, 10);

@@ -3,10 +3,12 @@
 #include "country_safety_net.hpp"
 #include "parallel_pool.hpp"
 #include <algorithm>
+#include <cstring>
 #include <atomic>
 #include <exception>
 #include <mutex>
 #include <new>
+#include <vector>
 
 // The resume point of a run. RtlCaptureContext returns a second time when an abandoned run is resumed there, so the
 // compiler must treat it like setjmp.
@@ -404,6 +406,36 @@ void add(SafetyNetStats& to,const SafetyNetStats& from) noexcept {
     to.unfenced_passes+=from.unfenced_passes; to.protect_failures+=from.protect_failures; to.deferred_calls+=from.deferred_calls;
 }
 
+// The ranges a run owns, as they were before the pass. A run's own writes land in place (they are stepped through), so a
+// discarded run's are put back before its serial call, which would otherwise make them a second time.
+struct OwnedSnapshot {
+    std::vector<unsigned char> bytes;
+    bool take(const SafetyNetPass& pass) {
+        std::size_t total=0;
+        for(std::size_t i=0;i<pass.fence_count;++i)
+            if(pass.fence[i].owner<pass.count && pass.fence[i].begin<pass.fence[i].end) total+=pass.fence[i].end-pass.fence[i].begin;
+        try { bytes.resize(total); } catch(...) { return false; }
+        std::size_t at=0;
+        for(std::size_t i=0;i<pass.fence_count;++i) {
+            const FenceRange& r=pass.fence[i];
+            if(r.owner>=pass.count || r.begin>=r.end) continue;
+            std::memcpy(bytes.data()+at,reinterpret_cast<const void*>(r.begin),r.end-r.begin);
+            at+=r.end-r.begin;
+        }
+        return true;
+    }
+    // Fence down: the ranges of every run `undo` says, from the snapshot.
+    template<class Undo> void restore(const SafetyNetPass& pass,Undo undo) const {
+        std::size_t at=0;
+        for(std::size_t i=0;i<pass.fence_count;++i) {
+            const FenceRange& r=pass.fence[i];
+            if(r.owner>=pass.count || r.begin>=r.end) continue;
+            if(undo(r.owner)) std::memcpy(reinterpret_cast<void*>(r.begin),bytes.data()+at,r.end-r.begin);
+            at+=r.end-r.begin;
+        }
+    }
+};
+
 SafetyNetStats serial_pass(const SafetyNetPass& pass) {
     SafetyNetStats stats{};
     stats.passes=1; stats.countries=pass.count; stats.unfenced_passes=1; stats.fallbacks=pass.count;
@@ -460,12 +492,15 @@ SafetyNetStats run_guarded_country_split(const SafetyNetPass& pass) {
     } destroy{runs,pass.count};
     // Seeds first: the main generator's state words may be inside the fence.
     if(pass.seed) for(std::size_t i=0;i<pass.count;++i) runs[i].stream.seed=pass.seed(pass.seed_context);
-    bool fenced;
+    // Out of memory for the snapshot: no run is speculative.
+    OwnedSnapshot owned;
+    const bool snapshot=owned.take(pass);
+    bool fenced=false;
     {
         Locked lock;
         pass_counts=SafetyNetStats{};
         step_neighbours=pass.step_neighbours;
-        fenced=raise_fence(pass.fence,pass.fence_count);
+        if(snapshot) fenced=raise_fence(pass.fence,pass.fence_count);
     }
     if(!fenced) {
         SafetyNetStats stats=serial_pass(pass);
@@ -484,7 +519,11 @@ SafetyNetStats run_guarded_country_split(const SafetyNetPass& pass) {
         broken=fence_broken;
         if(fence_up) lower_fence();
     }
-    if(failure) std::rethrow_exception(failure);
+    if(failure) {
+        owned.restore(pass,[](std::size_t) { return true; });
+        std::rethrow_exception(failure);
+    }
+    owned.restore(pass,[&](std::size_t owner) { return broken || runs[owner].discarded; });
     SafetyNetStats stats{};
     stats.passes=1; stats.countries=pass.count;
     for(std::size_t i=0;i<pass.count;++i) {

@@ -1566,7 +1566,7 @@
     "save_split": {
       "bit": 70368744177664,
       "word": 2,
-      "state": "contract reviewed",
+      "state": "standalone passed",
       "note": "Second mask word, bit 46 (Melchior, A8, M-65). The gamestate writer 0x2e0c80 writes 71 sections, each a slot-1 Write on one object with the writer in rdx. Each section call site is a mid-routine hook whose handler makes the call itself. A section the manifest marks parallel is written on a worker into a private memory file over a private blob (clones of the writer, the file and the blob, the blob storage from the engine allocator), and the private texts are spliced into the real blob in section order when the writer returns, so the save is byte for byte the serial one. The first save of a session writes every parallel section both ways and compares them; any difference turns the split off for the session. Default off, and no section is marked parallel until the sitting's save watch shows it clean. Discovery: tools/save_sections.py; proof: tests/save_sections_test.cpp."
     },
     "piece_research": {
@@ -1598,6 +1598,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Balthazar, B-33. Every drawn frame, the map's route renderer walks the in-game idler's selection (0x14ecfb0, list +0xb10, count +0xb1c) and asks the general path request for each of the player's selected fleets' route (sites 0x14eec77 and 0x14efbe3, reached from the idler's per-frame slot +0x110 via 0x1077050 and 0x14f0250), only to draw its line. On the GUI thread a human's fleet's route is kept per (fleet, id, goal position, fourth argument and its validity, mode) for 250 ms and drawn again; AI fleets at those sites keep the day cache, and any other thread computes. Discovery: tools/path_cache.py (find_route_sites); proof: tests/path_cache_test.cpp."
+    },
+    "ships_monthly": {
+      "bit": 64,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 6 (Caspar, A6 target #4, C-102). The monthly per-fleet work (the fleet update, then the navy and growth pair) runs on the safety net, one run per fleet, each fleet its run's own range on the sub-page fence. Evidence-gated: off by default, since a fleet's ships are not fenced and each own write is stepped. Discovery: tools/ships_monthly.py; proof: tests/ships_monthly_test.cpp."
     }
   },
   "defines": {
@@ -34406,5 +34412,44 @@
         "second": "none"
       }
     ]
+  },
+  "ships_monthly": {
+    "note": "A6 target #4 (Caspar, C-102). CGameState::MonthlyUpdate's fleet loop 0x2fde70..0x2fdf63. Checked by tools/ships_monthly.py; see research/Serial Targets.md, target 4.",
+    "monthly_update": {
+      "rva": "0x2fcfc0",
+      "size": 6014,
+      "sha256": "3c00566ebd1438a2ee220790d7d09b8b36ab8eb4d630b37567976aace6d5a835"
+    },
+    "fleet_update": {
+      "rva": "0xd77720",
+      "size": 39,
+      "sha256": "26326e1f8acaf1c86991ea2c5d341fa9af0f4f02910cee2942c1b18a3cf1bffa"
+    },
+    "navy": {
+      "rva": "0xd76bb0",
+      "size": 2913,
+      "sha256": "3e79b956f5b64b0af1aea150faf6f91798188664da04922a3fe465164ff31edb"
+    },
+    "growth": {
+      "rva": "0xd76470",
+      "size": 1850,
+      "sha256": "83d156a329f0ba5e396a6b7b387d384d6747ceba8886b4c467fd5c0b6e214b87"
+    },
+    "fleet_deleting_destructor": {
+      "rva": "0xd71f70",
+      "size": 52,
+      "sha256": "22325d1be1b1a03b069f6ffdc55066131020980744b1b0d2ea580efaaead1133"
+    },
+    "fleet_ids_offset": "0x2f0",
+    "fleet_count_offset": "0x2fc",
+    "fleet_registry_global_rva": "0x333e920",
+    "fleet_id_offset": "0x30",
+    "fleet_vtable_rva": "0x25aeb68",
+    "fleet_size": "0x13a8",
+    "owner_offset": "0x448",
+    "null_country_global_rva": "0x333ee98",
+    "country_type_offset": "0x2ee8",
+    "type_flag_offset": "0x86",
+    "type_flag_mask": "0x1"
   }
 }

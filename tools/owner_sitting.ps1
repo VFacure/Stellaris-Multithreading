@@ -1,16 +1,21 @@
 <#
 The owner's one test sitting (BACKLOG.md, "One test sitting"; task I7). OWNER_SITTING.md is the one-page checklist.
 
-One run of this script walks the owner through every in-game test that is left, in three game sessions:
+One run of this script walks the owner through every in-game test that is left, in three game sessions, in this order:
 
-  A  vanilla profile    the copied save, a warm-up, then ProfileDays days at the fastest speed, timed day by day,
-                        with a sampler capture. No DLL.
-  B  modded profile     the same save, warm-up, days and speed, with the build's release defaults injected
-                        (`smt_inject.exe ... defaults`: every qualified feature but the observers and the diagnostic),
-                        and a sampler capture. This is also the load check of the merged build.
-  C  A3 diagnostic      the same save, DiagnosticDays days at normal speed, with the country write watch on all four
-                        candidates in one injection (research/A3 Diagnostic Run.md), plus Caspar's heap fence (C-101,
-                        `heap`). -WithoutHeap reruns it without the heap fence, if the game shows a read or save error.
+  C  A3 diagnostic      the copied save, DiagnosticDays days at normal speed, with the country write watch on all four
+                        candidates and the save in one injection (research/A3 Diagnostic Run.md), plus Caspar's heap
+                        fence (C-101, `heap`). At the end the owner saves once, so the save watch sees every section of a
+                        save (M-65). -WithoutHeap reruns it without the heap fence, if the game shows a read or save error.
+  (pause)               the kit analyses the diagnostic at once, then waits for the Star's go: star_go.json in the results
+                        folder, {"enable": [feature names], "save_parallel": [save section keys]}. The Star writes it from
+                        the verdicts. No go within StarGoSeconds: B runs on the release defaults alone.
+  B  modded profile     the same save, a warm-up, then ProfileDays days at the fastest speed, timed day by day, with a
+                        sampler capture: the release defaults plus the Star's features (`smt_inject.exe ...
+                        defaults+name+...`), and the Star's save sections in stellaris_mt_save_parallel.txt beside the DLL
+                        (removed again afterwards). So the profile measures the final configuration. This is also the
+                        load check of the merged build.
+  A  vanilla profile    the same save, warm-up, days and speed as B. No DLL.
 
 The script never starts Stellaris: the owner does, when told. It injects from the build folder and writes nothing into
 the game folder. Before the first step it hashes stellaris.exe, backs up the settings files and the save's whole folder
@@ -35,7 +40,7 @@ param(
     [string]$GameExe = 'D:\SteamLibrary\steamapps\common\Stellaris\stellaris.exe',
     [string]$Documents = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Paradox Interactive\Stellaris'),
     # The sessions to run, in order, comma-separated (one string, so `powershell -File` can pass it).
-    [ValidatePattern('^[ABC](,[ABC])*$')][string]$Steps = 'A,B,C',
+    [ValidatePattern('^[ABC](,[ABC])*$')][string]$Steps = 'C,B,A',
     [int]$WarmupDays = 5,
     [int]$ProfileDays = 60,
     [int]$DiagnosticDays = 31,
@@ -43,6 +48,8 @@ param(
     [int]$SampleIntervalMs = 20,
     # A game day slower than this ends the step (research/A3 Diagnostic Run.md, the one-minute rule).
     [int]$StallSeconds = 60,
+    # How long the pause after step C waits for the Star's go (star_go.json) before B runs on the release defaults alone.
+    [int]$StarGoSeconds = 3600,
     [string]$OutputDirectory,
     # Add per-file Windows Defender exclusions for the three files the sitting runs, and remove them afterwards.
     # Needs an elevated PowerShell. Not needed while the project folder itself is excluded.
@@ -80,7 +87,9 @@ New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $out = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $logPath = Join-Path $out 'sitting_log.jsonl'
 $summary = [ordered]@{ build_id = $BuildId; dry_run = [bool]$DryRun; started = (Get-Date).ToString('o'); finished = $null;
-                       status = 'running'; before = $null; steps = [ordered]@{}; after = $null; reports = [ordered]@{}; comparison = $null }
+                       status = 'running'; before = $null; steps = [ordered]@{}; star_go = $null; after = $null; reports = [ordered]@{}; comparison = $null }
+$listWritten = $null
+$listBackup = $null
 
 function Write-Log([string]$Event, $Data = $null) {
     $line = [ordered]@{ time = (Get-Date).ToString('o'); event = $Event; data = $Data } | ConvertTo-Json -Compress -Depth 8
@@ -165,9 +174,10 @@ if (Get-Process -Name stellaris -ErrorAction SilentlyContinue) { throw 'Stellari
 # Step B starts the release defaults: the injector's `defaults` resolves them inside the running build, with the same
 # function the settings file uses (release_defaults.hpp). Step C is the combined A3 diagnostic as
 # research/A3 Diagnostic Run.md gives it: nothing from the first word, the write watch (bit 1) of the second. The watch
-# covers the four candidates and, unless -WithoutHeap, general heap memory too (`heap`, Caspar's fence, C-101).
+# covers the four candidates, each section of the save the owner makes (`save`, M-65) and, unless -WithoutHeap, general
+# heap memory too (`heap`, Caspar's fence, C-101).
 $masks = [ordered]@{ release = 'defaults'; diagnostic = '0,1' }
-$watchChoice = 'research,projects,diplomacy,detection'
+$watchChoice = 'research,projects,diplomacy,detection,save'
 if (-not $WithoutHeap) { $watchChoice += ',heap' }
 Write-Log 'start' @{ build = $build; save = $Save; steps = $stepList; masks = $masks; clock = @{ rva = $ClockRva; offset = $ClockOffset } }
 
@@ -292,8 +302,88 @@ function Collect-GameLogs([string]$Into) {
     }
 }
 
+# A save file that was not in `Known`, once its size stands still; null when none appears in time.
+function Wait-NewSave([string[]]$Known) {
+    $deadline = (Get-Date).AddSeconds($script:WaitSeconds)
+    $started = Get-Date
+    while ((Get-Date) -lt $deadline) {
+        $new = Get-ChildItem -LiteralPath $script:saveFolder -Filter '*.sav' -File -Recurse -ErrorAction SilentlyContinue |
+               Where-Object { $Known -notcontains $_.FullName.Substring($script:saveFolder.Length).TrimStart('\') } | Select-Object -First 1
+        if ($new) {
+            $size = $new.Length
+            Start-Sleep -Milliseconds $(if ($script:DryRun) { 200 } else { 1000 })
+            $new.Refresh()
+            if ($new.Length -eq $size -and $size -gt 0) {
+                return [ordered]@{ file = $new.Name; bytes = $size; seconds = ((Get-Date) - $started).TotalSeconds }
+            }
+            continue
+        }
+        Start-Sleep -Milliseconds 250
+    }
+    $null
+}
+
+# The diagnostic's summary (the Star reads it, in the pause or afterwards; a report that fails is recorded, not fatal).
+function Analyze-A3 {
+    if ($script:summary.reports.Contains('a3')) { return }
+    $a3Log = Join-Path $script:out 'step_C\a3_combined.jsonl'
+    if (-not (Test-Path -LiteralPath $a3Log)) { return }
+    $a3Arguments = @((Join-Path $script:projectRoot 'tools\analyze_write_watch.py'), $a3Log, '--manifest', $script:manifestPath, '--output', "$a3Log.summary.json")
+    if (-not $script:DryRun) { $a3Arguments += @('--exe', $script:GameExe) }
+    $made = Invoke-Native $script:python $a3Arguments
+    $script:summary.reports['a3'] = [ordered]@{ exit_code = $made.code; output = $made.text }
+    Save-Summary
+}
+
+# The pause after step C: the Star reads the diagnostic and writes star_go.json. Its features are added to B's release
+# defaults, and its save sections go into the split's parallel list beside the DLL. Names are checked against the
+# manifest; a go that names something unknown is refused, and B runs on the release defaults alone.
+function Wait-StarGo {
+    $go = [ordered]@{ status = 'waiting'; enable = @(); save_parallel = @(); seconds = 0 }
+    $script:summary.star_go = $go
+    Save-Summary
+    Tell-Owner "Step C is done, thank you. Now wait for the Star's go, about 10 minutes: the Star reads the diagnostic and switches on what it shows clean.`nLeave this window open; it carries on by itself."
+    $file = Join-Path $script:out 'star_go.json'
+    $started = Get-Date
+    $deadline = $started.AddSeconds($script:StarGoSeconds)
+    while ((Get-Date) -lt $deadline) {
+        # A real sitting takes only a go written after step C; a dry run's go is written before the kit starts.
+        if ((Test-Path -LiteralPath $file) -and ($script:DryRun -or (Get-Item -LiteralPath $file).LastWriteTime -ge $started)) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    $go.seconds = ((Get-Date) - $started).TotalSeconds
+    if (-not (Test-Path -LiteralPath $file)) { $go.status = 'timed out: the release defaults alone'; Write-Log 'star go' $go; return }
+    try {
+        $read = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
+        $enable = @($read.enable | Where-Object { $_ })
+        $sections = @($read.save_parallel | Where-Object { $_ })
+        $known = @($script:manifest.features.PSObject.Properties.Name)
+        $keys = @($script:manifest.save_sections.sections | ForEach-Object { $_.key })
+        $unknown = @($enable | Where-Object { $known -notcontains $_ }) + @($sections | Where-Object { $keys -notcontains $_ })
+        if ($unknown.Count) { throw "unknown names: $($unknown -join ', ')" }
+        $go.enable = $enable
+        $go.save_parallel = $sections
+        $go.status = 'accepted'
+        if ($enable.Count) { $script:masks.release = 'defaults+' + ($enable -join '+') }
+        if ($sections.Count) {
+            $list = Join-Path $script:build 'stellaris_mt_save_parallel.txt'
+            if ((Test-Path -LiteralPath $list) -and -not $script:listBackup) {
+                $script:listBackup = Join-Path $script:out 'stellaris_mt_save_parallel.before.txt'
+                Copy-Item -LiteralPath $list -Destination $script:listBackup
+            }
+            [IO.File]::WriteAllText($list, "# The owner's sitting: the save sections the Star found clean (star_go.json).`n" + ($sections -join "`n") + "`n",
+                                    (New-Object System.Text.UTF8Encoding($false)))
+            $script:listWritten = $list
+        }
+    } catch {
+        $go.status = "refused: $($_.Exception.Message); the release defaults alone"
+    }
+    Write-Log 'star go' $go
+    Save-Summary
+}
+
 function Invoke-Step([string]$Id) {
-    $step = [ordered]@{ status = 'running'; injection = $null; run = $null; stats = $null; sampler = $null; a3_log = $null }
+    $step = [ordered]@{ status = 'running'; injection = $null; run = $null; stats = $null; sampler = $null; a3_log = $null; save = $null }
     $script:summary.steps[$Id] = $step
     $folder = Join-Path $script:out "step_$Id"
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
@@ -365,6 +455,16 @@ function Invoke-Step([string]$Id) {
             $samplerProcess.WaitForExit()
             $step.sampler = [ordered]@{ exit_code = $samplerProcess.ExitCode; file = "samples_$Id.jsonl" }
         }
+        # Step C: one save, so the save watch sees every section once. The new .sav file in the save's folder is the sign it
+        # is written; its size standing still for a second is the sign it is whole.
+        if ($Id -eq 'C' -and $run.ended -eq 'done') {
+            $known = @((Folder-State $script:saveFolder).Keys)
+            Tell-Owner "Now save the game once: pause (Space), press Esc, click Save Game, keep the name it offers, click Save.`nWhen the game shows the save is done, press Enter here." -Enter
+            Set-Control 'save'
+            $step.save = Wait-NewSave $known
+            Write-Log 'save' $step.save
+            Set-Control 'paused'
+        }
         $step.run = $run
         $step.stats = Day-Stats $run
         Write-Log 'run' @{ step = $Id; ended = $run.ended; days = $run.days; stats = $step.stats }
@@ -397,9 +497,21 @@ function Invoke-Step([string]$Id) {
 
 # ---- The steps, then the restore whatever happened ----
 try {
-    Tell-Owner "The test sitting has $($stepList.Count) game sessions. Each one: start the game, load smt_sitting, and do what this window says.`nIt never asks you to save. Keep this window visible."
-    foreach ($id in $stepList) { Invoke-Step $id }
+    Tell-Owner "The test sitting has $($stepList.Count) game sessions. Each one: start the game, load smt_sitting, and do what this window says.`nIt asks you to save once, at the end of the diagnostic. Keep this window visible."
+    for ($i = 0; $i -lt $stepList.Count; ++$i) {
+        Invoke-Step $stepList[$i]
+        # After the diagnostic, when the modded profile is still to come: analyse it now and wait for the Star's go.
+        if ($stepList[$i] -eq 'C' -and @($stepList[($i + 1)..($stepList.Count)] | Where-Object { $_ -eq 'B' }).Count) {
+            Analyze-A3
+            Wait-StarGo
+        }
+    }
 } finally {
+    # The split's parallel list the go wrote beside the DLL goes, and one that was there before comes back.
+    if ($listWritten) {
+        Remove-Item -LiteralPath $listWritten -Force -ErrorAction SilentlyContinue
+        if ($listBackup) { Copy-Item -LiteralPath $listBackup -Destination $listWritten -Force }
+    }
     $after = [ordered]@{ settings_restored = $true; save_folder_restored = $true; removed = @(); restored = @(); game_sha256 = (Hash $GameExe);
                          game_folder_changes = @(); our_files_in_game_folder = @(); defender = 'not managed'; backup_deleted = $false }
     $summary.after = $after
@@ -454,13 +566,7 @@ try {
             $summary.reports["profile_$id"] = [ordered]@{ exit_code = $made.code; output = $made.text }
         }
     }
-    $a3Log = Join-Path $out 'step_C\a3_combined.jsonl'
-    if (Test-Path -LiteralPath $a3Log) {
-        $a3Arguments = @((Join-Path $projectRoot 'tools\analyze_write_watch.py'), $a3Log, '--manifest', $manifestPath, '--output', "$a3Log.summary.json")
-        if (-not $DryRun) { $a3Arguments += @('--exe', $GameExe) }
-        $made = Invoke-Native $python $a3Arguments
-        $summary.reports['a3'] = [ordered]@{ exit_code = $made.code; output = $made.text }
-    }
+    Analyze-A3
     $a = $summary.steps['A']; $b = $summary.steps['B']
     if ($a -and $b -and $a.stats -and $b.stats) {
         $summary.comparison = [ordered]@{ vanilla_seconds_per_day = $a.stats.mean_seconds_per_day; modded_seconds_per_day = $b.stats.mean_seconds_per_day

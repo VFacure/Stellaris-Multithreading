@@ -35,6 +35,10 @@ using BlobGrow = void (*)(void* blob, std::int32_t size);
 BlobGrow blob_grow = nullptr;
 using ReleaseStorage = void (*)(void* blob);
 constexpr std::size_t release_slot = 0x18;  // the blob's slot 3, which the grow check calls on the old storage
+// The parallel list, when its file exists (configure_save_sections); otherwise the manifest's flags decide.
+bool listed = false;
+bool listed_parallel[save_section_capacity]{};
+bool parallel(std::size_t section) noexcept { return listed ? listed_parallel[section] : layout.sections[section].parallel; }
 
 // A section written on the workers: the writer as it was at the site, where its text belongs, and its private file.
 struct Job {
@@ -249,7 +253,7 @@ std::uintptr_t save_section_call(std::size_t section, void* object, void* writer
         return write(object, writer);
     }
     if (mode == SaveSectionsMode::watch) return watched_call(section, object, writer, write);
-    if (!layout.sections[section].parallel || session.broken || session.job_count == save_section_capacity) {
+    if (!parallel(section) || session.broken || session.job_count == save_section_capacity) {
         count(&SaveSplitTotals::serial);
         return write(object, writer);
     }
@@ -282,7 +286,7 @@ std::uintptr_t gamestate_writer_entry(void* state, void* writer) {
     const bool splitting = mode == SaveSectionsMode::split && now != SaveSplitState::refused;
     const bool watching = mode == SaveSectionsMode::watch && writer;
     if (session.active || !(watching || (splitting && can_split(writer)))) {
-        if (splitting) count(&SaveSplitTotals::refused_sessions);
+        if (mode == SaveSectionsMode::split) count(&SaveSplitTotals::refused_sessions);
         return original_gamestate_writer(state, writer);
     }
     session.active = true;
@@ -308,7 +312,44 @@ bool save_sections_routines_match(const unsigned char* base, const BuildAdapter&
     return true;
 }
 
-bool configure_save_sections(unsigned char* base, const BuildAdapter& build, SaveSectionsMode chosen) noexcept {
+namespace {
+// Reads the parallel list: every non-empty line, without a `#` comment and surrounding blanks, must be a section key.
+bool read_parallel_list(const wchar_t* path, const SaveSectionsLayout& s) noexcept {
+    listed = false;
+    for (auto& flag : listed_parallel) flag = false;
+    if (!path) return true;
+    HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_FILE_NOT_FOUND;
+    char text[8192];
+    DWORD got = 0;
+    const bool read_whole = ReadFile(file, text, sizeof text - 1, &got, nullptr) && got < sizeof text - 1;
+    CloseHandle(file);
+    if (!read_whole) return false;
+    text[got] = 0;
+    for (char* line = text; *line;) {
+        char* end = line;
+        while (*end && *end != '\n') ++end;
+        const bool last = !*end;
+        *end = 0;
+        if (char* comment = std::strchr(line, '#')) *comment = 0;
+        while (*line == ' ' || *line == '\t' || *line == '\r') ++line;
+        char* tail = line + std::strlen(line);
+        while (tail > line && (tail[-1] == ' ' || tail[-1] == '\t' || tail[-1] == '\r')) *--tail = 0;
+        if (*line) {
+            std::size_t i = 0;
+            while (i < s.section_count && std::strcmp(s.sections[i].key, line) != 0) ++i;
+            if (i == s.section_count) return false;
+            listed_parallel[i] = true;
+        }
+        if (last) break;
+        line = end + 1;
+    }
+    listed = true;
+    return true;
+}
+}  // namespace
+
+bool configure_save_sections(unsigned char* base, const BuildAdapter& build, SaveSectionsMode chosen, const wchar_t* parallel_list) noexcept {
     const SaveSectionsLayout& s = build.save_sections;
     const SaveWriterLayout& w = build.save_writer;
     if (chosen == SaveSectionsMode::off || !s.section_count || s.section_count > save_section_capacity ||
@@ -321,6 +362,7 @@ bool configure_save_sections(unsigned char* base, const BuildAdapter& build, Sav
         for (const SaveSectionOp& op : s.sections[i].ops)
             if (op.kind > 3 || (op.kind && (op.target == MidContext::rsp || op.target >= 16 || op.source >= 16))) return false;
     }
+    if (!read_parallel_list(chosen == SaveSectionsMode::split ? parallel_list : nullptr, s)) return false;
     mode = chosen;
     layout = s;
     writer_layout = w;

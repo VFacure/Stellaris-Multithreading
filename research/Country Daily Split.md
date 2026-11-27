@@ -57,12 +57,9 @@ state (edge values and scattered ones), a stream equals the engine's sequence ac
 leaves the engine's words untouched, and four threads each see only their own stream while the main thread keeps the
 engine's sequence. Six deliberate mutations were each seen to fail.
 
-Still to do when the first hook lands: the routine's identity moves from the extractor into the build manifest, and
-the unwind table shows a second routine touching the same words (`0x1c2e1da..0x1c2e392`, no direct caller) that has
-to be read before a worker runs engine code that could reach it. Twelve more functions touch the state words
-(`0x2e0c80`, `0x2e3850`, `0x2e5fe0`, `0x3022f0`, `0x7dec40`, `0x9ca8f0`, `0x9cda30`, `0x9cf440`, `0xa302c0`,
-`0xa628f0`, `0xa63010`, `0x10dea60`). They have not been read yet. Any of them that a worker could reach has to be
-routed to the stream as well.
+The hook landed in C-102 (`src/split_enablers.*`), with the routine in the manifest's `split_enablers` section. The
+other routines on the same words are read and classified under *A7*: the batch form and the scoped-seed routine are
+routed too; the rest run outside a day's tick or only read the words.
 
 ## Messages
 
@@ -81,9 +78,7 @@ So the point to defer is the post, not the build: a worker can build its own mes
 **The hazard:** for a country that receives no messages, the constructor returns the single shared object whose
 pointer is stored at `0x333f970`, and the caller fills that object exactly as it would a real message. Serially that
 is harmless scratch. Two workers doing it at once would both assign strings inside one object, which corrupts the
-heap. Any split that lets a worker reach `0x3c2510` must first give each worker its own scratch message. That
-replacement is not built, because building one needs the message's initialiser (among the constructor's callees
-`0x3c7c50` and `0x3ba500`) recovered and run from a fixture.
+heap. C-102 gives each worker its own (*A7*, the enablers).
 
 ## Script
 
@@ -414,7 +409,7 @@ More serial layers of the same kind as the research cadence, each provable offli
 callers, and the other getters the daily update calls for values that an AI empire can hold for a week. The owner's
 end-of-project profile (C1) says which are worth taking.
 
-## A7 (C-101, Caspar, 2026-11-27): the evidence widened, and what option 1 still needs
+## A7 (C-101, C-102, Caspar): the evidence widened, and option 1 built
 
 **Option 2 is built: the watch's heap fence** (choice `heap`). `research/A3 Diagnostic Run.md` has the details and the
 sitting's command. With it, the combined A3 run sees a candidate's writes into the heap and the game's own data, not
@@ -423,28 +418,74 @@ only into other countries and the three named globals. Its own temporaries are t
 exception dispatch writes a reference count beside each vectored handler entry, and those live in the process heap. A
 fence over them deadlocks the first fault, so those pages stay open. The test proves both.
 
-**Option 1 is not built.** Running a whole piece (research's full `0x8f8480`, projects, diplomacy, detection) on the
-pool needs three things the code does not have yet. C-101 found the evidence for each:
+**Option 1 is built (C-102), off by default.** Four second-word bits run one whole piece each: `piece_research` (the
+research daily update `0x8f8480`), `piece_projects` (`0x8e3250`), `piece_diplomacy` (`0x7c0d30`) and `piece_detection`
+(`0x7bedb0`). They are evidence-gated (`evidence_gated_features` in `src/feature_names.hpp`): a fresh install leaves them
+off, and a bit leaves that set when the sitting reads `clean` or `clean apart from the random generator` for its piece.
+`tools/split_enablers.py` checks every fact below against the executable
+(`research/private/4_6_0_6b23d65a/split_enablers_discovery.json`).
 
-1. **A per-worker scratch message.** An AI empire receives no messages, so the build `0x3c2510` hands it the one
-   shared object at `0x333f970` (`mov rax,[rip+…]` at `0x3c253c`, no other work), and the caller fills it. Two workers
-   filling it at once corrupt the heap. The shared object is made once by `0x1ec140`: a once-flag, then zero its
-   0xd00 bytes (`0x21dd2e0`), run `0x3b9a40` on it, and store two vtables at `+0` and `+8`. A worker's own copy can be
-   made the same way, copying the two vtable pointers from the shared object once it exists. A hook on the build
-   then returns the worker's copy where the engine returns the shared one.
-2. **The post deferred.** The post `0x3c2620` asks the message's own slot 7 (`+0x38`) whether it may post, checks
-   duplicates against the game state's list, then writes shared state: the game state's message counter (`+0x16c`)
-   into the message (`+0xb0`) and the message into the list at `+0x280` (`0x2965e0`). That must run on the main
-   thread, so a worker records it with `smt::defer` and the replay posts it in country order. A scratch message
-   takes the failure path at slot 7, as it does serially. What the callers do with the post's result is not read
-   yet. It decides what the deferred hook must return.
-3. **The generator on streams.** `0x1c2df80` must be hooked through `smt::random_entry` while a piece runs. The 12
-   other routines that touch its state words (listed under *Random numbers* above) must be read first, so that
-   none is reachable from a piece unrouted.
+### How a piece runs (`src/country_pieces.*`)
 
-Then each piece gets its own second-word bit, off by default. `release_features()` must leave those off until the
-sitting's verdict says `clean` or `clean apart from the random generator` for that piece. A piece whose verdict is
-`touches shared state` stays off.
+The first time the country loop calls a switched-on piece on a new day, one split runs (`run_country_split`). Every AI
+empire of the registry runs the engine's piece on the pool, except one the loop will kill today. The loop's own kill
+predicate (`0x7b7b00`, and the alive check `0x7b7c00` it calls) stores nothing, so the pass asks it first. Each empire
+gets its own random stream, seeded from the main generator in country order before any worker starts. Its posts are
+recorded and replayed on the main thread in country order. When the loop then reaches an empire that ran ahead, the
+call returns at once. The player, every empire a human controls, a call from a worker and every call in multiplayer
+take the engine's path.
 
-**Target #4 (ships monthly).** The per-object-kind fence the Star asked for here needs the net's fence to own memory
-below page size. Fleets are about 1.1 KB, several to a page. It belongs to the same work as option 1's step 1.
+Each piece takes the country plus its offset in rcx. The diplomacy piece also takes the daily update's second argument
+(the game date, `gamestate+0xc0`) in rdx, and the pass passes the same value. The research piece shares research_split's
+hook on `0x8f8480` when both are on.
+
+What changes for the player: an AI empire's piece runs before the day's country loop instead of at its own turn in it.
+It draws from its own stream, and its messages reach the game state in country order, after all the pieces ran.
+
+### The three enablers (`src/split_enablers.*`)
+
+1. **A null message of the worker's own.** The build `0x3c2510` hands an empire that receives no messages the shared
+   null message (`[0x333f970]`). Inside a split, the hook makes a new one the way the initialiser `0x1ec140` does:
+   `message_size` bytes from the engine's operator new `0x21da170`, zeroed, then the default constructor `0x3b9a40`.
+   It gets a copy of the null message's two vtables (`0x2517f50`, 8 slots; `0x2517f90`, 2 slots) with one difference:
+   the destructor slots are the ordinary message's (`0x3b9ef0`, and the thunk `0x3caab8`). The null message's own
+   destructor `0x20dee0` clears the shared pointer and frees its protected region, so an object that kept it would
+   destroy the shared message the first time a caller freed it.
+2. **Posts deferred.** Inside a split, a post of a null message (shared or own) answers false at once, as the null
+   message's slot 7 (`xor al,al; ret`) does. Any other post is recorded and answers true. The replay makes the engine's
+   post, and destroys a message it refuses. The 12 direct callers of the post `0x3c2620` either ignore its result or,
+   on false, destroy the message unless it is the shared one. So a refused message is destroyed exactly once, as
+   serially. The post-or-destroy wrapper `0x3c2770` (139 callers) is deferred whole. A worker's own null message given to
+   it is destroyed there, as the wrapper destroys every message it does not post.
+3. **Random numbers on streams.** The generator `0x1c2df80` and its batch form `0x1c2e1b0` (one routine in three chained
+   unwind regions, the second of which C-93 had noted without a caller) draw from the bound stream. Eighteen routines
+   touch the generator's words. The other fifteen run at load, save, new game, hotjoin or multiplayer commands, or only
+   read the words (`0x7dec40` logs the seed). By direct calls, the pieces reach only the generator, `0x7dec40` and, from
+   diplomacy, the scoped-seed routine `0x10dea60` (incoming transmissions, then the portrait selector). That routine
+   saves the words, zeroes them, evaluates script and puts them back. Inside a split its hook binds a stream at seed 0,
+   counter 0, which draws the values the zeroed words give. It runs under one lock in a plain split, so two workers
+   never interleave the saves and restores. In a guarded run it takes no lock, because the words are fenced there and
+   its first write discards the run.
+
+What the static map does not settle, and the sitting does: whether a piece writes anything shared through its
+unresolved virtual calls. The enablers make the known shared writes (the null message, the post, the generator) safe;
+the evidence covers the rest.
+
+### The sub-page fence (`src/country_safety_net.*`, `FenceRange::owner`)
+
+A fence range may name the run that owns it. That run's engine code may write it: each such write is stepped over its
+page like code outside the engine, with every other runner held (`own_steps`). Objects smaller than a page can then each
+be one run's own while the rest of the page stays fenced. Own writes land in place, so the net keeps a copy of every
+owned range from before the pass. It puts a discarded run's ranges back before its serial call, which would otherwise
+make those writes a second time (and every run's, when the fence breaks or the work throws). A write by engine code to a
+byte no range holds discards the run, unless the pass sets `step_neighbours`. `tests/safety_net_owner_test.cpp` packs 40
+objects of 0x460 bytes into shared pages.
+
+### Target #4, ships monthly (`ships_monthly`, second word bit 6, `src/ships_monthly.*`)
+
+Built, and evidence-gated like the pieces. `research/Serial Targets.md`, target 4, has the loop; `tools/ships_monthly.py`
+checks it. A CFleet is `0x13a8` bytes (its deleting destructor `0xd71f70` frees that size), not the 1.1 KB the owner id's
+offset suggested, so a fleet spans two or three pages and shares its boundary pages with its neighbours. Each fleet is
+its run's own range; every country and the watched globals are fenced for everyone. Why it waits: a fleet's ships and
+other heap objects are not fenced. Each own write is also stepped with every runner held, so the profile decides
+whether it is a gain at all.

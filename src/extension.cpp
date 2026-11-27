@@ -21,6 +21,7 @@
 #include "research_split.hpp"
 #include "country_pieces.hpp"
 #include "split_enablers.hpp"
+#include "ships_monthly.hpp"
 #include "parallel_pool.hpp"
 #include "save_writer.hpp"
 #include "save_split.hpp"
@@ -85,6 +86,8 @@ static void traced_economic_entry(void* callable) {
 static bool expected_routine(unsigned char* base,const smt::Routine& routine) noexcept {
     return routine.size && smt::expected_code(base+routine.rva,routine.size,routine.sha256);
 }
+// The research piece's original when research_split's hook serves it: that hook's trampoline, with the piece's arguments.
+static void research_piece_original(void* status,void* second) { smt::original_research_daily(status,second,nullptr,nullptr); }
 // The split enablers' routines (Caspar, A7 option 1): the hooked ones and those whose bytes their contract was read from.
 static bool split_enablers_match(unsigned char* base,const smt::SplitEnablersLayout& e) noexcept {
     for(const smt::Routine* r:{&e.build,&e.post,&e.post_or_destroy,&e.scratch_init,&e.default_constructor,&e.null_destructor,
@@ -368,8 +371,18 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     constexpr std::uint64_t piece_bits=smt::bit(smt::Feature2::piece_research)|smt::bit(smt::Feature2::piece_projects)|
                                        smt::bit(smt::Feature2::piece_diplomacy)|smt::bit(smt::Feature2::piece_detection);
     const std::uint64_t pieces=config.features2&piece_bits;
+    // Ships monthly (Caspar, A6 target #4): its three routines and the loop that calls them, the split enablers (its
+    // streams) and the write watch's country class and globals (its fence).
+    const bool ships=(config.features2&smt::bit(smt::Feature2::ships_monthly))!=0;
+    const auto& ships_layout=build->ships_monthly;
+    if(ships && (!expected_routine(base,ships_layout.monthly_update) || !expected_routine(base,ships_layout.fleet_update) ||
+       !expected_routine(base,ships_layout.navy) || !expected_routine(base,ships_layout.growth) ||
+       !expected_routine(base,ships_layout.fleet_deleting_destructor))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    const bool need_enablers=pieces || ships;
     if(pieces && watching) { InterlockedExchange(&initialization,0); return smt::invalid_config; }
-    if(pieces && (!build->multiplayer.routine.size || !build->weekly_ai.country_registry_global_rva ||
+    if(need_enablers && (!build->multiplayer.routine.size || !build->weekly_ai.country_registry_global_rva ||
        !build->weekly_ai.game_state_global_rva || !split_enablers_match(base,build->split_enablers) ||
        !smt::country_write_watch_routines_match(base,build->country_write_watch))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
@@ -617,7 +630,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // The country pieces (Caspar, A7 option 1): the split enablers' hooks, then one hook per switched-on piece. The
     // research piece shares research_split's hook on the research daily update when that is on.
-    if(pieces) {
+    if(need_enablers) {
         const auto& enablers=build->split_enablers;
         smt::start_parallel_pool();
         if(!smt::configure_split_enablers(base,enablers) ||
@@ -639,7 +652,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             void* routine=base+build->country_write_watch.candidates[piece.candidate].routine.rva;
             if(splitting && routine==base+build->research_cadence.daily_update.rva) {
                 // research_split's hook (installed above) makes the call; its trampoline is the piece's original.
-                *smt::piece_original_slot(i)=reinterpret_cast<smt::CountryPiece>(smt::original_research_daily);
+                *smt::piece_original_slot(i)=&research_piece_original;
                 smt::share_research_daily_hook(i);
                 continue;
             }
@@ -647,6 +660,18 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                MH_QueueEnableHook(routine)!=MH_OK)
                 return smt::hook_error;
         }
+    }
+    // Ships monthly: the net (configured once, here or by research_split above), then the three per-fleet routines.
+    if(ships) {
+        if(!splitting && !smt::configure_safety_net(base,build->image_size)) return smt::system_error;
+        smt::configure_ships_monthly(base,build->weekly_ai,build->country_write_watch,ships_layout);
+        const struct { const smt::Routine* routine; void* detour; void** original; } fleet_hooks[]={
+            {&ships_layout.fleet_update,reinterpret_cast<void*>(&smt::fleet_update_entry),reinterpret_cast<void**>(&smt::original_fleet_update)},
+            {&ships_layout.navy,reinterpret_cast<void*>(&smt::fleet_navy_entry),reinterpret_cast<void**>(&smt::original_fleet_navy)},
+            {&ships_layout.growth,reinterpret_cast<void*>(&smt::fleet_growth_entry),reinterpret_cast<void**>(&smt::original_fleet_growth)}};
+        for(const auto& h:fleet_hooks)
+            if(MH_CreateHook(base+h.routine->rva,h.detour,h.original)!=MH_OK || MH_QueueEnableHook(base+h.routine->rva)!=MH_OK)
+                return smt::hook_error;
     }
     if(trace_enabled)for(std::size_t i=1;i<trace_count;++i)if(i!=range_trace)
         if(MH_QueueEnableHook(base+build->trace_targets[i].rva)!=MH_OK)return smt::hook_error;
@@ -866,7 +891,17 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                 return smt::hook_error;
     }
     if(save_splitting || save_watching) {
-        if(!smt::configure_save_sections(base,*build,save_splitting?smt::SaveSectionsMode::split:smt::SaveSectionsMode::watch))
+        // The split's parallel list, beside this DLL (save_split.hpp).
+        wchar_t list_path[MAX_PATH];
+        HMODULE self=nullptr;
+        if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCWSTR>(&SMT_Initialize),&self)) return smt::system_error;
+        const DWORD length=GetModuleFileNameW(self,list_path,MAX_PATH);
+        DWORD folder=length;
+        while(folder && list_path[folder-1]!=L'\\' && list_path[folder-1]!=L'/') --folder;
+        if(!length || length>=MAX_PATH || folder+sizeof(smt::save_parallel_list_name)/sizeof(wchar_t)>MAX_PATH) return smt::system_error;
+        std::memcpy(list_path+folder,smt::save_parallel_list_name,sizeof(smt::save_parallel_list_name));
+        if(!smt::configure_save_sections(base,*build,save_splitting?smt::SaveSectionsMode::split:smt::SaveSectionsMode::watch,list_path))
             return smt::hook_error;
         if(save_watching) smt::configure_save_watch(build->save_sections.sections,build->save_sections.section_count);
         if(save_splitting) smt::start_parallel_pool();
@@ -1117,6 +1152,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_CountryPieceCounts(void* count
     constexpr std::uint64_t piece_bits=smt::bit(smt::Feature2::piece_research)|smt::bit(smt::Feature2::piece_projects)|
                                        smt::bit(smt::Feature2::piece_diplomacy)|smt::bit(smt::Feature2::piece_detection);
     return (static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features2,0,0))&piece_bits)!=0;
+}
+
+// Ships monthly's counts (Feature2::ships_monthly; ships_monthly.hpp), for the profile: `counts` (an
+// smt::ShipsMonthlyCounts*, may be null). Returns whether the feature is active.
+extern "C" __declspec(dllexport) DWORD WINAPI SMT_ShipsMonthlyCounts(void* counts) {
+    const smt::ShipsMonthlyCounts now=smt::ships_monthly_counts();
+    if(counts) std::memcpy(counts,&now,sizeof(now));
+    return (static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features2,0,0))&smt::bit(smt::Feature2::ships_monthly))!=0;
 }
 
 BOOL WINAPI DllMain(HINSTANCE, DWORD, LPVOID) { return TRUE; }

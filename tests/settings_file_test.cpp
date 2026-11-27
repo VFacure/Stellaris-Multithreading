@@ -28,8 +28,9 @@ int main() {
     const smt::FeatureSet startable=smt::every_feature&~smt::injector_only_features;
     check((smt::observer_features&smt::every_feature)==smt::observer_features &&
           (smt::injector_only_features&smt::every_feature)==smt::injector_only_features &&
-          smt::default_features(smt::every_feature)==(startable&~smt::observer_features),
-          "defaults are every offered feature but the observers and the injector-only ones");
+          (smt::evidence_gated_features&smt::every_feature)==smt::evidence_gated_features &&
+          smt::default_features(smt::every_feature)==(startable&~smt::observer_features&~smt::evidence_gated_features),
+          "defaults are every offered feature but the observers, the injector-only and the evidence-gated ones");
 
     // Round trip: what the installer writes reads back to the same choices, for each single feature and for all. An
     // injector-only feature is never written, whatever is offered or chosen.

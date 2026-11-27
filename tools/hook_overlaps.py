@@ -31,10 +31,13 @@ QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "perfor
 # feature_names.hpp: observer_features and injector_only_features stay off by default.
 OBSERVERS = {"task_trace", "fleet_trace"}
 INJECTOR_ONLY = {"country_write_watch"}
+# Off by default until the owner's A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
+EVIDENCE_GATED = {"piece_research", "piece_projects", "piece_diplomacy", "piece_detection", "save_split", "ships_monthly"}
 PROLOGUE = 16  # MinHook relocates up to the first instructions covering 5 bytes; 16 bounds any x64 prologue it copies.
 
 # (features that install it, manifest path of the routine). One entry per MH_CreateHook in extension.cpp and the
 # modules it calls (fleet_trace.cpp queue_fleet_trace_hooks). `*` expands a list.
+PIECES = ("piece_research", "piece_projects", "piece_diplomacy", "piece_detection")
 HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("byte_compare",), "routines.byte_compare"),
     (("string_equal",), "routines.string_equal"),
@@ -57,7 +60,9 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("mega_afford_cache",), "mega_afford_cache.can_afford"), (("mega_afford_cache",), "mega_afford_cache.find_best"),
     (("combat_skip_empty",), "combat_skip_empty.insert"),
     (("research_cadence", "research_split"), "research_cadence.modifier"),
-    (("research_split",), "research_cadence.daily_update"),
+    # The research daily update: research_split's hook, which also serves piece_research when both are on (one hook);
+    # piece_research alone hooks it through the piece entry. Either way one MinHook hook.
+    (("research_split", "piece_research"), "research_cadence.daily_update"),
     (("render_cap",), "render_cap.render_frame"), (("render_cap",), "render_cap.micro_update"),
     (("fleet_power_cache",), "fleet_power_cache.power"),
     (("fleet_upgrade_cache",), "fleet_upgrade_cache.afford"),
@@ -106,6 +111,19 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("colony_monthly_batch",), "colony_monthly_batch.flush"),
     (("save_fast_format",), "save_format.sprintf_thunk"), (("save_fast_format",), "save_format.snprintf_thunk"),
     (("fleet_trace",), "fleet_trace.targets[*]"),
+    # Save sections (Melchior, M-65): the gamestate writer, hooked for the save split or the watch's `save` (one hook; the
+    # DLL refuses the two together).
+    (("save_split", "country_write_watch"), "save_sections.writer"),
+    # Country pieces (Caspar, A7 option 1): the split enablers, hooked for any piece, and the other three pieces (the
+    # write watch's candidates 1 to 3; the DLL refuses each piece beside the watch).
+    *[(PIECES + ("ships_monthly",), f"split_enablers.{name}") for name in ("build", "post", "post_or_destroy", "generator",
+                                                                           "batch_generator", "scoped_seed")],
+    # Ships monthly (Caspar, A6 target #4): the three per-fleet routines of the monthly loop.
+    (("ships_monthly",), "ships_monthly.fleet_update"), (("ships_monthly",), "ships_monthly.navy"),
+    (("ships_monthly",), "ships_monthly.growth"),
+    (("piece_projects",), "country_write_watch.candidates[1]"),
+    (("piece_diplomacy",), "country_write_watch.candidates[2]"),
+    (("piece_detection",), "country_write_watch.candidates[3]"),
 ]
 # Entries that name one routine on purpose and are one MinHook hook in the code: the economic pass with trace target 0
 # (extension.cpp enables `economic` for economic_batch or task_trace), and the colony flush with trace target 6 (with
@@ -114,6 +132,9 @@ SAME_HOOK = [{"routines.economic_container_pass", "trace.targets[0]"},
              {"colony_monthly_batch.flush", "trace.targets[6]"}]
 # Pairs SMT_Initialize refuses together (invalid_config), so they never hook at once.
 REFUSED = {frozenset({"research_split", "country_write_watch"}): "extension.cpp: if(splitting && watching) return invalid_config",
+           frozenset({"save_split", "country_write_watch"}): "extension.cpp: if(save_splitting && watching) return invalid_config",
+           **{frozenset({piece, "country_write_watch"}): "extension.cpp: if(pieces && watching) return invalid_config"
+              for piece in PIECES},
            frozenset({"mimalloc_heap", "country_write_watch"}):
                "extension.cpp: the watch's heap fence beside mimalloc_heap or alloc_cache returns invalid_config "
                "(without `heap` the watch hooks no allocation routine)"}
@@ -130,6 +151,9 @@ WRITES: list[tuple[str, str, int | None]] = [
     ("ai_build_plan_skip", "ai_build_plan.skip", None),
     ("galaxy_offscreen_skip", "galaxy_offscreen_skip.run", None),
     ("numeric_resource_amount", "numeric_fixes.resource_amount.patches[*]", None),
+    # The save sections' mid-routine runs (Melchior, M-65), inside the gamestate writer. The watch's `save` writes the
+    # same runs; the DLL refuses it beside the split, so they are listed once.
+    ("save_split", "save_sections.sections[*]", None),
     # Call redirects: `call [rax+disp32]` is six bytes.
     ("tooltip_cache", "tooltip_cache.handler_site", 6),
     ("tooltip_cache", "tooltip_cache.idler_site", 6),
@@ -182,7 +206,7 @@ def feature_set(manifest: dict, everything: bool, chosen: list[str] | None) -> s
         if unknown:
             raise SystemExit(f"not offered by {manifest['build_id']}: {', '.join(sorted(unknown))}")
         return set(chosen)
-    return offered if everything else offered - OBSERVERS - INJECTOR_ONLY
+    return offered if everything else offered - OBSERVERS - INJECTOR_ONLY - EVIDENCE_GATED
 
 
 def mapped_write_paths(manifest: dict) -> set[str]:

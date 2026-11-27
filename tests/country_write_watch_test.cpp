@@ -329,8 +329,10 @@ int main(int argc,char** argv) {
         }
     }
 
-    // A choice that names no candidate, one beyond the build's list, or an unknown bit binds nothing.
-    for(const std::uint32_t bad:{0u,smt::watch_reads,smt::watch_heap,1u<<layout.candidate_count,1u|0x400u})
+    // A choice that names no candidate, one beyond the build's list, or an unknown bit binds nothing. (0x800: 0x400 is
+    // `save`, M-65.)
+    static_assert(!(0x800u&smt::watch_choice_bits));
+    for(const std::uint32_t bad:{0u,smt::watch_reads,smt::watch_heap,1u<<layout.candidate_count,1u|0x800u})
         check(!smt::configure_country_write_watch(world.image,world.build->image_size,w,layout,bad,log_path.c_str()),"a bad choice is refused");
     check(GetFileAttributesW(log_path.c_str())==INVALID_FILE_ATTRIBUTES,"a refused choice opens no log");
     if(heap) return heap_mode();

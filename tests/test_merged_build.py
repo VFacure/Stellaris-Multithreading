@@ -69,7 +69,7 @@ def main() -> int:
     m = manifest(RELEASE)
     offered = {n for n, f in m["features"].items() if f.get("state") in hook_overlaps.QUALIFIED}
     expected_named = offered - hook_overlaps.INJECTOR_ONLY
-    expected_on = expected_named - hook_overlaps.OBSERVERS
+    expected_on = expected_named - hook_overlaps.OBSERVERS - hook_overlaps.EVIDENCE_GATED
     written = subprocess.run([str(settings), RELEASE], capture_output=True)
     check(written.returncode == 0, f"smt_settings {RELEASE} exits 0, got {written.returncode}")
     values = parse_ini(written.stdout.decode("ascii"))

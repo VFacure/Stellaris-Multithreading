@@ -78,12 +78,12 @@ What is left is **one run, in the one test sitting** (BACKLOG.md):
 
 | Choice | Game days | Why |
 |---|---|---|
-| `research,projects,diplomacy,detection,heap` | 31 | Every candidate at once, with the heap fence (A7, below). Each trip line names its candidate, so one log answers for all four. Research comes again on a second save and month. |
+| `research,projects,diplomacy,detection,save,heap` | 31, then one save | Every candidate at once, with the heap fence (A7, below). Each trip line names its candidate, so one log answers for all four. Research comes again on a second save and month. `save` watches each section of the one save the owner makes at the end (below). |
 
 Step 2 above becomes:
 
 ```powershell
-& "$b\smt_inject.exe" $game "$b\stellaris_mt.dll" 0,1 0 research,projects,diplomacy,detection,heap
+& "$b\smt_inject.exe" $game "$b\stellaris_mt.dll" 0,1 0 research,projects,diplomacy,detection,save,heap
 ```
 
 **The heap fence (`heap`, A7, C-101).** Without it the watch sees only the other countries' objects and the three
@@ -112,6 +112,13 @@ allocator's free lists, and globals nobody named.
 - Risk: a system call that writes a fenced page fails instead of tripping, so an I/O completing inside a window
   could lose its status. A window lasts one candidate call. If the game reports a read or save error during step C,
   run it again without `heap`. The log written up to then stands.
+
+**The save watch (`save`, M-65).** Each of the save's 71 sections runs in its own window while the owner saves once.
+A window has no subject country: every country, the named globals and, with `heap`, the rest of writable memory are
+fenced, except the section's own output (its writer, the memory file and the blob). Trip lines carry `"candidate":"save"`
+with the section's key and site, and each window ends with a `save_section` line that proves it ran. The analyser
+gives every watched section a verdict `save:<key>` and lists the clean ones under `save_parallel`: those are the
+sections the save split (`save_split`, `research/Main Thread Offload.md`) may write on workers.
 
 **One run works.** The watch hooks each chosen candidate on its own (up to eight), and each candidate has a single
 call site, directly in `CCountry::DailyUpdate`. So the four never nest: a country's day opens four windows one after
@@ -145,11 +152,18 @@ routine made them, with the first call chain seen. Read it like this:
 | `nothing outside its own country was touched`, with thousands of windows | In those days the subtree wrote no other country, no random state and not the scratch message. | The subtree is a candidate for a worker. Go on with the list in `Country Daily Split.md` (*What moves a subtree next*). |
 | `write another country` | The named routine writes a field of another country, at the listed offsets. | Each such routine has to be deferred to the main thread (`smt::defer`), or the subtree stays serial. |
 | `write random_state` or `write random_last` | The subtree draws from the main random generator. | Expected. The per-country streams (`src/country_rng.*`) take these draws on a worker. |
-| `write scratch_message` | A country that receives no messages built a message in the one shared scratch object. | Each worker needs its own scratch message before the subtree can leave the main thread. |
+| `write scratch_message` | A country that receives no messages built a message in the one shared scratch object. | Expected. Inside a piece's split each worker gets a null message of its own (`src/split_enablers.*`). |
 | `read another country` (runs with `reads`) | The subtree reads those fields of other countries. | Safe on a worker only if no subtree writes those fields of its own country in the same pass. That second half is not in this log; see *Limits*. |
 | `(another thread)` | A thread other than the one in the daily update touched a watched object during a window. | Something else runs beside the daily update. Find it from the call chain before any split. |
 | `dropped` or `protection failures` above zero | The log is not the whole picture. | Do not conclude "nothing touched" from this run. |
 | `windows` far below `calls` | Most calls were not watched: `unknown_callers` in the totals line says how many reached a candidate without a registered country. | Read the totals line; a candidate has a caller the static check did not see. |
+
+**What the verdicts switch on (A7 option 1, C-102).** Each candidate is one evidence-gated feature: `research` is
+`piece_research`, `projects` is `piece_projects`, `diplomacy` is `piece_diplomacy`, `detection` is `piece_detection`. A
+verdict of `clean` or `clean apart from the random generator` lets that bit leave `evidence_gated_features` in
+`src/feature_names.hpp` (and `EVIDENCE_GATED` in `tools/hook_overlaps.py`), so the release defaults start it. A verdict
+of `touches shared state` keeps the bit off; the named routine is the next thing to defer. `ships_monthly` has no
+candidate here yet: a fleet's ships would need a watch of their own.
 
 A code address such as `0x8f9450` is an RVA of the game executable. An address such as `ucrtbase.dll+0x...` is outside
 it: a C runtime copy made on the game's behalf, and the call chain names the engine routine that asked for it.

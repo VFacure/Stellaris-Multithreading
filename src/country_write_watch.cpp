@@ -765,17 +765,23 @@ bool open_section_window(std::size_t section,const WatchOwnRange* own,std::size_
     return true;
 }
 void close_section_window() noexcept {
+    std::uint16_t section=0;
     {
         Guard guard;
         if(!section_open) return;
         section_open=false;
         disarm();
+        section=subject_section;
         subject_section=0;
         windows_at_totals=totals.windows;
     }
-    // A save opens only a few dozen windows, so each writes its trips, counts and totals: the log is whole when the
+    // A save opens only a few dozen windows, so each writes its trips, counts and totals, then a `save_section` line that
+    // says the section was watched (a section with no trip is clean only on that evidence): the log is whole when the
     // save returns, whenever the game is closed afterwards.
     write_log(true);
+    char line[256];
+    write_line(line,std::snprintf(line,sizeof(line),"{\"type\":\"save_section\",\"section\":\"%s\",\"site\":\"0x%llx\"}\n",
+                                  save_sections[section].key,static_cast<unsigned long long>(save_sections[section].site)));
 }
 
 WatchTotals country_write_watch_totals() noexcept {

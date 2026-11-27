@@ -63,7 +63,10 @@ int wmain(int argc,wchar_t** argv) {
     if(init(&config)!=smt::invalid_config) return 29;
     config.write_watch=smt::watch_reads;
     if(init(&config)!=smt::invalid_config) return 30;
-    config.write_watch=1|0x400;
+    // An unknown choice bit: the lowest bit above every known one (0x400 became `save`, M-65).
+    constexpr std::uint32_t unknown_choice_bit=0x800;
+    static_assert(!(unknown_choice_bit&smt::watch_choice_bits));
+    config.write_watch=1|unknown_choice_bit;
     if(init(&config)!=smt::invalid_config) return 31;
     // The heap fence needs the executable's allocation routines to itself: refused beside mimalloc_heap and alloc_cache.
     config.write_watch=1|smt::watch_heap;

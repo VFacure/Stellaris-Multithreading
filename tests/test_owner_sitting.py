@@ -7,13 +7,17 @@ The build folder holds owner_sitting_fake_game.exe and smt_sample.exe (tools/bui
 real in PowerShell: it waits for the stand-in game, reads its date from the process, warms up, injects through the
 stand-in, times the game days, samples the process, restores the owner's files and checks them by hash.
 
-- The full sitting: three sessions; the vanilla one injects nothing, the modded one the release defaults, the
-  diagnostic one the watch on all four candidates with the heap fence (C-101); every profile covers exactly the days asked; the game's own changes
+- The full sitting: the diagnostic first (the watch on all four candidates and the save, with the heap fence, C-101,
+  M-65; the owner saves once at its end), then the pause for the Star's go, then the modded session on the release
+  defaults plus the go's features, with the go's save sections beside the DLL for its length only, then the vanilla
+  one, which injects nothing; every profile covers exactly the days asked; the game's own changes
   to the settings and the save folder (a new autosave, a deleted one, a rewritten settings file) are undone and
   verified; the diagnostic's log lines are collected; the backups are deleted only after the restore is verified.
 - A refused injection fails that step only; the game is closed and the files are restored all the same.
 - A game day that never ends stops the diagnostic under the one-minute rule, as a finding.
-- The fallback: session C alone with -WithoutHeap injects the four candidates without the heap fence.
+- The fallback: session C alone with -WithoutHeap injects the four candidates and the save without the heap fence.
+- No go from the Star in time: the modded session runs on the release defaults alone, and nothing is put beside the DLL.
+- A go that names an unknown feature is refused the same way.
 - A game executable of the wrong build is refused before anything is touched.
 - A dry run refuses the real Stellaris executable.
 """
@@ -132,11 +136,22 @@ def no_stand_in_left(world):
 def full_sitting(build):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
         world = World(base, build)
+        world.out.mkdir()
+        (world.out / 'star_go.json').write_text(json.dumps(dict(enable=['save_split', 'piece_research'], save_parallel=['country', 'ships'])),
+                                                encoding='utf-8')
+        list_file = world.build / 'stellaris_mt_save_parallel.txt'
         result, summary = world.run()
         check(result.returncode == 0 and summary and summary['status'] == 'passed',
               f'full sitting: the kit passes ({result.returncode}): {result.stderr[-2000:]} {summary and summary["steps"]}')
         steps = summary['steps']
-        check(list(steps) == ['A', 'B', 'C'] and all(s['status'] == 'passed' for s in steps.values()), 'full sitting: three passed steps')
+        check(list(steps) == ['C', 'B', 'A'] and all(s['status'] == 'passed' for s in steps.values()), 'full sitting: three passed steps, C first')
+        check(summary['star_go']['status'] == 'accepted' and summary['star_go']['enable'] == ['save_split', 'piece_research'],
+              f'full sitting: the Star\'s go is read ({summary["star_go"]})')
+        check(steps['C']['save'] and steps['C']['save']['file'] == 'manual_save.sav', 'full sitting: the owner saves once in the diagnostic')
+        check(not list_file.exists(), 'full sitting: the save sections list beside the DLL is gone afterwards')
+        log_events = [json.loads(line) for line in (world.out / 'sitting_log.jsonl').read_text(encoding='utf-8-sig').splitlines()]
+        order = [e['event'] for e in log_events if e['event'] in ('run', 'star go', 'save')]
+        check(order == ['save', 'run', 'star go', 'run', 'run'], f'full sitting: C, its save, the go, then B and A ({order})')
         # The stand-in's 25 ms day can step twice between two 20 ms reads, so a window may end one day late; the real
         # game's day is far longer than a read. The timing divides by the days that really passed.
         check(all(steps[s]['run']['days'] in (n, n + 1) for s, n in (('A', 12), ('B', 12), ('C', 6))),
@@ -147,13 +162,13 @@ def full_sitting(build):
         check(summary['comparison'] and summary['comparison']['speedup'] > 0, 'full sitting: vanilla against modded seconds per day')
         injected = world.injections()
         check(steps['A']['injection'] is None and len(injected) == 2, 'full sitting: the vanilla session injects nothing, the others once each')
-        check(injected[0]['mask'] == 'defaults' and injected[0]['chunk'] == '0' and not injected[0]['watch'],
-              'full sitting: the modded session injects the release defaults')
-        check(injected[1]['mask'] == '0,1' and injected[1]['watch'] == 'research,projects,diplomacy,detection,heap',
-              'full sitting: the diagnostic injects the watch alone, on all four candidates and the heap in one run')
+        check(injected[1]['mask'] == 'defaults+save_split+piece_research' and injected[1]['chunk'] == '0' and not injected[1]['watch'],
+              'full sitting: the modded session injects the release defaults and the go\'s features')
+        check(injected[0]['mask'] == '0,1' and injected[0]['watch'] == 'research,projects,diplomacy,detection,save,heap',
+              'full sitting: the diagnostic injects the watch alone, on all four candidates, the save and the heap in one run')
         check(all(Path(i['dll']) == world.build / 'stellaris_mt.dll' for i in injected), 'full sitting: the DLL is injected from the build folder')
         a3 = (world.out / 'step_C' / 'a3_combined.jsonl').read_text(encoding='utf-8-sig')
-        check('"heap":true' in a3 and '"candidates":["research","projects","diplomacy","detection"]' in a3,
+        check('"heap":true' in a3 and '"save":true' in a3 and '"candidates":["research","projects","diplomacy","detection"]' in a3,
               'full sitting: the diagnostic log is collected')
         for step in 'AB':
             samples = world.out / f'step_{step}' / f'samples_{step}.jsonl'
@@ -164,8 +179,8 @@ def full_sitting(build):
         after = summary['after']
         check(world.restored() and after['settings_restored'] and after['save_folder_restored'],
               'full sitting: settings, saves and the game folder are back, byte for byte')
-        check(set(after['removed']) == {'smt_sitting.sav', 'autosave_fake.sav'} and 'autosave_old.sav' in after['restored'],
-              'full sitting: the play copy and the new autosave are removed, the rotated autosave is restored')
+        check(set(after['removed']) == {'smt_sitting.sav', 'autosave_fake.sav', 'manual_save.sav'} and 'autosave_old.sav' in after['restored'],
+              'full sitting: the play copy, the new autosave and the owner\'s save are removed, the rotated autosave is restored')
         check(after['backup_deleted'] and not (world.out / 'backup').exists(), 'full sitting: the backup is deleted after a verified restore')
         check(after['game_sha256'] == summary['before']['game_sha256'] and not after['game_folder_changes'],
               'full sitting: the game executable and folder are unchanged')
@@ -206,11 +221,26 @@ def without_heap(build):
         result, summary = world.run('-Steps', 'C', '-WithoutHeap')
         injected = world.injections()
         check(result.returncode == 0 and summary['steps']['C']['status'] == 'passed' and len(injected) == 1
-              and injected[0]['mask'] == '0,1' and injected[0]['watch'] == 'research,projects,diplomacy,detection',
-              f'without heap: the fallback injects the four candidates without the heap fence ({summary["steps"]["C"]["status"]})')
+              and injected[0]['mask'] == '0,1' and injected[0]['watch'] == 'research,projects,diplomacy,detection,save',
+              f'without heap: the fallback injects the four candidates and the save without the heap fence ({summary["steps"]["C"]["status"]})')
         a3 = (world.out / 'step_C' / 'a3_combined.jsonl').read_text(encoding='utf-8-sig')
         check('"heap":false' in a3 and world.restored() and no_stand_in_left(world),
               'without heap: the log shows no heap fence, the files are restored and the game closed')
+
+
+def no_go(build):
+    for go, status in ((None, 'timed out'), (dict(enable=['no_such_feature'], save_parallel=[]), 'refused')):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
+            world = World(base, build)
+            if go:
+                world.out.mkdir()
+                (world.out / 'star_go.json').write_text(json.dumps(go), encoding='utf-8')
+            result, summary = world.run('-Steps', 'C,B', '-StarGoSeconds', '2')
+            injected = world.injections()
+            check(result.returncode == 0 and summary['star_go']['status'].startswith(status) and len(injected) == 2 and
+                  injected[1]['mask'] == 'defaults' and not (world.build / 'stellaris_mt_save_parallel.txt').exists(),
+                  f'no go ({status}): the modded session runs on the release defaults alone ({summary["star_go"]})')
+            check(world.restored() and no_stand_in_left(world), f'no go ({status}): the files are restored and the game closed')
 
 
 def wrong_build(build):
@@ -247,13 +277,15 @@ def main():
         refused_injection(build)
         stalled_day(build)
         without_heap(build)
+        no_go(build)
         wrong_build(build)
         real_game_refused(build)
     finally:
         stop_stand_ins(tempfile.gettempdir())
-    print('test_owner_sitting: the full dry sitting (three sessions, exact day windows, the release defaults and the '
-          'combined A3 watch injected, captures and logs kept, owner files restored and verified), a refused injection, '
-          'a stalled day, the step C fallback without the heap fence, a wrong build and the real game refused; no game started')
+    print('test_owner_sitting: the full dry sitting (C with its save, the Star\'s go, then B on the release defaults and the '
+          'go\'s features, then A; exact day windows, captures and logs kept, owner files restored and verified), a refused '
+          'injection, a stalled day, the step C fallback without the heap fence, no go and a refused go, a wrong build and the '
+          'real game refused; no game started')
 
 
 if __name__ == '__main__':

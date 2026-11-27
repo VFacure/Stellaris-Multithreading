@@ -498,6 +498,20 @@ struct SaveSectionsLayout {
     std::size_t writer_clone_size=0, file_clone_size=0, blob_clone_size=0;
 };
 
+// Ships monthly (Feature2::ships_monthly, Caspar, A6 target #4; ships_monthly.hpp): CGameState::MonthlyUpdate's loop over
+// the game state's fleet ids calls three routines per fleet (the update, then the navy and growth pair for an owner whose
+// type has the flag), each hooked. The loop's routine (hash-checked), the fleet id array and count in the game state, the
+// fleet registry (the weekly AI layout's registry shape) and the fleet's id field, the fleet class (vtable, size, and the
+// deleting destructor the size was read from), the owner id field, and the owner type's flag. Empty when not offered.
+struct ShipsMonthlyLayout {
+    Routine monthly_update, fleet_update, navy, growth, fleet_deleting_destructor;
+    std::size_t fleet_ids_offset=0, fleet_count_offset=0;
+    std::uintptr_t fleet_registry_global_rva=0; std::size_t fleet_id_offset=0;
+    std::uintptr_t fleet_vtable_rva=0; std::size_t fleet_size=0;
+    std::size_t owner_offset=0; std::uintptr_t null_country_global_rva=0;
+    std::size_t country_type_offset=0, type_flag_offset=0; std::uint8_t type_flag_mask=0;
+};
+
 struct BuildAdapter {
     const char* id;
     const char* game_label;
@@ -565,6 +579,7 @@ struct BuildAdapter {
     GalaxyOffscreenLayout galaxy_offscreen;
     ScriptedTriggerLayout scripted_trigger_cache;
     SplitEnablersLayout split_enablers;
+    ShipsMonthlyLayout ships_monthly;
     SaveSectionsLayout save_sections;
 };
 

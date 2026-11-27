@@ -175,15 +175,27 @@ that a moving fleet's line never trails it for more than a moment.
 
 ## The one test sitting
 
-`OWNER_SITTING.md` is the owner's page; `tools/owner_sitting.ps1` runs it: the vanilla profile, the modded profile
-(`smt_inject.exe ... defaults` on the merged build) and the combined A3 diagnostic (`0,1` with all four candidates),
-one game session each, every one from a fresh copy of the same save. It reads the game date from the process
+`OWNER_SITTING.md` is the owner's page; `tools/owner_sitting.ps1` runs it, in this order: the combined A3
+diagnostic (`0,1` with all four candidates and `save`, ending with one save by the owner), a pause in which the Star
+reads the diagnostic and writes `star_go.json` (features to add, save sections to split), the modded profile
+(`smt_inject.exe ... defaults+name+...` on the merged build, the go's save sections in
+`stellaris_mt_save_parallel.txt` beside the DLL for that session only) and the vanilla profile, one game session each,
+every one from a fresh copy of the same save. Without a go in time, the modded profile runs on the release defaults. It reads the game date from the process
 (read-only) and times exactly the same game days in A and B, so `summary.json` compares seconds per game day. It backs
 up the settings files and the save's whole folder, writes nothing into the game folder, and restores and checks
 everything by hash at the end; the results stay in `research\private\<build>\owner_sitting_<date>\`.
 `-ManageDefender` (elevated) adds and removes per-file Defender exclusions for the three files it runs; it is not
 needed while the project folder is excluded. `tests/test_owner_sitting.py` runs the whole sitting dry, against a
 stand-in game and injector, from both PowerShell editions.
+
+## Second-word bit 46: the save split
+
+`save_split` is off by default: it waits for the sitting's save watch. With it on, the save sections the manifest (or,
+for the sitting, `stellaris_mt_save_parallel.txt`) marks parallel are written on worker threads when the save's writer
+returns, and spliced in their order. The first save of a session writes them both ways and compares them; a difference
+turns the split off for the session. In the profile, expect a shorter save pause, never a different save file. Roll back
+by turning it off. A live test should load a save written with it on, and compare it byte for byte with one written
+with it off at the same paused moment.
 
 ## Second-word bit 2: the research split
 
