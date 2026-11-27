@@ -4,7 +4,9 @@
 #include "build_guard.hpp"
 #include "country_write_watch.hpp"
 #include "parallel_pool.hpp"
+#include "world_stop.hpp"
 #include <array>
+#include <cstdio>
 #include <cstring>
 #include <utility>
 
@@ -133,7 +135,10 @@ void run_job(void*, std::size_t index) {
     job.write(job.object, job.writer);
 }
 
-// The watch's own ranges for a section: what it writes as its output.
+// The watch's own ranges for a section: what it writes as its output. The rest of the process is stopped for the window
+// (world_stop.hpp, M-67): with the heap fence, a system call another thread makes into a fenced page fails, which is what
+// killed the game in the owner's sitting. A stop that is refused runs the section without a window: it is then never
+// listed as watched.
 std::uintptr_t watched_call(std::size_t section, void* object, void* writer, SectionWrite write) noexcept {
     const void* file = file_of(writer);
     const void* blob = file ? blob_of(file) : nullptr;
@@ -144,14 +149,53 @@ std::uintptr_t watched_call(std::size_t section, void* object, void* writer, Sec
         own[own_count++] = {blob, layout.blob_clone_size};
         if (data_of(blob)) own[own_count++] = {data_of(blob), static_cast<std::size_t>(read<std::int32_t>(blob, writer_layout.blob_capacity))};
     }
+    if (!stop_world()) {
+        count(&SaveSplitTotals::serial);
+        return write(object, writer);
+    }
     if (!open_section_window(section, own, own_count)) {
+        resume_world();
         count(&SaveSplitTotals::serial);
         return write(object, writer);
     }
     const std::uintptr_t result = write(object, writer);
     close_section_window();
+    resume_world();
     count(&SaveSplitTotals::watched);
     return result;
+}
+
+// After a watched save: one line with the save's and the stop's totals, appended to stellaris_mt_save_watch.jsonl beside
+// the module (the DLL in the game, the test in a test), so the sitting's kit can collect it with step C.
+void write_watch_line() noexcept {
+    HMODULE module = nullptr;
+    wchar_t path[MAX_PATH];
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&write_watch_line), &module))
+        return;
+    const DWORD length = GetModuleFileNameW(module, path, MAX_PATH);
+    if (!length || length >= MAX_PATH) return;
+    wchar_t* name = path;
+    for (DWORD i = 0; i < length; ++i)
+        if (path[i] == L'\\' || path[i] == L'/') name = path + i + 1;
+    static constexpr wchar_t file_name[] = L"stellaris_mt_save_watch.jsonl";
+    if (static_cast<std::size_t>(name - path) + sizeof file_name / sizeof file_name[0] > MAX_PATH) return;
+    std::memcpy(name, file_name, sizeof file_name);
+    const SaveSplitTotals save = save_split_totals();
+    const WorldStopTotals stop = world_stop_totals();
+    char line[512];
+    const auto u = [](std::uint64_t value) { return static_cast<unsigned long long>(value); };
+    const int n = std::snprintf(line, sizeof line,
+        "{\"type\":\"save_watch\",\"saves\":%llu,\"watched\":%llu,\"serial\":%llu,\"stops\":%llu,\"refused\":%llu,"
+        "\"heap_retries\":%llu,\"loader_retries\":%llu,\"resumed_early\":%llu,\"suspended\":%llu,\"most_threads\":%llu}\n",
+        u(save.saves), u(save.watched), u(save.serial), u(stop.stops), u(stop.refused), u(stop.heap_retries),
+        u(stop.loader_retries), u(stop.resumed_early), u(stop.suspended), u(stop.most_threads));
+    if (n <= 0 || n >= static_cast<int>(sizeof line)) return;
+    HANDLE file = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return;
+    DWORD written = 0;
+    WriteFile(file, line, static_cast<DWORD>(n), &written, nullptr);
+    CloseHandle(file);
 }
 
 void finish_session() noexcept {
@@ -301,6 +345,7 @@ std::uintptr_t gamestate_writer_entry(void* state, void* writer) {
     struct Close { ~Close() { session.active = false; session.job_count = 0; } } close;
     const std::uintptr_t result = original_gamestate_writer(state, writer);
     if (!watching) finish_session();
+    else write_watch_line();
     return result;
 }
 

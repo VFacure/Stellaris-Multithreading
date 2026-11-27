@@ -150,6 +150,56 @@ public static class SittingClock {
         return BitConverter.ToInt32(date, 0);
     }
 }
+// The game's threads, read-only (M-67): per thread its processor cycles (QueryThreadCycleTime, exact) and its CPU time in
+// 100 ns units (GetThreadTimes, kernel plus user, charged at the clock tick). Threads are listed once, when the timed
+// window starts; a thread that ends keeps its last values.
+public static class SittingThreads {
+    [StructLayout(LayoutKind.Sequential)]
+    struct ThreadEntry { public uint size, usage, thread, owner; public int base_priority, delta_priority; public uint flags; }
+    [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint pid);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool Thread32First(IntPtr snapshot, ref ThreadEntry entry);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool Thread32Next(IntPtr snapshot, ref ThreadEntry entry);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenThread(uint access, bool inherit, uint id);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool CloseHandle(IntPtr handle);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool QueryThreadCycleTime(IntPtr thread, out ulong cycles);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GetThreadTimes(IntPtr thread, out long creation, out long exit, out long kernel, out long user);
+    public sealed class Set { public uint[] Ids; public IntPtr[] Handles; }
+    public sealed class Reading { public long[] Cycles; public long[] Times; }
+    public static Set Open(int pid) {
+        System.Collections.Generic.List<uint> ids = new System.Collections.Generic.List<uint>();
+        System.Collections.Generic.List<IntPtr> handles = new System.Collections.Generic.List<IntPtr>();
+        IntPtr snapshot = CreateToolhelp32Snapshot(0x4, 0);  // TH32CS_SNAPTHREAD
+        if (snapshot != new IntPtr(-1)) {
+            ThreadEntry entry = new ThreadEntry();
+            entry.size = (uint)Marshal.SizeOf(typeof(ThreadEntry));
+            for (bool more = Thread32First(snapshot, ref entry); more; more = Thread32Next(snapshot, ref entry)) {
+                if (entry.owner != (uint)pid) continue;
+                IntPtr handle = OpenThread(0x0800, false, entry.thread);  // THREAD_QUERY_LIMITED_INFORMATION
+                if (handle == IntPtr.Zero) continue;
+                ids.Add(entry.thread);
+                handles.Add(handle);
+            }
+            CloseHandle(snapshot);
+        }
+        Set set = new Set();
+        set.Ids = ids.ToArray();
+        set.Handles = handles.ToArray();
+        return set;
+    }
+    public static Reading Read(Set set) {
+        Reading reading = new Reading();
+        reading.Cycles = new long[set.Handles.Length];
+        reading.Times = new long[set.Handles.Length];
+        for (int i = 0; i < set.Handles.Length; ++i) {
+            ulong cycles; long creation, exit, kernel, user;
+            if (QueryThreadCycleTime(set.Handles[i], out cycles)) reading.Cycles[i] = (long)cycles;
+            if (GetThreadTimes(set.Handles[i], out creation, out exit, out kernel, out user)) reading.Times[i] = kernel + user;
+        }
+        return reading;
+    }
+    public static void Close(Set set) { foreach (IntPtr handle in set.Handles) CloseHandle(handle); }
+}
 '@
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 if (-not $ClockRva) { $ClockRva = $manifest.weekly_ai.game_state_global_rva }
@@ -251,10 +301,12 @@ function Wait-Game {
 }
 function Read-Date($Handle, [long]$Module) { [SittingClock]::Date($Handle, $Module, $script:clockRvaValue, $script:clockOffsetValue) }
 # Waits until the game has run `Days` game days from now; returns the day times. Ends early on a stall or an exit.
-function Run-Days($Process, $Handle, [long]$Module, [int]$Days, [int]$FirstWaitSeconds) {
+# With `Threads` (SittingThreads), every date change also reads each thread's cycles and CPU time (`readings`).
+function Run-Days($Process, $Handle, [long]$Module, [int]$Days, [int]$FirstWaitSeconds, $Threads = $null) {
     $start = Read-Date $Handle $Module
     $times = New-Object System.Collections.Generic.List[double]
     $dates = New-Object System.Collections.Generic.List[long]
+    $readings = New-Object System.Collections.Generic.List[object]
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $last = $start; $lastChange = 0.0; $ended = 'done'
     while ($true) {
@@ -262,6 +314,7 @@ function Run-Days($Process, $Handle, [long]$Module, [int]$Days, [int]$FirstWaitS
         $now = Read-Date $Handle $Module
         if ($now -ne [long]::MinValue -and $now -ne $last) {
             $last = $now; $lastChange = $watch.Elapsed.TotalSeconds; $times.Add($lastChange); $dates.Add($now)
+            if ($Threads) { $readings.Add([SittingThreads]::Read($Threads)) }
             if (($now - $start) / $script:hoursPerDay -ge $Days) { break }
         }
         $limit = $(if ($times.Count -eq 0) { $FirstWaitSeconds } else { $script:StallSeconds })
@@ -269,7 +322,39 @@ function Run-Days($Process, $Handle, [long]$Module, [int]$Days, [int]$FirstWaitS
         Start-Sleep -Milliseconds 20
     }
     [ordered]@{ ended = $ended; start_hours = $start; end_hours = $last; days = [int](($last - $start) / $script:hoursPerDay);
-                seconds = $(if ($times.Count) { $times[$times.Count - 1] } else { 0 }); day_times = $times.ToArray(); day_dates = $dates.ToArray() }
+                seconds = $(if ($times.Count) { $times[$times.Count - 1] } else { 0 }); day_times = $times.ToArray(); day_dates = $dates.ToArray()
+                readings = $readings.ToArray() }
+}
+# The simulation's cost, whatever the wall clock does (M-67): the main thread's processor time per game day, over the same
+# window as Day-Stats (first date change to last). The main thread is the one with the most cycles in the window (the one
+# that runs the game loop; the sampler picks it the same way). Its cycles are exact; its CPU time is charged at the clock
+# tick (about 16 ms), so the per-day median is taken from the cycles, scaled by the window's cycles per CPU second.
+# busy_share is the main thread's CPU time over the wall time: near 1 means the wall time per day is the main thread's
+# work, with no frame pacing or wait in between.
+function Cpu-Stats($Run, $Threads) {
+    $r = @($Run.readings); $d = @($Run.day_dates); $t = @($Run.day_times)
+    if (-not $Threads -or $r.Count -lt 2 -or $r.Count -ne $d.Count) { return $null }
+    $first = $r[0]; $last = $r[$r.Count - 1]
+    $main = 0; $most = [long]-1
+    for ($i = 0; $i -lt $Threads.Ids.Length; ++$i) {
+        $delta = $last.Cycles[$i] - $first.Cycles[$i]
+        if ($delta -gt $most) { $most = $delta; $main = $i }
+    }
+    $days = ($d[$d.Count - 1] - $d[0]) / $script:hoursPerDay
+    $wall = $t[$t.Count - 1] - $t[0]
+    $cpu = ($last.Times[$main] - $first.Times[$main]) / 1e7
+    $process = 0.0
+    for ($i = 0; $i -lt $Threads.Ids.Length; ++$i) { $process += ($last.Times[$i] - $first.Times[$i]) / 1e7 }
+    $perCpuSecond = $(if ($cpu -gt 0) { $most / $cpu } else { 0 })
+    $perDay = for ($k = 1; $k -lt $r.Count; ++$k) { ($r[$k].Cycles[$main] - $r[$k - 1].Cycles[$main]) / (($d[$k] - $d[$k - 1]) / $script:hoursPerDay) }
+    $sorted = @($perDay | Sort-Object)
+    $median = $sorted[[int][Math]::Floor($sorted.Count / 2)]
+    [ordered]@{ main_thread_id = $Threads.Ids[$main]; threads = $Threads.Ids.Length; days = $days
+                main_thread_cpu_seconds_per_day = $cpu / $days
+                main_thread_median_cpu_seconds_per_day = $(if ($perCpuSecond -gt 0) { $median / $perCpuSecond } else { $null })
+                main_thread_cycles_per_day = $most / $days; main_thread_median_cycles_per_day = $median
+                main_thread_busy_share = $(if ($wall -gt 0) { $cpu / $wall } else { $null })
+                process_cpu_seconds_per_day = $process / $days; cycles_per_cpu_second = $perCpuSecond }
 }
 # Seconds per game day, from the first date change of the window to its last. A read can find more than one day
 # passed since the previous one (a fast game, a busy machine), so each gap is divided by the days it covers.
@@ -383,7 +468,7 @@ function Wait-StarGo {
 }
 
 function Invoke-Step([string]$Id) {
-    $step = [ordered]@{ status = 'running'; injection = $null; run = $null; stats = $null; sampler = $null; a3_log = $null; save = $null }
+    $step = [ordered]@{ status = 'running'; injection = $null; run = $null; stats = $null; cpu = $null; sampler = $null; a3_log = $null; save = $null }
     $script:summary.steps[$Id] = $step
     $folder = Join-Path $script:out "step_$Id"
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
@@ -392,7 +477,7 @@ function Invoke-Step([string]$Id) {
         'B' { $title = 'Step B of the sitting: the modded game'; $mask = $script:masks.release; $watch = $null; $days = $script:ProfileDays; $speed = 'the fastest speed'; $sample = $true }
         'C' { $title = 'Step C of the sitting: the A3 diagnostic'; $mask = $script:masks.diagnostic; $watch = $script:watchChoice; $days = $script:DiagnosticDays; $speed = 'NORMAL speed'; $sample = $false }
     }
-    $process = $null; $handle = [IntPtr]::Zero
+    $process = $null; $handle = [IntPtr]::Zero; $threads = $null
     try {
         Copy-Item -LiteralPath $script:pristine -Destination $script:playCopy -Force
         if ((Hash $script:playCopy) -ne $script:before.save_sha256) { throw 'The save copy for this step does not match the save.' }
@@ -449,7 +534,9 @@ function Invoke-Step([string]$Id) {
                                             -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $folder 'sampler_stdout.txt') -RedirectStandardError (Join-Path $folder 'sampler_stderr.txt')
             $null = $samplerProcess.Handle  # keeps the handle, so the exit code can be read once it ends
         }
-        $run = Run-Days $process $handle $module $days $script:StallSeconds
+        # The threads are listed after the injection, so the DLL's own workers count in the process total.
+        $threads = [SittingThreads]::Open($process.Id)
+        $run = Run-Days $process $handle $module $days $script:StallSeconds $threads
         if ($samplerProcess) {
             if (-not $samplerProcess.HasExited) { Tell-Owner 'Keep the game running: the capture is finishing.' }
             $samplerProcess.WaitForExit()
@@ -465,9 +552,11 @@ function Invoke-Step([string]$Id) {
             Write-Log 'save' $step.save
             Set-Control 'paused'
         }
+        $step.cpu = Cpu-Stats $run $threads
+        $run.Remove('readings')
         $step.run = $run
         $step.stats = Day-Stats $run
-        Write-Log 'run' @{ step = $Id; ended = $run.ended; days = $run.days; stats = $step.stats }
+        Write-Log 'run' @{ step = $Id; ended = $run.ended; days = $run.days; stats = $step.stats; cpu = $step.cpu }
         $step.status = $(if ($run.ended -eq 'done') { 'passed' } elseif ($Id -eq 'C' -and $run.ended -eq 'stalled') { 'stopped: a game day took over a minute (a finding)' } else { $run.ended })
     } catch {
         $step.status = "failed: $($_.Exception.Message)"
@@ -479,6 +568,7 @@ function Invoke-Step([string]$Id) {
             if (-not $process.WaitForExit($script:WaitSeconds * 1000)) { $step.status += '; the game was not closed in time' }
         }
         if ($handle -ne [IntPtr]::Zero) { [SittingClock]::Close($handle) }
+        if ($threads) { [SittingThreads]::Close($threads) }
         if ($step.a3_log -and (Test-Path -LiteralPath $step.a3_log.path)) {
             $bytes = [IO.File]::ReadAllBytes($step.a3_log.path)
             $new = $bytes.Length - $step.a3_log.start_byte
@@ -570,7 +660,16 @@ try {
     $a = $summary.steps['A']; $b = $summary.steps['B']
     if ($a -and $b -and $a.stats -and $b.stats) {
         $summary.comparison = [ordered]@{ vanilla_seconds_per_day = $a.stats.mean_seconds_per_day; modded_seconds_per_day = $b.stats.mean_seconds_per_day
-                                          speedup = $a.stats.mean_seconds_per_day / $b.stats.mean_seconds_per_day }
+                                          speedup = $a.stats.mean_seconds_per_day / $b.stats.mean_seconds_per_day
+                                          vanilla_main_thread_cpu_seconds_per_day = $null; modded_main_thread_cpu_seconds_per_day = $null
+                                          main_thread_cpu_speedup = $null; main_thread_cycles_speedup = $null }
+        # The simulation's cost, B against A, whatever the wall clock does (M-67).
+        if ($a.cpu -and $b.cpu -and $b.cpu.main_thread_cpu_seconds_per_day -gt 0 -and $b.cpu.main_thread_cycles_per_day -gt 0) {
+            $summary.comparison.vanilla_main_thread_cpu_seconds_per_day = $a.cpu.main_thread_cpu_seconds_per_day
+            $summary.comparison.modded_main_thread_cpu_seconds_per_day = $b.cpu.main_thread_cpu_seconds_per_day
+            $summary.comparison.main_thread_cpu_speedup = $a.cpu.main_thread_cpu_seconds_per_day / $b.cpu.main_thread_cpu_seconds_per_day
+            $summary.comparison.main_thread_cycles_speedup = $a.cpu.main_thread_cycles_per_day / $b.cpu.main_thread_cycles_per_day
+        }
     }
     $summary.finished = (Get-Date).ToString('o')
     $failed = @($summary.steps.Values | Where-Object { $_.status -notmatch '^(passed|stopped)' })

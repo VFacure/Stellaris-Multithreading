@@ -10,6 +10,9 @@
 // Like the real game, it may touch the owner's files (environment, for the test): SMT_FAKE_SAVE_DIR gets a new autosave
 // and loses autosave_old.sav (the game's rotation), SMT_FAKE_SETTINGS is rewritten. SMT_FAKE_STALL_AFTER=<days> stops
 // the date after that many days even while running (a game day that never ends).
+// While running, the main thread works as the game loop does (it spins rather than sleeps) and a second thread works a
+// quarter of the time, as a worker would, so the kit's CPU measure (M-67) has a busiest thread to find. SMT_FAKE_THREAD_FILE
+// names a file that gets a line with the main thread's id at each start.
 // Usage: stellaris.exe <control file>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -53,10 +56,27 @@ static std::string read_control(const wchar_t* path) {
     return value;
 }
 
+static volatile bool running = false;
+static void spin(ULONGLONG ms) {
+    const ULONGLONG until = GetTickCount64() + ms;
+    while (GetTickCount64() < until) {}
+}
+// The worker: busy 1 ms in 4 while the game runs.
+static DWORD WINAPI worker(void*) {
+    for (;;) {
+        if (running) spin(1);
+        Sleep(3);
+    }
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc != 2) return 2;
     Sleep(300);  // the save loads
     touch_owner_files();
+    wchar_t thread_file[1024];
+    if (GetEnvironmentVariableW(L"SMT_FAKE_THREAD_FILE", thread_file, 1024))
+        if (FILE* file = _wfopen(thread_file, L"ab")) { std::fprintf(file, "%lu\n", GetCurrentThreadId()); std::fclose(file); }
+    CloseHandle(CreateThread(nullptr, 0, &worker, nullptr, 0, nullptr));
     wchar_t stall_text[32] = {};
     const long stall_after = GetEnvironmentVariableW(L"SMT_FAKE_STALL_AFTER", stall_text, 32) ? std::wcstol(stall_text, nullptr, 10) : -1;
     long days = 0;
@@ -73,12 +93,14 @@ int wmain(int argc, wchar_t** argv) {
             saved = true;
         }
         const ULONGLONG now = GetTickCount64();
-        if (control.rfind("run:", 0) == 0) {
+        running = control.rfind("run:", 0) == 0;
+        if (running) {
             const unsigned long ms = std::strtoul(control.c_str() + 4, nullptr, 10);
             if (ms && now - last >= ms && (stall_after < 0 || days < stall_after)) { state.date_hours = state.date_hours + 24; last = now; ++days; }
+            spin(5);
         } else {
             last = now;
+            Sleep(5);
         }
-        Sleep(5);
     }
 }

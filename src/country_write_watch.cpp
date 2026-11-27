@@ -2,6 +2,7 @@
 #include <windows.h>
 #include "country_write_watch.hpp"
 #include "build_guard.hpp"
+#include "country_owned.hpp"
 #include "weekly_ai.hpp"
 #include <tlhelp32.h>
 #include <algorithm>
@@ -19,6 +20,11 @@ constexpr std::uintptr_t page_size=0x1000;
 constexpr std::size_t maximum_ranges=4096;    // watched objects in one window
 constexpr std::size_t maximum_spans=32768;    // protected page runs in one window (watch_heap fences every region)
 constexpr std::size_t maximum_own=8192;       // blocks one window's run allocates (watch_heap)
+constexpr std::size_t maximum_owned=512;      // blocks a window finds owned before the run starts (watch_heap, C-104)
+constexpr std::size_t maximum_contested=1024; // objects the other countries' lists name, for one window
+constexpr std::size_t pointer_vector_size=0x18;      // a scratch pool vector: vtable, data, int32 capacity, int32 count
+constexpr std::uint32_t scratch_element_limit=1u<<20; // elements one scratch buffer may hold; more is not a buffer of ours
+constexpr std::size_t maximum_unfenceable=64; // allocations whose protection the system refuses to change
 constexpr std::size_t maximum_kept_open=2048; // allocations a heap fence leaves open: stacks, TEBs, the PEB
 constexpr std::size_t maximum_kept_pages=256;  // single heap pages it leaves open: the vectored handler entries
 constexpr std::size_t maximum_keys=32768;     // distinct trips in the log; a copy loop makes one per element it stores
@@ -35,12 +41,14 @@ template<class T> T load(const unsigned char* at) noexcept { return *reinterpret
 // A watched object: a country (tag = its id) or a global (tag = its index in the layout).
 struct Range { std::uintptr_t begin,end; std::uint32_t tag; bool global; };
 // What a trip touched. `objects` spans hold countries and globals (a byte of them in no range is a neighbour's);
-// `image` and `heap` spans are watch_heap's fence, and `own` is a heap write into a block the run allocated.
-enum Target : std::uint8_t { country_target, global_target, image_target, heap_target, own_target };
+// `image` and `heap` spans are watch_heap's fence, `own` is a heap write into a block the run allocated, and `owned` one
+// into memory the window found owned before the run started: an object the subject's lists name, or the watching
+// thread's own scratch pool (country_owned.hpp, WatchThreadScratch).
+enum Target : std::uint8_t { country_target, global_target, image_target, heap_target, own_target, owned_target };
 enum SpanKind : std::uint8_t { objects_span, image_span, heap_span };
 // A run of whole pages this window protected, with the protection it had.
 struct Span { std::uintptr_t begin,end; DWORD original; bool no_access; SpanKind kind; };
-struct Block { std::uintptr_t begin,end; };
+struct Block { std::uintptr_t begin,end; bool owned=false; };
 // A thread that was let through a protected page for one instruction.
 // `code` is the instruction that tripped: a repeating string instruction traps after every element, and its pages stay
 // open until it is done, so a block copy trips once per page and not once per byte.
@@ -104,6 +112,11 @@ std::size_t previous_count=0;
 Step steps[maximum_steps];
 Block own_blocks[maximum_own];
 std::size_t own_count=0;
+// Allocations the system would not protect (a refused VirtualProtect at fence time, C-104): each is logged once with
+// its error and skipped from then on. Nothing was changed there, so nothing needs restoring; the log names the hole.
+struct Unfenceable { std::uintptr_t allocation,begin; std::size_t size; DWORD protect,type,error; bool reported; };
+Unfenceable unfenceable[maximum_unfenceable];
+std::size_t unfenceable_count=0;
 Trip trips[maximum_keys];
 WatchTotals totals{};
 std::uint64_t unreported=0,windows_at_totals=0;
@@ -120,9 +133,13 @@ const Span* span_of(const Span* list,std::size_t count,std::uintptr_t address) n
     const Span* found=after-1;
     return address<found->end?found:nullptr;
 }
-bool own_block(std::uintptr_t address) noexcept {
+const Block* own_block(std::uintptr_t address) noexcept {
     // The newest blocks first: a run writes most into what it allocated last.
-    for(std::size_t i=own_count;i-->0;) if(address>=own_blocks[i].begin && address<own_blocks[i].end) return true;
+    for(std::size_t i=own_count;i-->0;) if(address>=own_blocks[i].begin && address<own_blocks[i].end) return &own_blocks[i];
+    return nullptr;
+}
+bool refused(std::uintptr_t allocation) noexcept {
+    for(std::size_t i=0;i<unfenceable_count;++i) if(unfenceable[i].allocation==allocation) return true;
     return false;
 }
 const Range* range_of(std::uintptr_t address) noexcept {
@@ -180,12 +197,20 @@ void protect_pages(std::uintptr_t begin,std::uintptr_t end,bool no_access,SpanKi
         if(!VirtualQuery(reinterpret_cast<const void*>(begin),&info,sizeof(info))) { ++totals.protect_failures; return; }
         const std::uintptr_t region_end=reinterpret_cast<std::uintptr_t>(info.BaseAddress)+info.RegionSize;
         const std::uintptr_t part_end=std::min(end,region_end);
-        if(info.State==MEM_COMMIT && writable(info.Protect)) {
+        const auto allocation=reinterpret_cast<std::uintptr_t>(info.AllocationBase);
+        if(info.State==MEM_COMMIT && writable(info.Protect) && (kind==objects_span || !refused(allocation))) {
             DWORD old=0;
-            if(span_count==maximum_spans ||
-               !VirtualProtect(reinterpret_cast<void*>(begin),part_end-begin,no_access?PAGE_NOACCESS:PAGE_READONLY,&old))
-                ++totals.protect_failures;
-            else spans[span_count++]={begin,part_end,info.Protect,no_access,kind};
+            if(span_count==maximum_spans) ++totals.protect_failures;
+            else if(VirtualProtect(reinterpret_cast<void*>(begin),part_end-begin,no_access?PAGE_NOACCESS:PAGE_READONLY,&old))
+                spans[span_count++]={begin,part_end,info.Protect,no_access,kind};
+            else if(kind!=objects_span && unfenceable_count<maximum_unfenceable) {
+                // The heap fence's own region: the system kept its protection, so the fence has a hole there, which
+                // the log names. A watched object's page that will not protect stays a protection failure.
+                unfenceable[unfenceable_count++]={allocation,reinterpret_cast<std::uintptr_t>(info.BaseAddress),info.RegionSize,
+                                                  info.Protect,info.Type,GetLastError(),false};
+                ++totals.unfenced_regions;
+                totals.unfenced_bytes+=info.RegionSize;
+            } else ++totals.protect_failures;
         }
         begin=part_end;
     }
@@ -301,8 +326,9 @@ void fence_process(const KeptOpen& kept,std::uintptr_t own_begin,std::uintptr_t 
 
 // Opens a window for `subject`: every watched object's pages are protected, except the pages `subject` itself lies on.
 // A save window has no subject: what it owns is the `own` ranges, which the heap fence leaves open.
+// `own_ranges` names the save section's output; the own-block table (`own_count`) starts empty in every fenced window.
 void arm(std::uint8_t candidate,const unsigned char* subject,const KeptOpen* kept,const WatchOwnRange* own=nullptr,
-         std::size_t own_count=0) noexcept {
+         std::size_t own_ranges=0,const Block* owned=nullptr,std::size_t owned_found=0) noexcept {
     collect_ranges(subject);
     const std::uintptr_t own_begin=subject?page_floor(reinterpret_cast<std::uintptr_t>(subject)):0;
     const std::uintptr_t own_end=subject?page_ceil(reinterpret_cast<std::uintptr_t>(subject)+bound.country_size):0;
@@ -330,10 +356,12 @@ void arm(std::uint8_t candidate,const unsigned char* subject,const KeptOpen* kep
     if(kept) {
         const std::uint64_t started=microseconds();
         const std::size_t before=span_count;
-        fence_process(*kept,own_begin,own_end,own,own_count);
+        fence_process(*kept,own_begin,own_end,own,own_ranges);
         totals.fenced_regions+=span_count-before;
         totals.fence_microseconds+=microseconds()-started;
         own_count=0;
+        for(std::size_t i=0;i<owned_found;++i) own_blocks[own_count++]=owned[i];
+        totals.owned_objects+=owned_found;
         fenced_thread=GetCurrentThreadId();
     }
     std::sort(spans,spans+span_count,[](const Span& a,const Span& b) { return a.begin<b.begin; });
@@ -468,18 +496,19 @@ LONG CALLBACK on_exception(EXCEPTION_POINTERS* info) noexcept {
     if(span->kind!=objects_span) {
         // The heap fence: the executable's data is keyed by its RVA, the heap by the storing instruction.
         const bool in_image=span->kind==image_span;
-        const bool own=!in_image && thread==subject_thread && own_block(address);
+        const Block* block=!in_image && thread==subject_thread?own_block(address):nullptr;
+        const bool own=block && !block->owned,owned=block && block->owned;
         sighting.candidate=subject_candidate;
         sighting.section=subject_section;
         sighting.write=write;
         sighting.bystander=thread!=subject_thread;
-        sighting.target=in_image?image_target:own?own_target:heap_target;
+        sighting.target=in_image?image_target:own?own_target:owned?owned_target:heap_target;
         sighting.offset=in_image?static_cast<std::uint32_t>(address-reinterpret_cast<std::uintptr_t>(image)):0;
         sighting.code=reinterpret_cast<std::uintptr_t>(record->ExceptionAddress);
         sighting.subject_country=subject_country;
         sighting.address=address;
         if(sighting.bystander) ++totals.bystander_trips;
-        else ++(in_image?totals.image_trips:own?totals.own_trips:totals.heap_trips);
+        else ++(in_image?totals.image_trips:own?totals.own_trips:owned?totals.owned_trips:totals.heap_trips);
         if(Trip* trip=trip_for(sighting)) ++trip->count;
         else ++totals.dropped;
     } else if(range) {
@@ -565,7 +594,7 @@ void write_log(bool with_counts) noexcept {
         char line[2048],code[96];
         if(first) {
             spell_address(trip.code,code,sizeof(code));
-            static constexpr const char* target_names[]={"country","global","image","heap","own"};
+            static constexpr const char* target_names[]={"country","global","image","heap","own","owned"};
             const bool saving=trip.candidate==save_candidate;
             int n=std::snprintf(line,sizeof(line),"{\"type\":\"trip\",\"key\":%zu,\"candidate\":\"%s\",\"access\":\"%s\",\"target\":\"%s\"",
                                 i,saving?"save":bound.candidates[trip.candidate].name,trip.write?"write":"read",target_names[trip.target]);
@@ -586,23 +615,103 @@ void write_log(bool with_counts) noexcept {
         if(grew) write_line(line,std::snprintf(line,sizeof(line),"{\"type\":\"count\",\"key\":%zu,\"count\":%llu}\n",i,
                                                static_cast<unsigned long long>(trip.count)));
     }
+    // Each refused allocation once, the first log write after the window that met it.
+    for(std::size_t i=0;i<maximum_unfenceable;++i) {
+        Unfenceable region{};
+        {
+            Guard guard;
+            if(i>=unfenceable_count) break;
+            if(unfenceable[i].reported) continue;
+            unfenceable[i].reported=true;
+            region=unfenceable[i];
+        }
+        char line[320];
+        write_line(line,std::snprintf(line,sizeof(line),
+            "{\"type\":\"unfenced\",\"allocation\":\"0x%llx\",\"address\":\"0x%llx\",\"size\":%llu,\"protect\":\"0x%lx\","
+            "\"memory_type\":\"0x%lx\",\"error\":%lu}
+",static_cast<unsigned long long>(region.allocation),
+            static_cast<unsigned long long>(region.begin),static_cast<unsigned long long>(region.size),
+            static_cast<unsigned long>(region.protect),static_cast<unsigned long>(region.type),static_cast<unsigned long>(region.error)));
+    }
     if(!with_counts) return;
     WatchTotals now;
     { Guard guard; now=totals; }
-    char line[1536];
+    char line[2048];
     const auto u=[](std::uint64_t value) { return static_cast<unsigned long long>(value); };
     int n=std::snprintf(line,sizeof(line),
         "{\"type\":\"totals\",\"calls\":%llu,\"windows\":%llu,\"unknown_callers\":%llu,\"nested\":%llu,\"trips\":%llu,"
         "\"bystander_trips\":%llu,\"neighbour_trips\":%llu,\"distinct\":%llu,\"dropped\":%llu,\"protect_failures\":%llu,"
         "\"unwatched_objects\":%llu,\"image_trips\":%llu,\"heap_trips\":%llu,\"own_trips\":%llu,\"own_overflow\":%llu,"
-        "\"fenced_regions\":%llu,\"fence_microseconds\":%llu,\"candidate_windows\":{",u(now.calls),u(now.windows),u(now.unknown_callers),u(now.nested),u(now.trips),
+        "\"fenced_regions\":%llu,\"fence_microseconds\":%llu,\"owned_trips\":%llu,\"owned_objects\":%llu,\"owned_contested\":%llu,"
+        "\"unfenced_regions\":%llu,\"unfenced_bytes\":%llu,\"candidate_windows\":{",u(now.calls),u(now.windows),u(now.unknown_callers),u(now.nested),u(now.trips),
         u(now.bystander_trips),u(now.neighbour_trips),u(now.distinct),u(now.dropped),u(now.protect_failures),u(now.unwatched_objects),
-        u(now.image_trips),u(now.heap_trips),u(now.own_trips),u(now.own_overflow),u(now.fenced_regions),u(now.fence_microseconds));
+        u(now.image_trips),u(now.heap_trips),u(now.own_trips),u(now.own_overflow),u(now.fenced_regions),u(now.fence_microseconds),
+        u(now.owned_trips),u(now.owned_objects),u(now.owned_contested),u(now.unfenced_regions),u(now.unfenced_bytes));
     // Each name is printed to at most 40 characters (the manifest's are a word), so eight of them always fit.
     for(std::size_t i=0;i<bound.candidate_count && i<watch_candidate_capacity;++i)
         n+=std::snprintf(line+n,sizeof(line)-n,"%s\"%.40s\":%llu",i?",":"",bound.candidates[i].name,u(now.candidate_windows[i]));
     n+=std::snprintf(line+n,sizeof(line)-n,"}}\n");
     write_line(line,n);
+}
+
+// The memory a window finds owned before its run starts (C-104), read before anything is fenced: the watching thread's
+// scratch pool (WatchThreadScratch) and the objects the subject's lists name (country_owned.hpp), less any object a list
+// of another country names too, which stays heap and is counted in `owned_contested`.
+struct OwnedFound { Block blocks[maximum_owned]; std::size_t count=0; std::uint64_t contested=0,overflow=0; };
+const unsigned char* engine_tls_block() noexcept {
+    // The executable's implicit TLS block is slot 0 of the thread's TLS array (TEB+0x58), as the engine reads it.
+    const auto* teb=reinterpret_cast<const unsigned char*>(NtCurrentTeb());
+    const auto* array=load<const unsigned char* const*>(teb+0x58);
+    return array?array[0]:nullptr;
+}
+void collect_owned(std::uint8_t candidate,const unsigned char* subject,OwnedFound& found) noexcept {
+    const auto add=[&found](const void* begin,std::size_t size) {
+        if(!begin || !size) return;
+        if(found.count==maximum_owned) { ++found.overflow; return; }
+        const auto at=reinterpret_cast<std::uintptr_t>(begin);
+        found.blocks[found.count++]={at,at+size,true};
+    };
+    const WatchThreadScratch& scratch=bound.thread_scratch;
+    const auto* tls=scratch.initializer.size?engine_tls_block():nullptr;
+    const auto* pool=tls && load<std::uint8_t>(tls+scratch.tls_guard_offset)?load<const unsigned char*>(tls+scratch.tls_slot_offset):nullptr;
+    if(pool) {
+        add(pool,scratch.pool_size);
+        for(std::size_t vector=0;vector+pointer_vector_size<=scratch.pool_size;vector+=pointer_vector_size) {
+            const auto* data=load<const unsigned char*>(pool+vector+8);
+            const std::uint32_t capacity=load<std::uint32_t>(pool+vector+0x10),count=load<std::uint32_t>(pool+vector+0x14);
+            if(!data || capacity>owned_list_limit || count>capacity) continue;
+            add(data,capacity*sizeof(void*));
+            if(vector) continue;   // only the first vector's entries are buffers of the reviewed class
+            for(std::uint32_t i=0;i<count;++i) {
+                const auto* buffer=load<const unsigned char*>(data+i*sizeof(void*));
+                if(!buffer || load<const unsigned char*>(buffer)!=image+scratch.buffer_vtable_rva) continue;
+                add(buffer,scratch.buffer_size);
+                const auto* elements=load<const unsigned char*>(buffer+8);
+                const std::uint32_t room=load<std::uint32_t>(buffer+0x10);
+                if(elements && room<=scratch_element_limit) add(elements,room*scratch.element_size);
+            }
+        }
+    }
+    if(!candidate_owns_lists(bound,candidate)) return;
+    const std::size_t offset=bound.candidates[candidate].country_offset;
+    const unsigned char* others[maximum_contested];
+    std::size_t other_count=0;
+    bool all_contested=false;   // more names than the table holds: no object can be shown to be the subject's alone
+    const auto* registry=load<const unsigned char*>(image+weekly.country_registry_global_rva);
+    const std::uint32_t countries=registry?load<std::uint32_t>(registry+weekly.registry_count_offset):0;
+    const auto* entries=registry?load<const unsigned char*>(registry+weekly.registry_entries_offset):nullptr;
+    for(std::uint32_t i=0;entries && i<countries;++i) {
+        const auto* object=load<const unsigned char*>(entries+i*weekly.registry_entry_stride+weekly.registry_entry_object_offset);
+        if(!object || object==subject || load<const unsigned char*>(object)!=image+bound.country_vtable_rva) continue;
+        for_each_owned_object(image,bound,candidate,object+offset,[&](const unsigned char* named,std::size_t) {
+            if(other_count<maximum_contested) others[other_count++]=named; else all_contested=true;
+        });
+    }
+    for_each_owned_object(image,bound,candidate,subject+offset,[&](const unsigned char* named,std::size_t size) {
+        bool contested=all_contested;
+        for(std::size_t k=0;k<other_count && !contested;++k) contested=others[k]==named;
+        if(contested) ++found.contested; else add(named,size);
+    });
 }
 
 // One watched call: the window opens when it is made and closes when it returns or unwinds.
@@ -621,12 +730,15 @@ struct Window {
                          load<const unsigned char*>(subject)==image+bound.country_vtable_rva;
         // A local: two threads may open windows one after the other, and this list is only this window's.
         KeptOpen kept;
-        if(known && fence_heap) collect_kept_open(kept);
+        OwnedFound owned;
+        if(known && fence_heap) { collect_kept_open(kept); collect_owned(candidate,subject,owned); }
         Guard guard;
         ++totals.calls;
         if(!known) { ++totals.unknown_callers; return; }
         if(armed) { ++totals.nested; return; }
-        arm(candidate,subject,fence_heap?&kept:nullptr);
+        arm(candidate,subject,fence_heap?&kept:nullptr,nullptr,0,owned.blocks,owned.count);
+        totals.owned_contested+=owned.contested;
+        totals.own_overflow+=owned.overflow;
         open=true;
     }
     ~Window() {
@@ -698,6 +810,9 @@ bool country_write_watch_routines_match(const unsigned char* base,const CountryW
     const auto holds=[base](const Routine& routine) { return routine.size && expected_code(base+routine.rva,routine.size,routine.sha256); };
     if(!holds(layout.daily_update) || !holds(layout.deleting_destructor) || !layout.candidate_count) return false;
     for(std::size_t i=0;i<layout.candidate_count;++i) if(!holds(layout.candidates[i].routine)) return false;
+    // What the owned memory was read from (C-104): each list's object size, and the scratch pool's slot and size.
+    for(std::size_t i=0;i<layout.owned_count;++i) if(!holds(layout.owned[i].deleting_destructor)) return false;
+    if(layout.thread_scratch.initializer.size && !holds(layout.thread_scratch.initializer)) return false;
     return true;
 }
 

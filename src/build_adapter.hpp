@@ -432,12 +432,37 @@ struct WatchCandidate { const char* name; Routine routine; std::size_t country_o
 // `size` bytes at `rva`, or, for a pointer, `size` bytes at the address the pointer at `rva` holds.
 struct WatchedGlobal { const char* name; std::uintptr_t rva; std::size_t size; bool pointer; };
 constexpr std::size_t watch_candidate_capacity=8;
+// Memory a candidate's country owns outside its object (C-104; country_owned.hpp): a list the candidate's first argument
+// holds at `list_offset`, with an int32 count at `count_offset`. `registry_global_rva` 0: the list holds object pointers
+// (8 bytes each). Otherwise it holds int32 ids, each found in the registry the global points to: entry
+// (id & `index_mask`) of `registry_entry_stride` bytes at the registry's `registry_entries_offset`, its object at
+// `registry_entry_object_offset`, below the registry's int32 count at `registry_count_offset`, and the object's own id
+// at `object_id_offset`. Either way an object counts only when its first word is `vtable_rva`, and it is
+// `object_size` bytes (read from its deleting destructor's sized delete).
+struct WatchOwnedList {
+    const char* name; std::size_t candidate; Routine deleting_destructor;
+    std::size_t list_offset, count_offset; std::uintptr_t vtable_rva; std::size_t object_size;
+    std::uintptr_t registry_global_rva; std::size_t registry_entries_offset, registry_count_offset, registry_entry_stride,
+        registry_entry_object_offset, object_id_offset; std::uint32_t index_mask;
+};
+// The executable's per-thread scratch pool (C-104): its thread_local initializer (hash-checked) stores a pointer to a
+// `pool_size`-byte pool at `tls_slot_offset` of the executable's TLS block (slot 0 of the thread's TLS array), and the
+// on-demand initialisation has run once the byte at `tls_guard_offset` is set. The pool holds two pointer vectors of
+// 0x18 bytes each (vtable, data, int32 capacity, int32 count); the first one's entries are buffers of `buffer_size`
+// bytes with the vtable `buffer_vtable_rva`, whose own data holds `element_size`-byte elements. Script triggers borrow
+// these buffers and give them back, so on any thread they are that thread's own. Empty (initializer.size 0) when not offered.
+struct WatchThreadScratch {
+    Routine initializer; std::size_t tls_slot_offset=0, tls_guard_offset=0, pool_size=0;
+    std::uintptr_t buffer_vtable_rva=0; std::size_t buffer_size=0, element_size=0;
+};
 struct CountryWriteWatchLayout {
     Routine daily_update;            // holds every candidate's call site; hash-checked, not hooked
     Routine deleting_destructor;     // where the country's size was read; hash-checked, not hooked
     std::uintptr_t country_vtable_rva=0; std::size_t country_size=0;
     const WatchCandidate* candidates=nullptr; std::size_t candidate_count=0;
     const WatchedGlobal* globals=nullptr; std::size_t global_count=0;
+    const WatchOwnedList* owned=nullptr; std::size_t owned_count=0;
+    WatchThreadScratch thread_scratch{};
 };
 
 // Galaxy map off-screen skip (feature galaxy_offscreen_skip, Balthazar; galaxy_offscreen.hpp): the system entry's prepare
@@ -516,6 +541,20 @@ struct ShipsMonthlyLayout {
 // entry by a naked counting hook (hash-checked whole). tools/game_epoch.py proves both. Empty when not offered.
 struct GameEpochLayout { Routine load_key; Routine new_game; };
 
+// Frame day batch (feature frame_day_batch, Balthazar, B-35; frame_day_batch.hpp): the tick runner (hooked at its
+// entry), the idler frame that calls it from its one site and then the idler's slot +0x118, the in-game idler's
+// per-frame slot (where CheckTick runs) and that slot +0x118, all hash-checked whole; the in-game idler's global and
+// vtable and the three slots; the idler's session pointer; the game state's day counter; the time budget of a frame's
+// extra rounds. CheckTick and the other globals are tick_batch's. tools/frame_day_batch.py proves them. Empty when not
+// offered.
+struct FrameDayBatchLayout {
+    Routine tick_runner; Routine idler_frame; Routine per_frame; Routine after_run;
+    std::uintptr_t idler_global_rva=0, idler_vtable_rva=0;
+    std::uint32_t frame_slot=0, per_frame_slot=0, after_run_slot=0;
+    std::size_t session_offset=0, state_day_offset=0;
+    std::uint32_t budget_ms=0;
+};
+
 struct BuildAdapter {
     const char* id;
     const char* game_label;
@@ -586,6 +625,7 @@ struct BuildAdapter {
     ShipsMonthlyLayout ships_monthly;
     SaveSectionsLayout save_sections;
     GameEpochLayout game_epoch;
+    FrameDayBatchLayout frame_day_batch;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

@@ -29,7 +29,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -300,6 +300,32 @@ def check_country_write_watch(build, watch, mask):
         raise SystemExit(f'{what}: global names must differ')
     for key in ('sized_delete_rva', 'destructor_rva'):
         hexnum(watch['evidence'][key], f'{what}.evidence.{key}')
+    names = [c['name'] for c in candidates]
+    for o in watch.get('owned_lists', []):
+        where = f'{what}.owned_lists.{o.get("name")}'
+        if not re.fullmatch(r'[a-z][a-z_]*', o.get('name', '')) or o.get('candidate') not in names:
+            raise SystemExit(f'{where}: needs a lowercase name and one of the candidates')
+        check_routine(f'{where}.deleting_destructor', dict(o['deleting_destructor'], externals=[]))
+        for key in ('list_offset', 'count_offset', 'vtable_rva', 'object_size'):
+            hexnum(o[key], f'{where}.{key}')
+        if not 0 < int(o['object_size'], 16) <= 0x100000:
+            raise SystemExit(f'{where}.object_size must be 1 byte to 1 MB')
+        registry = o.get('registry')
+        if registry is not None:
+            for key in ('global_rva', 'entries_offset', 'count_offset', 'entry_stride', 'entry_object_offset', 'object_id_offset', 'index_mask'):
+                hexnum(registry[key], f'{where}.registry.{key}')
+            if not int(registry['entry_stride'], 16) or int(registry['global_rva'], 16) % 8:
+                raise SystemExit(f'{where}.registry: needs a stride and an 8-byte aligned global')
+    if len({o['name'] for o in watch.get('owned_lists', [])}) != len(watch.get('owned_lists', [])):
+        raise SystemExit(f'{what}: owned list names must differ')
+    scratch = watch.get('thread_scratch')
+    if scratch is not None:
+        for name in ('initializer', 'acquire', 'release'):
+            check_routine(f'{what}.thread_scratch.{name}', dict(scratch[name], externals=[]))
+        for key in ('tls_slot_offset', 'tls_guard_offset', 'pool_size', 'buffer_vtable_rva', 'buffer_size', 'element_size'):
+            hexnum(scratch[key], f'{what}.thread_scratch.{key}')
+        if int(scratch['pool_size'], 16) % 0x18 or not int(scratch['element_size'], 16):
+            raise SystemExit(f'{what}.thread_scratch: the pool holds whole 0x18-byte vectors, and elements have a size')
 
 
 def country_write_watch_literal(ident, manifest, mask, lines):
@@ -316,9 +342,24 @@ def country_write_watch_literal(ident, manifest, mask, lines):
         lines += [f'    {{"{g["name"]}",{g["rva"]},{g["size"]},{"true" if g["pointer"] else "false"}}},' for g in w['globals']]
         lines.append('};')
         globals_ = f'{ident}_watched_globals'
+    owned = 'nullptr'
+    names = [c['name'] for c in w['candidates']]
+    if w.get('owned_lists'):
+        lines.append(f'inline constexpr WatchOwnedList {ident}_watch_owned[]={{')
+        for o in w['owned_lists']:
+            r = o.get('registry') or {}
+            registry = [r.get(k, '0') for k in ('global_rva', 'entries_offset', 'count_offset', 'entry_stride',
+                                                 'entry_object_offset', 'object_id_offset', 'index_mask')]
+            lines.append(f'    {{"{o["name"]}",{names.index(o["candidate"])},{routine(o["deleting_destructor"])},{o["list_offset"]},'
+                         f'{o["count_offset"]},{o["vtable_rva"]},{o["object_size"]},{",".join(registry)}}},')
+        lines.append('};')
+        owned = f'{ident}_watch_owned'
+    scratch = w.get('thread_scratch')
+    scratch_ = ('{' + ','.join([routine(scratch['initializer'])] + [scratch[k] for k in (
+        'tls_slot_offset', 'tls_guard_offset', 'pool_size', 'buffer_vtable_rva', 'buffer_size', 'element_size')]) + '}') if scratch else '{}'
     return ('{' + ','.join([routine(w['daily_update']), routine(w['deleting_destructor']), w['country_vtable_rva'],
                             w['country_size'], f'{ident}_watch_candidates', str(len(w['candidates'])),
-                            globals_, str(len(w['globals']))]) + '}')
+                            globals_, str(len(w['globals'])), owned, str(len(w.get('owned_lists', []))), scratch_]) + '}')
 
 
 def check_combat_skip_empty(build, combat):
@@ -1784,6 +1825,41 @@ def check_game_epoch(build, g, mask):
         check_routine(f'{name}.{key}', g[key])
 
 
+# The frame day batch (Balthazar, B-35; src/frame_day_batch.hpp): the tick runner it hooks, the idler frame, the in-game
+# idler's per-frame slot and its slot run after each batch (each hash-checked whole), the idler global and vtable, the
+# slots, the session and day offsets, and the time budget. It calls tick_batch's CheckTick and reads tick_batch's globals,
+# so it needs tick_batch qualified. tools/frame_day_batch.py proves every value.
+def check_frame_day_batch(build, f, mask):
+    name = f'{build}.frame_day_batch'
+    if not mask & FEATURES['tick_batch']:
+        raise SystemExit(f'{name}: needs tick_batch qualified (CheckTick, the game state, the speeds and the tick)')
+    for key in ('tick_runner', 'idler_frame', 'per_frame', 'after_run'):
+        check_routine(f'{name}.{key}', f[key])
+    if len({f[k]['rva'] for k in ('tick_runner', 'idler_frame', 'per_frame', 'after_run')}) != 4:
+        raise SystemExit(f'{name}: the four routines must differ')
+    for key in ('idler_global_rva', 'idler_vtable_rva', 'session_offset', 'state_day_offset'):
+        if not hexnum(f[key], f'{name}.{key}'):
+            raise SystemExit(f'{name}.{key} must not be zero')
+    slots = [hexnum(f[k], f'{name}.{k}') for k in ('frame_slot', 'per_frame_slot', 'after_run_slot')]
+    if any(not s or s % 8 for s in slots) or len(set(slots)) != 3:
+        raise SystemExit(f'{name}: the three slots are distinct, non-zero multiples of 8')
+    if not isinstance(f['budget_ms'], int) or not 1 <= f['budget_ms'] <= 1000:
+        raise SystemExit(f'{name}.budget_ms must be 1 to 1000')
+    calls = {int(e['target'], 16) for e in f['idler_frame']['externals'] if e['kind'] == 'call'}
+    if hexnum(f['tick_runner']['rva'], 'tick runner') not in calls:
+        raise SystemExit(f'{name}: the idler frame does not call the tick runner')
+
+
+def frame_day_batch_literal(manifest, mask):
+    if not mask & FEATURES['frame_day_batch']:
+        return '{}'
+    f = manifest['frame_day_batch']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return ('{' + ','.join(routine(f[k]) for k in ('tick_runner', 'idler_frame', 'per_frame', 'after_run')) +
+            f',{f["idler_global_rva"]},{f["idler_vtable_rva"]},{f["frame_slot"]},{f["per_frame_slot"]},'
+            f'{f["after_run_slot"]},{f["session_offset"]},{f["state_day_offset"]},{f["budget_ms"]}}}')
+
+
 def game_epoch_literal(manifest, mask):
     if not mask & FEATURES['weekly_ai'] or 'game_epoch' not in manifest:
         return '{}'
@@ -2059,6 +2135,10 @@ def load(path):
         raise SystemExit(f'{build}: scripted trigger cache data present while the feature is not qualified')
     if 'game_epoch' in manifest:
         check_game_epoch(build, manifest['game_epoch'], mask)
+    if mask & FEATURES['frame_day_batch']:
+        check_frame_day_batch(build, manifest['frame_day_batch'], mask)
+    elif 'frame_day_batch' in manifest:
+        raise SystemExit(f'{build}: frame day batch data present while the feature is not qualified')
     if mask & FEATURES['save_split'] and 'save_sections' not in manifest:
         raise SystemExit(f'{build}.save_split: needs the save_sections data')
     if 'save_sections' in manifest:
@@ -2228,7 +2308,8 @@ def adapter_header(manifest, mask):
               f'    {split_enablers},',
               f'    {ships_monthly_literal(manifest, mask)},',
               f'    {save_sections},',
-              f'    {game_epoch_literal(manifest, mask)}',
+              f'    {game_epoch_literal(manifest, mask)},',
+              f'    {frame_day_batch_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

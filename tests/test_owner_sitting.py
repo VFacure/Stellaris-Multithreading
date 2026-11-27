@@ -10,7 +10,8 @@ stand-in, times the game days, samples the process, restores the owner's files a
 - The full sitting: the diagnostic first (the watch on all four candidates and the save, with the heap fence, C-101,
   M-65; the owner saves once at its end), then the pause for the Star's go, then the modded session on the release
   defaults plus the go's features, with the go's save sections beside the DLL for its length only, then the vanilla
-  one, which injects nothing; every profile covers exactly the days asked; the game's own changes
+  one, which injects nothing; every profile covers exactly the days asked, timed by the wall clock and by the game loop's
+  own CPU time per day (M-67); the game's own changes
   to the settings and the save folder (a new autosave, a deleted one, a rewritten settings file) are undone and
   verified; the diagnostic's log lines are collected; the backups are deleted only after the restore is verified.
 - A refused injection fails that step only; the game is closed and the files are restored all the same.
@@ -89,6 +90,7 @@ class World:
         self.control = self.base / 'control.txt'
         self.inject_log = self.base / 'inject.jsonl'
         self.out = self.base / 'out'
+        self.thread_file = self.base / 'main_thread.txt'
         pe = pefile.PE(str(self.exe))
         exports = {e.name: e.address for e in pe.DIRECTORY_ENTRY_EXPORT.symbols}
         self.clock_rva = hex(exports[b'smt_fake_game_state'])
@@ -105,7 +107,7 @@ class World:
                 '-SampleIntervalMs', '20', '-FakeDayMs', '25', '-StallSeconds', '2', '-WaitSeconds', '20',
                 '-OutputDirectory', str(self.out), *extra]
         environment = child_env(SMT_FAKE_INJECT_LOG=str(self.inject_log), SMT_FAKE_SAVE_DIR=str(self.saves),
-                                SMT_FAKE_SETTINGS=str(self.docs / 'settings.txt'))
+                                SMT_FAKE_SETTINGS=str(self.docs / 'settings.txt'), SMT_FAKE_THREAD_FILE=str(self.thread_file))
         environment.update(env or {})
         result = subprocess.run(args, capture_output=True, text=True, env=environment, timeout=600)
         summary_path = self.out / 'summary.json'
@@ -163,6 +165,25 @@ def full_sitting(build):
               'full sitting: day timing per step, over the days that passed')
         check(steps['A']['sampler']['exit_code'] == 0 and steps['B']['sampler']['exit_code'] == 0, 'full sitting: the sampler captured')
         check(summary['comparison'] and summary['comparison']['speedup'] > 0, 'full sitting: vanilla against modded seconds per day')
+        # M-67: the main thread's CPU time per game day, beside the wall time. The stand-in's game loop spins while it runs,
+        # and its worker spins a quarter of the time, so the measure must find the loop's thread and see it busy.
+        # One line per start of the stand-in, in the steps' order.
+        main_threads = dict(zip('CBA', (int(line) for line in world.thread_file.read_text(encoding='ascii').split())))
+        for s in 'ABC':
+            cpu = steps[s]['cpu']
+            check(cpu and cpu['main_thread_id'] == main_threads[s] and cpu['threads'] >= 2 and cpu['days'] == steps[s]['stats']['days'],
+                  f'full sitting: step {s} finds the game loop thread over the timed days ({cpu})')
+            check(0.5 < cpu['main_thread_busy_share'] <= 1.1 and cpu['main_thread_cycles_per_day'] > 0 and cpu['cycles_per_cpu_second'] > 1e8,
+                  f'full sitting: step {s} sees the game loop busy ({cpu})')
+            wall = steps[s]['stats']['mean_seconds_per_day']
+            check(0.5 * wall < cpu['main_thread_cpu_seconds_per_day'] <= 1.1 * wall and cpu['main_thread_median_cpu_seconds_per_day'] > 0,
+                  f'full sitting: step {s} main-thread CPU per day tracks the wall time of a busy loop ({cpu}, {wall})')
+            check(cpu['process_cpu_seconds_per_day'] > cpu['main_thread_cpu_seconds_per_day'],
+                  f'full sitting: step {s} the process total includes the worker ({cpu})')
+            check('readings' not in steps[s]['run'], f'full sitting: step {s} keeps no raw thread readings in its result')
+        comparison = summary['comparison']
+        check(comparison['main_thread_cpu_speedup'] and comparison['main_thread_cpu_speedup'] > 0 and comparison['main_thread_cycles_speedup'] > 0,
+              f'full sitting: vanilla against modded main-thread CPU per day ({comparison})')
         injected = world.injections()
         check(steps['A']['injection'] is None and len(injected) == 2, 'full sitting: the vanilla session injects nothing, the others once each')
         check(injected[1]['mask'] == 'defaults+save_split+piece_research' and injected[1]['chunk'] == '0' and not injected[1]['watch'],

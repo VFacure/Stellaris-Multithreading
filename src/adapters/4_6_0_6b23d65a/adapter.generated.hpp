@@ -98,6 +98,10 @@ inline constexpr WatchedGlobal build_4_6_0_6b23d65a_watched_globals[]={
     {"random_last",0x3381b78,0x4,false},
     {"scratch_message",0x333f970,0xd00,true},
 };
+inline constexpr WatchOwnedList build_4_6_0_6b23d65a_watch_owned[]={
+    {"special_projects",1,{0x8ff860,52,"18c6ff8cb5babce93d02512c5e04d37c60cdcfa0cfee78653657cda1e80655bd"},0x60,0x6c,0x257c1b8,0x1f0,0,0,0,0,0,0,0},
+    {"situations",1,{0x21b8e0,52,"35952befaf454be1fadc57a3a1ed2595be1e0a9f856a8cf0e43919a83654b3a0"},0x48,0x54,0x2513c98,0x668,0x3340f80,0x18,0x20,0x10,0x8,0x8,0xffffff},
+};
 inline constexpr GuiCallSite build_4_6_0_6b23d65a_path_sites[]={
     {0xc0d29f,{0xc0cba0,3672,"aa4cb4236ea05e01a0928c5cea160f92e80bd9539a1abc82d00e7158622cc2af"}},
     {0xc0d3c6,{0xc0cba0,3672,"aa4cb4236ea05e01a0928c5cea160f92e80bd9539a1abc82d00e7158622cc2af"}},
@@ -211,7 +215,7 @@ inline constexpr SaveSection build_4_6_0_6b23d65a_save_sections[]={
 inline constexpr BuildAdapter build_4_6_0_6b23d65a{
     "4_6_0_6b23d65a","Corona Borealis v4.6.0 (3d1a)","6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c",61132800,1794555372,
     17365669054760614271ull,136339456524415ull,
-    {{0x7bdd90,4123,"0404d2a87568513f11439d33c844d0072fa16716668591e1e4be7cf6a9cba4be"},{0x7a7440,52,"f2b69f48d0a3e84f78fb394d7832e87385db3f8044737aff1427db222eb83396"},0x25768d8,0x3c48,build_4_6_0_6b23d65a_watch_candidates,4,build_4_6_0_6b23d65a_watched_globals,3},
+    {{0x7bdd90,4123,"0404d2a87568513f11439d33c844d0072fa16716668591e1e4be7cf6a9cba4be"},{0x7a7440,52,"f2b69f48d0a3e84f78fb394d7832e87385db3f8044737aff1427db222eb83396"},0x25768d8,0x3c48,build_4_6_0_6b23d65a_watch_candidates,4,build_4_6_0_6b23d65a_watched_globals,3,build_4_6_0_6b23d65a_watch_owned,2,{{0x12acb0,97,"6cd4cb637de6986bcad40a90e70cb7599a51d8dcfb77ff89e240a992df97c3e8"},0x348,0x10,0x30,0x24d32d0,0x18,0x4}},
     {0x21dd480,199,"bb25b7df06bab2dbc8b2d54fb1df15e7b5cb1e9edcb553b06a82dde63998f27d"},
     {0x173d60,68,"c174dffbd4504ecb5a6293d4b9de670a9a346dd96bc5926f814b989f6064a07d"},
     {0x1840ce0,201,"ee1d8ad214dc9fd31e401b23cfafb53a81406adc4198cd149aedb22ad9d7d51d"},0x181d9c0,

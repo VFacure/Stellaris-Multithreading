@@ -35,12 +35,23 @@
 //   run again without `heap`;
 // - each window walks the address space twice (fence and restore), which costs milliseconds; the totals line counts
 //   the regions fenced and the time spent.
+// What a country owns outside its object is named by the build (C-104, country_owned.hpp): before the run starts, the
+// window reads the objects the subject's lists name for this candidate (a project, a situation) and the watching
+// thread's own scratch pool of the executable (WatchThreadScratch: every script trigger borrows its buffers from the
+// calling thread's pool), and a write into them is counted as `owned`, keyed by the storing instruction. An object a
+// list of another country names too is nobody's own: it stays heap, and `owned_contested` counts it.
+// A region the system will not protect (VirtualProtect refuses it when the fence goes up) is a hole in the fence, not a
+// failure: nothing was changed there. Each such allocation is logged once as an `unfenced` line (address, size,
+// protection, type and the system's error) and is skipped from then on; `unfenced_regions` and `unfenced_bytes` count
+// them. `protect_failures` stays for what does matter: a watched object's page that would not protect, a page whose
+// protection could not be given back, and a full span table.
 //
 // The log is JSON, one object per line, beside the DLL (the path given to configure_country_write_watch):
 //   start   the build's choice: candidates, reads, country size, globals;
 //   trip    the first time a (candidate, access, target, offset, code address, thread kind) is seen, with the two
 //           country ids, the address and the call chain; `key` numbers it;
 //   count   how often a key was seen so far (written with each totals line, for keys that grew);
+//   unfenced an allocation the heap fence could not protect, once;
 //   totals  calls, windows and trips so far, and `candidate_windows`, the windows of each candidate of the build's
 //           list by name (I9: a candidate whose hook never opened a window has no verdict, however clean it reads).
 // Code addresses are RVAs of the game executable ("0x7be83c"), or "module+0xoffset" outside it.
@@ -81,6 +92,11 @@ struct WatchTotals {
     std::uint64_t own_overflow=0;      // allocations of a window beyond the table; their blocks read as heap
     std::uint64_t fenced_regions=0;    // regions fenced over all windows
     std::uint64_t fence_microseconds=0;// time spent fencing and restoring them
+    std::uint64_t owned_trips=0;       // writes by the watched thread into memory its window found owned (C-104)
+    std::uint64_t owned_objects=0;     // blocks found owned, over all windows
+    std::uint64_t owned_contested=0;   // objects the subject's lists name that another country's lists name too
+    std::uint64_t unfenced_regions=0;  // allocations the system would not protect: holes in the fence, each logged
+    std::uint64_t unfenced_bytes=0;    // their size
 };
 WatchTotals country_write_watch_totals() noexcept;
 
