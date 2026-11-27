@@ -2,6 +2,40 @@
 
 Updated 2026-11-26.
 
+## 2026-11-26 (B-31, Balthazar): A5 work ahead mapped, nothing built; C9's empire and economy panels mapped, nothing built
+
+`research/Work Ahead.md` has the evidence. `tools/work_ahead_map.py` derives it and checks it, and writes
+`research/private/4_6_0_6b23d65a/work_ahead_discovery.json`.
+
+**A5: no candidate can be computed ahead.**
+
+- The day driver `0x2ecf40` is the only caller of DailyUpdate and MonthlyUpdate.
+- In DailyUpdate the first serial work is peace offers and wars (`0x2f8c52`, `0x2f8c86`), then 10 parallel-fors, then
+  the country update (`0x2fa6d9`), then task 102 (`0x2faef0`), the fleet daily (`0x2fb2c5`), the armies and the
+  galactic community. The note places all 19 parallel-fors and 6 serial stretches.
+- Work ahead fails two tests. First, it would run engine code beside the main thread's serial tail, which fires script
+  and creates and destroys objects, and the engine has no state snapshot. Second, the inputs are not final: wars and the
+  country update rewrite them before day N+1's passes read them.
+- Checked one by one: the fleet daily kernels, task 102, pre-warming `path_day_cache` and `ai_threat_day_cache`, the A2
+  stretches, and lambda 1.
+- The wait between days at low speed was not built. It gives nothing under lag, and its safety needs every writer
+  between days, which were not mapped.
+
+**C9 panels: nothing recomputes per frame that a throttle could save.**
+
+- The empire window's per-frame update is its vtable slot 55, `0x1495ac0`, aligned on `CFleetManagerView::Update`. It
+  sets a heading and shows the open tab.
+- The budget tab shows the economy tick's budget and loops only over resources.
+- The government tab's text builders have the tooltip form, which `tooltip_cache` already serves.
+- The empire view's sector list (`0x14ac270`) rebuilds every entry each time it runs. Whether that is every frame is
+  not known, so it is not throttled. The C1 profile settles it.
+
+**Evidence and limits.** Static only. No DLL code changed, so nothing was compiled and no mutation run applies. No game
+was launched.
+
+**Files.** New: `research/Work Ahead.md`, `tools/work_ahead_map.py`, and the discovery report in
+`research/private/4_6_0_6b23d65a/`. Changed: this file and `research/Fleet Performance.md` (a pointer).
+
 ## 2026-11-26 (C-99, Caspar): A6, the safety net, and the research modifier on it (second word bit 2, research_split)
 
 **The safety net** (`src/country_safety_net.*`) is the country split for engine code that is not proven to write only

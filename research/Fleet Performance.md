@@ -560,6 +560,12 @@ direction and projection at their RVAs in a fake image, with stubs at their call
 
 **The outliner** stays settled: not found on the way.
 
+## B-31: the empire and economy panels (C9)
+
+Mapped in [Work Ahead](Work%20Ahead.md), *C9: the empire and economy panels*. The empire window's per-frame update and
+its budget tab recompute nothing heavy. The empire view's sector list rebuilds every entry each time it runs, and the
+C1 profile says whether that is every frame.
+
 ## Feature 2048: fleet trace
 
 `src/fleet_trace.cpp` hooks each kernel in the manifest's `fleet_trace` table and records every worker span into the

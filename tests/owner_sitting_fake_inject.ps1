@@ -12,9 +12,10 @@ if ($env:SMT_FAKE_INJECT_FAIL -eq '1') {
 if ($Watch) {
     $log = Join-Path (Split-Path -Parent $Dll) 'stellaris_mt_a3.jsonl'
     $candidates = ($Watch -split ',' | Where-Object { $_ -ne 'reads' } | ForEach-Object { "`"$_`"" }) -join ','
-    Add-Content -LiteralPath $log -Encoding UTF8 -Value @(
-        "{`"type`":`"start`",`"reads`":false,`"country_size`":15432,`"candidates`":[$candidates],`"globals`":[`"random_state`",`"random_last`",`"scratch_message`"]}",
-        '{"type":"totals","calls":256,"windows":256,"unknown_callers":0,"nested":0,"trips":0,"bystander_trips":0,"neighbour_trips":0,"distinct":0,"dropped":0,"protect_failures":0,"unwatched_objects":0}')
+    # Plain UTF-8 lines without a byte order mark, as the DLL writes them.
+    $lines = "{`"type`":`"start`",`"reads`":false,`"country_size`":15432,`"candidates`":[$candidates],`"globals`":[`"random_state`",`"random_last`",`"scratch_message`"]}`n" +
+             "{`"type`":`"totals`",`"calls`":256,`"windows`":256,`"unknown_callers`":0,`"nested`":0,`"trips`":0,`"bystander_trips`":0,`"neighbour_trips`":0,`"distinct`":0,`"dropped`":0,`"protect_failures`":0,`"unwatched_objects`":0}`n"
+    [IO.File]::AppendAllText($log, $lines, (New-Object System.Text.UTF8Encoding($false)))
 }
 Write-Output '{"completed":true,"loader_error":0,"initialization_status":0,"pending_thread":0,"module_base":140737488355328}'
 exit 0

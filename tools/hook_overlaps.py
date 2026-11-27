@@ -1,0 +1,308 @@
+"""Hook-order and double-detour check for the merged build (I2, Caspar).
+
+Every routine the DLL detours with MinHook and every byte range it writes in place (code patches, mid-routine runs, call
+redirects, live patches) is listed below as `extension.cpp` installs it, and resolved against a build's reviewed
+manifest. With a feature set chosen (the release defaults, or every feature the build offers), the check fails when:
+
+- two different hook entries resolve to the same routine (MinHook would refuse the second, and SMT_Initialize would
+  return hook_error), unless the DLL refuses that pair itself or one hook serves both features;
+- a written byte range overlaps another written range;
+- a written byte range overlaps the first 16 bytes of a detoured routine (MinHook copies those into its trampoline, so
+  a patch there would be lost or would corrupt the trampoline).
+
+A routine that one entry serves for several features (the research modifier, the node rebuild, the path request, the
+economic pass with the task trace, the colony flush with the task trace) is one entry with a feature tuple, as in the
+code. Pairs the DLL refuses together are in REFUSED, with the line that refuses them. A manifest section that holds a
+written range this table does not map fails the check, so a new feature cannot slip past it.
+
+Usage: hook_overlaps.py MANIFEST [--all] [--features LIST] [--json]
+  default: the release defaults (every offered feature but the observers and the injector-only write watch)
+  --all:   every feature the build offers, observers and the write watch included (pairs the DLL refuses are reported
+           as refused, not as clashes)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "performance accepted"}
+# feature_names.hpp: observer_features and injector_only_features stay off by default.
+OBSERVERS = {"task_trace", "fleet_trace"}
+INJECTOR_ONLY = {"country_write_watch"}
+PROLOGUE = 16  # MinHook relocates up to the first instructions covering 5 bytes; 16 bounds any x64 prologue it copies.
+
+# (features that install it, manifest path of the routine). One entry per MH_CreateHook in extension.cpp and the
+# modules it calls (fleet_trace.cpp queue_fleet_trace_hooks). `*` expands a list.
+HOOKS: list[tuple[tuple[str, ...], str]] = [
+    (("byte_compare",), "routines.byte_compare"),
+    (("string_equal",), "routines.string_equal"),
+    (("economic_batch", "task_trace"), "routines.economic_container_pass"),
+    (("task_context",), "routines.task_context_getter"),
+    (("modifier_scratch",), "routines.modifier_scratch_getter"),
+    (("resource_scale",), "routines.resource_scale"),
+    # The trace targets. Target 0 is the economic pass above and target 6 the colony batch's flush below: one hook each
+    # (SAME_HOOK).
+    (("task_trace",), "trace.targets[*]"),
+    (("define_tuning",), "defines.readers.int32"), (("define_tuning",), "defines.readers.fixed64"),
+    (("weekly_jobs",), "weekly_jobs.daily_jobs"),
+    (("weekly_ai",), "weekly_ai.planner"),
+    (("tick_batch",), "tick_batch.check_tick"),
+    (("mimalloc_heap",), "mimalloc_heap.malloc_base"), (("mimalloc_heap",), "mimalloc_heap.calloc_base"),
+    (("mimalloc_heap",), "mimalloc_heap.realloc_base"), (("mimalloc_heap",), "mimalloc_heap.free_base"),
+    (("mimalloc_heap",), "mimalloc_heap.msize_base"),
+    (("fleet_intel_cache",), "fleet_intel_cache.lookup"), (("fleet_intel_cache",), "fleet_intel_cache.searches[*]"),
+    (("income_target_rounds",), "income_target_rounds.scaling"),
+    (("mega_afford_cache",), "mega_afford_cache.can_afford"), (("mega_afford_cache",), "mega_afford_cache.find_best"),
+    (("combat_skip_empty",), "combat_skip_empty.insert"),
+    (("research_cadence", "research_split"), "research_cadence.modifier"),
+    (("research_split",), "research_cadence.daily_update"),
+    (("render_cap",), "render_cap.render_frame"), (("render_cap",), "render_cap.micro_update"),
+    (("fleet_power_cache",), "fleet_power_cache.power"),
+    (("fleet_upgrade_cache",), "fleet_upgrade_cache.afford"),
+    (("cursor_path_cache",), "cursor_path_cache.can_move"),
+    (("ai_construction_ships",), "ai_mid_fixes.construction.build_station"),
+    (("ai_war_plan_check",), "ai_mid_fixes.war_plan.score"),
+    (("ai_threat_day_cache",), "ai_threat_day_cache.threat"),
+    (("pulse_spread",), "pulse_spread.runner"), (("pulse_spread",), "pulse_spread.daily_callee"),
+    (("ai_build_plan_keep",), "ai_build_plan.walk"),
+    (("galaxy_offscreen_skip",), "galaxy_offscreen_skip.prepare"),
+    (("ship_exp_idle",), "ship_daily.experience"),
+    (("ai_ship_regen_weekly",), "ship_daily.regen"),
+    (("logistics_class_cache",), "logistics_class_cache.class_routine"),
+    (("logistics_class_cache",), "logistics_class_cache.driver"),
+    (("path_day_cache", "cursor_eta_throttle"), "path_cache.request"),
+    (("path_day_cache",), "path_cache.builder"), (("path_day_cache",), "path_cache.owner_changed"),
+    (("fleet_reinforce_throttle",), "fleet_reinforce_throttle.grid_update"),
+    (("country_write_watch",), "country_write_watch.candidates[*]"),
+    (("save_fast_writer",), "save_writer.write_data"), (("save_fast_writer",), "save_writer.write_token"),
+    (("save_fast_writer",), "save_writer.write_indent"), (("save_fast_writer",), "save_writer.write_key"),
+    (("save_fast_writer",), "save_writer.write_string"),
+    (("pop_jobs_single_pass",), "pop_jobs_pass.job_routine"),
+    (("modifier_cascade_gate",), "modifier_cascade_gate.cascade"),
+    (("alloc_cache",), "alloc_cache.operator_new"), (("alloc_cache",), "alloc_cache.free"),
+    # The country AI update window serves the three caches and the scripted trigger cache.
+    (("ai_weight_cache", "rule_cache", "opinion_cache", "scripted_trigger_cache"), "ai_weight_cache.country_update"),
+    (("ai_weight_cache",), "ai_weight_cache.weight_factor"),
+    (("rule_cache",), "ai_update_caches.game_rule"),
+    (("opinion_cache",), "ai_update_caches.country_opinion"),
+    (("scripted_trigger_cache",), "scripted_trigger_cache.evaluate"),
+    (("flag_simd",), "flag_scan.has_flag"),
+    (("flag_expiry_skip",), "flag_scan.update_flags"),
+    # One node rebuild hook for both batches (extension.cpp refuses them if their manifests ever name two routines).
+    (("colony_monthly_batch", "pop_jobs_node_batch"), "colony_monthly_batch.rebuild"),
+    (("colony_monthly_batch",), "colony_monthly_batch.monthly_pass"),
+    (("colony_monthly_batch",), "colony_monthly_batch.cached_values"),
+    # The flush: the colony batch's hook, or with the task trace on, the trace's observer runs the batch's entry.
+    (("colony_monthly_batch",), "colony_monthly_batch.flush"),
+    (("save_fast_format",), "save_format.sprintf_thunk"), (("save_fast_format",), "save_format.snprintf_thunk"),
+    (("fleet_trace",), "fleet_trace.targets[*]"),
+]
+# Entries that name one routine on purpose and are one MinHook hook in the code: the economic pass with trace target 0
+# (extension.cpp enables `economic` for economic_batch or task_trace), and the colony flush with trace target 6 (with
+# the trace on, its observer runs the batch's entry).
+SAME_HOOK = [{"routines.economic_container_pass", "trace.targets[0]"},
+             {"colony_monthly_batch.flush", "trace.targets[6]"}]
+# Pairs SMT_Initialize refuses together (invalid_config), so they never hook at once.
+REFUSED = {frozenset({"research_split", "country_write_watch"}): "extension.cpp: if(splitting && watching) return invalid_config"}
+
+# Written ranges: (feature, manifest path of a {site, original} or {site, length} or {site} with a fixed length).
+# Sections and keys that hold such ranges and are mapped here; any other {site, original} in the manifest fails.
+WRITES: list[tuple[str, str, int | None]] = [
+    ("ai_colony_ships", "ai_mid_fixes.colony", None),
+    ("ai_construction_ships", "ai_mid_fixes.construction.loads[*]", None),
+    ("ai_boss_threat_floor", "ai_mid_fixes.boss", None),
+    ("ai_opportunist_wars", "ai_mid_fixes.opportunist", None),
+    ("ai_war_plan_check", "ai_mid_fixes.war_plan.refresh", None),
+    ("ai_build_plan_keep", "ai_build_plan.keep", None),
+    ("ai_build_plan_skip", "ai_build_plan.skip", None),
+    ("galaxy_offscreen_skip", "galaxy_offscreen_skip.run", None),
+    ("numeric_resource_amount", "numeric_fixes.resource_amount.patches[*]", None),
+    # Call redirects: `call [rax+disp32]` is six bytes.
+    ("tooltip_cache", "tooltip_cache.handler_site", 6),
+    ("tooltip_cache", "tooltip_cache.idler_site", 6),
+]
+
+
+# {site, original} objects the DLL only reads: call sites it tells apart by return address (site + 5), never written.
+READ_ONLY = ["pulse_spread.monthly", "pulse_spread.yearly", "pulse_spread.daily", "ai_threat_day_cache.sites[*]"]
+
+
+def number(value) -> int:
+    return value if isinstance(value, int) else int(value, 16)
+
+
+def resolve(manifest: dict, path: str) -> list[tuple[str, object]]:
+    """The values at a dotted path; `[*]` expands a list, `[n]` indexes one."""
+    found = [("", manifest)]
+    for part in path.split("."):
+        key, _, index = part.partition("[")
+        index = index.rstrip("]")
+        next_found = []
+        for prefix, value in found:
+            if not isinstance(value, dict) or key not in value:
+                raise KeyError(f"{path}: {prefix + key} is not in the manifest")
+            value = value[key]
+            name = (prefix + "." if prefix else "") + key
+            if index == "*":
+                next_found += [(f"{name}[{i}]", item) for i, item in enumerate(value)]
+            elif index:
+                next_found.append((f"{name}[{index}]", value[int(index)]))
+            else:
+                next_found.append((name, value))
+        found = next_found
+    return found
+
+
+def routine_rva(value) -> int:
+    if isinstance(value, dict):
+        if "rva" in value:
+            return number(value["rva"])
+        if "routine" in value:
+            return routine_rva(value["routine"])
+    return number(value)
+
+
+def feature_set(manifest: dict, everything: bool, chosen: list[str] | None) -> set[str]:
+    offered = {name for name, feature in manifest["features"].items() if feature.get("state") in QUALIFIED}
+    if chosen is not None:
+        unknown = set(chosen) - offered
+        if unknown:
+            raise SystemExit(f"not offered by {manifest['build_id']}: {', '.join(sorted(unknown))}")
+        return set(chosen)
+    return offered if everything else offered - OBSERVERS - INJECTOR_ONLY
+
+
+def mapped_write_paths(manifest: dict) -> set[str]:
+    paths = set()
+    for _, path, _ in WRITES:
+        if path.split(".")[0] not in manifest:
+            continue
+        for name, _ in resolve(manifest, path):
+            paths.add(name)
+    for i, _ in enumerate(manifest.get("code_patches", [])):
+        paths.add(f"code_patches[{i}]")
+    for path in READ_ONLY:
+        if path.split(".")[0] in manifest:
+            paths.update(name for name, _ in resolve(manifest, path))
+    return paths
+
+
+def unmapped_writes(manifest: dict) -> list[str]:
+    """Every {site, original|length} object outside `evidence` that the table above does not map."""
+    mapped = mapped_write_paths(manifest)
+    found = []
+
+    def walk(name: str, value) -> None:
+        if isinstance(value, dict):
+            if "site" in value and ("original" in value or "length" in value) and name not in mapped:
+                found.append(name)
+            for key, item in value.items():
+                if key in ("evidence", "externals"):
+                    continue
+                walk(f"{name}.{key}" if name else key, item)
+        elif isinstance(value, list):
+            for i, item in enumerate(value):
+                walk(f"{name}[{i}]", item)
+
+    for key, value in manifest.items():
+        if key in ("features", "schema", "build_id", "game_label", "executable"):
+            continue
+        walk(key, value)
+    return found
+
+
+def check(manifest: dict, active: set[str]) -> dict:
+    problems, refused, shared, notes = [], [], [], []
+    hooks: dict[int, list[tuple[tuple[str, ...], str]]] = {}
+    sizes: dict[int, int] = {}
+    for features, path in HOOKS:
+        on = tuple(f for f in features if f in active)
+        if not on or path.split(".")[0] not in manifest:
+            continue
+        for name, value in resolve(manifest, path):
+            rva = routine_rva(value)
+            hooks.setdefault(rva, []).append((on, name))
+            routine = value.get("routine", value) if isinstance(value, dict) else None
+            if isinstance(routine, dict) and "size" in routine:
+                sizes[rva] = routine["size"]
+    for rva, entries in sorted(hooks.items()):
+        if len(entries) < 2:
+            if len(entries[0][0]) > 1:
+                shared.append({"rva": hex(rva), "routine": entries[0][1], "features": list(entries[0][0])})
+            continue
+        paths = sorted({name for _, name in entries})
+        features = sorted({f for on, _ in entries for f in on})
+        if any(set(paths) <= group for group in SAME_HOOK):
+            shared.append({"rva": hex(rva), "routine": " = ".join(paths), "features": features})
+            continue
+        pair = frozenset(f for on, _ in entries for f in on)
+        refusal = next((why for refused_pair, why in REFUSED.items() if refused_pair <= pair), None)
+        if refusal:
+            refused.append({"rva": hex(rva), "routines": paths, "features": features, "why": refusal})
+        else:
+            problems.append(f"double detour at {hex(rva)}: {', '.join(paths)} ({', '.join(features)})")
+
+    ranges = []
+    for i, patch in enumerate(manifest.get("code_patches", [])):
+        if patch["feature"] in active:
+            ranges.append((number(patch["site"]), len(patch["original"]) // 2, patch["feature"], f"code_patches[{i}]"))
+    for feature, path, fixed in WRITES:
+        if feature not in active or path.split(".")[0] not in manifest:
+            continue
+        for name, value in resolve(manifest, path):
+            if isinstance(value, dict):
+                length = fixed or (len(value["original"]) // 2 if "original" in value else value["length"])
+                ranges.append((number(value["site"]), length, feature, name))
+            else:
+                ranges.append((number(value), fixed, feature, name))
+    ranges.sort()
+    for (a_site, a_len, a_feature, a_name), (b_site, b_len, b_feature, b_name) in zip(ranges, ranges[1:]):
+        if b_site < a_site + a_len:
+            problems.append(f"written ranges overlap: {a_name} {hex(a_site)}+{a_len} ({a_feature}) and "
+                            f"{b_name} {hex(b_site)}+{b_len} ({b_feature})")
+    for site, length, feature, name in ranges:
+        for rva, entries in hooks.items():
+            if site < rva + PROLOGUE and rva < site + length:
+                problems.append(f"{name} {hex(site)}+{length} ({feature}) writes into the prologue of the detour at "
+                                f"{hex(rva)} ({entries[0][1]})")
+            # Inside a detoured routine, past its prologue: legal, listed so a reader sees the stacking.
+            elif rva + PROLOGUE <= site < rva + sizes.get(rva, 0):
+                notes.append(f"{name} ({feature}) is written inside {entries[0][1]} ({', '.join(entries[0][0])}), "
+                             f"{hex(site - rva)} past its entry")
+    for name in unmapped_writes(manifest):
+        problems.append(f"{name} holds a written range this check does not map; add it to WRITES")
+    return {"build_id": manifest["build_id"], "features": sorted(active), "hooks": len(hooks), "writes": len(ranges),
+            "shared_hooks": shared, "refused_pairs": refused, "stacked_writes": notes, "problems": problems}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("manifest", type=Path)
+    parser.add_argument("--all", action="store_true")
+    parser.add_argument("--features")
+    parser.add_argument("--json", action="store_true")
+    arguments = parser.parse_args()
+    manifest = json.loads(arguments.manifest.read_text(encoding="utf-8"))
+    chosen = arguments.features.split(",") if arguments.features else None
+    result = check(manifest, feature_set(manifest, arguments.all, chosen))
+    if arguments.json:
+        print(json.dumps(result, indent=2))
+    else:
+        print(f"{result['build_id']}: {len(result['features'])} features, {result['hooks']} detoured routines, "
+              f"{result['writes']} written ranges")
+        for item in result["shared_hooks"]:
+            print(f"  one hook, several features: {item['rva']} {item['routine']} ({', '.join(item['features'])})")
+        for item in result["refused_pairs"]:
+            print(f"  refused together: {item['rva']} {', '.join(item['routines'])} - {item['why']}")
+        for note in result["stacked_writes"]:
+            print(f"  stacked: {note}")
+        for problem in result["problems"]:
+            print(f"  CLASH: {problem}")
+        print("passed" if not result["problems"] else f"failed: {len(result['problems'])} clash(es)")
+    return 1 if result["problems"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

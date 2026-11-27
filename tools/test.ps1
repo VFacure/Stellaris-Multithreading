@@ -190,6 +190,9 @@ try {
     # The owner's one-sitting kit (Melchior, I7): a dry run against a stand-in game and injector; never the real game.
     Invoke-RecordedTest 'owner sitting kit: dry sitting on a stand-in game, exact day windows, injections, restore verified by hash' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_owner_sitting.py", $out)
     Invoke-RecordedTest 'profiling report on a synthetic capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_profile_report.py")
+    # The merged build (Caspar, I2): the release defaults the loader and the injector start, and every feature together
+    # on both reviewed builds with no double detour and no overlapping write (tools\hook_overlaps.py).
+    Invoke-RecordedTest 'merged build: release defaults written and read, every feature together without a double detour or an overlapping write' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_merged_build.py", $out)
     # Delivery (Melchior, I4): the settings file, the multiplayer latch, the installer on fake game folders, the loader in a
     # stand-in game, and the installer's command line. Never the real game folder.
     Invoke-RecordedTest 'settings file: one name per feature bit, fail-closed reader, round trips, upgrades' "$out\settings_file_test.exe" @()

@@ -3,6 +3,7 @@
 #include "inject.hpp"
 #include "build_adapter.hpp"
 #include "build_guard.hpp"
+#include "release_defaults.hpp"
 #include "smt_api.hpp"
 #include "parallel_guard.hpp"
 #include "watch_choice.hpp"
@@ -53,7 +54,7 @@ static bool parse_word(const wchar_t* text,wchar_t stop,std::uint64_t& word,cons
 
 int wmain(int argc,wchar_t** argv) {
     if(argc<4 || argc>6) {
-        std::fprintf(stderr,"usage: smt_inject PID ABSOLUTE_DLL_PATH FEATURES[,FEATURES2] [ECONOMIC_MAX_CHUNK [WATCH]]\nFEATURES and FEATURES2 are the two 64-bit words of the feature mask, each decimal or 0x hexadecimal; FEATURES2 is 0 when left out. First-word bits: 1=byte comparator, 2=string equality, 4=experimental economic batching, 8=experimental task-context lookup, 16=task timing only, 32=experimental modifier scratch-cache hits, 64=experimental resource scaling; 0=validate only. Second-word bits: 1=country write watch (diagnostic). Chunk 0 preserves native size; 1..1024 caps it. WATCH goes with the country write watch only: the subtrees to watch, by the build's names, joined by commas, and `reads` to trap reads too (for example research,diplomacy,reads). Each supported game build offers only the features qualified for it. Does not launch the game.\n");
+        std::fprintf(stderr,"usage: smt_inject PID ABSOLUTE_DLL_PATH FEATURES[,FEATURES2]|defaults [ECONOMIC_MAX_CHUNK [WATCH]]\nFEATURES and FEATURES2 are the two 64-bit words of the feature mask, each decimal or 0x hexadecimal; FEATURES2 is 0 when left out. `defaults` starts the release defaults of the running build (every qualified feature but the observers and the write watch; FEATURES.md). First-word bits: 1=byte comparator, 2=string equality, 4=experimental economic batching, 8=experimental task-context lookup, 16=task timing only, 32=experimental modifier scratch-cache hits, 64=experimental resource scaling; 0=validate only. Second-word bits: 1=country write watch (diagnostic). Chunk 0 preserves native size; 1..1024 caps it. WATCH goes with the country write watch only: the subtrees to watch, by the build's names, joined by commas, and `reads` to trap reads too (for example research,diplomacy,reads). Each supported game build offers only the features qualified for it. Does not launch the game.\n");
         return 2;
     }
     wchar_t* end=nullptr;
@@ -62,12 +63,16 @@ int wmain(int argc,wchar_t** argv) {
     smt::StartConfig config;
     // Unknown bits of either word are refused here, before the game is opened.
     const wchar_t* after=nullptr;
-    if(!parse_word(argv[3],L',',config.features,after) || (config.features & ~smt::all_features))return 2;
-    if(*after==L',' && (!parse_word(after+1,0,config.features2,after) || (config.features2 & ~smt::all_features2)))return 2;
+    // `defaults`: the release defaults, resolved once the build is known (release_defaults.hpp).
+    const bool defaults=std::wcscmp(argv[3],L"defaults")==0;
+    if(!defaults) {
+        if(!parse_word(argv[3],L',',config.features,after) || (config.features & ~smt::all_features))return 2;
+        if(*after==L',' && (!parse_word(after+1,0,config.features2,after) || (config.features2 & ~smt::all_features2)))return 2;
+    }
     const bool watching=(config.features2&smt::bit(smt::Feature2::country_write_watch))!=0;
     if(argc>=5) {
         config.economic_maximum_chunk=std::wcstoul(argv[4],&end,10);
-        if(*end || config.economic_maximum_chunk>1024 || (config.economic_maximum_chunk && !(config.features&smt::economic_batch)))return 2;
+        if(*end || config.economic_maximum_chunk>1024 || (!defaults && config.economic_maximum_chunk && !(config.features&smt::economic_batch)))return 2;
     }
     // The watch needs its choice, and the choice needs the watch.
     if(watching!=(argc==6))return 2;
@@ -78,6 +83,12 @@ int wmain(int argc,wchar_t** argv) {
     const smt::BuildAdapter* build=QueryFullProcessImageNameW(target,0,path,&size) && smt::sha256_file(path,hash)?
                                    smt::find_build(hash):nullptr;
     if(!build){CloseHandle(target);std::fprintf(stderr,"Unsupported executable; no DLL loaded.\n");return 4;}
+    if(defaults) {
+        const auto release=smt::release_features(*build);
+        config.features=release.first;
+        config.features2=release.second;
+        if(config.economic_maximum_chunk && !(config.features&smt::economic_batch)){CloseHandle(target);return 2;}
+    }
     if(const auto missing=smt::unavailable_features(*build,config.requested())) {
         CloseHandle(target);
         std::fprintf(stderr,"Feature bits %llu,%llu are not qualified for %s (%s); available: %llu,%llu. No DLL loaded.\n",

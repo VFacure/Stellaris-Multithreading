@@ -32,7 +32,8 @@ param(
     [string]$BuildId = '4_6_0_6b23d65a',
     [string]$GameExe = 'D:\SteamLibrary\steamapps\common\Stellaris\stellaris.exe',
     [string]$Documents = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Paradox Interactive\Stellaris'),
-    [ValidateSet('A', 'B', 'C')][string[]]$Steps = @('A', 'B', 'C'),
+    # The sessions to run, in order, comma-separated (one string, so `powershell -File` can pass it).
+    [ValidatePattern('^[ABC](,[ABC])*$')][string]$Steps = 'A,B,C',
     [int]$WarmupDays = 5,
     [int]$ProfileDays = 60,
     [int]$DiagnosticDays = 31,
@@ -56,6 +57,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = (Resolve-Path -LiteralPath "$PSScriptRoot\..").Path
+$stepList = @($Steps -split ',')
 $python = Join-Path $projectRoot '.venv\Scripts\python.exe'
 $manifestPath = Join-Path $projectRoot "research\builds\$BuildId\manifest.json"
 $build = (Resolve-Path -LiteralPath $BuildDirectory).Path
@@ -149,7 +151,7 @@ $maskRun = Invoke-Native $python @((Join-Path $projectRoot 'tools\owner_sitting_
 if ($maskRun.code -ne 0) { throw "Could not read the feature masks from the manifest: $($maskRun.text)" }
 $masks = $maskRun.text | ConvertFrom-Json
 $watchChoice = 'research,projects,diplomacy,detection'
-Write-Log 'start' @{ build = $build; save = $Save; steps = $Steps; masks = $masks; clock = @{ rva = $ClockRva; offset = $ClockOffset } }
+Write-Log 'start' @{ build = $build; save = $Save; steps = $stepList; masks = $masks; clock = @{ rva = $ClockRva; offset = $ClockOffset } }
 
 # ---- Before: hashes and backups ----
 $saveItem = Get-Item -LiteralPath $Save
@@ -222,13 +224,14 @@ function Read-Date($Handle, [long]$Module) { [SittingClock]::Date($Handle, $Modu
 function Run-Days($Process, $Handle, [long]$Module, [int]$Days, [int]$FirstWaitSeconds) {
     $start = Read-Date $Handle $Module
     $times = New-Object System.Collections.Generic.List[double]
+    $dates = New-Object System.Collections.Generic.List[long]
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $last = $start; $lastChange = 0.0; $ended = 'done'
     while ($true) {
         if ($Process.HasExited) { $ended = 'game exited'; break }
         $now = Read-Date $Handle $Module
         if ($now -ne [long]::MinValue -and $now -ne $last) {
-            $last = $now; $lastChange = $watch.Elapsed.TotalSeconds; $times.Add($lastChange)
+            $last = $now; $lastChange = $watch.Elapsed.TotalSeconds; $times.Add($lastChange); $dates.Add($now)
             if (($now - $start) / $script:hoursPerDay -ge $Days) { break }
         }
         $limit = $(if ($times.Count -eq 0) { $FirstWaitSeconds } else { $script:StallSeconds })
@@ -236,14 +239,17 @@ function Run-Days($Process, $Handle, [long]$Module, [int]$Days, [int]$FirstWaitS
         Start-Sleep -Milliseconds 20
     }
     [ordered]@{ ended = $ended; start_hours = $start; end_hours = $last; days = [int](($last - $start) / $script:hoursPerDay);
-                seconds = $(if ($times.Count) { $times[$times.Count - 1] } else { 0 }); day_times = $times.ToArray() }
+                seconds = $(if ($times.Count) { $times[$times.Count - 1] } else { 0 }); day_times = $times.ToArray(); day_dates = $dates.ToArray() }
 }
+# Seconds per game day, from the first date change of the window to its last. A read can find more than one day
+# passed since the previous one (a fast game, a busy machine), so each gap is divided by the days it covers.
 function Day-Stats($Run) {
-    $t = @($Run.day_times)
+    $t = @($Run.day_times); $d = @($Run.day_dates)
     if ($t.Count -lt 2) { return $null }
-    $gaps = for ($i = 1; $i -lt $t.Count; ++$i) { $t[$i] - $t[$i - 1] }
-    $sorted = @($gaps | Sort-Object)
-    [ordered]@{ days = $sorted.Count; seconds = $t[$t.Count - 1] - $t[0]; mean_seconds_per_day = ($t[$t.Count - 1] - $t[0]) / $sorted.Count;
+    $days = ($d[$d.Count - 1] - $d[0]) / $script:hoursPerDay
+    $perDay = for ($i = 1; $i -lt $t.Count; ++$i) { ($t[$i] - $t[$i - 1]) / (($d[$i] - $d[$i - 1]) / $script:hoursPerDay) }
+    $sorted = @($perDay | Sort-Object)
+    [ordered]@{ days = $days; seconds = $t[$t.Count - 1] - $t[0]; mean_seconds_per_day = ($t[$t.Count - 1] - $t[0]) / $days;
                 median_seconds_per_day = $sorted[[int][Math]::Floor($sorted.Count / 2)]; slowest_day_seconds = $sorted[$sorted.Count - 1] }
 }
 function Wait-Paused($Handle, [long]$Module) {
@@ -331,6 +337,7 @@ function Invoke-Step([string]$Id) {
             $samples = Join-Path $folder "samples_$Id.jsonl"
             $samplerProcess = Start-Process -FilePath $script:sampler -ArgumentList @("$($process.Id)", "$($script:SampleSeconds)", "$($script:SampleIntervalMs)", "`"$samples`"") `
                                             -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $folder 'sampler_stdout.txt') -RedirectStandardError (Join-Path $folder 'sampler_stderr.txt')
+            $null = $samplerProcess.Handle  # keeps the handle, so the exit code can be read once it ends
         }
         $run = Run-Days $process $handle $module $days $script:StallSeconds
         if ($samplerProcess) {
@@ -370,8 +377,8 @@ function Invoke-Step([string]$Id) {
 
 # ---- The steps, then the restore whatever happened ----
 try {
-    Tell-Owner "The test sitting has $($Steps.Count) game sessions. Each one: start the game, load smt_sitting, and do what this window says.`nIt never asks you to save. Keep this window visible."
-    foreach ($id in $Steps) { Invoke-Step $id }
+    Tell-Owner "The test sitting has $($stepList.Count) game sessions. Each one: start the game, load smt_sitting, and do what this window says.`nIt never asks you to save. Keep this window visible."
+    foreach ($id in $stepList) { Invoke-Step $id }
 } finally {
     $after = [ordered]@{ settings_restored = $true; save_folder_restored = $true; removed = @(); restored = @(); game_sha256 = (Hash $GameExe);
                          game_folder_changes = @(); our_files_in_game_folder = @(); defender = 'not managed'; backup_deleted = $false }

@@ -1,0 +1,143 @@
+"""The merged build (I2, Caspar): release defaults and the all-features hook check.
+
+Usage: test_merged_build.py BUILD_DIRECTORY
+
+- smt_settings writes, for 4.6.0, exactly the release defaults derived here from the manifest alone: every qualified
+  feature named, every one on except the observers, and the injector-only write watch not named. The build folder's
+  stellaris_mt.ini is that file, byte for byte. Usage errors and unknown builds are refused.
+- smt_inject accepts `defaults` in place of the mask and refuses a misspelling, and `defaults` with a watch choice.
+- tools/hook_overlaps.py passes for both reviewed builds, with the release defaults and with every feature on, and
+  reports the write watch and the research split as refused together.
+- Mutations of a copied manifest are each caught: a second detour on a hooked routine, a code patch in a detour's
+  prologue, two written ranges that overlap, and a written range the check does not map.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import hook_overlaps  # noqa: E402
+
+BUILDS = ["4_6_0_6b23d65a", "4_4_6_bc451c72"]
+RELEASE = "4_6_0_6b23d65a"
+
+
+def fail(message: str) -> None:
+    print(f"FAIL: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def check(ok: bool, message: str) -> None:
+    if not ok:
+        fail(message)
+
+
+def manifest(build: str) -> dict:
+    return json.loads((ROOT / "research" / "builds" / build / "manifest.json").read_text(encoding="utf-8"))
+
+
+def parse_ini(text: str) -> dict[str, bool]:
+    values, section = {}, None
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith(";"):
+            continue
+        if line.startswith("["):
+            section = line
+            continue
+        check(section == "[features]", f"setting outside [features]: {line}")
+        name, _, value = (part.strip() for part in line.partition("="))
+        check(name not in values and value in ("on", "off"), f"bad line {line}")
+        values[name] = value == "on"
+    return values
+
+
+def main() -> int:
+    out = Path(sys.argv[1]).resolve()
+    settings, inject = out / "smt_settings.exe", out / "smt_inject.exe"
+    cases = mutations = 0
+
+    # Release defaults, derived from the manifest without the C++ tables.
+    m = manifest(RELEASE)
+    offered = {n for n, f in m["features"].items() if f.get("state") in hook_overlaps.QUALIFIED}
+    expected_named = offered - hook_overlaps.INJECTOR_ONLY
+    expected_on = expected_named - hook_overlaps.OBSERVERS
+    written = subprocess.run([str(settings), RELEASE], capture_output=True)
+    check(written.returncode == 0, f"smt_settings {RELEASE} exits 0, got {written.returncode}")
+    values = parse_ini(written.stdout.decode("ascii"))
+    check(set(values) == expected_named, f"named features differ: {sorted(set(values) ^ expected_named)}")
+    check({n for n, on in values.items() if on} == expected_on, "the features on are the release defaults")
+    check(not any(values[n] for n in hook_overlaps.OBSERVERS if n in values), "observers are off")
+    check((out / "stellaris_mt.ini").read_bytes() == written.stdout, "the build folder's stellaris_mt.ini is the release file")
+    cases += 4
+    with tempfile.TemporaryDirectory() as scratch:
+        target = Path(scratch) / "stellaris_mt.ini"
+        check(subprocess.run([str(settings), RELEASE, str(target)]).returncode == 0 and target.read_bytes() == written.stdout,
+              "smt_settings writes the same file to a path")
+        check(subprocess.run([str(settings), RELEASE, str(Path(scratch) / "missing" / "x.ini")],
+                             capture_output=True).returncode == 4, "an unwritable path is exit 4")
+    check(subprocess.run([str(settings)], capture_output=True).returncode == 2, "no build id is a usage error")
+    check(subprocess.run([str(settings), "9_9_9_deadbeef"], capture_output=True).returncode == 3, "an unknown build is exit 3")
+    cases += 4
+
+    # smt_inject parses `defaults`; this process is not Stellaris, so a parsed request ends at "unsupported executable".
+    me = str(os.getpid())
+    dll = str(out / "stellaris_mt.dll")
+    check(subprocess.run([str(inject), me, dll, "defaults"], capture_output=True).returncode == 4, "`defaults` is parsed")
+    check(subprocess.run([str(inject), me, dll, "defaults", "0"], capture_output=True).returncode == 4, "`defaults` with chunk 0")
+    check(subprocess.run([str(inject), me, dll, "default"], capture_output=True).returncode == 2, "a misspelling is refused")
+    check(subprocess.run([str(inject), me, dll, "defaults", "0", "research"], capture_output=True).returncode == 2,
+          "`defaults` with a watch choice is refused (the write watch is not a default)")
+    cases += 4
+
+    # The hook check on both reviewed builds, both feature sets.
+    for build in BUILDS:
+        b = manifest(build)
+        for everything in (False, True):
+            result = hook_overlaps.check(b, hook_overlaps.feature_set(b, everything, None))
+            check(not result["problems"], f"{build} {'all' if everything else 'defaults'}: {result['problems']}")
+            cases += 1
+    everything = hook_overlaps.check(m, hook_overlaps.feature_set(m, True, None))
+    check(any({"research_split", "country_write_watch"} <= set(r["features"]) for r in everything["refused_pairs"]),
+          "the write watch and the research split are reported as refused together")
+    defaults = hook_overlaps.check(m, hook_overlaps.feature_set(m, False, None))
+    check(not defaults["refused_pairs"], "no refused pair among the release defaults")
+    check(any(n.startswith("code_patches") and "ai_war_plan_check" in n for n in defaults["stacked_writes"]),
+          "the war distance patch is listed inside the war score detour")
+    cases += 3
+
+    def mutated(edit) -> list[str]:
+        copy_of = copy.deepcopy(m)
+        edit(copy_of)
+        return hook_overlaps.check(copy_of, hook_overlaps.feature_set(copy_of, False, None))["problems"]
+
+    def caught(problems: list[str], word: str, what: str) -> None:
+        nonlocal mutations
+        check(any(word in p for p in problems), f"mutation not caught: {what} ({problems})")
+        mutations += 1
+
+    caught(mutated(lambda x: x["fleet_power_cache"]["power"].update(rva=x["weekly_ai"]["planner"]["rva"])),
+           "double detour", "a second detour on the weekly AI planner")
+    war = next(i for i, p in enumerate(m["code_patches"]) if p["feature"] == "ai_war_distance")
+    caught(mutated(lambda x: x["code_patches"][war].update(site=hex(int(x["ai_mid_fixes"]["war_plan"]["score"]["rva"], 16) + 2))),
+           "prologue", "the war distance patch moved into the war score detour's prologue")
+    caught(mutated(lambda x: x["ai_build_plan"]["skip"].update(site=hex(int(x["ai_build_plan"]["keep"]["site"], 16) + 1))),
+           "overlap", "the build plan's two runs overlapping")
+    caught(mutated(lambda x: x["render_cap"].update(new_patch={"site": "0x2ee500", "original": "9090"})),
+           "does not map", "a written range the check does not map")
+    caught(mutated(lambda x: x["mimalloc_heap"]["free_base"].update(rva=x["alloc_cache"]["free"]["rva"])),
+           "double detour", "mimalloc's free hooked where the allocation cache's free is")
+
+    print(f"merged build: {cases} checks, {mutations} mutations caught")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,7 +1,9 @@
 param(
     [string]$Toolchain = "$PSScriptRoot\..\.tools\llvm-mingw-20260826-ucrt-x86_64",
     # Every binary and object goes here. A separate folder leaves a build under live test untouched.
-    [string]$OutputDirectory = "$PSScriptRoot\..\build"
+    [string]$OutputDirectory = "$PSScriptRoot\..\build",
+    # The build whose release defaults go into the output folder's stellaris_mt.ini.
+    [string]$ReleaseBuildId = '4_6_0_6b23d65a'
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = (Resolve-Path -LiteralPath "$PSScriptRoot\..").Path
@@ -90,7 +92,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Fleet trace test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\code_patch_test.cpp" "$projectRoot\src\code_patch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\code_patch_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Code patch test build failed' }
 # AI code patches (Melchior): ai_war_distance and ai_survey_monthly, from stellaris-engine-fixes (Anodarai, MIT).
-& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\ai_code_patches_test.cpp" "$projectRoot\src\code_patch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\ai_code_patches_test.exe"
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\ai_code_patches_test.cpp" "$projectRoot\src\code_patch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\ai_code_patches_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'AI code patch test build failed' }
 # Mid-routine hooks (Melchior, M-58): the framework on a routine of its own, then the AI planner counters and C6, then
 # the three AI fixes on the engine's own routines.
@@ -224,3 +226,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Loader stand-in extension build failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Loader stand-in game build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode $versionDefine -I "$projectRoot\src" "$projectRoot\tests\loader_test.cpp" -o "$out\loader_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Loader test build failed' }
+# The release defaults (I2): smt_settings writes the stellaris_mt.ini the loader reads, for the newest supported build,
+# from release_defaults.hpp, the same function `smt_inject ... defaults` uses. FEATURES.md lists every bit.
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static $versionDefine -I "$projectRoot\src" "$projectRoot\src\settings_main.cpp" "$projectRoot\src\settings_file.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\smt_settings.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Settings writer build failed' }
+& "$out\smt_settings.exe" $ReleaseBuildId "$out\stellaris_mt.ini"
+if ($LASTEXITCODE -ne 0) { throw "Release settings for $ReleaseBuildId could not be written" }

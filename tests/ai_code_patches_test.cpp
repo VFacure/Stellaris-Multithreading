@@ -10,8 +10,13 @@
 //   max(MIN, 1.0 - (d - DISTANCE) * MALUS); at or below the distance, 1.0, both ways.
 // - ai_survey_monthly: the survey blacklist clear of the AI's MonthlyUpdate runs over months and country ids.
 //   Unpatched the list is emptied only when id % 12 equals the month; patched, every month.
+// - Stacked with ai_war_plan_check (merged build, I2): that feature detours the same routine at its entry. The test
+//   detours it with MinHook in the order SMT_Initialize uses (create the hook, write the patch, enable the hook), runs
+//   the patched window under the detour, then undoes it in the DLL's order (disable, restore) and finds the reviewed
+//   bytes again.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "MinHook.h"
 #include "build_adapter.hpp"
 #include "build_guard.hpp"
 #include "code_patch.hpp"
@@ -256,6 +261,33 @@ int main(int argc, char** argv) {
     check(smt::code_patches_match(image.base, local, ai_features), "restored routines match their reviewed bytes");
     with_ret(war_end, [&] { cases += war_grid(war_run, image.base, wp, false); });
     with_ret(survey_end, [&] { cases += survey_grid(survey_run, false); });
+
+    // Stacked with ai_war_plan_check: the score routine detoured at its entry, the distance patch inside it.
+    {
+        unsigned char* entry = image.base + war.routine.rva;
+        check(build->ai_mid_fixes.war_score.rva == war.routine.rva, "ai_war_plan_check detours the routine that holds the patch");
+        check(war.site >= war.routine.rva + 16, "the patch lies past the bytes a detour relocates");
+        unsigned char prologue[16];
+        std::memcpy(prologue, entry, sizeof(prologue));
+        // A pass-through detour, `jmp [rip+0]` to the trampoline, as the war score hook ends in the engine's routine.
+        unsigned char* detour = stubs + 0xc0;
+        static void* trampoline = nullptr;
+        check(MH_Initialize() == MH_OK && MH_CreateHook(entry, detour, &trampoline) == MH_OK && trampoline,
+              "detour created on the score routine");
+        const unsigned char jump[6] = {0xff, 0x25, 0, 0, 0, 0};
+        std::memcpy(detour, jump, sizeof(jump));
+        std::memcpy(detour + 6, &trampoline, 8);
+        check(smt::apply_code_patches(image.base, local, smt::ai_war_distance), "patch written beside the created detour");
+        check(MH_EnableHook(entry) == MH_OK && std::memcmp(entry, prologue, sizeof(prologue)) != 0, "detour enabled");
+        check(!std::memcmp(image.base + war.site, war.patched, war.length), "the patch survives the detour");
+        with_ret(war_end, [&] { cases += war_grid(war_run, image.base, wp, true); });
+        check(MH_DisableHook(entry) == MH_OK && !std::memcmp(entry, prologue, sizeof(prologue)), "detour removed");
+        check(!std::memcmp(image.base + war.site, war.patched, war.length), "the patch outlives the detour");
+        check(smt::apply_code_patches(image.base, local, smt::ai_war_distance, true), "patch restored after the detour");
+        check(smt::code_patches_match(image.base, local, ai_features), "stacked and undone: the reviewed bytes again");
+        check(MH_RemoveHook(entry) == MH_OK && MH_Uninitialize() == MH_OK, "MinHook released");
+        with_ret(war_end, [&] { cases += war_grid(war_run, image.base, wp, false); });
+    }
 
     // Mutation: one changed byte in a routine refuses that feature.
     for (const auto* p : {&war, &survey}) {
