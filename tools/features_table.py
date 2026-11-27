@@ -1,0 +1,168 @@
+"""Writes FEATURES.md: every feature bit with its word, default, owner, state and recorded test group (I2, Caspar).
+
+Usage: features_table.py [--check]
+  default: write FEATURES.md at the project root
+  --check: exit 1 when FEATURES.md is not what this script would write (tests/test_merged_build.py runs it)
+
+Sources, so the table cannot drift from the code:
+- bits, words and states: the reviewed manifests in research/builds/;
+- the one-line summary: the comment above each enumerator in src/smt_api.hpp (else the manifest note);
+- defaults: release_defaults.hpp's rule, which tools/hook_overlaps.py mirrors (observers and the write watch off);
+- owners: the bit ranges in BACKLOG.md (features 1-64 are the original work, reviewed in V1);
+- test groups: the recorded tests of tools/test.ps1 that name the feature, or SIBLING_TESTS for a feature that shares
+  its group with another. A feature with no group fails the script.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from hook_overlaps import INJECTOR_ONLY, OBSERVERS, QUALIFIED  # noqa: E402
+
+BUILDS = ["4_6_0_6b23d65a", "4_4_6_bc451c72"]
+# Features whose recorded test names another feature of the same group.
+SIBLING_TESTS = {
+    "byte_compare": "kernels_test", "fleet_parallel_grain": "code_patch_test", "ai_survey_monthly": "ai_code_patches_test",
+    "ai_ship_regen_weekly": "ship_daily_test", "flag_expiry_skip": "flag_scan_test", "cursor_eta_throttle": "path_cache_test",
+    "opinion_cache": "ai_update_caches_test", "ai_construction_ships": "ai_mid_fixes_test",
+    "ai_boss_threat_floor": "ai_mid_fixes_test", "ai_opportunist_wars": "ai_mid_fixes_test",
+    "ai_war_plan_check": "ai_mid_fixes_test", "ai_build_plan_skip": "ai_build_plan_test",
+}
+# The original features share the enum's header comment, so their summaries are written here.
+ORIGINAL_SUMMARIES = {
+    "byte_compare": "The engine's byte comparator served by a vectorized kernel with the same results.",
+    "string_equal": "The engine's string equality served by an equality kernel for 16 to 128 bytes (V1: 11 to 41 % faster).",
+    "economic_batch": "The economic container parallel-for runs through a wrapper that can cap its chunk; chunk 0 keeps the engine's size.",
+    "task_context": "The per-thread task context lookup reads its two TLS fields directly and leaves initialization to the engine.",
+    "task_trace": "Timing spans of the engine's parallel passes for the profiling kit; observes only.",
+    "modifier_scratch": "The modifier scratch getter answers hits from its inline slots and leaves misses to the engine.",
+    "resource_scale": "The engine's fixed-point resource scaling, re-implemented with the same results.",
+    # smt_api.hpp's comment for income_target_rounds sits above fleet_intel_cache.
+    "fleet_intel_cache": "Within one fleet automation search, the intel lookup answers from per-country tables built once (fleet_intel_cache.hpp; from stellaris-engine-fixes by Anodarai, MIT).",
+    "income_target_rounds": "The rounds of an AI income target loop after the first are counted, not run; the result is the engine's own (income_target_rounds.hpp; from stellaris-engine-fixes by Anodarai, MIT).",
+}
+# Tests that cover a feature beside its own group.
+EXTRA_TESTS = {"research_split": ["country_safety_net_test"], "ai_war_plan_check": ["ai_code_patches_test"],
+               "ai_war_distance": ["ai_code_patches_test"]}
+
+
+def owner(word: int, value: int) -> str:
+    bit = value.bit_length() - 1
+    if word == 2:
+        return "Caspar" if bit <= 20 else "Balthazar" if bit <= 41 else "Melchior"
+    if value <= 64:
+        return "original (V1: Caspar)"
+    if 128 <= value <= 1024 or 19 <= bit <= 22 or 32 <= bit <= 39:
+        return "Caspar"
+    if 2048 <= value <= 16384 or 23 <= bit <= 26 or 40 <= bit <= 47:
+        return "Balthazar"
+    return "Melchior"
+
+
+def summaries() -> dict[str, str]:
+    """The comment block right above each enumerator of smt_api.hpp, first sentence."""
+    text = (ROOT / "src" / "smt_api.hpp").read_text(encoding="utf-8")
+    found, block = {}, []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("//"):
+            block.append(stripped[2:].strip())
+            continue
+        names = re.findall(r"\b([a-z][a-z0-9_]*)\s*=\s*(?:1ull\s*<<|\d)", stripped)
+        for name in names:
+            sentence = " ".join(block)
+            sentence = re.sub(r"^(Caspar|Balthazar|Melchior|Astra)[^.]*?(\([^)]*\))?\.\s*", "", sentence)
+            found.setdefault(name, sentence)
+        block = []
+    return found
+
+
+def first_sentence(text: str) -> str:
+    text = re.sub(r"\s+", " ", text).strip()
+    cut = re.search(r"(?<=[a-z0-9)])\. ", text)
+    text = text[: cut.start() + 1] if cut else text
+    return text if len(text) <= 180 else text[:177].rstrip() + "..."
+
+
+def recorded_tests() -> tuple[dict[str, str], dict[str, str]]:
+    text = (ROOT / "tools" / "test.ps1").read_text(encoding="utf-8")
+    by_feature, names = {}, {}
+    for name, exe, feature in re.findall(r"Invoke-RecordedTest '([^']*)' \"[^\"]*?([A-Za-z_]+)\.exe\" @\([^)]*\)(?: '([a-z_0-9]*)')?", text):
+        names.setdefault(exe, name)
+        if feature:
+            by_feature.setdefault(feature, exe)
+    return by_feature, names
+
+
+def render() -> str:
+    manifests = {b: json.loads((ROOT / "research" / "builds" / b / "manifest.json").read_text(encoding="utf-8")) for b in BUILDS}
+    release = manifests[BUILDS[0]]
+    tagged, names = recorded_tests()
+    notes = summaries()
+    rows, missing = [], []
+    for name, feature in release["features"].items():
+        word, value = feature.get("word", 1), feature["bit"]
+        offered = feature.get("state") in QUALIFIED
+        default = ("off (injector only)" if name in INJECTOR_ONLY else "off (observer)" if name in OBSERVERS else "on") \
+            if offered else "not offered"
+        exe = tagged.get(name) or SIBLING_TESTS.get(name)
+        if not exe or exe not in names:
+            missing.append(name)
+            continue
+        groups = [exe] + EXTRA_TESTS.get(name, [])
+        old = manifests[BUILDS[1]]["features"].get(name, {}).get("state", "absent")
+        summary = ORIGINAL_SUMMARIES.get(name) or first_sentence(notes.get(name) or feature.get("note", ""))
+        summary = summary[:1].upper() + summary[1:]
+        rows.append((word, value, f"| `{name}` | {word} | {value.bit_length() - 1} | {default} | {owner(word, value)} | "
+                     f"{feature.get('state')} | {old} | {', '.join(f'`{g}`' for g in groups)} | {summary} |"))
+    if missing:
+        raise SystemExit(f"no recorded test group for: {', '.join(missing)}")
+    rows.sort()
+    on = sum(1 for _, _, r in rows if "| on |" in r)
+    lines = [
+        "# Features",
+        "",
+        "Every feature bit of the DLL, generated by `tools/features_table.py` from the reviewed manifests, `src/smt_api.hpp`",
+        "and `tools/test.ps1`. Do not edit it by hand: run the script, and `tests/test_merged_build.py` fails while this file",
+        "is stale.",
+        "",
+        "**The release defaults** are one function, `release_features()` in `src/release_defaults.hpp`: every feature the",
+        "running build offers, except the observers (`task_trace`, `fleet_trace`), which only time spans, and the",
+        "injector-only `country_write_watch`, a diagnostic. `tools/build.ps1` writes them into the build folder's",
+        "`stellaris_mt.ini` with `smt_settings.exe`, which the loader reads, and `smt_inject PID DLL defaults` starts the same",
+        "set. `tools/hook_overlaps.py` checks that all of them, and every feature at once, install without a double detour",
+        "or an overlapping write.",
+        "",
+        f"On 4.6.0 ({BUILDS[0]}) {on} features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the",
+        "bit is the power of two inside its word. Owners follow `BACKLOG.md`'s ranges. The test group is the recorded test of",
+        "`tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.",
+        "",
+        "| Feature | Word | Bit | Default | Owner | 4.6.0 | 4.4.6 | Test group | What it does |",
+        "|---|---|---|---|---|---|---|---|---|",
+        *[r for _, _, r in rows],
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def main() -> int:
+    text = render()
+    target = ROOT / "FEATURES.md"
+    if "--check" in sys.argv[1:]:
+        current = target.read_text(encoding="utf-8") if target.exists() else ""
+        if current != text:
+            print("FEATURES.md is stale: run tools/features_table.py", file=sys.stderr)
+            return 1
+        print("FEATURES.md is current")
+        return 0
+    target.write_text(text, encoding="utf-8", newline="\n")
+    print(f"wrote {target}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

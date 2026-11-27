@@ -30,9 +30,16 @@ import pefile
 ROOT = Path(__file__).resolve().parents[1]
 KIT = ROOT / 'tools' / 'owner_sitting.ps1'
 FAKE_INJECT = ROOT / 'tests' / 'owner_sitting_fake_inject.ps1'
-MANIFEST = ROOT / 'research' / 'builds' / '4_6_0_6b23d65a' / 'manifest.json'
 REAL_GAME = Path(r'D:\SteamLibrary\steamapps\common\Stellaris\stellaris.exe')
 SETTINGS = ('settings.txt', 'pdx_settings.txt', 'continue_game.json')
+
+
+def child_env(**extra):
+    """The environment for a Windows PowerShell child. PSModulePath is left out: started from pwsh 7, it names pwsh 7's
+    modules, and Windows PowerShell then autoloads no cmdlet. The child builds its own from its defaults."""
+    environment = {k: v for k, v in os.environ.items() if k.upper() != 'PSMODULEPATH'}
+    environment.update(extra)
+    return environment
 
 
 def check(ok, message):
@@ -46,12 +53,6 @@ def sha(path):
 
 def tree(folder):
     return {str(p.relative_to(folder)): sha(p) for p in sorted(Path(folder).rglob('*')) if p.is_file()}
-
-
-def masks():
-    out = subprocess.run([sys.executable, str(ROOT / 'tools' / 'owner_sitting_masks.py'), str(MANIFEST)],
-                         capture_output=True, text=True, check=True)
-    return json.loads(out.stdout)
 
 
 class World:
@@ -95,8 +96,8 @@ class World:
                 '-WarmupDays', '2', '-ProfileDays', '12', '-DiagnosticDays', '6', '-SampleSeconds', '1',
                 '-SampleIntervalMs', '20', '-FakeDayMs', '25', '-StallSeconds', '2', '-WaitSeconds', '20',
                 '-OutputDirectory', str(self.out), *extra]
-        environment = dict(os.environ, SMT_FAKE_INJECT_LOG=str(self.inject_log), SMT_FAKE_SAVE_DIR=str(self.saves),
-                           SMT_FAKE_SETTINGS=str(self.docs / 'settings.txt'))
+        environment = child_env(SMT_FAKE_INJECT_LOG=str(self.inject_log), SMT_FAKE_SAVE_DIR=str(self.saves),
+                                SMT_FAKE_SETTINGS=str(self.docs / 'settings.txt'))
         environment.update(env or {})
         result = subprocess.run(args, capture_output=True, text=True, env=environment, timeout=600)
         summary_path = self.out / 'summary.json'
@@ -117,17 +118,17 @@ def stop_stand_ins(base):
     """Ends any stand-in game left under `base` (only those), so a failed case cannot leave one running."""
     subprocess.run(['powershell', '-NoProfile', '-Command',
                     f"Get-Process -Name stellaris -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -like '{base}*' }} | Stop-Process -Force"],
-                   capture_output=True)
+                   capture_output=True, env=child_env())
 
 
 def no_stand_in_left(world):
     out = subprocess.run(['powershell', '-NoProfile', '-Command',
                           f"@(Get-Process -Name stellaris -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -eq '{world.exe}' }}).Count"],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, env=child_env())
     return out.stdout.strip() == '0'
 
 
-def full_sitting(build, expected_masks):
+def full_sitting(build):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
         world = World(base, build)
         result, summary = world.run()
@@ -145,7 +146,7 @@ def full_sitting(build, expected_masks):
         check(summary['comparison'] and summary['comparison']['speedup'] > 0, 'full sitting: vanilla against modded seconds per day')
         injected = world.injections()
         check(steps['A']['injection'] is None and len(injected) == 2, 'full sitting: the vanilla session injects nothing, the others once each')
-        check(injected[0]['mask'] == expected_masks['release'] and injected[0]['chunk'] == '0' and not injected[0]['watch'],
+        check(injected[0]['mask'] == 'defaults' and injected[0]['chunk'] == '0' and not injected[0]['watch'],
               'full sitting: the modded session injects the release defaults')
         check(injected[1]['mask'] == '0,1' and injected[1]['watch'] == 'research,projects,diplomacy,detection',
               'full sitting: the diagnostic injects the watch alone, on all four candidates in one run')
@@ -187,11 +188,12 @@ def refused_injection(build):
 def stalled_day(build):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
         world = World(base, build)
-        # Warm-up (2) and the first timed day (1) pass, then two more days, then no day ends.
-        result, summary = world.run('-Steps', 'C', env={'SMT_FAKE_STALL_AFTER': '5'})
+        # The warm-up (2 days) and the first timed day pass, the stand-in may run a day or two more between windows, then no
+        # day ends before the 6 the diagnostic asks for.
+        result, summary = world.run('-Steps', 'C', env={'SMT_FAKE_STALL_AFTER': '8'})
         step = summary['steps']['C']
         check(result.returncode == 0 and step['status'].startswith('stopped') and step['run']['ended'] == 'stalled'
-              and step['run']['days'] == 2, f'stalled day: the one-minute rule stops the diagnostic as a finding ({step["status"]})')
+              and 0 < step['run']['days'] < 6, f'stalled day: the one-minute rule stops the diagnostic as a finding ({step["status"]})')
         check((world.out / 'step_C' / 'a3_combined.jsonl').exists() and world.restored() and no_stand_in_left(world),
               'stalled day: the log is kept, the files restored and the game closed')
 
@@ -216,7 +218,7 @@ def real_game_refused(build):
                 '-BuildDirectory', str(world.build), '-GameExe', str(REAL_GAME), '-Documents', str(world.docs), '-DryRun',
                 '-ControlFile', str(world.control), '-Injector', str(FAKE_INJECT), '-ClockRva', world.clock_rva,
                 '-OutputDirectory', str(world.out)]
-        result = subprocess.run(args, capture_output=True, text=True, timeout=300)
+        result = subprocess.run(args, capture_output=True, text=True, timeout=300, env=child_env())
         check(result.returncode != 0 and 'never starts the real game' in result.stdout + result.stderr and not world.injections(),
               'real game refusal: a dry run refuses Stellaris itself')
 
@@ -225,9 +227,8 @@ def main():
     if len(sys.argv) != 2:
         raise SystemExit('usage: test_owner_sitting.py <build folder>')
     build = Path(sys.argv[1])
-    expected_masks = masks()
     try:
-        full_sitting(build, expected_masks)
+        full_sitting(build)
         refused_injection(build)
         stalled_day(build)
         wrong_build(build)

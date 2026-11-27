@@ -57,10 +57,37 @@ that sums all days of a month (the owner's comparison) will show little; the hit
 changes. Seam: if Caspar's country split moves the daily country loop off the main thread, the fire stops (its call no
 longer comes from `0x2fa6ea`), and must move to the split's serial step.
 
-### C7 step 3, the trigger day cache: not built
+### C7 step 3: Feature2 bit 45 `scripted_trigger_cache`, built (`standalone passed`)
 
-A cache of event `trigger` results needs, per trigger class, proof that it reads no state the day can change. That is
-still unmapped (`tools/map_script_classes.py` per trigger) and is the next C7 layer.
+**Where the state cannot change.** A cache over a whole day would need, per trigger, proof that it reads nothing the
+day changes, which no static pass can give for script. Inside one country's AI update it is given: the AI only queues
+its actions, so the game state stands still (the window of `ai_weight_cache`, `rule_cache` and `opinion_cache`). The
+cache lives there, for AI scopes, and answers exactly.
+
+**The routine.** A scripted trigger in script (`my_trigger = yes`) is one object of one class per call site: the
+class's read slot resolves the template by name and builds the call site's own instance (parameters substituted) at
+`+0xd0`. Its vtable is `0x27514a0`, found as the table whose read slot (12) is the routine naming `[%s]: Error in
+scripted trigger, cannot find: %s`. Its evaluation is trigger slot 3, `0x1af2f60(this, scope) -> bool`: it asks the
+instance's evaluation with the same scope and compares the answer with the call site's yes/no or a value (operators
+1, 0x1d3, 0x1d4, 0x3cb, 0x3cc, 0x427). It writes only its stack, reads no global, and calls only virtuals of objects
+reached from `this` (plus the bad variant access, which does not return). Nothing calls it directly; the vtable is its
+only reference. A second class (`0x257a768`) forwards straight to the instance's own work and is not cached.
+
+**The feature.** The evaluation is hooked. Inside an AI update, a repeat of (call site, scope key) is answered from a
+per-thread 1,024 x 4 table, the key kept whole (the call site and the AI weight cache's scope key: identity and three
+links). Outside an update, and for a scope with saved targets or parameters, the engine evaluates. Every call site has
+its own instance, so the key is per call site: two call sites of one template are two keys.
+
+Proof: `tools/scripted_trigger_cache.py` derives the class, the routine and its facts from the instructions and checks
+the manifest. `tests/scripted_trigger_cache_test.cpp` runs the engine's evaluation, country AI update and scope
+constructor, relocated, under the production hooks: plain, every path and operator answers as a model of the engine;
+hooked, repeats inside an update are remembered and equal the engine's, scopes without a key, nested call sites, a
+crowded memory (6,144 call sites), the next update, two threads and the restore behave as described; 3,000 random
+updates with 447,035 questions matched the engine, 56,609 evaluated instead of 450,538. 8 of 8 source mutations
+(scratch copies) were caught.
+
+**Gain, honestly.** Unmeasured. It saves the repeats of the same call site on the same scope inside one AI update; the
+weight and rule caches already remove repeats one level up, so the rest is what this cache can find.
 
 ## C8: Feature2 bit 44 `ai_threat_day_cache`, built (`standalone passed`)
 

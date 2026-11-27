@@ -2,6 +2,51 @@
 
 Updated 2026-11-26.
 
+## 2026-11-26 (M-61, Melchior): C7's scripted trigger cache (second word, bit 45) and I7, the one-sitting test kit
+
+**Feature2 bit 45 `scripted_trigger_cache`, `standalone passed`.** The scripted trigger class's evaluation (vtable
+`0x27514a0`, slot 3, `0x1af2f60`) is hooked. Inside one country's AI update on a thread (the AI weight cache's window
+and scope key), a repeat of (call site, scope key) gets that update's answer; outside an update, and for scopes with
+saved targets or parameters, the engine evaluates. Each call site owns its instance (`+0xd0`), so the key is per call
+site. Details: `research/Event Pulses and AI Maths.md`, C7 step 3.
+
+- `tools/scripted_trigger_cache.py` finds the class from its resolve error string, proves the evaluation writes only
+  its stack, reads no global, calls only the instance's virtuals and is reached only through the vtable, and checks the
+  manifest. The forwarder class `0x257a768` is recorded and not cached.
+- `tests/scripted_trigger_cache_test.cpp`: the engine's evaluation, country AI update and scope constructor under the
+  production hooks; all three evaluation paths and every operator; 3,000 random updates, 447,035 questions equal to
+  the engine's, 56,609 evaluated instead of 450,538; two threads; 4 fingerprint refusals. 8 of 8 source mutations
+  caught (scratch copies). `adapter_test` and `settings_file_test` (61 names) pass.
+- `extension.cpp`: the AI update window opens for this second-word bit too (`ai_update_window`).
+
+**I7, the one-sitting kit.** `OWNER_SITTING.md` (the owner's page) and `tools/owner_sitting.ps1`: three game sessions on
+fresh copies of one save, A vanilla, B the release defaults (`smt_inject.exe ... defaults`, on `build-merged\` by
+default), C the combined A3 diagnostic (`0,1` with `research,projects,diplomacy,detection`, as the run note gives it).
+Each session warms up, pauses for the injection where there is one, and times exactly N game days read from the
+game's date (`[[module+0x3340908]+0xc0]`, read-only), so A and B compare seconds per game day; A and B are sampled
+with `smt_sample.exe`. Before: the executable's hash, the settings files and the save's whole folder backed up, a
+pristine copy of the save; nothing is written into the game folder. After: everything restored and checked by hash
+(new autosaves removed, rotated ones restored), the game folder and executable checked, the backup deleted only once
+verified, the reports made (`profile_report.py`, `analyze_write_watch.py`). The kit imports its PowerShell modules
+from its own `$PSHOME` and hashes through .NET, so it runs from Windows PowerShell and from pwsh 7.
+
+- `tests/test_owner_sitting.py` (in `test.ps1`, stand-in built by `build.ps1`): the full dry sitting on a stand-in game
+  and injector, a refused injection, a stalled day (the one-minute rule), a wrong build, and the real executable
+  refused by a dry run. It passes from bash and from pwsh 7. 5 of 5 kit mutations caught (no restore, the vanilla
+  session injecting, a missing candidate, no hash check, no stall stop).
+
+Also: the `threat_cache_test` line in `build.ps1` got `-I "$minhook\include"` and `@objects` (the Star's request).
+
+No game was launched or injected into. The full build and the recorded `test.ps1` run are the merged build's (I2,
+Caspar), which carries every file above.
+
+Files: new `src/scripted_trigger_cache.*`, `tools/scripted_trigger_cache.py`, `tests/scripted_trigger_cache_test.cpp`,
+`tools/owner_sitting.ps1`, `tests/owner_sitting_fake_game.cpp`, `tests/owner_sitting_fake_inject.ps1`,
+`tests/test_owner_sitting.py`, `OWNER_SITTING.md`, the discovery report and fixture in `research/private/4_6_0_6b23d65a/`.
+Small scripted additions: `smt_api.hpp`, `feature_names.hpp`, `build_adapter.hpp`, the generator (adapters
+regenerated), both manifests (4.4.6: disabled), `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, README,
+TESTING, CHANGELOG and the research note.
+
 ## 2026-11-26 (B-31, Balthazar): A5 work ahead mapped, nothing built; C9's empire and economy panels mapped, nothing built
 
 `research/Work Ahead.md` has the evidence. `tools/work_ahead_map.py` derives it and checks it, and writes

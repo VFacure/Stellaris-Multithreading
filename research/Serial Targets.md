@@ -81,3 +81,20 @@ Target #1 first. The order of work:
 The pool and the guard this needs are built and tested (C-91). Step 1 is done, and so are the per-country random
 streams and the split machinery (deferred calls replayed serially in country order). No engine subtree runs on a
 worker yet. The state of each wall and the next step are in [Country Daily Split](Country%20Daily%20Split.md).
+
+## C-100: targets 3, 4, 5 and 7 against the safety net (Caspar, 2026-11-26)
+
+The question for each was whether the C-99 safety net, a process-wide read-only fence over every country object and
+the watched globals, can carry a parallel run of the target. It cannot for any of the four, for a different reason
+each. All addresses were read from the installed 4.6.0 executable; nothing was launched.
+
+| # | Target | What the code does | Why the net does not carry it | What would |
+|---|---|---|---|---|
+| 7 | Per-army daily `0x8ecc90` | The game rule (`CanGenerateArmyFromSpecies`, evaluated at `0x6282c0`, called from `0x8ecde9`) runs only when `(year * 360 + day of year + army id) % 30 == 0` (`0x8ecd61..0x8ecd8d`), for an owner whose type flags allow it (`[country+0x2ee8]+0x80` bit 1) | Nothing to split: the engine already spreads the rule over the month, one army in 30 a day. A per-day cache would serve only armies of the same owner and species that share a day of the month | Nothing worth building; the C7 trigger cache covers what the rule's script asks. Closed |
+| 4 | Ships monthly, loop `0x2fde70..0x2fdf63` | Per fleet, not per country: the loop walks an id array of the game state (`[state+0x2f0]`, count `[state+0x2fc]`) through the registry at `0x333e920`, the one the threat sum `0xcb0e90` uses for a system's fleets. For every live one whose owner's type has `[country+0x2ee8]+0x86` bit 0 it calls `0xd76bb0` (2,913 bytes; allocator traffic, `0x80d4c0`, `0xdc6890`, block copies through `0x21dcc30`) and `0xd76470` (1,850 bytes), with a global "in this pass" byte saved and set around the pair. Neither routine references a string, so C-91's labels (navy size, design upgrades, bioship growth) are unconfirmed | The work writes its own fleet and what hangs off it, which the net does not fence. The object is over 1.1 KB (owner id at `+0x448`), so several share a 4 KB page, and the net leaves a run's own pages open: neighbours on them would be unwatched | A fence per object kind with sub-page ownership, or a recovered split of `0xd76bb0` into a pure head and a serial apply |
+| 5 | Market, `0xa065f0` | Clears the market object's accumulator arrays (`[rdi+0xa8]`, `[rdi+0xc0]`), then walks the market's 48-byte participant entries (`[rdi+0x60]`), looks each country up and adds its contribution into those arrays through virtual callbacks | A reduction into one shared object: every country's run writes the market, so the net would discard every run | Per-country private accumulators merged in order after the join, which means recovering the callbacks' write set first |
+| 3 | Galactic community `0x6cbec0` | One object, once a day; resolutions are script | Not a parallel target (C-91) | A within-day cache of resolution `potential` evaluations, which is C7's scripted trigger cache (M-61) outside the AI update |
+
+None of the four was built, because each needs one of those larger pieces first. The next parallel targets on the
+net are the getters of `0x8e3250`, `0x7c0d30` and `0x7bedb0` that the combined A3 run shows touching only their own
+country.

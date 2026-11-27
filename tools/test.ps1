@@ -51,7 +51,10 @@ function Invoke-RecordedTest([string]$Name, [string]$Executable, [string[]]$Argu
     }
     try {
         $entry.executable=File-Evidence $Executable
-        $entry.inputs=@($Arguments | Where-Object { $_ -ne $script:BuildId } | ForEach-Object { File-Evidence $_ })
+        # A folder argument (a build directory the test reads) is recorded by name; files by hash.
+        $entry.inputs=@($Arguments | Where-Object { $_ -ne $script:BuildId } | ForEach-Object {
+            if (Test-Path -LiteralPath $_ -PathType Container) { [ordered]@{folder=[IO.Path]::GetFileName($_.TrimEnd('\'))} } else { File-Evidence $_ }
+        })
         $output = & $Executable @Arguments 2>&1 | Out-String
         $code = $LASTEXITCODE
         $entry.exit_code=$code

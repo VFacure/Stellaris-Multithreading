@@ -5,6 +5,20 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- Second word, bit 45 `scripted_trigger_cache`: inside one country's AI update on a thread, a scripted trigger call
+  site asked again for the same scope gets the answer it gave in that update; outside an update every evaluation is the
+  engine's. Exact, on the AI weight cache's window and scope key (C7, Melchior).
+- **The owner's one test sitting** (I7, Melchior): `OWNER_SITTING.md` and `tools/owner_sitting.ps1` walk the owner
+  through the vanilla profile, the modded profile with the release defaults and the combined A3 diagnostic, three game
+  sessions on copies of one save, with backups, hash checks and a restore; it times the same game days in both
+  profiles from the game's own date. A dry run on a stand-in game tests it.
+- **The merged build** (I2, Caspar): `build-merged\` holds every finished feature, all standalone-passed features on at
+  their release default (observers and the write watch off). The defaults are one function the loader's settings file
+  and the injector both use. `smt_settings.exe` writes the `stellaris_mt.ini` with them, and `smt_inject.exe ...
+  defaults` starts them. `FEATURES.md` lists every bit with its default, owner and test group, and is generated, so it
+  cannot drift. A new offline check proves that every feature together installs with no routine detoured twice and
+  no patch over another patch or into a detour's first bytes. The war distance patch is now also tested under the
+  war-plan check's detour of the same routine.
 - **64-bit feature mask:** the mask is 64 bits wide in the DLL, the injector and the build adapters, so the plan has
   room for more than 32 features. The start-up structure changed size, and a DLL and an injector from different
   sides of the change refuse each other. `smt_inject.exe` takes the mask in decimal or `0x` hexadecimal (I5, Caspar).

@@ -5,9 +5,9 @@ One run of this script walks the owner through every in-game test that is left, 
 
   A  vanilla profile    the copied save, a warm-up, then ProfileDays days at the fastest speed, timed day by day,
                         with a sampler capture. No DLL.
-  B  modded profile     the same save, warm-up, days and speed, with the build's release defaults injected (every
-                        qualified feature but the observers and the diagnostic), and a sampler capture. This is
-                        also the load check of the merged build.
+  B  modded profile     the same save, warm-up, days and speed, with the build's release defaults injected
+                        (`smt_inject.exe ... defaults`: every qualified feature but the observers and the diagnostic),
+                        and a sampler capture. This is also the load check of the merged build.
   C  A3 diagnostic      the same save, DiagnosticDays days at normal speed, with the country write watch on all four
                         candidates in one injection (research/A3 Diagnostic Run.md).
 
@@ -28,7 +28,8 @@ game executable.
 param(
     # The save to test with: a late-game, non-Ironman, single-player 4.6.0 save. It is copied, never loaded itself.
     [Parameter(Mandatory = $true)][string]$Save,
-    [string]$BuildDirectory = "$PSScriptRoot\..\build",
+    # The build under test: the merged build (I2) unless told otherwise.
+    [string]$BuildDirectory = "$PSScriptRoot\..\build-merged",
     [string]$BuildId = '4_6_0_6b23d65a',
     [string]$GameExe = 'D:\SteamLibrary\steamapps\common\Stellaris\stellaris.exe',
     [string]$Documents = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Paradox Interactive\Stellaris'),
@@ -56,6 +57,11 @@ param(
     [int]$WaitSeconds = 900
 )
 $ErrorActionPreference = 'Stop'
+# The cmdlets come from this PowerShell's own modules. Started from the other edition (Windows PowerShell from pwsh 7,
+# or the reverse), PSModulePath can point at that edition's modules and autoload then finds no cmdlet.
+foreach ($module in 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Management', 'Microsoft.PowerShell.Security') {
+    if (-not (Get-Module -Name $module)) { Import-Module (Join-Path $PSHOME "Modules\$module") -ErrorAction SilentlyContinue }
+}
 $projectRoot = (Resolve-Path -LiteralPath "$PSScriptRoot\..").Path
 $stepList = @($Steps -split ',')
 $python = Join-Path $projectRoot '.venv\Scripts\python.exe'
@@ -78,7 +84,12 @@ function Write-Log([string]$Event, $Data = $null) {
     Add-Content -LiteralPath $script:logPath -Value $line -Encoding UTF8
 }
 function Save-Summary { $script:summary | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $script:out 'summary.json') -Encoding UTF8 }
-function Hash([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
+# SHA-256 through .NET, which needs no PowerShell module.
+function Hash([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    try { ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($stream)) -replace '-', '').ToLowerInvariant() }
+    finally { $stream.Dispose() }
+}
 # A program's output and exit code. Its error output is kept as text: Windows PowerShell would otherwise turn it into
 # a terminating error under 'Stop'.
 function Invoke-Native([string]$Program, [object[]]$Arguments) {
@@ -89,7 +100,8 @@ function Invoke-Native([string]$Program, [object[]]$Arguments) {
         [pscustomobject]@{ code = $LASTEXITCODE; text = $text.Trim() }
     } finally { $ErrorActionPreference = $previous }
 }
-function Set-Control([string]$State) { if ($script:DryRun) { [IO.File]::WriteAllText($script:ControlFile, $State) } }
+# Dry run: the stand-in game's state. The newline ends it, so the stand-in can tell a whole state from a half-written one.
+function Set-Control([string]$State) { if ($script:DryRun) { [IO.File]::WriteAllText($script:ControlFile, "$State`n") } }
 # What the owner sees. Real run: a framed instruction, and Enter when asked. Dry run: logged only.
 function Tell-Owner([string]$Text, [switch]$Enter) {
     Write-Log 'owner' @{ text = $Text; enter = [bool]$Enter }
@@ -147,9 +159,10 @@ if ($DryRun) {
 if (-not (Test-Path -LiteralPath $sampler)) { throw "Missing $sampler" }
 if (-not (Test-Path -LiteralPath $Save) -or [IO.Path]::GetExtension($Save) -ne '.sav') { throw "Not a save file: $Save" }
 if (Get-Process -Name stellaris -ErrorAction SilentlyContinue) { throw 'Stellaris is running. Close it, then start this script again.' }
-$maskRun = Invoke-Native $python @((Join-Path $projectRoot 'tools\owner_sitting_masks.py'), $manifestPath)
-if ($maskRun.code -ne 0) { throw "Could not read the feature masks from the manifest: $($maskRun.text)" }
-$masks = $maskRun.text | ConvertFrom-Json
+# Step B starts the release defaults: the injector's `defaults` resolves them inside the running build, with the same
+# function the settings file uses (release_defaults.hpp). Step C is the combined A3 diagnostic as
+# research/A3 Diagnostic Run.md gives it: nothing from the first word, the write watch (bit 1) of the second.
+$masks = [ordered]@{ release = 'defaults'; diagnostic = '0,1' }
 $watchChoice = 'research,projects,diplomacy,detection'
 Write-Log 'start' @{ build = $build; save = $Save; steps = $stepList; masks = $masks; clock = @{ rva = $ClockRva; offset = $ClockOffset } }
 
@@ -213,7 +226,9 @@ Save-Summary
 function Wait-Game {
     $deadline = (Get-Date).AddSeconds($script:WaitSeconds)
     while ((Get-Date) -lt $deadline) {
-        $process = Get-Process -Name stellaris -ErrorAction SilentlyContinue | Select-Object -First 1
+        # The previous session's game can still be listed while it exits, and a starting game has no path yet.
+        $process = Get-Process -Name stellaris -ErrorAction SilentlyContinue |
+                   Where-Object { -not $_.HasExited -and $_.Path } | Select-Object -First 1
         if ($process) { return $process }
         Start-Sleep -Milliseconds 250
     }

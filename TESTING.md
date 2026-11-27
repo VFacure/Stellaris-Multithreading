@@ -35,6 +35,24 @@ for example `79,0`. The country write watch (second word, `1`) takes one more ar
 
 The DLL initializes once per game process. To change features, **close the game and start it again**.
 
+## The merged build: every feature at its release default
+
+`build-merged\` is the build the owner's one sitting uses (I2). It is the unmodified `tools\build.ps1
+-OutputDirectory build-merged`, and its recorded run is `research\private\4_6_0_6b23d65a\validation_build-merged.json`.
+Every standalone-passed feature starts at its release default: on, except the observers (`task_trace`, `fleet_trace`)
+and the injector-only `country_write_watch`. [FEATURES.md](FEATURES.md) lists every bit, its default, its owner and its
+test group.
+
+- With the loader, the folder's `stellaris_mt.ini` already holds the defaults. `smt_settings.exe 4_6_0_6b23d65a` writes
+  it again, and `smt_settings.exe 4_6_0_6b23d65a --mask` prints the two mask words.
+- With the injector, pass `defaults` in place of the mask: `.\build-merged\smt_inject.exe $game
+  "$PWD\build-merged\stellaris_mt.dll" defaults`.
+
+Both take the defaults from one function, `release_features()` in `src\release_defaults.hpp`.
+`tools\hook_overlaps.py` checks offline that the defaults, and every feature at once, install with no routine detoured
+twice and no write over another write or into a detour's first bytes. `tests\test_merged_build.py` runs it in the
+suite, with mutations it must catch.
+
 ## Which features to enable first
 
 The binaries in `build\` offer `1`, `2`, `4`, `8`, `64` on 4.6.0 (all five together: `79`) and refuse bits `16` and
@@ -128,6 +146,26 @@ Both are on by default. `pulse_spread` moves each AI empire's monthly and yearly
 profile, expect a lighter first day of each month, not a lighter month. `ai_threat_day_cache` makes repeated AI threat
 questions about the same system on the same day free. Neither changes a save. Roll back by turning them off in
 `stellaris_mt.ini`. A live test should watch that AI empires still react to events and threats as before.
+
+## Second-word bit 45: the scripted trigger cache
+
+`scripted_trigger_cache` is on by default. Inside one AI empire's AI update, a scripted trigger asked again at the same
+place in script for the same scope is answered from that update's memory; nothing is kept between updates. In the
+profile, expect the AI update to cost less where the AI asks the same building, job or decision conditions many times.
+It changes no save and no answer. Roll back by turning it off in `stellaris_mt.ini`. A live test should watch that
+AI empires still build, staff and decide as before.
+
+## The one test sitting
+
+`OWNER_SITTING.md` is the owner's page; `tools/owner_sitting.ps1` runs it: the vanilla profile, the modded profile
+(`smt_inject.exe ... defaults` on the merged build) and the combined A3 diagnostic (`0,1` with all four candidates),
+one game session each, every one from a fresh copy of the same save. It reads the game date from the process
+(read-only) and times exactly the same game days in A and B, so `summary.json` compares seconds per game day. It backs
+up the settings files and the save's whole folder, writes nothing into the game folder, and restores and checks
+everything by hash at the end; the results stay in `research\private\<build>\owner_sitting_<date>\`.
+`-ManageDefender` (elevated) adds and removes per-file Defender exclusions for the three files it runs; it is not
+needed while the project folder is excluded. `tests/test_owner_sitting.py` runs the whole sitting dry, against a
+stand-in game and injector, from both PowerShell editions.
 
 ## Second-word bit 2: the research split
 

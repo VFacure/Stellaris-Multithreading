@@ -10,6 +10,7 @@ Usage: test_merged_build.py BUILD_DIRECTORY
   reports the write watch and the research split as refused together.
 - Mutations of a copied manifest are each caught: a second detour on a hooked routine, a code patch in a detour's
   prologue, two written ranges that overlap, and a written range the check does not map.
+- FEATURES.md is current (tools/features_table.py).
 """
 from __future__ import annotations
 
@@ -75,6 +76,14 @@ def main() -> int:
     check(set(values) == expected_named, f"named features differ: {sorted(set(values) ^ expected_named)}")
     check({n for n, on in values.items() if on} == expected_on, "the features on are the release defaults")
     check(not any(values[n] for n in hook_overlaps.OBSERVERS if n in values), "observers are off")
+    # The words `smt_inject ... defaults` starts: the manifest's bits of the release set, in their words.
+    words = [0, 0]
+    for name in expected_on:
+        words[m["features"][name].get("word", 1) - 1] |= m["features"][name]["bit"]
+    mask = subprocess.run([str(settings), RELEASE, "--mask"], capture_output=True, text=True)
+    check(mask.returncode == 0 and mask.stdout.strip() == f"{words[0]:#x},{words[1]:#x}",
+          f"the release mask is the manifest's release set: {mask.stdout.strip()} vs {words[0]:#x},{words[1]:#x}")
+    cases += 1
     check((out / "stellaris_mt.ini").read_bytes() == written.stdout, "the build folder's stellaris_mt.ini is the release file")
     cases += 4
     with tempfile.TemporaryDirectory() as scratch:
@@ -134,6 +143,12 @@ def main() -> int:
            "does not map", "a written range the check does not map")
     caught(mutated(lambda x: x["mimalloc_heap"]["free_base"].update(rva=x["alloc_cache"]["free"]["rva"])),
            "double detour", "mimalloc's free hooked where the allocation cache's free is")
+
+    # FEATURES.md is what tools/features_table.py writes from the manifests, smt_api.hpp and test.ps1.
+    import features_table  # noqa: E402
+    check((ROOT / "FEATURES.md").read_text(encoding="utf-8") == features_table.render(),
+          "FEATURES.md is stale: run tools/features_table.py")
+    cases += 1
 
     print(f"merged build: {cases} checks, {mutations} mutations caught")
     return 0

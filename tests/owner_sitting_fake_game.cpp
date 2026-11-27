@@ -36,14 +36,19 @@ static void touch_owner_files() {
         if (FILE* file = _wfopen(settings, L"wb")) { std::fputs("changed by the game", file); std::fclose(file); }
 }
 
+// The kit ends every state with a newline. A read that lacks it caught the file half rewritten (for example "run:2"
+// of "run:25"), so the previous state stands.
 static std::string read_control(const wchar_t* path) {
+    static std::string previous = "paused";
     FILE* file = _wfopen(path, L"rb");
-    if (!file) return "paused";
+    if (!file) return previous;
     char text[64] = {};
     const std::size_t got = std::fread(text, 1, sizeof text - 1, file);
     std::fclose(file);
     std::string value(text, got);
+    if (value.empty() || value.back() != '\n') return previous;
     while (!value.empty() && (value.back() == '\n' || value.back() == '\r' || value.back() == ' ')) value.pop_back();
+    previous = value;
     return value;
 }
 
