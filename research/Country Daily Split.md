@@ -489,3 +489,56 @@ offset suggested, so a fleet spans two or three pages and shares its boundary pa
 its run's own range; every country and the watched globals are fenced for everyone. Why it waits: a fleet's ships and
 other heap objects are not fenced. Each own write is also stepped with every runner held, so the profile decides
 whether it is a gain at all.
+
+## C-104 (Caspar): every shared write of projects and diplomacy, named
+
+The sitting of 2026-11-27 (`research/Sitting 2026-11-27.md`) watched the four pieces for 31 days with the heap fence. Apart
+from the random generator (which the per-country streams cover), projects and diplomacy wrote the heap at five storing
+instructions. Each one, read from the instructions:
+
+| Piece | Storing instruction | Called from | What it writes | Whose it is |
+|---|---|---|---|---|
+| projects | `0x8e3377` (`dec [rbx+0x20]`) | the piece itself | a special project's days left; the project is one of the pointers the piece's argument holds at `+0x60` (int32 count at `+0x6c`) | the country's: an object of `0x1f0` bytes (vtable `0x257c1b8`, deleting destructor `0x8ff860`), in its own list |
+| projects | `0x16b22b` (`mov [rcx+0x14], 0`) | `0xb99350` (delayed events, `delayed_events.cpp`) < `0x8e3904` | the count of a situation's to-fire list (the clear writes it even when it is empty), at situation `+0x330+0x18` | the country's: a situation named by an id at `+0x48` of the argument (count `+0x54`), found in the situation registry `[0x3340f80]`; an object of `0x668` bytes (vtable `0x2513c98`, deleting destructor `0x21b8e0`) |
+| diplomacy | `0x1aeb95f` (`mov [rcx+0x14], eax`) | `0x1aeb8b0` < `0x1a05050` | the count of the calling thread's scratch pool, as a buffer is borrowed | the thread's: see below |
+| diplomacy | `0x1a05107` and `0x1a05335` | `0x1a05050` (a script trigger, under `0x3db240`/`0x3dd0c0`) | the borrowed buffer's size | the thread's |
+| diplomacy | `0x297415`, `0x297419` | `0x297320` (push back) < `0x1a05335` | the pool's pointer array and count, as the buffer is given back | the thread's |
+
+**The scratch pool is a thread_local of the executable.** Its initializer `0x12acb0` (run on demand, once per thread,
+guard byte at `+0x10` of the executable's TLS block) allocates a fresh `0x30`-byte pool (two pointer vectors) and stores
+it at `+0x348` of the TLS block, slot 0 of the thread's TLS array; its destructor `0x23cb6c0` runs at thread exit.
+Several hundred routines read its slot (most of them between `0x19bfd30` and `0x1aeb49e`, script code reached through the
+evaluator `0x3db240`/`0x3dd0c0`); they borrow int buffers from it (`0x1aeb8b0`) and give them back (`0x297320`). On a worker the same code reaches the worker's own pool. Nothing to change: it is per-thread by the
+engine's own design. The main thread's pool lives on the heap and was allocated long before any window, which is why the
+watch read it as `heap`.
+
+**So every one of the five is per-country or per-thread already.** None needs deferring. Two things had to be made true
+and visible instead:
+
+1. **The watch tells them apart** (`src/country_owned.hpp`, manifest `owned_lists` and `thread_scratch`). Before each
+   window's run starts, it reads the objects the subject's lists name and the watching thread's pool, and logs a write
+   there as `owned`, apart from the verdict. An object another country's list names too stays `heap`
+   (`owned_contested`). `tools/country_write_watch.py` proves every layout fact from the instructions and refused 15 of
+   15 wrong manifest values.
+2. **The pieces hold it at run time.** A project or situation is one country's only if no other empire names it. The
+   projects pass now checks this each day before it starts (`owned_objects_apart`, `src/country_pieces.cpp`): an object
+   named by two empires, or an entry that names no object (a null pointer, an id the registry does not hold), means no
+   pass that day, and every empire's piece runs at its own turn in the loop (`refused_days`). The second case matters:
+   for an id it cannot find, the engine falls back to the shared null situation `[0x33402d0]` and may write it.
+
+What this does not show: that in a war, a federation vote or a fired delayed event the pieces write nothing else. The
+watch saw 31 quiet days. A delayed event that fires runs a scripted effect, which can write anything; the narrow re-run
+(`research/A3 Diagnostic Run.md`, *The narrow re-verify*) and later sittings are the evidence for more.
+
+**The protection failures were the fence's.** Exactly ten a window, in every window, country and save alike: regions
+whose protection the system refused to change, attempted at fence-up. Nothing was changed in them, so they are holes in
+the fence, not failures. The watch now logs each such allocation once (`unfenced`, with its address, size, protection,
+type and the system's error), skips it from then on, and counts `unfenced_regions` and `unfenced_bytes`;
+`protect_failures` keeps only what does matter. `star_go.py` accepts up to 16 named holes a run. Which regions they are
+is the next run's first line of evidence.
+
+**A bug found on the way, fixed.** The save watch's own-range parameter of `arm()` was named `own_count`, like the
+own-block table's counter, so `own_count=0` cleared the parameter and never the table. Blocks a run allocated stayed
+"own" in every later window, for every country: the watch was looser than it said. The sitting's "touches shared state"
+verdicts stand (a looser watch only hides writes), but its `own` counts include later windows' writes into earlier
+windows' blocks. `tests/country_write_watch_test.cpp` now writes an earlier window's block and expects `heap`.

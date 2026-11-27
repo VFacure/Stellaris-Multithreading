@@ -82,6 +82,13 @@ class Log:
         self.lines.append(record)
         return self
 
+    def unfenced(self, count):
+        """Regions the system would not let the fence protect, each named once, as the DLL writes them (C-104)."""
+        for n in range(count):
+            self.lines.append(dict(type='unfenced', allocation=hex(0x7ff000000000 + n * 0x100000), address=hex(0x7ff000000000 + n * 0x100000),
+                                   size=0x10000, protect='0x4', memory_type='0x20000', error=87))
+        return self
+
     def text(self):
         return ''.join(json.dumps(line) + '\n' for line in self.lines)
 
@@ -179,6 +186,19 @@ def cases(world):
     expect(truncated, base_enable, ['country'], 'a last line cut short when the game closed')
     noted, _ = expect(base_log(unknown_callers=4, nested=2), base_enable, ['country'], 'unknown callers and nested calls')
     check('not watched' in noted.stdout, 'unknown callers and nested calls are noted for the Star')
+    # Holes in the fence (C-104): named ones up to the cap are accepted and noted; an unnamed one or too many refuse.
+    holes = base_log(unfenced_regions=2)
+    holes.unfenced(2)
+    noted, _ = expect(holes, base_enable, ['country'], 'two regions the system would not protect, both named')
+    check(noted.stdout.count('not fenced') == 2, 'each hole in the fence is noted for the Star with its size')
+    expect(holes, [], [], 'two named holes beyond the Star\'s cap of one', args=['--max-unfenced', '1'])
+    unnamed = base_log(unfenced_regions=3)
+    unnamed.unfenced(2)
+    expect(unnamed, [], [], 'a totals line that counts a hole the log does not name')
+    owned = base_log()
+    owned.lines.insert(1, dict(type='trip', key=502, candidate='research', access='write', target='owned', offset='0x0',
+                               code='0x8f9600', thread='watched', subject_country=3, address='0x1', stack=[]))
+    expect(owned, base_enable, ['country'], 'writes into owned memory (its lists\' objects, its thread\'s scratch) do not count')
 
     # One candidate at a time.
     log = base_log()
@@ -248,6 +268,8 @@ MUTATIONS = [
      "    return None\n\n\ndef judge_section"),
     ("    if totals.get('dropped'):", "    if False:"),
     ("    if totals.get('protect_failures'):", "    if False:"),
+    ("    if holes > named:", "    if False:"),
+    ("    elif holes > max_unfenced:", "    elif False:"),
     ("    if not start.get('heap') and not allow_unfenced:", "    if False:"),
     ("        return ['no totals line: the game closed before the first one, so every count is a lower bound']", "        return []"),
     ("    if save_parallel:\n        enable.append(SAVE_FEATURE)", "    if False:\n        enable.append(SAVE_FEATURE)"),

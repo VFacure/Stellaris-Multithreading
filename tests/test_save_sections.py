@@ -60,8 +60,11 @@ def discovery(exe):
 
 
 def verdicts():
-    sections = [dict(key=k, site=hex(0x2e1000 + i * 0x10)) for i, k in enumerate(('species_db', 'country', 'ships', 'fleet', 'leaders'))]
-    manifest = dict(executable=dict(sha256='0' * 64), save_sections=dict(sections=sections))
+    sections = [dict(key=k, site=hex(0x2e1000 + i * 0x10))
+                for i, k in enumerate(('species_db', 'country', 'ships', 'fleet', 'leaders', 'armies', 'wars', 'sectors'))]
+    # The C runtime's allocation routines (M-67): the 4.6.0 RVAs and sizes.
+    heap = dict(malloc_base=dict(rva='0x220e1cc', size=94), free_base=dict(rva='0x220e0ac', size=61))
+    manifest = dict(executable=dict(sha256='0' * 64), save_sections=dict(sections=sections), mimalloc_heap=heap)
 
     def line(**record):
         return json.dumps(record)
@@ -72,12 +75,25 @@ def verdicts():
                                                        stack=[], section=section, site=sections[[s['key'] for s in sections].index(section)]['site'],
                                                        **extra)
     watched = lambda section: line(type='save_section', section=section, site='0x0')
+    # Heap writes by ntdll's heap code (M-67). From the C runtime's malloc (through the watch's hook) and its free, the
+    # allocator's own bookkeeping; reached from engine code directly, or with an engine frame between ntdll and the
+    # allocator, they are not; nor is an engine store whose chain passes the allocator.
+    heap_trip = lambda key, section, code, stack: line(type='trip', key=key, candidate='save', access='write', target='heap', offset='0x0',
+                                                      code=code, thread='watched', subject_country=0, address='0x2000', stack=stack,
+                                                      section=section, site='0x0')
     log = [start,
            trip(1, 'ships', 'heap'),
            trip(2, 'fleet', 'global', **{'global': 'random_state'}),
            line(type='trip', key=3, candidate='research', access='write', target='global', offset='0x0', code='0x1', thread='watched',
                 subject_country=4, address='0x1', stack=[], **{'global': 'random_state'}),
-           watched('species_db'), watched('country'), watched('ships'), watched('fleet')]   # leaders never watched
+           heap_trip(4, 'country', 'ntdll.dll+0x56239', ['ntdll.dll+0x554af', 'ntdll.dll+0x31cfb', '0x220e210', 'stellaris_mt.dll+0x10c4f']),
+           heap_trip(5, 'country', 'ntdll.dll+0x2740e', ['0x220e0c8', '0x1d60d6e', '0x3e74fe']),
+           line(type='count', key=4, count=500),
+           heap_trip(6, 'armies', 'ntdll.dll+0x1ceed', ['0x1d60d6e', '0x220e210']),
+           heap_trip(7, 'wars', 'ntdll.dll+0x56239', ['ntdll.dll+0x554af', '0x1d60d6e', '0x220e210']),
+           heap_trip(8, 'sectors', '0x1d60d70', ['0x220e210', '0x1d60d6e']),
+           watched('species_db'), watched('country'), watched('ships'), watched('fleet'),   # leaders never watched
+           watched('armies'), watched('wars'), watched('sectors')]
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         (folder / 'manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
@@ -94,7 +110,14 @@ def verdicts():
             results[name] = json.loads(out.read_text(encoding='utf-8'))[0]
     summary = results['log']
     listed = [s['section'] for s in summary['save_parallel']]
-    check(listed == ['species_db', 'country'], f'verdicts: only the watched sections that wrote nothing else are listed ({listed})')
+    check(sorted(listed) == ['country', 'species_db'], f'verdicts: only the watched sections that wrote nothing else are listed ({listed})')
+    country = summary['candidates']['save:country']
+    check(country['verdict'] == 'clean' and country['allocator'] == 501 and country['accesses'] == 0,
+          f'verdicts: the allocator\'s own bookkeeping, from malloc and free, is reported apart and leaves the section clean ({country})')
+    for key in ('armies', 'wars', 'sectors'):
+        other = summary['candidates'][f'save:{key}']
+        check(other['verdict'] == 'touches shared state' and other['allocator'] == 0,
+              f'verdicts: {key}: a heap write not made by the allocator for the C runtime is shared state ({other})')
     check(summary['candidates']['save:ships']['verdict'] == 'touches shared state', 'verdicts: a heap write is shared state')
     check(summary['candidates']['save:fleet']['verdict'] != 'clean' and 'fleet' not in listed,
           'verdicts: a random generator draw is not clean for the save (no stream covers it)')

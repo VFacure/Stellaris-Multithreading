@@ -628,8 +628,7 @@ void write_log(bool with_counts) noexcept {
         char line[320];
         write_line(line,std::snprintf(line,sizeof(line),
             "{\"type\":\"unfenced\",\"allocation\":\"0x%llx\",\"address\":\"0x%llx\",\"size\":%llu,\"protect\":\"0x%lx\","
-            "\"memory_type\":\"0x%lx\",\"error\":%lu}
-",static_cast<unsigned long long>(region.allocation),
+            "\"memory_type\":\"0x%lx\",\"error\":%lu}\n",static_cast<unsigned long long>(region.allocation),
             static_cast<unsigned long long>(region.begin),static_cast<unsigned long long>(region.size),
             static_cast<unsigned long>(region.protect),static_cast<unsigned long>(region.type),static_cast<unsigned long>(region.error)));
     }
@@ -643,10 +642,10 @@ void write_log(bool with_counts) noexcept {
         "\"bystander_trips\":%llu,\"neighbour_trips\":%llu,\"distinct\":%llu,\"dropped\":%llu,\"protect_failures\":%llu,"
         "\"unwatched_objects\":%llu,\"image_trips\":%llu,\"heap_trips\":%llu,\"own_trips\":%llu,\"own_overflow\":%llu,"
         "\"fenced_regions\":%llu,\"fence_microseconds\":%llu,\"owned_trips\":%llu,\"owned_objects\":%llu,\"owned_contested\":%llu,"
-        "\"unfenced_regions\":%llu,\"unfenced_bytes\":%llu,\"candidate_windows\":{",u(now.calls),u(now.windows),u(now.unknown_callers),u(now.nested),u(now.trips),
+        "\"owned_unresolved\":%llu,\"unfenced_regions\":%llu,\"unfenced_bytes\":%llu,\"candidate_windows\":{",u(now.calls),u(now.windows),u(now.unknown_callers),u(now.nested),u(now.trips),
         u(now.bystander_trips),u(now.neighbour_trips),u(now.distinct),u(now.dropped),u(now.protect_failures),u(now.unwatched_objects),
         u(now.image_trips),u(now.heap_trips),u(now.own_trips),u(now.own_overflow),u(now.fenced_regions),u(now.fence_microseconds),
-        u(now.owned_trips),u(now.owned_objects),u(now.owned_contested),u(now.unfenced_regions),u(now.unfenced_bytes));
+        u(now.owned_trips),u(now.owned_objects),u(now.owned_contested),u(now.owned_unresolved),u(now.unfenced_regions),u(now.unfenced_bytes));
     // Each name is printed to at most 40 characters (the manifest's are a word), so eight of them always fit.
     for(std::size_t i=0;i<bound.candidate_count && i<watch_candidate_capacity;++i)
         n+=std::snprintf(line+n,sizeof(line)-n,"%s\"%.40s\":%llu",i?",":"",bound.candidates[i].name,u(now.candidate_windows[i]));
@@ -657,7 +656,7 @@ void write_log(bool with_counts) noexcept {
 // The memory a window finds owned before its run starts (C-104), read before anything is fenced: the watching thread's
 // scratch pool (WatchThreadScratch) and the objects the subject's lists name (country_owned.hpp), less any object a list
 // of another country names too, which stays heap and is counted in `owned_contested`.
-struct OwnedFound { Block blocks[maximum_owned]; std::size_t count=0; std::uint64_t contested=0,overflow=0; };
+struct OwnedFound { Block blocks[maximum_owned]; std::size_t count=0; std::uint64_t contested=0,overflow=0,unresolved=0; };
 const unsigned char* engine_tls_block() noexcept {
     // The executable's implicit TLS block is slot 0 of the thread's TLS array (TEB+0x58), as the engine reads it.
     const auto* teb=reinterpret_cast<const unsigned char*>(NtCurrentTeb());
@@ -707,11 +706,11 @@ void collect_owned(std::uint8_t candidate,const unsigned char* subject,OwnedFoun
             if(other_count<maximum_contested) others[other_count++]=named; else all_contested=true;
         });
     }
-    for_each_owned_object(image,bound,candidate,subject+offset,[&](const unsigned char* named,std::size_t size) {
+    found.unresolved=for_each_owned_object(image,bound,candidate,subject+offset,[&](const unsigned char* named,std::size_t size) {
         bool contested=all_contested;
         for(std::size_t k=0;k<other_count && !contested;++k) contested=others[k]==named;
         if(contested) ++found.contested; else add(named,size);
-    });
+    }).unresolved;
 }
 
 // One watched call: the window opens when it is made and closes when it returns or unwinds.
@@ -738,6 +737,7 @@ struct Window {
         if(armed) { ++totals.nested; return; }
         arm(candidate,subject,fence_heap?&kept:nullptr,nullptr,0,owned.blocks,owned.count);
         totals.owned_contested+=owned.contested;
+        totals.owned_unresolved+=owned.unresolved;
         totals.own_overflow+=owned.overflow;
         open=true;
     }

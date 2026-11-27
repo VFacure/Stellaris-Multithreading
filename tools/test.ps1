@@ -149,6 +149,8 @@ try {
     Invoke-RecordedTest 'megastructure affordability: the engine CanAfford behind the per-search cache, two threads' "$out\mega_afford_cache_test.exe" @($BuildId, "$FixtureDirectory\mega_afford_cache.bin") 'mega_afford_cache'
     # Tick batching (Melchior): fixture from tools\tick_batch.py --fixture.
     Invoke-RecordedTest 'tick batching: the engine CheckTick, plain and hooked, at every speed' "$out\tick_batch_test.exe" @($BuildId, "$FixtureDirectory\tick_batch.bin") 'tick_batch'
+    # Frame day batch (Balthazar, B-35): tick_batch's fixture (the engine CheckTick); tools\frame_day_batch.py checks the routines.
+    Invoke-RecordedTest 'frame day batch: one GUI pass a day at the fastest speed, the engine CheckTick behind tick_batch, order and AI commands kept, budget and refusals' "$out\frame_day_batch_test.exe" @($BuildId, "$FixtureDirectory\tick_batch.bin") 'frame_day_batch'
     # Income target rounds (Melchior): fixture from tools\income_target_rounds.py --fixture.
     Invoke-RecordedTest 'income target rounds: the engine CalculateIncomeTarget, plain and hooked, flat, nested and threaded' "$out\income_target_rounds_test.exe" @($BuildId, "$FixtureDirectory\income_target_rounds.bin") 'income_target_rounds'
     # Fleet intel cache (Melchior): fixture from tools\fleet_intel_cache.py --fixture.
@@ -166,6 +168,8 @@ try {
     Invoke-RecordedTest 'fast save writer: the engine writer routines, plain and hooked, over random save text' "$out\save_writer_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_fast_writer'
     # Save sections (Melchior, M-65): the save split and the save watch, over the same fixture (the engine's writer routines).
     Invoke-RecordedTest 'save split and save watch: splice, section hook path, split saves equal the serial save after a verifying save, refusals; each save section in its own window' "$out\save_sections_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_split'
+    # The world stop (Melchior, M-67): no fixture; its cases run in a child process with a 60 s limit.
+    Invoke-RecordedTest 'world stop: a read into a read-only page fails, and never while the world is stopped; heap and loader lock holders, the watchdog, threads started meanwhile, a thread inside a long read' "$out\world_stop_test.exe" @()
     # The game epoch (Melchior, M-66): no fixture; tools\game_epoch.py checks its two routines against the executable.
     Invoke-RecordedTest 'game epoch: the load and new-game entries move it with every argument kept; a backwards day and another game state move it once' "$out\game_epoch_test.exe" @($BuildId)
     Invoke-RecordedTest 'save sections: the 71 section runs match the executable, wrong manifests caught, the save verdicts need a watched window' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_save_sections.py")
@@ -203,6 +207,8 @@ try {
     # The owner's one-sitting kit (Melchior, I7): a dry run against a stand-in game and injector; never the real game.
     Invoke-RecordedTest 'owner sitting kit: dry sitting on a stand-in game, exact day windows, injections, restore verified by hash' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_owner_sitting.py", $out)
     Invoke-RecordedTest 'profiling report on a synthetic capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_profile_report.py")
+    # B-35 (Balthazar): the modded-against-vanilla main thread per game day, by function and call site (tools\hotspot_compare.py).
+    Invoke-RecordedTest 'hotspot comparison: main-thread cycles per game day, two synthetic sitting steps' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_hotspot_compare.py")
     # The merged build (Caspar, I2): the release defaults the loader and the injector start, and every feature together
     # on both reviewed builds with no double detour and no overlapping write (tools\hook_overlaps.py).
     Invoke-RecordedTest 'merged build: release defaults written and read, every feature together without a double detour or an overlapping write' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_merged_build.py", $out)

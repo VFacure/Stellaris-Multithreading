@@ -19,7 +19,10 @@
 //      table, a position before the end, and a writer that points into itself each run the save as without the split;
 //   4. `watch`: each section runs in its own window; a section's store into a watched global is logged under the
 //      candidate "save" with the section's key and site, and lands; the section's own output is not logged; the start
-//      line says `save`; the injector's word `save` alone is a valid choice.
+//      line says `save`; the injector's word `save` alone is a valid choice. The rest of the process is stopped for each
+//      window (world_stop.hpp, M-67): another thread stands still inside a section and runs again after the save, and
+//      the save's line in stellaris_mt_save_watch.jsonl counts four watched sections, four stops, none refused or
+//      resumed early.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "MinHook.h"
@@ -32,6 +35,7 @@
 #include "smt_api.hpp"
 #include "watch_choice.hpp"
 #include "weekly_ai.hpp"
+#include "world_stop.hpp"
 #include <algorithm>
 #include <atomic>
 #include <array>
@@ -495,12 +499,55 @@ int main(int argc, char** argv) {
         const std::string plain = run_save(save, false);
         save.sections[2].vtable = storing_vtable;
         *reinterpret_cast<std::uint32_t*>(image + 0x2008) = 0;
+        // Section 3 ("fleet") samples another thread inside its window: with the world stopped it stands still (M-67).
+        static std::atomic<long long> ticks{0};
+        static std::atomic<bool> ticking{true};
+        static bool stopped_inside = false, still_inside = false;
+        struct Sampling { static std::uintptr_t write(Section* s, void* w) {
+            stopped_inside = smt::world_stopped();
+            const long long before = ticks;
+            Sleep(20);
+            still_inside = ticks == before;
+            return write_section(s, w); } };
+        static void* sampling_vtable[2] = {nullptr, reinterpret_cast<void*>(&Sampling::write)};
+        save.sections[3].vtable = sampling_vtable;
+        HANDLE ticker = CreateThread(nullptr, 0, [](void*) -> DWORD { while (ticking) ++ticks; return 0; }, nullptr, 0, nullptr);
+        check(ticker != nullptr, "the ticking thread");
+        while (ticks < 1000) Sleep(1);
+        wchar_t self[MAX_PATH];
+        GetModuleFileNameW(nullptr, self, MAX_PATH);
+        std::wstring watch_line = self;
+        watch_line = watch_line.substr(0, watch_line.find_last_of(L"\\/") + 1) + L"stellaris_mt_save_watch.jsonl";
+        DeleteFileW(watch_line.c_str());
         const std::string watched = run_save(save, true);
+        const long long after_save = ticks;
+        Sleep(20);
+        check(stopped_inside && still_inside, "inside a section's window the world is stopped: another thread stands still");
+        check(ticks > after_save && !smt::world_stopped(), "after the save the other thread runs again");
+        ticking = false;
+        WaitForSingleObject(ticker, 5000);
+        CloseHandle(ticker);
+        save.sections[3].vtable = section_vtable;
         check(watched == plain, "the save is the same text inside the windows");
         check(*reinterpret_cast<std::uint32_t*>(image + 0x2008) == 0x5a5a, "the store into the watched global lands");
         smt::flush_country_write_watch();
         const auto totals = smt::save_split_totals();
         check(totals.watched == 4, "every section ran in its own window (" + std::to_string(totals.watched) + ")");
+        const auto stop = smt::world_stop_totals();
+        check(stop.stops == 4 && stop.refused == 0 && stop.resumed_early == 0 && stop.most_threads >= 5,
+              "one stop per section, none refused or resumed early, the pool's workers and the ticker suspended (" +
+                  std::to_string(stop.stops) + " stops, " + std::to_string(stop.most_threads) + " threads)");
+        {
+            std::ifstream watch_in(watch_line.c_str());
+            std::stringstream watch_text;
+            watch_text << watch_in.rdbuf();
+            const std::string line = watch_text.str();
+            check(line.find("{\"type\":\"save_watch\",\"saves\":") == 0 && line.find("\"watched\":4,") != std::string::npos &&
+                      line.find("\"stops\":4,\"refused\":0,") != std::string::npos && line.find("\"resumed_early\":0,") != std::string::npos &&
+                      std::count(line.begin(), line.end(), '\n') == 1,
+                  "the save's one line beside the module counts the windows and the stops (" + line + ")");
+        }
+        DeleteFileW(watch_line.c_str());
         std::ifstream in(log.c_str());
         std::stringstream text;
         text << in.rdbuf();

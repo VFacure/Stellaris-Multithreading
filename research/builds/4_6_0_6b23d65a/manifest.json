@@ -1295,6 +1295,11 @@
         "size": 429,
         "sha256": "cdf112f972e3a91fc6631e84573f7782b97c8c231456069ff0e411fd04e6f9e8"
       },
+      "user": {
+        "rva": "0x1a05050",
+        "size": 842,
+        "sha256": "9acd16900d577856da8abe1c443674c9ccf582baa770093a92ca6b602284583d"
+      },
       "tls_slot_offset": "0x348",
       "tls_guard_offset": "0x10",
       "pool_size": "0x30",

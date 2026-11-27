@@ -741,6 +741,12 @@
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
     },
+    "frame_day_batch": {
+      "bit": 16777216,
+      "word": 2,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
     "ships_monthly": {
       "bit": 64,
       "word": 2,

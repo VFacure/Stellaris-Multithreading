@@ -24,7 +24,15 @@ and verifies all of it, checks the game folder and the executable again, and lea
 research\private\<build>\owner_sitting_<date>\. Nothing has to be sent back.
 
 The in-game date is read from the running game (read-only), so each profile covers exactly the same number of game
-days: the result is seconds per game day, vanilla against modded.
+days: the result is seconds per game day, vanilla against modded. Each timed window also reads every game thread's
+processor cycles and CPU time at each date change (read-only), so each step has the main thread's CPU time per game day
+(`cpu`) and the comparison has it vanilla against modded (M-67): the simulation's cost, even where the wall clock would
+be paced. The first sitting's captures had the main thread about 95% busy at the fastest speed in both A and B, so the
+wall time per day was its work.
+
+-SaveOnly makes step C watch the save alone (`save,heap`): the save watch's re-run, `-Steps C -SaveOnly
+-DiagnosticDays 1`. Step C keeps the DLL's own line for the watched save (save_watch.jsonl: windows, world stops,
+refusals, early resumes) beside the diagnostic's log.
 
 Dry run (-DryRun): no prompts, a stand-in game (tests\owner_sitting_fake_game.cpp) started by the script and driven
 through a control file, and a stand-in injector. tests\test_owner_sitting.py runs it. A dry run refuses the real
@@ -56,6 +64,9 @@ param(
     [switch]$ManageDefender,
     # Step C without the heap fence: the fallback when the game shows a read or save error in step C with it.
     [switch]$WithoutHeap,
+    # Step C watches the save alone (`save,heap`, or `save` with -WithoutHeap), not the four country candidates: the
+    # save watch's re-run (M-67), `-Steps C -SaveOnly -DiagnosticDays 1`: load, one day, save once, close.
+    [switch]$SaveOnly,
     # Dry run only.
     [switch]$DryRun,
     [string]$ControlFile,
@@ -227,7 +238,7 @@ if (Get-Process -Name stellaris -ErrorAction SilentlyContinue) { throw 'Stellari
 # covers the four candidates, each section of the save the owner makes (`save`, M-65) and, unless -WithoutHeap, general
 # heap memory too (`heap`, Caspar's fence, C-101).
 $masks = [ordered]@{ release = 'defaults'; diagnostic = '0,1' }
-$watchChoice = 'research,projects,diplomacy,detection,save'
+$watchChoice = $(if ($SaveOnly) { 'save' } else { 'research,projects,diplomacy,detection,save' })
 if (-not $WithoutHeap) { $watchChoice += ',heap' }
 Write-Log 'start' @{ build = $build; save = $Save; steps = $stepList; masks = $masks; clock = @{ rva = $ClockRva; offset = $ClockOffset } }
 
@@ -343,9 +354,11 @@ function Cpu-Stats($Run, $Threads) {
     $days = ($d[$d.Count - 1] - $d[0]) / $script:hoursPerDay
     $wall = $t[$t.Count - 1] - $t[0]
     $cpu = ($last.Times[$main] - $first.Times[$main]) / 1e7
-    $process = 0.0
-    for ($i = 0; $i -lt $Threads.Ids.Length; ++$i) { $process += ($last.Times[$i] - $first.Times[$i]) / 1e7 }
     $perCpuSecond = $(if ($cpu -gt 0) { $most / $cpu } else { 0 })
+    # The process total from the cycles: a thread that works in short bursts (a worker) can fall between clock ticks and
+    # be charged no CPU time at all, but not no cycles.
+    $processCycles = 0.0
+    for ($i = 0; $i -lt $Threads.Ids.Length; ++$i) { $processCycles += $last.Cycles[$i] - $first.Cycles[$i] }
     $perDay = for ($k = 1; $k -lt $r.Count; ++$k) { ($r[$k].Cycles[$main] - $r[$k - 1].Cycles[$main]) / (($d[$k] - $d[$k - 1]) / $script:hoursPerDay) }
     $sorted = @($perDay | Sort-Object)
     $median = $sorted[[int][Math]::Floor($sorted.Count / 2)]
@@ -354,7 +367,9 @@ function Cpu-Stats($Run, $Threads) {
                 main_thread_median_cpu_seconds_per_day = $(if ($perCpuSecond -gt 0) { $median / $perCpuSecond } else { $null })
                 main_thread_cycles_per_day = $most / $days; main_thread_median_cycles_per_day = $median
                 main_thread_busy_share = $(if ($wall -gt 0) { $cpu / $wall } else { $null })
-                process_cpu_seconds_per_day = $process / $days; cycles_per_cpu_second = $perCpuSecond }
+                process_cycles_per_day = $processCycles / $days
+                process_cpu_seconds_per_day = $(if ($perCpuSecond -gt 0) { $processCycles / $perCpuSecond / $days } else { $null })
+                cycles_per_cpu_second = $perCpuSecond }
 }
 # Seconds per game day, from the first date change of the window to its last. A read can find more than one day
 # passed since the previous one (a fast game, a busy machine), so each gap is divided by the days it covers.
@@ -468,7 +483,7 @@ function Wait-StarGo {
 }
 
 function Invoke-Step([string]$Id) {
-    $step = [ordered]@{ status = 'running'; injection = $null; run = $null; stats = $null; cpu = $null; sampler = $null; a3_log = $null; save = $null }
+    $step = [ordered]@{ status = 'running'; injection = $null; run = $null; stats = $null; cpu = $null; sampler = $null; a3_log = $null; save_watch = $null; save = $null }
     $script:summary.steps[$Id] = $step
     $folder = Join-Path $script:out "step_$Id"
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
@@ -507,6 +522,9 @@ function Invoke-Step([string]$Id) {
             if (-not (Wait-Paused $handle $module)) { throw 'The game did not stay paused; nothing was injected.' }
             $a3 = Join-Path $script:build 'stellaris_mt_a3.jsonl'
             $a3Start = $(if (Test-Path -LiteralPath $a3) { (Get-Item -LiteralPath $a3).Length } else { 0 })
+            # The save watch's own line (M-67): the DLL appends one per watched save, beside itself.
+            $saveWatch = Join-Path $script:build 'stellaris_mt_save_watch.jsonl'
+            if ($watch) { $step.save_watch = @{ path = $saveWatch; start_byte = $(if (Test-Path -LiteralPath $saveWatch) { (Get-Item -LiteralPath $saveWatch).Length } else { 0 }) } }
             $arguments = @("$($process.Id)", $script:dll, $mask, '0')
             if ($watch) { $arguments += $watch }
             $injected = Invoke-Native $script:Injector $arguments
@@ -578,6 +596,16 @@ function Invoke-Step([string]$Id) {
                 [IO.File]::WriteAllBytes((Join-Path $folder 'a3_combined.jsonl'), $slice)
             }
             $step.a3_log.new_bytes = $new
+        }
+        if ($step.save_watch -and (Test-Path -LiteralPath $step.save_watch.path)) {
+            $bytes = [IO.File]::ReadAllBytes($step.save_watch.path)
+            $new = $bytes.Length - $step.save_watch.start_byte
+            if ($new -gt 0) {
+                $slice = New-Object byte[] $new
+                [Array]::Copy($bytes, [long]$step.save_watch.start_byte, $slice, 0, $new)
+                [IO.File]::WriteAllBytes((Join-Path $folder 'save_watch.jsonl'), $slice)
+            }
+            $step.save_watch.new_bytes = $new
         }
         Collect-GameLogs $folder
         $step | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $folder 'result.json') -Encoding UTF8

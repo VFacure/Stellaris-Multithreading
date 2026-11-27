@@ -17,6 +17,8 @@
 //    world, the holder lets the lock go, and the stopping thread goes on.
 // 6. The watchdog, the deadline: a stopping thread that keeps running past the deadline gets the world resumed.
 // 7. A thread that keeps starting threads: once the world is stopped, no new thread runs.
+// 8. A thread that is nearly always inside a 32 MB file read (a long system call that copies into user memory): the stop
+//    returns only once it has stopped, so making its buffer read-only during the stop never fails a read.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "world_stop.hpp"
@@ -95,11 +97,38 @@ static DWORD WINAPI lock_holder(void*) {
 // ---- 7. a thread that keeps starting threads ----
 static std::atomic<long> born{0};
 static std::atomic<bool> spawner_on{true};
-static DWORD WINAPI child_thread(void*) { ++born; return 0; }
+static std::atomic<long> alive{0};  // at most 32 children at once, so the test makes no thread storm
+// Each child counts for about 5 ms: one the stop missed would still be counting while the world is stopped.
+static DWORD WINAPI child_thread(void*) {
+    const ULONGLONG until = GetTickCount64() + 5;
+    while (GetTickCount64() < until) ++born;
+    --alive;
+    return 0;
+}
 static DWORD WINAPI spawner(void*) {
     while (spawner_on) {
-        if (HANDLE t = CreateThread(nullptr, 0, &child_thread, nullptr, 0, nullptr)) CloseHandle(t);
+        if (alive < 32) {
+            ++alive;
+            if (HANDLE t = CreateThread(nullptr, 0, &child_thread, nullptr, 0, nullptr)) CloseHandle(t);
+            else --alive;
+        }
         Sleep(0);
+    }
+    return 0;
+}
+
+// ---- 8. a thread that is mostly inside a long system call that writes user memory ----
+constexpr DWORD big_read = 32u << 20;
+static unsigned char* big_buffer = nullptr;
+static HANDLE big_file = INVALID_HANDLE_VALUE;
+static std::atomic<long> big_reads{0}, big_errors{0};
+static std::atomic<bool> big_on{true};
+static DWORD WINAPI big_reader(void*) {
+    while (big_on) {
+        DWORD got = 0;
+        OVERLAPPED at{};
+        if (ReadFile(big_file, big_buffer, big_read, &got, &at)) ++big_reads;
+        else ++big_errors;
     }
     return 0;
 }
@@ -126,12 +155,15 @@ static int cases() {
     protect(PAGE_READONLY);
     Sleep(200);
     protect(PAGE_READWRITE);
+    // A read that failed just before the page opened again is counted a moment later: let it land before the baseline.
+    Sleep(50);
     check(read_errors > 0, "the hazard: a read into a read-only page fails with ERROR_NOACCESS, and does not trip");
     const long errors_before = read_errors;
-    for (int round = 0; round < 20; ++round) {
+    // Many short rounds: a stop that returned while the reader was still inside its read would show here.
+    for (int round = 0; round < 200; ++round) {
         check(smt::stop_world(), "case 1: the world stops");
         protect(PAGE_READONLY);
-        Sleep(10);
+        Sleep(2);
         protect(PAGE_READWRITE);
         smt::resume_world();
     }
@@ -236,6 +268,48 @@ static int cases() {
     spawner_on = false;
     WaitForSingleObject(spawning, 5000);
     CloseHandle(spawning);
+    while (alive > 0) Sleep(1);  // the last children end
+    Sleep(20);
+
+    // 8. SuspendThread returns while the reader is inside its 32 MB copy; only its state says when it has stopped.
+    wchar_t folder[MAX_PATH], big_path[MAX_PATH];
+    GetTempPathW(MAX_PATH, folder);
+    check(GetTempFileNameW(folder, L"wst", 0, big_path) != 0, "a temporary file");
+    big_buffer = static_cast<unsigned char*>(VirtualAlloc(nullptr, big_read, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    check(big_buffer != nullptr, "VirtualAlloc 32 MB");
+    for (DWORD i = 0; i < big_read; i += 4096) big_buffer[i] = static_cast<unsigned char>(i >> 12);
+    HANDLE writing = CreateFileW(big_path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, nullptr);
+    DWORD put = 0;
+    check(writing != INVALID_HANDLE_VALUE && WriteFile(writing, big_buffer, big_read, &put, nullptr) && put == big_read, "write the temporary file");
+    CloseHandle(writing);
+    big_file = CreateFileW(big_path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    check(big_file != INVALID_HANDLE_VALUE, "open the temporary file");
+    HANDLE big = start(&big_reader);
+    while (big_reads < 3) Sleep(1);
+    check(big_errors == 0, "case 8: the reads pass with the buffer open");
+    long stopped_rounds = 0;
+    for (int round = 0; round < 100; ++round) {
+        if (!smt::stop_world()) continue;
+        ++stopped_rounds;
+        DWORD old = 0;
+        check(VirtualProtect(big_buffer, big_read, PAGE_READONLY, &old) != 0, "protect the big buffer");
+        Sleep(1);
+        check(VirtualProtect(big_buffer, big_read, PAGE_READWRITE, &old) != 0, "open the big buffer");
+        smt::resume_world();
+        Sleep(3);
+    }
+    big_on = false;
+    WaitForSingleObject(big, 10000);
+    CloseHandle(big);
+    CloseHandle(big_file);
+    DeleteFileW(big_path);
+    totals = smt::world_stop_totals();
+    check(stopped_rounds >= 50, "case 8: most stops come through (" + std::to_string(stopped_rounds) + " of 100; settle retries " +
+                                    std::to_string(totals.settle_retries) + ", heap " + std::to_string(totals.heap_retries) + ", loader " +
+                                    std::to_string(totals.loader_retries) + ", refused " + std::to_string(totals.refused) + ": list " +
+                                    std::to_string(totals.list_failures) + ", probe " + std::to_string(totals.probe_failures) +
+                                    ", still appearing " + std::to_string(totals.still_appearing) + ", last list failure " + std::to_string(totals.last_list_failure) + ")");
+    check(big_errors == 0, "case 8: no read inside its copy meets the read-only buffer (" + std::to_string(big_errors) + " did)");
 
     ticker_on = false;
     WaitForSingleObject(counting, 5000);

@@ -1,7 +1,7 @@
 """The Star's go for the owner's sitting (BACKLOG.md I9): step C's verdicts as `star_go.json`.
 
     python tools/star_go.py RESULTS [--manifest research/builds/<id>/manifest.json] [--allow-unfenced]
-                                    [--min-windows N] [--print-only]
+                                    [--min-windows N] [--max-unfenced N] [--print-only]
 
 RESULTS is the sitting's results folder (tools/owner_sitting.ps1 names it). The script reads step C's write watch log
 (`step_C/a3_combined.jsonl`) and the analyser's summary of it (`step_C/a3_combined.jsonl.summary.json`, written by
@@ -25,6 +25,9 @@ What goes in, and nothing else:
 Every run of the log has to pass for a switch to go in. A run with no totals line, dropped trips or protection failures
 is not the whole picture, and while the log holds one, nothing is switched on at all. A run without the heap fence (`-WithoutHeap`) saw only
 the countries and the named globals, so it switches nothing on unless --allow-unfenced says the Star accepts that.
+A region the system would not let the fence protect (an `unfenced` line, C-104) is a hole the log names, not a failure:
+up to --max-unfenced of them per run are accepted and listed among the warnings with their sizes. More than that, or
+a totals line that counts more holes than the log names, switches nothing on.
 Every name is checked against the manifest before anything is written.
 """
 import argparse
@@ -34,7 +37,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from analyze_write_watch import read_log, summarise  # noqa: E402
+from analyze_write_watch import allocator_ranges, read_log, summarise  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MANIFEST = ROOT / 'research' / 'builds' / '4_6_0_6b23d65a' / 'manifest.json'
@@ -52,7 +55,11 @@ def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def run_problems(run, allow_unfenced):
+# Holes one run may have (regions the system would not protect). The 2026-11-27 sitting's fence failed ten times a window.
+MAX_UNFENCED = 16
+
+
+def run_problems(run, allow_unfenced, max_unfenced=MAX_UNFENCED):
     """Why nothing at all may be switched on from this run (empty when the run is usable)."""
     start, totals = run['start'], run['totals']
     if totals is None:
@@ -64,6 +71,11 @@ def run_problems(run, allow_unfenced):
         problems.append(f'{totals["protect_failures"]} protection failures')
     if not start.get('heap') and not allow_unfenced:
         problems.append('the heap was not fenced (-WithoutHeap): only countries and the named globals were watched')
+    holes, named = totals.get('unfenced_regions', 0), len(run.get('unfenced', []))
+    if holes > named:
+        problems.append(f'{holes} regions were not fenced but the log names {named}: a hole nobody can account for')
+    elif holes > max_unfenced:
+        problems.append(f'{holes} regions were not fenced (at most {max_unfenced} accepted)')
     return problems
 
 
@@ -76,6 +88,9 @@ def run_warnings(run):
         warnings.append(f'{totals["nested"]} candidate calls were made inside another window and were not watched apart')
     if totals.get('own_overflow'):
         warnings.append(f'{totals["own_overflow"]} own blocks beyond the table read as heap (stricter, not looser)')
+    for region in run.get('unfenced', []):
+        warnings.append(f'not fenced: {region["size"]} bytes at {region["address"]} (allocation {region["allocation"]}, '
+                        f'protection {region["protect"]}, error {region["error"]}): writes there were not seen')
     return warnings
 
 
@@ -104,11 +119,12 @@ def judge_section(candidate):
     return None
 
 
-def decide(runs, summaries, manifest, allow_unfenced=False, min_windows=1):
+def decide(runs, summaries, manifest, allow_unfenced=False, min_windows=1, max_unfenced=MAX_UNFENCED):
     """(go, reasons). `runs` are read_log's runs, `summaries` the analyser's, one per run (None: read from the log alone)."""
     features = set(manifest['features'])
     keys = [s['key'] for s in manifest.get('save_sections', {}).get('sections', [])]
-    fresh = [summarise(run, None, manifest.get('save_sections', {}).get('sections', [])) for run in runs]
+    # The allocator's own bookkeeping in a save section is told apart as the kit's analysis tells it (M-67).
+    fresh = [summarise(run, None, manifest.get('save_sections', {}).get('sections', []), allocator_ranges(manifest)) for run in runs]
     if summaries is None:
         summaries = fresh
     if len(runs) != len(summaries):
@@ -128,9 +144,9 @@ def decide(runs, summaries, manifest, allow_unfenced=False, min_windows=1):
     sections_seen = {key: 0 for key in keys}
     reasons = dict(runs=[], pieces={}, save_sections={}, warnings=[])
     # One untrustworthy run is enough to switch nothing on: its reasons stand for every switch.
-    blocking = [f'run {n}: {p}' for n, run in enumerate(runs, 1) for p in run_problems(run, allow_unfenced)]
+    blocking = [f'run {n}: {p}' for n, run in enumerate(runs, 1) for p in run_problems(run, allow_unfenced, max_unfenced)]
     for number, (run, summary) in enumerate(zip(runs, fresh), 1):
-        problems = run_problems(run, allow_unfenced)
+        problems = run_problems(run, allow_unfenced, max_unfenced)
         reasons['runs'].append(dict(run=number, candidates=list(run['start']['candidates']), heap=bool(run['start'].get('heap')),
                                     save=bool(run['start'].get('save')), totals=run['totals'], problems=problems))
         reasons['warnings'] += [f'run {number}: {w}' for w in run_warnings(run)]
@@ -181,10 +197,13 @@ def main(argv=None):
     parser.add_argument('--summary', type=Path, help='default: the log path + .summary.json')
     parser.add_argument('--allow-unfenced', action='store_true', help='accept a run without the heap fence')
     parser.add_argument('--min-windows', type=int, default=1, help='windows a country piece needs (a save section needs one)')
+    parser.add_argument('--max-unfenced', type=int, default=MAX_UNFENCED, help='regions a run may leave unfenced, each named')
     parser.add_argument('--print-only', action='store_true', help='print the go, write nothing')
     args = parser.parse_args(argv)
     if args.min_windows < 1:
         parser.error('--min-windows must be at least 1')
+    if args.max_unfenced < 0:
+        parser.error('--max-unfenced must not be negative')
     log = args.log or args.results / 'step_C' / 'a3_combined.jsonl'
     summary_path = args.summary or Path(f'{log}.summary.json')
     for path in (log, args.manifest):
@@ -199,13 +218,14 @@ def main(argv=None):
             print(f'note: no analyser summary ({summary_path}); the verdicts come from the log alone')
         elif not isinstance(summaries, list):
             raise ValueError('the summary is not a list of runs')
-        go, reasons = decide(runs, summaries, manifest, args.allow_unfenced, args.min_windows)
+        go, reasons = decide(runs, summaries, manifest, args.allow_unfenced, args.min_windows, args.max_unfenced)
     except (ValueError, KeyError, TypeError, json.JSONDecodeError, SystemExit) as error:
         print(f'star_go: {error}; no go written', file=sys.stderr)
         return 1
     reasons['inputs'] = dict(log=str(log), log_sha256=sha256(log), summary=str(summary_path),
                              summary_sha256=sha256(summary_path) if summary_path.is_file() else None,
-                             manifest=str(args.manifest), allow_unfenced=args.allow_unfenced, min_windows=args.min_windows)
+                             manifest=str(args.manifest), allow_unfenced=args.allow_unfenced, min_windows=args.min_windows,
+                             max_unfenced=args.max_unfenced)
     reasons['go'] = go
     for feature, verdict in reasons['pieces'].items():
         print(f'{"ON " if verdict["enable"] else "off"}  {feature}' + ('' if verdict['enable'] else f': {"; ".join(verdict["why"])}'))

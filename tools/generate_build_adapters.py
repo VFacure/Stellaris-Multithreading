@@ -320,7 +320,7 @@ def check_country_write_watch(build, watch, mask):
         raise SystemExit(f'{what}: owned list names must differ')
     scratch = watch.get('thread_scratch')
     if scratch is not None:
-        for name in ('initializer', 'acquire', 'release'):
+        for name in ('initializer', 'acquire', 'release', 'user'):
             check_routine(f'{what}.thread_scratch.{name}', dict(scratch[name], externals=[]))
         for key in ('tls_slot_offset', 'tls_guard_offset', 'pool_size', 'buffer_vtable_rva', 'buffer_size', 'element_size'):
             hexnum(scratch[key], f'{what}.thread_scratch.{key}')

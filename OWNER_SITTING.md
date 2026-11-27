@@ -36,7 +36,8 @@ because autosaves land there, then walks you through three sessions, in this ord
    mod, then tells you to unpause again.
 4. **At the end of session C only**, the window asks you to **save once**: pause, press Esc, click Save Game, keep the
    name it offers, click Save. When the game shows the save is done, press **Enter**. This lets the diagnostic watch a
-   save.
+   save. The save takes longer than usual, and the game may stop responding and its sound may stutter while it saves:
+   that is the diagnostic. Wait for it, and do not click in the game meanwhile.
 5. When the window says so, **pause and close the game** (Esc menu, Quit, Exit to desktop). Do not save again.
 
 The window counts the game days itself. It says when to keep the game running for a little longer.

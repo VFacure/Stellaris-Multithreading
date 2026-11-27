@@ -187,8 +187,8 @@ void write_watch_line() noexcept {
     const auto u = [](std::uint64_t value) { return static_cast<unsigned long long>(value); };
     const int n = std::snprintf(line, sizeof line,
         "{\"type\":\"save_watch\",\"saves\":%llu,\"watched\":%llu,\"serial\":%llu,\"stops\":%llu,\"refused\":%llu,"
-        "\"heap_retries\":%llu,\"loader_retries\":%llu,\"resumed_early\":%llu,\"suspended\":%llu,\"most_threads\":%llu}\n",
-        u(save.saves), u(save.watched), u(save.serial), u(stop.stops), u(stop.refused), u(stop.heap_retries),
+        "\"settle_retries\":%llu,\"heap_retries\":%llu,\"loader_retries\":%llu,\"resumed_early\":%llu,\"suspended\":%llu,\"most_threads\":%llu}\n",
+        u(save.saves), u(save.watched), u(save.serial), u(stop.stops), u(stop.refused), u(stop.settle_retries), u(stop.heap_retries),
         u(stop.loader_retries), u(stop.resumed_early), u(stop.suspended), u(stop.most_threads));
     if (n <= 0 || n >= static_cast<int>(sizeof line)) return;
     HANDLE file = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);

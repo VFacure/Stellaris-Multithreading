@@ -29,6 +29,23 @@ country class
 globals
 - every watched global lies in a writable section.
 
+owned lists (C-104; src/country_owned.hpp), for each list
+- the deleting destructor frees `object_size` bytes with the sized delete, and is the first slot of `vtable_rva`;
+- the candidate reads the list's pointer at `list_offset` and its int32 count at `count_offset` of its argument;
+- a list of ids: the candidate loads the registry global, masks the id with `index_mask`, compares the index with the
+  registry's count, loads the entry array, takes the object at the entry's object offset (stride 16) and compares the
+  object's id field with the id.
+
+thread scratch pool (C-104), the executable's thread_local
+- the initializer reads the TLS array (gs:[0x58]) at slot 0, adds `tls_slot_offset`, allocates `pool_size` bytes with
+  operator new, stores a vector table at every 0x18 bytes of the pool, and stores the pool into the slot;
+- the acquire tests the on-demand guard byte at `tls_guard_offset`, reads the slot, takes the last buffer of the first
+  vector (count at +0x14, data at +8) or allocates a `buffer_size`-byte buffer with the `buffer_vtable_rva` table, and
+  lowers the count;
+- the release compares the count with the capacity (+0x10), stores the buffer at data[count] and raises the count;
+- the user (the scratch site the sitting saw, under diplomacy) reads the slot through the TLS array, calls the acquire
+  and the release, and stores `element_size`-byte elements into a buffer.
+
 Exit code 0 when every fact holds, 1 with the first fact that does not.
 """
 import argparse
@@ -254,8 +271,112 @@ def check_globals(binary, section):
     return dict(count=len(section['globals']))
 
 
-def verify(binary, section):
+def checked(binary, name, routine):
+    digest, instructions = decode(binary, name, routine)
+    require(digest == routine['sha256'], f'{name}: the executable holds different bytes')
+    return instructions
+
+
+def rip_target(ins):
+    mem = next((o.mem for o in ins.operands if o.type == capstone.CS_OP_MEM and o.mem.base == x86.X86_REG_RIP), None)
+    return None if mem is None else ins.address + ins.size + mem.disp
+
+
+def number(value):
+    """A number as capstone spells it in an operand: below ten in decimal, otherwise in hex."""
+    return str(value) if value < 10 else hex(value)
+
+
+def has(texts, pattern, what):
+    require(any(re.fullmatch(pattern, t) for t in texts), what)
+
+
+def check_owned_list(binary, section, owned, candidate_code):
+    name = owned['name']
+    size, vtable = int(owned['object_size'], 16), int(owned['vtable_rva'], 16)
+    sized_delete = int(section['evidence']['sized_delete_rva'], 16)
+    deleting = checked(binary, f'{name}.deleting_destructor', owned['deleting_destructor'])
+    texts = [text(i) for i in deleting]
+    frees = [k for k, i in enumerate(deleting) if i.mnemonic == 'call' and i.operands[0].type == capstone.CS_OP_IMM
+             and i.operands[0].imm == sized_delete]
+    require(len(frees) == 1 and f'mov edx, {size:#x}' in texts[max(0, frees[0] - 3):frees[0]],
+            f'{name}: the deleting destructor frees object_size bytes')
+    slot = struct.unpack('<Q', binary.read(vtable, 8))[0] - binary.pe.OPTIONAL_HEADER.ImageBase
+    require(slot == int(owned['deleting_destructor']['rva'], 16), f'{name}: the first slot of vtable_rva is the deleting destructor')
+    code = candidate_code[owned['candidate']]
+    holder = next((text(i).split(',')[0][4:] for i in code[:16] if re.fullmatch(r'mov r\w+, rcx', text(i))), None)
+    require(holder is not None, f'{name}: the candidate keeps its argument in a register')
+    texts = [text(i) for i in code]
+    lo, co = int(owned['list_offset'], 16), int(owned['count_offset'], 16)
+    has(texts, rf'mov r\w+, qword ptr \[{holder} \+ {lo:#x}\]', f'{name}: the candidate reads the list at {lo:#x}')
+    has(texts, rf'(mov|movsxd) r\w+, dword ptr \[{holder} \+ {co:#x}\]', f'{name}: the candidate reads the count at {co:#x}')
+    fact = dict(object_size=hex(size), vtable=hex(vtable), argument_register=holder)
+    registry = owned.get('registry')
+    if registry is None:
+        return fact
+    glob = int(registry['global_rva'], 16)
+    require(int(registry['entry_stride'], 16) == 16, f'{name}: the tool reads a registry of 16-byte entries only')
+    wanted = [rf'and eax, {int(registry["index_mask"], 16):#x}',
+              None,   # the count compare, against the register the global was loaded into
+              None,   # the entry array, the same
+              r'add rcx, rcx',
+              rf'mov r\w+, qword ptr \[rax \+ rcx\*8 \+ {number(int(registry["entry_object_offset"], 16))}\]',
+              rf'cmp dword ptr \[r\w+ \+ {number(int(registry["object_id_offset"], 16))}\], e\w+']
+    sites = []
+    for k, ins in enumerate(code):
+        if ins.mnemonic != 'mov' or rip_target(ins) != glob:
+            continue
+        reg = text(ins).split(',')[0][4:]
+        wanted[1] = rf'cmp eax, dword ptr \[{reg} \+ {int(registry["count_offset"], 16):#x}\]'
+        wanted[2] = rf'mov rax, qword ptr \[{reg} \+ {int(registry["entries_offset"], 16):#x}\]'
+        window = texts[k + 1:k + 16]
+        if all(any(re.fullmatch(w, t) for t in window) for w in wanted):
+            sites.append(hex(ins.address))
+    require(sites, f'{name}: the candidate looks its ids up in the registry at {glob:#x} as the manifest says')
+    return dict(fact, registry_lookups=sites)
+
+
+def check_thread_scratch(binary, scratch, operator_new):
+    slot, guard = int(scratch['tls_slot_offset'], 16), int(scratch['tls_guard_offset'], 16)
+    pool, buffer_size = int(scratch['pool_size'], 16), int(scratch['buffer_size'], 16)
+    element = int(scratch['element_size'], 16)
+    init = checked(binary, 'thread_scratch.initializer', scratch['initializer'])
+    texts = [text(i) for i in init]
+    for wanted in [r'mov rax, qword ptr gs:\[0x58\]', rf'mov e\w+, {slot:#x}', r'add r\w+, qword ptr \[rax\]',
+                   rf'mov ecx, {pool:#x}', r'mov qword ptr \[r\w\w\], rax']:
+        has(texts, wanted, f'thread_scratch.initializer: {wanted}')
+    calls = [i.operands[0].imm for i in init if i.mnemonic == 'call' and i.operands[0].type == capstone.CS_OP_IMM]
+    require(calls == [operator_new], 'thread_scratch.initializer: its one call is operator new')
+    for vector in range(0, pool, 0x18):
+        at = r'\[rax\]' if not vector else rf'\[rax \+ {vector:#x}\]'
+        has(texts, rf'mov qword ptr {at}, rcx', f'thread_scratch.initializer: a vector table at pool+{vector:#x}')
+    acquire = checked(binary, 'thread_scratch.acquire', scratch['acquire'])
+    texts = [text(i) for i in acquire]
+    for wanted in [r'mov rax, qword ptr gs:\[0x58\]', rf'mov ebp, {guard:#x}', r'cmp byte ptr \[rsi \+ rbp\], 0',
+                   rf'mov r14d, {slot:#x}', r'mov rax, qword ptr \[r14 \+ rsi\]', r'cmp dword ptr \[rax \+ 0x14\], 0',
+                   rf'mov ecx, {buffer_size:#x}', r'mov rdi, qword ptr \[rax \+ rcx\*8 - 8\]', r'mov dword ptr \[rcx \+ 0x14\], eax']:
+        has(texts, wanted, f'thread_scratch.acquire: {wanted}')
+    tables = [rip_target(i) for k, i in enumerate(acquire[:-1]) if i.mnemonic == 'lea' and text(acquire[k + 1]) == 'mov qword ptr [rdi], rax']
+    require(tables == [int(scratch['buffer_vtable_rva'], 16)], f'thread_scratch.acquire: a new buffer gets buffer_vtable_rva')
+    release = checked(binary, 'thread_scratch.release', scratch['release'])
+    texts = [text(i) for i in release]
+    for wanted in [r'movsxd rax, dword ptr \[rcx \+ 0x14\]', r'mov ecx, dword ptr \[rcx \+ 0x10\]',
+                   r'mov qword ptr \[rcx \+ rdx\*8\], rax', r'inc dword ptr \[r14 \+ 0x14\]']:
+        has(texts, wanted, f'thread_scratch.release: {wanted}')
+    user = checked(binary, 'thread_scratch.user', scratch['user'])
+    texts = [text(i) for i in user]
+    targets = {i.operands[0].imm for i in user if i.mnemonic == 'call' and i.operands[0].type == capstone.CS_OP_IMM}
+    require({int(scratch['acquire']['rva'], 16), int(scratch['release']['rva'], 16)} <= targets,
+            'thread_scratch.user: calls the acquire and the release')
+    has(texts, r'mov \w+, qword ptr gs:\[0x58\]', 'thread_scratch.user: reads the TLS array')
+    has(texts, rf'mov ecx, {slot:#x}', 'thread_scratch.user: reads the slot')
+    has(texts, rf'mov dword ptr \[rax \+ rcx\*{element}\], e\w+', f'thread_scratch.user: stores {element}-byte elements')
+    return dict(slot=hex(slot), guard=hex(guard), pool_size=hex(pool), buffer_size=hex(buffer_size), element_size=element)
+
+
+def verify(binary, section, operator_new=None):
     facts = {}
+    candidate_code = {}
     digest, daily = decode(binary, 'daily_update', section['daily_update'])
     require(digest == section['daily_update']['sha256'], 'daily_update: the executable holds different bytes')
     digest, deleting = decode(binary, 'deleting_destructor', section['deleting_destructor'])
@@ -273,9 +394,15 @@ def verify(binary, section):
                 f'{name}: its one direct reference is the call site ({[hex(r) for r in references]})')
         require(daily_begin <= references[0] < daily_begin + section['daily_update']['size'], f'{name}: the call site is in the daily update')
         facts[name] = dict(check_site(daily, candidate), arguments=check_arguments(name, instructions))
+        candidate_code[name] = instructions
     facts['country_class'] = check_class(binary, section, deleting)
     facts['country_size'] = check_size(binary, section, daily)
     facts['globals'] = check_globals(binary, section)
+    for owned in section.get('owned_lists', []):
+        facts[f'owned:{owned["name"]}'] = check_owned_list(binary, section, owned, candidate_code)
+    if section.get('thread_scratch'):
+        require(operator_new is not None, "thread_scratch: needs the split enablers' operator new")
+        facts['thread_scratch'] = check_thread_scratch(binary, section['thread_scratch'], operator_new)
     return facts
 
 
@@ -308,7 +435,8 @@ def main():
         print(json.dumps(describe(binary, section), indent=2))
         return
     try:
-        facts = verify(binary, section)
+        operator_new = manifest.get('split_enablers', {}).get('operator_new', {}).get('rva')
+        facts = verify(binary, section, int(operator_new, 16) if operator_new else None)
     except Refused as refused:
         parser.exit(1, f'country_write_watch: refused: {refused}\n')
     result = dict(build_id=manifest['build_id'], status='passed', facts=facts,

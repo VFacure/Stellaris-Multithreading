@@ -74,13 +74,53 @@ nothing outside their country but the main random generator (`random_state` and 
 `0x1c2df80` via `0x8f6350` < `0x8f9450`, the finish path). The log is
 `research/private/4_6_0_6b23d65a/a3_run1_research_2245.jsonl`, with its summary beside it.
 
-What is left is **one run, in the one test sitting** (BACKLOG.md):
+The combined run (`research,projects,diplomacy,detection,save,heap`, 31 days and one save) is done too: the Star ran
+it in the sitting of 2026-11-27 (`research/Sitting 2026-11-27.md`). No piece read clean, and the run's 50,060
+protection failures (exactly ten a window) kept `star_go.py` from switching anything on.
+
+### The narrow re-verify: projects and diplomacy (C-104)
+
+C-104 named every shared write of those two pieces (`research/Country Daily Split.md`, *C-104*) and built the watch to
+tell them apart: each one writes memory its country owns (a special project, a situation) or the calling thread's own
+scratch pool, which the watch now reports as `owned`. The refused regions behind the protection failures are now
+`unfenced` lines. What is left is **one short run** that checks this in the game:
 
 | Choice | Game days | Why |
 |---|---|---|
-| `research,projects,diplomacy,detection,save,heap` | 31, then one save | Every candidate at once, with the heap fence (A7, below). Each trip line names its candidate, so one log answers for all four. Research comes again on a second save and month. `save` watches each section of the one save the owner makes at the end (below). |
+| `projects,diplomacy,heap` | 31, no save | The two pieces only, with the heap fence. No `save`: the save under the full watch crashed the game, and the save split is not this run's question. |
 
-Step 2 above becomes:
+1. Use `$b = "...\Stellaris Multithreading\build-merged"`. The previous run's log there was renamed to
+   `stellaris_mt_a3.sitting_2026-11-27.jsonl` (a byte-for-byte copy of the one in `research/private`), so this run's
+   `stellaris_mt_a3.jsonl` starts empty. If one is there, move it aside first: `star_go.py` reads every run in the file,
+   and an old run that fails blocks the go.
+2. Start Stellaris 4.6.0, load a copy of the save step C used, let a few days pass, pause.
+3. Inject:
+
+   ```powershell
+   $b = "$env:USERPROFILE\Desktop\Projects\Stellaris Multithreading\build-merged"
+   $game = (Get-Process stellaris).Id
+   & "$b\smt_inject.exe" $game "$b\stellaris_mt.dll" 0,1 0 projects,diplomacy,heap
+   ```
+
+   It must print `"completed":true` and `"initialization_status":0`.
+4. Unpause at **normal** speed for 31 game days, pause, close the game. Do not save.
+5. Read it and take the go:
+
+   ```powershell
+   $r = "research\private\4_6_0_6b23d65a\a3_projects_diplomacy_$(Get-Date -Format yyyy-MM-dd)"
+   New-Item -ItemType Directory "$r\step_C" -Force | Out-Null
+   Copy-Item "$b\stellaris_mt_a3.jsonl" "$r\step_C\a3_combined.jsonl"
+   .\.venv\Scripts\python.exe tools\analyze_write_watch.py "$r\step_C\a3_combined.jsonl" `
+       --manifest research\builds\4_6_0_6b23d65a\manifest.json --output "$r\step_C\a3_combined.jsonl.summary.json"
+   .\.venv\Scripts\python.exe tools\star_go.py $r
+   ```
+
+   `star_go.py` lists `piece_research` and `piece_detection` as not watched; that is expected. For projects and
+   diplomacy, read the analyser's lines: the sites the sitting saw as `heap` (`0x16b22b`, `0x8e3377`, `0x1a05107`,
+   `0x297415`/`0x297419`, `0x1aeb95f`) should now be `owned memory`, and each `unfenced:` line names a region the system
+   would not let the fence protect. A write that still reads `heap` is the next site to name.
+
+The combined run's own line, for reference:
 
 ```powershell
 & "$b\smt_inject.exe" $game "$b\stellaris_mt.dll" 0,1 0 research,projects,diplomacy,detection,save,heap
@@ -104,6 +144,15 @@ allocator's free lists, and globals nobody named.
 - `tools/analyze_write_watch.py` gives each candidate a verdict: `clean`, `clean apart from the random generator`
   (only `random_state` and `random_last`, which the per-country streams cover) or `touches shared state`. Writes into
   own blocks and writes by other threads are listed apart.
+- Memory the country owns outside its object (C-104): before the run starts, each window reads the objects the
+  subject's lists name for its candidate (manifest `owned_lists`: the projects piece's special projects and
+  situations) and the watching thread's scratch pool of the executable (`thread_scratch`: every script trigger borrows
+  its buffers from the calling thread's pool). A write there is logged as `owned` and does not count against the
+  candidate. An object another country's list names too stays `heap`, and the totals count it as `owned_contested`.
+- A region the system will not let the fence protect is logged once as an `unfenced` line (its allocation, size,
+  protection, type and the system's error) and skipped from then on; `protect_failures` now counts only what matters:
+  a watched country's or global's page that would not protect, a page whose protection could not be given back, and a
+  full span table.
 - The DLL refuses `heap` beside `mimalloc_heap` and `alloc_cache`, which own the same allocation routines. Step C
   injects the watch alone, so nothing changes there.
 - Cost: each window walks the address space to fence it and again to restore it. The model test fences 14 regions
@@ -156,6 +205,8 @@ routine made them, with the first call chain seen. Read it like this:
 | `read another country` (runs with `reads`) | The subtree reads those fields of other countries. | Safe on a worker only if no subtree writes those fields of its own country in the same pass. That second half is not in this log; see *Limits*. |
 | `(another thread)` | A thread other than the one in the daily update touched a watched object during a window. | Something else runs beside the daily update. Find it from the call chain before any split. |
 | `dropped` or `protection failures` above zero | The log is not the whole picture. | Do not conclude "nothing touched" from this run. |
+| `owned memory` (writes apart, not counted) | The run wrote an object its country's lists name (a special project, a situation), or its own thread's scratch pool (C-104). | Expected. The pieces check each day that no two empires name one object (`src/country_owned.hpp`). |
+| `unfenced:` lines | The system would not let the fence protect that region, so writes there were not seen. Nothing was changed there. | `star_go.py` accepts up to 16 named holes a run (`--max-unfenced`) and lists them; a hole the totals count but no line names refuses the run. |
 | `windows` far below `calls` | Most calls were not watched: `unknown_callers` in the totals line says how many reached a candidate without a registered country. | Read the totals line; a candidate has a caller the static check did not see. |
 
 **What the verdicts switch on (A7 option 1, C-102).** Each candidate is one evidence-gated feature: `research` is

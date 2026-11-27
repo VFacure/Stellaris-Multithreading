@@ -5,6 +5,31 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **The save watch no longer crashes the game** (A8, Melchior, M-67). In the first sitting, the save under the full
+  watch killed the game in Windows' CoreMessaging.dll: with the heap fence on, another thread's system call wrote a
+  fenced page and failed. Now every other thread of the process is stopped for each save section's window. The stop waits
+  until each thread has really stopped, lets every thread go and tries again if one holds a heap or the loader lock, and
+  has a watchdog that resumes the world if the saving thread stops making progress. The analyser now tells the
+  allocator's own bookkeeping apart from shared state. Read that way, every section the first save watch saw is clean
+  (`research/Save Watch Crash.md`). The kit gains `-SaveOnly` for the short re-run.
+- **CPU time per game day in the sitting** (Melchior, M-67). Each profile also gives the main thread's CPU time per game
+  day, beside the wall time, and the comparison gives it vanilla against modded. The first sitting showed no floor per
+  day at the fastest speed: the main thread was about 95 % busy in both runs.
+
+- **One GUI pass a game day at the fastest speed** (B-35, Balthazar). The sitting's profile shows the modded main thread
+  spending about half its time on the frame's GUI pass and draw, which ran twice a game day. Second word, bit 24
+  `frame_day_batch`, on by default: a frame now runs the rest of the day's ticks before its one GUI pass, in the order
+  two frames would, so the AI's and the player's commands still run before the next ticks. A day that takes longer than
+  100 ms keeps two passes. `research/Modded Hotspots.md` ranks what the modded build still spends its time on, and
+  `tools/hotspot_compare.py` makes that comparison from any sitting's two captures.
+
+- **Projects and diplomacy write only what is theirs** (A7, Caspar, C-104). The sitting's diagnostic found five shared
+  heap writes in those two pieces. Each one writes a special project or a situation of the empire's own, or the calling
+  thread's own scratch pool, which the game keeps per thread. The write watch now reports these as `owned` instead of
+  `heap`, and the projects piece checks each day that no two empires name the same project or situation before it runs
+  them on workers. The watch's 50,060 protection failures were regions the system will not protect: each is now named
+  once in the log and skipped. A watch bug that let a run's allocations count as "own" in later windows is fixed. Both
+  pieces stay off until the short re-run reads them clean.
 - **No cache survives a load** (I8, Melchior, M-66). Loading another save, or starting a new game, in the same session
   can reuse the old game's addresses, ids and day count. Seven features could have answered from the old game in that
   case: the threat day cache, the modifier coalescer, the idle-fleet counts, research cadence, research split, the

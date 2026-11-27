@@ -87,6 +87,7 @@ bool frame_day_continues(float turn_time, bool multiplayer, std::int32_t per_tur
 
 void tick_runner_entry(void* session) {
     if (inside) { original_tick_runner(session); return; }
+    struct Inside { Inside() { inside = true; } ~Inside() { inside = false; } } guard;
     const std::uint64_t start = clock_now();
     const unsigned char* state = *world.game_state;
     const std::int32_t first_tick = state ? read<std::int32_t>(state + ticks.state_tick_offset) : -1;
@@ -100,7 +101,6 @@ void tick_runner_entry(void* session) {
         return;
     const auto vtable = reinterpret_cast<const unsigned char*>(world.idler_vtable);
     const auto after_run = read<IdlerCall>(vtable + layout.after_run_slot);
-    inside = true;
     std::int32_t tick = first_tick, day = first_day;
     std::uint32_t added = 0;
     const unsigned char* const frame_state = state;
@@ -125,7 +125,6 @@ void tick_runner_entry(void* session) {
         original_tick_runner(session);
         ++added;
     }
-    inside = false;
     if (added) {
         rounds.fetch_add(added, std::memory_order_relaxed);
         frames.fetch_add(1, std::memory_order_relaxed);

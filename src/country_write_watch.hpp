@@ -95,6 +95,7 @@ struct WatchTotals {
     std::uint64_t owned_trips=0;       // writes by the watched thread into memory its window found owned (C-104)
     std::uint64_t owned_objects=0;     // blocks found owned, over all windows
     std::uint64_t owned_contested=0;   // objects the subject's lists name that another country's lists name too
+    std::uint64_t owned_unresolved=0;  // list entries that named no object: a day the projects piece would not split
     std::uint64_t unfenced_regions=0;  // allocations the system would not protect: holes in the fence, each logged
     std::uint64_t unfenced_bytes=0;    // their size
 };

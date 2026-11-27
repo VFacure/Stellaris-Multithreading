@@ -56,6 +56,7 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("weekly_jobs",), "weekly_jobs.daily_jobs"),
     (("weekly_ai",), "weekly_ai.planner"),
     (("tick_batch",), "tick_batch.check_tick"),
+    (("frame_day_batch",), "frame_day_batch.tick_runner"),
     (("mimalloc_heap",), "mimalloc_heap.malloc_base"), (("mimalloc_heap",), "mimalloc_heap.calloc_base"),
     (("mimalloc_heap",), "mimalloc_heap.realloc_base"), (("mimalloc_heap",), "mimalloc_heap.free_base"),
     (("mimalloc_heap",), "mimalloc_heap.msize_base"),

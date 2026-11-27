@@ -26,6 +26,11 @@ if ($Watch) {
         $lines += "{`"type`":`"save_section`",`"section`":`"$section`",`"site`":`"0x2e1000`"}`n"
     }
     [IO.File]::AppendAllText($log, $lines, (New-Object System.Text.UTF8Encoding($false)))
+    # With `save` (M-67): the line the DLL appends to stellaris_mt_save_watch.jsonl after a watched save (here at once).
+    if ($save -eq 'true') {
+        $watchLine = "{`"type`":`"save_watch`",`"saves`":1,`"watched`":71,`"serial`":0,`"stops`":71,`"refused`":0,`"settle_retries`":0,`"heap_retries`":0,`"loader_retries`":0,`"resumed_early`":0,`"suspended`":2556,`"most_threads`":36}`n"
+        [IO.File]::AppendAllText((Join-Path (Split-Path -Parent $Dll) 'stellaris_mt_save_watch.jsonl'), $watchLine, (New-Object System.Text.UTF8Encoding($false)))
+    }
 }
 Write-Output '{"completed":true,"loader_error":0,"initialization_status":0,"pending_thread":0,"module_base":140737488355328}'
 exit 0

@@ -173,6 +173,16 @@ spend less time per frame while you have fleets selected. It changes no save and
 in `stellaris_mt.ini`. A live test should watch that a selected fleet's route line follows a new order at once, and
 that a moving fleet's line never trails it for more than a moment.
 
+## Second-word bit 24: one GUI pass a game day at the fastest speed
+
+`frame_day_batch` is on by default. At the fastest speed a frame ran half a day of ticks, then the whole GUI pass and
+the draw; now it runs the rest of the day first, so the GUI and the draw run once a game day. A day that takes longer
+than 100 ms keeps two GUI passes, as before. Other speeds and the paused game are unchanged. In the profile, expect the
+main thread's GUI share to fall and the seconds per game day at the fastest speed to drop
+(`tools/hotspot_compare.py` splits the frame by call). It changes no save. Roll back by turning it off in
+`stellaris_mt.ini`. A live test should watch that pause, the speed buttons, clicks and event pop-ups still answer at
+once at the fastest speed, and that pausing on an event or a message still stops the game within a day of it.
+
 ## The one test sitting
 
 `OWNER_SITTING.md` is the owner's page; `tools/owner_sitting.ps1` runs it, in this order: the combined A3
@@ -193,8 +203,32 @@ stand-in game and injector, from both PowerShell editions, including a pause in 
 piece that opened a window and reads clean (or clean apart from the random generator) and every save section whose window
 ran and reads clean, plus `save_split` when there is one. `star_go_reasons.json` beside it says why each switch is in or
 out. A run with dropped trips, protection failures, no totals line or no heap fence switches nothing on
-(`--allow-unfenced` accepts a `-WithoutHeap` run). `tests/test_star_go.py` checks it on synthetic logs, and with
-`--mutations` that each of its rules is needed.
+(`--allow-unfenced` accepts a `-WithoutHeap` run). Regions the system would not let the fence protect are named in the
+log (`unfenced` lines, C-104): up to `--max-unfenced` (16) of them a run are accepted and listed; a hole the totals count
+but no line names refuses the run. `tests/test_star_go.py` checks it on synthetic logs, and with `--mutations` that each
+of its rules is needed.
+
+**Main-thread CPU per game day** (M-67). Every timed window also reads each game thread's cycles and CPU time at each
+date change (read-only). Each step's `cpu` in `summary.json` gives:
+- `main_thread_cpu_seconds_per_day` and its per-day median;
+- `main_thread_busy_share`, the main thread's CPU time over the wall time;
+- the process total.
+
+The comparison adds `main_thread_cpu_speedup`, the simulation's cost B against A, even where the wall clock would be
+paced. The first sitting had the main thread about 95 % busy at the fastest speed in both A and B, so there was no floor
+per day (`research/Save Watch Crash.md`, section 4).
+
+**The save watch's re-run** (M-67). The first sitting's save under `save,heap` crashed the game in Windows'
+CoreMessaging.dll: another thread's system call failed on a fenced page. The save watch now stops every other thread of
+the process for each section window (`src/world_stop.*`). Re-run it alone:
+
+    powershell -ExecutionPolicy Bypass -File tools\owner_sitting.ps1 -Save "<save>" -Steps C -SaveOnly -DiagnosticDays 1 -BuildDirectory build-melchior
+
+Then run `tools\star_go.py` on the results folder. `step_C\save_watch.jsonl` is the DLL's line for the save: windows,
+stops, refusals and early resumes. `research/Save Watch Crash.md` has the cause, the fix and what is left.
+
+**The narrow re-verify of projects and diplomacy** (C-104): one 31-day run with `projects,diplomacy,heap` and no save.
+`research/A3 Diagnostic Run.md`, *The narrow re-verify*, has the injector line and the three commands that read it.
 
 ## Second-word bit 46: the save split
 

@@ -21,6 +21,11 @@
 // it (research/A3 Diagnostic Run.md). That is why the four bits are evidence-gated (feature_names.hpp): off in a fresh
 // install, each one turned on by its own verdict.
 //
+// What a piece writes beyond its country's object, it writes into objects its country's lists name (C-104,
+// country_owned.hpp: the projects piece's special projects and situations) and into the calling thread's own scratch pool
+// (every script trigger borrows from it). The pass checks the first each day: it runs only when every entry names an
+// object and no object is named by two empires. The second holds by construction (a thread_local of the executable).
+//
 // What changes for the player: an AI empire's piece runs before the day's country loop instead of at its own turn in
 // it, and draws its random numbers from its own stream. Its messages reach the game state in country order, after all
 // the pieces ran.
@@ -40,6 +45,8 @@ bool country_piece_call(std::size_t index,void* first,void* second);
 // The piece index of a Feature2 bit, or SIZE_MAX.
 std::size_t piece_index(const SplitEnablersLayout& enablers,std::uint64_t feature2) noexcept;
 
-struct PieceCounts { std::uint64_t passes=0, empires=0, skipped_calls=0, deferred_calls=0; };
+// `refused_days`: days whose pass did not run because two empires' lists name one owned object, or an entry names none
+// (country_owned.hpp); every empire took the engine's own path those days.
+struct PieceCounts { std::uint64_t passes=0, empires=0, skipped_calls=0, deferred_calls=0, refused_days=0; };
 PieceCounts country_piece_counts(std::size_t index) noexcept;
 }

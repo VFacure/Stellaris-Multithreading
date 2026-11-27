@@ -17,6 +17,7 @@ stand-in, times the game days, samples the process, restores the owner's files a
 - A refused injection fails that step only; the game is closed and the files are restored all the same.
 - A game day that never ends stops the diagnostic under the one-minute rule, as a finding.
 - The fallback: session C alone with -WithoutHeap injects the four candidates and the save without the heap fence.
+- The save watch's re-run (M-67): session C alone with -SaveOnly watches the save alone, and keeps the DLL's save_watch line.
 - No go from the Star in time: the modded session runs on the release defaults alone, and nothing is put beside the DLL.
 - A go that names an unknown feature is refused the same way.
 - The go made in the pause by tools/star_go.py from the kit's own analysis is taken, and the modded session injects it.
@@ -178,7 +179,8 @@ def full_sitting(build):
             wall = steps[s]['stats']['mean_seconds_per_day']
             check(0.5 * wall < cpu['main_thread_cpu_seconds_per_day'] <= 1.1 * wall and cpu['main_thread_median_cpu_seconds_per_day'] > 0,
                   f'full sitting: step {s} main-thread CPU per day tracks the wall time of a busy loop ({cpu}, {wall})')
-            check(cpu['process_cpu_seconds_per_day'] > cpu['main_thread_cpu_seconds_per_day'],
+            check(cpu['process_cycles_per_day'] > cpu['main_thread_cycles_per_day'] and
+                  cpu['process_cpu_seconds_per_day'] > cpu['main_thread_median_cpu_seconds_per_day'] * 0.5,
                   f'full sitting: step {s} the process total includes the worker ({cpu})')
             check('readings' not in steps[s]['run'], f'full sitting: step {s} keeps no raw thread readings in its result')
         comparison = summary['comparison']
@@ -250,6 +252,25 @@ def without_heap(build):
         a3 = (world.out / 'step_C' / 'a3_combined.jsonl').read_text(encoding='utf-8-sig')
         check('"heap":false' in a3 and world.restored() and no_stand_in_left(world),
               'without heap: the log shows no heap fence, the files are restored and the game closed')
+
+
+def save_only(build):
+    """The save watch's re-run (M-67): step C alone with -SaveOnly watches the save and nothing else, the owner saves once,
+    and the DLL's save_watch line is kept with the step."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
+        world = World(base, build)
+        result, summary = world.run('-Steps', 'C', '-SaveOnly')
+        injected = world.injections()
+        step = summary['steps']['C']
+        check(result.returncode == 0 and step['status'] == 'passed' and len(injected) == 1 and injected[0]['mask'] == '0,1'
+              and injected[0]['watch'] == 'save,heap', f'save only: step C injects the save watch with the heap fence alone ({step["status"]}, {injected})')
+        check(step['save'] and step['save']['file'] == 'manual_save.sav', 'save only: the owner saves once')
+        kept = world.out / 'step_C' / 'save_watch.jsonl'
+        check(kept.exists() and '"type":"save_watch"' in kept.read_text(encoding='utf-8') and step['save_watch']['new_bytes'] > 0,
+              'save only: the save watch line is kept with the step')
+        a3 = (world.out / 'step_C' / 'a3_combined.jsonl').read_text(encoding='utf-8-sig')
+        check('"candidates":[]' in a3 and '"save":true' in a3 and '"heap":true' in a3, 'save only: the diagnostic log has no country candidate')
+        check(world.restored() and no_stand_in_left(world), 'save only: the files are restored and the game closed')
 
 
 def no_go(build):
@@ -343,6 +364,7 @@ def main():
         refused_injection(build)
         stalled_day(build)
         without_heap(build)
+        save_only(build)
         no_go(build)
         star_go_in_the_pause(build)
         wrong_build(build)

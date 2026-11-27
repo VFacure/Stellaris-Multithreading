@@ -12,7 +12,7 @@ which waits for the owner's A3 sitting to read clean for it. `tools/build.ps1` w
 set. `tools/hook_overlaps.py` checks that all of them, and every feature at once, install without a double detour
 or an overlapping write.
 
-On 4.6.0 (4_6_0_6b23d65a) 60 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
+On 4.6.0 (4_6_0_6b23d65a) 61 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
 bit is the power of two inside its word. Owners follow `BACKLOG.md`'s ranges. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
@@ -82,6 +82,7 @@ bit is the power of two inside its word. Owners follow `BACKLOG.md`'s ranges. Th
 | `galaxy_offscreen_skip` | 2 | 21 | on | Balthazar | standalone passed | disabled | `galaxy_offscreen_test` | A galaxy map system entry that is due but projects outside the viewport is neither prepared nor updated; it is refreshed with the engine's own refresh byte when it comes back on... |
 | `path_keep_days` | 2 | 22 | on | Balthazar | standalone passed | disabled | `path_cache_test` | A kept AI fleet path lasts across days until something the galaxy search reads changes (its parameters, the owner's path tables and intel, the relations, the storms, hyperlanes... |
 | `route_line_throttle` | 2 | 23 | on | Balthazar | standalone passed | disabled | `path_cache_test` | The route line of each of the player's selected fleets, asked for every drawn frame, is kept for 250 ms on the GUI thread and drawn again; the line can lag the fleet by that lon... |
+| `frame_day_batch` | 2 | 24 | on | Balthazar | standalone passed | disabled | `frame_day_batch_test` | At the fastest speed, a frame runs its batches of ticks up to the next day boundary before its one GUI pass and draw, at most 100 ms of them: a day reaches the GUI once instead... |
 | `numeric_resource_amount` | 2 | 42 | on | Melchior | standalone passed | disabled | `numeric_fixes_test` | CEconomyCountryModule::AddResource keeps whole units in 64 bits instead of wrapping above 2,147,483,647 (numeric_fixes.hpp; from stellaris-engine-fixes, Anodarai, MIT, resource_... |
 | `pulse_spread` | 2 | 43 | on | Melchior | standalone passed | disabled | `pulse_spread_test` | An AI country's on_monthly_pulse_country and on_yearly_pulse_country fire on its own day of the month and year instead of the first; each still fires once a month and once a yea... |
 | `ai_threat_day_cache` | 2 | 44 | on | Melchior | standalone passed | disabled | `threat_cache_test` | The system threat sum the AI asks from its own call sites is kept per thread for one game day, for AI countries only; the hostile_military_power trigger and human countries comp... |

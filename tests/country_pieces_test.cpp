@@ -24,6 +24,9 @@
 //   - over three weeks: the first call of a day runs one pass of every AI empire not killed today; each such empire's
 //     piece runs once that day, ahead, and its own call returns at once; human and killed empires run in their own call
 //     on the main thread; some pieces ran on workers; the date argument is the game state's date;
+//   - the projects piece (C-104) runs its pass only on a day when the objects its empires' lists name are apart: a day
+//     where two empires name one project, or a situation id the registry does not hold, runs no pass, and every
+//     empire's piece runs in its own call on the main thread;
 //   - a multiplayer session runs no pass.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -191,6 +194,15 @@ void model_piece(void* first,void* second) {
     at<std::uint64_t>(c,progress_offset)+=1;
 }
 
+// The projects piece's model (C-104): it only records where it ran.
+std::size_t projects_offset=0;
+std::atomic<long> projects_ran[countries], projects_on_main[countries];
+void model_projects(void* first,void*) {
+    const std::size_t i=index_of(static_cast<unsigned char*>(first)-projects_offset);
+    projects_ran[i].fetch_add(1);
+    if(GetCurrentThreadId()==main_thread) projects_on_main[i].fetch_add(1);
+}
+
 void commit(std::uintptr_t rva,std::size_t bytes,DWORD protection=PAGE_READWRITE) {
     const std::uintptr_t low=rva&~(page-1);
     check(VirtualAlloc(image+low,((rva+bytes-low)+page-1)&~(page-1),MEM_COMMIT,protection)!=nullptr,"commit a page of the fake image");
@@ -286,7 +298,8 @@ int main(int argc,char** argv) {
     check(piece<e.piece_count && e.pieces[piece].second==smt::PieceArgument::date,"the diplomacy piece takes the date");
     const std::size_t diplomacy_offset=watch.candidates[e.pieces[piece].candidate].country_offset;
     piece_offset=diplomacy_offset;
-    check(smt::configure_country_pieces(image,w,watch,e,smt::bit(smt::Feature2::piece_diplomacy)),"the pieces bind");
+    check(smt::configure_country_pieces(image,w,watch,e,smt::bit(smt::Feature2::piece_diplomacy)|smt::bit(smt::Feature2::piece_projects)),
+          "the pieces bind");
     *smt::piece_original_slot(piece)=&model_piece;
     const auto entry=reinterpret_cast<smt::CountryPiece>(smt::piece_entry_for(piece));
 
@@ -367,6 +380,71 @@ int main(int argc,char** argv) {
         for(std::size_t i=0;i<countries;++i) entry(country(i)+diplomacy_offset,expected_date);
         check(smt::country_piece_counts(piece).passes==before.passes+1,"after a load the same day runs a new pass");
         for(std::size_t i=0;i<countries;++i) check(ran[i].load()==1,"after a load each empire's piece runs once in the new game");
+        posted.clear();
+    }
+
+    // C-104: the projects piece's pass runs only when the objects its empires' lists name are apart.
+    {
+        const std::size_t projects=smt::piece_index(e,smt::bit(smt::Feature2::piece_projects));
+        check(projects<e.piece_count,"the build offers the projects piece");
+        projects_offset=watch.candidates[e.pieces[projects].candidate].country_offset;
+        *smt::piece_original_slot(projects)=&model_projects;
+        const auto projects_entry=reinterpret_cast<smt::CountryPiece>(smt::piece_entry_for(projects));
+        const smt::WatchOwnedList* pointers=nullptr;
+        const smt::WatchOwnedList* ids=nullptr;
+        for(std::size_t i=0;i<watch.owned_count;++i) (watch.owned[i].registry_global_rva?ids:pointers)=&watch.owned[i];
+        check(pointers && ids,"the projects candidate owns a list of pointers and a list of ids");
+        // One project and one situation per empire, each in the empire's own lists; the situations in the registry.
+        std::vector<unsigned char> objects(countries*(pointers->object_size+ids->object_size)+0x100,0);
+        std::vector<unsigned char*> project_list(countries), registry(0x100,0), situation_entries;
+        std::vector<std::uint32_t> situation_list(countries);
+        situation_entries.assign(countries*ids->registry_entry_stride/sizeof(unsigned char*)+2,nullptr);
+        commit(ids->registry_global_rva,8);
+        *reinterpret_cast<unsigned char**>(image+ids->registry_global_rva)=reinterpret_cast<unsigned char*>(registry.data());
+        *reinterpret_cast<void**>(reinterpret_cast<unsigned char*>(registry.data())+ids->registry_entries_offset)=situation_entries.data();
+        *reinterpret_cast<std::uint32_t*>(reinterpret_cast<unsigned char*>(registry.data())+ids->registry_count_offset)=countries;
+        for(std::size_t i=0;i<countries;++i) {
+            unsigned char* project=objects.data()+i*pointers->object_size;
+            unsigned char* situation=objects.data()+countries*pointers->object_size+i*ids->object_size;
+            *reinterpret_cast<const unsigned char**>(project)=image+pointers->vtable_rva;
+            *reinterpret_cast<const unsigned char**>(situation)=image+ids->vtable_rva;
+            const std::uint32_t id=0x03000000u|static_cast<std::uint32_t>(i);
+            at<std::uint32_t>(situation,ids->object_id_offset)=id;
+            *reinterpret_cast<unsigned char**>(reinterpret_cast<unsigned char*>(situation_entries.data())+
+                                               (id&ids->index_mask)*ids->registry_entry_stride+ids->registry_entry_object_offset)=situation;
+            project_list[i]=project;
+            situation_list[i]=id;
+            unsigned char* argument=country(i)+projects_offset;
+            at<unsigned char**>(argument,pointers->list_offset)=&project_list[i];
+            at<std::uint32_t>(argument,pointers->count_offset)=1;
+            at<std::uint32_t*>(argument,ids->list_offset)=&situation_list[i];
+            at<std::uint32_t>(argument,ids->count_offset)=1;
+        }
+        // Each day: the loop's calls, then whether a pass ran and where every empire's piece ran.
+        const auto run_day=[&](std::int32_t day,const char* what,bool pass) {
+            *reinterpret_cast<std::int32_t*>(state.data()+w.date_offset)=w.date_epoch+day*w.hours_per_day;
+            for(auto& r:projects_ran) r.store(0);
+            for(auto& r:projects_on_main) r.store(0);
+            const smt::PieceCounts before=smt::country_piece_counts(projects);
+            for(std::size_t i=0;i<countries;++i) projects_entry(country(i)+projects_offset,nullptr);
+            const smt::PieceCounts after=smt::country_piece_counts(projects);
+            bool once=true,on_main=true;
+            for(std::size_t i=0;i<countries;++i) { once=once && projects_ran[i].load()==1; on_main=on_main && projects_on_main[i].load()==1; }
+            if(pass) check(after.passes==before.passes+1 && after.refused_days==before.refused_days && once,what);
+            else check(after.passes==before.passes && after.refused_days==before.refused_days+1 && once && on_main,what);
+        };
+        run_day(240,"the projects pass runs on a day when every empire's objects are its own",true);
+        project_list[5]=project_list[6];
+        run_day(241,"a day where two empires name one project runs no pass: every piece runs in its own call",false);
+        project_list[5]=objects.data()+5*pointers->object_size;
+        situation_list[9]=0x03000000u|static_cast<std::uint32_t>(countries+1);
+        run_day(242,"a day where a situation id is not in the registry runs no pass",false);
+        situation_list[9]=0x03000000u|9u;
+        run_day(243,"the next day with the lists apart runs the pass again",true);
+        for(std::size_t i=0;i<countries;++i) {
+            at<std::uint32_t>(country(i)+projects_offset,pointers->count_offset)=0;
+            at<std::uint32_t>(country(i)+projects_offset,ids->count_offset)=0;
+        }
         posted.clear();
     }
 

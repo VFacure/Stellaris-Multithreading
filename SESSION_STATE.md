@@ -2,6 +2,135 @@
 
 Updated 2026-11-27.
 
+## 2026-11-27 (M-67, Melchior): the save watch's crash found and fixed (the world stop); CPU per game day in the kit
+
+`research/Save Watch Crash.md` has the evidence, the fix, the proof, what is left and the Star's re-run line. Nothing
+ran in the game.
+
+**The crash.** The Windows Application log has it at 03:53:28: `stellaris.exe` died in **CoreMessaging.dll**
+(10.0.26100.9818), exception `0xe0464645` (its fail-fast) at `+0x52094`. No game crash report was written.
+- `galactic_object`'s `save_section` line was written, so its window closed, and the game died in the next one.
+- The mechanism is the one C-101 named: with the heap fence, a system call into a fenced page fails rather than
+  trips. `tests/world_stop_test.cpp` reproduces it: a file read into a read-only page returns `ERROR_NOACCESS`.
+- The 4,992 country windows (17 minutes fenced) never met it: they run on the main thread inside the daily tick, which
+  is not pumping input. During a save, the input threads run while one thread saves.
+
+**The fix: the world stop** (`src/world_stop.*`, called from `save_split.cpp`'s `watched_call`). For each save section
+window, every other thread is suspended:
+- The stop waits until each one is waiting with the reason `Suspended`. It reads the thread list with
+  `NtQuerySystemInformation` into its own VirtualAlloc memory. `SuspendThread` and `GetThreadContext` return while a
+  thread can still be inside a read, writing memory.
+- The watchdog thread probes every heap lock, and the stop checks the loader lock. Either held means: let every thread
+  go and try again.
+- The thread list is read again until no new thread appears.
+- The watchdog resumes the world when the saving thread stands still for 2 s, or after 60 s.
+- A refused stop leaves the section unwatched, never listed.
+- After each watched save the DLL appends a `save_watch` line to `stellaris_mt_save_watch.jsonl` beside itself, and the
+  kit keeps it as `step_C\save_watch.jsonl`.
+
+**The verdicts.** Every heap write the saving thread made in the 14 sections was ntdll's heap code under the executable's
+`_malloc_base` or `_free_base`. `tools/analyze_write_watch.py` now reports such a write as `allocator`, apart, for save
+sections only. `tools/star_go.py` recomputes it the same way. Read again, all 12 distinct sections are clean; nine also
+had other threads' writes, which `star_go` refuses and the world stop removes.
+
+**The measurement.** There is no floor per day at the fastest speed. The turn time is 0, and a day is 2 frames with
+`tick_batch` (5 vanilla). The sampler's cycle counts put the main thread at 3.40 and 3.42 × 10⁹ cycles a second (A and
+B) of the 3.6 GHz clock: about 95 % busy in both. The kit (`Cpu-Stats` in `tools/owner_sitting.ps1`) now reads every
+thread's cycles and CPU time at each date change. Each step's `cpu` has the main thread's CPU seconds per day (mean and
+median), its busy share and the process total, and the comparison gains `main_thread_cpu_speedup`. `-SaveOnly` makes
+step C watch the save alone.
+
+**Proof.**
+- `tests/world_stop_test.cpp` (new, in `test.ps1`): 8 cases in a child process with a 60 s limit, and 8 of 8 source
+  mutations caught. Without the settle check, 46 and 81 reads failed inside stops (two runs).
+- `tests/save_sections_test.cpp` (watch mode): another thread stands still inside a window and runs after the save;
+  4 stops, none refused; the `save_watch` line.
+- `tests/test_save_sections.py`: the allocator rule's four cases, and 4 of 4 mutations of it caught.
+- `tests/test_owner_sitting.py`: the CPU measure in the full sitting, and a `-SaveOnly` case. The stand-in game spins
+  its loop and a worker, and writes its main thread's id at each start.
+- `tests/test_star_go.py` still passes (33 cases, 21 of 21 mutations).
+- `tools/lifecycle_audit.py` names the watchdog as the third kind of thread, and its test still catches 18 of 18
+  mutations.
+
+**Owned.** One read-only `git show` (to compare line endings) against the item's "never run git"; it changed nothing.
+
+**Files.**
+- New: `src/world_stop.cpp` and `src/world_stop.hpp`; `tests/world_stop_test.cpp`; `research/Save Watch Crash.md`.
+- Mine: `src/save_split.cpp`, `tests/save_sections_test.cpp`, `tests/test_save_sections.py`, `tools/owner_sitting.ps1`,
+  `tests/owner_sitting_fake_game.cpp`, `tests/owner_sitting_fake_inject.ps1`, `tests/test_owner_sitting.py`.
+- Shared, in small blocks:
+  - `tools/build.ps1`: `world_stop.cpp` on the DLL and save-test lines, and its test's build line;
+  - `tools/test.ps1`: one row;
+  - `tools/analyze_write_watch.py`: the allocator rule;
+  - `tools/star_go.py`: one argument;
+  - `tools/lifecycle_audit.py` and `tests/test_lifecycle_audit.py`: the third thread;
+  - TESTING, OWNER_SITTING and CHANGELOG.
+
+## 2026-11-27 (B-35, Balthazar): what the modded build still spends its time on; one GUI pass a day
+
+`research/Modded Hotspots.md` has the ranking and the fix. Nothing ran in the game.
+
+- **The profile.** The sitting's two captures (2271 save, modded B against vanilla A) compared per game day by the new
+  `tools/hotspot_compare.py` (report `owner_sitting_2026-11-27_0435/hotspots_B_vs_A.json`). The main thread is fully busy
+  in both. It spends 528 million cycles a game day in vanilla, 367 modded. Of the modded 367:
+  - the frame's GUI pass and draw take 190 (52 %), and ran twice a day;
+  - the tick takes 150 (41 %).
+  `render_cap` caps only frames drawn inside a tick, not the main loop's frame.
+- **Built: second word, bit 24, `frame_day_batch`** (on by default; needs `tick_batch`'s layout). At the fastest speed in
+  single player, the hook on the tick runner `0x1dc7a0` runs after the frame's first batch what the next frame would run
+  first, in its order: the idler's slot `+0x118`, CheckTick, and the tick runner. It stops at the day boundary (at most
+  10 ticks a frame), at 100 ms, on a round with no progress, or on another game state. A day reaches the GUI once
+  instead of twice. The expected gain on this save is between 1.1× and 1.35× over the current modded build; the Star's
+  next B and A runs measure it.
+- **Evidence.**
+  - `tools/frame_day_batch.py` proves every address from the instructions.
+  - `tests/frame_day_batch_test.cpp` runs the engine CheckTick (the `tick_batch` fixture) behind `tick_batch`'s hook: 30
+    days in 30 frames against 60, the run, slot `+0x118` and CheckTick order kept, AI commands before the next tick,
+    the budget, nine no-round cases, and 15 refusals.
+  - 15 of 15 source mutations were caught.
+  - `tests/test_hotspot_compare.py` (in `test.ps1`) catches 5 of 5 mutations of the tool.
+  - `hook_overlaps.py` passes on the release defaults and on `--all`.
+- **Recorded runs.**
+  - `build-balthazar\` (DLL `61a66e38…cd41eca`, `validation_build-balthazar.json`): 76 of 79 groups passed.
+  - The 3 failures were other lanes' work in flight at that moment: Caspar's write-watch test; the lifecycle audit on
+    Melchior's new `world_stop.cpp` thread (Melchior updated the audit at 05:58 and it passes now); and the I3 audit on
+    Melchior's `save_split.cpp` file calls (still failing on the current tree).
+  - The groups ran from a scratch copy of `test.ps1` that records a failed group and goes on, as in B-34.
+- **`build-merged\`.** Rebuilt at 05:55 (DLL `ea603c3c…2e12b5`, `frame_day_batch = on` in its INI). Caspar rebuilt it again
+  at 05:58 under C-104, which holds that folder. My recorded run on it raced his build, so his run is the record. The
+  sources his build compiles include this feature.
+- **Next targets, ranked in the note.** The fleet movement pass `0xf4cec0` (6 % of the modded main thread). At `0xc93ad7`
+  the AI weight cache's path costs what the engine routine did on this save (Caspar's feature).
+
+Files, mine: `src/frame_day_batch.*`, `tests/frame_day_batch_test.cpp`, `tools/frame_day_batch.py`,
+`tools/hotspot_compare.py`, `tests/test_hotspot_compare.py`, `research/Modded Hotspots.md`. Shared, my blocks only:
+`build_adapter.hpp`, `smt_api.hpp`, `feature_names.hpp`, `extension.cpp`, the generator and the regenerated adapters, both
+manifests, `build.ps1`, `test.ps1`, `hook_overlaps.py`, `adapter_test.cpp`, FEATURES.md (regenerated), CHANGELOG,
+TESTING.
+
+## 2026-11-27 (C-104, Caspar): projects and diplomacy, every shared write named; owned memory; the fence's holes
+
+`research/Country Daily Split.md`, *C-104*, has the sites and the reasoning; `research/A3 Diagnostic Run.md`, *The
+narrow re-verify*, has the run for the Star. Nothing ran in the game.
+
+- **Every non-RNG shared write of the two pieces is the empire's own or the thread's own.** Projects: `0x8e3377` (a
+  special project's days, from the list at `+0x60`) and `0x16b22b` (a situation's to-fire list, via `0xb99350`, from the
+  id list at `+0x48`). Diplomacy: `0x1a05107`/`0x1a05335`, `0x297415`/`0x297419` and `0x1aeb95f`, all in the executable's
+  thread_local scratch pool (initializer `0x12acb0`, TLS slot `+0x348`). Nothing needed deferring.
+- **The watch tells them apart** (`src/country_owned.hpp`; manifest `owned_lists` and `thread_scratch`; layout
+  `WatchOwnedList`, `WatchThreadScratch`): a write into an object the subject's lists name, or into the watching
+  thread's pool, is `owned`; an object two countries name stays heap (`owned_contested`); `owned_unresolved` counts list
+  entries naming no object. The watch refuses to start unless the two deleting destructors and the initializer hold their
+  reviewed bytes. `tools/country_write_watch.py` proves the facts and refused 15 of 15 wrong values.
+- **The projects pass checks ownership each day** (`owned_objects_apart`, `PieceCounts::refused_days`): an object named
+  by two empires, or an entry naming none (the engine would use the shared null situation), means no pass that day.
+- **The protection failures were the fence's**: regions the system refused to protect. Each is now an `unfenced` line,
+  logged once and skipped; `star_go.py --max-unfenced` (16) accepts named holes.
+- **Bug fixed:** `arm()`'s parameter `own_count` shadowed the own-block counter, so blocks stayed "own" in later windows.
+
+Shared files, my entries only: `src/build_adapter.hpp` (two structs, two fields), `tools/generate_build_adapters.py`
+(check and literal), the 4.6.0 manifest (`owned_lists`, `thread_scratch`), `TESTING.md`, `CHANGELOG.md`.
+
 ## 2026-11-27 (M-66, Melchior): cache invalidation on load and new game (I8, second half); the game epoch
 
 **Seven features could serve an old game's answer** after a load in the same process at the same day count, when the

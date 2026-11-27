@@ -1,11 +1,13 @@
 #include "country_pieces.hpp"
 #include "game_epoch.hpp"
+#include "country_owned.hpp"
 #include "country_safety_net.hpp"
 #include "country_split.hpp"
 #include "parallel_guard.hpp"
 #include "parallel_pool.hpp"
 #include "split_enablers.hpp"
 #include "weekly_ai.hpp"
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <limits>
@@ -20,6 +22,7 @@ using KillCheck=bool(*)(const void* country);
 struct Piece {
     bool enabled=false;
     CountryPiece original=nullptr;
+    std::size_t candidate=0;
     std::size_t country_offset=0;
     PieceArgument second=PieceArgument::none;
     // Main thread only: the country loop calls the piece from CCountry::DailyUpdate.
@@ -27,7 +30,8 @@ struct Piece {
     std::vector<unsigned char*> ahead;
     std::unordered_set<const unsigned char*> done;
     void* second_value=nullptr;
-    std::atomic<std::uint64_t> passes{0}, empires{0}, skipped{0}, deferred{0};
+    std::vector<const unsigned char*> named;   // run_pass's scratch: the objects today's empires' lists name
+    std::atomic<std::uint64_t> passes{0}, empires{0}, skipped{0}, deferred{0}, refused{0};
 };
 
 // Written once by configure_country_pieces before the hooks are enabled, then only read (except each Piece's
@@ -72,9 +76,26 @@ void collect(Piece& piece) {
     }
 }
 
+// A worker writes the objects its empire's lists name (country_owned.hpp: a project, a situation), so the pass runs only
+// when each object is named once, and every entry names one: two empires naming one object would write it from two
+// threads, and an entry that names none sends the engine to a shared null object.
+bool owned_objects_apart(Piece& piece) {
+    if(!candidate_owns_lists(watch,piece.candidate)) return true;
+    piece.named.clear();
+    for(unsigned char* country:piece.ahead) {
+        const OwnedWalk walk=for_each_owned_object(image,watch,piece.candidate,country+piece.country_offset,
+            [&piece](const unsigned char* object,std::size_t) { piece.named.push_back(object); });
+        if(walk.unresolved) return false;
+    }
+    std::sort(piece.named.begin(),piece.named.end());
+    return std::adjacent_find(piece.named.begin(),piece.named.end())==piece.named.end();
+}
+
 void run_pass(Piece& piece) {
     collect(piece);
     if(piece.ahead.empty()) return;
+    // Today every empire takes the engine's own path at its turn in the loop.
+    if(!owned_objects_apart(piece)) { piece.ahead.clear(); piece.refused.fetch_add(1,std::memory_order_relaxed); return; }
     piece.second_value=piece.second==PieceArgument::date?date_argument():nullptr;
     if(piece.second==PieceArgument::date && !piece.second_value) { piece.ahead.clear(); return; }
     const SplitStats stats=run_country_split(piece.ahead.size(),work,&piece,main_seed,nullptr);
@@ -105,6 +126,7 @@ bool configure_country_pieces(const unsigned char* base,const WeeklyAiLayout& we
         const SplitPiece& p=enablers.pieces[i];
         if(p.candidate>=watch.candidate_count) return false;
         pieces[i].enabled=(enabled&p.feature2)!=0;
+        pieces[i].candidate=p.candidate;
         pieces[i].country_offset=watch.candidates[p.candidate].country_offset;
         pieces[i].second=p.second;
         pieces[i].day=0;
@@ -151,6 +173,6 @@ PieceCounts country_piece_counts(std::size_t index) noexcept {
     if(index>=split_piece_capacity) return {};
     const Piece& p=pieces[index];
     return {p.passes.load(std::memory_order_relaxed),p.empires.load(std::memory_order_relaxed),
-            p.skipped.load(std::memory_order_relaxed),p.deferred.load(std::memory_order_relaxed)};
+            p.skipped.load(std::memory_order_relaxed),p.deferred.load(std::memory_order_relaxed),p.refused.load(std::memory_order_relaxed)};
 }
 }

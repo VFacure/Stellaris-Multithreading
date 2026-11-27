@@ -29,7 +29,13 @@
 //   - with `heap` (A7): a store into a heap block the run did not allocate is logged as `heap`, into the model image's
 //     own data as `image` with its RVA, and into a block the run allocated through the hooked allocation routines
 //     (malloc, calloc, realloc) as `own`; the run's own stack stays open; another thread's heap store is counted; every
-//     value lands, and every fenced region has its protection back after the call.
+//     value lands, and every fenced region has its protection back after the call;
+//   - a block a run allocated is its own in that window only: written in a later window, it is heap;
+//   - with `heap` (C-104): a store into an object the subject's lists name, or into the watching thread's scratch pool
+//     (found through slot 0 of the thread's TLS array), is `owned`; an object another country's list names too is heap
+//     and counted as contested;
+//   - a region whose protection the system refuses is logged once as `unfenced`, not tried again, and is no protection
+//     failure; a watched country's page that refuses still is one.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "MinHook.h"
@@ -603,7 +609,23 @@ void* arena_realloc(void* block,std::size_t size) {
 }
 void arena_free(void*) {}
 
-// The heap fence (watch_heap, A7). Candidate 0 is chosen with `heap`; the watch's allocation entries stand for the
+// The system's VirtualProtect, hooked for the refused-region case: it refuses to lower the protection of any page of
+// [refuse_begin, refuse_end), as the system does for memory it will not let a process protect.
+using ProtectRoutine=BOOL(WINAPI*)(LPVOID,SIZE_T,DWORD,PDWORD);
+ProtectRoutine system_protect=nullptr;
+std::uintptr_t refuse_begin=0,refuse_end=0;
+unsigned refused_attempts=0;
+BOOL WINAPI refusing_protect(LPVOID at,SIZE_T size,DWORD protection,PDWORD old) {
+    const auto begin=reinterpret_cast<std::uintptr_t>(at);
+    if(begin<refuse_end && begin+size>refuse_begin && (protection==PAGE_READONLY || protection==PAGE_NOACCESS)) {
+        ++refused_attempts;
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    return system_protect(at,size,protection,old);
+}
+
+// The heap fence (watch_heap, A7). Candidates 0 and 1 are chosen with `heap`; the watch's allocation entries stand for the
 // executable's _malloc_base, _calloc_base, _realloc_base and _free_base, and call the arena above.
 int heap_mode() {
     const auto& w=world.build->weekly_ai;
@@ -630,12 +652,17 @@ int heap_mode() {
     const DWORD shared_before=protection_of(shared);
     check(shared_before==PAGE_READWRITE,"the shared block lies on a plain read-write page");
 
-    const std::uint32_t choice=1u|smt::watch_heap;
+    const std::uint32_t choice=1u|2u|smt::watch_heap;
     check(smt::configure_country_write_watch(world.image,world.build->image_size,w,layout,choice,log_path.c_str()),"the watch binds with heap");
     check(MH_Initialize()==MH_OK,"MinHook starts");
+    void* protect_routine=reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"),"VirtualProtect"));
     check(MH_CreateHook(reinterpret_cast<void*>(models[0]),reinterpret_cast<void*>(smt::watch_candidate_entries[0]),
-                        reinterpret_cast<void**>(&smt::original_watch_candidates[0]))==MH_OK && MH_EnableHook(MH_ALL_HOOKS)==MH_OK,
-          "hook candidate 0");
+                        reinterpret_cast<void**>(&smt::original_watch_candidates[0]))==MH_OK &&
+          MH_CreateHook(reinterpret_cast<void*>(models[1]),reinterpret_cast<void*>(smt::watch_candidate_entries[1]),
+                        reinterpret_cast<void**>(&smt::original_watch_candidates[1]))==MH_OK &&
+          MH_CreateHook(protect_routine,reinterpret_cast<void*>(&refusing_protect),reinterpret_cast<void**>(&system_protect))==MH_OK &&
+          MH_EnableHook(MH_ALL_HOOKS)==MH_OK,
+          "hook candidates 0 and 1, and the system's VirtualProtect");
     check(has(log_lines().front(),"\"heap\":true"),"the start line says the heap is fenced");
 
     const std::uint32_t subject=1,other=3;
@@ -684,12 +711,141 @@ int heap_mode() {
     check(protection_of(shared)==shared_before && protection_of(world.image+data_rva)==PAGE_READWRITE &&
           protection_of(world.registry)==PAGE_READWRITE && protection_of(world.entries)==PAGE_READWRITE &&
           protection_of(world.country(other))==PAGE_READWRITE,"every fenced region has its protection back");
+    // A block a run allocated is its own in that window only: the next window's run writing it writes heap.
+    {
+        auto* kept=static_cast<unsigned char*>(own_made.at(0));
+        scripts[0]={{Op::write32,kept+16,0xb1}};
+        const auto earlier=smt::country_write_watch_totals();
+        models[0](world.argument(0,subject),nullptr,nullptr,nullptr);
+        const auto now=smt::country_write_watch_totals();
+        // (The run's own copy of its script is heap too: the C runtime's heap is not the model arena.)
+        check(*reinterpret_cast<std::uint32_t*>(kept+16)==0xb1 && now.own_trips==earlier.own_trips && now.heap_trips>earlier.heap_trips,
+              "a block allocated in an earlier window is heap in the next one, not the new run's own ("+
+              std::to_string(now.own_trips-earlier.own_trips)+" own, "+std::to_string(now.heap_trips-earlier.heap_trips)+" heap, "+
+              std::to_string(now.windows-earlier.windows)+" windows)");
+    }
+
+    // C-104: memory a window finds owned before the run starts. The projects candidate (1) owns the objects its lists
+    // name, unless another country's list names one too; every candidate owns the watching thread's scratch pool.
+    {
+        check(layout.owned_count==2 && layout.thread_scratch.initializer.size,"the reviewed layout names two owned lists and the scratch pool");
+        const smt::WatchOwnedList* pointers=nullptr;
+        const smt::WatchOwnedList* ids=nullptr;
+        for(std::size_t i=0;i<layout.owned_count;++i) (layout.owned[i].registry_global_rva?ids:pointers)=&layout.owned[i];
+        check(pointers && ids && pointers->candidate==1 && ids->candidate==1,"one list of pointers and one of ids, both the projects candidate's");
+        const auto& scratch=layout.thread_scratch;
+        auto* region=static_cast<unsigned char*>(VirtualAlloc(nullptr,8*page,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE));
+        check(region!=nullptr,"the owned objects' region");
+        unsigned char* project=region;              // named by the subject only
+        unsigned char* contested=region+0x400;      // named by the subject and by country `other`
+        unsigned char* situation=region+page;       // found through the registry under its id
+        unsigned char* registry=region+2*page;
+        unsigned char* registry_entries=registry+0x100;
+        unsigned char* lists=region+3*page;
+        unsigned char* tls_block=region+4*page;
+        unsigned char* pool=region+5*page;
+        unsigned char* pool_data=pool+0x100;
+        unsigned char* buffer=pool+0x200;
+        unsigned char* elements=pool+0x300;
+        unsigned char* nobody=region+6*page;        // heap nobody owns
+        const auto put=[](unsigned char* at,const void* value) { *reinterpret_cast<const void**>(at)=value; };
+        const auto put32=[](unsigned char* at,std::uint32_t value) { *reinterpret_cast<std::uint32_t*>(at)=value; };
+        put(project,world.image+pointers->vtable_rva);
+        put(contested,world.image+pointers->vtable_rva);
+        const std::uint32_t situation_id=0x2000003;
+        put(situation,world.image+ids->vtable_rva);
+        put32(situation+ids->object_id_offset,situation_id);
+        world.commit(ids->registry_global_rva,8);
+        world.at<unsigned char*>(ids->registry_global_rva)=registry;
+        put(registry+ids->registry_entries_offset,registry_entries);
+        put32(registry+ids->registry_count_offset,8);
+        put(registry_entries+(situation_id&ids->index_mask)*ids->registry_entry_stride+ids->registry_entry_object_offset,situation);
+        unsigned char* mine=static_cast<unsigned char*>(world.argument(1,subject));
+        unsigned char* theirs=static_cast<unsigned char*>(world.argument(1,other));
+        put(lists,project); put(lists+8,contested);
+        put(lists+0x100,contested);
+        put32(lists+0x200,situation_id);
+        put(mine+pointers->list_offset,lists); put32(mine+pointers->count_offset,2);
+        put(mine+ids->list_offset,lists+0x200); put32(mine+ids->count_offset,1);
+        put(theirs+pointers->list_offset,lists+0x100); put32(theirs+pointers->count_offset,1);
+        // The scratch pool: the guard set, one buffer in the first vector, an empty second vector.
+        tls_block[scratch.tls_guard_offset]=1;
+        put(tls_block+scratch.tls_slot_offset,pool);
+        put(pool+8,pool_data); put32(pool+0x10,4); put32(pool+0x14,1);
+        put(pool+0x18+8,pool_data+0x80); put32(pool+0x18+0x10,2); put32(pool+0x18+0x14,0);
+        put(pool_data,buffer);
+        put(buffer,world.image+scratch.buffer_vtable_rva); put(buffer+8,elements); put32(buffer+0x10,8);
+        // The thread's TLS array (TEB+0x58) with slot 0 on the model block, for this one call; the other slots unchanged.
+        auto** array_slot=reinterpret_cast<unsigned char***>(reinterpret_cast<unsigned char*>(NtCurrentTeb())+0x58);
+        unsigned char** system_array=*array_slot;
+        unsigned char* model_array[16]{};
+        for(std::size_t i=1;system_array && i<16;++i) model_array[i]=system_array[i];
+        model_array[0]=tls_block;
+        scripts[1]={{Op::write32,project+0x20,0xc1},{Op::write32,situation+0x35c,0xc2},{Op::write32,pool+0x14,0xc3},
+                    {Op::write32,elements+8,0xc4},{Op::write32,contested+0x20,0xc5},{Op::write32,nobody+0x10,0xc6}};
+        const auto earlier=smt::country_write_watch_totals();
+        *array_slot=model_array;
+        models[1](world.argument(1,subject),nullptr,nullptr,nullptr);
+        *array_slot=system_array;
+        smt::flush_country_write_watch();
+        const auto now=smt::country_write_watch_totals();
+        check(*reinterpret_cast<std::uint32_t*>(project+0x20)==0xc1 && *reinterpret_cast<std::uint32_t*>(situation+0x35c)==0xc2 &&
+              *reinterpret_cast<std::uint32_t*>(pool+0x14)==0xc3 && *reinterpret_cast<std::uint32_t*>(elements+8)==0xc4 &&
+              *reinterpret_cast<std::uint32_t*>(contested+0x20)==0xc5 && *reinterpret_cast<std::uint32_t*>(nobody+0x10)==0xc6,
+              "every store into owned memory lands");
+        // Found owned: the project and the situation; the pool, its two vectors' arrays, the buffer and its elements.
+        check(now.owned_objects==earlier.owned_objects+7 && now.owned_contested==earlier.owned_contested+1,
+              "the window finds the subject's two objects and the pool's five blocks owned, and the shared object contested ("+
+              std::to_string(now.owned_objects-earlier.owned_objects)+" owned, "+std::to_string(now.owned_contested-earlier.owned_contested)+" contested)");
+        // Exactly four owned: the contested object and the heap nobody owns are not. (The heap count also holds the
+        // C runtime's own writes for the run's copy of its script.)
+        check(now.owned_trips==earlier.owned_trips+4 && now.heap_trips>=earlier.heap_trips+2,
+              "stores into the project, the situation and the scratch pool are owned; into the contested object and other heap, heap ("+
+              std::to_string(now.owned_trips-earlier.owned_trips)+" owned, "+std::to_string(now.heap_trips-earlier.heap_trips)+" heap)");
+        check(trips_with({std::string("\"candidate\":\"")+layout.candidates[1].name+"\"","\"target\":\"owned\""}).size()==1,
+              "the owned stores are one trip line under the projects candidate");
+        for(std::size_t offset=0;offset<7*page;offset+=page) check(protection_of(region+offset)==PAGE_READWRITE,"the owned region has its protection back");
+        put32(mine+pointers->count_offset,0); put32(mine+ids->count_offset,0); put32(theirs+pointers->count_offset,0);
+        VirtualFree(region,0,MEM_RELEASE);
+    }
+
+    // A region the system will not protect is a hole in the fence: logged once, skipped from then on, and no protection
+    // failure. A watched country's page that will not protect is one.
+    {
+        auto* hole=static_cast<unsigned char*>(VirtualAlloc(nullptr,page,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE));
+        check(hole!=nullptr,"a region to refuse");
+        refuse_begin=reinterpret_cast<std::uintptr_t>(hole); refuse_end=refuse_begin+page;
+        scripts[0]={{Op::write64,hole+0x10,0xd1}};
+        const auto earlier=smt::country_write_watch_totals();
+        models[0](world.argument(0,subject),nullptr,nullptr,nullptr);
+        const unsigned attempts=refused_attempts;
+        models[0](world.argument(0,subject),nullptr,nullptr,nullptr);
+        smt::flush_country_write_watch();
+        const auto now=smt::country_write_watch_totals();
+        std::size_t lines=0;
+        for(const auto& line:log_lines()) if(has(line,"\"type\":\"unfenced\"") && has(line,"\"allocation\":\""+hex(refuse_begin)+"\"")) ++lines;
+        check(*reinterpret_cast<std::uint64_t*>(hole+0x10)==0xd1 && attempts>=1 && refused_attempts==attempts &&
+              now.unfenced_regions==earlier.unfenced_regions+1 && now.unfenced_bytes==earlier.unfenced_bytes+page &&
+              now.protect_failures==earlier.protect_failures && lines==1 &&
+              trips_with({"\"target\":\"heap\"","\"address\":\""+hex(refuse_begin+0x10)+"\""}).empty(),
+              "a refused region is one unfenced line, tried once, no protection failure, its store untrapped ("+
+              std::to_string(refused_attempts)+" attempts, "+std::to_string(lines)+" lines, "+
+              std::to_string(now.protect_failures-earlier.protect_failures)+" failures)");
+        refuse_begin=reinterpret_cast<std::uintptr_t>(world.country(other)); refuse_end=refuse_begin+page;
+        scripts[0]={};
+        models[0](world.argument(0,subject),nullptr,nullptr,nullptr);
+        check(smt::country_write_watch_totals().protect_failures>now.protect_failures,"a watched country's page that will not protect is a protection failure");
+        refuse_begin=refuse_end=0;
+        VirtualFree(hole,0,MEM_RELEASE);
+    }
+
     // Outside a window nothing trips, and an allocation is nobody's own.
+    const auto settled=smt::country_write_watch_totals();
     void* outside=smt::watch_malloc_entry(64);
     store32(reinterpret_cast<volatile std::uint32_t*>(shared+0x80),1);
     store32(reinterpret_cast<volatile std::uint32_t*>(outside),2);
     const auto later=smt::country_write_watch_totals();
-    check(later.heap_trips==after.heap_trips && later.own_trips==after.own_trips && later.windows==after.windows,
+    check(later.heap_trips==settled.heap_trips && later.own_trips==settled.own_trips && later.windows==settled.windows,
           "outside a window the heap is open and nothing is counted");
     smt::watch_free_entry(outside);
     for(void* block:own_made) smt::watch_free_entry(block);

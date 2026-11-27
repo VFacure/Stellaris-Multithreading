@@ -38,6 +38,7 @@
 #include "combat_skip_empty.hpp"
 #include "mega_afford_cache.hpp"
 #include "tick_batch.hpp"
+#include "frame_day_batch.hpp"
 #include "fleet_power_cache.hpp"
 #include "fleet_upgrade_cache.hpp"
 #include "fleet_reinforce_throttle.hpp"
@@ -268,6 +269,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // Tick batching (Melchior): CheckTick, which it hooks, and HandleTurnTick, whose AI and day ticks it respects.
     if((config.features&smt::tick_batch) && !smt::tick_batch_routines_match(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Frame day batch (Balthazar, B-35): the tick runner it hooks, the idler frame, the per-frame slot and the slot run
+    // after each batch, the in-game idler's vtable, and tick_batch's CheckTick and globals.
+    if((config.features2&smt::bit(smt::Feature2::frame_day_batch)) &&
+       (!smt::tick_batch_routines_match(base,*build) || !smt::frame_day_batch_routines_match(base,*build))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     if((config.features&smt::render_cap) && !smt::render_cap_routines_match(base,*build)) {
@@ -567,6 +574,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_tick_batch(build->tick_batch,smt::tick_batch_globals(base,build->tick_batch));
         if(MH_CreateHook(check,reinterpret_cast<void*>(&smt::check_tick_entry),
                          reinterpret_cast<void**>(&smt::original_check_tick))!=MH_OK || MH_QueueEnableHook(check)!=MH_OK)
+            return smt::hook_error;
+    }
+    if(config.features2&smt::bit(smt::Feature2::frame_day_batch)) {
+        // CheckTick is called at its entry, so it runs behind tick_batch's hook whenever that is on.
+        void* runner=base+build->frame_day_batch.tick_runner.rva;
+        smt::configure_frame_day_batch(*build,smt::frame_day_world(base,*build));
+        if(MH_CreateHook(runner,reinterpret_cast<void*>(&smt::tick_runner_entry),
+                         reinterpret_cast<void**>(&smt::original_tick_runner))!=MH_OK || MH_QueueEnableHook(runner)!=MH_OK)
             return smt::hook_error;
     }
     if(config.features&smt::mimalloc_heap) {
