@@ -29,7 +29,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -1564,6 +1564,24 @@ def check_galaxy_offscreen(build, g):
         raise SystemExit(f'{name}.margin_px must be 1 to 2048')
 
 
+# Scripted trigger cache (Melchior, M-61; backlog C7): the scripted trigger evaluation, hooked inside the AI weight cache's
+# window; tools/scripted_trigger_cache.py proves it.
+def check_scripted_trigger(build, t, mask):
+    name = f'{build}.scripted_trigger_cache'
+    if mask & FEATURES['ai_weight_cache'] == 0:
+        raise SystemExit(f'{name}: needs ai_weight_cache qualified (the country AI update window and the scope key)')
+    check_routine(name + '.evaluate', t['evaluate'])
+    for key in ('vtable', 'resolve', 'instance_offset', 'bad_variant_access'):
+        hexnum(t[key], f'{name}.{key}')
+
+
+def scripted_trigger_literal(manifest, mask):
+    if not mask & FEATURES['scripted_trigger_cache']:
+        return '{}'
+    r = manifest['scripted_trigger_cache']['evaluate']
+    return f'{{{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}}}'
+
+
 def galaxy_offscreen_literal(manifest, mask):
     if not mask & FEATURES['galaxy_offscreen_skip']:
         return '{}'
@@ -1816,6 +1834,10 @@ def load(path):
         check_galaxy_offscreen(build, manifest['galaxy_offscreen_skip'])
     elif 'galaxy_offscreen_skip' in manifest:
         raise SystemExit(f'{build}: galaxy off-screen data present while the feature is not qualified')
+    if mask & FEATURES['scripted_trigger_cache']:
+        check_scripted_trigger(build, manifest['scripted_trigger_cache'], mask)
+    elif 'scripted_trigger_cache' in manifest:
+        raise SystemExit(f'{build}: scripted trigger cache data present while the feature is not qualified')
     if mask & sum(FEATURES[f] for f in PATH_CACHE_FEATURES):
         check_path_cache(build, manifest['path_cache'], mask)
     elif 'path_cache' in manifest:
@@ -1972,7 +1994,8 @@ def adapter_header(manifest, mask):
               f'    {numeric_fixes_literal(manifest, mask)},',
               f'    {pulse_spread_literal(manifest, mask)},',
               f'    {threat_cache_literal(manifest, mask)},',
-              f'    {galaxy_offscreen_literal(manifest, mask)}',
+              f'    {galaxy_offscreen_literal(manifest, mask)},',
+              f'    {scripted_trigger_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

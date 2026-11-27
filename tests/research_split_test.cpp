@@ -50,7 +50,6 @@ std::size_t stride=0;
 struct Calls { std::uint32_t engine[countries][categories]; std::uint32_t on_main[countries][categories]; std::int64_t got[countries][categories]; };
 Calls* calls=nullptr;
 DWORD main_thread=0;
-std::uint32_t daily_calls=0;
 
 unsigned char* country(std::size_t i) { return array+i*stride; }
 unsigned char* status(std::size_t i) { return country(i)+build->research_cadence.status_offset; }
@@ -60,11 +59,18 @@ std::size_t index_of(const void* s) { return (static_cast<const unsigned char*>(
 ENGINE std::int64_t* model_modifier(void* s,std::int64_t* out,std::uint8_t category,void*) {
     const std::size_t i=index_of(s);
     if(category<categories) {
-        ++*reinterpret_cast<volatile std::uint32_t*>(&calls->engine[i][category]);
-        if(GetCurrentThreadId()==main_thread) ++*reinterpret_cast<volatile std::uint32_t*>(&calls->on_main[i][category]);
+        auto& engine_count=*reinterpret_cast<volatile std::uint32_t*>(&calls->engine[i][category]);
+        engine_count=engine_count+1;
+        if(GetCurrentThreadId()==main_thread) {
+            auto& main_count=*reinterpret_cast<volatile std::uint32_t*>(&calls->on_main[i][category]);
+            main_count=main_count+1;
+        }
     }
     // A lazy country keeps a cache in its own object: a write the fence forbids.
-    if(*reinterpret_cast<volatile std::uint32_t*>(country(i)+lazy_offset)) ++*reinterpret_cast<volatile std::uint64_t*>(country(i)+cache_offset);
+    if(*reinterpret_cast<volatile std::uint32_t*>(country(i)+lazy_offset)) {
+        auto& cache=*reinterpret_cast<volatile std::uint64_t*>(country(i)+cache_offset);
+        cache=cache+1;
+    }
     *out=category<categories?*reinterpret_cast<volatile std::int64_t*>(static_cast<unsigned char*>(s)+truth_offset+8*category):0;
     return out;
 }
@@ -75,7 +81,6 @@ ENGINE std::uintptr_t model_daily(void* s,void*,void*,void*) {
         smt::research_modifier_entry(s,&out,c,nullptr);
         calls->got[i][c]=out;
     }
-    ++daily_calls;
     return 0;
 }
 
@@ -195,7 +200,8 @@ int main(int argc,char** argv) {
     set_day(121);
     {
         std::int64_t out=0;
-        check(!smt::research_split_value(status(4),field<std::uint32_t>(4,w.country_id_offset),121,0,&out),"yesterday's values are not today's");
+        check(smt::research_split_value(status(2),field<std::uint32_t>(2,w.country_id_offset),120,0,&out) && out==truth(2,0,120),"an empire at war was computed ahead yesterday");
+        check(!smt::research_split_value(status(2),field<std::uint32_t>(2,w.country_id_offset),121,0,&out),"yesterday's values are not today's");
     }
     // Multiplayer: no pass at all.
     std::vector<unsigned char> session(build->multiplayer.flag_offset+0x10,0);

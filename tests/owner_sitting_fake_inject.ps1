@@ -1,0 +1,20 @@
+# A stand-in for smt_inject.exe in the dry run of tools/owner_sitting.ps1 (tests/test_owner_sitting.py). It loads
+# nothing. It records its arguments (one JSON line in $env:SMT_FAKE_INJECT_LOG), prints the injector's result line, and
+# for a country write watch choice appends a start line and a totals line to stellaris_mt_a3.jsonl beside the DLL, as
+# the real watch does. $env:SMT_FAKE_INJECT_FAIL=1 makes it fail the way a refused injection does (exit 8).
+param([string]$ProcessId, [string]$Dll, [string]$Mask, [string]$Chunk, [string]$Watch)
+$record = [ordered]@{ pid = $ProcessId; dll = $Dll; mask = $Mask; chunk = $Chunk; watch = $Watch } | ConvertTo-Json -Compress
+Add-Content -LiteralPath $env:SMT_FAKE_INJECT_LOG -Value $record -Encoding UTF8
+if ($env:SMT_FAKE_INJECT_FAIL -eq '1') {
+    [Console]::Error.WriteLine('Feature bits 1,0 are not qualified for the stand-in. No DLL loaded.')
+    exit 8
+}
+if ($Watch) {
+    $log = Join-Path (Split-Path -Parent $Dll) 'stellaris_mt_a3.jsonl'
+    $candidates = ($Watch -split ',' | Where-Object { $_ -ne 'reads' } | ForEach-Object { "`"$_`"" }) -join ','
+    Add-Content -LiteralPath $log -Encoding UTF8 -Value @(
+        "{`"type`":`"start`",`"reads`":false,`"country_size`":15432,`"candidates`":[$candidates],`"globals`":[`"random_state`",`"random_last`",`"scratch_message`"]}",
+        '{"type":"totals","calls":256,"windows":256,"unknown_callers":0,"nested":0,"trips":0,"bystander_trips":0,"neighbour_trips":0,"distinct":0,"dropped":0,"protect_failures":0,"unwatched_objects":0}')
+}
+Write-Output '{"completed":true,"loader_error":0,"initialization_status":0,"pending_thread":0,"module_base":140737488355328}'
+exit 0

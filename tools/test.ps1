@@ -181,10 +181,14 @@ try {
     Invoke-RecordedTest 'AI weight cache: the engine weight routine inside its country AI update, repeats remembered, differential' "$out\ai_weight_cache_test.exe" @($BuildId, "$FixtureDirectory\ai_weight_cache.bin") 'ai_weight_cache'
     # Rule and opinion caches (Caspar): fixture from tools\ai_update_caches.py --fixture.
     Invoke-RecordedTest 'rule and opinion caches: game rules and opinions inside the engine country AI update, repeats remembered, differential' "$out\ai_update_caches_test.exe" @($BuildId, "$FixtureDirectory\ai_update_caches.bin") 'rule_cache'
+    # Scripted trigger cache (Melchior, C7, second word): fixture from tools\scripted_trigger_cache.py --fixture.
+    Invoke-RecordedTest 'scripted trigger cache: the engine scripted trigger evaluation inside its country AI update, repeats remembered, differential' "$out\scripted_trigger_cache_test.exe" @($BuildId, "$FixtureDirectory\scripted_trigger_cache.bin") 'scripted_trigger_cache'
     Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard' "$out\parallel_pool_test.exe" @()
     Invoke-RecordedTest 'country split: one pass per country, serial replay in order, streams, failure' "$out\country_split_test.exe" @()
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.
     Invoke-RecordedTest 'trace protocol, overlap analysis and owned-process capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_task_trace.py", "$out\task_trace_test.exe")
+    # The owner's one-sitting kit (Melchior, I7): a dry run against a stand-in game and injector; never the real game.
+    Invoke-RecordedTest 'owner sitting kit: dry sitting on a stand-in game, exact day windows, injections, restore verified by hash' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_owner_sitting.py", $out)
     Invoke-RecordedTest 'profiling report on a synthetic capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_profile_report.py")
     # Delivery (Melchior, I4): the settings file, the multiplayer latch, the installer on fake game folders, the loader in a
     # stand-in game, and the installer's command line. Never the real game folder.

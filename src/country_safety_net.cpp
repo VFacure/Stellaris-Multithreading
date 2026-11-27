@@ -19,6 +19,7 @@ constexpr std::size_t maximum_ranges=8192;   // fence ranges of one pass: countr
 constexpr std::size_t maximum_spans=4096;    // runs of fenced pages
 constexpr std::size_t step_pages=4;          // pages one instruction can touch
 constexpr DWORD trap_flag=0x100;
+constexpr unsigned maximum_hold_attempts=100000;   // tries to catch one thread outside the system's code
 
 std::uintptr_t page_floor(std::uintptr_t address) noexcept { return address&~(page_size-1); }
 std::uintptr_t page_ceil(std::uintptr_t address) noexcept { return (address+page_size-1)&~(page_size-1); }
@@ -57,6 +58,7 @@ struct Runner { DWORD id=0; HANDLE handle=nullptr; };
 
 // Written once by configure_safety_net, then only read.
 std::uintptr_t code_begin=0, code_end=0;
+std::uintptr_t system_begin=0, system_end=0;   // ntdll
 DWORD wait_ms=100;
 HANDLE lifted=nullptr;                     // manual reset: signalled while no fence is up
 std::atomic<bool> configured{false};
@@ -89,12 +91,14 @@ std::mutex pass_mutex;                     // one pass at a time
 
 struct Locked {
     Locked() noexcept {
-        for(unsigned spins=0;state.exchange(true,std::memory_order_acquire);++spins) if(spins>64) SwitchToThread();
+        // No system call while waiting: a thread a step holds while it waits here is held in this DLL (open_step).
+        while(state.exchange(true,std::memory_order_acquire)) YieldProcessor();
     }
     ~Locked() { state.store(false,std::memory_order_release); }
 };
 
 bool engine_code(std::uintptr_t address) noexcept { return address>=code_begin && address<code_end; }
+bool system_code(std::uintptr_t address) noexcept { return address>=system_begin && address<system_end; }
 const Span* span_of(const Span* list,std::size_t count,std::uintptr_t address) noexcept {
     for(std::size_t i=0;i<count;++i) if(address>=list[i].begin && address<list[i].end) return &list[i];
     return nullptr;
@@ -184,29 +188,54 @@ bool raise_fence(const FenceRange* fence,std::size_t count) noexcept {
 // Under the lock. Opens the faulting page for one instruction; the single-step trap protects it again.
 bool open_step(const Span& span,std::uintptr_t address,std::uintptr_t code,CONTEXT* context) noexcept {
     const std::uintptr_t page=page_floor(address);
-    DWORD old=0;
-    if(step.count==step_pages || !VirtualProtect(reinterpret_cast<void*>(page),page_size,span.original,&old)) {
+    if(step.count==step_pages) {
         ++pass_counts.protect_failures;
         break_fence();
         return false;
     }
     if(!step.count) {
-        // Every other thread inside a run is held for the one instruction, so no run's write can reach the open page
-        // unseen. The held threads are only ever between two instructions of their own: a single instruction takes no
-        // lock, so this thread cannot wait on one of them.
+        // Every other thread inside a run is held for the one instruction, before the page opens, so no run's write can
+        // reach the open page unseen. A held thread must hold nothing this thread needs to finish the step: it is never
+        // left suspended inside the system's own code (ntdll), where it may hold the vectored-handler list or the heap
+        // that this thread's return from the exception passes through. Such a thread is let go and caught again; this
+        // net's own lock is waited for without a system call, so a thread waiting for it is caught in this DLL.
         const DWORD self=GetCurrentThreadId();
         for(std::size_t i=0;i<runner_count;++i) {
             if(runners[i].id==self) continue;
-            CONTEXT sync{};
-            sync.ContextFlags=CONTEXT_CONTROL;
-            // GetThreadContext returns only once the suspension has really taken effect.
-            if(SuspendThread(runners[i].handle)==static_cast<DWORD>(-1)) { ++pass_counts.protect_failures; continue; }
-            GetThreadContext(runners[i].handle,&sync);
+            bool held=false;
+            for(unsigned attempt=0;attempt<maximum_hold_attempts && !held;++attempt) {
+                if(SuspendThread(runners[i].handle)==static_cast<DWORD>(-1)) break;
+                CONTEXT where{};
+                where.ContextFlags=CONTEXT_CONTROL;
+                // GetThreadContext returns only once the suspension has really taken effect.
+                if(GetThreadContext(runners[i].handle,&where) && !system_code(where.Rip)) { held=true; break; }
+                ResumeThread(runners[i].handle);
+                for(int pause=0;pause<64;++pause) YieldProcessor();
+            }
+            if(!held) {
+                // A thread that cannot be held: the fence ends here, and every run of the pass is discarded.
+                for(std::size_t k=0;k<step.paused_count;++k) ResumeThread(step.paused[k]);
+                step.paused_count=0;
+                ++pass_counts.protect_failures;
+                break_fence();
+                return false;
+            }
             step.paused[step.paused_count++]=runners[i].handle;
         }
         stepping=true;
         step.generation=generation;
         step.code=code;
+    }
+    DWORD old=0;
+    if(!VirtualProtect(reinterpret_cast<void*>(page),page_size,span.original,&old)) {
+        ++pass_counts.protect_failures;
+        if(!step.count) {
+            for(std::size_t k=0;k<step.paused_count;++k) ResumeThread(step.paused[k]);
+            step=Step{};
+            stepping=false;
+        }
+        break_fence();
+        return false;
     }
     step.pages[step.count++]=page;
     context->EFlags|=trap_flag;
@@ -370,9 +399,14 @@ bool configure_safety_net(const void* code,std::size_t size,std::uint32_t bystan
     if(configured.load() || !code || !size) return false;
     lifted=CreateEventW(nullptr,TRUE,TRUE,nullptr);
     if(!lifted) return false;
-    if(!AddVectoredExceptionHandler(1,&on_exception)) { CloseHandle(lifted); lifted=nullptr; return false; }
     code_begin=reinterpret_cast<std::uintptr_t>(code);
     code_end=code_begin+size;
+    if(const auto* ntdll=reinterpret_cast<const unsigned char*>(GetModuleHandleW(L"ntdll.dll"))) {
+        const auto* nt=reinterpret_cast<const IMAGE_NT_HEADERS*>(ntdll+reinterpret_cast<const IMAGE_DOS_HEADER*>(ntdll)->e_lfanew);
+        system_begin=reinterpret_cast<std::uintptr_t>(ntdll);
+        system_end=system_begin+nt->OptionalHeader.SizeOfImage;
+    }
+    if(!AddVectoredExceptionHandler(1,&on_exception)) { CloseHandle(lifted); lifted=nullptr; return false; }
     wait_ms=bystander_wait;
     configured.store(true);
     return true;

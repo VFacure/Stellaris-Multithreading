@@ -32,7 +32,8 @@
 // discarded run left a write behind. A thread that is not in a run (a game thread beside the pass) and writes a fenced
 // page waits until the fence comes down, then makes its write; past `bystander_wait_ms` it is stepped through instead.
 // While a page is stepped open, every other thread inside a run is suspended, so no run's write can pass the open page
-// unseen; a thread does not start a run during a step.
+// unseen; a thread does not start a run during a step. A thread is never left suspended inside ntdll, where it may
+// hold the vectored-handler list or the heap that the stepping thread passes through on its way back.
 //
 // Limits, by construction:
 //   - Only the fence ranges are watched. A write to the heap outside them (a list another country owns, a manager's

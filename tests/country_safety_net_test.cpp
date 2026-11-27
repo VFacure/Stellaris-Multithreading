@@ -196,14 +196,6 @@ smt::SafetyNetStats run_and_check(const int* behaviours) {
     // Which countries were kept, and in what order.
     std::vector<std::size_t> want_kept,want_serial;
     for(std::size_t i=0;i<countries;++i) (behaviours[i]==clean?want_kept:want_serial).push_back(i);
-    if(std::getenv("SMT_NET_DEBUG") && ledger.committed!=want_kept) {
-        for(std::size_t i=0;i<countries;++i) std::fprintf(stderr,"%d",behaviours[i]);
-        std::fprintf(stderr,"\nkept %llu fb %llu v %llu nb %llu f %llu t %llu fs %llu bw %llu bs %llu unf %llu pf %llu\n",
-            (unsigned long long)stats.kept,(unsigned long long)stats.fallbacks,(unsigned long long)stats.violations,
-            (unsigned long long)stats.neighbour_writes,(unsigned long long)stats.faults,(unsigned long long)stats.tainted,
-            (unsigned long long)stats.foreign_steps,(unsigned long long)stats.bystander_waits,(unsigned long long)stats.bystander_steps,
-            (unsigned long long)stats.unfenced_passes,(unsigned long long)stats.protect_failures);
-    }
     check(ledger.committed==want_kept,"exactly the clean countries are kept, in index order");
     check(ledger.serial==want_serial,"every other country runs the serial path once, in index order");
     std::vector<std::size_t> want_deferred=want_kept;
@@ -249,7 +241,7 @@ int main() {
     const IMAGE_SECTION_HEADER* engine=section(".engine");
     check(engine!=nullptr,"the model engine code has its own section");
     auto* base=reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr));
-    check(smt::configure_safety_net(base+engine->VirtualAddress,engine->Misc.VirtualSize,50),"the net installs its handler");
+    check(smt::configure_safety_net(base+engine->VirtualAddress,engine->Misc.VirtualSize,2000),"the net installs its handler");
     check(!smt::configure_safety_net(base,1),"the net is configured once");
     smt::allow_parallel_without_guard_for_tests(true);
     check(smt::start_parallel_pool(7)==7,"seven workers beside the calling thread");
@@ -292,6 +284,7 @@ int main() {
     side.join();
     check(at<std::uint64_t>(world.country(3)+bystander_offset)==bystander_writes.load(),"every write of the thread beside the pass landed");
     check(waits>0,"the thread beside the pass met the fence and waited");
+    check(smt::safety_net_totals().bystander_steps==0,"a thread beside the pass is never let through while the fence stands");
     check(discarded>0,"the random passes discarded runs");
     check(smt::parallel_stats().parallel_calls>0,"the passes really ran on the pool");
 

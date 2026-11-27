@@ -16,6 +16,10 @@ public release. See `BACKLOG.md` for the plan and who works on what.
   daily update runs, every other empire and three shared values are write-protected; each access that trips is
   logged beside the DLL and let through. The game's results do not change. Only the injector starts it; the settings
   file refuses it (A3, Caspar).
+- Second word, bit 2 `research_split`, on the new safety net: each day the research speed modifiers of the AI empires
+  that compute them are worked out in parallel before the empires' turns, with every empire and the shared values
+  write-protected meanwhile; anything that would write one is thrown away and redone on the main thread. The
+  player's empire and tooltips keep the engine's own path (A6, Caspar).
 - 2 `string_equal`: strings of 16 to 128 bytes are compared by a kernel that only asks "equal or not"; 11 to 41 %
   faster than the path it replaces in synthetic timing (V1, Caspar).
 - **Multiplayer refused:** the DLL reads the engine's own multiplayer check and hooks nothing in multiplayer (status 8).

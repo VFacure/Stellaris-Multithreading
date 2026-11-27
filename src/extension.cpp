@@ -44,6 +44,7 @@
 #include "numeric_fixes.hpp"
 #include "pulse_spread.hpp"
 #include "threat_cache.hpp"
+#include "scripted_trigger_cache.hpp"
 #include "mid_hook.hpp"
 #include "logistics_cache.hpp"
 #include "path_cache.hpp"
@@ -371,7 +372,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // The country AI update window (Caspar) serves the AI weight cache, the rule cache and the opinion cache: the
     // country AI update it hooks and the scope constructor the scope key was read from, then each feature's own routine.
     constexpr std::uint64_t ai_update_features=smt::ai_weight_cache|smt::rule_cache|smt::opinion_cache;
-    if(((config.features&ai_update_features) && !smt::ai_weight_routines_match(base,*build)) ||
+    // The scripted trigger cache (Melchior, C7, second word) uses the same window.
+    const bool scripted_triggers=(config.features2&smt::bit(smt::Feature2::scripted_trigger_cache))!=0;
+    const bool ai_update_window=(config.features&ai_update_features) || scripted_triggers;
+    if((ai_update_window && !smt::ai_weight_routines_match(base,*build)) ||
+       (scripted_triggers && !smt::scripted_trigger_routine_matches(base,*build)) ||
        ((config.features&smt::rule_cache) && !smt::rule_cache_routine_matches(base,*build)) ||
        ((config.features&smt::opinion_cache) && !smt::opinion_cache_routine_matches(base,*build))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
@@ -763,7 +768,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                 MH_QueueEnableHook(allocate)!=MH_OK || MH_QueueEnableHook(release)!=MH_OK)
             return smt::hook_error;
     }
-    if(config.features&ai_update_features) {
+    if(ai_update_window) {
         void* update=base+build->ai_weight_cache.country_update.rva;
         smt::configure_ai_weight_cache(base,build->ai_weight_cache);
         if(MH_CreateHook(update,reinterpret_cast<void*>(&smt::country_ai_update_entry),
@@ -786,6 +791,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         void* opinion=base+build->ai_update_caches.country_opinion.rva;
         if(MH_CreateHook(opinion,reinterpret_cast<void*>(&smt::country_opinion_entry),
                          reinterpret_cast<void**>(&smt::original_country_opinion))!=MH_OK || MH_QueueEnableHook(opinion)!=MH_OK)
+            return smt::hook_error;
+    }
+    if(scripted_triggers) {
+        void* evaluate=base+build->scripted_trigger_cache.evaluate.rva;
+        if(MH_CreateHook(evaluate,reinterpret_cast<void*>(&smt::scripted_trigger_entry),
+                         reinterpret_cast<void**>(&smt::original_scripted_trigger))!=MH_OK || MH_QueueEnableHook(evaluate)!=MH_OK)
             return smt::hook_error;
     }
     if(config.features&(smt::flag_simd|smt::flag_expiry_skip)) smt::configure_flag_scan(build->flag_scan);

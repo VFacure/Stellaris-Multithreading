@@ -1550,6 +1550,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Balthazar, C9. The galaxy map system entry (vtable 0x2657b80) is prepared (slot 2, 0x178dc40, builds the icon state) and updated (slot 3, 0x178dcc0) every frame from parallel-for bodies when due: refresh byte +0x93b, or system id + GUI frame counter a multiple of four. The engine tests only that a system is in front of the camera. A due entry that projects outside the viewport plus 256 px (the engine camera getter, direction 0xfca9a0 and projection 0x1c2ae10) is not prepared and is marked stale; its update is skipped at its stagger run 0x178dd61 (mid-routine hook) while stale; on coming back it gets the refresh byte and is prepared and updated that frame. Refreshed entries are always prepared. Proof: tests/galaxy_offscreen_test.cpp, discovery: tools/galaxy_offscreen.py."
+    },
+    "scripted_trigger_cache": {
+      "bit": 35184372088832,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 45 (Melchior, C7). The scripted trigger class (vtable 0x27514a0, one object per script call site, its own instance of the template at +0xd0) evaluates through trigger slot 3, 0x1af2f60 (this, scope) -> bool: it writes only its stack, reads no global and calls only the instance's virtuals. Hooked; inside one country's AI update on a thread (the AI weight cache window and scope key) a repeat of (call site, scope key) is answered with the answer of that update; outside an update, and for scopes without a key, the engine evaluates. The forwarder class 0x257a768 calls the instance's own work directly and is not cached. Discovery: tools/scripted_trigger_cache.py; proof: tests/scripted_trigger_cache_test.cpp."
     }
   },
   "defines": {
@@ -29052,5 +29058,35 @@
       "state_offset": "0x800"
     },
     "margin_px": 256
+  },
+  "scripted_trigger_cache": {
+    "note": "Backlog C7 (Melchior, M-61). Checked by tools/scripted_trigger_cache.py; see research/Event Pulses and AI Maths.md.",
+    "evaluate": {
+      "rva": "0x1af2f60",
+      "size": 289,
+      "sha256": "78275797e65fb6f3aea6b311725818922e7692a8504b877ab4dd4448be1a7a77",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x115",
+          "target": "0x6107a0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x11b",
+          "target": "0x6107a0"
+        }
+      ]
+    },
+    "vtable": "0x27514a0",
+    "resolve": "0x1af2880",
+    "instance_offset": "0xd0",
+    "bad_variant_access": "0x6107a0",
+    "forwarders": [
+      {
+        "vtable": "0x257a768",
+        "own_work": "0x8ccf40"
+      }
+    ]
   }
 }

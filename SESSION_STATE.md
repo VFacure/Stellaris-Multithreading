@@ -2,6 +2,71 @@
 
 Updated 2026-11-26.
 
+## 2026-11-26 (C-99, Caspar): A6, the safety net, and the research modifier on it (second word bit 2, research_split)
+
+**The safety net** (`src/country_safety_net.*`) is the country split for engine code that is not proven to write only
+its own country.
+
+- For one pass, every country object and the write watch's globals are read-only for the whole process.
+- The candidate runs per country on the pool. When engine code faults inside a run, the run is abandoned before the
+  write: the thread resumes at the run's start, from `RtlCaptureContext`. After the join, the kept runs are
+  committed in order and every discarded country runs the engine's own call, serially and in order.
+- C runtime, system and DLL code is never abandoned. It is stepped over the page for one instruction, with every
+  other runner suspended, and a write into a fence range taints its run.
+- Threads beside the pass wait for the fence to come down.
+- Counts are kept per kind of discard. `research/Country Daily Split.md`, *The safety net*, has the design, the lock
+  question and the limits.
+
+**`research_split`** (second word, bit 2, `standalone passed`, on by default) is the net's first use.
+
+- At the first research daily update of a day, the modifier `0x8f6f40` runs ahead on workers for every AI empire
+  that computes it that day, all three categories. The modifier hook hands the values back.
+- Humans, tooltips and multiplayer keep the engine's path. The DLL refuses it together with the write watch, since
+  both hook `0x8f8480`.
+- `SMT_ResearchSplitCounts` exports the counts for the profile.
+- The rest of `0x8f8480` stays serial: it writes its own country, which a process-wide page fence cannot allow one
+  worker while it fences the others. The finish path also posts into the heap message manager. The note lists all
+  42 calls by kind.
+
+**Two lessons from testing, both fixed.**
+
+- Without suspension, a page stepped open for the C runtime let another run's write through. A model spinlock was
+  left taken, and the test hung.
+- With suspension, a stepper deadlocked. It had suspended a thread inside ntdll's exception dispatch, which held the
+  vectored-handler list, and the stepper's own return from its handler needed that list. A thread is now never left
+  suspended inside ntdll. The net's lock is a pure spin, so a waiting thread is caught in the DLL. The stacks from a
+  hang dump showed this.
+
+**Evidence.**
+
+- `tests/country_safety_net_test.cpp`: 1,525 passes of random behaviours on eight threads, with a thread writing
+  beside them. Results equal the serial run, and the discards are exactly right and counted. 40 runs in a row passed.
+- `tests/research_split_test.cpp`: three weeks of a model galaxy at the reviewed layout.
+- 19 of 19 source mutations caught; two weak checks were found and strengthened.
+- The unmodified `tools\build.ps1 -OutputDirectory build-caspar` built clean. The full recorded run of
+  `research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `passed`: 65 groups, the owned-process injection
+  test included, DLL `aeb9d745…caaabd3`, with Balthazar's and Melchior's work of that moment in it.
+- No game was launched.
+
+**A3, one combined run.** `research/A3 Diagnostic Run.md` records run 1, which the owner ran in game: outside its own
+country, the research subtree writes only the main random generator. What remains is one run in the one test sitting,
+`research,projects,diplomacy,detection`, without `reads`; the note says why.
+
+**Not done.**
+
+- The gain is unmeasured; the owner's profile (C1) measures it.
+- `0x8e3250`, `0x7c0d30` and `0x7bedb0` were not put on the net. Each writes its own and other countries by purpose,
+  so every run would be discarded. The combined A3 run says which of their getters are worth computing ahead.
+
+**Files.**
+
+- New: `src/country_safety_net.*`, `src/research_split.*`, `tests/country_safety_net_test.cpp`,
+  `tests/research_split_test.cpp`.
+- Changed: `src/country_split.*` (`CountryBinding`, `replay_deferred`), `src/research_cadence.*` (the hook serves
+  both features), `smt_api.hpp`, `feature_names.hpp`, `extension.cpp`, the generator and both manifests, the
+  adapters, `build.ps1`, `test.ps1`, README, TESTING, CHANGELOG, `research/Country Daily Split.md` and
+  `research/A3 Diagnostic Run.md`.
+
 ## 2026-11-26 (B-30, Balthazar): C9 finished (second word bit 21, galaxy_offscreen_skip; the clock-throttled views need nothing); C11 settled (nothing left to pool)
 
 **Second word, bit 21 `galaxy_offscreen_skip`, `standalone passed`.** In the galaxy view every known system has a map entry (vtable

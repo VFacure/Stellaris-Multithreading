@@ -129,6 +129,16 @@ profile, expect a lighter first day of each month, not a lighter month. `ai_thre
 questions about the same system on the same day free. Neither changes a save. Roll back by turning them off in
 `stellaris_mt.ini`. A live test should watch that AI empires still react to events and threats as before.
 
+## Second-word bit 2: the research split
+
+`research_split` is on by default. Once a game day, at the first empire's research update, the AI empires' research
+speed modifiers are computed on worker threads; the rest of the day's research runs as before. In the profile,
+expect the research update to cost less on days many AI empires compute (wars, and each empire's own weekday), and
+one short burst of worker activity at the start of each day. A run that the safety net discards is computed again at
+once on the main thread, so discards cost time, never a wrong value. The DLL keeps the counts: `SMT_ResearchSplitCounts`
+reports passes, kept and discarded runs and why. Roll back by turning it off in `stellaris_mt.ini`. A live test
+should watch for a stutter at the change of day and for any error popup.
+
 ## What to measure
 
 For each step, unpause at the fastest speed and let the save run for about ten in-game years:

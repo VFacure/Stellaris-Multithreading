@@ -401,6 +401,10 @@ struct ThreatCacheLayout {
     ThreatSite sites[threat_site_capacity]{}; std::uint32_t site_count=0;
 };
 
+// Scripted trigger cache (Melchior, M-61; scripted_trigger_cache.hpp; second mask word): the scripted trigger class's
+// evaluation (hash-checked), hooked. Its window is the AI weight cache's (AiWeightLayout). Empty when not offered.
+struct ScriptedTriggerLayout { Routine evaluate; };
+
 // Country write watch (Feature2::country_write_watch, Caspar; country_write_watch.hpp): the subtrees of the country
 // daily update that can be watched, the country class, and the shared globals watched beside the countries. Countries
 // are found through the weekly AI layout's registry. Empty when the build does not offer it.
@@ -499,6 +503,7 @@ struct BuildAdapter {
     PulseSpreadLayout pulse_spread;
     ThreatCacheLayout ai_threat_day_cache;
     GalaxyOffscreenLayout galaxy_offscreen;
+    ScriptedTriggerLayout scripted_trigger_cache;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

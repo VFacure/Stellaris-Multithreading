@@ -166,9 +166,13 @@ enum class Feature2 : std::uint64_t {
     pulse_spread = 1ull<<43,
     // Melchior (C8). The system threat sum the AI asks from its own call sites is kept per thread for one game day,
     // for AI countries only; the hostile_military_power trigger and human countries compute (threat_cache.hpp).
-    ai_threat_day_cache = 1ull<<44 };
+    ai_threat_day_cache = 1ull<<44,
+    // Melchior (C7). Inside one country's AI update on a thread, a scripted trigger call site asked again for the same
+    // scope gets the answer it gave in that update; outside an update every evaluation is the engine's
+    // (scripted_trigger_cache.hpp).
+    scripted_trigger_cache = 1ull<<45 };
 constexpr std::uint64_t bit(Feature2 feature) noexcept { return static_cast<std::uint64_t>(feature); }
-constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip);
+constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache);
 
 // Both words as one value: what the settings file, the installer and the injector pass around. A first-word bit or mask
 // converts by itself, and so does a Feature2.

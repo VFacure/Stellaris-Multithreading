@@ -25,6 +25,12 @@ reasons are in *Why no subtree went to a worker*. What C-94 ships instead is the
 that case, on the research subtree: *Research cadence (feature 256)*. It is linked into the DLL and tested. Its gain
 is not measured; the owner's end-of-project profile (C1) measures it.
 
+**C-99 adds the safety net and puts the research modifier on it.** The net runs a candidate for every country on
+workers behind a write fence, abandons any run that would write past it, and runs those again serially: see
+*The safety net*. The research speed modifier `0x8f6f40`, the expensive half of the research gain, is its first
+use (`research_split`, second word, bit 2). The A3 write watch's first run in the game agrees with the static map:
+outside its own country the research subtree writes only the main random generator.
+
 ## Random numbers
 
 The engine's generator is one routine, `0x1c2df80` (263 bytes, SHA-256 `89075b3f…855a08da`, 1,060 direct callers). It
@@ -197,6 +203,103 @@ Tests (`tests/research_cadence_test.cpp`, with the reviewed 4.6.0 layout on a mo
 empires, a human and an empire at war, and each refusal path above; several threads at once. Eleven deliberate
 mutations of the hook were each seen to fail, and the verifier refused eight wrong manifest values (both offsets,
 the category count, a routine's bytes, a missing external, both evidence addresses, and two routines swapped).
+
+## The safety net (C-99, A6)
+
+`src/country_safety_net.*` (tests: `tests/country_safety_net_test.cpp`). The owner's bar is that the split can never
+corrupt anything, and the static map cannot prove that of engine code. The net enforces it at run time instead.
+
+1. **Fence.** For one pass, every page that holds a byte of a fence range (every country object of the registry, the
+   write watch's globals) is read-only for the whole process. Reads are free, and nothing inside the fence changes
+   while it stands.
+2. **Run.** The candidate runs once per country on the guarded pool, with the country's random stream and defer()
+   recording bound (`CountryBinding`, `src/country_split.*`). It writes its results only to buffers of its own, in
+   pages that are never fenced.
+3. **Abandon.** When engine code faults inside a run, whether on a fenced page or anywhere else, the faulting write
+   never happens. The exception handler resumes the thread at the run's start (`RtlCaptureContext` before the run,
+   then the callee-saved registers, the stack and the instruction pointer put back), and the run is discarded. Its
+   recorded calls and results go with it. The engine frames below are dropped without running: what they allocated
+   is leaked, never freed twice.
+4. **Serial.** After the join the fence comes down. Kept runs are committed in country order, replaying their recorded
+   calls first. Then every discarded country runs the engine's own serial call, in order.
+
+Code outside the engine (the C runtime, the system, this DLL) is never abandoned, because it may hold a lock. When it
+writes a fenced page inside a run, the page is opened for that one instruction and protected again. While it is open,
+every other thread inside a run is suspended, so no run's write passes it unseen. A write that lands inside a fence
+range taints its run, which is then discarded (`tainted` counts these). A thread is never left suspended inside
+ntdll: there it may hold the vectored-handler list or the heap that the stepping thread passes through on its way back.
+The first build without this rule deadlocked in testing, and the stacks showed exactly that. A thread beside the pass
+(a game thread that is in no run) that writes a fenced page waits until the fence comes down, then writes.
+
+When can a run be abandoned while it holds a lock? Only when it took the lock outside the fence and then wrote inside
+it. For the research modifier, the direct-call closure (433 functions, depth 16) writes two image pages that the fence
+covers. Both writes are the logger's: its spinlock `0x334de90` and `0x334de88`, which share a page with the random
+state. Taking that spinlock is itself the fenced write, so such a run is abandoned before it holds anything. Its
+magic-static guards (`0x333e8ec`, `0x333e904`) and the CRT init lock they sit under are on unfenced pages. The 225
+indirect calls in that closure remain unresolved, and the net, not the static map, is what stands behind them.
+
+What the net does not see is a heap write outside the fence ranges: a list another country owns, or a manager's map.
+For the research modifier this is covered by `tools/verify_research_cadence.py`, which shows from the instructions that
+the routine stores only through `out` and into scratch lists of its own. For any other candidate, the A3 write watch
+log is the evidence.
+
+### The research split (feature `research_split`, second word, bit 2)
+
+`src/research_split.*` (tests: `tests/research_split_test.cpp`). The research daily update `0x8f8480` is hooked. Its
+first call on a new game day runs one guarded pass: for every AI empire that computes its modifiers that day (every AI
+empire, or, with research_cadence on, those the weekly-AI predicate does not hold), the modifier routine runs on a
+worker for each of the three categories. The modifier hook hands the values back when the serial loop asks for them
+that same day. The player's empire, every empire a human controls, and every tooltip keep the engine's exact path.
+There is no pass in multiplayer, and none while the write watch is loaded (both hook `0x8f8480`, and the DLL refuses
+the pair).
+
+What changes for the player: an AI empire's research speed modifier is the one from the start of its day, not the
+one at its own turn in that day's loop.
+
+**Which of `0x8f8480`'s 42 calls stay serial, and why.** The three gain calls (`0x8f7f60`, once per category) now get
+their expensive half from the pass. The rest stays in the engine's serial loop:
+
+- **The daily progress and the finish write the country itself.** The fence is a page protection, the same for every
+  thread, so a worker cannot be allowed to write its own country while it is fenced from the others. Windows has no
+  per-thread view of a page. Buffering those writes would mean emulating every store instruction, reads of the same
+  bytes included, and that is not a sound base for "never corrupts".
+- **The finish path `0x8f9450`** (finishing a technology) posts `MESSAGE_TECHNOLOGY_RESEARCH_FINISH` into the message
+  manager on the heap, outside any fence, and draws random numbers. A3 run 1 saw the draws (`0x8f6350` < `0x8f9450`).
+  The post could be deferred, but the finish also adds the technology and resets progress in the country, so it runs
+  serially in any case. It runs once per finished technology, not every day.
+- **13 virtual call sites** (slots `+8` and `+0x38`) have unresolved targets. Seven sites draw random numbers or post
+  messages. The other sites write only the logging, locale and one-time-initialisation globals classified above, or
+  are small.
+
+The daily cost is the modifier: seven sorted heap lists per category (*Research cadence*). That is what the pass
+takes.
+
+**Counts for the profile.** `SMT_ResearchSplitCounts` (an export of the DLL) returns the net's totals for this feature
+(passes, countries, kept, fallbacks, and the discards by kind) and the values handed back.
+
+**Evidence.**
+
+- The net, over 64 model countries of the reviewed size side by side, with eight threads and a thread writing a country
+  beside the passes. It ran 1,525 passes of random behaviours: clean runs, writes to another country, to its own
+  country, to a watched global, to a byte beside it, faults, a spinlock inside the fence, and writes by the C runtime.
+  In every pass, the results, the writes past the fence and the global equal a plain serial run. Exactly the clean
+  countries are kept, in order, and every other country runs serially once, in order, after them. Deferred calls of
+  discarded runs never appear. Every discard is counted under its kind, no spinlock is ever left taken, every page gets
+  its protection back, and the thread beside the passes waits and its writes all land. The fence that cannot be put up
+  runs everything serially, a pass inside a run is serial, and a throwing run keeps nothing. 40 runs in a row passed.
+- The feature, over three weeks of a model galaxy with the reviewed layout: two humans, two empires at war, two "lazy"
+  empires whose modifier writes their own country, and the rest at peace. One pass per day. Values equal the
+  engine's. Empires that compute that day are computed ahead once on a worker; lazy ones are discarded and computed
+  once serially, and their write lands once. Humans and tooltips reach the engine. Yesterday's values are never served,
+  and multiplayer runs no pass.
+- 19 source mutations, each caught: 12 of the net, 7 of the feature. Two earlier mutants went uncaught and the tests
+  were strengthened. One was equivalent (a bystander that re-faults instead of waiting). The other pointed at a
+  vacuous check (it asked about an empire that was held that day).
+
+**Next candidates on the same net** (`0x8e3250`, `0x7c0d30`, `0x7bedb0`). Each of them writes its own country and
+other countries by purpose (special projects and delayed events; federation votes and transmissions; first contact).
+So they hit the same own-country wall as the research progress, and every run would be discarded. They need the
+A3 combined run (`research/A3 Diagnostic Run.md`) to show which of their getters, if any, are worth computing ahead.
 
 ## The loop around it
 

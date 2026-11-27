@@ -90,6 +90,7 @@ int main() {
         check((build->logistics_class_cache.class_routine.size!=0)==((build->features&smt::logistics_class_cache)!=0),"logistics class cache routines iff offered");
         check((build->path_cache.request.size!=0)==((build->features&(smt::path_day_cache|smt::cursor_eta_throttle))!=0),"path cache routines iff offered");
         check((build->galaxy_offscreen.prepare.size!=0)==((build->features2&smt::bit(smt::Feature2::galaxy_offscreen_skip))!=0),"galaxy off-screen routines iff offered");
+        check((build->scripted_trigger_cache.evaluate.size!=0)==((build->features2&smt::bit(smt::Feature2::scripted_trigger_cache))!=0),"scripted trigger evaluation iff offered");
         for(std::size_t i=0;i<build->trace_target_count;++i)check(build->trace_targets[i].id==i+1,"trace ids are 1..7 in order");
         std::size_t forwarded=0;
         for(std::size_t i=0;i<build->trace_target_count;++i) {

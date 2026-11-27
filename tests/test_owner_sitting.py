@@ -1,0 +1,228 @@
+"""Dry run of the owner's one-sitting kit (tools/owner_sitting.ps1) against a stand-in game, a stand-in injector and
+fake game, documents and save folders. Never starts Stellaris and never injects into anything.
+
+    python tests/test_owner_sitting.py <build folder>
+
+The build folder holds owner_sitting_fake_game.exe and smt_sample.exe (tools/build.ps1). Each case runs the kit for
+real in PowerShell: it waits for the stand-in game, reads its date from the process, warms up, injects through the
+stand-in, times the game days, samples the process, restores the owner's files and checks them by hash.
+
+- The full sitting: three sessions; the vanilla one injects nothing, the modded one the release defaults, the
+  diagnostic one the watch on all four candidates; every profile covers exactly the days asked; the game's own changes
+  to the settings and the save folder (a new autosave, a deleted one, a rewritten settings file) are undone and
+  verified; the diagnostic's log lines are collected; the backups are deleted only after the restore is verified.
+- A refused injection fails that step only; the game is closed and the files are restored all the same.
+- A game day that never ends stops the diagnostic under the one-minute rule, as a finding.
+- A game executable of the wrong build is refused before anything is touched.
+- A dry run refuses the real Stellaris executable.
+"""
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import pefile
+
+ROOT = Path(__file__).resolve().parents[1]
+KIT = ROOT / 'tools' / 'owner_sitting.ps1'
+FAKE_INJECT = ROOT / 'tests' / 'owner_sitting_fake_inject.ps1'
+MANIFEST = ROOT / 'research' / 'builds' / '4_6_0_6b23d65a' / 'manifest.json'
+REAL_GAME = Path(r'D:\SteamLibrary\steamapps\common\Stellaris\stellaris.exe')
+SETTINGS = ('settings.txt', 'pdx_settings.txt', 'continue_game.json')
+
+
+def check(ok, message):
+    if not ok:
+        raise SystemExit(f'FAIL: {message}')
+
+
+def sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def tree(folder):
+    return {str(p.relative_to(folder)): sha(p) for p in sorted(Path(folder).rglob('*')) if p.is_file()}
+
+
+def masks():
+    out = subprocess.run([sys.executable, str(ROOT / 'tools' / 'owner_sitting_masks.py'), str(MANIFEST)],
+                         capture_output=True, text=True, check=True)
+    return json.loads(out.stdout)
+
+
+class World:
+    """A fake game folder (the stand-in as stellaris.exe), documents, a campaign's save folder and a build folder."""
+
+    def __init__(self, base, build):
+        self.base = Path(base)
+        self.game = self.base / 'game'
+        self.docs = self.base / 'docs'
+        self.saves = self.docs / 'save games' / 'campaign_123'
+        self.build = self.base / 'build'
+        for folder in (self.game, self.docs / 'logs', self.saves, self.build):
+            folder.mkdir(parents=True)
+        self.exe = self.game / 'stellaris.exe'
+        shutil.copy(build / 'owner_sitting_fake_game.exe', self.exe)
+        (self.game / 'steam_api64.dll').write_bytes(b'not really')
+        shutil.copy(build / 'smt_sample.exe', self.build / 'smt_sample.exe')
+        (self.build / 'stellaris_mt.dll').write_bytes(b'stand-in dll')
+        for name in SETTINGS:
+            (self.docs / name).write_text(f'{name} as the owner left it', encoding='utf-8')
+        (self.docs / 'logs' / 'error.log').write_text('a game log', encoding='utf-8')
+        self.save = self.saves / '2245.01.01.sav'
+        self.save.write_bytes(os.urandom(4096))
+        (self.saves / 'autosave_old.sav').write_bytes(os.urandom(1024))
+        (self.saves / 'ironman.sav').write_bytes(os.urandom(512))
+        self.control = self.base / 'control.txt'
+        self.inject_log = self.base / 'inject.jsonl'
+        self.out = self.base / 'out'
+        pe = pefile.PE(str(self.exe))
+        exports = {e.name: e.address for e in pe.DIRECTORY_ENTRY_EXPORT.symbols}
+        self.clock_rva = hex(exports[b'smt_fake_game_state'])
+        self.docs_before = {name: sha(self.docs / name) for name in SETTINGS}
+        self.saves_before = tree(self.saves)
+        self.game_before = tree(self.game)
+
+    def run(self, *extra, env=None, expected=None):
+        args = ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(KIT),
+                '-Save', str(self.save), '-BuildDirectory', str(self.build), '-GameExe', str(self.exe),
+                '-Documents', str(self.docs), '-DryRun', '-ControlFile', str(self.control), '-Injector', str(FAKE_INJECT),
+                '-ExpectedSha256', expected or sha(self.exe), '-ClockRva', self.clock_rva, '-ClockOffset', '0xc0',
+                '-WarmupDays', '2', '-ProfileDays', '12', '-DiagnosticDays', '6', '-SampleSeconds', '1',
+                '-SampleIntervalMs', '20', '-FakeDayMs', '25', '-StallSeconds', '2', '-WaitSeconds', '20',
+                '-OutputDirectory', str(self.out), *extra]
+        environment = dict(os.environ, SMT_FAKE_INJECT_LOG=str(self.inject_log), SMT_FAKE_SAVE_DIR=str(self.saves),
+                           SMT_FAKE_SETTINGS=str(self.docs / 'settings.txt'))
+        environment.update(env or {})
+        result = subprocess.run(args, capture_output=True, text=True, env=environment, timeout=600)
+        summary_path = self.out / 'summary.json'
+        summary = json.loads(summary_path.read_text(encoding='utf-8-sig')) if summary_path.exists() else None
+        return result, summary
+
+    def injections(self):
+        if not self.inject_log.exists():
+            return []
+        return [json.loads(line) for line in self.inject_log.read_text(encoding='utf-8-sig').splitlines() if line.strip()]
+
+    def restored(self):
+        return ({name: sha(self.docs / name) for name in SETTINGS} == self.docs_before and tree(self.saves) == self.saves_before
+                and tree(self.game) == self.game_before)
+
+
+def no_stand_in_left(world):
+    out = subprocess.run(['powershell', '-NoProfile', '-Command',
+                          f"@(Get-Process -Name stellaris -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -eq '{world.exe}' }}).Count"],
+                         capture_output=True, text=True)
+    return out.stdout.strip() == '0'
+
+
+def full_sitting(build, expected_masks):
+    with tempfile.TemporaryDirectory() as base:
+        world = World(base, build)
+        result, summary = world.run()
+        check(result.returncode == 0 and summary and summary['status'] == 'passed',
+              f'full sitting: the kit passes ({result.returncode}): {result.stderr[-2000:]} {summary and summary["steps"]}')
+        steps = summary['steps']
+        check(list(steps) == ['A', 'B', 'C'] and all(s['status'] == 'passed' for s in steps.values()), 'full sitting: three passed steps')
+        check(steps['A']['run']['days'] == 12 and steps['B']['run']['days'] == 12 and steps['C']['run']['days'] == 6,
+              'full sitting: each step covers exactly the game days asked')
+        check(steps['A']['stats']['days'] == 11 and steps['A']['stats']['mean_seconds_per_day'] > 0, 'full sitting: day timing per step')
+        check(summary['comparison'] and summary['comparison']['speedup'] > 0, 'full sitting: vanilla against modded seconds per day')
+        injected = world.injections()
+        check(steps['A']['injection'] is None and len(injected) == 2, 'full sitting: the vanilla session injects nothing, the others once each')
+        check(injected[0]['mask'] == expected_masks['release'] and injected[0]['chunk'] == '0' and not injected[0]['watch'],
+              'full sitting: the modded session injects the release defaults')
+        check(injected[1]['mask'] == '0,1' and injected[1]['watch'] == 'research,projects,diplomacy,detection',
+              'full sitting: the diagnostic injects the watch alone, on all four candidates in one run')
+        check(all(Path(i['dll']) == world.build / 'stellaris_mt.dll' for i in injected), 'full sitting: the DLL is injected from the build folder')
+        a3 = (world.out / 'step_C' / 'a3_combined.jsonl').read_text(encoding='utf-8-sig')
+        check('"candidates":["research","projects","diplomacy","detection"]' in a3, 'full sitting: the diagnostic log is collected')
+        for step in 'AB':
+            samples = world.out / f'step_{step}' / f'samples_{step}.jsonl'
+            check(samples.exists() and '"type":"module"' in samples.read_text(encoding='utf-8', errors='replace'),
+                  f'full sitting: step {step} has a sampler capture of the game process')
+            check((world.out / f'step_{step}' / 'game_logs' / 'error.log').exists(), f'full sitting: step {step} keeps the game logs')
+        check(not (world.out / 'step_C' / 'samples_C.jsonl').exists(), 'full sitting: the diagnostic is not sampled')
+        after = summary['after']
+        check(world.restored() and after['settings_restored'] and after['save_folder_restored'],
+              'full sitting: settings, saves and the game folder are back, byte for byte')
+        check(set(after['removed']) == {'smt_sitting.sav', 'autosave_fake.sav'} and 'autosave_old.sav' in after['restored'],
+              'full sitting: the play copy and the new autosave are removed, the rotated autosave is restored')
+        check(after['backup_deleted'] and not (world.out / 'backup').exists(), 'full sitting: the backup is deleted after a verified restore')
+        check(after['game_sha256'] == summary['before']['game_sha256'] and not after['game_folder_changes'],
+              'full sitting: the game executable and folder are unchanged')
+        check(no_stand_in_left(world), 'full sitting: the game is closed at the end')
+        check(set(summary['reports']) == {'profile_A', 'profile_B', 'a3'}, 'full sitting: every report is attempted')
+        log = [json.loads(line)['event'] for line in (world.out / 'sitting_log.jsonl').read_text(encoding='utf-8-sig').splitlines()]
+        check(log[0] == 'start' and log[-1] == 'finished' and log.count('injection') == 2, 'full sitting: the log tells the sitting')
+
+
+def refused_injection(build):
+    with tempfile.TemporaryDirectory() as base:
+        world = World(base, build)
+        result, summary = world.run('-Steps', 'B', 'A', env={'SMT_FAKE_INJECT_FAIL': '1'})
+        check(result.returncode == 0 and summary['status'] == 'finished with failed steps', 'refused injection: the kit finishes')
+        check(summary['steps']['B']['status'].startswith('failed') and not summary['steps']['B']['injection']['loaded'],
+              'refused injection: the step fails')
+        check(summary['steps']['A']['status'] == 'passed', 'refused injection: the next step runs')
+        check(world.restored() and no_stand_in_left(world), 'refused injection: the files are restored and the game closed')
+
+
+def stalled_day(build):
+    with tempfile.TemporaryDirectory() as base:
+        world = World(base, build)
+        # Warm-up (2) and the first timed day (1) pass, then two more days, then no day ends.
+        result, summary = world.run('-Steps', 'C', env={'SMT_FAKE_STALL_AFTER': '5'})
+        step = summary['steps']['C']
+        check(result.returncode == 0 and step['status'].startswith('stopped') and step['run']['ended'] == 'stalled'
+              and step['run']['days'] == 2, f'stalled day: the one-minute rule stops the diagnostic as a finding ({step["status"]})')
+        check((world.out / 'step_C' / 'a3_combined.jsonl').exists() and world.restored() and no_stand_in_left(world),
+              'stalled day: the log is kept, the files restored and the game closed')
+
+
+def wrong_build(build):
+    with tempfile.TemporaryDirectory() as base:
+        world = World(base, build)
+        result, summary = world.run(expected='0' * 64)
+        check(result.returncode != 0 and summary['status'] == 'refused' and not world.injections(),
+              'wrong build: the kit refuses an executable of another build')
+        check(world.restored() and not (world.out / 'backup').exists() and not world.control.exists(),
+              'wrong build: nothing is touched, nothing is started')
+
+
+def real_game_refused(build):
+    if not REAL_GAME.exists():
+        print('real game refusal: skipped, no Stellaris on this machine')
+        return
+    with tempfile.TemporaryDirectory() as base:
+        world = World(base, build)
+        args = ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(KIT), '-Save', str(world.save),
+                '-BuildDirectory', str(world.build), '-GameExe', str(REAL_GAME), '-Documents', str(world.docs), '-DryRun',
+                '-ControlFile', str(world.control), '-Injector', str(FAKE_INJECT), '-ClockRva', world.clock_rva,
+                '-OutputDirectory', str(world.out)]
+        result = subprocess.run(args, capture_output=True, text=True, timeout=300)
+        check(result.returncode != 0 and 'never starts the real game' in result.stdout + result.stderr and not world.injections(),
+              'real game refusal: a dry run refuses Stellaris itself')
+
+
+def main():
+    if len(sys.argv) != 2:
+        raise SystemExit('usage: test_owner_sitting.py <build folder>')
+    build = Path(sys.argv[1])
+    expected_masks = masks()
+    full_sitting(build, expected_masks)
+    refused_injection(build)
+    stalled_day(build)
+    wrong_build(build)
+    real_game_refused(build)
+    print('test_owner_sitting: the full dry sitting (three sessions, exact day windows, the release defaults and the '
+          'combined A3 watch injected, captures and logs kept, owner files restored and verified), a refused injection, '
+          'a stalled day, a wrong build and the real game refused; no game started')
+
+
+if __name__ == '__main__':
+    main()
