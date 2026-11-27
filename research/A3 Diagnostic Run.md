@@ -78,13 +78,40 @@ What is left is **one run, in the one test sitting** (BACKLOG.md):
 
 | Choice | Game days | Why |
 |---|---|---|
-| `research,projects,diplomacy,detection` | 31 | Every candidate at once. Each trip line names its candidate, so one log answers for all four. Research comes again on a second save and month. |
+| `research,projects,diplomacy,detection,heap` | 31 | Every candidate at once, with the heap fence (A7, below). Each trip line names its candidate, so one log answers for all four. Research comes again on a second save and month. |
 
 Step 2 above becomes:
 
 ```powershell
-& "$b\smt_inject.exe" $game "$b\stellaris_mt.dll" 0,1 0 research,projects,diplomacy,detection
+& "$b\smt_inject.exe" $game "$b\stellaris_mt.dll" 0,1 0 research,projects,diplomacy,detection,heap
 ```
+
+**The heap fence (`heap`, A7, C-101).** Without it the watch sees only the other countries' objects and the three
+named globals. With it, a window also fences the rest of the process's writable memory: every plain private
+read-write region (the game's heap and its other allocations) and the executable's writable data. A write there by
+the watched thread is logged as `image` (the game's data, keyed by RVA) or `heap` (keyed by the storing
+instruction). This catches what the object watch cannot: the message manager and its lists, shared containers, the
+allocator's free lists, and globals nobody named.
+
+- What stays open: every thread's stack and environment block, the process environment block, the pages of the
+  vectored exception handler entries (Windows' own exception dispatch writes a reference count beside them), and the
+  watched country's own pages.
+- The run's own temporaries: the watch hooks the executable's `_malloc_base`, `_calloc_base`, `_realloc_base` and
+  `_free_base` in this mode. A block the watched run allocates in its window is its own, and a write into it is
+  logged as `own` and does not count against the candidate.
+- Memory the country owned before the window (its lists and strings) is ordinary heap, so a write there reads as
+  `heap`. The storing instruction and the call chain tell an own-list update from a shared one.
+- `tools/analyze_write_watch.py` gives each candidate a verdict: `clean`, `clean apart from the random generator`
+  (only `random_state` and `random_last`, which the per-country streams cover) or `touches shared state`. Writes into
+  own blocks and writes by other threads are listed apart.
+- The DLL refuses `heap` beside `mimalloc_heap` and `alloc_cache`, which own the same allocation routines. Step C
+  injects the watch alone, so nothing changes there.
+- Cost: each window walks the address space to fence it and again to restore it. The model test fences 14 regions
+  in about 0.2 ms. The game has thousands, so expect several milliseconds a window. The totals line records the
+  regions and the time (`fenced_regions`, `fence_microseconds`).
+- Risk: a system call that writes a fenced page fails instead of tripping, so an I/O completing inside a window
+  could lose its status. A window lasts one candidate call. If the game reports a read or save error during step C,
+  run it again without `heap`. The log written up to then stands.
 
 **One run works.** The watch hooks each chosen candidate on its own (up to eight), and each candidate has a single
 call site, directly in `CCountry::DailyUpdate`. So the four never nest: a country's day opens four windows one after

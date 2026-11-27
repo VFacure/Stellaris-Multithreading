@@ -41,6 +41,7 @@ from binary_query import Binary
 from code_patches import external_records
 from logistics_cache import callers, direct_calls
 from ship_daily import body, disp, rip, routine_record, routine_size, text
+from path_keep import KEEP_ROUTINES, keep_discover
 
 ETA_TEXT = b'ETA %.1f days\0'
 ROUTINES = ('request', 'context', 'insert', 'builder', 'owner_changed')
@@ -292,12 +293,17 @@ def discover(binary, manifest):
              (('request', request), ('context', context), ('insert', insert), ('builder', builder), ('owner_changed', handler))}
     found.update(fields)
     found.update(eta_max_age_ms=ETA_MAX_AGE_MS, max_waypoints=MAX_WAYPOINTS, sites=sites, eta_sites=eta_sites)
-    found['evidence'] = dict(eta_routine=hex(eta), can_move=hex(can_move), search=hex(search), **builder_evidence, **owner_evidence)
+    # path_keep_days (B-32): what the search reads, its writers and its live routines (tools/path_keep.py).
+    keep, keep_evidence = keep_discover(binary, search, manifest['weekly_ai'])
+    found.update(keep)
+    found['evidence'] = dict(eta_routine=hex(eta), can_move=hex(can_move), search=hex(search), **builder_evidence, **owner_evidence,
+                             keep=keep_evidence)
     return found
 
 
 def fixture(binary, manifest_path, output):
-    """path_cache.bin: b'SMTPTH01', count; per routine (ROUTINES, the same-system routine, then each site's routine):
+    """path_cache.bin: b'SMTPTH01', count; per routine (ROUTINES, the same-system routine, then each site's routine, then
+    path_keep_days' routines (KEEP_ROUTINES, then the live routines) that are not already written):
     rva, size, bytes, external count, then per external kind (0 call, 1 jump, 2 rip, 3 gs), offset, displacement
     offset, target. A routine that holds two sites is written once. A site's routine is only hash-checked and holds the
     test's call, never run, so it carries no externals (a compiler chunk may leave by a short jump)."""
@@ -317,6 +323,9 @@ def fixture(binary, manifest_path, output):
     for s in section['sites'] + section['eta_sites']:
         if all(r['rva'] != s['routine']['rva'] for r in routines):
             routines.append(s['routine'])
+    for r in [section[name] for name in KEEP_ROUTINES] + section['live']:
+        if all(x['rva'] != r['rva'] for x in routines):
+            routines.append(r)
     data = bytearray(b'SMTPTH01') + struct.pack('<I', len(routines))
     for index, r in enumerate(routines):
         rva, size = int(r['rva'], 16), r['size']

@@ -98,3 +98,14 @@ each. All addresses were read from the installed 4.6.0 executable; nothing was l
 None of the four was built, because each needs one of those larger pieces first. The next parallel targets on the
 net are the getters of `0x8e3250`, `0x7c0d30` and `0x7bedb0` that the combined A3 run shows touching only their own
 country.
+
+## M-63: targets 5 and 7 measured against the net's own cost (Melchior, 2026-11-27)
+
+The detail is in [Market and Armies](Market%20and%20Armies.md). A measured pass of the safety net costs 60 µs with 64
+countries fenced, 105 µs with 128 and 210-300 µs with 256, and breaks even at about 1 µs of work per item
+(`tests/safety_net_overhead_benchmark.cpp`). Both targets fall below that:
+
+| # | Target | What the recovery adds | Decision |
+|---|---|---|---|
+| 5 | Market, `0xa065f0` and `0xa06e70` | Once a month, the monthly trade orders, not price fluctuation: each order is priced (`0xa04f20`, a pure getter, order-independent), added to the market's tables and volume ledger, then `0xa06e70` settles each country's net into its stock | Not built. About 0.2-1 ms of work a month, below the net's cost of a pass plus two hooks on a price routine the GUI and the AI also call |
+| 7 | Armies, `0x8ecc90` | Every army, every day: the kill checks (1 day in 30), then health and morale regeneration, writing only the army. The one pure getter, maximum morale `0x466df0`, is a few dozen instructions | The getter split would be slower than serial, so not built. A parallel re-implementation of the regeneration (0.2-0.8 ms a day at most) waits for the profile to show `ARMIES_SERIAL` at 0.3 % of the tick or more |

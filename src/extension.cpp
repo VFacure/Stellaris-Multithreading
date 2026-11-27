@@ -159,9 +159,13 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // The write watch's choice travels only with its feature: at least one candidate, no unknown bit.
     const bool watching=(config.features2&smt::bit(smt::Feature2::country_write_watch))!=0;
     const bool watch_choice_valid=watching?((config.write_watch&smt::watch_candidate_bits)!=0 &&
-                                            !(config.write_watch&~(smt::watch_candidate_bits|smt::watch_reads)))
+                                            !(config.write_watch&~smt::watch_choice_bits))
                                           :config.write_watch==0;
-    if(!watch_choice_valid || config.economic_maximum_chunk>1024 ||
+    // The watch's heap fence hooks the executable's allocation routines, which mimalloc_heap hooks too and alloc_cache
+    // serves from blocks it kept; the run's own blocks are only known without them.
+    const bool watch_heap=watching && (config.write_watch&smt::watch_heap)!=0;
+    if(!watch_choice_valid || (watch_heap && (config.features&(smt::mimalloc_heap|smt::alloc_cache))) ||
+       config.economic_maximum_chunk>1024 ||
        (!(config.features&smt::economic_batch) && config.economic_maximum_chunk) ||
        (config.features & ~smt::all_features) || (config.features2 & ~smt::all_features2)) return smt::invalid_config;
     if(InterlockedCompareExchange(&initialization,1,0)!=0) return smt::already_initialized;
@@ -284,6 +288,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features&(smt::path_day_cache|smt::cursor_eta_throttle)) && !smt::path_cache_routines_match(base,build->path_cache)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
+    // Paths kept across days (Balthazar, B-32): the parameter builder (called), the three table rebuilders, the storm
+    // writers and the load fixup, and the live routines (all hooked). Only with the day cache, which it extends.
+    if((config.features&smt::path_day_cache) && (config.features2&smt::bit(smt::Feature2::path_keep_days)) &&
+       !smt::path_keep_routines_match(base,build->path_cache)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     // Galaxy map off-screen skip (Balthazar): the system entry's prepare (hooked) and update (its stagger run), the
     // engine's on-screen routine the camera fields come from, and the direction and projection the hook calls.
     if((config.features2&smt::bit(smt::Feature2::galaxy_offscreen_skip)) && !smt::galaxy_offscreen_routines_match(base,build->galaxy_offscreen)) {
@@ -338,6 +348,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // country size was read from, and every candidate; the countries come from the weekly AI layout's registry.
     if(watching && (!build->weekly_ai.country_registry_global_rva ||
        !smt::country_write_watch_routines_match(base,build->country_write_watch))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Its heap fence (A7): the four allocation routines it hooks hold their reviewed bytes.
+    if(watch_heap && !build->mimalloc_heap.malloc_base.size) { InterlockedExchange(&initialization,0); return smt::unavailable_feature; }
+    if(watch_heap && (!expected_routine(base,build->mimalloc_heap.malloc_base) || !expected_routine(base,build->mimalloc_heap.calloc_base) ||
+       !expected_routine(base,build->mimalloc_heap.realloc_base) || !expected_routine(base,build->mimalloc_heap.free_base))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Fast save writer (Caspar): the five entries it hooks and the nine routines their engine paths rely on.
@@ -679,8 +695,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(config.features&(smt::path_day_cache|smt::cursor_eta_throttle)) {
         const auto& paths=build->path_cache;
         const bool day=(config.features&smt::path_day_cache)!=0;
+        const bool keep=day && (config.features2&smt::bit(smt::Feature2::path_keep_days))!=0;
         void* request=base+paths.request.rva;
-        smt::configure_path_cache(base,build->weekly_ai,paths,day,(config.features&smt::cursor_eta_throttle)!=0);
+        if(!smt::configure_path_cache(base,build->weekly_ai,paths,day,(config.features&smt::cursor_eta_throttle)!=0,nullptr,keep))
+            return smt::system_error;
         if(MH_CreateHook(request,reinterpret_cast<void*>(&smt::path_request_entry),
                          reinterpret_cast<void**>(&smt::original_path_request))!=MH_OK || MH_QueueEnableHook(request)!=MH_OK)
             return smt::hook_error;
@@ -692,6 +710,28 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                MH_CreateHook(owner_changed,reinterpret_cast<void*>(&smt_path_owner_changed_entry),&smt_path_original_owner_changed)!=MH_OK ||
                MH_QueueEnableHook(builder)!=MH_OK || MH_QueueEnableHook(owner_changed)!=MH_OK)
                 return smt::hook_error;
+        }
+        // path_keep_days: the rebuilders move the table sequence, the storm writers and the load fixup the epoch, and
+        // the live routines mark the computing thread.
+        if(keep) {
+            const smt::Routine* rebuilders[3]={&paths.rebuild_nodes,&paths.rebuild_systems,&paths.rebuild_relations};
+            const smt::Routine* storms[3]={&paths.storm_add,&paths.storm_remove,&paths.load_fixup};
+            for(int i=0;i<3;++i) {
+                void* at=base+rebuilders[i]->rva;
+                if(MH_CreateHook(at,reinterpret_cast<void*>(smt_path_rebuild_entries[i]),&smt_path_original_rebuild[i])!=MH_OK ||
+                   MH_QueueEnableHook(at)!=MH_OK)
+                    return smt::hook_error;
+                at=base+storms[i]->rva;
+                if(MH_CreateHook(at,reinterpret_cast<void*>(smt_path_storm_entries[i]),&smt_path_original_storm[i])!=MH_OK ||
+                   MH_QueueEnableHook(at)!=MH_OK)
+                    return smt::hook_error;
+            }
+            for(std::size_t i=0;i<paths.live_count;++i) {
+                void* at=base+paths.live[i].rva;
+                if(MH_CreateHook(at,reinterpret_cast<void*>(smt_path_live_entries[i]),&smt_path_original_live[i])!=MH_OK ||
+                   MH_QueueEnableHook(at)!=MH_OK)
+                    return smt::hook_error;
+            }
         }
     }
     if(config.features&smt::fleet_reinforce_throttle) {
@@ -722,6 +762,17 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             if(MH_CreateHook(candidate,reinterpret_cast<void*>(smt::watch_candidate_entries[i]),
                              reinterpret_cast<void**>(&smt::original_watch_candidates[i]))!=MH_OK || MH_QueueEnableHook(candidate)!=MH_OK)
                 return smt::hook_error;
+        }
+        if(watch_heap) {
+            const auto& heap=build->mimalloc_heap;
+            const struct { const smt::Routine* routine; void* entry; void** original; } allocation_hooks[]={
+                {&heap.malloc_base,reinterpret_cast<void*>(&smt::watch_malloc_entry),reinterpret_cast<void**>(&smt::original_watch_malloc)},
+                {&heap.calloc_base,reinterpret_cast<void*>(&smt::watch_calloc_entry),reinterpret_cast<void**>(&smt::original_watch_calloc)},
+                {&heap.realloc_base,reinterpret_cast<void*>(&smt::watch_realloc_entry),reinterpret_cast<void**>(&smt::original_watch_realloc)},
+                {&heap.free_base,reinterpret_cast<void*>(&smt::watch_free_entry),reinterpret_cast<void**>(&smt::original_watch_free)}};
+            for(const auto& hook:allocation_hooks)
+                if(MH_CreateHook(base+hook.routine->rva,hook.entry,hook.original)!=MH_OK || MH_QueueEnableHook(base+hook.routine->rva)!=MH_OK)
+                    return smt::hook_error;
         }
     }
     if(config.features&smt::save_fast_writer) {

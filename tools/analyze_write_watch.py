@@ -7,6 +7,13 @@ For each watched candidate it answers the split's question: what did the subtree
 country's? Trips are grouped by the routine that made the access. With --manifest and --exe, a code address inside
 the game is given the start of its routine (from the executable's unwind table); without them it stays an address.
 
+With the heap fence (choice `heap`, A7) the log also holds writes into the game's own data (`image`, by RVA), into
+heap memory the run did not allocate (`heap`) and into blocks it allocated itself (`own`). Own blocks are the run's:
+they are reported apart and do not count against it. Accesses by other threads during a window are reported apart
+too: they are not the candidate's. Each candidate gets a verdict: `clean` (nothing outside its own country), `clean
+apart from the random generator` (only random_state and random_last, which the per-country streams cover), or
+`touches shared state`.
+
 The log's count lines are cumulative; the last one for a key is its total. A key with no count line was seen at
 least once (its trip line) and is counted as 1. A log that ends before its last totals line was written (the game was
 closed between two of them) undercounts by what happened since; the totals line used is printed.
@@ -15,6 +22,10 @@ import argparse
 import json
 from collections import defaultdict
 from pathlib import Path
+
+# Globals the per-country random streams stand in for (src/country_rng.hpp): a write there is not a cross-empire one.
+RANDOM_GLOBALS = {'random_state', 'random_last'}
+TARGET_NAMES = {'country': 'another country', 'image': 'game data', 'heap': 'heap', 'own': 'own blocks'}
 
 
 def read_log(path):
@@ -50,14 +61,34 @@ def routine_of(code, binary):
     return hex(span[0]) if span else code
 
 
+def target_of(trip):
+    return trip['global'] if trip['target'] == 'global' else TARGET_NAMES.get(trip['target'], trip['target'])
+
+
+def verdict(shared_targets):
+    if not shared_targets:
+        return 'clean'
+    if shared_targets <= RANDOM_GLOBALS:
+        return 'clean apart from the random generator'
+    return 'touches shared state'
+
+
 def summarise(run, binary):
     candidates = {}
     for key, trip in run['trips'].items():
         count = run['counts'].get(key, 1)
-        candidate = candidates.setdefault(trip['candidate'], dict(accesses=0, by_target=defaultdict(int), routines={}))
-        target = trip['global'] if trip['target'] == 'global' else 'another country'
-        kind = f'{trip["access"]} {target}' + ('' if trip['thread'] == 'watched' else ' (another thread)')
-        candidate['accesses'] += count
+        candidate = candidates.setdefault(trip['candidate'], dict(accesses=0, own=0, other_threads=0, shared=set(),
+                                                                  by_target=defaultdict(int), routines={}))
+        target = target_of(trip)
+        watched = trip['thread'] == 'watched'
+        kind = f'{trip["access"]} {target}' + ('' if watched else ' (another thread)')
+        if not watched:
+            candidate['other_threads'] += count
+        elif trip['target'] == 'own':
+            candidate['own'] += count
+        else:
+            candidate['accesses'] += count
+            candidate['shared'].add(target)
         candidate['by_target'][kind] += count
         routine = candidate['routines'].setdefault((routine_of(trip['code'], binary), kind),
                                                    dict(count=0, offsets=set(), sample=trip))
@@ -70,9 +101,11 @@ def summarise(run, binary):
                      first_countries=[row['sample']['subject_country'], row['sample'].get('target_country')])
                 for (routine, kind), row in candidate['routines'].items()]
         rows.sort(key=lambda row: -row['count'])
-        result['candidates'][name] = dict(accesses=candidate['accesses'], by_target=dict(candidate['by_target']), routines=rows)
+        result['candidates'][name] = dict(accesses=candidate['accesses'], own=candidate['own'], other_threads=candidate['other_threads'],
+                                          verdict=verdict(candidate['shared']), shared=sorted(candidate['shared']),
+                                          by_target=dict(candidate['by_target']), routines=rows)
     for name in run['start']['candidates']:
-        result['candidates'].setdefault(name, dict(accesses=0, by_target={}, routines=[]))
+        result['candidates'].setdefault(name, dict(accesses=0, own=0, other_threads=0, verdict='clean', shared=[], by_target={}, routines=[]))
     return result
 
 
@@ -95,19 +128,25 @@ def main():
     summaries = [summarise(run, binary) for run in runs]
     for number, summary in enumerate(summaries, 1):
         start, totals = summary['start'], summary['totals']
-        print(f'run {number}: candidates {", ".join(start["candidates"])}; reads {"trapped" if start["reads"] else "not trapped"}')
+        print(f'run {number}: candidates {", ".join(start["candidates"])}; reads {"trapped" if start["reads"] else "not trapped"}; '
+              f'heap {"fenced" if start.get("heap") else "not fenced"}')
         if totals is None:
             print('  no totals line: the game closed before the first one; counts below are lower bounds')
         else:
             print(f'  windows {totals["windows"]} of {totals["calls"]} calls; trips {totals["trips"]}; by another thread '
                   f'{totals["bystander_trips"]}; dropped {totals["dropped"]}; protection failures {totals["protect_failures"]}')
-            if totals['dropped'] or totals['protect_failures']:
+            if start.get('heap'):
+                print(f'  heap fence: {totals.get("fenced_regions", 0)} regions over all windows in '
+                      f'{totals.get("fence_microseconds", 0) / 1e6:.1f} s; own-block writes {totals.get("own_trips", 0)}; '
+                      f'own blocks beyond the table {totals.get("own_overflow", 0)}')
+            if totals['dropped'] or totals['protect_failures'] or totals.get('own_overflow'):
                 print('  WARNING: dropped trips or protection failures mean the log is not the whole picture')
         for name, candidate in summary['candidates'].items():
+            apart = f' ({candidate["own"]} into its own blocks, {candidate["other_threads"]} by other threads, not counted)'
             if not candidate['accesses']:
-                print(f'  {name}: nothing outside its own country was touched')
+                print(f'  {name}: clean: nothing outside its own country was touched{apart}')
                 continue
-            print(f'  {name}: {candidate["accesses"]} accesses outside its own country')
+            print(f'  {name}: {candidate["verdict"]}: {candidate["accesses"]} accesses outside its own country{apart}')
             for kind, count in sorted(candidate['by_target'].items(), key=lambda item: -item[1]):
                 print(f'    {count:>10}  {kind}')
             for row in candidate['routines'][:args.top]:

@@ -9,6 +9,12 @@
 // place gives the engine's own answer, which no cache ever serves. The table builder and the owner-change handler are
 // stand-ins at their RVAs behind the production naked entries. The production hooks are installed with MinHook.
 // Every path is compared, waypoint by waypoint, with the engine's path for the same world.
+// path_keep_days (B-32): the search stand-in also reads what the lasting key covers, as the engine's search does: the
+// parameters (through the engine's builder at its RVA, a stub), the owner's lane, systems and relations tables, every
+// country's relations table, the owner's intel table and remembered systems, the storm table, the war count, the
+// flags, the intel debug byte and the rule global. One computation in three also calls one of the live routines at its
+// RVA (behind the production marker entries), and its answer comes from live state. The rebuilders, the storm writers
+// and the load fixup are stand-ins at their RVAs behind the production naked entries; a rebuilder rewrites its table.
 // Usage: path_cache_test.exe <build-id> <path_cache.bin>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -98,13 +104,108 @@ static std::uint64_t context_hash(std::uint64_t h, const unsigned char* c) {
     h = mix(h, get<std::uint64_t>(c + 0x18)); h = mix(h, get<std::uint32_t>(c + 0x20)); h = mix_bytes(h, c + 0x24, 3);
     return mix(h, get<std::uint32_t>(c + 0x28));
 }
+// ---- path_keep_days: what else the search reads ------------------------------------------------------------------
+// Each country's tables: lanes (bytes), systems (two bytes each), relations (bytes), intel (bytes), remembered systems
+// (entries of the layout's size). The flags object holds the flags word. A storm table with a few entries.
+constexpr int lane_count = 96, storm_slots = 6;
+constexpr std::size_t fleet_valid_flag = 0x28, fleet_order = 0x110;   // the validity object's answer; the order state
+struct Tables { std::vector<unsigned char> lanes, relations, intel, memory; std::vector<std::uint16_t> systems; };
+static Tables tables[country_count];
+static unsigned char flags_objects[country_count][0x100];
+static unsigned char country_registry[0x40], storm_registry[0x40];
+static std::vector<unsigned char> country_entries(country_count * 16), storm_entries(storm_slots * 16);
+static unsigned char storm_objects[storm_slots][0x40];
+static std::atomic<std::uint64_t> live_world{0x11fe};          // the fleets the live scans see
+static std::atomic<std::uint64_t> live_calls{0}, params_calls{0};
+static std::uint64_t fleet_valid_of(const unsigned char* self) { return 0x7700ull | self[fleet_valid_flag - 0x18]; }
+static void* fleet_valid_vtable[8] = {};
+static std::uint64_t table_hash(std::uint64_t h, const unsigned char* p, std::size_t n) { return mix_bytes(mix(h, n), p, n); }
+static void bind_tables(int c) {
+    unsigned char* o = country(c);
+    Tables& t = tables[c];
+    put<void*>(o + L->nodes_data, t.lanes.data()); put<std::int32_t>(o + L->nodes_count, static_cast<std::int32_t>(t.lanes.size()));
+    put<void*>(o + L->systems_data, t.systems.data()); put<std::int32_t>(o + L->systems_count, static_cast<std::int32_t>(t.systems.size()));
+    put<void*>(o + L->relations_data, t.relations.data()); put<std::int32_t>(o + L->relations_count, static_cast<std::int32_t>(t.relations.size()));
+    put<void*>(o + L->intel_data, t.intel.data()); put<std::int32_t>(o + L->intel_count, static_cast<std::int32_t>(t.intel.size()));
+    put<void*>(o + L->memory_data, t.memory.data());
+    put<std::int32_t>(o + L->memory_count, static_cast<std::int32_t>(t.memory.size() / L->memory_entry_size));
+}
+// The parameters: (out, fleet) -> out, as the engine's builder: the fleet, its owner, its home system, a cloak value,
+// and flags that hold the owner's war bit and the fleet's order state.
+static void* stub_params(unsigned char* out, unsigned char* f) {
+    params_calls.fetch_add(1, std::memory_order_relaxed);
+    const std::uint32_t owner_id = get<std::uint32_t>(f + fleet_owner);
+    const std::uint32_t index = owner_id & 0xffffff;
+    unsigned char* owner = index < country_count ? country(index) : country(country_count);
+    put<void*>(out, f); put<void*>(out + 8, owner);
+    put<const void*>(out + 0x10, system_by_id(get<std::uint32_t>(f + fleet_home)));
+    put<std::uint32_t>(out + 0x18, 0);
+    const std::uint32_t war = get<std::int32_t>(owner + W->at_war_offset) != 0;
+    put<std::uint32_t>(out + 0x1c, (war << 2) | (static_cast<std::uint32_t>(f[fleet_order]) << 8));
+    return out;
+}
+// A live routine's stand-in: its answer is the live state, mixed with its arguments. Every live RVA jumps to one naked
+// thunk that records rax (the marker entry must hand it on untouched) and then runs this.
+extern "C" { std::atomic<std::uint64_t> live_rax_seen{0}; }   // named by the thunk below
+extern "C" std::uint64_t stand_in_live(std::uint64_t a, std::uint64_t b) {
+    live_calls.fetch_add(1, std::memory_order_relaxed);
+    return mix(mix(live_world.load(std::memory_order_relaxed), a), b) & 0xffff;
+}
+extern "C" __attribute__((naked)) void stand_in_live_thunk() {
+    asm volatile(
+        ".intel_syntax noprefix\n"
+        "mov qword ptr [rip + live_rax_seen], rax\n"
+        "jmp stand_in_live\n"
+        ".att_syntax prefix\n");
+}
+// Calls `target(a, b)` with rax set to a known value.
+extern "C" __attribute__((naked)) std::uint64_t call_with_rax(void* target, std::uint64_t a, std::uint64_t b) {
+    asm volatile(
+        ".intel_syntax noprefix\n"
+        "push rbx\n sub rsp, 0x20\n"
+        "mov rbx, rcx\n mov rcx, rdx\n mov rdx, r8\n"
+        "movabs rax, 0x5a5aa5a5c3c33c3c\n"
+        "call rbx\n"
+        "add rsp, 0x20\n pop rbx\n ret\n"
+        ".att_syntax prefix\n");
+}
+using Live = std::uint64_t (*)(const void*, const void*);
+// Everything the lasting key covers, read the way the engine's search reads it, then (one search in three) live state.
+static std::uint64_t keep_inputs(std::uint64_t h, const unsigned char* ctx, const unsigned char* start) {
+    const auto* owner = get<const unsigned char*>(ctx + L->context_owner_offset);
+    if (owner == country(country_count)) return h;
+    auto* fleet_object = get<unsigned char*>(ctx);
+    if (fleet_valid_of(fleet_object + 0x18) & 0xff) {
+        alignas(16) unsigned char p[0x40] = {};
+        reinterpret_cast<void* (*)(void*, void*)>(image + L->params.rva)(p, fleet_object);
+        h = mix_bytes(h, p, L->params_size);
+    }
+    const int c = static_cast<int>((owner - country(0)) / country_size);
+    const Tables& t = tables[c];
+    h = table_hash(h, t.lanes.data(), t.lanes.size());
+    h = table_hash(h, reinterpret_cast<const unsigned char*>(t.systems.data()), t.systems.size() * 2);
+    h = table_hash(h, t.intel.data(), t.intel.size());
+    h = table_hash(h, t.memory.data(), t.memory.size());
+    for (int k = 0; k < country_count; ++k) h = table_hash(h, tables[k].relations.data(), tables[k].relations.size());
+    for (int s = 0; s < storm_slots; ++s) h = mix(h, get<std::uint64_t>(storm_entries.data() + s * 16 + 8));
+    h = mix(h, get<std::int32_t>(owner + W->at_war_offset) != 0);
+    h = mix(h, get<std::uint64_t>(get<const unsigned char*>(owner + L->flags_object) + L->flags_offset));
+    h = mix(h, image[L->intel_global_rva]);
+    h = mix(h, get<std::uint32_t>(image + L->system_rule_rva));
+    if (h % 3 == 0) {
+        const std::size_t which = (h >> 8) % L->live_count;
+        h = mix(h, reinterpret_cast<Live>(image + L->live[which].rva)(start, owner));
+    }
+    return h;
+}
+
 // The search: (context, query {start system, goal system, country id, mode}, list) -> found. A node is 0x20 bytes:
 // system id, type, next at +0x10; the request frees them with the engine's sized free.
 static std::uint64_t stub_search(const unsigned char* ctx, const unsigned char* query, unsigned char* list) {
     searches.fetch_add(1, std::memory_order_relaxed);
     const auto* start = get<const unsigned char*>(query);
     const auto* goal = get<const unsigned char*>(query + 8);
-    std::uint64_t h = context_hash(world.load(std::memory_order_relaxed), ctx);
+    std::uint64_t h = keep_inputs(context_hash(world.load(std::memory_order_relaxed), ctx), ctx, start);
     h = mix(h, get<std::uint32_t>(start + 8)); h = mix(h, get<std::uint32_t>(goal + 8));
     h = mix(h, get<std::uint32_t>(query + 0x10)); h = mix(h, get<std::uint32_t>(query + 0x14));
     int length = static_cast<int>(h % 9);   // 0: no path
@@ -175,16 +276,41 @@ template <int Which> static std::uint64_t stand_in_writer(std::uint64_t a, std::
     return a ^ e ^ Which;
 }
 using Writer = std::uint64_t (*)(std::uint64_t, std::uint64_t, std::uint64_t, std::uint64_t, std::uint64_t);
+// path_keep_days: the rebuilders (0 lanes, 1 systems, 2 relations) rewrite their table of the country in the first
+// argument with `rebuild_change` (0: the same bytes again); the storm writers and the load fixup only check and count.
+static std::atomic<int> rebuild_runs[3]{}, storm_runs[3]{};
+static int rebuild_change = 0;
+template <int Which> static std::uint64_t stand_in_rebuild(std::uint64_t a, std::uint64_t b, std::uint64_t c, std::uint64_t d, std::uint64_t e) {
+    check(a == writer_arguments[0] && b == writer_arguments[1] && c == writer_arguments[2] && d == writer_arguments[3] &&
+          e == writer_arguments[4], "the rebuilder's naked entry passes the registers and the stack argument through");
+    const int k = static_cast<int>((reinterpret_cast<unsigned char*>(a) - countries.data()) / country_size);
+    check(k >= 0 && k < country_count, "a rebuilder rebuilds a country");
+    Tables& t = tables[k];
+    if (rebuild_change) {
+        if (Which == 0) t.lanes[static_cast<std::size_t>(rebuild_change) % t.lanes.size()] ^= 1;
+        if (Which == 1) t.systems[static_cast<std::size_t>(rebuild_change) % t.systems.size()] ^= 0x100;
+        if (Which == 2) t.relations[static_cast<std::size_t>(rebuild_change) % t.relations.size()] ^= 2;
+    }
+    rebuild_runs[Which].fetch_add(1);
+    return a ^ e ^ (0x10 + Which);
+}
+template <int Which> static std::uint64_t stand_in_storm(std::uint64_t a, std::uint64_t b, std::uint64_t c, std::uint64_t d, std::uint64_t e) {
+    check(a == writer_arguments[0] && b == writer_arguments[1] && c == writer_arguments[2] && d == writer_arguments[3] &&
+          e == writer_arguments[4], "the storm writer's naked entry passes the registers and the stack argument through");
+    storm_runs[Which].fetch_add(1);
+    return a ^ e ^ (0x20 + Which);
+}
 
-// A stub is a 5-byte jump at the routine's RVA to `mov rax, function ; jmp rax` in a spare page of the fake image: the
-// free and allocate entries sit only eight bytes apart, too close for the 12-byte form in place.
+// A stub is a 5-byte jump at the routine's RVA to `jmp qword ptr [rip + 0]` and the function's address in a spare page
+// of the fake image: the free and allocate entries sit only eight bytes apart, too close for a long form in place. The
+// jump changes no register (the live entries' test checks that rax reaches the engine's routine).
 constexpr std::uint64_t spare_stubs = 0x1000;
 static int stubs_placed = 0;
 static void place_stub(std::uint64_t rva, const void* function) {
     const std::uint64_t slot = spare_stubs + 16 * static_cast<std::uint64_t>(stubs_placed++);
     check(slot + 16 <= other_call, "room for the stubs");
     unsigned char* s = image + slot;
-    s[0] = 0x48; s[1] = 0xb8; std::memcpy(s + 2, &function, 8); s[10] = 0xff; s[11] = 0xe0;
+    s[0] = 0xff; s[1] = 0x25; std::memset(s + 2, 0, 4); std::memcpy(s + 6, &function, 8);
     unsigned char* p = image + rva;
     const auto rel = static_cast<std::int32_t>(static_cast<std::int64_t>(slot) - static_cast<std::int64_t>(rva + 5));
     p[0] = 0xe9; std::memcpy(p + 1, &rel, 4);
@@ -224,8 +350,36 @@ static void build_world() {
         put<std::uint32_t>(country(c) + W->country_id_offset, c < country_count ? 0x3000000u + c : 0xffffffffu);
         put<std::int32_t>(country(c) + W->human_players_offset, c == 0);  // country 0 is the player's
     }
+    // path_keep_days: the tables, the flags, the country registry, the storm table and the two globals. Country 5's
+    // flags switch the intel rules (its paths keep the day).
+    fleet_valid_vtable[L->fleet_valid_slot / 8] = reinterpret_cast<void*>(&fleet_valid_of);
+    put<void*>(country_registry + W->registry_entries_offset, country_entries.data());
+    put<std::uint32_t>(country_registry + W->registry_count_offset, country_count);
+    for (int c = 0; c < country_count; ++c) {
+        Tables& t = tables[c];
+        t.lanes.assign(lane_count, 0); t.systems.assign(system_count, 0); t.relations.assign(country_count, 0);
+        t.intel.assign(system_count, 0); t.memory.assign(3 * L->memory_entry_size, 0);
+        for (int k = 0; k < lane_count; ++k) t.lanes[k] = static_cast<unsigned char>((k * 7 + c) % 3 == 0);
+        for (int k = 0; k < system_count; ++k) { t.systems[k] = static_cast<std::uint16_t>((k + c) % 5); t.intel[k] = static_cast<unsigned char>((k * c) % 4); }
+        for (int k = 0; k < country_count; ++k) t.relations[k] = static_cast<unsigned char>((k + 2 * c) % 3);
+        for (std::size_t k = 0; k < t.memory.size(); ++k) t.memory[k] = static_cast<unsigned char>(k * 13 + c);
+        bind_tables(c);
+        put<void*>(country(c) + L->flags_object, flags_objects[c]);
+        put<std::uint64_t>(flags_objects[c] + L->flags_offset, c == 5 ? (1ull << L->intel_override_bit) | 0x40 : 0x40ull << c);
+        put<void*>(country_entries.data() + c * 16 + W->registry_entry_object_offset, country(c));
+    }
+    put<void*>(storm_registry + W->registry_entries_offset, storm_entries.data());
+    put<std::uint32_t>(storm_registry + W->registry_count_offset, storm_slots);
+    for (int s = 0; s < storm_slots; ++s) put<void*>(storm_entries.data() + s * 16 + 8, s % 2 ? storm_objects[s] : nullptr);
+    put<void*>(image + W->country_registry_global_rva, country_registry);
+    put<void*>(image + L->storm_table_rva, storm_registry);
+    image[L->intel_global_rva] = 0;
+    put<std::uint32_t>(image + L->system_rule_rva, 1);
     for (int f = 0; f < fleet_count; ++f) {
         unsigned char* p = fleet(f);
+        put<void*>(p + 0x18, fleet_valid_vtable);
+        p[fleet_valid_flag] = static_cast<unsigned char>(f % 9 != 0);
+        p[fleet_order] = static_cast<unsigned char>(f % 4);
         put<std::uint32_t>(p + L->fleet_id_offset, 0x9000000u + f);
         put<std::uint32_t>(p + fleet_owner, 0x3000000u + (f % country_count));
         put<std::uint32_t>(p + fleet_kind, 3 + f % 3);
@@ -356,15 +510,28 @@ int main(int argc, char** argv) {
     DWORD old;
     check(VirtualProtect(image, image_size, PAGE_EXECUTE_READWRITE, &old), "executable image");
     check(smt::path_cache_routines_match(image, *L), "every routine and site matches");
+    check(smt::path_keep_routines_match(image, *L), "every path_keep_days routine matches");
+    check(L->live_count >= 6 && L->live_count <= smt::PathCacheLayout::max_live, "the build names its live routines");
+    const auto both_match = [&] { return smt::path_cache_routines_match(image, *L) && smt::path_keep_routines_match(image, *L); };
     int refusals = 0;
     // Every routine the layout names and every site's routine (the same-system routine is the request's own callee and
-    // is not named: the hook never calls it).
+    // is not named: the hook never calls it), path_keep_days' routines included.
     for (std::size_t i = 0; i < code.size(); ++i) {
         if (i == 5) continue;
         unsigned char* at = image + code[i].rva + code[i].bytes.size() / 2;
         *at ^= 1;
-        check(!smt::path_cache_routines_match(image, *L), "a modified routine or site routine is refused");
+        check(!both_match(), "a modified routine or site routine is refused");
         *at ^= 1; ++refusals;
+    }
+    {
+        const auto refused = [&](smt::PathCacheLayout bad, const char* what) { check(!smt::path_keep_routines_match(image, bad), what); ++refusals; };
+        smt::PathCacheLayout bad = *L; bad.params_size = 0x48; refused(bad, "parameters larger than the key's buffer are refused");
+        bad = *L; bad.live_count = 0; refused(bad, "no live routine is refused");
+        bad = *L; bad.live_count = smt::PathCacheLayout::max_live + 1; refused(bad, "more live routines than entries are refused");
+        bad = *L; bad.intel_override_bit = 64; refused(bad, "an override bit outside the flags word is refused");
+        bad = *L; bad.storm_table_rva = 0; refused(bad, "no storm table is refused");
+        bad = *L; bad.fleet_valid_slot = 0x21; refused(bad, "an unaligned validity slot is refused");
+        bad = *L; bad.memory_entry_size = 0; refused(bad, "remembered systems without an entry size are refused");
     }
     {
         const auto refused = [&](smt::PathCacheLayout bad, const char* what) { check(!smt::path_cache_routines_match(image, bad), what); ++refusals; };
@@ -398,6 +565,21 @@ int main(int argc, char** argv) {
     place_stub(L->owner_changed.rva, reinterpret_cast<const void*>(&stand_in_writer<1>));
     builder = reinterpret_cast<Writer>(image + L->builder.rva);
     owner_changed = reinterpret_cast<Writer>(image + L->owner_changed.rva);
+    place_stub(L->params.rva, reinterpret_cast<const void*>(&stub_params));
+    place_stub(L->rebuild_nodes.rva, reinterpret_cast<const void*>(&stand_in_rebuild<0>));
+    place_stub(L->rebuild_systems.rva, reinterpret_cast<const void*>(&stand_in_rebuild<1>));
+    place_stub(L->rebuild_relations.rva, reinterpret_cast<const void*>(&stand_in_rebuild<2>));
+    place_stub(L->storm_add.rva, reinterpret_cast<const void*>(&stand_in_storm<0>));
+    place_stub(L->storm_remove.rva, reinterpret_cast<const void*>(&stand_in_storm<1>));
+    place_stub(L->load_fixup.rva, reinterpret_cast<const void*>(&stand_in_storm<2>));
+    for (std::size_t i = 0; i < L->live_count; ++i) place_stub(L->live[i].rva, reinterpret_cast<const void*>(&stand_in_live_thunk));
+    const smt::Routine* rebuilder_routines[3] = {&L->rebuild_nodes, &L->rebuild_systems, &L->rebuild_relations};
+    const smt::Routine* storm_routines[3] = {&L->storm_add, &L->storm_remove, &L->load_fixup};
+    Writer rebuilders[3], storm_writers[3];
+    for (int i = 0; i < 3; ++i) {
+        rebuilders[i] = reinterpret_cast<Writer>(image + rebuilder_routines[i]->rva);
+        storm_writers[i] = reinterpret_cast<Writer>(image + storm_routines[i]->rva);
+    }
     FlushInstructionCache(GetCurrentProcess(), image, image_size);
     build_world();
 
@@ -419,8 +601,16 @@ int main(int argc, char** argv) {
     check(MH_CreateHook(image + L->request.rva, reinterpret_cast<void*>(&smt::path_request_entry),
                         reinterpret_cast<void**>(&smt::original_path_request)) == MH_OK &&
           MH_CreateHook(image + L->builder.rva, reinterpret_cast<void*>(&smt_path_builder_entry), &smt_path_original_builder) == MH_OK &&
-          MH_CreateHook(image + L->owner_changed.rva, reinterpret_cast<void*>(&smt_path_owner_changed_entry), &smt_path_original_owner_changed) == MH_OK &&
-          MH_EnableHook(MH_ALL_HOOKS) == MH_OK, "install the production hooks");
+          MH_CreateHook(image + L->owner_changed.rva, reinterpret_cast<void*>(&smt_path_owner_changed_entry), &smt_path_original_owner_changed) == MH_OK,
+          "install the production hooks");
+    for (int i = 0; i < 3; ++i)
+        check(MH_CreateHook(image + rebuilder_routines[i]->rva, reinterpret_cast<void*>(smt_path_rebuild_entries[i]), &smt_path_original_rebuild[i]) == MH_OK &&
+              MH_CreateHook(image + storm_routines[i]->rva, reinterpret_cast<void*>(smt_path_storm_entries[i]), &smt_path_original_storm[i]) == MH_OK,
+              "install the rebuilders' and storm writers' entries");
+    for (std::size_t i = 0; i < L->live_count; ++i)
+        check(MH_CreateHook(image + L->live[i].rva, reinterpret_cast<void*>(smt_path_live_entries[i]), &smt_path_original_live[i]) == MH_OK,
+              "install the live routines' entries");
+    check(MH_EnableHook(MH_ALL_HOOKS) == MH_OK, "enable the hooks");
     // The main thread is the GUI thread: it asks first from the ETA site.
     { Out o; Query q = random_query(1); ask(eta_call, o, q); }
 
@@ -653,10 +843,249 @@ int main(int argc, char** argv) {
         check(smt::eta_paths_kept() == kept && kept == 0, "ETA throttle off: nothing drawn again");
     }
 
+    // ==== path_keep_days ==============================================================================================
+    std::uint64_t keep_hits = 0, keep_misses = 0, keep_carried = 0, keep_tainted = 0;
+    int witnesses = 0;
+    {
+        check(smt::configure_path_cache(image, *W, *L, true, true, &test_clock, true), "path_keep_days configures");
+        const auto randomize_arguments = [&] {
+            for (auto& v : writer_arguments) v = (static_cast<std::uint64_t>(rnd(1, 1 << 30)) << 20) | rnd(0, 1 << 20);
+        };
+        const auto call_rebuild = [&](int which, int change, int country_index) {
+            randomize_arguments();
+            writer_arguments[0] = reinterpret_cast<std::uint64_t>(country(country_index));
+            rebuild_change = change;
+            const std::uint64_t epoch = smt::path_epoch(), sequence = smt::path_table_sequence();
+            check(rebuilders[which](writer_arguments[0], writer_arguments[1], writer_arguments[2], writer_arguments[3], writer_arguments[4]) ==
+                      (writer_arguments[0] ^ writer_arguments[4] ^ static_cast<std::uint64_t>(0x10 + which)), "the rebuilder's result comes back");
+            check(smt::path_table_sequence() == sequence + 1 && smt::path_epoch() == epoch,
+                  "each rebuilder entry moves the table sequence once, and not the epoch");
+            rebuild_change = 0;
+        };
+        const auto call_storm = [&](int which) {
+            randomize_arguments();
+            const std::uint64_t epoch = smt::path_epoch(), sequence = smt::path_table_sequence();
+            check(storm_writers[which](writer_arguments[0], writer_arguments[1], writer_arguments[2], writer_arguments[3], writer_arguments[4]) ==
+                      (writer_arguments[0] ^ writer_arguments[4] ^ static_cast<std::uint64_t>(0x20 + which)), "the storm writer's result comes back");
+            check(smt::path_epoch() == epoch + 1 && smt::path_table_sequence() == sequence,
+                  "each storm writer and load fixup entry moves the epoch once, and not the table sequence");
+        };
+        const auto owner_of = [&](const Query& q) { return q.fleet % country_count; };
+        std::int32_t day = 5000;
+
+        // ---- rounds on worker threads: a new day before each, and one source changes, through its writer if it has one
+        std::vector<Query> keep_pool;
+        for (int k = 0; k < 48; ++k) keep_pool.push_back(random_query());
+        std::atomic<std::uint64_t> totals2[7]{};
+        std::atomic<int> failures2{0};
+        for (int round = 0; round < 36; ++round) {
+            set_day(++day);
+            live_world.fetch_add(0x9e3779b9, std::memory_order_relaxed);   // the fleets moved overnight
+            const int c = rnd(1, 4);
+            switch (round % 13) {
+            case 0: call_rebuild(rnd(0, 2), rnd(1, 1000), c); break;                          // a rebuild that changes its table
+            case 1: call_rebuild(rnd(0, 2), 0, rnd(0, country_count - 1)); break;             // a rebuild that changes nothing
+            case 2: move_world(); call_storm(0); break;                                       // a storm added to a system
+            case 3: move_world(); call_storm(1); break;                                       // a storm removed
+            case 4: move_world(); call_storm(2); break;                                       // a game loaded
+            case 5: tables[c].intel[static_cast<std::size_t>(rnd(0, system_count - 1))] ^= 1; break;
+            case 6: tables[c].memory[static_cast<std::size_t>(rnd(0, static_cast<int>(tables[c].memory.size()) - 1))] ^= 4; break;
+            case 7: put<void*>(storm_entries.data() + rnd(0, storm_slots - 1) * 16 + 8, storm_objects[rnd(0, storm_slots - 1)]); break;
+            case 8: put<std::int32_t>(country(c) + W->at_war_offset, !get<std::int32_t>(country(c) + W->at_war_offset)); break;
+            case 9: put<std::uint64_t>(flags_objects[c] + L->flags_offset, get<std::uint64_t>(flags_objects[c] + L->flags_offset) ^ 0x1000); break;
+            case 10: if (round & 1) image[L->intel_global_rva] ^= 1; else put<std::uint32_t>(image + L->system_rule_rva, get<std::uint32_t>(image + L->system_rule_rva) ^ 3); break;
+            case 11: fleet(rnd(1, fleet_count - 1))[fleet_order] ^= 1; break;
+            default: break;                                                                   // only the day
+            }
+            std::vector<std::thread> pool_threads;
+            for (int t = 0; t < workers; ++t)
+                pool_threads.emplace_back([&, t, round] {
+                    std::mt19937_64 local(static_cast<std::uint64_t>(round * 37 + t + 1000));
+                    for (int k = 0; k < 600; ++k) {
+                        const Query& q = keep_pool[local() % keep_pool.size()];
+                        Out mine, truth;
+                        ask(fleet_calls[local() % fleet_call_count], mine, q);
+                        ask(reference, truth, q);
+                        if (!same(mine, truth)) failures2.fetch_add(1);
+                    }
+                    const smt::PathCounts n = smt::path_cache_thread_counts();
+                    totals2[0] += n.hits; totals2[1] += n.misses; totals2[2] += n.human; totals2[3] += n.oversize;
+                    totals2[4] += n.passed; totals2[5] += n.carried; totals2[6] += n.tainted;
+                });
+            for (auto& th : pool_threads) th.join();
+            if (failures2.load()) { std::fprintf(stderr, "FAIL: keep round %d: %d paths differ from the engine\n", round, failures2.load()); std::fflush(stderr); std::_Exit(1); }
+        }
+        keep_hits = totals2[0]; keep_misses = totals2[1]; keep_carried = totals2[5]; keep_tainted = totals2[6];
+        check(keep_hits + keep_misses + totals2[2] + totals2[3] + totals2[4] == 36ull * workers * 600 * 2, "every request is counted once");
+        check(keep_carried > 0, "paths kept on an earlier day are served on a later one");
+        check(keep_tainted > 0 && keep_tainted < keep_misses, "some computations read live state and keep the day, not all");
+        check(keep_hits > keep_misses, "repeated routes are served across the days");
+
+        // ---- witnesses ------------------------------------------------------------------------------------------------
+        std::vector<Query> warm2;
+        while (warm2.size() < 120) {
+            Query q = random_query();
+            if (owner_of(q) != 0 && owner_of(q) != 5) warm2.push_back(q);   // AI owners whose paths may last
+        }
+        const auto warm_up = [&] { for (const Query& q : warm2) { Out o; ask(fleet_calls[0], o, q); } };
+        const auto stale_now = [&] {
+            int stale = 0;
+            for (const Query& q : warm2) { Out mine, truth; ask(fleet_calls[0], mine, q); ask(reference, truth, q); stale += !same(mine, truth); }
+            return stale;
+        };
+        const auto truths = [&] {
+            std::vector<std::uint64_t> out;
+            for (const Query& q : warm2) {
+                Out t; ask(reference, t, q);
+                std::uint64_t h = static_cast<std::uint64_t>(t.count());
+                for (int i = 0; i < t.count(); ++i) h = mix_bytes(h, t.waypoint(i), 0x26);
+                out.push_back(h);
+            }
+            return out;
+        };
+        const auto changed = [&](const std::vector<std::uint64_t>& a, const std::vector<std::uint64_t>& b) {
+            int n = 0;
+            for (std::size_t i = 0; i < a.size(); ++i) n += a[i] != b[i];
+            return n;
+        };
+
+        // Only the day moves: the kept paths are served the next day, and none is stale.
+        warm_up(); smt::path_cache_thread_counts();
+        set_day(++day);
+        check(stale_now() == 0, "the next day, with nothing else changed, every path is the engine's");
+        {
+            const smt::PathCounts n = smt::path_cache_thread_counts();
+            check(n.carried > warm2.size() / 8, "the next day the kept paths are served again (slots shared by two queries hold one)");
+            std::printf("keep witness (the day alone): %llu of %zu paths served from an earlier day, none stale\n",
+                        static_cast<unsigned long long>(n.carried), warm2.size());
+        }
+        ++witnesses;
+
+        // A hooked source: its table changed without its rebuilder is not seen (the remembered hash is used); the rebuilder's
+        // entry makes every path the engine's again.
+        const char* table_names[3] = {"lanes", "systems", "relations"};
+        for (int which = 0; which < 3; ++which) {
+            warm_up();
+            for (int c = 1; c <= 4; ++c) {
+                if (which == 0) tables[c].lanes[static_cast<std::size_t>(rnd(0, lane_count - 1))] ^= 1;
+                if (which == 1) tables[c].systems[static_cast<std::size_t>(rnd(0, system_count - 1))] ^= 0x200;
+                if (which == 2) tables[c].relations[static_cast<std::size_t>(rnd(0, country_count - 1))] ^= 1;
+            }
+            const int stale = stale_now();
+            check(stale > 0, "a table changed without its rebuilder is not seen (the cache is used)");
+            call_rebuild(which, 0, rnd(0, country_count - 1));
+            check(stale_now() == 0, "after the rebuilder's entry every path is the engine's");
+            std::printf("keep witness (the %s rebuilder): %d of %zu paths stale before it, none after\n", table_names[which], stale, warm2.size());
+            ++witnesses;
+        }
+        // The epoch writers: the world they change is not seen until their entry runs.
+        {
+            const char* names[5] = {"the storm add", "the storm remove", "the load fixup", "the table builder", "the owner-change handler"};
+            for (int which = 0; which < 5; ++which) {
+                warm_up();
+                move_world();
+                const int stale = stale_now();
+                check(stale > 0, "a storm, a load or a hyperlane or border change is not seen before its writer's entry");
+                const std::uint64_t sequence = smt::path_table_sequence();
+                if (which < 3) call_storm(which);
+                else call_writer(which == 3 ? builder : owner_changed, which - 3);
+                check(smt::path_table_sequence() == sequence, "the epoch writers do not move the table sequence");
+                check(stale_now() == 0, "after the writer's entry every path is the engine's");
+                std::printf("keep witness (%s): %d of %zu paths stale before it, none after\n", names[which], stale, warm2.size());
+                ++witnesses;
+            }
+        }
+        // What has no writer is read at every request: a change is seen at once.
+        {
+            const char* names[8] = {"the intel table", "the remembered systems", "the storm table", "the war count", "the country flags",
+                                    "the intel debug byte", "the rule global", "the fleet's order state"};
+            for (int which = 0; which < 8; ++which) {
+                warm_up();
+                const std::vector<std::uint64_t> before = truths();
+                for (int c = 1; c <= 4; ++c) {
+                    switch (which) {
+                    case 0: tables[c].intel[static_cast<std::size_t>(rnd(0, system_count - 1))] ^= 2; break;
+                    case 1: tables[c].memory[static_cast<std::size_t>(rnd(0, static_cast<int>(tables[c].memory.size()) - 1))] ^= 8; break;
+                    case 3: put<std::int32_t>(country(c) + W->at_war_offset, !get<std::int32_t>(country(c) + W->at_war_offset)); break;
+                    case 4: put<std::uint64_t>(flags_objects[c] + L->flags_offset, get<std::uint64_t>(flags_objects[c] + L->flags_offset) ^ 0x2000); break;
+                    default: break;
+                    }
+                }
+                if (which == 2) { const int s = rnd(0, storm_slots - 1); put<void*>(storm_entries.data() + s * 16 + 8, get<void*>(storm_entries.data() + s * 16 + 8) ? nullptr : storm_objects[s]); }
+                if (which == 5) image[L->intel_global_rva] ^= 1;
+                if (which == 6) put<std::uint32_t>(image + L->system_rule_rva, get<std::uint32_t>(image + L->system_rule_rva) ^ 5);
+                if (which == 7) for (int f = 0; f < fleet_count; ++f) fleet(f)[fleet_order] ^= 2;
+                const int moved = changed(before, truths());
+                check(moved > 0, "the change reaches the engine's paths (witness)");
+                check(stale_now() == 0, "a change with no writer is seen at the next request");
+                std::printf("keep witness (%s): %d of %zu paths changed, none stale\n", names[which], moved, warm2.size());
+                ++witnesses;
+            }
+        }
+        // Live state: a computation that read it keeps the day, exactly as without path_keep_days.
+        {
+            warm_up();
+            live_world.fetch_add(0x1234567, std::memory_order_relaxed);
+            const int stale = stale_now();
+            check(stale > 0, "inside the day a path that read live state is not recomputed (the day rule, as without path_keep_days)");
+            set_day(++day);
+            check(stale_now() == 0, "the next day every path that read live state is the engine's");
+            std::printf("keep witness (live state): %d of %zu paths stale inside the day, none the next day\n", stale, warm2.size());
+            ++witnesses;
+        }
+        // The owner whose flags switch the intel rules keeps the day.
+        {
+            std::vector<Query> fives;
+            while (fives.size() < 30) { Query q = random_query(); if (owner_of(q) == 5) fives.push_back(q); }
+            for (const Query& q : fives) { Out o; ask(fleet_calls[0], o, q); }
+            smt::path_cache_thread_counts();
+            for (const Query& q : fives) { Out o; ask(fleet_calls[0], o, q); }
+            check(smt::path_cache_thread_counts().hits > 0, "inside the day the override owner's paths are kept");
+            set_day(++day);
+            for (const Query& q : fives) check(engine_agrees(fleet_calls[0], q), "the override owner's paths are the engine's");
+            smt::path_cache_thread_counts();
+            set_day(++day);
+            for (const Query& q : fives) { Out o; ask(fleet_calls[0], o, q); }
+            check(smt::path_cache_thread_counts().carried == 0, "the override owner's paths never outlast the day");
+            ++witnesses;
+        }
+        // A human's fleets stay exact.
+        for (int k = 0; k < 40; ++k) { Query q = random_query(); q.fleet = 6 * rnd(0, fleet_count / 6 - 1); check(engine_agrees(fleet_calls[k % fleet_call_count], q), "a human's fleet is the engine's"); }
+
+        // Nothing else moves the epoch or the table sequence: requests, the parameter builder, the live routines, the day.
+        {
+            const std::uint64_t epoch = smt::path_epoch(), sequence = smt::path_table_sequence();
+            const std::uint64_t lives = live_calls.load(), params = params_calls.load();
+            warm_up(); set_day(++day); warm_up();
+            for (std::size_t i = 0; i < L->live_count; ++i) {
+                const std::uint64_t a = static_cast<std::uint64_t>(rnd(1, 1 << 30)), b = static_cast<std::uint64_t>(rnd(1, 1 << 30));
+                live_rax_seen = 0;
+                check(call_with_rax(image + L->live[i].rva, a, b) == stand_in_live(a, b), "a live entry passes its arguments and the answer through");
+                check(live_rax_seen.load() == 0x5a5aa5a5c3c33c3cull, "a live entry hands rax to the engine's routine untouched");
+            }
+            check(live_calls.load() > lives && params_calls.load() > params, "the searches called the live routines and the parameter builder");
+            check(smt::path_epoch() == epoch && smt::path_table_sequence() == sequence, "requests, live calls and the day move neither counter");
+        }
+        // The rebuilders' and storm writers' stand-ins ran behind their entries.
+        for (int i = 0; i < 3; ++i) check(rebuild_runs[i].load() > 0 && storm_runs[i].load() > 0, "every rebuilder and storm writer ran");
+
+        // path_keep_days without the day cache does nothing; the day cache without it keeps the day.
+        check(smt::configure_path_cache(image, *W, *L, false, true, &test_clock, true), "keep without the day cache configures");
+        for (int k = 0; k < 100; ++k) check(engine_agrees(fleet_calls[k % fleet_call_count], keep_pool[k % keep_pool.size()]), "keep without the day cache: the engine's path");
+        check(smt::path_cache_thread_counts().hits == 0, "keep without the day cache: nothing served");
+        check(smt::configure_path_cache(image, *W, *L, true, true, &test_clock, false), "the day cache alone configures");
+        warm_up(); smt::path_cache_thread_counts(); set_day(++day); warm_up();
+        check(smt::path_cache_thread_counts().carried == 0, "without path_keep_days no path outlasts its day");
+    }
+
     check(MH_DisableHook(MH_ALL_HOOKS) == MH_OK && MH_Uninitialize() == MH_OK, "remove the hooks");
     std::printf("path cache: 24 rounds x %d threads x 600 requests equal to the engine's request; %llu kept, %llu computed, "
                 "%llu for a human's fleets; searches %llu; %d refusals checked\n",
                 workers, static_cast<unsigned long long>(hits), static_cast<unsigned long long>(misses),
                 static_cast<unsigned long long>(human), static_cast<unsigned long long>(searches.load()), refusals);
+    std::printf("path_keep_days: 36 days x %d threads x 600 requests equal to the engine's request; %llu served (%llu from an "
+                "earlier day), %llu computed (%llu read live state and kept the day); %d witnesses\n",
+                workers, static_cast<unsigned long long>(keep_hits), static_cast<unsigned long long>(keep_carried),
+                static_cast<unsigned long long>(keep_misses), static_cast<unsigned long long>(keep_tainted), witnesses);
     return 0;
 }

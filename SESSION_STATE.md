@@ -1,6 +1,41 @@
 # Current session state
 
-Updated 2026-11-26.
+Updated 2026-11-27.
+
+## 2026-11-27 (M-63, Melchior): I3 audit passed; player docs drafted; A6 #5 and #7 measured against the net, not built
+
+**I3, the audit: passed.** `research/I3 Audit.md`. `tools/i3_audit.py` reads the sources `build.ps1` compiles into
+`stellaris_mt.dll`, `winmm.dll` and `smt_inject.exe` (128 files with headers) and the three built binaries. Every file
+API call is on an allow list by file and count (15 sites). No string literal or binary string names a script, defines, localisation or
+mod path. Neither import table can create, delete, move, copy or list files. The DLL opens only `stellaris.exe` (read,
+for the hash) and, for the injector-only A3 diagnostic that the INI refuses, `stellaris_mt_a3.jsonl`. The loader reads
+`stellaris_mt.ini` and writes `stellaris_mt.log`. The note lists every in-memory touch: 89 detoured routines, 17 code
+writes and 3 define values. `tests/test_i3_audit.py` (in `test.ps1`) passes on `build-merged\` and catches 11 of 11
+mutations, all on scratch copies. **One point for the Star:** the loader's `stellaris_mt.log` is a fourth file beside the
+game at run time. The recommendation is to keep it, as the crash-report file, and name it in the uninstall step. The
+loader is parked, so it was not changed.
+
+**Player docs, draft only.** `RELEASE_README.md`: what it does, single-player only, the three files and where they go,
+the Defender exclusion per file, how to check it works from the log, uninstall, what to send with a crash, and the
+feature list in plain words from `FEATURES.md`. It is not released.
+
+**A6 #5 market and #7 armies: recovered, measured, not built.** `research/Market and Armies.md`. The seam with Caspar
+reserves Feature2 bits 46 and 47; neither is used yet. `tests/safety_net_overhead_benchmark.cpp` (built by
+`build.ps1`) measures a pass of the net: 60 / 105 / 210-300 µs with 64 / 128 / 256 countries fenced, and a break-even
+at about 1 µs of work per item.
+
+- The market is once a month, over the monthly trade orders. A2's "fluctuations" label was wrong: `0xa06e70` settles
+  each country's net. Its pricing is a pure, order-independent getter, so a split would be correct. But its whole work
+  is about 0.2-1 ms a month, below the net's pass cost plus two hooks on a price routine the GUI and the AI also call.
+- The armies' daily `0x8ecc90` runs over every army: kill checks, then health and morale regeneration, writing only the
+  army. Its one pure getter (maximum morale, `0x466df0`) is tens of nanoseconds, so on the net it would be slower. A
+  parallel re-implementation of the regeneration could save at most 0.2-0.8 ms a day. It waits for the profile to show
+  `ARMIES_SERIAL` at 0.3 % of the tick or more.
+
+No DLL code changed, so no DLL was compiled; only the benchmark was compiled, into `build-melchior\`. No game was
+launched or injected into. Files: new `tools/i3_audit.py`, `tests/test_i3_audit.py`,
+`tests/safety_net_overhead_benchmark.cpp`, `research/I3 Audit.md`, `research/Market and Armies.md`,
+`RELEASE_README.md`. One line each in `build.ps1` and `test.ps1`, and a section in `research/Serial Targets.md`.
 
 ## 2026-11-26 (C-100, Caspar): I2, the merged build and its recorded run; A6 targets 3, 4, 5 and 7 settled with evidence
 

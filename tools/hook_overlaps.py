@@ -74,8 +74,16 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("logistics_class_cache",), "logistics_class_cache.driver"),
     (("path_day_cache", "cursor_eta_throttle"), "path_cache.request"),
     (("path_day_cache",), "path_cache.builder"), (("path_day_cache",), "path_cache.owner_changed"),
+    # path_keep_days (with path_day_cache): the three rebuilders, the storm writers, the load fixup, the live routines.
+    (("path_keep_days",), "path_cache.rebuild_nodes"), (("path_keep_days",), "path_cache.rebuild_systems"),
+    (("path_keep_days",), "path_cache.rebuild_relations"), (("path_keep_days",), "path_cache.storm_add"),
+    (("path_keep_days",), "path_cache.storm_remove"), (("path_keep_days",), "path_cache.load_fixup"),
+    (("path_keep_days",), "path_cache.live[*]"),
     (("fleet_reinforce_throttle",), "fleet_reinforce_throttle.grid_update"),
     (("country_write_watch",), "country_write_watch.candidates[*]"),
+    # The watch's heap fence (choice `heap`, A7) hooks the C runtime's allocation routines mimalloc_heap hooks.
+    (("country_write_watch",), "mimalloc_heap.malloc_base"), (("country_write_watch",), "mimalloc_heap.calloc_base"),
+    (("country_write_watch",), "mimalloc_heap.realloc_base"), (("country_write_watch",), "mimalloc_heap.free_base"),
     (("save_fast_writer",), "save_writer.write_data"), (("save_fast_writer",), "save_writer.write_token"),
     (("save_fast_writer",), "save_writer.write_indent"), (("save_fast_writer",), "save_writer.write_key"),
     (("save_fast_writer",), "save_writer.write_string"),
@@ -105,7 +113,10 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
 SAME_HOOK = [{"routines.economic_container_pass", "trace.targets[0]"},
              {"colony_monthly_batch.flush", "trace.targets[6]"}]
 # Pairs SMT_Initialize refuses together (invalid_config), so they never hook at once.
-REFUSED = {frozenset({"research_split", "country_write_watch"}): "extension.cpp: if(splitting && watching) return invalid_config"}
+REFUSED = {frozenset({"research_split", "country_write_watch"}): "extension.cpp: if(splitting && watching) return invalid_config",
+           frozenset({"mimalloc_heap", "country_write_watch"}):
+               "extension.cpp: the watch's heap fence beside mimalloc_heap or alloc_cache returns invalid_config "
+               "(without `heap` the watch hooks no allocation routine)"}
 
 # Written ranges: (feature, manifest path of a {site, original} or {site, length} or {site} with a fixed length).
 # Sections and keys that hold such ranges and are mapped here; any other {site, original} in the manifest fails.

@@ -1,9 +1,10 @@
 // Country write watch (Feature2::country_write_watch): the production hooks and exception handler over model
 // countries, with the reviewed layout.
 //
-//   country_write_watch_test <build-id> [reads]
+//   country_write_watch_test <build-id> [reads|heap]
 //
-// Without `reads` it runs the write-only mode, then itself again with `reads` (a process binds the watch once).
+// Without a mode it runs the write-only mode, then itself again with `reads` and with `heap` (a process binds the watch
+// once).
 //
 // A fake image holds the country registry global and the watched globals at their reviewed RVAs. The countries are
 // one array with the reviewed stride, as in the engine, each with the reviewed vtable and id fields. The candidates
@@ -24,7 +25,11 @@
 //   - a country added to or removed from the registry is watched or not from the next window on;
 //   - a fault that is not the watch's reaches the next handler, inside a window and outside one;
 //   - the log's start, trip, count and totals lines say the same as the counters;
-//   - the injector's words for a choice give the build's candidate bits, and a wrong word gives nothing.
+//   - the injector's words for a choice give the build's candidate bits, and a wrong word gives nothing;
+//   - with `heap` (A7): a store into a heap block the run did not allocate is logged as `heap`, into the model image's
+//     own data as `image` with its RVA, and into a block the run allocated through the hooked allocation routines
+//     (malloc, calloc, realloc) as `own`; the run's own stack stays open; another thread's heap store is counted; every
+//     value lands, and every fenced region has its protection back after the call.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "MinHook.h"
@@ -34,6 +39,7 @@
 #include "watch_choice.hpp"
 #include "weekly_ai.hpp"
 #include <intrin.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -55,7 +61,8 @@ __attribute__((noinline)) std::uint32_t load32(const volatile std::uint32_t* at)
 __attribute__((noinline)) void after_stores() {}
 
 struct Op {
-    enum Kind { write32, write64, read32, copy, nested, bystander, foreign_fault } kind;
+    enum Kind { write32, write64, read32, copy, nested, bystander, foreign_fault, own_malloc, own_calloc_realloc, stack_write,
+                bystander_alloc, write_bystander_block } kind;
     unsigned char* at=nullptr; std::uint64_t value=0; std::size_t size=0; std::size_t candidate=0; void* argument=nullptr;
 };
 std::vector<Op> scripts[smt::watch_candidate_capacity];
@@ -66,6 +73,10 @@ unsigned char copy_source[3*page];
 // A read-only page of the test's own: a store into it is a fault the watch must hand on.
 unsigned char* foreign_page=nullptr;
 unsigned foreign_faults=0;
+// The heap mode's own blocks: allocated inside the window through the watch's entries, written, read back, freed after.
+std::vector<void*> own_made;
+std::uint32_t own_read_back=0,stack_read_back=0;
+unsigned char* bystander_block=nullptr;
 
 std::uintptr_t run_script(std::size_t index);
 template<std::size_t Index> __attribute__((noinline)) std::uintptr_t model_candidate(void* a,void* b,void* c,void* d) {
@@ -88,6 +99,32 @@ __attribute__((noinline)) std::uintptr_t run_script(std::size_t index) {
         case Op::nested: models[op.candidate](op.argument,nullptr,nullptr,nullptr); break;
         case Op::bystander: std::thread([&op]{ store32(reinterpret_cast<volatile std::uint32_t*>(op.at),static_cast<std::uint32_t>(op.value)); }).join(); break;
         case Op::foreign_fault: store32(reinterpret_cast<volatile std::uint32_t*>(foreign_page),7); break;
+        case Op::own_malloc: {
+            auto* block=static_cast<unsigned char*>(smt::watch_malloc_entry(256));
+            store32(reinterpret_cast<volatile std::uint32_t*>(block+8),static_cast<std::uint32_t>(op.value));
+            own_read_back=load32(reinterpret_cast<const volatile std::uint32_t*>(block+8));
+            own_made.push_back(block);
+            break;
+        }
+        case Op::own_calloc_realloc: {
+            auto* block=static_cast<unsigned char*>(smt::watch_calloc_entry(4,32));
+            block=static_cast<unsigned char*>(smt::watch_realloc_entry(block,4096));
+            store32(reinterpret_cast<volatile std::uint32_t*>(block+4000),static_cast<std::uint32_t>(op.value));
+            own_made.push_back(block);
+            break;
+        }
+        case Op::bystander_alloc:
+            std::thread([]{ bystander_block=static_cast<unsigned char*>(smt::watch_malloc_entry(64)); }).join();
+            break;
+        case Op::write_bystander_block:
+            store32(reinterpret_cast<volatile std::uint32_t*>(bystander_block+4),static_cast<std::uint32_t>(op.value));
+            break;
+        case Op::stack_write: {
+            volatile std::uint32_t local=0;
+            store32(&local,static_cast<std::uint32_t>(op.value));
+            stack_read_back=local;
+            break;
+        }
         }
     }
     return 0x1234500+index;
@@ -204,9 +241,13 @@ std::uint64_t logged_count(const std::string& trip) {
 }
 }
 
+int heap_mode();
+
 int main(int argc,char** argv) {
-    check(argc==2 || (argc==3 && !std::strcmp(argv[2],"reads")),"usage: country_write_watch_test <build-id> [reads]");
-    const bool reads=argc==3;
+    check(argc==2 || (argc==3 && (!std::strcmp(argv[2],"reads") || !std::strcmp(argv[2],"heap"))),
+          "usage: country_write_watch_test <build-id> [reads|heap]");
+    const bool reads=argc==3 && !std::strcmp(argv[2],"reads");
+    const bool heap=argc==3 && !std::strcmp(argv[2],"heap");
     world.build=smt::find_build_id(argv[1]);
     check(world.build && (world.build->features2&smt::bit(smt::Feature2::country_write_watch)),"the build offers the country write watch");
     world.layout=world.build->country_write_watch;
@@ -276,6 +317,10 @@ int main(int argc,char** argv) {
             {names[0]+L"x",false,0,"a name with more letters"},
             {names[0].substr(0,names[0].size()-1),false,0,"a name cut short"},
             {L"Reads,"+names[0],false,0,"a word in another case"},
+            {names[0]+L",heap",true,1u|smt::watch_heap,"a candidate and heap"},
+            {L"heap,reads,"+names[3],true,8u|smt::watch_heap|smt::watch_reads,"heap, reads and a candidate"},
+            {L"heap",false,0,"heap alone names no candidate"},
+            {names[0]+L",heap,heap",false,0,"heap twice"},
             {names[0]+L" ,"+names[1],false,0,"a space"}};
         for(const auto& word:words) {
             std::uint32_t parsed=0xdeadu;
@@ -285,9 +330,10 @@ int main(int argc,char** argv) {
     }
 
     // A choice that names no candidate, one beyond the build's list, or an unknown bit binds nothing.
-    for(const std::uint32_t bad:{0u,smt::watch_reads,1u<<layout.candidate_count,1u|0x200u})
+    for(const std::uint32_t bad:{0u,smt::watch_reads,smt::watch_heap,1u<<layout.candidate_count,1u|0x400u})
         check(!smt::configure_country_write_watch(world.image,world.build->image_size,w,layout,bad,log_path.c_str()),"a bad choice is refused");
     check(GetFileAttributesW(log_path.c_str())==INVALID_FILE_ATTRIBUTES,"a refused choice opens no log");
+    if(heap) return heap_mode();
 
     // Candidates 0, 1 and 2 are chosen and hooked; candidate 3 is left alone, as the DLL leaves an unchosen one.
     const std::uint32_t choice=0b111u|(reads?smt::watch_reads:0u);
@@ -504,17 +550,144 @@ int main(int argc,char** argv) {
                 static_cast<unsigned long long>(now.bystander_trips),static_cast<unsigned long long>(now.neighbour_trips));
     std::fflush(stdout);
     if(reads) return 0;
-    // The mode with reads, in a process of its own: the watch is bound once per process.
+    // The modes with reads and with the heap fence, each in a process of its own: the watch is bound once per process.
     char self[MAX_PATH];
     check(GetModuleFileNameA(nullptr,self,MAX_PATH)<MAX_PATH,"find the test's own path");
-    std::string command="\""+std::string(self)+"\" "+argv[1]+" reads";
-    STARTUPINFOA startup{}; startup.cb=sizeof(startup);
-    PROCESS_INFORMATION child{};
-    check(CreateProcessA(self,command.data(),nullptr,nullptr,TRUE,0,nullptr,nullptr,&startup,&child),"start the run with reads");
-    WaitForSingleObject(child.hProcess,INFINITE);
-    DWORD exit_code=1;
-    GetExitCodeProcess(child.hProcess,&exit_code);
-    CloseHandle(child.hThread); CloseHandle(child.hProcess);
-    check(exit_code==0,"the run with reads passes");
+    for(const char* mode:{"reads","heap"}) {
+        std::string command="\""+std::string(self)+"\" "+argv[1]+" "+mode;
+        STARTUPINFOA startup{}; startup.cb=sizeof(startup);
+        PROCESS_INFORMATION child{};
+        check(CreateProcessA(self,command.data(),nullptr,nullptr,TRUE,0,nullptr,nullptr,&startup,&child),std::string("start the run with ")+mode);
+        WaitForSingleObject(child.hProcess,INFINITE);
+        DWORD exit_code=1;
+        GetExitCodeProcess(child.hProcess,&exit_code);
+        CloseHandle(child.hThread); CloseHandle(child.hProcess);
+        check(exit_code==0,std::string("the run with ")+mode+" passes");
+    }
+    return 0;
+}
+
+// The engine's allocator, for the heap mode: a bump arena committed before any window, so every block it hands out
+// lies on a page the fence covers (a real heap may commit a fresh page in the window, and a fresh page is open).
+unsigned char* arena=nullptr;
+std::size_t arena_used=0;
+constexpr std::size_t arena_bytes=1<<20;
+void* arena_malloc(std::size_t size) {
+    size=(size+15)&~std::size_t{15};
+    if(arena_used+size>arena_bytes) return nullptr;
+    void* block=arena+arena_used;
+    arena_used+=size;
+    return block;
+}
+void* arena_calloc(std::size_t count,std::size_t size) {
+    void* block=arena_malloc(count*size);
+    if(block) std::memset(block,0,count*size);
+    return block;
+}
+void* arena_realloc(void* block,std::size_t size) {
+    void* moved=arena_malloc(size);
+    if(moved && block) std::memcpy(moved,block,std::min<std::size_t>(size,128));  // the test only grows a 128-byte block
+    return moved;
+}
+void arena_free(void*) {}
+
+// The heap fence (watch_heap, A7). Candidate 0 is chosen with `heap`; the watch's allocation entries stand for the
+// executable's _malloc_base, _calloc_base, _realloc_base and _free_base, and call the arena above.
+int heap_mode() {
+    const auto& w=world.build->weekly_ai;
+    const auto& layout=world.layout;
+    arena=static_cast<unsigned char*>(VirtualAlloc(nullptr,arena_bytes,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE));
+    check(arena!=nullptr,"the model allocator's arena");
+    smt::original_watch_malloc=&arena_malloc;
+    smt::original_watch_calloc=&arena_calloc;
+    smt::original_watch_realloc=&arena_realloc;
+    smt::original_watch_free=&arena_free;
+    // A page of the model image that holds no watched global: the executable's own data.
+    std::uintptr_t data_rva=0x100000;
+    for(bool clash=true;clash;) {
+        clash=false;
+        for(std::size_t i=0;i<layout.global_count;++i)
+            if(((layout.globals[i].rva^data_rva)&~(page-1))==0) { data_rva+=page; clash=true; }
+        if(((w.country_registry_global_rva^data_rva)&~(page-1))==0) { data_rva+=page; clash=true; }
+    }
+    world.commit(data_rva,8);
+    // A block the run did not make: the heap of the process, as a shared container's storage is.
+    auto* shared=static_cast<unsigned char*>(std::malloc(512));
+    check(shared!=nullptr,"a shared heap block");
+    const DWORD shared_before=protection_of(shared);
+    check(shared_before==PAGE_READWRITE,"the shared block lies on a plain read-write page");
+
+    const std::uint32_t choice=1u|smt::watch_heap;
+    check(smt::configure_country_write_watch(world.image,world.build->image_size,w,layout,choice,log_path.c_str()),"the watch binds with heap");
+    check(MH_Initialize()==MH_OK,"MinHook starts");
+    check(MH_CreateHook(reinterpret_cast<void*>(models[0]),reinterpret_cast<void*>(smt::watch_candidate_entries[0]),
+                        reinterpret_cast<void**>(&smt::original_watch_candidates[0]))==MH_OK && MH_EnableHook(MH_ALL_HOOKS)==MH_OK,
+          "hook candidate 0");
+    check(has(log_lines().front(),"\"heap\":true"),"the start line says the heap is fenced");
+
+    const std::uint32_t subject=1,other=3;
+    // The subject's own store comes first: were its pages fenced, it would be the heap key's first sighting.
+    scripts[0]={{Op::write32,world.country(subject)+0x100,0xa6},
+                {Op::write32,shared+0x10,0xa1},
+                {Op::write32,world.image+data_rva+0x20,0xa2},
+                {Op::own_malloc,nullptr,0xa3},
+                {Op::own_calloc_realloc,nullptr,0xa4},
+                {Op::stack_write,nullptr,0xa5},
+                {Op::write32,world.country(other)+0x2000,0xa7},
+                {Op::bystander,shared+0x40,0xa8},
+                // A block another thread allocates in the window is not the run's: the run's store into it is heap.
+                {Op::bystander_alloc,nullptr,0},
+                {Op::write_bystander_block,nullptr,0xa9}};
+    const auto before=smt::country_write_watch_totals();
+    models[0](world.argument(0,subject),nullptr,nullptr,nullptr);
+    smt::flush_country_write_watch();
+    const auto after=smt::country_write_watch_totals();
+
+    check(*reinterpret_cast<std::uint32_t*>(shared+0x10)==0xa1 && *reinterpret_cast<std::uint32_t*>(world.image+data_rva+0x20)==0xa2 &&
+          own_read_back==0xa3 && *reinterpret_cast<std::uint32_t*>(static_cast<unsigned char*>(own_made.at(1))+4000)==0xa4 &&
+          stack_read_back==0xa5 && *reinterpret_cast<std::uint32_t*>(world.country(subject)+0x100)==0xa6 &&
+          *reinterpret_cast<std::uint32_t*>(world.country(other)+0x2000)==0xa7 && *reinterpret_cast<std::uint32_t*>(shared+0x40)==0xa8 &&
+          bystander_block && *reinterpret_cast<std::uint32_t*>(bystander_block+4)==0xa9,
+          "every store lands under the heap fence");
+    check(after.windows==before.windows+1 && after.fenced_regions>before.fenced_regions && after.protect_failures==0,
+          "one window fenced regions and restored them all");
+    const auto heap_trips=trips_with({"\"target\":\"heap\"","\"thread\":\"watched\"","\"address\":\""+hex(reinterpret_cast<std::uintptr_t>(shared+0x10))+"\""});
+    check(heap_trips.size()==1 && has(heap_trips[0],"\"stack\":[\""),"a store into a block the run did not make is a heap trip, with its call chain");
+    check(trips_with({"\"target\":\"image\"","\"offset\":\""+hex(data_rva+0x20)+"\""}).size()==1,
+          "a store into the image's own data is an image trip at its RVA");
+    // The test's own stores into its blocks are one key, seen twice; the C runtime's own writes into them (realloc
+    // freeing the block it moved) are the run's own too, under their own keys.
+    const auto own=trips_with({"\"target\":\"own\"","\"code\":\"country_write_watch_test"});
+    check(own.size()==1 && logged_count(own[0])==2 && after.own_trips>=before.own_trips+2,
+          "both stores into the run's own blocks (malloc, and calloc grown by realloc) are own trips under one key");
+    check(trips_with({"\"target\":\"heap\"","\"address\":\""+hex(reinterpret_cast<std::uintptr_t>(own_made[0])+8)+"\""}).empty(),
+          "the run's own block is not reported as heap");
+    check(trips_with({"\"target\":\"country\"",country_part("target_country",other)}).size()==1,
+          "the object watch still works beside the heap fence");
+    check(after.bystander_trips>before.bystander_trips && !trips_with({"\"target\":\"heap\"","\"thread\":\"other\""}).empty(),
+          "another thread's heap store is counted under its own key");
+    check(after.own_overflow==0 && after.image_trips==before.image_trips+1,"no own block was lost, one image trip");
+    // Every fenced page has its protection back.
+    check(protection_of(shared)==shared_before && protection_of(world.image+data_rva)==PAGE_READWRITE &&
+          protection_of(world.registry)==PAGE_READWRITE && protection_of(world.entries)==PAGE_READWRITE &&
+          protection_of(world.country(other))==PAGE_READWRITE,"every fenced region has its protection back");
+    // Outside a window nothing trips, and an allocation is nobody's own.
+    void* outside=smt::watch_malloc_entry(64);
+    store32(reinterpret_cast<volatile std::uint32_t*>(shared+0x80),1);
+    store32(reinterpret_cast<volatile std::uint32_t*>(outside),2);
+    const auto later=smt::country_write_watch_totals();
+    check(later.heap_trips==after.heap_trips && later.own_trips==after.own_trips && later.windows==after.windows,
+          "outside a window the heap is open and nothing is counted");
+    smt::watch_free_entry(outside);
+    for(void* block:own_made) smt::watch_free_entry(block);
+    std::free(shared);
+
+    MH_DisableHook(MH_ALL_HOOKS);
+    DeleteFileW(log_path.c_str());
+    std::printf("country write watch (heap): %llu regions fenced in %llu us, %llu heap, %llu image and %llu own trips by the watched "
+                "thread, %llu by others; every store landed and every region got its protection back\n",
+                static_cast<unsigned long long>(after.fenced_regions),static_cast<unsigned long long>(after.fence_microseconds),
+                static_cast<unsigned long long>(after.heap_trips),static_cast<unsigned long long>(after.image_trips),
+                static_cast<unsigned long long>(after.own_trips),static_cast<unsigned long long>(after.bystander_trips));
     return 0;
 }

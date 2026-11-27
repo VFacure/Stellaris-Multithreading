@@ -3,16 +3,24 @@
 #include "country_write_watch.hpp"
 #include "build_guard.hpp"
 #include "weekly_ai.hpp"
+#include <tlhelp32.h>
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
 
 namespace smt {
 WatchedRoutine original_watch_candidates[watch_candidate_capacity]{};
+WatchMallocBase original_watch_malloc=nullptr;
+WatchCallocBase original_watch_calloc=nullptr;
+WatchReallocBase original_watch_realloc=nullptr;
+WatchFreeBase original_watch_free=nullptr;
 namespace {
 constexpr std::uintptr_t page_size=0x1000;
 constexpr std::size_t maximum_ranges=4096;    // watched objects in one window
-constexpr std::size_t maximum_spans=1024;     // protected page runs in one window
+constexpr std::size_t maximum_spans=32768;    // protected page runs in one window (watch_heap fences every region)
+constexpr std::size_t maximum_own=8192;       // blocks one window's run allocates (watch_heap)
+constexpr std::size_t maximum_kept_open=2048; // allocations a heap fence leaves open: stacks, TEBs, the PEB
+constexpr std::size_t maximum_kept_pages=256;  // single heap pages it leaves open: the vectored handler entries
 constexpr std::size_t maximum_keys=32768;     // distinct trips in the log; a copy loop makes one per element it stores
 constexpr std::size_t maximum_steps=32;       // threads stepping over a page at one moment
 constexpr std::size_t step_pages=4;           // pages one instruction can touch
@@ -26,8 +34,13 @@ template<class T> T load(const unsigned char* at) noexcept { return *reinterpret
 
 // A watched object: a country (tag = its id) or a global (tag = its index in the layout).
 struct Range { std::uintptr_t begin,end; std::uint32_t tag; bool global; };
+// What a trip touched. `objects` spans hold countries and globals (a byte of them in no range is a neighbour's);
+// `image` and `heap` spans are watch_heap's fence, and `own` is a heap write into a block the run allocated.
+enum Target : std::uint8_t { country_target, global_target, image_target, heap_target, own_target };
+enum SpanKind : std::uint8_t { objects_span, image_span, heap_span };
 // A run of whole pages this window protected, with the protection it had.
-struct Span { std::uintptr_t begin,end; DWORD original; bool no_access; };
+struct Span { std::uintptr_t begin,end; DWORD original; bool no_access; SpanKind kind; };
+struct Block { std::uintptr_t begin,end; };
 // A thread that was let through a protected page for one instruction.
 // `code` is the instruction that tripped: a repeating string instruction traps after every element, and its pages stay
 // open until it is done, so a block copy trips once per page and not once per byte.
@@ -35,7 +48,7 @@ struct Step { DWORD thread=0; std::uint64_t generation=0; std::uintptr_t code=0;
 struct Trip {
     bool used=false,reported=false;
     // The key.
-    std::uint8_t candidate=0; bool write=false,global=false,bystander=false;
+    std::uint8_t candidate=0; bool write=false,global=false,bystander=false; Target target=country_target;
     std::uint32_t global_index=0,offset=0; std::uintptr_t code=0;
     // The first sighting.
     std::uint32_t subject_country=0,target_country=0; std::uintptr_t address=0;
@@ -49,7 +62,21 @@ std::uint32_t image_bytes=0;
 WeeklyAiLayout weekly{};
 CountryWriteWatchLayout bound{};
 bool trap_reads=false;
+bool fence_heap=false;
+std::uintptr_t user_lowest=0,user_highest=0;
 HANDLE log_file=INVALID_HANDLE_VALUE;
+using QueryThread=LONG(NTAPI*)(HANDLE,int,void*,ULONG,ULONG*);
+QueryThread query_thread=nullptr;
+// THREAD_BASIC_INFORMATION (class 0 of NtQueryInformationThread).
+struct ThreadBasic { LONG exit_status; void* teb; void* process; void* thread; ULONG_PTR affinity; LONG priority; LONG base_priority; };
+// The thread whose window has the heap fenced: the allocation entries read it without the lock and lock only when it
+// is their own.
+volatile DWORD fenced_thread=0;
+// The watch's own vectored handler entry, and ntdll's image: exception dispatch writes a reference count beside each
+// entry (ntdll's list head, then per entry Flink, Blink and a pointer to its count, which are heap blocks). A fenced
+// entry would fault inside the dispatch that is handling a fault, so those pages stay open.
+void* handler_entry=nullptr;
+std::uintptr_t ntdll_begin=0,ntdll_end=0;
 
 // Everything below is guarded by `lock`: the open window, the stepping threads, the trips and the totals.
 SRWLOCK lock=SRWLOCK_INIT;
@@ -66,6 +93,8 @@ std::size_t span_count=0;
 Span previous_spans[maximum_spans];
 std::size_t previous_count=0;
 Step steps[maximum_steps];
+Block own_blocks[maximum_own];
+std::size_t own_count=0;
 Trip trips[maximum_keys];
 WatchTotals totals{};
 std::uint64_t unreported=0,windows_at_totals=0;
@@ -75,9 +104,17 @@ struct Guard {
     ~Guard() { ReleaseSRWLockExclusive(&lock); }
 };
 
+// `list` is sorted by begin (arm sorts it), and its spans do not overlap.
 const Span* span_of(const Span* list,std::size_t count,std::uintptr_t address) noexcept {
-    for(std::size_t i=0;i<count;++i) if(address>=list[i].begin && address<list[i].end) return &list[i];
-    return nullptr;
+    const Span* after=std::upper_bound(list,list+count,address,[](std::uintptr_t value,const Span& span) { return value<span.begin; });
+    if(after==list) return nullptr;
+    const Span* found=after-1;
+    return address<found->end?found:nullptr;
+}
+bool own_block(std::uintptr_t address) noexcept {
+    // The newest blocks first: a run writes most into what it allocated last.
+    for(std::size_t i=own_count;i-->0;) if(address>=own_blocks[i].begin && address<own_blocks[i].end) return true;
+    return false;
 }
 const Range* range_of(std::uintptr_t address) noexcept {
     // `ranges` is sorted by begin: the last range that starts at or before the address is the only one that can hold it.
@@ -128,7 +165,7 @@ void collect_ranges(const unsigned char* subject) noexcept {
 }
 
 // Protects the committed, writable part of [begin, end), one call per region of equal protection.
-void protect_pages(std::uintptr_t begin,std::uintptr_t end,bool no_access) noexcept {
+void protect_pages(std::uintptr_t begin,std::uintptr_t end,bool no_access,SpanKind kind=objects_span) noexcept {
     while(begin<end) {
         MEMORY_BASIC_INFORMATION info{};
         if(!VirtualQuery(reinterpret_cast<const void*>(begin),&info,sizeof(info))) { ++totals.protect_failures; return; }
@@ -139,14 +176,117 @@ void protect_pages(std::uintptr_t begin,std::uintptr_t end,bool no_access) noexc
             if(span_count==maximum_spans ||
                !VirtualProtect(reinterpret_cast<void*>(begin),part_end-begin,no_access?PAGE_NOACCESS:PAGE_READONLY,&old))
                 ++totals.protect_failures;
-            else spans[span_count++]={begin,part_end,info.Protect,no_access};
+            else spans[span_count++]={begin,part_end,info.Protect,no_access,kind};
         }
         begin=part_end;
     }
 }
 
+// The allocations a heap fence leaves open, found before anything is fenced and outside the lock: listing the threads
+// can take the process heap's lock, which a thread stopped on a fenced page may hold.
+struct KeptOpen { std::uintptr_t bases[maximum_kept_open]; std::size_t count=0; std::uintptr_t pages[maximum_kept_pages]; std::size_t page_count=0; };
+void keep_page(KeptOpen& kept,const void* address) noexcept {
+    if(address && kept.page_count<maximum_kept_pages) kept.pages[kept.page_count++]=page_floor(reinterpret_cast<std::uintptr_t>(address));
+}
+void keep_open(KeptOpen& kept,const void* address) noexcept {
+    MEMORY_BASIC_INFORMATION info{};
+    if(address && VirtualQuery(address,&info,sizeof(info)) && info.AllocationBase && kept.count<maximum_kept_open)
+        kept.bases[kept.count++]=reinterpret_cast<std::uintptr_t>(info.AllocationBase);
+}
+void collect_kept_open(KeptOpen& kept) noexcept {
+    kept.count=0;
+    kept.page_count=0;
+    // Every vectored handler entry and its reference count, from the watch's own entry round the list.
+    const auto* node=static_cast<const std::uintptr_t*>(handler_entry);
+    for(std::size_t walked=0;node && walked<maximum_kept_pages/2;++walked) {
+        const auto at=reinterpret_cast<std::uintptr_t>(node);
+        if(at>=ntdll_begin && at<ntdll_end) {           // the list head: step over it
+            node=reinterpret_cast<const std::uintptr_t*>(node[0]);
+            if(node==handler_entry) break;
+            continue;
+        }
+        keep_page(kept,node);
+        keep_page(kept,node+3);                          // an entry may straddle a page
+        keep_page(kept,reinterpret_cast<const void*>(node[2]));
+        node=reinterpret_cast<const std::uintptr_t*>(node[0]);
+        if(node==handler_entry) break;
+    }
+    std::sort(kept.pages,kept.pages+kept.page_count);
+    const auto* teb=reinterpret_cast<const unsigned char*>(NtCurrentTeb());
+    keep_open(kept,static_cast<const unsigned char*>(reinterpret_cast<const NT_TIB*>(teb)->StackBase)-1);  // this thread's stack
+    keep_open(kept,teb);
+    keep_open(kept,*reinterpret_cast<void* const*>(teb+0x60));  // the PEB
+    // Every other thread's environment block and stack.
+    HANDLE snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD,0);
+    if(snapshot==INVALID_HANDLE_VALUE) return;
+    THREADENTRY32 row{};
+    row.dwSize=sizeof(row);
+    const DWORD process=GetCurrentProcessId();
+    for(BOOL more=Thread32First(snapshot,&row);more;more=Thread32Next(snapshot,&row)) {
+        if(row.th32OwnerProcessID!=process) continue;
+        HANDLE thread=OpenThread(THREAD_QUERY_INFORMATION,FALSE,row.th32ThreadID);
+        if(!thread) continue;
+        ThreadBasic basic{};
+        if(query_thread && query_thread(thread,0,&basic,sizeof(basic),nullptr)>=0 && basic.teb) {
+            keep_open(kept,basic.teb);
+            const auto* tib=static_cast<const NT_TIB*>(basic.teb);
+            keep_open(kept,static_cast<const unsigned char*>(tib->StackBase)-1);
+        }
+        CloseHandle(thread);
+    }
+    CloseHandle(snapshot);
+}
+std::uint64_t microseconds() noexcept {
+    LARGE_INTEGER now{},frequency{};
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&frequency);
+    return frequency.QuadPart?static_cast<std::uint64_t>(now.QuadPart)*1000000ull/static_cast<std::uint64_t>(frequency.QuadPart):0;
+}
+// watch_heap: fences every committed private read-write region and the executable's writable image pages, except the
+// allocations kept open and the subject's own pages. Pages the object pass protected are read-only by now, so they
+// are left to it.
+void fence_process(const KeptOpen& kept,std::uintptr_t own_begin,std::uintptr_t own_end) noexcept {
+    const auto base=reinterpret_cast<std::uintptr_t>(image),image_end=base+image_bytes;
+    // What stays open inside a fenced region: the subject's own pages and the kept pages, sorted by address.
+    struct Hole { std::uintptr_t begin,end; };
+    Hole holes[maximum_kept_pages+1];
+    std::size_t hole_count=0;
+    holes[hole_count++]={own_begin,own_end};
+    for(std::size_t i=0;i<kept.page_count;++i) holes[hole_count++]={kept.pages[i],kept.pages[i]+page_size};
+    std::sort(holes,holes+hole_count,[](const Hole& a,const Hole& b) { return a.begin<b.begin; });
+    std::uintptr_t guarded[64]; std::size_t guarded_count=0;
+    const auto open=[&](std::uintptr_t allocation) {
+        for(std::size_t i=0;i<kept.count;++i) if(kept.bases[i]==allocation) return true;
+        for(std::size_t i=0;i<guarded_count;++i) if(guarded[i]==allocation) return true;
+        return false;
+    };
+    for(std::uintptr_t at=user_lowest;at<user_highest;) {
+        MEMORY_BASIC_INFORMATION info{};
+        if(!VirtualQuery(reinterpret_cast<const void*>(at),&info,sizeof(info)) || !info.RegionSize) break;
+        const auto begin=reinterpret_cast<std::uintptr_t>(info.BaseAddress),end=begin+info.RegionSize;
+        at=end;
+        if(info.State!=MEM_COMMIT) continue;
+        const auto allocation=reinterpret_cast<std::uintptr_t>(info.AllocationBase);
+        // A guard page below committed pages is a stack the thread list missed (it comes first in address order).
+        if(info.Protect&PAGE_GUARD) { if(guarded_count<64) guarded[guarded_count++]=allocation; continue; }
+        // The executable's range holds only its image in the game (the test's model image is private memory).
+        const bool in_image=begin>=base && end<=image_end && writable(info.Protect);
+        const bool heap=info.Type==MEM_PRIVATE && info.Protect==PAGE_READWRITE;
+        if((!in_image && !heap) || open(allocation)) continue;
+        const SpanKind kind=in_image?image_span:heap_span;
+        // The region less the holes.
+        std::uintptr_t from=begin;
+        for(std::size_t i=0;i<hole_count && from<end;++i) {
+            if(holes[i].end<=from || holes[i].begin>=end) continue;
+            if(holes[i].begin>from) protect_pages(from,holes[i].begin,false,kind);
+            from=std::max(from,holes[i].end);
+        }
+        if(from<end) protect_pages(from,end,false,kind);
+    }
+}
+
 // Opens a window for `subject`: every watched object's pages are protected, except the pages `subject` itself lies on.
-void arm(std::uint8_t candidate,const unsigned char* subject) noexcept {
+void arm(std::uint8_t candidate,const unsigned char* subject,const KeptOpen* kept) noexcept {
     collect_ranges(subject);
     const std::uintptr_t own_begin=page_floor(reinterpret_cast<std::uintptr_t>(subject));
     const std::uintptr_t own_end=page_ceil(reinterpret_cast<std::uintptr_t>(subject)+bound.country_size);
@@ -171,6 +311,16 @@ void arm(std::uint8_t candidate,const unsigned char* subject) noexcept {
         }
         flush();
     }
+    if(kept) {
+        const std::uint64_t started=microseconds();
+        const std::size_t before=span_count;
+        fence_process(*kept,own_begin,own_end);
+        totals.fenced_regions+=span_count-before;
+        totals.fence_microseconds+=microseconds()-started;
+        own_count=0;
+        fenced_thread=GetCurrentThreadId();
+    }
+    std::sort(spans,spans+span_count,[](const Span& a,const Span& b) { return a.begin<b.begin; });
     subject_thread=GetCurrentThreadId();
     subject_country=load<std::uint32_t>(subject+weekly.country_id_offset);
     subject_candidate=candidate;
@@ -180,11 +330,14 @@ void arm(std::uint8_t candidate,const unsigned char* subject) noexcept {
 }
 
 void disarm() noexcept {
+    const std::uint64_t started=fenced_thread?microseconds():0;
+    fenced_thread=0;
     for(std::size_t i=0;i<span_count;++i) {
         DWORD old=0;
         if(!VirtualProtect(reinterpret_cast<void*>(spans[i].begin),spans[i].end-spans[i].begin,spans[i].original,&old))
             ++totals.protect_failures;
     }
+    if(started) totals.fence_microseconds+=microseconds()-started;
     std::memcpy(previous_spans,spans,span_count*sizeof(Span));
     previous_count=span_count;
     span_count=0;
@@ -216,7 +369,8 @@ std::size_t capture_stack(const CONTEXT& fault,std::uintptr_t* out) noexcept {
 Trip* trip_for(const Trip& key) noexcept {
     std::uint64_t hash=key.code*0x9e3779b97f4a7c15ull;
     hash^=(static_cast<std::uint64_t>(key.offset)<<20)^(static_cast<std::uint64_t>(key.global_index)<<8)^
-          (static_cast<std::uint64_t>(key.candidate)<<4)^(key.write?1u:0u)^(key.global?2u:0u)^(key.bystander?4u:0u);
+          (static_cast<std::uint64_t>(key.candidate)<<4)^(key.write?1u:0u)^(key.global?2u:0u)^(key.bystander?4u:0u)^
+          (static_cast<std::uint64_t>(key.target)<<12);
     hash*=0xff51afd7ed558ccdull;
     for(std::size_t probe=0;probe<maximum_keys;++probe) {
         Trip& slot=trips[(hash+probe)%maximum_keys];
@@ -230,6 +384,7 @@ Trip* trip_for(const Trip& key) noexcept {
             return &slot;
         }
         if(slot.candidate==key.candidate && slot.write==key.write && slot.global==key.global && slot.bystander==key.bystander &&
+           slot.target==key.target &&
            slot.global_index==key.global_index && slot.offset==key.offset && slot.code==key.code) return &slot;
     }
     return nullptr;
@@ -272,26 +427,48 @@ LONG CALLBACK on_exception(EXCEPTION_POINTERS* info) noexcept {
     const bool write=record->ExceptionInformation[0]==1;
     const std::uintptr_t address=record->ExceptionInformation[1];
     std::uint64_t seen_generation=0;
+    bool walk_stack=true;
     {
         Guard guard;
-        if(!armed || !span_of(spans,span_count,address)) {
+        const Span* seen=armed?span_of(spans,span_count,address):nullptr;
+        if(!seen) {
             // Not a page of the open window. A page of the window just closed, or one another thread is stepping
             // over, is open again by now: the access is simply made again. Anything else is the game's own fault.
             const bool ours=span_of(previous_spans,previous_count,address)!=nullptr;
             return ours && accessible_now(address,write)?EXCEPTION_CONTINUE_EXECUTION:EXCEPTION_CONTINUE_SEARCH;
         }
         seen_generation=generation;
+        // Other threads write the heap all the time; their trips there are counted, not traced.
+        walk_stack=seen->kind==objects_span || thread==subject_thread;
     }
     // The call chain is read outside the lock: it walks the stack, and a fault there must not find the lock held.
     Trip sighting{};
-    sighting.depth=capture_stack(*info->ContextRecord,sighting.stack);
+    if(walk_stack) sighting.depth=capture_stack(*info->ContextRecord,sighting.stack);
     Guard guard;
     const Span* span=armed && generation==seen_generation?span_of(spans,span_count,address):nullptr;
     if(!span) return accessible_now(address,write)?EXCEPTION_CONTINUE_EXECUTION:EXCEPTION_CONTINUE_SEARCH;
-    if(const Range* range=range_of(address)) {
+    const Range* range=span->kind==objects_span?range_of(address):nullptr;
+    if(span->kind!=objects_span) {
+        // The heap fence: the executable's data is keyed by its RVA, the heap by the storing instruction.
+        const bool in_image=span->kind==image_span;
+        const bool own=!in_image && thread==subject_thread && own_block(address);
+        sighting.candidate=subject_candidate;
+        sighting.write=write;
+        sighting.bystander=thread!=subject_thread;
+        sighting.target=in_image?image_target:own?own_target:heap_target;
+        sighting.offset=in_image?static_cast<std::uint32_t>(address-reinterpret_cast<std::uintptr_t>(image)):0;
+        sighting.code=reinterpret_cast<std::uintptr_t>(record->ExceptionAddress);
+        sighting.subject_country=subject_country;
+        sighting.address=address;
+        if(sighting.bystander) ++totals.bystander_trips;
+        else ++(in_image?totals.image_trips:own?totals.own_trips:totals.heap_trips);
+        if(Trip* trip=trip_for(sighting)) ++trip->count;
+        else ++totals.dropped;
+    } else if(range) {
         sighting.candidate=subject_candidate;
         sighting.write=write;
         sighting.global=range->global;
+        sighting.target=range->global?global_target:country_target;
         sighting.bystander=thread!=subject_thread;
         sighting.global_index=range->global?range->tag:0;
         sighting.offset=static_cast<std::uint32_t>(address-range->begin);
@@ -369,10 +546,11 @@ void write_log(bool with_counts) noexcept {
         char line[2048],code[96];
         if(first) {
             spell_address(trip.code,code,sizeof(code));
+            static constexpr const char* target_names[]={"country","global","image","heap","own"};
             int n=std::snprintf(line,sizeof(line),"{\"type\":\"trip\",\"key\":%zu,\"candidate\":\"%s\",\"access\":\"%s\",\"target\":\"%s\"",
-                                i,bound.candidates[trip.candidate].name,trip.write?"write":"read",trip.global?"global":"country");
-            if(trip.global) n+=std::snprintf(line+n,sizeof(line)-n,",\"global\":\"%s\"",bound.globals[trip.global_index].name);
-            else n+=std::snprintf(line+n,sizeof(line)-n,",\"target_country\":%u",trip.target_country);
+                                i,bound.candidates[trip.candidate].name,trip.write?"write":"read",target_names[trip.target]);
+            if(trip.target==global_target) n+=std::snprintf(line+n,sizeof(line)-n,",\"global\":\"%s\"",bound.globals[trip.global_index].name);
+            else if(trip.target==country_target) n+=std::snprintf(line+n,sizeof(line)-n,",\"target_country\":%u",trip.target_country);
             n+=std::snprintf(line+n,sizeof(line)-n,",\"offset\":\"0x%x\",\"code\":\"%s\",\"thread\":\"%s\",\"subject_country\":%u,\"address\":\"0x%llx\",\"stack\":[",
                              trip.offset,code,trip.bystander?"other":"watched",trip.subject_country,static_cast<unsigned long long>(trip.address));
             for(std::size_t k=0;k<trip.depth;++k) {
@@ -388,13 +566,15 @@ void write_log(bool with_counts) noexcept {
     if(!with_counts) return;
     WatchTotals now;
     { Guard guard; now=totals; }
-    char line[640];
+    char line[896];
     const auto u=[](std::uint64_t value) { return static_cast<unsigned long long>(value); };
     write_line(line,std::snprintf(line,sizeof(line),
         "{\"type\":\"totals\",\"calls\":%llu,\"windows\":%llu,\"unknown_callers\":%llu,\"nested\":%llu,\"trips\":%llu,"
         "\"bystander_trips\":%llu,\"neighbour_trips\":%llu,\"distinct\":%llu,\"dropped\":%llu,\"protect_failures\":%llu,"
-        "\"unwatched_objects\":%llu}\n",u(now.calls),u(now.windows),u(now.unknown_callers),u(now.nested),u(now.trips),
-        u(now.bystander_trips),u(now.neighbour_trips),u(now.distinct),u(now.dropped),u(now.protect_failures),u(now.unwatched_objects)));
+        "\"unwatched_objects\":%llu,\"image_trips\":%llu,\"heap_trips\":%llu,\"own_trips\":%llu,\"own_overflow\":%llu,"
+        "\"fenced_regions\":%llu,\"fence_microseconds\":%llu}\n",u(now.calls),u(now.windows),u(now.unknown_callers),u(now.nested),u(now.trips),
+        u(now.bystander_trips),u(now.neighbour_trips),u(now.distinct),u(now.dropped),u(now.protect_failures),u(now.unwatched_objects),
+        u(now.image_trips),u(now.heap_trips),u(now.own_trips),u(now.own_overflow),u(now.fenced_regions),u(now.fence_microseconds)));
 }
 
 // One watched call: the window opens when it is made and closes when it returns or unwinds.
@@ -411,11 +591,14 @@ struct Window {
         // Only a country the registry knows under its own id is watched: any other caller runs unwatched.
         const bool known=subject && country_by_id(image,weekly,load<std::uint32_t>(subject+weekly.country_id_offset))==subject &&
                          load<const unsigned char*>(subject)==image+bound.country_vtable_rva;
+        // A local: two threads may open windows one after the other, and this list is only this window's.
+        KeptOpen kept;
+        if(known && fence_heap) collect_kept_open(kept);
         Guard guard;
         ++totals.calls;
         if(!known) { ++totals.unknown_callers; return; }
         if(armed) { ++totals.nested; return; }
-        arm(candidate,subject);
+        arm(candidate,subject,fence_heap?&kept:nullptr);
         open=true;
     }
     ~Window() {
@@ -442,6 +625,47 @@ const WatchedRoutine watch_candidate_entries[watch_candidate_capacity]={
     &watched_entry<0>,&watched_entry<1>,&watched_entry<2>,&watched_entry<3>,
     &watched_entry<4>,&watched_entry<5>,&watched_entry<6>,&watched_entry<7>};
 
+namespace {
+// A block the watched thread allocated in its window is its own. Other threads, and calls outside a window, only pass
+// through: they read `fenced_thread` and take no lock.
+void remember(void* block,std::size_t size) noexcept {
+    if(!block || fenced_thread!=GetCurrentThreadId()) return;
+    Guard guard;
+    if(!armed || subject_thread!=GetCurrentThreadId()) return;
+    if(own_count==maximum_own) { ++totals.own_overflow; return; }
+    const auto begin=reinterpret_cast<std::uintptr_t>(block);
+    own_blocks[own_count++]={begin,begin+(size?size:1)};
+}
+void forget(void* block) noexcept {
+    if(!block || fenced_thread!=GetCurrentThreadId()) return;
+    Guard guard;
+    const auto begin=reinterpret_cast<std::uintptr_t>(block);
+    for(std::size_t i=own_count;i-->0;)
+        if(own_blocks[i].begin==begin) { own_blocks[i]=own_blocks[--own_count]; return; }
+}
+}
+void* watch_malloc_entry(std::size_t size) {
+    void* block=original_watch_malloc(size);
+    remember(block,size);
+    return block;
+}
+void* watch_calloc_entry(std::size_t count,std::size_t size) {
+    void* block=original_watch_calloc(count,size);
+    if(block && (!count || size<=SIZE_MAX/count)) remember(block,count*size);
+    return block;
+}
+void* watch_realloc_entry(void* block,std::size_t size) {
+    void* moved=original_watch_realloc(block,size);
+    // A block freed (size 0) or moved is forgotten; the block it became is the run's when the run made it.
+    if(!size || moved) forget(block);
+    if(moved) remember(moved,size);
+    return moved;
+}
+void watch_free_entry(void* block) {
+    forget(block);
+    original_watch_free(block);
+}
+
 bool country_write_watch_routines_match(const unsigned char* base,const CountryWriteWatchLayout& layout) noexcept {
     const auto holds=[base](const Routine& routine) { return routine.size && expected_code(base+routine.rva,routine.size,routine.sha256); };
     if(!holds(layout.daily_update) || !holds(layout.deleting_destructor) || !layout.candidate_count) return false;
@@ -452,19 +676,34 @@ bool country_write_watch_routines_match(const unsigned char* base,const CountryW
 bool configure_country_write_watch(const unsigned char* base,std::uint32_t image_size,const WeeklyAiLayout& weekly_layout,
                                    const CountryWriteWatchLayout& layout,std::uint32_t choice,const wchar_t* log_path) noexcept {
     const std::uint32_t chosen=choice&watch_candidate_bits;
-    if(!base || !chosen || (choice&~(watch_candidate_bits|watch_reads)) || layout.candidate_count>watch_candidate_capacity ||
+    if(!base || !chosen || (choice&~watch_choice_bits) || layout.candidate_count>watch_candidate_capacity ||
        (chosen>>layout.candidate_count) || !layout.country_size || !log_path) return false;
     image=base;
     image_bytes=image_size;
     weekly=weekly_layout;
     bound=layout;
     trap_reads=(choice&watch_reads)!=0;
+    fence_heap=(choice&watch_heap)!=0;
+    if(fence_heap) {
+        SYSTEM_INFO system{};
+        GetSystemInfo(&system);
+        user_lowest=reinterpret_cast<std::uintptr_t>(system.lpMinimumApplicationAddress);
+        user_highest=reinterpret_cast<std::uintptr_t>(system.lpMaximumApplicationAddress);
+        query_thread=reinterpret_cast<QueryThread>(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"),"NtQueryInformationThread")));
+        if(!query_thread) return false;
+    }
     log_file=CreateFileW(log_path,FILE_APPEND_DATA,FILE_SHARE_READ,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
     if(log_file==INVALID_HANDLE_VALUE) return false;
-    if(!AddVectoredExceptionHandler(1,&on_exception)) { CloseHandle(log_file); log_file=INVALID_HANDLE_VALUE; return false; }
+    handler_entry=AddVectoredExceptionHandler(1,&on_exception);
+    if(!handler_entry) { CloseHandle(log_file); log_file=INVALID_HANDLE_VALUE; return false; }
+    if(const auto* ntdll=reinterpret_cast<const unsigned char*>(GetModuleHandleW(L"ntdll.dll"))) {
+        const auto* nt=ntdll+*reinterpret_cast<const LONG*>(ntdll+0x3c);
+        ntdll_begin=reinterpret_cast<std::uintptr_t>(ntdll);
+        ntdll_end=ntdll_begin+reinterpret_cast<const IMAGE_NT_HEADERS64*>(nt)->OptionalHeader.SizeOfImage;
+    }
     char line[1024];
-    int n=std::snprintf(line,sizeof(line),"{\"type\":\"start\",\"reads\":%s,\"country_size\":%zu,\"candidates\":[",trap_reads?"true":"false",
-                        layout.country_size);
+    int n=std::snprintf(line,sizeof(line),"{\"type\":\"start\",\"reads\":%s,\"heap\":%s,\"country_size\":%zu,\"candidates\":[",
+                        trap_reads?"true":"false",fence_heap?"true":"false",layout.country_size);
     bool first=true;
     for(std::size_t i=0;i<layout.candidate_count;++i) {
         if(!(chosen&(1u<<i))) continue;

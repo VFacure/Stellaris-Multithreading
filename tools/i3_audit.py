@@ -30,7 +30,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import hook_overlaps  # noqa: E402  (the I2 hook and write tables: the one list of what the DLL patches)
 
-SHIPPED = ("stellaris_mt.dll", "winmm.dll")
+# The release's two binaries, and the injector the owner's sitting and the diagnostic use (not in the release zip).
+SHIPPED = ("stellaris_mt.dll", "winmm.dll", "smt_inject.exe")
 
 # File APIs a shipped source may call: (source, API) -> (count, what the call does). Anything else fails.
 ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
@@ -47,13 +48,17 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
     ("src/loader/winmm_proxy.cpp", "WriteFile"): (1, "writes stellaris_mt.log, one short file per start"),
     ("src/loader/winmm_proxy.cpp", "GetModuleFileNameW"): (3, "finds its own folder and stellaris.exe's path"),
     ("src/loader/winmm_proxy.cpp", "LoadLibraryExW"): (1, "loads stellaris_mt.dll by full path"),
+    ("src/inject.cpp", "GetModuleFileNameW"): (1, "names the module that holds LoadLibraryW, to find it in the game"),
+    ("src/inject.cpp", "LoadLibraryExW"): (1, "maps stellaris_mt.dll unresolved, to read its export offsets"),
+    ("src/inject_main.cpp", "GetFullPathNameW"): (1, "makes the DLL argument an absolute path"),
 }
 FILE_API = re.compile(
     r"\b(CreateFile[AW]?|CreateFile2|OpenFile|ReOpenFile|ReadFile(?:Ex)?|WriteFile(?:Ex)?|CreateFileMapping[AW]?|"
     r"fopen|_wfopen|_fsopen|_wfsopen|freopen|_wfreopen|_open|_wopen|_sopen|_wsopen|(?:std::)?(?:[io]?fstream)|"
     r"filesystem::\w+|CreateDirectory\w*|RemoveDirectory\w*|DeleteFile\w*|MoveFile\w*|CopyFile\w*|ReplaceFile\w*|"
     r"FindFirstFile\w*|FindNextFile\w*|SetFileAttributes\w*|GetPrivateProfile\w*|WritePrivateProfile\w*|"
-    r"SHGetKnownFolderPath|SHGetFolderPath\w*|SHGetSpecialFolderPath\w*|LoadLibrary\w*|GetModuleFileName\w*)\s*[(<{]")
+    r"SHGetKnownFolderPath|SHGetFolderPath\w*|SHGetSpecialFolderPath\w*|LoadLibrary\w*|GetModuleFileName\w*|"
+    r"GetFullPathName\w*)\s*[(<{]")
 
 # Script, defines, localisation and mod paths, and the file types mods edit.
 SCRIPT_PATH = re.compile(
@@ -82,6 +87,7 @@ ALLOWED_IMPORTS = {
     "GetFileSizeEx": "the loader sizes the INI before reading it",
     "GetModuleFileNameW": "own folder and the game's path",
     "GetFullPathNameA": "mimalloc's realpath (alloc.c), unused by this project",
+    "GetFullPathNameW": "the injector makes the DLL argument an absolute path",
     "LoadLibraryA": "mimalloc loads system DLLs by name (ntdll, kernel32, psapi) for optional APIs",
     "LoadLibraryExW": "the loader loads stellaris_mt.dll by full path",
 }
@@ -214,9 +220,12 @@ def check_strings(name: str, strings: set[str]) -> tuple[list[str], list[str]]:
 
 def read_imports(path: Path) -> dict[str, set[str]]:
     pe = pefile.PE(str(path), fast_load=True)
-    pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
-    return {entry.dll.decode(): {i.name.decode() for i in entry.imports if i.name}
-            for entry in getattr(pe, "DIRECTORY_ENTRY_IMPORT", [])}
+    try:
+        pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
+        return {entry.dll.decode(): {i.name.decode() for i in entry.imports if i.name}
+                for entry in getattr(pe, "DIRECTORY_ENTRY_IMPORT", [])}
+    finally:
+        pe.close()  # pefile maps the file; an open map keeps it from being replaced or deleted
 
 
 def inventory(manifest: dict) -> dict:

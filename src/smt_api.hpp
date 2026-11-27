@@ -161,6 +161,10 @@ enum class Feature2 : std::uint64_t {
     // prepared nor updated; it is refreshed with the engine's own refresh byte when it comes back on screen
     // (galaxy_offscreen.hpp).
     galaxy_offscreen_skip = 1ull<<21,
+    // Balthazar (B-32), with path_day_cache. A kept AI fleet path lasts across days until something the galaxy search
+    // reads changes (its parameters, the owner's path tables and intel, the relations, the storms, hyperlanes and
+    // borders); a computation that reads live fleets keeps the day, as without this bit (path_cache.hpp).
+    path_keep_days = 1ull<<22,
     // Melchior (C7). An AI country's on_monthly_pulse_country and on_yearly_pulse_country fire on its own day of the
     // month and year instead of the first; each still fires once a month and once a year (pulse_spread.hpp).
     pulse_spread = 1ull<<43,
@@ -172,7 +176,7 @@ enum class Feature2 : std::uint64_t {
     // (scripted_trigger_cache.hpp).
     scripted_trigger_cache = 1ull<<45 };
 constexpr std::uint64_t bit(Feature2 feature) noexcept { return static_cast<std::uint64_t>(feature); }
-constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache);
+constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days);
 
 // Both words as one value: what the settings file, the installer and the injector pass around. A first-word bit or mask
 // converts by itself, and so does a Feature2.
@@ -216,7 +220,12 @@ struct StartConfig {
 static_assert(sizeof(StartConfig)==32);
 // StartConfig::write_watch: also trap reads of the other countries (their pages become inaccessible, not read-only).
 constexpr std::uint32_t watch_reads=0x100;
+// StartConfig::write_watch: also fence the rest of the process's writable memory, the heap and the executable's own
+// data, so a run's writes there are seen too (A7, country_write_watch.hpp). It needs the executable's allocation
+// routines to itself, so the DLL refuses it beside mimalloc_heap and alloc_cache.
+constexpr std::uint32_t watch_heap=0x200;
 constexpr std::uint32_t watch_candidate_bits=0xff;
+constexpr std::uint32_t watch_choice_bits=watch_candidate_bits|watch_reads|watch_heap;
 // The layouts this one replaced (a 32-bit mask, then one 64-bit word); kept only so the size check can never accept
 // one by accident.
 constexpr std::uint32_t retired_start_config_sizes[]={16,24};

@@ -63,8 +63,16 @@ int wmain(int argc,wchar_t** argv) {
     if(init(&config)!=smt::invalid_config) return 29;
     config.write_watch=smt::watch_reads;
     if(init(&config)!=smt::invalid_config) return 30;
-    config.write_watch=1|0x200;
+    config.write_watch=1|0x400;
     if(init(&config)!=smt::invalid_config) return 31;
+    // The heap fence needs the executable's allocation routines to itself: refused beside mimalloc_heap and alloc_cache.
+    config.write_watch=1|smt::watch_heap;
+    const std::uint64_t allocators[]={smt::mimalloc_heap,smt::alloc_cache};
+    for(const std::uint64_t allocator:allocators) {
+        config.features=allocator;
+        if(init(&config)!=smt::invalid_config) return 33;
+    }
+    config.features=0;
     config.write_watch=1|smt::watch_reads;
     if(init(&config)!=smt::unsupported_build || features(nullptr)!=0) return 32;
     config=smt::StartConfig{};

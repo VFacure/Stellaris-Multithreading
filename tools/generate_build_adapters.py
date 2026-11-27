@@ -29,7 +29,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -1244,6 +1244,13 @@ PATH_CACHE_FIELDS = ('out_count_offset', 'vector_offset', 'vector_count_offset',
                      'waypoint_size', 'position_offset', 'position_size', 'system_id_offset', 'fleet_id_offset', 'valid_slot',
                      'context_size', 'context_owner_offset')
 PATH_CACHE_MAX_SITES = 64  # src/gui_cache.hpp, GuiSites::capacity
+# path_keep_days (B-32): its routines, the live routines and the fields, in PathCacheLayout's order (tools/path_keep.py).
+PATH_KEEP_ROUTINES = ('params', 'rebuild_nodes', 'rebuild_systems', 'rebuild_relations', 'storm_add', 'storm_remove', 'load_fixup')
+PATH_KEEP_FIELDS = ('params_size', 'fleet_valid_object', 'fleet_valid_slot', 'nodes_data', 'nodes_count', 'systems_data',
+                    'systems_count', 'relations_data', 'relations_count', 'intel_data', 'intel_count', 'memory_data',
+                    'memory_count', 'memory_entry_size', 'flags_object', 'flags_offset')
+PATH_KEEP_GLOBALS = ('intel_global_rva', 'system_rule_rva', 'storm_table_rva')
+PATH_KEEP_MAX_LIVE = 16  # src/build_adapter.hpp, PathCacheLayout::max_live
 
 
 def check_path_cache(build, cache, mask):
@@ -1274,6 +1281,37 @@ def check_path_cache(build, cache, mask):
         raise SystemExit(f'{name}: a site is either a fleet site or the ETA site')
     if not cache.get('evidence'):
         raise SystemExit(f'{name} needs its evidence')
+    if mask & FEATURES['path_keep_days']:
+        check_path_keep(build, cache, mask)
+
+
+def check_path_keep(build, cache, mask):
+    name = f'{build}.path_cache (path_keep_days)'
+    if not mask & FEATURES['path_day_cache']:
+        raise SystemExit(f'{name}: needs path_day_cache qualified (it extends its key)')
+    for r in PATH_KEEP_ROUTINES:
+        check_routine(f'{name}.{r}', cache[r])
+    if not 1 <= len(cache['live']) <= PATH_KEEP_MAX_LIVE:
+        raise SystemExit(f'{name}: 1 to {PATH_KEEP_MAX_LIVE} live routines')
+    for k, r in enumerate(cache['live']):
+        check_routine(f'{name}.live[{k}]', r)
+    hooked = [cache[r]['rva'] for r in PATH_KEEP_ROUTINES[1:]] + [r['rva'] for r in cache['live']]
+    named = [cache[r]['rva'] for r in PATH_CACHE_ROUTINES]
+    if len(set(hooked)) != len(hooked) or set(hooked) & set(named) or cache['params']['rva'] in hooked:
+        raise SystemExit(f'{name}: every hooked routine is hooked once, and none is a B-29 routine or the parameter builder')
+    v = {k: hexnum(cache[k], f'{name}.{k}') for k in PATH_KEEP_FIELDS + PATH_KEEP_GLOBALS}
+    if not 0 < v['params_size'] <= 0x40 or v['fleet_valid_slot'] % 8 or not v['memory_entry_size']:
+        raise SystemExit(f'{name}: parameters fit 0x40 bytes (src/path_cache.cpp); the validity slot is aligned; entries have a size')
+    for table in ('nodes', 'systems', 'relations', 'intel', 'memory'):
+        if v[f'{table}_data'] % 8 or v[f'{table}_count'] % 4:
+            raise SystemExit(f'{name}: the {table} table is an aligned pointer and a dword count')
+    for table in ('nodes', 'systems', 'relations', 'intel'):
+        if v[f'{table}_count'] != v[f'{table}_data'] + 0xc:
+            raise SystemExit(f'{name}: the {table} table is an engine vector (count 0xc after the data pointer)')
+    if not isinstance(cache['intel_override_bit'], int) or not 0 <= cache['intel_override_bit'] < 64:
+        raise SystemExit(f'{name}: intel_override_bit 0 to 63')
+    if not cache['evidence'].get('keep'):
+        raise SystemExit(f'{name} needs its evidence')
 
 
 def path_cache_literal(ident, manifest, mask, lines):
@@ -1284,7 +1322,14 @@ def path_cache_literal(ident, manifest, mask, lines):
     sites = gui_sites_literal(ident, 'path_sites', c['sites'], lines)
     eta = gui_sites_literal(ident, 'path_eta_sites', c['eta_sites'], lines)
     values = [c[k] for k in PATH_CACHE_FIELDS] + [str(c['eta_max_age_ms']), str(c['max_waypoints'])]
-    return '{' + ','.join([routine(c[name]) for name in PATH_CACHE_ROUTINES] + values + [sites, eta]) + '}'
+    keep = []
+    if mask & FEATURES['path_keep_days']:
+        lines.append(f'inline constexpr Routine {ident}_path_live[]={{')
+        lines += [f'    {routine(r)},' for r in c['live']]
+        lines.append('};')
+        keep = ([routine(c[name]) for name in PATH_KEEP_ROUTINES] + [f'{ident}_path_live', str(len(c['live']))] +
+                [c[k] for k in PATH_KEEP_FIELDS] + [str(c['intel_override_bit'])] + [c[k] for k in PATH_KEEP_GLOBALS])
+    return '{' + ','.join([routine(c[name]) for name in PATH_CACHE_ROUTINES] + values + [sites, eta] + keep) + '}'
 
 
 # Rule and opinion caches (Caspar; features rule_cache and opinion_cache): the game rule evaluator and the opinion

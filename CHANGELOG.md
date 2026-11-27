@@ -5,6 +5,9 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **The I3 audit** (Melchior): a check, run with the tests, that the shipped DLL and loader read and write only their own
+  files and the game's executable, and name no script, defines, localisation or mod path. It passes. The release
+  notes for players are drafted in `RELEASE_README.md`, not yet released.
 - Second word, bit 45 `scripted_trigger_cache`: inside one country's AI update on a thread, a scripted trigger call
   site asked again for the same scope gets the answer it gave in that update; outside an update every evaluation is the
   engine's. Exact, on the AI weight cache's window and scope key (C7, Melchior).

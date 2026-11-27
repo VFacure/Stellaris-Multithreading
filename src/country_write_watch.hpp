@@ -20,6 +20,22 @@
 // - while one thread steps over a page, another thread's access to that page passes unseen;
 // - a system call that writes a watched page fails instead of tripping.
 //
+// With `watch_heap` (A7) a window also fences the rest of the process's writable memory: every committed private
+// read-write region (the heaps, and every other plain allocation) and the executable's writable image pages. Thread
+// stacks, thread environment blocks, the process environment block and the watched country's own pages stay open.
+// A write there is logged as `image` (the executable's data, keyed by its RVA) or `heap` (keyed by the storing
+// instruction). Blocks the watched run allocates itself, through the executable's _malloc_base, _calloc_base and
+// _realloc_base, are its own: a write into one is counted as `own` and keyed by the storing instruction, so a
+// temporary the run builds does not read as a shared write. Its limits, beside the ones above:
+// - memory the country owned before the window (its lists, maps and strings) is heap like any other block, so a write
+//   there reads as `heap`; the call chain and the storing instruction tell them apart;
+// - allocations made another way (VirtualAlloc, a DLL's own heap) are not the run's own;
+// - a system call that writes a fenced page fails instead of tripping: an I/O completed during a window could lose its
+//   status block. A window lasts one candidate call, but a game that reports a read error during the run should be
+//   run again without `heap`;
+// - each window walks the address space twice (fence and restore), which costs milliseconds; the totals line counts
+//   the regions fenced and the time spent.
+//
 // The log is JSON, one object per line, beside the DLL (the path given to configure_country_write_watch):
 //   start   the build's choice: candidates, reads, country size, globals;
 //   trip    the first time a (candidate, access, target, offset, code address, thread kind) is seen, with the two
@@ -56,8 +72,31 @@ struct WatchTotals {
     std::uint64_t dropped=0;           // trips not counted under a key because the key table was full
     std::uint64_t protect_failures=0;  // a page whose protection could not be changed
     std::uint64_t unwatched_objects=0; // registry entries left out of a window (not a country object, or no room)
+    // watch_heap only.
+    std::uint64_t image_trips=0;       // writes by the watched thread into the executable's own data
+    std::uint64_t heap_trips=0;        // writes by the watched thread into heap memory that is not its own
+    std::uint64_t own_trips=0;         // writes by the watched thread into blocks it allocated in the window
+    std::uint64_t own_overflow=0;      // allocations of a window beyond the table; their blocks read as heap
+    std::uint64_t fenced_regions=0;    // regions fenced over all windows
+    std::uint64_t fence_microseconds=0;// time spent fencing and restoring them
 };
 WatchTotals country_write_watch_totals() noexcept;
+
+// watch_heap: the executable's C runtime allocation routines, hooked by the DLL in that mode only (the same routines
+// mimalloc_heap hooks, which the DLL refuses beside it). Each calls the engine's routine and, inside a window, on the
+// watched thread, records the block as the run's own (free_base forgets it).
+using WatchMallocBase=void*(*)(std::size_t);
+using WatchCallocBase=void*(*)(std::size_t,std::size_t);
+using WatchReallocBase=void*(*)(void*,std::size_t);
+using WatchFreeBase=void(*)(void*);
+extern WatchMallocBase original_watch_malloc;
+extern WatchCallocBase original_watch_calloc;
+extern WatchReallocBase original_watch_realloc;
+extern WatchFreeBase original_watch_free;
+void* watch_malloc_entry(std::size_t size);
+void* watch_calloc_entry(std::size_t count,std::size_t size);
+void* watch_realloc_entry(void* block,std::size_t size);
+void watch_free_entry(void* block);
 // Writes the counts and totals lines now (the hooks write them every few hundred windows).
 void flush_country_write_watch() noexcept;
 }

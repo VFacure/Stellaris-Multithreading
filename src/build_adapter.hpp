@@ -319,12 +319,28 @@ struct LogisticsCacheLayout {
 // vector in it (its count, buffer and capacity) and the waypoint size; a position's fields (offset, size) and its
 // system id; the fleet's id; the validity slot of the fourth argument; the search context's size and its owner. The
 // ETA throttle's age, the longest path kept, the eleven fleet sites and the ETA site. Empty when not offered.
+// path_keep_days (second word, bit 22; B-32) adds: the search parameter builder (called for the key) and the fleet's
+// validity object and slot the search tests before it; the three table rebuilders, the storm add and remove virtuals
+// and the game-load fixup (all hooked; naked entries); the live routines whose entries mark a computation as reading
+// state no writer bounds; the size of the parameters; the owner's three path tables the search reads (data pointer and
+// count of each: lanes, systems at two bytes, countries), its intel table and remembered-system list (data, count,
+// entry size); its flags object and flags, and the flag bit that switches the intel rules; the intel debug byte, the
+// rule global a systems-table fallback reads, and the storm table global. Empty when not offered.
 struct PathCacheLayout {
+    static constexpr std::size_t max_live=16;
     Routine request; Routine context; Routine insert; Routine builder; Routine owner_changed;
     std::size_t out_count_offset=0, vector_offset=0, vector_count_offset=0, vector_data_offset=0, vector_capacity_offset=0;
     std::size_t waypoint_size=0, position_offset=0, position_size=0, system_id_offset=0, fleet_id_offset=0, valid_slot=0;
     std::size_t context_size=0, context_owner_offset=0; std::uint32_t eta_max_age_ms=0, max_waypoints=0;
     const GuiCallSite* sites=nullptr; std::size_t site_count=0; const GuiCallSite* eta_sites=nullptr; std::size_t eta_site_count=0;
+    Routine params; Routine rebuild_nodes; Routine rebuild_systems; Routine rebuild_relations;
+    Routine storm_add; Routine storm_remove; Routine load_fixup;
+    const Routine* live=nullptr; std::size_t live_count=0;
+    std::size_t params_size=0, fleet_valid_object=0, fleet_valid_slot=0;
+    std::size_t nodes_data=0, nodes_count=0, systems_data=0, systems_count=0, relations_data=0, relations_count=0;
+    std::size_t intel_data=0, intel_count=0, memory_data=0, memory_count=0, memory_entry_size=0;
+    std::size_t flags_object=0, flags_offset=0; std::uint32_t intel_override_bit=0;
+    std::uintptr_t intel_global_rva=0, system_rule_rva=0, storm_table_rva=0;
 };
 
 // AI fixes on mid-routine hooks (features ai_colony_ships, ai_construction_ships, ai_boss_threat_floor, Melchior;
