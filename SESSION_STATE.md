@@ -51,6 +51,12 @@ step C watch the save alone.
 - `tests/test_star_go.py` still passes (33 cases, 21 of 21 mutations).
 - `tools/lifecycle_audit.py` names the watchdog as the third kind of thread, and its test still catches 18 of 18
   mutations.
+- `tools/i3_audit.py` allows `save_split.cpp`'s save-watch line: a second `CreateFileW`, plus `WriteFile` and
+  `GetModuleFileNameW`, and the owned file `stellaris_mt_save_watch.jsonl`, diagnostic only. It passes with 11
+  mutations caught. This was the one failing group in Caspar's `build-merged` run.
+- **The recorded suite on `build-melchior`:** `research/private/4_6_0_6b23d65a/validation_build-melchior.json`,
+  `passed`, 80 of 80 groups, DLL `6163ac3f…abfaebf`, from the unmodified `tools\build.ps1` with every worker's work of
+  06:14. Its one warning is the old `tests/fleet_intel_cache_test.cpp:161`.
 
 **Owned.** One read-only `git show` (to compare line endings) against the item's "never run git"; it changed nothing.
 
@@ -64,6 +70,7 @@ step C watch the save alone.
   - `tools/analyze_write_watch.py`: the allocator rule;
   - `tools/star_go.py`: one argument;
   - `tools/lifecycle_audit.py` and `tests/test_lifecycle_audit.py`: the third thread;
+  - `tools/i3_audit.py`: the save-watch line's file APIs and file name;
   - TESTING, OWNER_SITTING and CHANGELOG.
 
 ## 2026-11-27 (B-35, Balthazar): what the modded build still spends its time on; one GUI pass a day
@@ -127,6 +134,16 @@ narrow re-verify*, has the run for the Star. Nothing ran in the game.
 - **The protection failures were the fence's**: regions the system refused to protect. Each is now an `unfenced` line,
   logged once and skipped; `star_go.py --max-unfenced` (16) accepts named holes.
 - **Bug fixed:** `arm()`'s parameter `own_count` shadowed the own-block counter, so blocks stayed "own" in later windows.
+
+**Evidence.** `tests/country_write_watch_test.cpp` (heap mode): owned objects, the scratch pool through a model TLS array,
+a contested object, an earlier window's block, and a refused region (VirtualProtect hooked). `tests/country_pieces_test.cpp`:
+the projects pass on four days (apart, a shared project, a stale situation id, apart). `tests/test_star_go.py`: 33 cases,
+21 of 21 source mutations. 8 of 8 C++ source mutations caught from scratch copies, each by its own check, with both
+unmutated controls passing. `build-merged\` rebuilt (DLL `d5be06d8...297e76`); the recorded run
+`research/private/4_6_0_6b23d65a/validation_build-merged.json` reads 79 of 80 groups passed, from a scratch copy of
+`tools/test.ps1` that goes on after a failure. The one failure is the I3 audit on `src/save_split.cpp`'s new save-watch
+log (not this item's lane). The sitting's A3 log beside the DLL was renamed `stellaris_mt_a3.sitting_2026-11-27.jsonl`
+(a byte copy of the one in `research/private`), so the narrow run starts a fresh log.
 
 Shared files, my entries only: `src/build_adapter.hpp` (two structs, two fields), `tools/generate_build_adapters.py`
 (check and literal), the 4.6.0 manifest (`owned_lists`, `thread_scratch`), `TESTING.md`, `CHANGELOG.md`.

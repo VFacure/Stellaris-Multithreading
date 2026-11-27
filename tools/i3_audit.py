@@ -44,9 +44,13 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
     ("src/country_write_watch.cpp", "GetModuleFileNameW"): (1, "names a module in a diagnostic log line"),
     ("src/extension.cpp", "GetModuleFileNameW"): (2, "puts the diagnostic log, and the save split's parallel list, beside "
                                                       "the DLL"),
-    ("src/save_split.cpp", "CreateFileW"): (1, "opens stellaris_mt_save_parallel.ini read-only when it exists: the "
-                                               "sitting's list of save sections to split (save_split, off by default)"),
+    ("src/save_split.cpp", "CreateFileW"): (2, "opens stellaris_mt_save_parallel.ini read-only when it exists: the "
+                                               "sitting's list of save sections to split (save_split, off by default); and "
+                                               "stellaris_mt_save_watch.jsonl beside the DLL, for appending, after a "
+                                               "watched save (the save watch, diagnostic only; M-67)"),
     ("src/save_split.cpp", "ReadFile"): (1, "reads that list"),
+    ("src/save_split.cpp", "WriteFile"): (1, "appends one line to stellaris_mt_save_watch.jsonl (diagnostic only)"),
+    ("src/save_split.cpp", "GetModuleFileNameW"): (1, "finds the DLL's own folder for stellaris_mt_save_watch.jsonl"),
     ("src/loader/winmm_proxy.cpp", "CreateFileW"): (2, "reads stellaris_mt.ini; writes stellaris_mt.log"),
     ("src/loader/winmm_proxy.cpp", "ReadFile"): (1, "reads stellaris_mt.ini"),
     ("src/loader/winmm_proxy.cpp", "WriteFile"): (1, "writes stellaris_mt.log, one short file per start"),
@@ -71,6 +75,7 @@ SCRIPT_PATH = re.compile(
     r"Paradox Interactive|dlc_load\.json|settings\.txt|game_data\.json")
 # File names the product owns. Any other `name.ext` with a file extension in a binary is reported.
 OWNED_FILES = {"stellaris_mt.dll", "stellaris_mt.ini", "stellaris_mt.log", "stellaris_mt_a3.jsonl", "stellaris_mt_save_parallel.ini",
+               "stellaris_mt_save_watch.jsonl",
                "stellaris.exe"}
 FILE_NAME = re.compile(r"(?i)\b[\w.-]+\.(?:dll|ini|log|jsonl|json|exe|txt|yml|mod|sav|csv|zip)\b")
 # System modules a binary may name (imports and runtime lookups by name). Not files the product drops.
