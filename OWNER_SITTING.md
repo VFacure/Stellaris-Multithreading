@@ -49,5 +49,8 @@ If it says the restore could not be verified, leave the `backup` folder it names
   when it asks.
 - **One game day takes over a minute in session C:** the script stops that session itself. That result is a finding,
   not a failure.
+- **The game shows a read or save error in session C:** session C also watches general memory (the heap fence). Let
+  the script finish, then run session C again without it:
+  `powershell -ExecutionPolicy Bypass -File tools\owner_sitting.ps1 -Save "<the same .sav file>" -Steps C -WithoutHeap`
 - **You need to stop:** close the game, then press Ctrl+C in the window. The script still restores your files before
   it exits. Run the same command again later to start over.

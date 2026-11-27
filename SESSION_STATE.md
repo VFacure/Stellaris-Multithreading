@@ -2,6 +2,95 @@
 
 Updated 2026-11-27.
 
+## 2026-11-27 (M-64, Melchior): A8 first half mapped; the AI already runs on the workers; the save split routed to the heap watch; kit fix for the heap fence
+
+**A8, AI evaluations, messages and the save.** The note is `research/Main Thread Offload.md`. Every fact in it is
+re-derived from the executable by `tools/main_thread_offload.py`. `tests/test_main_thread_offload.py` (in `test.ps1`)
+catches 16 of 16 mutations: 12 wrong claims, and 4 byte changes to in-memory copies of the executable.
+
+- **AI: nothing left to move.** With the defaults, the dispatcher `0xc91d10` runs every country AI update as a job on
+  the workers (`Enable.FrameSmoothing` 1 and `ticks_per_turn` 1, so `0xc92050`; otherwise the parallel-for
+  `0xc91f70`). The main thread steals unclaimed jobs and steps frames while it waits. Only `Threading.EnableTaskThreads`
+  set to 0, or one core, makes the AI serial. What stays on the main thread is the activation lookup and the AI's
+  commands, which are actions.
+- **Messages: not worth moving.** The post wrapper `0x3c2770` deletes an AI empire's message, and posting the player's
+  messages is a short duplicate check and an append. The cost is tens of microseconds a day. Display belongs to B-33.
+- **Save: mapped, not built.** This corrects C10: the game waits for the whole write, so no snapshot is needed. The
+  gamestate writer `0x2e0c80` writes 74 sections, 58 of them database `Write` virtuals. A parallel split into private
+  memory files, spliced back in order, would produce the same bytes. It needs the writers' write set, which no
+  standalone test can give. It is routed to the sitting's heap watch as a `save` candidate (Caspar's) plus one save in
+  step C. No feature bit was used: Feature2 bits 46 and 47 are still free.
+
+**Kit fix (Star).** Step C of `tools/owner_sitting.ps1` now watches `research,projects,diplomacy,detection,heap`.
+`-WithoutHeap` is the fallback after a read or save error, and `OWNER_SITTING.md` gives the command. The stand-in
+injector logs `"heap"` the way the DLL does. `tests/test_owner_sitting.py` has a new fallback case and passes. Two
+mutants, run from scratch copies, were both caught.
+
+No DLL code changed and nothing was compiled. No game was launched or injected into. Files:
+
+- New: `tools/main_thread_offload.py`, `tests/test_main_thread_offload.py`, `research/Main Thread Offload.md`.
+- Changed: `tools/owner_sitting.ps1`, `OWNER_SITTING.md`, `tests/test_owner_sitting.py`,
+  `tests/owner_sitting_fake_inject.ps1`, and a pointer under C10 in `research/Event Pulses and AI Maths.md`.
+- One line in `tools/test.ps1`.
+
+## 2026-11-27 (B-32, Balthazar): paths kept across days (second word, bit 22, `path_keep_days`)
+
+`path_keep_days` is `standalone passed` and on by default with 2^44. A kept AI fleet path now lasts across days until
+something the galaxy search reads changes. Before, `path_day_cache` threw every path away each morning.
+`research/Fleet Performance.md` (B-32) has the map. `tools/path_keep.py`, called by `tools/path_cache.py`, derives it
+and checks the manifest.
+
+- **What the search reads, mapped.** The search `0xb6af10` reads:
+  - its parameters from the builder `0xf78e20` (the war count and the order state are in them);
+  - three per-country tables: lanes `+0x1d0`, hostile presence per system `+0x200` (two bytes) and relations `+0x218`,
+    the last for the owner and for each system's owner;
+  - the owner's intel table `+0x60` and remembered systems `+0xf8`;
+  - the flags `[+0x2ee8]+0x80`, the intel debug byte, a rule global, each system's storm `+0x12f8` and the storm table.
+- **The writers, hooked** (naked entries):
+  - Only `0x81e8a0`, `0x81ea40` and `0x81f360` write the three tables. Each is the one routine that takes its vector's
+    address and resets its count. They run daily in DailyUpdate (`0x2fa40c`, after the wars), and at once on
+    `set_hostile` and on relation and country creation. They move a table sequence.
+  - Only the storm's add and remove virtuals (`0x19420b0`, `0x1942b70`) and the load fixup `0x2e7910` write the storm
+    field. They move the path epoch.
+  - The intel table, the remembered systems and the storm table have no writer found, so they are hashed at every
+    request.
+- **The day kept as a fallback.** A computation that reaches a live routine keeps the day, exactly as before. There are
+  nine live routines: the hostile-fleet scans `0x96f730` and `0x96fad0`, the scan wrapper `0xcb1080`, the gateway check
+  `0xf78c70`, and the five out-of-range fallbacks of the tables. Each has a naked entry that marks the thread. So does
+  an owner with the intel-override flag (bit 21).
+- **Wars, borders, access, storms.**
+  - Wars and access reach the search through the tables, so a kept path is what the engine itself computes from the
+    same tables.
+  - Borders and hyperlanes: B-29's epoch.
+  - Storms: their writers' epoch and the storm table's hash.
+
+**Evidence.** `tests/path_cache_test.cpp` keeps B-29's checks, then runs a second phase with `path_keep_days`. The
+search stand-in reads every input above, and one search in three calls a live routine behind the production entries.
+
+- 36 game days × 4 threads × 600 requests were all equal to the engine's. 55,199 were served, 28,334 of them from
+  an earlier day; 13,179 were computed, 3,538 of which read live state and kept the day.
+- Every writer has a witness, stale before its entry and exact after. So has every input without a writer: it is seen
+  at the next request.
+- Live state is seen the next day. The override owner is never carried. A human's fleets are exact.
+- Each entry moves its counter once. Nothing else moves either counter.
+- 21 of 21 source mutations were caught. The live entry hands rax on.
+- Full run: `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`, 68 groups with the owned-process injection test, DLL `8c073818…1c0e03` from the unmodified `tools\build.ps1` into `build-balthazar\`, with Caspar's and Melchior's work of that moment in it. The figures are that run's.
+
+Shared files, my entries only:
+- `PathCacheLayout`, the path cache section of the generator, the manifest's `path_cache` section and the new feature
+  (4.4.6: disabled);
+- `Feature2::path_keep_days`, its name, the path cache block of `extension.cpp`;
+- the path cache rows of `hook_overlaps.py`, its sibling-test row in `features_table.py`, and the path cache test's name
+  in `test.ps1`.
+
+One clash fixed on the way: `0xcb0e90` is `ai_threat_day_cache`'s detour, so the marker sits on its wrapper `0xcb1080`.
+`hook_overlaps.py` passes on the defaults and on `--all`.
+
+Not done:
+- Nothing ran in the game, so the gain is unmeasured.
+- Paths through systems where the owner has full intel go through the live scan, and still keep the day.
+- The rebuild-during-hash guard is not exercised by any test.
+
 ## 2026-11-27 (M-63, Melchior): I3 audit passed; player docs drafted; A6 #5 and #7 measured against the net, not built
 
 **I3, the audit: passed.** `research/I3 Audit.md`. `tools/i3_audit.py` reads the sources `build.ps1` compiles into

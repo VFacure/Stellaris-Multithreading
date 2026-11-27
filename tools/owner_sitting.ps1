@@ -9,7 +9,8 @@ One run of this script walks the owner through every in-game test that is left, 
                         (`smt_inject.exe ... defaults`: every qualified feature but the observers and the diagnostic),
                         and a sampler capture. This is also the load check of the merged build.
   C  A3 diagnostic      the same save, DiagnosticDays days at normal speed, with the country write watch on all four
-                        candidates in one injection (research/A3 Diagnostic Run.md).
+                        candidates in one injection (research/A3 Diagnostic Run.md), plus Caspar's heap fence (C-101,
+                        `heap`). -WithoutHeap reruns it without the heap fence, if the game shows a read or save error.
 
 The script never starts Stellaris: the owner does, when told. It injects from the build folder and writes nothing into
 the game folder. Before the first step it hashes stellaris.exe, backs up the settings files and the save's whole folder
@@ -46,6 +47,8 @@ param(
     # Add per-file Windows Defender exclusions for the three files the sitting runs, and remove them afterwards.
     # Needs an elevated PowerShell. Not needed while the project folder itself is excluded.
     [switch]$ManageDefender,
+    # Step C without the heap fence: the fallback when the game shows a read or save error in step C with it.
+    [switch]$WithoutHeap,
     # Dry run only.
     [switch]$DryRun,
     [string]$ControlFile,
@@ -161,9 +164,11 @@ if (-not (Test-Path -LiteralPath $Save) -or [IO.Path]::GetExtension($Save) -ne '
 if (Get-Process -Name stellaris -ErrorAction SilentlyContinue) { throw 'Stellaris is running. Close it, then start this script again.' }
 # Step B starts the release defaults: the injector's `defaults` resolves them inside the running build, with the same
 # function the settings file uses (release_defaults.hpp). Step C is the combined A3 diagnostic as
-# research/A3 Diagnostic Run.md gives it: nothing from the first word, the write watch (bit 1) of the second.
+# research/A3 Diagnostic Run.md gives it: nothing from the first word, the write watch (bit 1) of the second. The watch
+# covers the four candidates and, unless -WithoutHeap, general heap memory too (`heap`, Caspar's fence, C-101).
 $masks = [ordered]@{ release = 'defaults'; diagnostic = '0,1' }
 $watchChoice = 'research,projects,diplomacy,detection'
+if (-not $WithoutHeap) { $watchChoice += ',heap' }
 Write-Log 'start' @{ build = $build; save = $Save; steps = $stepList; masks = $masks; clock = @{ rva = $ClockRva; offset = $ClockOffset } }
 
 # ---- Before: hashes and backups ----

@@ -8,11 +8,12 @@ real in PowerShell: it waits for the stand-in game, reads its date from the proc
 stand-in, times the game days, samples the process, restores the owner's files and checks them by hash.
 
 - The full sitting: three sessions; the vanilla one injects nothing, the modded one the release defaults, the
-  diagnostic one the watch on all four candidates; every profile covers exactly the days asked; the game's own changes
+  diagnostic one the watch on all four candidates with the heap fence (C-101); every profile covers exactly the days asked; the game's own changes
   to the settings and the save folder (a new autosave, a deleted one, a rewritten settings file) are undone and
   verified; the diagnostic's log lines are collected; the backups are deleted only after the restore is verified.
 - A refused injection fails that step only; the game is closed and the files are restored all the same.
 - A game day that never ends stops the diagnostic under the one-minute rule, as a finding.
+- The fallback: session C alone with -WithoutHeap injects the four candidates without the heap fence.
 - A game executable of the wrong build is refused before anything is touched.
 - A dry run refuses the real Stellaris executable.
 """
@@ -148,11 +149,12 @@ def full_sitting(build):
         check(steps['A']['injection'] is None and len(injected) == 2, 'full sitting: the vanilla session injects nothing, the others once each')
         check(injected[0]['mask'] == 'defaults' and injected[0]['chunk'] == '0' and not injected[0]['watch'],
               'full sitting: the modded session injects the release defaults')
-        check(injected[1]['mask'] == '0,1' and injected[1]['watch'] == 'research,projects,diplomacy,detection',
-              'full sitting: the diagnostic injects the watch alone, on all four candidates in one run')
+        check(injected[1]['mask'] == '0,1' and injected[1]['watch'] == 'research,projects,diplomacy,detection,heap',
+              'full sitting: the diagnostic injects the watch alone, on all four candidates and the heap in one run')
         check(all(Path(i['dll']) == world.build / 'stellaris_mt.dll' for i in injected), 'full sitting: the DLL is injected from the build folder')
         a3 = (world.out / 'step_C' / 'a3_combined.jsonl').read_text(encoding='utf-8-sig')
-        check('"candidates":["research","projects","diplomacy","detection"]' in a3, 'full sitting: the diagnostic log is collected')
+        check('"heap":true' in a3 and '"candidates":["research","projects","diplomacy","detection"]' in a3,
+              'full sitting: the diagnostic log is collected')
         for step in 'AB':
             samples = world.out / f'step_{step}' / f'samples_{step}.jsonl'
             check(samples.exists() and '"type":"module"' in samples.read_text(encoding='utf-8', errors='replace'),
@@ -198,6 +200,19 @@ def stalled_day(build):
               'stalled day: the log is kept, the files restored and the game closed')
 
 
+def without_heap(build):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
+        world = World(base, build)
+        result, summary = world.run('-Steps', 'C', '-WithoutHeap')
+        injected = world.injections()
+        check(result.returncode == 0 and summary['steps']['C']['status'] == 'passed' and len(injected) == 1
+              and injected[0]['mask'] == '0,1' and injected[0]['watch'] == 'research,projects,diplomacy,detection',
+              f'without heap: the fallback injects the four candidates without the heap fence ({summary["steps"]["C"]["status"]})')
+        a3 = (world.out / 'step_C' / 'a3_combined.jsonl').read_text(encoding='utf-8-sig')
+        check('"heap":false' in a3 and world.restored() and no_stand_in_left(world),
+              'without heap: the log shows no heap fence, the files are restored and the game closed')
+
+
 def wrong_build(build):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
         world = World(base, build)
@@ -231,13 +246,14 @@ def main():
         full_sitting(build)
         refused_injection(build)
         stalled_day(build)
+        without_heap(build)
         wrong_build(build)
         real_game_refused(build)
     finally:
         stop_stand_ins(tempfile.gettempdir())
     print('test_owner_sitting: the full dry sitting (three sessions, exact day windows, the release defaults and the '
           'combined A3 watch injected, captures and logs kept, owner files restored and verified), a refused injection, '
-          'a stalled day, a wrong build and the real game refused; no game started')
+          'a stalled day, the step C fallback without the heap fence, a wrong build and the real game refused; no game started')
 
 
 if __name__ == '__main__':

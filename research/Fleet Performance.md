@@ -566,6 +566,99 @@ Mapped in [Work Ahead](Work%20Ahead.md), *C9: the empire and economy panels*. Th
 its budget tab recompute nothing heavy. The empire view's sector list rebuilds every entry each time it runs, and the
 C1 profile says whether that is every frame.
 
+## B-32: paths kept across days (second word, bit 22, `path_keep_days`)
+
+B-29's day cache threw every path away at the start of each day, because the day stood in for wars and cosmic storms,
+whose writers were not found. B-32 mapped everything the galaxy search reads and who writes it. With
+`path_keep_days` on (it needs 2^44), the day leaves the key, so a kept AI path lasts until something the search
+actually reads changes. `tools/path_keep.py` derives every value below from the instructions, and `tools/path_cache.py`
+checks the reviewed manifest against it.
+
+**What the search reads.** The search `0xb6af10` builds its parameters, then runs its core `0xb6ad90`. The core picks
+one of three A* variants (`0xf7a4d0`, `0xf7b000`, `0xf7bac0`), each with an expansion (`0xf80890`, `0xf80b00`,
+`0xf80cc0`) and the shared cost routine `0xf81530`. Their direct callees, walked until a table lookup or live state:
+
+| Input | Where the search reads it | How the key stays true to it |
+| --- | --- | --- |
+| The parameters: fleet, owner, home system, cloak, flags (the owner's war count at `+0x303c`, the fleet's order state, a global byte) | The builder `0xf78e20`, for a fleet whose object at `+0x18` answers slot `+0x20` | The hook calls the same builder and keys its `0x20` bytes |
+| Lane passability, per lane (bytes) | Owner `+0x1d0`, count `+0x1dc`; reader `0x81e830`, in every expansion | Written only by `0x81e8a0` |
+| Hostile presence, per system (two bytes) | Owner `+0x200`, count `+0x20c`; readers `0x81f080`, `0x81f0f0`, `0x81f180`, `0x81f2c0` | Written only by `0x81ea40` |
+| Relations, per country (bytes) | `+0x218`, count `+0x224`, of the owner and of each system's owner; readers `0x81f4c0`, `0x81f550` | Written only by `0x81f360` |
+| Intel, per system (bytes) | Owner `+0x60`, count `+0x6c`; reader `0x7e2c10` | No writer found: hashed at every request |
+| Remembered systems (0x28-byte entries) | Owner `+0xf8`, count `+0x104`; walk `0x7e3190` | No writer found: hashed at every request |
+| Country flags | `[owner + 0x2ee8] + 0x80`: bit 22 full intel, bit 21 the intel override, bit 49 in the gateway check | Keyed. An owner with bit 21 keeps the day |
+| Intel debug byte, a systems-rule global | `0x2a2a19c` (opens `0x7e2c10`); `0x3341a48` (in `0x81f180`'s out-of-range branch) | Keyed |
+| A system's cosmic storm | `system + 0x12f8`, looked up in the storm table `0x33410a8`, in the cost routine | Written by the storm's add and remove virtuals `0x19420b0` and `0x1942b70` and the load fixup `0x2e7910`; the system constructor `0x95bad0` sets it to -1 for a new system. The storm table (storms made and removed) is hashed at every request |
+| Hyperlanes, borders | The lane lists and each system's owner `+0x1598` | B-29's epoch: the table builder and the owner-change handler |
+
+**The writers.** The three tables are engine vectors. For each, exactly one routine in the executable takes the
+vector's address and resets its count (`lea R, [rcx + vector]`, then `mov [R + 0x14], 0`): `0x81e8a0` (lanes, with a
+second lane table the search does not read), `0x81ea40` (systems) and `0x81f360` (relations). DailyUpdate runs the
+first two for every country in a parallel-for at `0x2fa40c` (lambdas 25 to 33, after the wars at `0x2f8c86`), and
+`0x81f360` daily too. They also run at once from `set_hostile`, relation creation, country creation, rebel creation,
+the first contact with a primitive and the game state's recalculation. Each has a naked entry that moves a table
+sequence (one locked increment, then the engine's routine). The storm writers and the load fixup have naked entries
+that move the path epoch. The tables are rebuilt in a parallel-for that no path request runs beside; a rebuild that
+does overlap the hashing is caught (the sequence is read before and after) and that request keeps the day.
+
+**What no writer bounds.** Some of the search's callees read live state: the hostile-fleet scans of a system's fleet
+list (`0x96f730`, `0x96fad0`, and `0xcb1080`, which calls the scan `0xcb11b0` before anything else and covers two more,
+one of which `ai_threat_day_cache` already detours), the gateway check `0xf78c70` (it reads `owner + 0x1fa8`), and each
+table's out-of-range fallback (`0x6ee030`, `0x81e500`, `0x7ea920`, `0x7d0180`, `0x7e5a40`). The mixed check `0x972900`
+is read through: its reads are the intel table, the remembered systems, the relations, the system owner and the scans.
+Each of the nine live routines has a naked entry that writes 1 to the calling thread's marker (its TLS slot holds the
+marker's address; rax is saved and restored, the stack is untouched). A computation that reached one keeps the day in
+its key, exactly as under B-29.
+
+**The key.** B-29's key without the day, plus the parameters and one world stamp: the owner's three tables (hashed again
+only when the table sequence moved since that thread last hashed them), every country's relations table (the same
+rule), the intel table, the remembered systems and the storm table (hashed at each request), the war count, the flags,
+the intel debug byte and the rule global. An entry stores its day, or "lasting" when its computation read no live
+state. A lasting entry is served on any day while the key matches; a day entry only on its day. A human's fleets are
+never served, as in B-29.
+
+**Wars, borders, access, storms.** A war or peace changes the relations table at the engine's next rebuild (daily, or at
+once for `set_hostile`), and the lane and systems tables at the next daily rebuild. Until then the engine's own search
+reads the old tables too, so a kept path is exactly what the engine would compute. The war count is in the parameters.
+A border change moves the epoch (B-29). Access rights live in the lane table. A storm moving onto or off a system moves
+the epoch; a storm made or removed changes the storm table's hash.
+
+**Evidence.** `tests/path_cache_test.cpp` runs B-29's checks unchanged, then a second phase with `path_keep_days`. The
+search stand-in reads every input above the way the engine's search reads it, and one search in three calls one of the
+nine live routines at its RVA, behind the production marker entries, with an answer drawn from live state. The
+rebuilders, storm writers and load fixup are stand-ins behind the production naked entries; a rebuilder rewrites its
+table.
+
+- 36 game days × 4 threads × 600 requests, a new day before each round and one source changed (through its writer when
+  it has one), were all equal to the engine's paths. 55,199 were served, 28,334 of them from a path kept on an earlier
+  day; 13,179 were computed, 3,538 of which read live state and kept the day.
+- With only the day moved, 35 of 120 warm paths were served from the day before and none was stale.
+- Each writer has a witness. A table changed without its rebuilder, or a storm, load, hyperlane or border change
+  without its writer, left 35 to 45 of 120 paths stale; after the writer's entry, none.
+- What has no writer is seen at once: the intel table, the remembered systems, the storm table, the war count, the
+  flags, the intel debug byte, the rule global and the fleet's order state each changed 96 to 108 of 120 paths, and
+  none was stale.
+- Live state changed inside a day left 11 paths stale (the day rule, as under B-29); none the next day.
+- The intel-override owner's paths are kept within a day and never carried over it. A human's fleets are exact.
+- Each rebuilder's entry moves the table sequence once and not the epoch; each storm writer's and the load fixup's moves
+  the epoch once and not the sequence; requests, the live routines, the parameter builder and the day move neither.
+  Every naked entry passes four registers and a stack argument through, and the live entry hands rax on untouched.
+- Without the day cache the bit does nothing; without the bit no path outlasts its day.
+- 7 more layout refusals (47 in all).
+- 21 of 21 source mutations were caught, each by the check written for it: a rebuilder, storm or load entry that moves the
+  wrong counter or none; each table, the intel, the remembered systems, the storm table, the war count, the flags, the two
+  globals and the parameters left out of the key; the override owner lasting; a computation that read live state
+  lasting; a live entry that does not mark; the marker not reset; either hash memo ignoring the sequence; a day entry
+  served on another day. A first round missed two (the relations of a country that owns no tested query), and the
+  relations witness now changes only such countries.
+
+Full run: `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`, 68 groups with the owned-process injection test, DLL `8c073818…1c0e03` from the unmodified `tools\build.ps1` into `build-balthazar\`, with Caspar's and Melchior's work of that moment in it. The figures above are that run's.
+
+**Not done.** Nothing ran in the game, so the gain is unmeasured: it is one search saved for each AI path asked again
+on a later day with nothing it reads changed. Paths that cross systems where the owner has full intel go through the
+live hostile-fleet scan and still keep the day. The rebuild-during-hash guard is not exercised by a test (no request
+runs beside the rebuild parallel-for). B5's one-tick asynchronous path is still not built (B-28's reasons stand).
+
 ## Feature 2048: fleet trace
 
 `src/fleet_trace.cpp` hooks each kernel in the manifest's `fleet_trace` table and records every worker span into the

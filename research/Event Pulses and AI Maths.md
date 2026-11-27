@@ -130,3 +130,7 @@ through `0xb6b120` and the path cache `0x622ae0`; B-29's path day cache covers p
   hand-written deep copy of the whole game is far outside what can be proven by this project's standalone tests.
 
 So C10 stays open with this blocker; the next layer that is not blocked is making the serialization itself cheaper.
+
+**Corrected in M-64 (A8).** No snapshot is needed. The game waits for the whole write, so the state stands still. The
+real blocker is the section writers' own write set. [Main Thread Offload](Main%20Thread%20Offload.md) maps the 74
+sections, describes the split, and routes the evidence it needs to the sitting's heap watch.
