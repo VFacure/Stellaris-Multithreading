@@ -122,6 +122,14 @@ def summarise(run, binary, sections=()):
         names += [f'save:{s["key"]}' for s in sections if s['key'] in run['watched_sections']]
     for name in names:
         result['candidates'].setdefault(name, dict(accesses=0, own=0, other_threads=0, verdict='clean', shared=[], by_target={}, routines=[]))
+    # Each candidate's windows: the totals line's `candidate_windows` for a country candidate (None for a log written before
+    # it had them), the `save_section` lines for a section. A candidate with no window has no verdict, however clean (I9).
+    counted = (run['totals'] or {}).get('candidate_windows')
+    for name, candidate in result['candidates'].items():
+        if name.startswith('save:'):
+            candidate['windows'] = run['watched_sections'].get(name[5:], 0)
+        else:
+            candidate['windows'] = None if counted is None else counted.get(name, 0)
     if run['start'].get('save'):
         sites = {f'save:{s["key"]}': s['site'] for s in sections}
         sites.update({candidate_of(t): t.get('site') for t in run['trips'].values() if t['candidate'] == 'save'})
@@ -166,7 +174,8 @@ def main():
             if totals['dropped'] or totals['protect_failures'] or totals.get('own_overflow'):
                 print('  WARNING: dropped trips or protection failures mean the log is not the whole picture')
         for name, candidate in summary['candidates'].items():
-            apart = f' ({candidate["own"]} into its own blocks, {candidate["other_threads"]} by other threads, not counted)'
+            windows = 'windows not counted' if candidate['windows'] is None else f'{candidate["windows"]} windows'
+            apart = f' ({windows}; {candidate["own"]} into its own blocks, {candidate["other_threads"]} by other threads, not counted)'
             if not candidate['accesses']:
                 print(f'  {name}: clean: nothing outside its own country was touched{apart}')
                 continue

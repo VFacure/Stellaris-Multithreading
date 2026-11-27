@@ -343,6 +343,7 @@ void arm(std::uint8_t candidate,const unsigned char* subject,const KeptOpen* kep
     ++generation;
     armed=true;
     ++totals.windows;
+    if(candidate<watch_candidate_capacity) ++totals.candidate_windows[candidate];
 }
 
 void disarm() noexcept {
@@ -588,15 +589,20 @@ void write_log(bool with_counts) noexcept {
     if(!with_counts) return;
     WatchTotals now;
     { Guard guard; now=totals; }
-    char line[896];
+    char line[1536];
     const auto u=[](std::uint64_t value) { return static_cast<unsigned long long>(value); };
-    write_line(line,std::snprintf(line,sizeof(line),
+    int n=std::snprintf(line,sizeof(line),
         "{\"type\":\"totals\",\"calls\":%llu,\"windows\":%llu,\"unknown_callers\":%llu,\"nested\":%llu,\"trips\":%llu,"
         "\"bystander_trips\":%llu,\"neighbour_trips\":%llu,\"distinct\":%llu,\"dropped\":%llu,\"protect_failures\":%llu,"
         "\"unwatched_objects\":%llu,\"image_trips\":%llu,\"heap_trips\":%llu,\"own_trips\":%llu,\"own_overflow\":%llu,"
-        "\"fenced_regions\":%llu,\"fence_microseconds\":%llu}\n",u(now.calls),u(now.windows),u(now.unknown_callers),u(now.nested),u(now.trips),
+        "\"fenced_regions\":%llu,\"fence_microseconds\":%llu,\"candidate_windows\":{",u(now.calls),u(now.windows),u(now.unknown_callers),u(now.nested),u(now.trips),
         u(now.bystander_trips),u(now.neighbour_trips),u(now.distinct),u(now.dropped),u(now.protect_failures),u(now.unwatched_objects),
-        u(now.image_trips),u(now.heap_trips),u(now.own_trips),u(now.own_overflow),u(now.fenced_regions),u(now.fence_microseconds)));
+        u(now.image_trips),u(now.heap_trips),u(now.own_trips),u(now.own_overflow),u(now.fenced_regions),u(now.fence_microseconds));
+    // Each name is printed to at most 40 characters (the manifest's are a word), so eight of them always fit.
+    for(std::size_t i=0;i<bound.candidate_count && i<watch_candidate_capacity;++i)
+        n+=std::snprintf(line+n,sizeof(line)-n,"%s\"%.40s\":%llu",i?",":"",bound.candidates[i].name,u(now.candidate_windows[i]));
+    n+=std::snprintf(line+n,sizeof(line)-n,"}}\n");
+    write_line(line,n);
 }
 
 // One watched call: the window opens when it is made and closes when it returns or unwinds.

@@ -542,6 +542,16 @@ int main(int argc,char** argv) {
           field(last_totals,"neighbour_trips")==std::to_string(now.neighbour_trips) && field(last_totals,"nested")==std::to_string(now.nested) &&
           field(last_totals,"unknown_callers")==std::to_string(now.unknown_callers) && field(last_totals,"distinct")==std::to_string(now.distinct),
           "the totals line matches the counters: "+last_totals);
+    // Each candidate's windows, by name (I9, tools/star_go.py): the three chosen ones add up to every window, each has
+    // one at least, and the unchosen fourth has none.
+    std::uint64_t per_candidate=0;
+    bool each_counted=has(last_totals,"\"candidate_windows\":{");
+    for(std::size_t i=0;i<layout.candidate_count && i<smt::watch_candidate_capacity;++i) {
+        each_counted=each_counted && field(last_totals,layout.candidates[i].name)==std::to_string(now.candidate_windows[i]) &&
+                     (i<3?now.candidate_windows[i]>0:now.candidate_windows[i]==0);
+        per_candidate+=now.candidate_windows[i];
+    }
+    check(each_counted && per_candidate==now.windows,"the totals line counts each candidate's windows by name: "+last_totals);
     check(trip_lines==now.distinct,"the log holds one trip line per distinct key");
 
     MH_DisableHook(MH_ALL_HOOKS);

@@ -41,7 +41,8 @@
 //   trip    the first time a (candidate, access, target, offset, code address, thread kind) is seen, with the two
 //           country ids, the address and the call chain; `key` numbers it;
 //   count   how often a key was seen so far (written with each totals line, for keys that grew);
-//   totals  calls, windows and trips so far.
+//   totals  calls, windows and trips so far, and `candidate_windows`, the windows of each candidate of the build's
+//           list by name (I9: a candidate whose hook never opened a window has no verdict, however clean it reads).
 // Code addresses are RVAs of the game executable ("0x7be83c"), or "module+0xoffset" outside it.
 namespace smt {
 // A candidate as the daily update calls it: up to four integer arguments, the first its country (plus the
@@ -63,6 +64,7 @@ bool configure_country_write_watch(const unsigned char* base,std::uint32_t image
 struct WatchTotals {
     std::uint64_t calls=0;             // candidate calls that reached a hook
     std::uint64_t windows=0;           // calls that were watched
+    std::uint64_t candidate_windows[watch_candidate_capacity]{}; // the same, per candidate of the layout (not the save's)
     std::uint64_t unknown_callers=0;   // calls whose first argument did not lead to a registered country; not watched
     std::uint64_t nested=0;            // calls made while a window was open; not watched again
     std::uint64_t trips=0;             // accesses to a watched object, by the watched thread
