@@ -2321,3 +2321,11 @@ When the user resumes, read the saved query, launch, estimate and commit routine
 - Compare authoritative state and RNG progression, save/load behavior, cache invalidations, and long runs.
 - Run alternating repeated baseline/modified benchmarks. Keep microbenchmark results separate from game performance claims.
 - Implement and qualify remaining engine areas; maintain the original full scope.
+
+## Deployed to the owner's game (2026-11-27, the Star, at the owner's request)
+
+`build-merged` (M-68) copied into `D:\SteamLibrary\steamapps\common\Stellaris` for the owner's own play-testing:
+`winmm.dll` `99bebd4446887bc0…`, `stellaris_mt.dll` `c9dbdd1a12cece3f…`, `stellaris_mt.ini` `ca710a0f116d88d4…`
+(release defaults, with `piece_projects`, `piece_diplomacy` and `save_split` on). No mod files were in the folder
+before, so there was nothing to back up. `stellaris.exe` is unchanged (`6b23d65a…`). Roll back: close the game and
+delete `winmm.dll`, `stellaris_mt.dll`, `stellaris_mt.ini` and `stellaris_mt.log` from that folder.
