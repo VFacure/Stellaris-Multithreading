@@ -19,8 +19,11 @@
 #include "research_cadence.hpp"
 #include "country_write_watch.hpp"
 #include "research_split.hpp"
+#include "country_pieces.hpp"
+#include "split_enablers.hpp"
 #include "parallel_pool.hpp"
 #include "save_writer.hpp"
+#include "save_split.hpp"
 #include "pop_jobs_single_pass.hpp"
 #include "modifier_cascade_gate.hpp"
 #include "modifier_coalesce.hpp"
@@ -82,6 +85,14 @@ static void traced_economic_entry(void* callable) {
 static bool expected_routine(unsigned char* base,const smt::Routine& routine) noexcept {
     return routine.size && smt::expected_code(base+routine.rva,routine.size,routine.sha256);
 }
+// The split enablers' routines (Caspar, A7 option 1): the hooked ones and those whose bytes their contract was read from.
+static bool split_enablers_match(unsigned char* base,const smt::SplitEnablersLayout& e) noexcept {
+    for(const smt::Routine* r:{&e.build,&e.post,&e.post_or_destroy,&e.scratch_init,&e.default_constructor,&e.null_destructor,
+                               &e.base_deleting_destructor,&e.operator_new,&e.generator,&e.batch_generator,&e.scoped_seed,
+                               &e.kill_check,&e.alive_check})
+        if(!expected_routine(base,*r)) return false;
+    return e.piece_count!=0;
+}
 static bool expected_targets(unsigned char* base,const smt::TraceTarget* targets,std::size_t count) noexcept {
     for(std::size_t i=0;i<count;++i)
         if(!smt::expected_code(base+targets[i].rva,targets[i].size,targets[i].sha256)) return false;
@@ -109,6 +120,8 @@ constexpr std::uint64_t ai_plan_features=smt::ai_build_plan_keep|smt::ai_build_p
 static smt::LivePatch numeric_patches[2];
 static std::size_t numeric_count=0;
 static bool numeric_written=false;
+// The save sections' mid-routine hooks (Melchior, save_split.hpp; the save split or the watch's `save`), once written.
+static bool save_sections_written=false;
 
 static bool latch_shut_down(void*) {
     static bool hooks_off=false,defines_back=false,patches_back=false;
@@ -132,7 +145,8 @@ static bool latch_shut_down(void*) {
         patches_back=(!patched || smt::apply_code_patches(latch_base,*latch_build,patched,true)) &&
                      (!tooltip_redirected || smt::apply_call_redirects(tooltip_redirects,2,true)) &&
                      (!ai_mid_written || smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true)) &&
-                     (!numeric_written || smt::apply_live_patches(numeric_patches,numeric_count,true));
+                     (!numeric_written || smt::apply_live_patches(numeric_patches,numeric_count,true)) &&
+                     (!save_sections_written || smt::apply_save_sections(true));
     }
     if(!(hooks_off && defines_back && patches_back)) return false;
     InterlockedExchange64(&active_features,static_cast<LONG64>(active&smt::mimalloc_heap));
@@ -156,9 +170,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     std::memcpy(identity,parameter,sizeof(identity));
     if(identity[0]!=smt::api_magic || identity[1]!=sizeof(smt::StartConfig)) return smt::invalid_config;
     const auto config=*static_cast<const smt::StartConfig*>(parameter);
-    // The write watch's choice travels only with its feature: at least one candidate, no unknown bit.
+    // The write watch's choice travels only with its feature: at least one candidate or `save`, no unknown bit.
     const bool watching=(config.features2&smt::bit(smt::Feature2::country_write_watch))!=0;
-    const bool watch_choice_valid=watching?((config.write_watch&smt::watch_candidate_bits)!=0 &&
+    const bool watch_choice_valid=watching?((config.write_watch&(smt::watch_candidate_bits|smt::watch_save))!=0 &&
                                             !(config.write_watch&~smt::watch_choice_bits))
                                           :config.write_watch==0;
     // The watch's heap fence hooks the executable's allocation routines, which mimalloc_heap hooks too and alloc_cache
@@ -285,7 +299,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // Path cache (Balthazar): the path request (hooked), the context builder and append it calls, the table builder and
     // the owner-change handler (both hooked), and every fleet and ETA site's routine.
-    if((config.features&(smt::path_day_cache|smt::cursor_eta_throttle)) && !smt::path_cache_routines_match(base,build->path_cache)) {
+    const bool route_lines=(config.features2&smt::bit(smt::Feature2::route_line_throttle))!=0;
+    if(((config.features&(smt::path_day_cache|smt::cursor_eta_throttle)) || route_lines) && !smt::path_cache_routines_match(base,build->path_cache)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Route lines (Balthazar, B-33): the two fleet sites under the selection walk, each a call to the request.
+    if(route_lines && !smt::path_route_sites_match(base,build->path_cache)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Paths kept across days (Balthazar, B-32): the parameter builder (called), the three table rebuilders, the storm
@@ -344,6 +363,17 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        !smt::country_write_watch_routines_match(base,build->country_write_watch))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
+    // Country pieces (Caspar, A7 option 1, second word): the split enablers, the write watch's candidates (the pieces
+    // themselves) and the registry. The watch hooks the same candidates, so the two never run together.
+    constexpr std::uint64_t piece_bits=smt::bit(smt::Feature2::piece_research)|smt::bit(smt::Feature2::piece_projects)|
+                                       smt::bit(smt::Feature2::piece_diplomacy)|smt::bit(smt::Feature2::piece_detection);
+    const std::uint64_t pieces=config.features2&piece_bits;
+    if(pieces && watching) { InterlockedExchange(&initialization,0); return smt::invalid_config; }
+    if(pieces && (!build->multiplayer.routine.size || !build->weekly_ai.country_registry_global_rva ||
+       !build->weekly_ai.game_state_global_rva || !split_enablers_match(base,build->split_enablers) ||
+       !smt::country_write_watch_routines_match(base,build->country_write_watch))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     // Country write watch (Caspar): the daily update that holds the candidates' call sites, the deleting destructor the
     // country size was read from, and every candidate; the countries come from the weekly AI layout's registry.
     if(watching && (!build->weekly_ai.country_registry_global_rva ||
@@ -354,6 +384,19 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(watch_heap && !build->mimalloc_heap.malloc_base.size) { InterlockedExchange(&initialization,0); return smt::unavailable_feature; }
     if(watch_heap && (!expected_routine(base,build->mimalloc_heap.malloc_base) || !expected_routine(base,build->mimalloc_heap.calloc_base) ||
        !expected_routine(base,build->mimalloc_heap.realloc_base) || !expected_routine(base,build->mimalloc_heap.free_base))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Save sections (Melchior, M-65): the save split, or the write watch's `save` choice. Both mid-hook the gamestate
+    // writer's section sites and hook the writer itself, so the two never run together, and both read the memory file,
+    // blob and writer through the fast save writer's reviewed layout.
+    const bool save_splitting=(config.features2&smt::bit(smt::Feature2::save_split))!=0;
+    const bool save_watching=watching && (config.write_watch&smt::watch_save)!=0;
+    if(save_splitting && watching) { InterlockedExchange(&initialization,0); return smt::invalid_config; }
+    if((save_splitting || save_watching) && (!build->save_sections.section_count || !build->save_writer.blob_grow.size ||
+       (save_splitting && !build->multiplayer.routine.size))) {
+        InterlockedExchange(&initialization,0); return smt::unavailable_feature;
+    }
+    if((save_splitting || save_watching) && (!smt::save_sections_routines_match(base,*build) || !smt::save_writer_routines_match(base,*build))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Fast save writer (Caspar): the five entries it hooks and the nine routines their engine paths rely on.
@@ -572,6 +615,39 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_research_daily))!=MH_OK || MH_QueueEnableHook(daily)!=MH_OK)
             return smt::hook_error;
     }
+    // The country pieces (Caspar, A7 option 1): the split enablers' hooks, then one hook per switched-on piece. The
+    // research piece shares research_split's hook on the research daily update when that is on.
+    if(pieces) {
+        const auto& enablers=build->split_enablers;
+        smt::start_parallel_pool();
+        if(!smt::configure_split_enablers(base,enablers) ||
+           !smt::configure_country_pieces(base,build->weekly_ai,build->country_write_watch,enablers,pieces)) return smt::system_error;
+        const struct { const smt::Routine* routine; void* detour; void** original; } enabler_hooks[]={
+            {&enablers.build,reinterpret_cast<void*>(&smt::message_build_entry),reinterpret_cast<void**>(&smt::original_message_build)},
+            {&enablers.post,reinterpret_cast<void*>(&smt::message_post_entry),reinterpret_cast<void**>(&smt::original_message_post)},
+            {&enablers.post_or_destroy,reinterpret_cast<void*>(&smt::message_post_or_destroy_entry),
+             reinterpret_cast<void**>(&smt::original_message_post_or_destroy)},
+            {&enablers.generator,reinterpret_cast<void*>(&smt::random_generator_entry),reinterpret_cast<void**>(&smt::original_random_generator)},
+            {&enablers.batch_generator,reinterpret_cast<void*>(&smt::random_batch_entry),reinterpret_cast<void**>(&smt::original_random_batch)},
+            {&enablers.scoped_seed,reinterpret_cast<void*>(&smt::scoped_seed_entry),reinterpret_cast<void**>(&smt::original_scoped_seed)}};
+        for(const auto& h:enabler_hooks)
+            if(MH_CreateHook(base+h.routine->rva,h.detour,h.original)!=MH_OK || MH_QueueEnableHook(base+h.routine->rva)!=MH_OK)
+                return smt::hook_error;
+        for(std::size_t i=0;i<enablers.piece_count;++i) {
+            const smt::SplitPiece& piece=enablers.pieces[i];
+            if(!(pieces&piece.feature2)) continue;
+            void* routine=base+build->country_write_watch.candidates[piece.candidate].routine.rva;
+            if(splitting && routine==base+build->research_cadence.daily_update.rva) {
+                // research_split's hook (installed above) makes the call; its trampoline is the piece's original.
+                *smt::piece_original_slot(i)=reinterpret_cast<smt::CountryPiece>(smt::original_research_daily);
+                smt::share_research_daily_hook(i);
+                continue;
+            }
+            if(MH_CreateHook(routine,smt::piece_entry_for(i),reinterpret_cast<void**>(smt::piece_original_slot(i)))!=MH_OK ||
+               MH_QueueEnableHook(routine)!=MH_OK)
+                return smt::hook_error;
+        }
+    }
     if(trace_enabled)for(std::size_t i=1;i<trace_count;++i)if(i!=range_trace)
         if(MH_QueueEnableHook(base+build->trace_targets[i].rva)!=MH_OK)return smt::hook_error;
     if(trace_enabled && MH_QueueEnableHook(base+build->trace_targets[range_trace].rva)!=MH_OK)return smt::hook_error;
@@ -692,13 +768,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
            MH_QueueEnableHook(classify)!=MH_OK || MH_QueueEnableHook(driver)!=MH_OK)
             return smt::hook_error;
     }
-    if(config.features&(smt::path_day_cache|smt::cursor_eta_throttle)) {
+    if((config.features&(smt::path_day_cache|smt::cursor_eta_throttle)) || (config.features2&smt::bit(smt::Feature2::route_line_throttle))) {
         const auto& paths=build->path_cache;
         const bool day=(config.features&smt::path_day_cache)!=0;
         const bool keep=day && (config.features2&smt::bit(smt::Feature2::path_keep_days))!=0;
+        const bool route=(config.features2&smt::bit(smt::Feature2::route_line_throttle))!=0;
         void* request=base+paths.request.rva;
         // False only when the thread marker has no inline TLS slot: then the day cache keeps the day, as without the bit.
-        const bool keeping=smt::configure_path_cache(base,build->weekly_ai,paths,day,(config.features&smt::cursor_eta_throttle)!=0,nullptr,keep);
+        const bool keeping=smt::configure_path_cache(base,build->weekly_ai,paths,day,(config.features&smt::cursor_eta_throttle)!=0,nullptr,keep,route);
         if(MH_CreateHook(request,reinterpret_cast<void*>(&smt::path_request_entry),
                          reinterpret_cast<void**>(&smt::original_path_request))!=MH_OK || MH_QueueEnableHook(request)!=MH_OK)
             return smt::hook_error;
@@ -787,6 +864,16 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         for(const auto& hook:hooks)
             if(MH_CreateHook(base+hook.rva,hook.entry,hook.original)!=MH_OK || MH_QueueEnableHook(base+hook.rva)!=MH_OK)
                 return smt::hook_error;
+    }
+    if(save_splitting || save_watching) {
+        if(!smt::configure_save_sections(base,*build,save_splitting?smt::SaveSectionsMode::split:smt::SaveSectionsMode::watch))
+            return smt::hook_error;
+        if(save_watching) smt::configure_save_watch(build->save_sections.sections,build->save_sections.section_count);
+        if(save_splitting) smt::start_parallel_pool();
+        void* writer=base+build->save_sections.writer.rva;
+        if(MH_CreateHook(writer,reinterpret_cast<void*>(&smt::gamestate_writer_entry),
+                         reinterpret_cast<void**>(&smt::original_gamestate_writer))!=MH_OK || MH_QueueEnableHook(writer)!=MH_OK)
+            return smt::hook_error;
     }
     if(config.features&smt::pop_jobs_single_pass) {
         void* jobs=base+build->pop_jobs_pass.job_routine.rva;
@@ -942,6 +1029,16 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         }
         numeric_written=true;
     }
+    if(save_splitting || save_watching) {
+        if(!smt::apply_save_sections()) {
+            if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
+            if(tooltip_redirected) tooltip_redirected=!smt::apply_call_redirects(tooltip_redirects,2,true);
+            if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
+            if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
+            return smt::hook_error;
+        }
+        save_sections_written=true;
+    }
     if(MH_ApplyQueued()!=MH_OK) {
         // Attempt to disable partial activation, retain every trampoline and the DLL.
         // Caller must treat this process as unqualified and restart it.
@@ -950,6 +1047,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(tooltip_redirected) tooltip_redirected=!smt::apply_call_redirects(tooltip_redirects,2,true);
         if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
         if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
+        if(save_sections_written) save_sections_written=!smt::apply_save_sections(true);
         return smt::hook_error;
     }
     // Defines the game already read are tuned now; later reads are tuned by the reader hooks.
@@ -1006,6 +1104,19 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_ResearchSplitCounts(void* coun
     const SafetyNetCounters now{smt::research_split_counts(),smt::research_split_served()};
     if(counts) std::memcpy(counts,&now,sizeof(now));
     return (static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features2,0,0))&smt::bit(smt::Feature2::research_split))!=0;
+}
+
+// The country pieces' counts (Feature2::piece_*; country_pieces.hpp), for the profile: `counts` (an
+// smt::PieceCounts[smt::split_piece_capacity] followed by one smt::SplitEnablerCounts, may be null), in the order of the
+// build's SplitEnablersLayout::pieces. Returns whether any piece is active.
+extern "C" __declspec(dllexport) DWORD WINAPI SMT_CountryPieceCounts(void* counts) {
+    struct Counters { smt::PieceCounts pieces[smt::split_piece_capacity]; smt::SplitEnablerCounts enablers; } now{};
+    for(std::size_t i=0;i<smt::split_piece_capacity;++i) now.pieces[i]=smt::country_piece_counts(i);
+    now.enablers=smt::split_enabler_counts();
+    if(counts) std::memcpy(counts,&now,sizeof(now));
+    constexpr std::uint64_t piece_bits=smt::bit(smt::Feature2::piece_research)|smt::bit(smt::Feature2::piece_projects)|
+                                       smt::bit(smt::Feature2::piece_diplomacy)|smt::bit(smt::Feature2::piece_detection);
+    return (static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features2,0,0))&piece_bits)!=0;
 }
 
 BOOL WINAPI DllMain(HINSTANCE, DWORD, LPVOID) { return TRUE; }

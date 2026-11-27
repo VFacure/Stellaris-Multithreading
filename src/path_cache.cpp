@@ -96,7 +96,7 @@ namespace {
 // The fixed buffers the key copies into; path_cache_routines_match refuses a layout that does not fit them.
 constexpr std::size_t max_position = 0x20, max_context = 0x40, max_waypoint = 0x40, max_params = 0x40;
 constexpr std::size_t slot_bits = 7, slot_count = std::size_t{1} << slot_bits;
-constexpr std::size_t eta_slots = 8;
+constexpr std::size_t eta_slots = 8, route_slots = 16;
 // path_keep_days: the countries whose tables a thread remembers, by index; a larger index keeps the day.
 constexpr std::size_t memo_countries = 2048;
 // A table longer than this is refused for the lasting key (it is not a path table).
@@ -110,8 +110,8 @@ std::uint64_t tick_ms() { return GetTickCount64(); }
 const unsigned char* image = nullptr;
 WeeklyAiLayout weekly{};
 PathCacheLayout bound{};
-GuiSites fleet_sites, eta_sites;
-bool day_on = false, eta_on = false, keep_on = false;
+GuiSites fleet_sites, eta_sites, route_sites;
+bool day_on = false, eta_on = false, keep_on = false, route_on = false;
 PathClock clock_ms = &tick_ms;
 DWORD marker_index = TLS_OUT_OF_INDEXES;
 
@@ -155,6 +155,13 @@ struct EtaKey { const void* fleet; const void* via; std::uint32_t fleet_id; std:
 struct EtaEntry { EtaKey key; Path path; std::uint64_t built; bool valid; };
 EtaEntry eta_table[eta_slots];   // only the GUI thread touches it
 std::uint64_t eta_kept = 0, eta_computed = 0;
+
+// route_line_throttle: a human's fleet's route at a route site, on the GUI thread. Zero-filled before use; no padding.
+struct RouteKey { unsigned char to[max_position]; const void* fleet; const void* via; std::uint32_t fleet_id; std::int32_t mode; std::uint32_t valid, zero; };
+static_assert(sizeof(RouteKey) == max_position + 32, "RouteKey has no padding");
+struct RouteEntry { RouteKey key; Path path; std::uint64_t built; bool valid; };
+RouteEntry route_table[route_slots];   // only the GUI thread touches it
+std::uint64_t route_kept = 0, route_computed = 0;
 
 std::uint64_t hash(const void* data, std::size_t size) noexcept {
     std::uint64_t h = 1469598103934665603ull;
@@ -401,12 +408,59 @@ void eta_throttled(unsigned char* out, const unsigned char* from, const unsigned
     }
 }
 
+// route_line_throttle: true when a route site's call is for a human's fleet on the GUI thread (the context builder's
+// owner, as the day cache decides it).
+bool human_on_gui(const void* via, void* fleet) noexcept {
+    if (!fleet || !via) return false;
+    alignas(16) unsigned char context[max_context] = {};
+    routine<Context>(bound.context.rva)(context, fleet);
+    const auto* owner = load<const unsigned char*>(context + bound.context_owner_offset);
+    // The owner first: the GUI thread is the first thread that asks, and an AI fleet's call must never be it.
+    return owner && !country_is_ai(owner, weekly) && on_gui_thread();
+}
+RouteKey route_key(const unsigned char* to, const void* via, void* fleet, std::int32_t mode) noexcept {
+    RouteKey key;
+    std::memset(&key, 0, sizeof key);
+    std::memcpy(key.to, to + bound.position_offset, bound.position_size);
+    key.fleet = fleet;
+    key.via = via;
+    key.fleet_id = load<std::uint32_t>(static_cast<const unsigned char*>(fleet) + bound.fleet_id_offset);
+    key.mode = mode;
+    key.valid = static_cast<std::uint8_t>(load<Valid>(load<const unsigned char*>(static_cast<const unsigned char*>(via)) + bound.valid_slot)(via));
+    return key;
+}
+// A human's fleet's route on the GUI thread: drawn again while the kept one is younger than the age, else computed by
+// the engine and kept.
+void route_throttled(unsigned char* out, const unsigned char* from, const unsigned char* to, const void* via, void* fleet, std::int32_t mode) {
+    const RouteKey key = route_key(to, via, fleet, mode);
+    const std::uint64_t now = clock_ms();
+    RouteEntry& entry = route_table[hash(&key, sizeof key) % route_slots];
+    if (entry.valid && !std::memcmp(&entry.key, &key, sizeof key) && now >= entry.built && now - entry.built < bound.eta_max_age_ms) {
+        ++route_kept;
+        write_back(out, entry.path);
+        return;
+    }
+    ++counts.human;
+    original_path_request(out, from, to, via, fleet, mode);
+    ++route_computed;
+    const std::int32_t count = out_count(out);
+    entry.valid = false;
+    if (count >= 0 && static_cast<std::uint32_t>(count) <= bound.max_waypoints &&
+        keep(entry.path, out_waypoints(out), static_cast<std::uint32_t>(count))) {
+        entry.key = key;
+        entry.built = now;
+        entry.valid = true;
+    }
+}
+
 __attribute__((noinline)) void serve(void* out, const void* from, const void* to, const void* via, void* fleet, std::int32_t mode,
                                      std::uintptr_t site) {
     auto* path = static_cast<unsigned char*>(out);
     const auto* start = static_cast<const unsigned char*>(from);
     const auto* goal = static_cast<const unsigned char*>(to);
     if (eta_on && eta_sites.contains(site)) return eta_throttled(path, start, goal, via, fleet, mode);
+    if (route_on && route_sites.contains(site) && goal && human_on_gui(via, fleet))
+        return route_throttled(path, start, goal, via, fleet, mode);
     if (day_on && fleet_sites.contains(site)) return day_cached(path, start, goal, via, fleet, mode);
     ++counts.passed;
     original_path_request(out, from, to, via, fleet, mode);
@@ -444,15 +498,27 @@ bool path_keep_routines_match(const unsigned char* base, const PathCacheLayout& 
     return true;
 }
 
+bool path_route_sites_match(const unsigned char* base, const PathCacheLayout& layout) noexcept {
+    if (!layout.route_sites || layout.route_site_count != 2) return false;
+    for (std::size_t i = 0; i < layout.route_site_count; ++i) {
+        bool fleet_site = false;
+        for (std::size_t k = 0; k < layout.site_count; ++k) fleet_site |= layout.sites[k].site == layout.route_sites[i].site;
+        if (!fleet_site) return false;
+    }
+    return gui_sites_match(base, layout.route_sites, layout.route_site_count, layout.request.rva);
+}
+
 bool configure_path_cache(const unsigned char* base, const WeeklyAiLayout& weekly_layout, const PathCacheLayout& layout,
-                          bool day_cache, bool eta_throttle, PathClock clock, bool keep_days) noexcept {
+                          bool day_cache, bool eta_throttle, PathClock clock, bool keep_days, bool route_throttle) noexcept {
     image = base;
     weekly = weekly_layout;
     bound = layout;
     fleet_sites.bind(base, layout.sites, layout.site_count);
     eta_sites.bind(base, layout.eta_sites, layout.eta_site_count);
+    route_sites.bind(base, layout.route_sites, layout.route_site_count);
     day_on = day_cache;
     eta_on = eta_throttle;
+    route_on = route_throttle && layout.route_site_count;
     clock_ms = clock ? clock : &tick_ms;
     keep_on = false;
     if (day_cache && keep_days) {
@@ -464,6 +530,8 @@ bool configure_path_cache(const unsigned char* base, const WeeklyAiLayout& weekl
     }
     for (auto& e : eta_table) e.valid = false;
     eta_kept = 0; eta_computed = 0;
+    for (auto& e : route_table) e.valid = false;
+    route_kept = 0; route_computed = 0;
     if (table) {
         for (auto& e : table->slots) e.valid = false;
         for (auto& m : table->owners) m.used = 0;
@@ -485,6 +553,8 @@ PathCounts path_cache_thread_counts() noexcept {
 
 std::uint64_t eta_paths_kept() noexcept { return eta_kept; }
 std::uint64_t eta_paths_computed() noexcept { return eta_computed; }
+std::uint64_t route_paths_kept() noexcept { return route_kept; }
+std::uint64_t route_paths_computed() noexcept { return route_computed; }
 std::uint64_t path_epoch() noexcept { return __atomic_load_n(&smt_path_epoch, __ATOMIC_ACQUIRE); }
 std::uint64_t path_table_sequence() noexcept { return __atomic_load_n(&smt_path_tables, __ATOMIC_ACQUIRE); }
 

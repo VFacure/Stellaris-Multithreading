@@ -704,6 +704,42 @@
       "word": 2,
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
+    },
+    "piece_research": {
+      "bit": 4,
+      "word": 2,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "piece_projects": {
+      "bit": 8,
+      "word": 2,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "piece_diplomacy": {
+      "bit": 16,
+      "word": 2,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "piece_detection": {
+      "bit": 32,
+      "word": 2,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "save_split": {
+      "bit": 70368744177664,
+      "word": 2,
+      "state": "disabled",
+      "note": "Recovered on 4.6.0 only."
+    },
+    "route_line_throttle": {
+      "bit": 8388608,
+      "word": 2,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
     }
   }
 }

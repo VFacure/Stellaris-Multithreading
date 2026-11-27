@@ -533,6 +533,15 @@ int main(int argc, char** argv) {
         bad = *L; bad.fleet_valid_slot = 0x21; refused(bad, "an unaligned validity slot is refused");
         bad = *L; bad.memory_entry_size = 0; refused(bad, "remembered systems without an entry size are refused");
     }
+    // route_line_throttle: the two route sites, each a fleet site and a call to the request.
+    check(L->route_site_count == 2 && smt::path_route_sites_match(image, *L), "the build names its two route sites");
+    {
+        smt::PathCacheLayout bad = *L; bad.route_site_count = 1;
+        check(!smt::path_route_sites_match(image, bad), "one route site is refused"); ++refusals;
+        smt::GuiCallSite moved[2] = {L->route_sites[0], L->route_sites[1]};
+        moved[1] = L->eta_sites[0]; bad = *L; bad.route_sites = moved;
+        check(!smt::path_route_sites_match(image, bad), "a route site that is no fleet site is refused"); ++refusals;
+    }
     {
         const auto refused = [&](smt::PathCacheLayout bad, const char* what) { check(!smt::path_cache_routines_match(image, bad), what); ++refusals; };
         smt::PathCacheLayout bad = *L; bad.position_size = 0x21; refused(bad, "a position larger than the key's buffer is refused");
@@ -827,6 +836,78 @@ int main(int argc, char** argv) {
         check(engine_agrees(eta_call, other_mode), "another mode computes at once");
         std::printf("ETA throttle: %llu paths drawn again, %llu computed\n",
                     static_cast<unsigned long long>(smt::eta_paths_kept() - kept0), static_cast<unsigned long long>(smt::eta_paths_computed() - computed0));
+    }
+
+    // ---- the route lines (route_line_throttle, B-33) --------------------------------------------------------------
+    int route_cases = 0;
+    {
+        Request routes[2] = {nullptr, nullptr};
+        for (int r = 0; r < 2; ++r)
+            for (std::size_t i = 0; i < L->site_count; ++i)
+                if (L->sites[i].site == L->route_sites[r].site) routes[r] = fleet_calls[i];
+        check(routes[0] && routes[1], "each route site is one of the fleet sites");
+        Request other_site = nullptr;
+        for (std::size_t i = 0; i < L->site_count; ++i)
+            if (L->sites[i].site != L->route_sites[0].site && L->sites[i].site != L->route_sites[1].site) { other_site = fleet_calls[i]; break; }
+        check(smt::configure_path_cache(image, *W, *L, true, true, &test_clock, false, true), "the route throttle configures");
+        // The player's fleet on a route whose path changes with the world.
+        Query q;
+        for (int tries = 0;; ++tries) {
+            check(tries < 1000, "a route whose path depends on the world");
+            q = random_query(0);
+            const std::uint64_t w = world.load();
+            Out a, b; ask(reference, a, q);
+            world = w + 0x1234567; ask(reference, b, q); world = w;
+            if (!same(a, b)) break;
+        }
+        for (int r = 0; r < 2; ++r) {
+            test_now = 90000 + 10000 * r;
+            const std::uint64_t kept0 = smt::route_paths_kept(), computed0 = smt::route_paths_computed();
+            Out first; ask(routes[r], first, q);
+            check(engine_agrees(reference, q) && smt::route_paths_computed() == computed0 + 1, "the first route is computed");
+            move_world(); call_writer(builder, 0);
+            Out stale_truth; ask(reference, stale_truth, q);
+            check(!same(stale_truth, first), "the world really changed (witness)");
+            test_now += L->eta_max_age_ms - 1;
+            Out kept; ask(routes[r], kept, q);
+            check(same(kept, first) && smt::route_paths_kept() == kept0 + 1, "within the age the route is drawn again");
+            Query moved_from = q; put<std::int64_t>(moved_from.from.bytes + 8, 777 + r);
+            Out kept2; ask(routes[r], kept2, moved_from);
+            check(same(kept2, first), "the fleet's own movement does not recompute inside the age");
+            // Off the GUI thread a route site computes, while the GUI thread still draws its kept route.
+            bool agrees = false;
+            std::thread([&] { Out o; ask(routes[r], o, q); agrees = same(o, stale_truth); }).join();
+            check(agrees, "a route site off the GUI thread gets the engine's path");
+            // Another goal, fleet of the player's, mode or fourth argument computes at once.
+            Query other_goal = q; put<std::uint64_t>(other_goal.to.bytes + 0x18, get<std::uint64_t>(q.to.bytes + 0x18) + 1);
+            check(engine_agrees(routes[r], other_goal), "another goal computes at once");
+            Query other_fleet = q; other_fleet.fleet = 6;
+            check(engine_agrees(routes[r], other_fleet), "another of the player's fleets computes at once");
+            Query other_mode = q; other_mode.mode = q.mode == 2 ? 3 : 2;
+            check(engine_agrees(routes[r], other_mode), "another mode computes at once");
+            Query other_via = q; other_via.via = q.via == null_system ? system_at(3) : null_system;
+            check(engine_agrees(routes[r], other_via), "another fourth argument computes at once");
+            test_now += 1;
+            Out fresh; ask(routes[r], fresh, q);
+            check(same(fresh, stale_truth), "at the age the route is computed again");
+            // An AI fleet at the route site is the day cache's, not the route throttle's; another fleet site does not
+            // throttle the player's fleet.
+            const std::uint64_t kept1 = smt::route_paths_kept();
+            Query ai = q; ai.fleet = 1;
+            smt::path_cache_thread_counts();
+            check(engine_agrees(routes[r], ai) && engine_agrees(routes[r], ai), "an AI fleet at a route site gets the engine's path");
+            check(smt::path_cache_thread_counts().hits > 0 && smt::route_paths_kept() == kept1, "an AI fleet at a route site is served by the day cache");
+            for (int k = 0; k < 3; ++k) { move_world(); check(engine_agrees(other_site, q), "the player's fleet at another fleet site is the engine's"); }
+            check(smt::route_paths_kept() == kept1, "no other fleet site throttles the player's fleet");
+            route_cases += 12;
+        }
+        // Without the bit nothing is drawn again.
+        check(smt::configure_path_cache(image, *W, *L, true, true, &test_clock, false, false), "the day cache alone configures");
+        for (int k = 0; k < 5; ++k) { move_world(); check(engine_agrees(routes[0], q), "route throttle off: the engine's path"); }
+        check(smt::route_paths_kept() == 0, "route throttle off: nothing drawn again");
+        std::printf("route lines: %d cases on both route sites; within 250 ms the kept route is drawn again, at the age and for "
+                    "another goal, fleet, mode or fourth argument it is computed, and off the GUI thread or for an AI fleet the "
+                    "throttle does nothing\n", route_cases);
     }
 
     // ---- each feature alone -----------------------------------------------------------------------------------------

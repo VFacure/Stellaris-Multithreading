@@ -165,6 +165,14 @@ path searches on quiet days. It changes no save. Roll back by turning it off in 
 watch that AI fleets still route around closed borders and storms, and stop doing so once borders open or a storm
 leaves.
 
+## Second-word bit 23: route lines of your selected fleets
+
+`route_line_throttle` is on by default. Every drawn frame the map drew each selected fleet's route line from a fresh
+path search; now a route is kept for a quarter of a second and drawn again. In the profile, expect the main thread to
+spend less time per frame while you have fleets selected. It changes no save and no order. Roll back by turning it off
+in `stellaris_mt.ini`. A live test should watch that a selected fleet's route line follows a new order at once, and
+that a moving fleet's line never trails it for more than a moment.
+
 ## The one test sitting
 
 `OWNER_SITTING.md` is the owner's page; `tools/owner_sitting.ps1` runs it: the vanilla profile, the modded profile

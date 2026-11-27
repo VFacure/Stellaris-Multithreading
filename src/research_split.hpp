@@ -34,6 +34,9 @@ std::uintptr_t research_daily_entry(void* status,void* b,void* c,void* d);
 // computed ahead). Call once, after configure_weekly_ai and configure_research_cadence, before the hooks are enabled.
 void configure_research_split(const unsigned char* base,const WeeklyAiLayout& weekly,const ResearchCadenceLayout& research,
                               const CountryWriteWatchLayout& countries,bool cadence) noexcept;
+// Feature2::piece_research hooks the same routine: when both are on, this hook serves both, and `piece` is its index in
+// SplitEnablersLayout::pieces. Call before the hooks are enabled.
+void share_research_daily_hook(std::size_t piece) noexcept;
 // For the modifier hook: the value today's pass computed for this status and category, if there is one.
 bool research_split_value(const void* status,std::uint32_t country_id,std::int32_t today,std::uint8_t category,
                           std::int64_t* out) noexcept;

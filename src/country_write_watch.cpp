@@ -50,6 +50,7 @@ struct Trip {
     // The key.
     std::uint8_t candidate=0; bool write=false,global=false,bystander=false; Target target=country_target;
     std::uint32_t global_index=0,offset=0; std::uintptr_t code=0;
+    std::uint16_t section=0;  // the save watch's section (candidate save_candidate)
     // The first sighting.
     std::uint32_t subject_country=0,target_country=0; std::uintptr_t address=0;
     std::uintptr_t stack[stack_depth]{}; std::size_t depth=0;
@@ -78,6 +79,13 @@ volatile DWORD fenced_thread=0;
 void* handler_entry=nullptr;
 std::uintptr_t ntdll_begin=0,ntdll_end=0;
 
+// The save watch (save_split.hpp): written once by configure_save_watch before a section hook runs, then only read.
+// Its windows use the candidate index past the country candidates.
+constexpr std::uint8_t save_candidate=watch_candidate_capacity;
+const SaveSection* save_sections=nullptr;
+std::size_t save_section_count=0;
+constexpr std::size_t maximum_own_ranges=4;
+
 // Everything below is guarded by `lock`: the open window, the stepping threads, the trips and the totals.
 SRWLOCK lock=SRWLOCK_INIT;
 bool armed=false;
@@ -85,6 +93,7 @@ std::uint64_t generation=0;
 DWORD subject_thread=0;
 std::uint32_t subject_country=0;
 std::uint8_t subject_candidate=0;
+std::uint16_t subject_section=0;
 Range ranges[maximum_ranges];
 std::size_t range_count=0;
 Span spans[maximum_spans];
@@ -245,13 +254,18 @@ std::uint64_t microseconds() noexcept {
 // watch_heap: fences every committed private read-write region and the executable's writable image pages, except the
 // allocations kept open and the subject's own pages. Pages the object pass protected are read-only by now, so they
 // are left to it.
-void fence_process(const KeptOpen& kept,std::uintptr_t own_begin,std::uintptr_t own_end) noexcept {
+void fence_process(const KeptOpen& kept,std::uintptr_t own_begin,std::uintptr_t own_end,const WatchOwnRange* own,
+                   std::size_t own_count) noexcept {
     const auto base=reinterpret_cast<std::uintptr_t>(image),image_end=base+image_bytes;
     // What stays open inside a fenced region: the subject's own pages and the kept pages, sorted by address.
     struct Hole { std::uintptr_t begin,end; };
-    Hole holes[maximum_kept_pages+1];
+    Hole holes[maximum_kept_pages+1+maximum_own_ranges];
     std::size_t hole_count=0;
     holes[hole_count++]={own_begin,own_end};
+    for(std::size_t i=0;i<own_count;++i) {
+        const auto begin=reinterpret_cast<std::uintptr_t>(own[i].begin);
+        holes[hole_count++]={page_floor(begin),page_ceil(begin+own[i].size)};
+    }
     for(std::size_t i=0;i<kept.page_count;++i) holes[hole_count++]={kept.pages[i],kept.pages[i]+page_size};
     std::sort(holes,holes+hole_count,[](const Hole& a,const Hole& b) { return a.begin<b.begin; });
     std::uintptr_t guarded[64]; std::size_t guarded_count=0;
@@ -286,10 +300,12 @@ void fence_process(const KeptOpen& kept,std::uintptr_t own_begin,std::uintptr_t 
 }
 
 // Opens a window for `subject`: every watched object's pages are protected, except the pages `subject` itself lies on.
-void arm(std::uint8_t candidate,const unsigned char* subject,const KeptOpen* kept) noexcept {
+// A save window has no subject: what it owns is the `own` ranges, which the heap fence leaves open.
+void arm(std::uint8_t candidate,const unsigned char* subject,const KeptOpen* kept,const WatchOwnRange* own=nullptr,
+         std::size_t own_count=0) noexcept {
     collect_ranges(subject);
-    const std::uintptr_t own_begin=page_floor(reinterpret_cast<std::uintptr_t>(subject));
-    const std::uintptr_t own_end=page_ceil(reinterpret_cast<std::uintptr_t>(subject)+bound.country_size);
+    const std::uintptr_t own_begin=subject?page_floor(reinterpret_cast<std::uintptr_t>(subject)):0;
+    const std::uintptr_t own_end=subject?page_ceil(reinterpret_cast<std::uintptr_t>(subject)+bound.country_size):0;
     span_count=0;
     // Globals first (always read-only), then countries; within a kind, touching runs are merged.
     for(const bool global:{true,false}) {
@@ -314,7 +330,7 @@ void arm(std::uint8_t candidate,const unsigned char* subject,const KeptOpen* kep
     if(kept) {
         const std::uint64_t started=microseconds();
         const std::size_t before=span_count;
-        fence_process(*kept,own_begin,own_end);
+        fence_process(*kept,own_begin,own_end,own,own_count);
         totals.fenced_regions+=span_count-before;
         totals.fence_microseconds+=microseconds()-started;
         own_count=0;
@@ -322,7 +338,7 @@ void arm(std::uint8_t candidate,const unsigned char* subject,const KeptOpen* kep
     }
     std::sort(spans,spans+span_count,[](const Span& a,const Span& b) { return a.begin<b.begin; });
     subject_thread=GetCurrentThreadId();
-    subject_country=load<std::uint32_t>(subject+weekly.country_id_offset);
+    subject_country=subject?load<std::uint32_t>(subject+weekly.country_id_offset):0;
     subject_candidate=candidate;
     ++generation;
     armed=true;
@@ -370,7 +386,7 @@ Trip* trip_for(const Trip& key) noexcept {
     std::uint64_t hash=key.code*0x9e3779b97f4a7c15ull;
     hash^=(static_cast<std::uint64_t>(key.offset)<<20)^(static_cast<std::uint64_t>(key.global_index)<<8)^
           (static_cast<std::uint64_t>(key.candidate)<<4)^(key.write?1u:0u)^(key.global?2u:0u)^(key.bystander?4u:0u)^
-          (static_cast<std::uint64_t>(key.target)<<12);
+          (static_cast<std::uint64_t>(key.target)<<12)^(static_cast<std::uint64_t>(key.section)<<40);
     hash*=0xff51afd7ed558ccdull;
     for(std::size_t probe=0;probe<maximum_keys;++probe) {
         Trip& slot=trips[(hash+probe)%maximum_keys];
@@ -384,7 +400,7 @@ Trip* trip_for(const Trip& key) noexcept {
             return &slot;
         }
         if(slot.candidate==key.candidate && slot.write==key.write && slot.global==key.global && slot.bystander==key.bystander &&
-           slot.target==key.target &&
+           slot.target==key.target && slot.section==key.section &&
            slot.global_index==key.global_index && slot.offset==key.offset && slot.code==key.code) return &slot;
     }
     return nullptr;
@@ -453,6 +469,7 @@ LONG CALLBACK on_exception(EXCEPTION_POINTERS* info) noexcept {
         const bool in_image=span->kind==image_span;
         const bool own=!in_image && thread==subject_thread && own_block(address);
         sighting.candidate=subject_candidate;
+        sighting.section=subject_section;
         sighting.write=write;
         sighting.bystander=thread!=subject_thread;
         sighting.target=in_image?image_target:own?own_target:heap_target;
@@ -466,6 +483,7 @@ LONG CALLBACK on_exception(EXCEPTION_POINTERS* info) noexcept {
         else ++totals.dropped;
     } else if(range) {
         sighting.candidate=subject_candidate;
+        sighting.section=subject_section;
         sighting.write=write;
         sighting.global=range->global;
         sighting.target=range->global?global_target:country_target;
@@ -547,8 +565,12 @@ void write_log(bool with_counts) noexcept {
         if(first) {
             spell_address(trip.code,code,sizeof(code));
             static constexpr const char* target_names[]={"country","global","image","heap","own"};
+            const bool saving=trip.candidate==save_candidate;
             int n=std::snprintf(line,sizeof(line),"{\"type\":\"trip\",\"key\":%zu,\"candidate\":\"%s\",\"access\":\"%s\",\"target\":\"%s\"",
-                                i,bound.candidates[trip.candidate].name,trip.write?"write":"read",target_names[trip.target]);
+                                i,saving?"save":bound.candidates[trip.candidate].name,trip.write?"write":"read",target_names[trip.target]);
+            if(saving && trip.section<save_section_count)
+                n+=std::snprintf(line+n,sizeof(line)-n,",\"section\":\"%s\",\"site\":\"0x%llx\"",save_sections[trip.section].key,
+                                 static_cast<unsigned long long>(save_sections[trip.section].site));
             if(trip.target==global_target) n+=std::snprintf(line+n,sizeof(line)-n,",\"global\":\"%s\"",bound.globals[trip.global_index].name);
             else if(trip.target==country_target) n+=std::snprintf(line+n,sizeof(line)-n,",\"target_country\":%u",trip.target_country);
             n+=std::snprintf(line+n,sizeof(line)-n,",\"offset\":\"0x%x\",\"code\":\"%s\",\"thread\":\"%s\",\"subject_country\":%u,\"address\":\"0x%llx\",\"stack\":[",
@@ -676,7 +698,7 @@ bool country_write_watch_routines_match(const unsigned char* base,const CountryW
 bool configure_country_write_watch(const unsigned char* base,std::uint32_t image_size,const WeeklyAiLayout& weekly_layout,
                                    const CountryWriteWatchLayout& layout,std::uint32_t choice,const wchar_t* log_path) noexcept {
     const std::uint32_t chosen=choice&watch_candidate_bits;
-    if(!base || !chosen || (choice&~watch_choice_bits) || layout.candidate_count>watch_candidate_capacity ||
+    if(!base || !(chosen || (choice&watch_save)) || (choice&~watch_choice_bits) || layout.candidate_count>watch_candidate_capacity ||
        (chosen>>layout.candidate_count) || !layout.country_size || !log_path) return false;
     image=base;
     image_bytes=image_size;
@@ -702,8 +724,8 @@ bool configure_country_write_watch(const unsigned char* base,std::uint32_t image
         ntdll_end=ntdll_begin+reinterpret_cast<const IMAGE_NT_HEADERS64*>(nt)->OptionalHeader.SizeOfImage;
     }
     char line[1024];
-    int n=std::snprintf(line,sizeof(line),"{\"type\":\"start\",\"reads\":%s,\"heap\":%s,\"country_size\":%zu,\"candidates\":[",
-                        trap_reads?"true":"false",fence_heap?"true":"false",layout.country_size);
+    int n=std::snprintf(line,sizeof(line),"{\"type\":\"start\",\"reads\":%s,\"heap\":%s,\"save\":%s,\"country_size\":%zu,\"candidates\":[",
+                        trap_reads?"true":"false",fence_heap?"true":"false",(choice&watch_save)?"true":"false",layout.country_size);
     bool first=true;
     for(std::size_t i=0;i<layout.candidate_count;++i) {
         if(!(chosen&(1u<<i))) continue;
@@ -715,6 +737,45 @@ bool configure_country_write_watch(const unsigned char* base,std::uint32_t image
     n+=std::snprintf(line+n,sizeof(line)-n,"]}\n");
     write_line(line,n);
     return true;
+}
+
+void configure_save_watch(const SaveSection* sections,std::size_t count) noexcept {
+    save_sections=sections;
+    save_section_count=count;
+}
+
+namespace {
+bool section_open=false;   // guarded by `lock`
+KeptOpen section_kept;     // the saving thread's own: one save window at a time
+}
+bool open_section_window(std::size_t section,const WatchOwnRange* own,std::size_t own_count) noexcept {
+    if(!save_sections || section>=save_section_count || own_count>maximum_own_ranges || log_file==INVALID_HANDLE_VALUE) return false;
+    {
+        Guard guard;
+        if(armed) { ++totals.calls; ++totals.nested; return false; }
+    }
+    // Outside the lock, as in a country window: listing the threads can take the process heap's lock.
+    if(fence_heap) collect_kept_open(section_kept);
+    Guard guard;
+    ++totals.calls;
+    if(armed) { ++totals.nested; return false; }
+    subject_section=static_cast<std::uint16_t>(section);
+    arm(save_candidate,nullptr,fence_heap?&section_kept:nullptr,own,own_count);
+    section_open=true;
+    return true;
+}
+void close_section_window() noexcept {
+    {
+        Guard guard;
+        if(!section_open) return;
+        section_open=false;
+        disarm();
+        subject_section=0;
+        windows_at_totals=totals.windows;
+    }
+    // A save opens only a few dozen windows, so each writes its trips, counts and totals: the log is whole when the
+    // save returns, whenever the game is closed afterwards.
+    write_log(true);
 }
 
 WatchTotals country_write_watch_totals() noexcept {

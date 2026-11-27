@@ -9,7 +9,7 @@
 namespace smt {
 struct FeatureName { std::string_view name; FeatureSet bit; };
 inline constexpr FeatureName feature_names[]={
-    {"country_write_watch",Feature2::country_write_watch},{"research_split",Feature2::research_split},{"numeric_resource_amount",Feature2::numeric_resource_amount},{"pulse_spread",Feature2::pulse_spread},{"ai_threat_day_cache",Feature2::ai_threat_day_cache},{"scripted_trigger_cache",Feature2::scripted_trigger_cache},{"galaxy_offscreen_skip",Feature2::galaxy_offscreen_skip},{"path_keep_days",Feature2::path_keep_days},
+    {"country_write_watch",Feature2::country_write_watch},{"research_split",Feature2::research_split},{"piece_research",Feature2::piece_research},{"piece_projects",Feature2::piece_projects},{"piece_diplomacy",Feature2::piece_diplomacy},{"piece_detection",Feature2::piece_detection},{"numeric_resource_amount",Feature2::numeric_resource_amount},{"pulse_spread",Feature2::pulse_spread},{"ai_threat_day_cache",Feature2::ai_threat_day_cache},{"scripted_trigger_cache",Feature2::scripted_trigger_cache},{"galaxy_offscreen_skip",Feature2::galaxy_offscreen_skip},{"path_keep_days",Feature2::path_keep_days},{"route_line_throttle",Feature2::route_line_throttle},{"save_split",Feature2::save_split},
     {"byte_compare",byte_compare},{"string_equal",string_equal},{"economic_batch",economic_batch},
     {"task_context",task_context},{"task_trace",task_trace},{"modifier_scratch",modifier_scratch},
     {"resource_scale",resource_scale},{"research_cadence",research_cadence},{"fleet_trace",fleet_trace},
@@ -29,5 +29,13 @@ inline constexpr FeatureSet observer_features=task_trace|fleet_trace;
 // Features only the injector starts: each needs a choice the settings file does not carry (StartConfig::write_watch).
 // The installer never writes one and the settings reader refuses one, so the loader never asks for it.
 inline constexpr FeatureSet injector_only_features=Feature2::country_write_watch;
-constexpr FeatureSet default_features(FeatureSet offered) noexcept { return offered&~observer_features&~injector_only_features; }
+// Features that wait for evidence: each runs engine code on workers that only the owner's A3 sitting can show writes
+// nothing shared (research/A3 Diagnostic Run.md). The settings file may name one; a fresh install leaves them off until
+// the sitting's verdict for that piece reads clean, and then the bit leaves this set.
+inline constexpr FeatureSet evidence_gated_features=FeatureSet{Feature2::piece_research}|Feature2::piece_projects|
+                                                    Feature2::piece_diplomacy|Feature2::piece_detection|
+                                                    Feature2::save_split;  // the save sections: the sitting's save watch
+constexpr FeatureSet default_features(FeatureSet offered) noexcept {
+    return offered&~observer_features&~injector_only_features&~evidence_gated_features;
+}
 }

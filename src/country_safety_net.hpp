@@ -41,14 +41,20 @@
 //     writes; the fence only enforces the country objects and the globals.
 //   - An engine routine abandoned while it holds a lock outside the fence keeps it. Candidates are checked for that
 //     statically (research/Country Daily Split.md, *The safety net*).
-//   - The page size is the grain: a write by engine code to an unfenced byte on a fenced page discards the run too
-//     (`neighbour_writes`). That is a fallback, never a wrong result.
+//   - The page size is the grain of the protection, not of the fence. A range may name the run that owns it (`owner`,
+//     a pass index): that run's engine code may write it, and each such write is stepped over its page like code outside
+//     the engine (`own_steps`), with every other runner held. So objects smaller than a page, several to a page (fleets),
+//     can each be one run's own while the rest of the page stays fenced. A write by engine code to an unfenced byte of a
+//     fenced page discards the run (`neighbour_writes`), unless the pass steps neighbours (`step_neighbours`,
+//     `neighbour_steps`). Either way it is never a wrong result.
 //
 // When the fence cannot be put up whole (a page whose protection cannot be changed), or the pass is nested inside a
 // split, or the net is not configured, no run is speculative: every country goes through `serial`, in index order.
 // If `work` throws (an exception of this DLL's code), the fence comes down, nothing is committed, and it is rethrown.
 namespace smt {
-struct FenceRange { std::uintptr_t begin=0, end=0; };
+constexpr std::size_t no_owner=static_cast<std::size_t>(-1);
+// [begin, end), fenced for every run but `owner` (no_owner: for every run).
+struct FenceRange { std::uintptr_t begin=0, end=0; std::size_t owner=no_owner; };
 
 struct SafetyNetPass {
     std::size_t count=0;
@@ -58,6 +64,7 @@ struct SafetyNetPass {
     void* context=nullptr;
     SeedSource seed=nullptr; void* seed_context=nullptr;   // optional: the main generator, for per-country streams
     const FenceRange* fence=nullptr; std::size_t fence_count=0;
+    bool step_neighbours=false;    // engine writes to unfenced bytes of fenced pages are stepped, not discarded
 };
 
 struct SafetyNetStats {
@@ -67,6 +74,8 @@ struct SafetyNetStats {
     std::uint64_t fallbacks=0;          // countries that ran `serial` (discarded runs, and every country of an unfenced pass)
     std::uint64_t violations=0;         // engine code tried to write a fence range: discarded
     std::uint64_t neighbour_writes=0;   // engine code tried to write another byte of a fenced page: discarded
+    std::uint64_t own_steps=0;          // engine code wrote a range its run owns: stepped
+    std::uint64_t neighbour_steps=0;    // engine code wrote another byte of a fenced page, with step_neighbours: stepped
     std::uint64_t faults=0;             // engine code faulted elsewhere inside a run: discarded
     std::uint64_t tainted=0;            // code outside the engine wrote a fence range inside a run: let through, discarded
     std::uint64_t foreign_steps=0;      // code outside the engine stepped over a fenced page inside a run

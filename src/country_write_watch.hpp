@@ -99,4 +99,18 @@ void* watch_realloc_entry(void* block,std::size_t size);
 void watch_free_entry(void* block);
 // Writes the counts and totals lines now (the hooks write them every few hundred windows).
 void flush_country_write_watch() noexcept;
+
+// The save watch (Melchior, M-65; the choice word `save`, save_split.hpp): a window around one section of the
+// gamestate writer. It has no subject country: every country and watched global is protected, and with `heap` the rest
+// of the writable memory too, except `own`, the section's output (its writer, the memory file, the blob and its
+// storage), which stays open page by page. A trip is logged under the candidate "save", with the section's key and
+// site. Limits beside the ones above: bytes of other objects on an own range's pages are not watched, and the writer
+// usually lives on the saving thread's stack, which stays open anyway.
+struct WatchOwnRange { const void* begin; std::size_t size; };
+// Names the sections for the log. Call once, after configure_country_write_watch, before a section hook runs.
+void configure_save_watch(const SaveSection* sections, std::size_t count) noexcept;
+// Opens the window for section `section`. False when no save watch is configured, a window is open, `section` is out of
+// range or there are more than four own ranges: the caller then runs the section unwatched. Close only after a true open.
+bool open_section_window(std::size_t section, const WatchOwnRange* own, std::size_t own_count) noexcept;
+void close_section_window() noexcept;
 }

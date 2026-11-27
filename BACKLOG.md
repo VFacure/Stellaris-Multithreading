@@ -75,7 +75,7 @@ Status legend: **running** / **queued** / **blocked by X** / **done** / **owner*
 | B2 | Implement the top fleet fixes from B1 | B1 | partly done (B-24, Balthazar: 4096 fleet_parallel_grain, 8192 combat_no_copy, 16384 render_cap, code-patch framework); the rest runs in B-25 |
 | B3 | Implement the remaining fleet fixes from B1, one task per fix | B2 | done (B-25..B-27, Balthazar: GUI caches 2^23–2^26 and 2^40, ship_exp_idle 2^41, ai_ship_regen_weekly 2^42; rows 5/6/8 settled with evidence; row 7's logistics cache moves to B-28) |
 | B4 | Pathfinding table: incremental rebuild, or coalesce rebuilds to once per day | B1 | done (B-25: the direct rebuilds are galaxy generation and one player command, so there is no gain in play) |
-| B5 | Pathfinding off the main thread: a fleet waits a tick for its path | B4 | done (B-29, Balthazar: 2^44 path_day_cache with a border/war/storm epoch; fleet order paths were already on worker threads) |
+| B5 | Pathfinding off the main thread: a fleet waits a tick for its path | B4 | done (B-29 path_day_cache 2^44; B-32 path_keep_days, second word bit 22: AI fleet paths kept across days until something the search reads changes) |
 
 ## Line C: less work, done less often (Melchior)
 

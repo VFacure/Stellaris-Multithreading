@@ -341,6 +341,9 @@ struct PathCacheLayout {
     std::size_t intel_data=0, intel_count=0, memory_data=0, memory_count=0, memory_entry_size=0;
     std::size_t flags_object=0, flags_offset=0; std::uint32_t intel_override_bit=0;
     std::uintptr_t intel_global_rva=0, system_rule_rva=0, storm_table_rva=0;
+    // route_line_throttle (second word, bit 23; B-33): the two fleet sites whose routines draw the route line of each
+    // of the player's selected fleets every drawn frame (a subset of `sites`).
+    const GuiCallSite* route_sites=nullptr; std::size_t route_site_count=0;
 };
 
 // AI fixes on mid-routine hooks (features ai_colony_ships, ai_construction_ships, ai_boss_threat_floor, Melchior;
@@ -454,6 +457,47 @@ struct GalaxyOffscreenLayout {
     std::uint32_t margin_px=0;
 };
 
+// The split enablers (Caspar, A7 option 1; split_enablers.hpp): what the country pieces need before they run on workers.
+// Messages: the build that hands an AI empire the one shared null message, the post and the post-or-destroy wrapper
+// (hooked), the null message's one-time initialiser, its default constructor and its deleting destructor (hash-checked;
+// the destructor clears the shared pointer, which is why a worker's own null message gets another one), the ordinary
+// message's deleting destructor, and the engine's operator new. The null message's two vtables and the ordinary
+// message's, with their lengths. Random numbers: the generator, its batch form and the scoped-seed routine (hooked).
+// Pieces: the loop's kill predicate, and which watch candidate each piece feature runs and whether it takes the game
+// date as its second argument.
+// tools/split_enablers.py checks every value against the instructions. Empty when the build does not offer it.
+enum class PieceArgument : std::uint8_t { none=0, date=1 };
+struct SplitPiece { std::uint64_t feature2=0; std::size_t candidate=0; PieceArgument second=PieceArgument::none; };
+constexpr std::size_t split_piece_capacity=8;
+struct SplitEnablersLayout {
+    Routine build, post, post_or_destroy, scratch_init, default_constructor, null_destructor, base_deleting_destructor,
+        operator_new;
+    std::uintptr_t scratch_global_rva=0;
+    std::uintptr_t null_vtable_rva=0, null_secondary_vtable_rva=0, base_vtable_rva=0, base_secondary_vtable_rva=0;
+    std::size_t primary_slots=0, secondary_slots=0, message_size=0;
+    Routine generator, batch_generator, scoped_seed;
+    // The country loop's kill predicate (country) -> bool and the alive check it calls: both read only. A country the
+    // loop kills today runs no piece ahead.
+    Routine kill_check, alive_check;
+    const SplitPiece* pieces=nullptr; std::size_t piece_count=0;
+};
+
+// Save sections (Melchior, M-65; save_split.hpp): the gamestate writer (hash-checked; its section sites are mid-routine
+// hooks), then each section: its key, its run (the site, its length and reviewed bytes) and the register moves the run
+// makes before its `call [rax+8]`, and whether the save split may write it on a worker (`parallel`, false until the
+// sitting's save watch shows it clean). Then the clone sizes of a writer, a memory file and a blob. Used by the save
+// split and by the write watch's `save` choice. tools/save_sections.py proves every value. Empty when not offered.
+// An op: kind 1 `mov target, source`, 2 `lea target, [source+displacement]`, 3 `mov target, [source+displacement]`;
+// registers by their x64 number, as in MidContext.
+struct SaveSectionOp { std::uint8_t kind=0, target=0, source=0; std::int32_t displacement=0; };
+constexpr std::size_t save_section_ops=2;
+struct SaveSection { const char* key; std::uintptr_t site; std::uint32_t length; std::uint8_t original[16]; SaveSectionOp ops[save_section_ops]; bool parallel; };
+struct SaveSectionsLayout {
+    Routine writer;
+    const SaveSection* sections=nullptr; std::size_t section_count=0;
+    std::size_t writer_clone_size=0, file_clone_size=0, blob_clone_size=0;
+};
+
 struct BuildAdapter {
     const char* id;
     const char* game_label;
@@ -520,6 +564,8 @@ struct BuildAdapter {
     ThreatCacheLayout ai_threat_day_cache;
     GalaxyOffscreenLayout galaxy_offscreen;
     ScriptedTriggerLayout scripted_trigger_cache;
+    SplitEnablersLayout split_enablers;
+    SaveSectionsLayout save_sections;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

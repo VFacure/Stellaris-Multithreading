@@ -147,6 +147,57 @@ def find_sites(binary, request, eta):
     return [s for s in sites if s not in eta_sites], eta_sites
 
 
+IDLER_SELECTION = ('+ 0xb10]', '+ 0xb1c]')   # the in-game idler's selection list and count (the ETA routine reads them)
+
+
+def rip_targets(code):
+    out = set()
+    for i in code:
+        for op in i.operands:
+            if op.type == capstone.CS_OP_MEM and op.mem.base == capstone.x86.X86_REG_RIP:
+                out.add(i.address + i.size + op.mem.disp)
+    return out
+
+
+def walks_selection(binary, rva, idler):
+    """The routine loads the in-game idler and reads its selection list and count."""
+    code = body(binary, rva, routine_size(binary, rva))
+    t = ' '.join(text(i) for i in code)
+    return idler in rip_targets(code) and all(x in t for x in IDLER_SELECTION)
+
+
+def find_route_sites(binary, sites, eta):
+    """route_line_throttle (B-33): the fleet sites whose routine is called by a routine that walks the idler's selection,
+    directly or through one routine between. The idler global is the one the ETA routine reads its selection from."""
+    code = body(binary, eta, routine_size(binary, eta))
+    # The idler: the global loaded into a register that the next instructions read the selection count through.
+    idlers = set()
+    for k, i in enumerate(code):
+        if i.mnemonic == 'mov' and text(i).startswith(('mov rax, qword ptr [rip + ', 'mov rcx, qword ptr [rip + ', 'mov rdx, qword ptr [rip + ')):
+            reg = i.op_str.split(',')[0]
+            if any(text(j).endswith(f'[{reg} + 0xb1c], r14d') or f'[{reg} + 0xb1c]' in text(j) for j in code[k + 1:k + 7]):
+                idlers.add(rip(i))
+    idler = idlers.pop() if len(idlers) == 1 else None
+    if idler is None:
+        raise SystemExit('ETA routine: the idler global with the selection not found')
+    route, walkers = [], set()
+    for s in sites:
+        r = int(s['routine']['rva'], 16)
+        found = set()
+        for up in callers(binary, r):
+            if walks_selection(binary, up, idler):
+                found.add(up)
+            for up2 in callers(binary, up):
+                if walks_selection(binary, up2, idler):
+                    found.add(up2)
+        if found:
+            route.append(s)
+            walkers |= found
+    if len(route) != 2 or len(walkers) != 1:
+        raise SystemExit(f'route sites: expected two fleet sites under one selection walk, found {[s["site"] for s in route]}')
+    return route, dict(idler=hex(idler), selection_walk=hex(walkers.pop()))
+
+
 def request_fields(binary, request, context, insert_hint=None):
     code = body(binary, request, routine_size(binary, request))
     t = [text(i) for i in code]
@@ -286,6 +337,7 @@ def discover(binary, manifest):
     fields.update(insert_fields(binary, insert))
     fields['context_owner_offset'] = context_owner(binary, context, manifest['weekly_ai'])
     sites, eta_sites = find_sites(binary, request, eta)
+    route_sites, route_evidence = find_route_sites(binary, sites, eta)
     builder, builder_evidence = find_builder(binary)
     owner_offset = int(manifest['logistics_class_cache']['system_owner_id'], 16)
     handler, owner_evidence = find_owner_handler(binary, owner_offset)
@@ -296,8 +348,9 @@ def discover(binary, manifest):
     # path_keep_days (B-32): what the search reads, its writers and its live routines (tools/path_keep.py).
     keep, keep_evidence = keep_discover(binary, search, manifest['weekly_ai'])
     found.update(keep)
+    found['route_sites'] = route_sites
     found['evidence'] = dict(eta_routine=hex(eta), can_move=hex(can_move), search=hex(search), **builder_evidence, **owner_evidence,
-                             keep=keep_evidence)
+                             keep=keep_evidence, route=route_evidence)
     return found
 
 

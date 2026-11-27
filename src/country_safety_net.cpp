@@ -67,7 +67,7 @@ std::atomic<bool> configured{false};
 // A plain spinlock, not an SRW lock: a thread is only ever its owner after its own successful exchange, so a thread that
 // a step suspended while it waited here can never be holding it (an SRW lock may hand ownership to a waiter).
 std::atomic<bool> state{false};
-bool fence_up=false, fence_broken=false;
+bool fence_up=false, fence_broken=false, step_neighbours=false;
 std::uint64_t generation=0;
 FenceRange ranges[maximum_ranges];
 std::size_t range_count=0;
@@ -103,12 +103,20 @@ const Span* span_of(const Span* list,std::size_t count,std::uintptr_t address) n
     for(std::size_t i=0;i<count;++i) if(address>=list[i].begin && address<list[i].end) return &list[i];
     return nullptr;
 }
-bool in_range(std::uintptr_t address) noexcept {
+// Whose an address is, for the run `index`: no range holds it, every range that holds it is that run's own, or a range
+// that holds it is another run's or everyone's.
+enum class Holder { none, own, other };
+Holder holder(std::uintptr_t address,std::size_t index) noexcept {
     // `ranges` is sorted by begin and the ranges may overlap: the ones that start at or before the address are checked.
     const FenceRange* after=std::upper_bound(ranges,ranges+range_count,address,
                                              [](std::uintptr_t value,const FenceRange& range) { return value<range.begin; });
-    for(const FenceRange* r=ranges;r<after;++r) if(address<r->end) return true;
-    return false;
+    Holder found=Holder::none;
+    for(const FenceRange* r=ranges;r<after;++r) {
+        if(address>=r->end) continue;
+        if(r->owner!=index || index==no_owner) return Holder::other;
+        found=Holder::own;
+    }
+    return found;
 }
 bool writable(DWORD protection) noexcept {
     const DWORD kind=protection&0xff;
@@ -326,16 +334,24 @@ LONG CALLBACK on_exception(EXCEPTION_POINTERS* info) noexcept {
         }
         const Span* span=write?span_of(spans,span_count,address):nullptr;
         if(run) {
+            const Holder held=span?holder(address,run->index):Holder::none;
             if(engine_code(code)) {
-                // Engine code inside a run: any fault ends the run before the faulting access happens.
-                ++(span?(in_range(address)?pass_counts.violations:pass_counts.neighbour_writes):pass_counts.faults);
+                // Engine code inside a run writing its own range, or (when the pass allows it) a byte no range holds on
+                // a fenced page: let through for one instruction, with every other runner held.
+                if(span && (held==Holder::own || (held==Holder::none && step_neighbours))) {
+                    ++(held==Holder::own?pass_counts.own_steps:pass_counts.neighbour_steps);
+                    open_step(*span,address,code,context);
+                    return EXCEPTION_CONTINUE_EXECUTION;
+                }
+                // Any other fault ends the run before the faulting access happens.
+                ++(span?(held==Holder::other?pass_counts.violations:pass_counts.neighbour_writes):pass_counts.faults);
                 abandon(*run,context);
                 return EXCEPTION_CONTINUE_EXECUTION;
             }
             if(!span) return EXCEPTION_CONTINUE_SEARCH;
             // The C runtime, the system or this DLL: never abandoned; let through for one instruction.
             // Counted once per run: one copy can trip on several instructions.
-            if(in_range(address) && !run->discarded) { ++pass_counts.tainted; run->discarded=1; }
+            if(held==Holder::other && !run->discarded) { ++pass_counts.tainted; run->discarded=1; }
             ++pass_counts.foreign_steps;
             open_step(*span,address,code,context);
             return EXCEPTION_CONTINUE_EXECUTION;
@@ -382,7 +398,8 @@ Arena arena;
 void add(SafetyNetStats& to,const SafetyNetStats& from) noexcept {
     to.passes+=from.passes; to.countries+=from.countries; to.kept+=from.kept; to.fallbacks+=from.fallbacks;
     to.violations+=from.violations; to.neighbour_writes+=from.neighbour_writes; to.faults+=from.faults;
-    to.tainted+=from.tainted; to.foreign_steps+=from.foreign_steps; to.bystander_waits+=from.bystander_waits;
+    to.tainted+=from.tainted; to.foreign_steps+=from.foreign_steps;
+    to.own_steps+=from.own_steps; to.neighbour_steps+=from.neighbour_steps; to.bystander_waits+=from.bystander_waits;
     to.bystander_steps+=from.bystander_steps;
     to.unfenced_passes+=from.unfenced_passes; to.protect_failures+=from.protect_failures; to.deferred_calls+=from.deferred_calls;
 }
@@ -447,6 +464,7 @@ SafetyNetStats run_guarded_country_split(const SafetyNetPass& pass) {
     {
         Locked lock;
         pass_counts=SafetyNetStats{};
+        step_neighbours=pass.step_neighbours;
         fenced=raise_fence(pass.fence,pass.fence_count);
     }
     if(!fenced) {
@@ -483,7 +501,8 @@ SafetyNetStats run_guarded_country_split(const SafetyNetPass& pass) {
     }
     Locked lock;
     stats.violations=pass_counts.violations; stats.neighbour_writes=pass_counts.neighbour_writes; stats.faults=pass_counts.faults;
-    stats.tainted=pass_counts.tainted; stats.foreign_steps=pass_counts.foreign_steps; stats.bystander_waits=pass_counts.bystander_waits;
+    stats.tainted=pass_counts.tainted; stats.foreign_steps=pass_counts.foreign_steps;
+    stats.own_steps=pass_counts.own_steps; stats.neighbour_steps=pass_counts.neighbour_steps; stats.bystander_waits=pass_counts.bystander_waits;
     stats.bystander_steps=pass_counts.bystander_steps;
     stats.protect_failures=pass_counts.protect_failures;
     if(broken) ++stats.unfenced_passes;

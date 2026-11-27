@@ -29,7 +29,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -56,7 +56,11 @@ SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_em
                    'income_target_rounds', 'fleet_intel_cache', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce', 'logistics_class_cache', 'path_day_cache', 'cursor_eta_throttle', 'ai_build_plan_keep', 'ai_build_plan_skip')
 # The second word's features: none needs a routine of the shared list. Only research_split splits work.
 NEEDS.update({name: [] for name in SECOND_WORD_FEATURES})
-SERIAL_FEATURES += tuple(name for name in SECOND_WORD_FEATURES if name != 'research_split')
+# Country pieces (Caspar, A7 option 1): each runs a whole piece of the country daily update on the worker pool.
+PIECE_FEATURES = ('piece_research', 'piece_projects', 'piece_diplomacy', 'piece_detection')
+SERIAL_FEATURES += tuple(name for name in SECOND_WORD_FEATURES if name != 'research_split' and name not in PIECE_FEATURES)
+# The save split (Melchior, M-65) writes save sections on worker threads, so it needs the multiplayer guard.
+SERIAL_FEATURES = tuple(name for name in SERIAL_FEATURES if name != 'save_split')
 # Code patches (Balthazar): features whose only effect is a reviewed in-place patch (src/code_patch.hpp).
 CODE_PATCH_FEATURES = ('fleet_parallel_grain', 'combat_no_copy', 'ai_war_distance', 'ai_survey_monthly')
 CODE_PATCH_MAX_BYTES = 16
@@ -1238,7 +1242,7 @@ def logistics_literal(manifest, mask):
 # Path cache (Balthazar, B-29; src/path_cache.hpp): one detour on the general path request serves both features. Its
 # routines, the fields in PathCacheLayout's order and the two site lists; tools/path_cache.py reads every one from the
 # instructions.
-PATH_CACHE_FEATURES = ('path_day_cache', 'cursor_eta_throttle')
+PATH_CACHE_FEATURES = ('path_day_cache', 'cursor_eta_throttle', 'route_line_throttle')
 PATH_CACHE_ROUTINES = ('request', 'context', 'insert', 'builder', 'owner_changed')
 PATH_CACHE_FIELDS = ('out_count_offset', 'vector_offset', 'vector_count_offset', 'vector_data_offset', 'vector_capacity_offset',
                      'waypoint_size', 'position_offset', 'position_size', 'system_id_offset', 'fleet_id_offset', 'valid_slot',
@@ -1283,6 +1287,13 @@ def check_path_cache(build, cache, mask):
         raise SystemExit(f'{name} needs its evidence')
     if mask & FEATURES['path_keep_days']:
         check_path_keep(build, cache, mask)
+    if mask & FEATURES['route_line_throttle']:
+        route = cache['route_sites']
+        if len(route) != 2 or not {s['site'] for s in route} <= {s['site'] for s in cache['sites']}:
+            raise SystemExit(f'{name}: route_line_throttle needs two route sites, each a fleet site')
+        check_gui_sites(build, 'path_cache', [dict(s, evidence='route site') for s in route], 2)
+        if not cache['evidence'].get('route'):
+            raise SystemExit(f'{name}: the route sites need their evidence')
 
 
 def check_path_keep(build, cache, mask):
@@ -1323,12 +1334,14 @@ def path_cache_literal(ident, manifest, mask, lines):
     eta = gui_sites_literal(ident, 'path_eta_sites', c['eta_sites'], lines)
     values = [c[k] for k in PATH_CACHE_FIELDS] + [str(c['eta_max_age_ms']), str(c['max_waypoints'])]
     keep = []
-    if mask & FEATURES['path_keep_days']:
+    if mask & (FEATURES['path_keep_days'] | FEATURES['route_line_throttle']):
         lines.append(f'inline constexpr Routine {ident}_path_live[]={{')
         lines += [f'    {routine(r)},' for r in c['live']]
         lines.append('};')
         keep = ([routine(c[name]) for name in PATH_KEEP_ROUTINES] + [f'{ident}_path_live', str(len(c['live']))] +
                 [c[k] for k in PATH_KEEP_FIELDS] + [str(c['intel_override_bit'])] + [c[k] for k in PATH_KEEP_GLOBALS])
+    if mask & FEATURES['route_line_throttle']:
+        keep.append(gui_sites_literal(ident, 'path_route_sites', c['route_sites'], lines))
     return '{' + ','.join([routine(c[name]) for name in PATH_CACHE_ROUTINES] + values + [sites, eta] + keep) + '}'
 
 
@@ -1620,11 +1633,111 @@ def check_scripted_trigger(build, t, mask):
         hexnum(t[key], f'{name}.{key}')
 
 
+# Split enablers (Caspar, A7 option 1): the routines the four pieces need before they run on workers, and which watch
+# candidate each piece runs. tools/split_enablers.py checks them against the instructions.
+SPLIT_ROUTINES = ('build', 'post', 'post_or_destroy', 'scratch_init', 'default_constructor', 'null_destructor',
+                  'base_deleting_destructor', 'operator_new', 'generator', 'batch_generator', 'scoped_seed',
+                  'kill_check', 'alive_check')
+SPLIT_ADDRESSES = ('scratch_global_rva', 'null_vtable_rva', 'null_secondary_vtable_rva', 'base_vtable_rva',
+                   'base_secondary_vtable_rva')
+PIECE_ARGUMENTS = ('none', 'date')
+SPLIT_PIECE_CAPACITY = 8   # split_piece_capacity (src/build_adapter.hpp)
+
+
+def check_split_enablers(build, enablers, manifest, mask):
+    name = f'{build}.split_enablers'
+    if not mask & FEATURES['country_write_watch'] or not mask & FEATURES['weekly_ai']:
+        raise SystemExit(f'{name}: needs country_write_watch (the pieces) and weekly_ai (the registry) qualified')
+    for key in SPLIT_ROUTINES:
+        check_routine(f'{name}.{key}', dict(enablers[key], externals=[]))
+    if len({enablers[k]['rva'] for k in SPLIT_ROUTINES}) != len(SPLIT_ROUTINES):
+        raise SystemExit(f'{name}: the routines must differ')
+    for key in SPLIT_ADDRESSES:
+        if hexnum(enablers[key], f'{name}.{key}') % 8:
+            raise SystemExit(f'{name}.{key} must be 8-byte aligned')
+    if not 1 <= enablers['primary_slots'] <= 16 or not 2 <= enablers['secondary_slots'] <= 8:
+        raise SystemExit(f'{name}: vtable lengths out of range (primary 1-16, secondary 2-8)')
+    if hexnum(enablers['message_size'], f'{name}.message_size') < 0x100:
+        raise SystemExit(f'{name}.message_size is too small for a message')
+    candidates = [c['name'] for c in manifest['country_write_watch']['candidates']]
+    pieces = enablers['pieces']
+    if not 0 < len(pieces) <= SPLIT_PIECE_CAPACITY:
+        raise SystemExit(f'{name}: 1 to {SPLIT_PIECE_CAPACITY} pieces')
+    for piece in pieces:
+        if piece['feature'] not in PIECE_FEATURES or piece['candidate'] not in candidates or piece['second'] not in PIECE_ARGUMENTS:
+            raise SystemExit(f'{name}: piece {piece} names an unknown feature, candidate or argument')
+    if len({p['feature'] for p in pieces}) != len(pieces) or len({p['candidate'] for p in pieces}) != len(pieces):
+        raise SystemExit(f'{name}: each piece feature and candidate appears once')
+
+
+def split_enablers_literal(ident, manifest, mask, lines):
+    if not any(mask & FEATURES[f] for f in PIECE_FEATURES):
+        return '{}'
+    e = manifest['split_enablers']
+    routine = lambda x: f'{{{x["rva"]},{x["size"]},"{x["sha256"]}"}}'
+    candidates = [c['name'] for c in manifest['country_write_watch']['candidates']]
+    lines.append(f'inline constexpr SplitPiece {ident}_split_pieces[]={{')
+    lines += [f'    {{{SECOND_WORD_FEATURES[p["feature"]]}ull,{candidates.index(p["candidate"])},'
+              f'PieceArgument::{p["second"]}}},' for p in e['pieces']]
+    lines.append('};')
+    head = [routine(e[k]) for k in SPLIT_ROUTINES[:8]]
+    tail = [routine(e[k]) for k in SPLIT_ROUTINES[8:]]
+    return ('{' + ','.join(head + [e[k] for k in SPLIT_ADDRESSES] +
+                           [str(e['primary_slots']), str(e['secondary_slots']), e['message_size']] + tail +
+                           [f'{ident}_split_pieces', str(len(e['pieces']))]) + '}')
+
+
 def scripted_trigger_literal(manifest, mask):
     if not mask & FEATURES['scripted_trigger_cache']:
         return '{}'
     r = manifest['scripted_trigger_cache']['evaluate']
     return f'{{{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}}}'
+
+
+# Save sections (Melchior, M-65; src/save_split.hpp): the gamestate writer and its section runs, for the save split and
+# the write watch's `save` choice; tools/save_sections.py proves them. Present when either feature is qualified.
+SAVE_SECTION_FEATURES = ('save_split', 'country_write_watch')
+SAVE_SECTION_OPS = 2
+
+
+def check_save_sections(build, s, mask):
+    name = f'{build}.save_sections'
+    if not mask & FEATURES['save_fast_writer']:
+        raise SystemExit(f'{name}: needs save_fast_writer qualified (the memory file, blob and writer layout)')
+    check_routine(name + '.writer', s['writer'])
+    start, end = int(s['writer']['rva'], 16), int(s['writer']['rva'], 16) + s['writer']['size']
+    seen = set()
+    for section in s['sections']:
+        at, original = hexnum(section['site'], f'{name}.site'), bytes.fromhex(section['original'])
+        if not 5 <= section['length'] == len(original) <= 16 or not start <= at < at + len(original) <= end:
+            raise SystemExit(f'{name}.{section["site"]}: a run of 5 to 16 bytes inside the writer')
+        if original[:3] != bytes.fromhex('488bd7') or original[-3:] != bytes.fromhex('ff5008'):
+            raise SystemExit(f'{name}.{section["site"]}: a run is `mov rdx, rdi` ... `call [rax+8]`')
+        if not 1 <= len(section['ops']) <= SAVE_SECTION_OPS or any(o['kind'] not in (1, 2, 3) or not 0 <= o['target'] < 16 or
+                                                                not 0 <= o['source'] < 16 for o in section['ops']):
+            raise SystemExit(f'{name}.{section["site"]}: one or two register moves')
+        if not isinstance(section['parallel'], bool) or not re.fullmatch(r'[a-z_]+', section['key'] or ''):
+            raise SystemExit(f'{name}.{section["site"]}: a key and a parallel flag')
+        if at in seen:
+            raise SystemExit(f'{name}: duplicate site {section["site"]}')
+        seen.add(at)
+    for key in ('writer_clone_size', 'file_clone_size', 'blob_clone_size'):
+        hexnum(s[key], f'{name}.{key}')
+
+
+def save_sections_literal(ident, manifest, mask, lines):
+    if not mask & sum(FEATURES[f] for f in SAVE_SECTION_FEATURES) or 'save_sections' not in manifest:
+        return '{}'
+    s = manifest['save_sections']
+    lines.append(f'inline constexpr SaveSection {ident}_save_sections[]={{')
+    for x in s['sections']:
+        ops = ','.join(f'{{{o["kind"]},{o["target"]},{o["source"]},{o["displacement"]}}}' for o in x['ops'])
+        lines.append(f'    {{"{x["key"]}",{x["site"]},{x["length"]},{{' + ','.join(f'0x{b:02x}' for b in bytes.fromhex(x['original'])) +
+                     f'}},{{{ops}}},{"true" if x["parallel"] else "false"}}},')
+    lines.append('};')
+    w = s['writer']
+    return (f'{{{{{w["rva"]},{w["size"]},"{w["sha256"]}"}},{ident}_save_sections,{len(s["sections"])},'
+            f'{s["writer_clone_size"]},{s["file_clone_size"]},{s["blob_clone_size"]}}}')
 
 
 def galaxy_offscreen_literal(manifest, mask):
@@ -1777,6 +1890,11 @@ def load(path):
     # of the write watch, which become its fence.
     if mask & FEATURES['research_split'] and not (mask & FEATURES['research_cadence'] and mask & FEATURES['country_write_watch']):
         raise SystemExit(f'{build}.research_split: needs research_cadence and country_write_watch qualified')
+    # Country pieces (Caspar, A7 option 1): the split enablers, the write watch's candidates and the registry.
+    if any(mask & FEATURES[f] for f in PIECE_FEATURES):
+        check_split_enablers(build, manifest['split_enablers'], manifest, mask)
+    elif 'split_enablers' in manifest:
+        raise SystemExit(f'{build}: split enabler data present while no piece is qualified')
     if mask & FEATURES['combat_skip_empty']:
         check_combat_skip_empty(build, manifest['combat_skip_empty'])
     elif 'combat_skip_empty' in manifest:
@@ -1883,6 +2001,12 @@ def load(path):
         check_scripted_trigger(build, manifest['scripted_trigger_cache'], mask)
     elif 'scripted_trigger_cache' in manifest:
         raise SystemExit(f'{build}: scripted trigger cache data present while the feature is not qualified')
+    if mask & FEATURES['save_split'] and 'save_sections' not in manifest:
+        raise SystemExit(f'{build}.save_split: needs the save_sections data')
+    if 'save_sections' in manifest:
+        if not mask & sum(FEATURES[f] for f in SAVE_SECTION_FEATURES):
+            raise SystemExit(f'{build}: save section data present while neither the save split nor the write watch is qualified')
+        check_save_sections(build, manifest['save_sections'], mask)
     if mask & sum(FEATURES[f] for f in PATH_CACHE_FEATURES):
         check_path_cache(build, manifest['path_cache'], mask)
     elif 'path_cache' in manifest:
@@ -1991,6 +2115,8 @@ def adapter_header(manifest, mask):
     colony_batch = colony_batch_literal(ident, manifest, mask, lines)
     write_watch = country_write_watch_literal(ident, manifest, mask, lines)
     path_cache = path_cache_literal(ident, manifest, mask, lines)
+    split_enablers = split_enablers_literal(ident, manifest, mask, lines)
+    save_sections = save_sections_literal(ident, manifest, mask, lines)
     lines += [f'inline constexpr BuildAdapter {ident}{{',
               f'    "{build}","{manifest["game_label"]}","{identity["sha256"]}",{identity["image_size"]},{identity["timestamp"]},',
               f'    {mask & WORD_MASK}ull,{mask >> WORD_BITS}ull,',
@@ -2040,7 +2166,9 @@ def adapter_header(manifest, mask):
               f'    {pulse_spread_literal(manifest, mask)},',
               f'    {threat_cache_literal(manifest, mask)},',
               f'    {galaxy_offscreen_literal(manifest, mask)},',
-              f'    {scripted_trigger_literal(manifest, mask)}',
+              f'    {scripted_trigger_literal(manifest, mask)},',
+              f'    {split_enablers},',
+              f'    {save_sections}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

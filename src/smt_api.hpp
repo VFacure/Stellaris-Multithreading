@@ -154,6 +154,14 @@ enum class Feature2 : std::uint64_t {
     // the start of the day, on the safety net: every country object and the watched globals are write-protected, and a
     // run that reaches them is discarded and computed serially (research_split.hpp, country_safety_net.hpp).
     research_split = 1ull<<1,
+    // Caspar (A7 option 1). One whole piece of the country daily update runs for every AI empire on the worker pool at
+    // the start of the day, with each empire's own random stream, its own null message and its posts replayed in country
+    // order (split_enablers.hpp, country_pieces.hpp). Off by default: each is switched on only when the owner's A3
+    // sitting shows that piece writes nothing shared (research/A3 Diagnostic Run.md).
+    piece_research = 1ull<<2,
+    piece_projects = 1ull<<3,
+    piece_diplomacy = 1ull<<4,
+    piece_detection = 1ull<<5,
     // Melchior (42-62). CEconomyCountryModule::AddResource keeps whole units in 64 bits instead of wrapping above
     // 2,147,483,647 (numeric_fixes.hpp; from stellaris-engine-fixes, Anodarai, MIT, resource_amount_rounding).
     numeric_resource_amount = 1ull<<42,
@@ -165,6 +173,9 @@ enum class Feature2 : std::uint64_t {
     // reads changes (its parameters, the owner's path tables and intel, the relations, the storms, hyperlanes and
     // borders); a computation that reads live fleets keeps the day, as without this bit (path_cache.hpp).
     path_keep_days = 1ull<<22,
+    // Balthazar (B-33). The route line of each of the player's selected fleets, asked for every drawn frame, is kept
+    // for 250 ms on the GUI thread and drawn again; the line can lag the fleet by that long (path_cache.hpp).
+    route_line_throttle = 1ull<<23,
     // Melchior (C7). An AI country's on_monthly_pulse_country and on_yearly_pulse_country fire on its own day of the
     // month and year instead of the first; each still fires once a month and once a year (pulse_spread.hpp).
     pulse_spread = 1ull<<43,
@@ -174,9 +185,13 @@ enum class Feature2 : std::uint64_t {
     // Melchior (C7). Inside one country's AI update on a thread, a scripted trigger call site asked again for the same
     // scope gets the answer it gave in that update; outside an update every evaluation is the engine's
     // (scripted_trigger_cache.hpp).
-    scripted_trigger_cache = 1ull<<45 };
+    scripted_trigger_cache = 1ull<<45,
+    // Melchior (A8, M-65). The save sections the manifest marks parallel are written on the worker pool into private
+    // memory files and spliced into the save in section order; the first save of a process writes them both ways and
+    // must find them equal (save_split.hpp). Default off; no section is parallel until the sitting's save watch.
+    save_split = 1ull<<46 };
 constexpr std::uint64_t bit(Feature2 feature) noexcept { return static_cast<std::uint64_t>(feature); }
-constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days);
+constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::piece_research)|bit(Feature2::piece_projects)|bit(Feature2::piece_diplomacy)|bit(Feature2::piece_detection)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days)|bit(Feature2::route_line_throttle)|bit(Feature2::save_split);
 
 // Both words as one value: what the settings file, the installer and the injector pass around. A first-word bit or mask
 // converts by itself, and so does a Feature2.
@@ -224,8 +239,11 @@ constexpr std::uint32_t watch_reads=0x100;
 // data, so a run's writes there are seen too (A7, country_write_watch.hpp). It needs the executable's allocation
 // routines to itself, so the DLL refuses it beside mimalloc_heap and alloc_cache.
 constexpr std::uint32_t watch_heap=0x200;
+// StartConfig::write_watch: also watch the save, one window per section of the gamestate writer (Melchior, M-65;
+// save_split.hpp). It may stand without a country candidate.
+constexpr std::uint32_t watch_save=0x400;
 constexpr std::uint32_t watch_candidate_bits=0xff;
-constexpr std::uint32_t watch_choice_bits=watch_candidate_bits|watch_reads|watch_heap;
+constexpr std::uint32_t watch_choice_bits=watch_candidate_bits|watch_reads|watch_heap|watch_save;
 // The layouts this one replaced (a 32-bit mask, then one 64-bit word); kept only so the size check can never accept
 // one by accident.
 constexpr std::uint32_t retired_start_config_sizes[]={16,24};

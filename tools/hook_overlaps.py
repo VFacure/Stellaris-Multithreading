@@ -72,7 +72,7 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("ai_ship_regen_weekly",), "ship_daily.regen"),
     (("logistics_class_cache",), "logistics_class_cache.class_routine"),
     (("logistics_class_cache",), "logistics_class_cache.driver"),
-    (("path_day_cache", "cursor_eta_throttle"), "path_cache.request"),
+    (("path_day_cache", "cursor_eta_throttle", "route_line_throttle"), "path_cache.request"),
     (("path_day_cache",), "path_cache.builder"), (("path_day_cache",), "path_cache.owner_changed"),
     # path_keep_days (with path_day_cache): the three rebuilders, the storm writers, the load fixup, the live routines.
     (("path_keep_days",), "path_cache.rebuild_nodes"), (("path_keep_days",), "path_cache.rebuild_systems"),

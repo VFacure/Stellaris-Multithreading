@@ -11,6 +11,9 @@ public release. See `BACKLOG.md` for the plan and who works on what.
   watched call allocates itself are told apart. `tools/analyze_write_watch.py` now gives each candidate a verdict
   (clean, clean apart from the random generator, or touches shared state). The DLL refuses `heap` beside
   `mimalloc_heap` and `alloc_cache`.
+- Second word, bit 23 `route_line_throttle`: the route line of each of your selected fleets was recomputed with a full
+  path search on the main thread every drawn frame; it is now kept for 250 ms and drawn again, like the cursor ETA. The
+  line can lag a moving fleet by that long; AI fleets and every order are unaffected (B-33, Balthazar).
 - Second word, bit 22 `path_keep_days` (with 2^44): a kept AI fleet path now lasts across days until something the
   galaxy search reads changes, instead of being thrown away every morning. Wars, access and hostile presence reach the
   search through three per-country tables that only three engine rebuilders write, and storms through a field that the

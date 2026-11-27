@@ -3,14 +3,15 @@
 #include <cstddef>
 #include <cstdint>
 
-// Features path_day_cache (bit 2^44), cursor_eta_throttle (bit 2^45) and path_keep_days (second word, bit 22),
-// Balthazar, B5, C9 and B-32 (research/Fleet Performance.md).
+// Features path_day_cache (bit 2^44), cursor_eta_throttle (bit 2^45), path_keep_days (second word, bit 22) and
+// route_line_throttle (second word, bit 23), Balthazar, B5, C9, B-32 and B-33 (research/Fleet Performance.md,
+// research/Main Thread GUI.md).
 //
 // The engine's general path request (build `request`, 1,336 bytes, 12 callers) computes a fleet's path from one
 // position to another straight through the galaxy search, without the engine's own path cache: it builds the search
 // context from the fleet (build `context`), searches, and appends one 0x30-byte waypoint per step to the caller's
 // fresh path object with the engine's waypoint append (build `insert`). It writes nothing else, and no caller reads
-// what it returns. One detour on it serves all three features; each call is told apart by its return address.
+// what it returns. One detour on it serves all four features; each call is told apart by its return address.
 //
 // path_day_cache: calls from the eleven reviewed fleet sites (`sites`: movement, AI and the fleet views) for a fleet
 // whose owner no human plays are answered per thread from a cache. The key is everything the request reads: both
@@ -46,6 +47,12 @@
 // reached one keeps the day in its key, exactly as without path_keep_days. So does a path for an owner whose flags
 // switch the intel rules (`intel_override_bit`), and one whose tables were rebuilt while they were being hashed.
 //
+// route_line_throttle (B-33): every drawn frame, the map's route renderer walks the player's selection and asks for each
+// of the player's selected fleets' route (`route_sites`, two of the fleet sites), only to draw its line. On the GUI
+// thread, a human's fleet's route is kept per (fleet, its id, goal position, fourth argument and its validity, mode)
+// for at most `eta_max_age_ms` and drawn again; the line can lag the fleet's own movement by that long. AI fleets at
+// those sites, and any call off the GUI thread, go on as before (the day cache, or the engine).
+//
 // cursor_eta_throttle: the cursor's ETA text (`eta_sites`) asks for the selected fleet's path to the hovered system
 // every frame. On the GUI thread its path is kept per (fleet, its id, target system, mode, fourth argument) for at
 // most `eta_max_age_ms`, then computed again; another fleet or another target computes at once. The kept path is drawn
@@ -63,7 +70,10 @@ bool path_keep_routines_match(const unsigned char* base, const PathCacheLayout& 
 // day_cache and is ignored without it. Returns false only when keep_days was asked for with day_cache and the thread
 // marker has no inline TLS slot: the day cache then keeps the day, and the caller installs none of keep_days' hooks.
 bool configure_path_cache(const unsigned char* base, const WeeklyAiLayout& weekly, const PathCacheLayout& layout,
-                          bool day_cache, bool eta_throttle, PathClock clock = nullptr, bool keep_days = false) noexcept;
+                          bool day_cache, bool eta_throttle, PathClock clock = nullptr, bool keep_days = false,
+                          bool route_throttle = false) noexcept;
+// True when the layout names the two route sites, each one of the fleet sites.
+bool path_route_sites_match(const unsigned char* base, const PathCacheLayout& layout) noexcept;
 
 // The path request: (out path, start position, goal position, fourth argument, fleet, mode). MinHook fills the
 // trampoline.
@@ -81,6 +91,9 @@ PathCounts path_cache_thread_counts() noexcept;
 // The ETA throttle's counts since configure_path_cache: paths drawn again, paths computed.
 std::uint64_t eta_paths_kept() noexcept;
 std::uint64_t eta_paths_computed() noexcept;
+// The route throttle's counts since configure_path_cache: routes drawn again, routes computed for a human's fleet.
+std::uint64_t route_paths_kept() noexcept;
+std::uint64_t route_paths_computed() noexcept;
 std::uint64_t path_epoch() noexcept;
 // The table sequence the three rebuilders move (path_keep_days).
 std::uint64_t path_table_sequence() noexcept;

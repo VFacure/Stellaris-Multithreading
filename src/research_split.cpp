@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "research_split.hpp"
+#include "country_pieces.hpp"
 #include "parallel_guard.hpp"
 #include "research_cadence.hpp"
 #include "weekly_ai.hpp"
@@ -21,6 +22,8 @@ WeeklyAiLayout weekly{};
 ResearchCadenceLayout research{};
 CountryWriteWatchLayout countries{};
 bool cadence=false;
+// The piece index of Feature2::piece_research, when that feature shares this hook (country_pieces.hpp).
+std::size_t research_piece=static_cast<std::size_t>(-1);
 
 // One empire computed ahead. The array lives in pages of its own, so the engine's stores through `out` never land on a
 // fenced page (a heap block could share one with a country array).
@@ -132,6 +135,7 @@ std::uintptr_t research_daily_entry(void* status,void* b,void* c,void* d) {
                 counts.fallbacks+=stats.fallbacks; counts.violations+=stats.violations; counts.neighbour_writes+=stats.neighbour_writes;
                 counts.faults+=stats.faults; counts.tainted+=stats.tainted; counts.foreign_steps+=stats.foreign_steps;
                 counts.bystander_waits+=stats.bystander_waits; counts.bystander_steps+=stats.bystander_steps;
+                counts.own_steps+=stats.own_steps; counts.neighbour_steps+=stats.neighbour_steps;
                 counts.unfenced_passes+=stats.unfenced_passes;
                 counts.protect_failures+=stats.protect_failures;
             }
@@ -141,8 +145,12 @@ std::uintptr_t research_daily_entry(void* status,void* b,void* c,void* d) {
             values.clear();
         }
     }
+    // The whole research daily update ran ahead today for this empire (Feature2::piece_research).
+    if(research_piece!=static_cast<std::size_t>(-1) && country_piece_call(research_piece,status,b)) return 0;
     return original_research_daily(status,b,c,d);
 }
+
+void share_research_daily_hook(std::size_t piece) noexcept { research_piece=piece; }
 
 bool research_split_value(const void* status,std::uint32_t country_id,std::int32_t today,std::uint8_t category,
                           std::int64_t* out) noexcept {
