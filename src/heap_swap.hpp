@@ -20,7 +20,8 @@
 // allocation of that size (the 2026-11-29 player-path crash, `mi_malloc`+0x3f). The build compiles mimalloc with
 // encoded free lists (MI_ENCODE_FREELIST, tools/build.ps1): a link that does not decode to a block of its own page is
 // reported and dropped, and the allocation goes on with the page's other lists. The few blocks behind the broken link
-// are lost to that page; the block that was written into is still handed out.
+// are lost to that page; the block that was written into is still handed out. The report also names where the block
+// was freed (heap_swap_trace_frees, B-37).
 //
 // Known difference: _msize of a mimalloc block is its usable size, which can exceed the size asked for (the Win32 heap
 // reports the size asked for). _recalloc, which zeroes from the old _msize, then leaves those extra bytes as they were.
@@ -58,4 +59,15 @@ void heap_swap_watch(HeapReport report, HeapFault fault) noexcept;
 std::uint64_t heap_swap_corruptions() noexcept;
 // True when this mimalloc checks its free lists (MI_ENCODE_FREELIST).
 bool heap_swap_checks_free_lists() noexcept;
+
+// Free sites (B-37). A corruption report names the block that was written into, but not who freed it. With this on,
+// each thread remembers its last 1,024 frees of mimalloc blocks (realloc's moves included): the block, and the first
+// return address on the stack that lies in the game's code, which is the engine routine that freed it (the `free` stub
+// and this DLL's own frames sit between). When mimalloc reports a corrupted block, one more line names where that
+// block was freed and its first 32 bytes. Cost: a few loads and two stores per free. `image` is the game's module; its
+// executable sections are the code searched. Call once, before the hooks are enabled. False when `image` has none.
+bool heap_swap_trace_frees(const void* image) noexcept;
+// True when a thread still remembers freeing `block`; `site` is then that free's game return address, or 0 when no
+// game code was on the stack above the hook (the report, and tests).
+bool heap_swap_free_site(std::uintptr_t block, std::uintptr_t& site) noexcept;
 }

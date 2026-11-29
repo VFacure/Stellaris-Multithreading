@@ -13,8 +13,10 @@
 // after the swap, eight at a time, free, size and reallocate blocks of the old heap and each other's, and exit with a
 // fiber-local callback that frees and allocates after mimalloc's own thread exit, as the C runtime's per-thread data
 // does. mimalloc's free list checks must report nothing. Then a write into a freed block (the 2026-11-29 crash): the
-// allocations that follow must go on, the corruption must be reported with the block's address, and a heap dump must be
-// written. A child process that faults must leave stellaris_mt_crash.dmp and a line naming the fault.
+// allocations that follow must go on, the corruption must be reported with the block's address, where that block was
+// freed (B-37: the engine routine's return address, and the bytes written), and a heap dump must be written. A block
+// realloc moves must be remembered as freed by the routine that grew it. A child process that faults must leave
+// stellaris_mt_crash.dmp and a line naming the fault.
 // Usage: heap_swap_test.exe <build-id> <heap_swap.bin>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -54,10 +56,31 @@ static void map_os_error(unsigned long) {}
 static std::atomic<long> reports{0}, faults{0};
 static std::atomic<std::uintptr_t> faulted_block{0};
 static char last_report[640];
+static char site_report[640];  // the free site line (B-37), which follows mimalloc's own
 static void count_report(const char* line) {
     ++reports;
-    std::snprintf(last_report, sizeof(last_report), "%s", line);
+    if (std::strncmp(line, "mimalloc: error:", 16) == 0 || !std::strstr(line, "the block at"))
+        std::snprintf(last_report, sizeof(last_report), "%s", line);
+    else std::snprintf(site_report, sizeof(site_report), "%s", line);
     smt::crash_note(line);
+}
+
+// The engine routine that frees and reallocates in the free site case (B-37): its return addresses are the sites the
+// report must name. Not inlined, so they lie inside these functions.
+using FreeRoutine = void (*)(void*);
+using ReallocRoutine = void* (*)(void*, std::size_t);
+__attribute__((noinline)) static void engine_routine_frees(FreeRoutine free_routine, void* block) {
+    free_routine(block);
+    asm volatile("" ::: "memory");
+}
+__attribute__((noinline)) static void* engine_routine_grows(ReallocRoutine realloc_routine, void* block, std::size_t size) {
+    void* moved = realloc_routine(block, size);
+    asm volatile("" ::: "memory");
+    return moved;
+}
+static bool site_inside(std::uintptr_t site, const void* routine) {
+    const auto begin = reinterpret_cast<std::uintptr_t>(routine);
+    return site > begin && site < begin + 0x80;
 }
 static void count_fault(std::uintptr_t block) {
     ++faults;
@@ -203,6 +226,8 @@ int main(int argc, char** argv) {
     for (const wchar_t* name : {L"stellaris_mt_heap.dmp", L"stellaris_mt_crash.dmp", L"stellaris_mt_crash.log"}) DeleteFileW((dumps + name).c_str());
     check(smt::install_crash_dump(dumps.c_str()), "crash evidence installs");
     smt::heap_swap_watch(&count_report, &count_fault);
+    // The game's code, where a free's caller is looked for: here, this test's own module.
+    check(smt::heap_swap_trace_frees(GetModuleHandleW(nullptr)), "free sites are recorded");
 
     // The swap.
     check(MH_Initialize() == MH_OK, "MinHook");
@@ -397,7 +422,7 @@ int main(int argc, char** argv) {
         constexpr std::size_t size = 48;
         unsigned char* page_blocks[64];
         for (auto& p : page_blocks) p = static_cast<unsigned char*>(engine_malloc(size));
-        for (auto* p : page_blocks) engine_free(p);
+        for (auto* p : page_blocks) engine_routine_frees(engine_free, p);
         // The engine still holds the last block it freed and writes into it: two modifier entries, as in I11.
         const std::uint32_t entries[4] = {3000, 47, 4000, 57};
         std::memcpy(page_blocks[63], entries, sizeof(entries));
@@ -413,10 +438,32 @@ int main(int argc, char** argv) {
     check(faults == 1 && smt::heap_swap_corruptions() == 1, "the corrupted free list entry is reported once");
     check(faulted_block == written_block, "the report names the block that was written into");
     check(std::strstr(last_report, "corrupted free list entry") != nullptr, std::string("the report says what it found: ") + last_report);
+    // B-37: the report names where the written block was freed, and what the writer left in it.
+    std::uintptr_t site = 0;
+    check(smt::heap_swap_free_site(written_block, site) && site_inside(site, reinterpret_cast<const void*>(&engine_routine_frees)),
+          "a thread remembers the engine routine that freed the written block");
+    char expected_site[64];
+    std::snprintf(expected_site, sizeof(expected_site), "was freed from 0x%llx", static_cast<unsigned long long>(site));
+    check(std::strstr(site_report, expected_site) != nullptr && std::strstr(site_report, "b8 0b 00 00 2f 00 00 00 a0 0f 00 00") != nullptr,
+          std::string("the report names where the written block was freed and what was written: ") + site_report);
     const std::string heap_dump = read_file(dumps + L"stellaris_mt_heap.dmp");
     check(heap_dump.size() > 4096 && heap_dump.compare(0, 4, "MDMP") == 0, "a heap dump was written");
     check(read_file(dumps + L"stellaris_mt_crash.log").find("corrupted free list entry") != std::string::npos,
           "stellaris_mt_crash.log has the report");
+    check(read_file(dumps + L"stellaris_mt_crash.log").find(expected_site) != std::string::npos,
+          "stellaris_mt_crash.log names the free site");
+    // A block realloc moves is freed inside mimalloc: its site is the routine that grew it.
+    {
+        auto* small = static_cast<unsigned char*>(engine_malloc(24));
+        check(small && smt::heap_swap_owns(small), "a block to grow");
+        void* grown = engine_routine_grows(engine_realloc, small, 4096);
+        check(grown && grown != small, "realloc moved the block");
+        std::uintptr_t grown_site = 0;
+        check(smt::heap_swap_free_site(reinterpret_cast<std::uintptr_t>(small), grown_site) &&
+                  site_inside(grown_site, reinterpret_cast<const void*>(&engine_routine_grows)),
+              "a block realloc moved is remembered as freed by the routine that grew it");
+        engine_free(grown);
+    }
     check(smt::heap_swap_checks_free_lists(), "this mimalloc checks its free lists");
 
     // A fault: the child writes to an unmapped address with the evidence installed.

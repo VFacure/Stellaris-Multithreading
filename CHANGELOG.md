@@ -5,6 +5,14 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **A heap corruption report now names where the block was freed** (I13, Balthazar, B-37). Each thread remembers its
+  last 1,024 frees of mimalloc blocks and the game routine that made each one. When mimalloc reports a block written
+  after it was freed, a second line in `stellaris_mt_crash.log` names that routine and the block's first 32 bytes.
+  It costs about 6 to 10 ns per allocation and free in a pure allocator loop.
+  - The writer is still not named. The same build ran 50 years with `mimalloc_heap` off, and C-107's build ran 10
+    years with no corruption reported. No default-on feature was found writing through a freed address. Details:
+    `research/I13 Writer.md`.
+
 - **A write into freed memory no longer crashes the game inside mimalloc, and every crash now leaves evidence** (I13, Caspar, C-107). The Star's player-install run died after 1,539 days in `mi_malloc`: a freed block's first word, mimalloc's link to the next free block, had been overwritten, and mimalloc followed it.
   - mimalloc is built with checked free lists (`src/mimalloc_build.c`). A broken link is reported and dropped, and the game goes on. It costs about 30 ns per allocation and free in a pure allocator loop.
   - New files beside `stellaris_mt.dll` when something goes wrong: `stellaris_mt_crash.log` (one line per event), `stellaris_mt_heap.dmp` (the first heap corruption) and `stellaris_mt_crash.dmp` (the first fault in the game or the DLL). The handler never changes how the game handles a fault.

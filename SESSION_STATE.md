@@ -2,6 +2,37 @@
 
 Updated 2026-11-29.
 
+## 2026-11-29 (B-37, Balthazar): the I13 writer, audited; not named; the report now names the free site
+
+Nothing ran in the game. The runs, the audit table and the proof are in `research/I13 Writer.md`.
+
+- **The evidence.** Step P with C-106's DLL `949c8a14` crashed at day 1,538 with `mimalloc_heap` on, and ran 50 years
+  clean with only that bit off. C-107's `515a74dc` (checked free lists) ran 3,649 days with no corruption reported and
+  no dump. So: most likely a rare write after free that the Win32 heap tolerates. A double free would most likely have
+  ended the 50-year run.
+- **The audit.** Every default-on feature the item lists, plus `split_enablers` (all 11 direct callers of the message
+  post read), `ai_build_plan_*`, `combat_no_copy`, the safety net and the allocator routing (the six readers of the CRT
+  heap handle). None writes through an address past the engine's free. A race in the parallel pieces fits best and is
+  where to look first if it comes back.
+- **Added** (`src/heap_swap.*`, two lines in `src/extension.cpp`): each thread remembers its last 1,024 frees of
+  mimalloc blocks (realloc's moves too) and the game routine that made each. The free and realloc hook entries are now
+  two-instruction naked thunks that pass the return slot. A corruption report gets a second line naming the free site
+  and the block's first 32 bytes. Scratch loop with the Star's game running: 115 to 120 ns per pair without, 125 ns
+  with.
+- **Proof** (`tests/heap_swap_test.cpp`): the site and the bytes must be named, the log must have them, a realloc move
+  must be remembered. Two mutations each fail (recording off; the line dropped).
+- **Builds** (unmodified `tools\build.ps1`, one warning, the old `fleet_intel_cache_test.cpp:161`); suite 83 of 83 for
+  each, recorded in `validation_build-balthazar.json` and `validation_build-merged.json`.
+  - `build-merged\`: `stellaris_mt.dll` `e299d5b5324bdf163b7a5f3ceea10a5e4dc0fc14c61c75c052264f27887ef48d`, `winmm.dll`
+    `2eccb28bee4c243a4b6c5193c283886500b2303f34c667ae1f47d778a06e0803` (loader source unchanged; its bytes differ from
+    C-107's build), `stellaris_mt.ini` `ca710a0f…`, unchanged. `build-balthazar\` DLL `eb4f75ac…`.
+  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_C-107/` (C-107's `515a74dc…`, `c916fc95…`,
+    `ca710a0f…`, its suite record and `SHA256SUMS`). It replaces `rollback_build-merged_C-106/`, deleted (5 files,
+    6,967,929 bytes).
+- Files, mine: `src/heap_swap.cpp`, `src/heap_swap.hpp`, `src/extension.cpp` (the heap_swap_watch block),
+  `tests/heap_swap_test.cpp`, `research/I13 Writer.md` (new), the C-107 note's last section, BACKLOG I13, CHANGELOG,
+  README's mimalloc row.
+
 ## 2026-11-29 (C-107, Caspar): the player-path crash in `mi_malloc` (I13), contained, with evidence from now on
 
 Nothing ran in the game. The disassembly, the suspects ruled out, the fix, the proof and the Star's next steps are in

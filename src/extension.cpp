@@ -518,9 +518,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         wchar_t* slash=n && n<1024?std::wcsrchr(folder,L'\\'):nullptr;
         if(slash) { slash[1]=L'\0'; smt::install_crash_dump(folder); }
     }
-    if(config.features&smt::mimalloc_heap)
+    if(config.features&smt::mimalloc_heap) {
         smt::heap_swap_watch([](const char* line) { smt::crash_note(line); },
                              [](std::uintptr_t block) { smt::crash_dump_now("heap",block); });
+        // Where a reported block was freed (B-37). Without it the report still names the block.
+        smt::heap_swap_trace_frees(base);
+    }
     trace_enabled=(config.features&smt::task_trace)!=0;
     economic_enabled=(config.features&smt::economic_batch)!=0;
     if(trace_enabled && !smt::initialize_trace(SMT_TraceData,config.features))return smt::system_error;

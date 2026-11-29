@@ -126,3 +126,8 @@ CPU per day with this run's 0.146 s (vanilla 0.189 s).
     since the Win32 heap tolerates many stale writes.
   - `alloc_cache = off`: removes the one feature that keeps freed blocks for reuse. If the crash stops with this off
     and mimalloc on, the cache is the writer's partner (a block it hands out while someone still writes into it).
+
+## After C-107
+
+B-37's note (`research/I13 Writer.md`) has the runs since, the audit of every default-on feature, and the free site
+that the report now adds: the engine routine that freed the written block, and the block's first 32 bytes.
