@@ -2,6 +2,58 @@
 
 Updated 2026-11-29.
 
+## 2026-11-29 (B-41, Balthazar): the stale stamp's writer named, and the root fix
+
+Nothing ran in the game. The evidence, the Star's three questions and the fix are in `research/B-41 Modifier Links.md`;
+the boots' logs and boot 6's dump are in `research/private/4_6_0_6b23d65a/shield_boots_2026-11-29/`.
+
+- **The writer** (`game+0x1dc5c8`, the only key the shield logged, 256 to 511 times a boot): Init Game's modifier link
+  pass `0x1db8e0` (`variable_values.cpp`). A script value that names a modifier not yet defined stores `0x7fffffff` at
+  `+0x1a8` and appends a link {target, location, name} to the registry at `0x3341190` (`0x3e2880`). The pass stores
+  each modifier's index (about 125,000 with the mods, so `0x1e848`+) at target+0x1a8, then frees the links.
+- **The cause:** the engine never removes a link when its value is destroyed. The guarded owner is a 0x7b0-byte
+  database definition with the value at `+0xd8` (`+0xd8 + 0x1a8 = +0x280`), freed when its database is cleared
+  (`0x16b1e6` -> `0x861580`); 167 routines destroy these values. Boot 6 crashed through an owner outside the shield's
+  class (two stamps `0x2800` apart in a page now of 640-byte objects).
+- **Our hooks are not in the chain:** the trip's stack is a word scan; `smt+0x38337` and `smt+0x3c26b` are stale return
+  addresses that cannot call the game. The real caller is Init Game (`game+0x1d991c`).
+- **The fix** (`src/modifier_links.*`, part of `mimalloc_heap`):
+  - the value's destructor `0x3e1180` is hooked and records each death while the registry holds links;
+  - a mid-routine run at `0x1dc24a` (the registry's load before the loop) clears the target of every link whose value
+    died after it was made, and writes `stellaris_mt_modifier_links.jsonl` beside the DLL; the pass skips such links;
+  - proven from the instructions by `tools/heap_swap.py`, hash-checked with the heap routines, kept on through the
+    multiplayer latch, mapped in `tools/hook_overlaps.py`, declared in `tools/i3_audit.py`.
+- **The B-40 shield is removed** (its cost too, about 2.4 µs per 2 KiB block). `freed_block_guard` stays as the
+  diagnostic and still pages that class.
+- **Proof.** `tests/modifier_links_test.cpp` replaces `stale_stamp_test` (group `mimalloc_heap`). Without the fix,
+  every replay changes live objects (up to 32); with it, none does, and every live value resolves. Also covered:
+  address reuse, two links on one value, the window after a pass, eight threads, and the line. 6 of 6 mutations caught.
+- **A flaky test, recorded as BACKLOG I15:** one full suite run on `build-balthazar` stopped at `path_cache_test`
+  (exit 1). It passed 3 of 3 alone and in the rerun. B-41 does not touch the path cache.
+- **For the Star:**
+  - boot `build-merged` with the 61 mods 6 times (`mimalloc_heap = on`, `freed_block_guard = off`, the release INI;
+    6 of 6 needed) and send each boot's `stellaris_mt_modifier_links.jsonl` and any crash log or dump;
+  - then the 10-year step P from 2352 on vanilla, for the speed.
+- **Builds** (unmodified `tools\build.ps1`, the one old warning). Suites 87 of 87 on each.
+  - `build-balthazar\`: `stellaris_mt.dll` `3767680a83fb5f06aaaa218e7fa409b5a4f80287af8528ab15dd96ae8b56a9e0`, `winmm.dll` `bd8b93795d681eb064b4cc80d5fd23cba0c92b51d045b59d37bc65782fdfe1d7` (`validation_build-balthazar.json`).
+  - `build-merged\`: `stellaris_mt.dll` `8543b87d14dea38b22e23642cd2cb9cbc161ae6551910ce6af545151bd160d15`, `winmm.dll` `8429e9405d67abd33e5c490e7c3a632de0d759395516bfdb1fb8d4fcc662fafb`, `stellaris_mt.ini` `b45c79e6…`
+    (unchanged; `validation_build-merged.json`).
+  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_B-40/` (B-40's `c2b851c3…`, `8b28d38a…`,
+    `b45c79e6…`, its suite record and `SHA256SUMS`). It replaces `rollback_build-merged_B-39/`, deleted by plan
+    (5 files, 7,320,571 bytes).
+  - Also deleted by plan: `tests/stale_stamp_test.cpp` and its two binaries in `build-balthazar\` and `build-merged\`
+    (3,250,491 bytes).
+  - **Not deployed:** the game folder holds no extension, and the boots are the Star's to run.
+- Files, mine:
+  - `src/modifier_links.*` (new), `src/extension.cpp`, `src/heap_swap.cpp`, `src/block_guard.*` (the shield out),
+    `src/build_adapter.hpp` (the layout, `MidSite` moved up), `src/smt_api.hpp` (the feature's comment), the
+    regenerated adapter;
+  - `tests/modifier_links_test.cpp` (new), `tests/block_guard_test.cpp`, `tests/test_loader_start.py`;
+  - `tools/heap_swap.py`, `tools/generate_build_adapters.py`, `tools/hook_overlaps.py`, `tools/i3_audit.py`,
+    `tools/owner_sitting.ps1` (the new file in `$playerWrites`), `tools/build.ps1`, `tools/test.ps1`;
+  - the 4.6.0 manifest, FEATURES.md (regenerated), CHANGELOG, BACKLOG I12 and I15, `research/B-41 Modifier Links.md`,
+    and the B-40 note's pointer to it.
+
 ## 2026-11-29 (B-40, Balthazar): the modded load crash's stale stamp, found and shielded
 
 Nothing ran in the game. The evidence, the readings ruled out and the fix are in `research/B-40 Stale Stamp.md`.

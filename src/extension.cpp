@@ -62,6 +62,7 @@
 #include "heap_swap.hpp"
 #include "block_guard.hpp"
 #include "instance_lock.hpp"
+#include "modifier_links.hpp"
 #include "crash_dump.hpp"
 #include <cstring>
 #include <initializer_list>
@@ -131,19 +132,23 @@ static std::size_t numeric_count=0;
 static bool numeric_written=false;
 // The save sections' mid-routine hooks (Melchior, save_split.hpp; the save split or the watch's `save`), once written.
 static bool save_sections_written=false;
+// The modifier links' run before the link pass's loop (Balthazar, modifier_links.hpp; part of mimalloc_heap), once
+// written. Like the heap hooks it stays for the rest of the process.
+static smt::MidHook link_hook;
+static bool link_written=false;
 
 static bool latch_shut_down(void*) {
     static bool hooks_off=false,defines_back=false,patches_back=false;
     const auto active=static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features,0,0));
     if(!hooks_off) {
-        // The heap hooks stay on (heap_swap.hpp): turned off, they would hand mimalloc blocks to the Win32 heap. So does the
-        // trigger instance lock that mimalloc needs (instance_lock.hpp). All other hooks go off in the same queued step,
-        // so no thread ever runs with the heap hooks off.
+        // The heap hooks stay on (heap_swap.hpp): turned off, they would hand mimalloc blocks to the Win32 heap. So do the
+        // trigger instance lock and the modifier links that mimalloc needs (instance_lock.hpp, modifier_links.hpp). All
+        // other hooks go off in the same queued step, so no thread ever runs with the heap hooks off.
         bool queued=MH_QueueDisableHook(MH_ALL_HOOKS)==MH_OK;
         if(active&smt::mimalloc_heap) {
             const auto& heap=latch_build->mimalloc_heap;
             for(const smt::Routine* routine:{&heap.malloc_base,&heap.calloc_base,&heap.realloc_base,&heap.free_base,&heap.msize_base,
-                                             &heap.instance_build,&heap.instance_release})
+                                             &heap.instance_build,&heap.instance_release,&heap.value_release})
                 queued=queued && MH_QueueEnableHook(latch_base+routine->rva)==MH_OK;
         }
         hooks_off=queued && MH_ApplyQueued()==MH_OK;
@@ -267,7 +272,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features&smt::mega_afford_cache) && !smt::mega_afford_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // mimalloc heap (Melchior): the static C runtime's five heap routines, all hooked.
+    // mimalloc heap (Melchior): the static C runtime's five heap routines, all hooked, and the routines of the trigger
+    // instance lock and the modifier links.
     if((config.features&smt::mimalloc_heap) && !smt::heap_swap_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
@@ -527,20 +533,15 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                              [](std::uintptr_t block) { smt::crash_dump_now("heap",block); });
         // Where a reported block was freed (B-37). Without it the report still names the block.
         smt::heap_swap_trace_frees(base);
-        // The 2 KiB class's shield (B-40, block_guard.hpp), always with these hooks: that class gets pages of its own, so
-        // the engine's stale stores into freed objects of it land in no live block. The freed_block_guard bit (B-38) makes
-        // it the whole diagnostic, off in a fresh install. The log sits beside the DLL. A guard that cannot start leaves
-        // the heap as it is, and says so in the crash log.
-        {
-            const bool diagnostic=(config.features2&smt::bit(smt::Feature2::freed_block_guard))!=0;
+        // The freed-block guard (B-38, block_guard.hpp): a diagnostic inside these hooks, off in a fresh install. Its
+        // log sits beside the DLL. A guard that cannot start leaves the heap as it is, and says so in the crash log.
+        if(config.features2&smt::bit(smt::Feature2::freed_block_guard)) {
             wchar_t guard_log[1024];
             const DWORD n=GetModuleFileNameW(pinned,guard_log,1024);
             wchar_t* slash=n && n<1000?std::wcsrchr(guard_log,L'\\'):nullptr;
             if(slash) std::wcscpy(slash+1,L"stellaris_mt_guard.log");
-            if(!slash || !smt::start_block_guard(base,guard_log,diagnostic?smt::GuardMode::diagnostic:smt::GuardMode::shield))
-                smt::crash_note(diagnostic?"freed_block_guard: could not start (region, log or handler); the heap runs unguarded"
-                                          :"mimalloc_heap: the 2 KiB shield could not start (region, log or handler); that class "
-                                           "stays mimalloc's");
+            if(!slash || !smt::start_block_guard(base,guard_log))
+                smt::crash_note("freed_block_guard: could not start (region, log or handler); the heap runs unguarded");
         }
     } else if(config.features2&smt::bit(smt::Feature2::freed_block_guard)) {
         smt::crash_note("freed_block_guard: needs mimalloc_heap on; nothing is guarded");
@@ -645,6 +646,15 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         for(const auto& hook:instance_hooks)
             if(MH_CreateHook(base+hook.routine->rva,hook.entry,hook.original)!=MH_OK || MH_QueueEnableHook(base+hook.routine->rva)!=MH_OK)
                 return smt::hook_error;
+        // The engine's deferred modifier links (B-41): the value's destructor records the values destroyed while links
+        // name them, and the run before the link pass's loop clears those links. The run is written with the other runs.
+        smt::modifier_links_start(base,heap);
+        void* release=base+heap.value_release.rva;
+        if(MH_CreateHook(release,reinterpret_cast<void*>(&smt::value_release_entry),
+                         reinterpret_cast<void**>(&smt::original_value_release))!=MH_OK || MH_QueueEnableHook(release)!=MH_OK)
+            return smt::hook_error;
+        const smt::MidHookSpec link_spec=smt::modifier_links_pass_spec(base,heap);
+        if(!smt::prepare_mid_hooks(&link_spec,1,&link_hook)) return smt::hook_error;
     }
     if(config.features&smt::fleet_intel_cache) {
         const auto& intel=build->fleet_intel_cache;
@@ -1140,12 +1150,22 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         }
         ai_mid_written=true;
     }
+    if(config.features&smt::mimalloc_heap) {
+        if(!smt::apply_mid_hooks(&link_hook,1)) {
+            if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
+            if(tooltip_redirected) tooltip_redirected=!smt::apply_call_redirects(tooltip_redirects,2,true);
+            if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
+            return smt::hook_error;
+        }
+        link_written=true;
+    }
     numeric_count=smt::numeric_fix_patches(base,build->numeric_fixes,config.features2,numeric_patches);
     if(numeric_count) {
         if(!smt::apply_live_patches(numeric_patches,numeric_count)) {
             if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
             if(tooltip_redirected) tooltip_redirected=!smt::apply_call_redirects(tooltip_redirects,2,true);
             if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
+            if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
             return smt::hook_error;
         }
         numeric_written=true;
@@ -1155,6 +1175,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
             if(tooltip_redirected) tooltip_redirected=!smt::apply_call_redirects(tooltip_redirects,2,true);
             if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
+            if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
             if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
             return smt::hook_error;
         }
@@ -1167,6 +1188,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
         if(tooltip_redirected) tooltip_redirected=!smt::apply_call_redirects(tooltip_redirects,2,true);
         if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
+        if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
         if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
         if(save_sections_written) save_sections_written=!smt::apply_save_sections(true);
         return smt::hook_error;

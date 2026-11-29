@@ -6,6 +6,9 @@
 namespace smt {
 // One reviewed routine of one executable. size==0 means the build does not use it.
 struct Routine { std::uintptr_t rva=0; std::size_t size=0; const char* sha256=nullptr; };
+// One replaced run of a mid-routine hook (mid_hook.hpp): its routine (hash-checked), the run's address, length and
+// reviewed bytes.
+struct MidSite { Routine routine; std::uintptr_t site=0; std::uint32_t length=0; std::uint8_t original[16]{}; };
 // `body` indexes the trace dependency a forwarding entry jumps to, or is -1 for an entry with its own body.
 struct TraceTarget { std::uint32_t id; const char* name; std::uintptr_t rva; std::size_t size; const char* sha256; std::int32_t body; };
 // Private TLS layout read by the task-context fast path. Not a Windows TLS API contract.
@@ -279,9 +282,15 @@ struct FleetIntelLayout {
 
 // mimalloc heap (feature mimalloc_heap, Melchior; heap_swap.hpp): the static C runtime's five heap routines, all hooked,
 // and its heap handle global (evidence only). Then the engine's shared scripted trigger instance builder and the
-// cache's release, both hooked to run under one lock (instance_lock.hpp, C-108). Empty when the build does not offer it.
+// cache's release, both hooked to run under one lock (instance_lock.hpp, C-108). Then the engine's deferred modifier
+// links (modifier_links.hpp, B-41): the script value's destructor (hooked), the run that loads the link registry before
+// the link pass's loop, the registry global, the register the run loads, and the registry's data pointer, count and a
+// link's target offsets, all proven by tools/heap_swap.py. Empty when the build does not offer it.
 struct HeapSwapLayout { Routine malloc_base; Routine calloc_base; Routine realloc_base; Routine free_base; Routine msize_base;
-                        std::uintptr_t crt_heap_rva=0; Routine instance_build; Routine instance_release; };
+                        std::uintptr_t crt_heap_rva=0; Routine instance_build; Routine instance_release;
+                        Routine value_release; MidSite link_pass; std::uintptr_t link_registry_rva=0;
+                        std::uint32_t link_register=0; std::size_t link_data_offset=0, link_count_offset=0,
+                        link_target_offset=0; };
 
 // Ship daily update (features ship_exp_idle and ai_ship_regen_weekly, Balthazar; ship_daily.hpp): task 101's per-ship
 // update, its tail-called experience routine and its regen-rate routine (both hooked), the engine's ship -> owner chain
@@ -348,12 +357,10 @@ struct PathCacheLayout {
 };
 
 // AI fixes on mid-routine hooks (features ai_colony_ships, ai_construction_ships, ai_boss_threat_floor, Melchior;
-// ai_mid_fixes.hpp). Each MidSite is one replaced run: its routine (hash-checked), the run's address, length and
-// reviewed bytes. Then the fields the handlers read, every one proven by tools/ai_mid_fixes.py: the colony fleet's ship
+// ai_mid_fixes.hpp), each on a MidSite. Then the fields the handlers read, every one proven by tools/ai_mid_fixes.py: the colony fleet's ship
 // count and full id; BuildStation (hooked), the two loads of CONSTRUCTION_SHIP_DISTANCE_PENALTY with the register each
 // loads (x64 number) and the define; the boss branch's write, the epilogue it jumps to, BOSS_MILITARY_POWER, the
 // fleet's cached military power and the getter that returns it (evidence). Empty when not offered.
-struct MidSite { Routine routine; std::uintptr_t site=0; std::uint32_t length=0; std::uint8_t original[16]{}; };
 struct AiMidFixesLayout {
     MidSite colony; std::size_t ships_offset=0, fleet_id_offset=0;
     Routine build_station; MidSite loads[2]; std::uint32_t load_registers[2]{}; std::uintptr_t penalty_rva=0;

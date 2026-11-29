@@ -9,7 +9,6 @@
 // Feature2::freed_block_guard (Balthazar, B-38, B-39). See block_guard.hpp for what it watches and what it cannot see.
 namespace smt {
 bool block_guard_active=false;
-bool block_guard_quarantines=false;
 
 namespace {
 // ---- Pages ----
@@ -411,9 +410,8 @@ int pop_locked(Held* out, int room, std::size_t incoming, bool all) noexcept {
 }
 }
 
-bool start_block_guard(const void* image, const wchar_t* log_path, GuardMode mode) noexcept {
+bool start_block_guard(const void* image, const wchar_t* log_path) noexcept {
     if(block_guard_active) return true;
-    const bool diagnostic=mode==GuardMode::diagnostic;
     HMODULE self=nullptr;
     if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                            reinterpret_cast<LPCWSTR>(&start_block_guard),&self))
@@ -423,12 +421,10 @@ bool start_block_guard(const void* image, const wchar_t* log_path, GuardMode mod
         return false;
     region=static_cast<unsigned char*>(VirtualAlloc(nullptr,guard_reserve_bytes,MEM_RESERVE,PAGE_NOACCESS));
     meta=static_cast<Meta*>(VirtualAlloc(nullptr,page_count*sizeof(Meta),MEM_RESERVE,PAGE_NOACCESS));
-    // Committed whole: its pages are the system's zero pages until a slot is first written. The shield holds nothing.
-    if(diagnostic)
-        held=static_cast<Held*>(VirtualAlloc(nullptr,quarantine_slots*sizeof(Held),MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));
+    // Committed whole: its pages are the system's zero pages until a slot is first written.
+    held=static_cast<Held*>(VirtualAlloc(nullptr,quarantine_slots*sizeof(Held),MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));
     log_file=CreateFileW(log_path,FILE_APPEND_DATA,FILE_SHARE_READ,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
-    if(!region || !meta || (diagnostic && !held) || log_file==INVALID_HANDLE_VALUE ||
-       !AddVectoredExceptionHandler(1,&on_exception)) {
+    if(!region || !meta || !held || log_file==INVALID_HANDLE_VALUE || !AddVectoredExceptionHandler(1,&on_exception)) {
         if(region) VirtualFree(region,0,MEM_RELEASE);
         if(meta) VirtualFree(meta,0,MEM_RELEASE);
         if(held) VirtualFree(held,0,MEM_RELEASE);
@@ -437,23 +433,14 @@ bool start_block_guard(const void* image, const wchar_t* log_path, GuardMode mod
         return false;
     }
     char line[512];
-    int n=std::snprintf(line,sizeof line,"{\"start\":\"freed_block_guard\",\"mode\":\"%s\",\"pages\":[[%zu,%zu]",
-                        diagnostic?"diagnostic":"shield",shield_min_bytes,shield_max_bytes);
-    if(diagnostic && n>0 && n<static_cast<int>(sizeof line))
-        n+=std::snprintf(line+n,sizeof line-n,",[%zu,%zu]",guard_page_min_bytes,guard_page_max_bytes);
-    if(n>0 && n<static_cast<int>(sizeof line))
-        n+=std::snprintf(line+n,sizeof line-n,"],\"region\":\"0x%llx\",\"reserve\":%zu,\"budget\":%zu,",
-                         static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(region)),guard_reserve_bytes,
-                         guard_commit_budget);
-    if(diagnostic && n>0 && n<static_cast<int>(sizeof line))
-        n+=std::snprintf(line+n,sizeof line-n,"\"quarantine\":{\"slots\":%zu,\"bytes\":%zu,\"block_max\":%zu},",
-                         quarantine_slots,quarantine_bytes,quarantine_block_max_bytes);
-    if(n>0 && n<static_cast<int>(sizeof line))
-        n+=std::snprintf(line+n,sizeof line-n,"\"game\":\"0x%llx\",\"smt\":\"0x%llx\",\"process\":%lu}\r\n",
-                         static_cast<unsigned long long>(game_base),static_cast<unsigned long long>(dll_base),
-                         GetCurrentProcessId());
+    const int n=std::snprintf(line,sizeof line,
+        "{\"start\":\"freed_block_guard\",\"pages\":[[%zu,%zu],[%zu,%zu]],\"region\":\"0x%llx\",\"reserve\":%zu,\"budget\":%zu,"
+        "\"quarantine\":{\"slots\":%zu,\"bytes\":%zu,\"block_max\":%zu},\"game\":\"0x%llx\",\"smt\":\"0x%llx\",\"process\":%lu}\r\n",
+        guard_2k_min_bytes,guard_2k_max_bytes,guard_page_min_bytes,guard_page_max_bytes,
+        static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(region)),guard_reserve_bytes,guard_commit_budget,
+        quarantine_slots,quarantine_bytes,quarantine_block_max_bytes,
+        static_cast<unsigned long long>(game_base),static_cast<unsigned long long>(dll_base),GetCurrentProcessId());
     if(n>0 && n<static_cast<int>(sizeof line)) write_line(line,n);
-    block_guard_quarantines=diagnostic;
     block_guard_active=true;
     return true;
 }
@@ -534,7 +521,7 @@ void* guard_reallocate(void* block, std::size_t size, const std::uintptr_t* slot
 }
 
 bool quarantine_free(void* block, const std::uintptr_t* slot) noexcept {
-    if(!block_guard_quarantines || !held) return false;
+    if(!block_guard_active || !held) return false;
     const std::size_t size=mi_usable_size(block);
     if(!size || size>quarantine_block_max_bytes) return false;
     Held h{};

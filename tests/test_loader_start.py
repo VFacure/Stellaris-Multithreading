@@ -65,9 +65,9 @@ def guard_problem(source: str) -> str | None:
 
 def adapter_heap(adapter: str) -> int | None:
     # The mimalloc heap layout: five routines, then the runtime heap global, then the two trigger instance routines
-    # (instance_lock.hpp, C-108).
+    # (instance_lock.hpp, C-108), then the modifier links (modifier_links.hpp, B-41).
     routine = r'\{0x[0-9a-f]+,\d+,"[0-9a-f]{64}"\}'
-    match = re.search(r'\{(' + routine + r',){5}(0x[0-9a-f]+),' + routine + ',' + routine + r'\}', adapter)
+    match = re.search(r'\{(' + routine + r',){5}(0x[0-9a-f]+),' + routine + ',' + routine + ',' + routine, adapter)
     return int(match.group(2), 16) if match else None
 
 

@@ -59,6 +59,10 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
     ("src/save_split.cpp", "ReadFile"): (1, "reads that list"),
     ("src/save_split.cpp", "WriteFile"): (1, "appends one line to stellaris_mt_save_watch.jsonl (diagnostic only)"),
     ("src/save_split.cpp", "GetModuleFileNameW"): (1, "finds the DLL's own folder for stellaris_mt_save_watch.jsonl"),
+    ("src/modifier_links.cpp", "CreateFileW"): (1, "writes stellaris_mt_modifier_links.jsonl beside the DLL: one line per "
+                                                  "Init Game link pass, replaced at each game start (mimalloc_heap, B-41)"),
+    ("src/modifier_links.cpp", "WriteFile"): (1, "writes that line: the links, those skipped, the destroyed values"),
+    ("src/modifier_links.cpp", "GetModuleFileNameW"): (1, "finds the DLL's own folder for stellaris_mt_modifier_links.jsonl"),
     ("src/loader/winmm_proxy.cpp", "CreateFileW"): (2, "reads stellaris_mt.ini; writes stellaris_mt.log"),
     ("src/loader/winmm_proxy.cpp", "ReadFile"): (1, "reads stellaris_mt.ini"),
     ("src/loader/winmm_proxy.cpp", "WriteFile"): (1, "writes stellaris_mt.log, one short file per start"),
@@ -84,7 +88,7 @@ SCRIPT_PATH = re.compile(
 # File names the product owns. Any other `name.ext` with a file extension in a binary is reported.
 OWNED_FILES = {"stellaris_mt.dll", "stellaris_mt.ini", "stellaris_mt.log", "stellaris_mt_a3.jsonl", "stellaris_mt_save_parallel.ini",
                "stellaris_mt_save_watch.jsonl", "stellaris_mt_crash.log", "stellaris_mt_crash.dmp", "stellaris_mt_heap.dmp",
-               "stellaris_mt_guard.log", "stellaris.exe"}
+               "stellaris_mt_guard.log", "stellaris_mt_modifier_links.jsonl", "stellaris.exe"}
 FILE_NAME = re.compile(r"(?i)\b[\w.-]+\.(?:dll|ini|log|jsonl|json|exe|txt|yml|mod|sav|csv|zip)\b")
 # System modules a binary may name (imports and runtime lookups by name). Not files the product drops.
 SYSTEM_MODULES = re.compile(r"(?i)^(?:kernel32|kernelbase|ntdll|advapi32|user32|bcrypt|psapi|winmm|ucrtbase|dbghelp|"

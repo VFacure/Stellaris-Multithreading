@@ -253,9 +253,10 @@ if ($DryRun) {
 }
 if (-not (Test-Path -LiteralPath $sampler)) { throw "Missing $sampler" }
 $playerNames = @('winmm.dll', 'stellaris_mt.dll', 'stellaris_mt.ini')
-# What the mod writes beside itself in a game start: the loader's log and the extension's crash evidence
-# (src/crash_dump.hpp). Step P backs up any older copies, keeps this start's with the step and puts the old ones back.
-$playerWrites = @('stellaris_mt.log', 'stellaris_mt_crash.log', 'stellaris_mt_crash.dmp', 'stellaris_mt_heap.dmp')
+# What the mod writes beside itself in a game start: the loader's log, the extension's crash evidence
+# (src/crash_dump.hpp) and the modifier links' line (src/modifier_links.hpp). Step P backs up any older copies, keeps
+# this start's with the step and puts the old ones back.
+$playerWrites = @('stellaris_mt.log', 'stellaris_mt_crash.log', 'stellaris_mt_crash.dmp', 'stellaris_mt_heap.dmp', 'stellaris_mt_modifier_links.jsonl')
 if ($stepList -contains 'P') {
     $playerSource = (Resolve-Path -LiteralPath $PlayerFiles).Path
     foreach ($name in $playerNames) { if (-not (Test-Path -LiteralPath (Join-Path $playerSource $name))) { throw "Step P needs $name in $playerSource" } }

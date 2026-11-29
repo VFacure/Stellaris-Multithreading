@@ -9,6 +9,7 @@ never approves an address: discovery tools write reports, never manifests.
 """
 import json
 import re
+import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -524,6 +525,29 @@ def check_mimalloc_heap(build, heap):
         raise SystemExit(f'{build}.mimalloc_heap: the instance release must read the cache globals')
     if not hexnum(cache['publish'], 'publish') < hexnum(cache['fill'], 'fill') or cache['lock_imports_called'] != 'none':
         raise SystemExit(f'{build}.mimalloc_heap: the instance cache is not the reviewed unlocked publish-then-fill shape')
+    # The engine's deferred modifier links (B-41): the value's destructor, the run before the link pass's loop (it loads
+    # the registry), and the registry's layout; tools/heap_swap.py proves the shape.
+    check_routine(f'{build}.mimalloc_heap.value_release', heap['value_release'])
+    link = heap['link_pass']
+    check_routine(f'{build}.mimalloc_heap.link_pass.routine', link['routine'])
+    start = hexnum(link['routine']['rva'], 'link pass')
+    site, original = hexnum(link['site'], f'{build}.mimalloc_heap.link_pass.site'), bytes.fromhex(link['original'])
+    if link['length'] != len(original) or not 5 <= len(original) <= 16 or not start <= site <= start + link['routine']['size'] - len(original):
+        raise SystemExit(f'{build}.mimalloc_heap.link_pass: 5 to 16 reviewed bytes inside the pass')
+    registry = hexnum(heap['link_registry'], f'{build}.mimalloc_heap.link_registry')
+    if ('rip', heap['link_registry']) not in {(e['kind'], e['target']) for e in link['routine']['externals']}:
+        raise SystemExit(f'{build}.mimalloc_heap: the link pass does not read the registry')
+    if site + len(original) + struct.unpack_from('<i', original, len(original) - 4)[0] != registry:
+        raise SystemExit(f'{build}.mimalloc_heap.link_pass: the run does not load the registry')
+    if not isinstance(heap['link_register'], int) or heap['link_register'] in (4,) or not 0 <= heap['link_register'] < 16:
+        raise SystemExit(f'{build}.mimalloc_heap.link_register: a general register other than rsp')
+    for name in ('link_data_offset', 'link_count_offset', 'link_target_offset'):
+        hexnum(heap[name], f'{build}.mimalloc_heap.{name}')
+    links = heap['evidence']['modifier_links']
+    if links['clear'] not in {e['target'] for e in link['routine']['externals'] if e['kind'] == 'call'}:
+        raise SystemExit(f'{build}.mimalloc_heap: the link pass does not call the registry\'s clear')
+    if not hexnum(link['site'], 'site') < hexnum(links['link_store'], 'link store') < start + link['routine']['size']:
+        raise SystemExit(f'{build}.mimalloc_heap: the link store does not follow the run inside the pass')
 
 
 def mimalloc_heap_literal(manifest, mask):
@@ -531,8 +555,14 @@ def mimalloc_heap_literal(manifest, mask):
         return '{}'
     c = manifest['mimalloc_heap']
     routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    link = c['link_pass']
+    original = bytes.fromhex(link['original'])
+    run = ('{' + routine(link['routine']) + f',{link["site"]},{len(original)},{{' +
+           ','.join(f'0x{b:02x}' for b in original) + '}}')
     return ('{' + ','.join(routine(c[n]) for n in HEAP_ROUTINES) + f',{c["crt_heap"]},' +
-            ','.join(routine(c[n]) for n in INSTANCE_ROUTINES) + '}')
+            ','.join(routine(c[n]) for n in INSTANCE_ROUTINES) + f',{routine(c["value_release"])},{run},' +
+            ','.join([c['link_registry'], str(c['link_register']), c['link_data_offset'], c['link_count_offset'],
+                      c['link_target_offset']]) + '}')
 
 
 def fleet_intel_cache_literal(manifest, mask):

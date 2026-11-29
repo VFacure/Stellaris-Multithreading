@@ -61,6 +61,7 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("mimalloc_heap",), "mimalloc_heap.realloc_base"), (("mimalloc_heap",), "mimalloc_heap.free_base"),
     (("mimalloc_heap",), "mimalloc_heap.msize_base"),
     (("mimalloc_heap",), "mimalloc_heap.instance_build"), (("mimalloc_heap",), "mimalloc_heap.instance_release"),
+    (("mimalloc_heap",), "mimalloc_heap.value_release"),
     (("fleet_intel_cache",), "fleet_intel_cache.lookup"), (("fleet_intel_cache",), "fleet_intel_cache.searches[*]"),
     (("income_target_rounds",), "income_target_rounds.scaling"),
     (("mega_afford_cache",), "mega_afford_cache.can_afford"), (("mega_afford_cache",), "mega_afford_cache.find_best"),
@@ -159,6 +160,8 @@ WRITES: list[tuple[str, str, int | None]] = [
     ("ai_build_plan_keep", "ai_build_plan.keep", None),
     ("ai_build_plan_skip", "ai_build_plan.skip", None),
     ("galaxy_offscreen_skip", "galaxy_offscreen_skip.run", None),
+    # The modifier links' run before the link pass's loop (B-41), part of mimalloc_heap.
+    ("mimalloc_heap", "mimalloc_heap.link_pass", None),
     ("numeric_resource_amount", "numeric_fixes.resource_amount.patches[*]", None),
     # The save sections' mid-routine runs (Melchior, M-65), inside the gamestate writer. The watch's `save` writes the
     # same runs; the DLL refuses it beside the split, so they are listed once.

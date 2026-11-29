@@ -106,8 +106,9 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     // Balthazar (C9). The cursor's ETA path for the selected fleet and the hovered system, kept for 250 ms on the GUI
     // thread and drawn again (path_cache.hpp).
     cursor_eta_throttle = 1ull<<45,
-    // Melchior (2^48-2^55). New blocks of the executable's C runtime heap come from mimalloc, 1,793 to 2,048 bytes on pages
-    // (B-40); old blocks stay (heap_swap.hpp, block_guard.hpp; stellaris-engine-fixes by Anodarai, MIT; mimalloc, MIT).
+    // Melchior (2^48-2^55). New blocks of the executable's C runtime heap come from mimalloc; blocks of the old heap
+    // stay on it (heap_swap.hpp; from stellaris-engine-fixes by Anodarai, MIT; mimalloc by Microsoft, MIT). The engine's
+    // deferred modifier links skip values destroyed before Init Game links them (modifier_links.hpp, B-41).
     mimalloc_heap = 1ull << 48,
     // Melchior. Code patches from stellaris-engine-fixes (Anodarai, MIT), re-implemented (code_patch.hpp,
     // tools/ai_code_patches.py): the AI war score's distance malus counts the jumps above

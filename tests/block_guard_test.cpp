@@ -2,7 +2,7 @@
 // heap hook entries (src/heap_swap.cpp) on mimalloc, with this executable standing in for the game's image.
 //
 // Checked, for the pages: before the guard starts, every size is mimalloc's. Once it starts, 1,793 to 2,048 bytes (the
-// shield's class, B-40) and 3,585 bytes up to 1 GiB get pages of their own and other sizes stay mimalloc's; a guarded
+// class of the B-40 stamps) and 3,585 bytes up to 1 GiB get pages of their own and other sizes stay mimalloc's; a guarded
 // block is 16-aligned, zeroed, sized as asked and writable to its end; calloc of a guarded total is guarded; no freed
 // address is ever handed out again. The crash, modelled on pages: a 32-bit store of 0x1e87a at +0x80 of a freed 4,000-byte block must not reach any live block, and the
 // log must name the storing instruction, the offset, the size, the value, and where the block was allocated and freed. A
@@ -124,7 +124,7 @@ int main() {
     log_path = std::wstring(folder) + L"smt_block_guard_test_" + std::to_wstring(GetCurrentProcessId()) + L".log";
     DeleteFileW(log_path.c_str());
     check(smt::start_block_guard(GetModuleHandleW(nullptr), log_path.c_str()), "the guard starts");
-    check(has(read_log(), "{\"start\":\"freed_block_guard\",\"mode\":\"diagnostic\",\"pages\":[[1793,2048],[3585,1073741824]]"),
+    check(has(read_log(), "{\"start\":\"freed_block_guard\",\"pages\":[[1793,2048],[3585,1073741824]]"),
           "the log opens with its start line");
 
     // ---- Pages ----

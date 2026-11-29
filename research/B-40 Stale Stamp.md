@@ -1,5 +1,8 @@
 # B-40: the stale stamp into freed 2 KiB objects (I12, the modded load crash)
 
+**Superseded by `research/B-41 Modifier Links.md`:** the writer is Init Game's modifier link pass, the root cause is fixed
+there, and the shield below is removed.
+
 Balthazar, 2026-11-29. Static work and dumps only: no game was launched. The evidence is the Star's three guarded boots
 of `build-merged` `4d451bd1…` with the 61 mods (`research/private/4_6_0_6b23d65a/guard_v2_boots_2026-11-29/`: three
 `*_guard.log`, the crash logs and our own minidumps).

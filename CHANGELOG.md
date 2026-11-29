@@ -5,15 +5,19 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
-- **The modded load crash's writer is caught in the act and made harmless** (I12, Balthazar, B-40). With the owner's 61
-  mods, the game keeps pointers to some objects of about 2 KB after it has freed them, and later writes a number into
-  each of them. mimalloc soon reuses that memory for objects of other sizes, so the number landed inside live ones and
-  the load crashed. `mimalloc_heap` now gives every block of 1,793 to 2,048 bytes a memory page of its own, never reused
-  after its free: the late write stops harmlessly at the instruction that makes it, the game goes on, and
-  `stellaris_mt_guard.log` names that instruction. Every other size stays on mimalloc. A block of that size costs about
-  2.4 µs to allocate and free instead of about 0.04 µs; the Star's 10-year run measures what that costs the game.
-  - The crash was reproduced in a test: on plain mimalloc the late writes change up to 31 live objects per replay, and
-    with the change none. Details: `research/B-40 Stale Stamp.md`.
+- **The modded load crash's cause is found and fixed at the root** (I12, Balthazar, B-40, B-41). When a script names a
+  modifier that isn't defined yet, the game leaves itself a note to fill in that modifier's number once everything has
+  loaded. When a mod replaces a definition, the game deletes the old one but keeps its note, so at "Init Game" it wrote
+  the number into memory that was no longer the definition's. With mimalloc that memory already belonged to another
+  object, and with the owner's 61 mods the load crashed.
+  - `mimalloc_heap` now crosses out the note of every definition the game deletes, so the game skips it, as it already
+    does for a note with nothing to fill. Every other note is filled as before. Each game start writes one line,
+    `stellaris_mt_modifier_links.jsonl` beside the DLL, saying how many notes there were and how many were crossed out.
+  - The stopgap from earlier today (B-40: a memory page of its own for every block of about 2 KB) is gone with its cost
+    (about 2.4 µs per such block). It never covered every kind of definition, which is why one boot in six still
+    crashed.
+  - The crash was reproduced in a test: without the fix, the game's late writes change up to 32 live objects per
+    replay, and with it none. Details: `research/B-41 Modifier Links.md`.
 - **A diagnostic switch for the modded load crash: `freed_block_guard`** (I12, Balthazar, B-38, B-39). It is off in a
   fresh install and needs `mimalloc_heap` on. Every block freed while it is on is watched until long after its free:
   - blocks of 3,585 bytes up to 1 GiB get memory pages of their own, never reused, so a write into one after its free
