@@ -2329,3 +2329,10 @@ When the user resumes, read the saved query, launch, estimate and commit routine
 (release defaults, with `piece_projects`, `piece_diplomacy` and `save_split` on). No mod files were in the folder
 before, so there was nothing to back up. `stellaris.exe` is unchanged (`6b23d65a…`). Roll back: close the game and
 delete `winmm.dll`, `stellaris_mt.dll`, `stellaris_mt.ini` and `stellaris_mt.log` from that folder.
+
+## Deploy rolled back (2026-11-28, the Star)
+
+The M-68 deploy crashed `stellaris.exe` at startup in `ntdll.dll` `+0x31267`, right after the `winmm.dll` loader
+logged its settings (backlog I10). The Star removed `winmm.dll`, `stellaris_mt.dll`, `stellaris_mt.ini` and
+`stellaris_mt.log` from the game folder, and vanilla starts normally again. Copies are kept in the session backup.
+Nothing gets deployed again until I10 is fixed and a start-to-main-menu check of the loader passes.
