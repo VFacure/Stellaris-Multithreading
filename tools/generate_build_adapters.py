@@ -69,6 +69,8 @@ CODE_PATCH_MAX_BYTES = 16
 DEFINE_KINDS = ('int32', 'fixed64')
 # mimalloc heap (Melchior): the static C runtime's heap routines, in HeapSwapLayout's order.
 HEAP_ROUTINES = ('malloc_base', 'calloc_base', 'realloc_base', 'free_base', 'msize_base')
+# The engine's shared scripted trigger instance builder and the cache's release (C-108), after crt_heap.
+INSTANCE_ROUTINES = ('instance_build', 'instance_release')
 # Fleet intel cache (Melchior): the lookup's layout, in FleetIntelLayout's order (src/build_adapter.hpp).
 FLEET_INTEL_FIELDS = ('self_object', 'self_id', 'self_relation', 'relations_data', 'relations_count', 'relation_object', 'default_relation', 'relation_check_slot', 'relation_flags', 'shared_bit', 'country_db', 'db_count', 'db_entries', 'country_id', 'null_country', 'owner_intel', 'hash_find', 'no_own_intel', 'own_intel_expired', 'systems_count', 'systems_data', 'system_key', 'subs_count', 'subs_data', 'sub_value')
 TRACE_IDS = (1, 2, 3, 4, 5, 6, 7)
@@ -509,6 +511,19 @@ def check_mimalloc_heap(build, heap):
         raise SystemExit(f'{build}.mimalloc_heap: _realloc_base must call _malloc_base and _free_base')
     if sorted(heap['evidence']['only_loads_of_crt_heap']) != sorted(heap[n]['rva'] for n in HEAP_ROUTINES):
         raise SystemExit(f'{build}.mimalloc_heap: other code loads the heap handle')
+    # The engine's shared scripted trigger instances, served under one lock (C-108): the builder calls the cache's
+    # lookup and release, the release reads the cache's globals, and the builder publishes before it fills.
+    for name in INSTANCE_ROUTINES:
+        check_routine(f'{build}.mimalloc_heap.{name}', heap[name])
+    cache = heap['evidence']['instance_cache']
+    build_calls = {e['target'] for e in heap['instance_build']['externals'] if e['kind'] == 'call'}
+    if not {cache['lookup'], heap['instance_release']['rva']} <= build_calls:
+        raise SystemExit(f'{build}.mimalloc_heap: the instance builder must call the cache lookup and release')
+    release_reads = {e['target'] for e in heap['instance_release']['externals'] if e['kind'] == 'rip'}
+    if not cache['globals'] or not set(cache['globals']) <= release_reads:
+        raise SystemExit(f'{build}.mimalloc_heap: the instance release must read the cache globals')
+    if not hexnum(cache['publish'], 'publish') < hexnum(cache['fill'], 'fill') or cache['lock_imports_called'] != 'none':
+        raise SystemExit(f'{build}.mimalloc_heap: the instance cache is not the reviewed unlocked publish-then-fill shape')
 
 
 def mimalloc_heap_literal(manifest, mask):
@@ -516,7 +531,8 @@ def mimalloc_heap_literal(manifest, mask):
         return '{}'
     c = manifest['mimalloc_heap']
     routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
-    return '{' + ','.join(routine(c[n]) for n in HEAP_ROUTINES) + f',{c["crt_heap"]}}}'
+    return ('{' + ','.join(routine(c[n]) for n in HEAP_ROUTINES) + f',{c["crt_heap"]},' +
+            ','.join(routine(c[n]) for n in INSTANCE_ROUTINES) + '}')
 
 
 def fleet_intel_cache_literal(manifest, mask):

@@ -1478,7 +1478,7 @@
     "mimalloc_heap": {
       "bit": 281474976710656,
       "state": "standalone passed",
-      "note": "Adopted from stellaris-engine-fixes (Anodarai, MIT, mimalloc); mimalloc 2.1.7 by Microsoft (MIT). New C runtime blocks come from mimalloc; blocks of the old heap stay on it. Discovery: tools/heap_swap.py; proof: tests/heap_swap_test.cpp runs the engine's five heap routines behind the hooks."
+      "note": "Adopted from stellaris-engine-fixes (Anodarai, MIT, mimalloc); mimalloc 2.1.7 by Microsoft (MIT). New C runtime blocks come from mimalloc; blocks of the old heap stay on it. Discovery: tools/heap_swap.py; proof: tests/heap_swap_test.cpp runs the engine's five heap routines behind the hooks. C-108: the engine's shared scripted trigger instances (builder 0x1af29e0, which publishes a new instance in its cache entry before it reads the template into it, and the cache's release 0x1b9a7d0) are served under one lock, because the engine builds them on several threads at load with no lock and mimalloc reuses a freed block at once; tools/heap_swap.py checks the shape."
     },
     "colony_monthly_batch": {
       "bit": 8589934592,
@@ -14468,6 +14468,260 @@
       "note": "_msize_base(block): HeapSize on the CRT heap; NULL is an invalid parameter. Hooked."
     },
     "crt_heap": "0x3336fd0",
+    "instance_build": {
+      "rva": "0x1af29e0",
+      "size": 1395,
+      "sha256": "0311a4aab29b0cef9fa206c4e971b0871fb0705ca0a0f77b0b8a855f8395340a",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x3a",
+          "target": "0x26ed640"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x75",
+          "target": "0x26ed458"
+        },
+        {
+          "kind": "call",
+          "offset": "0x81",
+          "target": "0x1cea210"
+        },
+        {
+          "kind": "call",
+          "offset": "0xba",
+          "target": "0x21da170"
+        },
+        {
+          "kind": "call",
+          "offset": "0xd4",
+          "target": "0x21dd2e0"
+        },
+        {
+          "kind": "call",
+          "offset": "0xdc",
+          "target": "0x3dddf0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x19b",
+          "target": "0x1bab080"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1bd",
+          "target": "0x1922eb0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1dc",
+          "target": "0x1bab360"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1f0",
+          "target": "0x21da170"
+        },
+        {
+          "kind": "call",
+          "offset": "0x208",
+          "target": "0x21dd2e0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x210",
+          "target": "0x3dddf0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x237",
+          "target": "0x1b9a7d0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x27f",
+          "target": "0x24d3c00"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2a7",
+          "target": "0xc07380"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2d8",
+          "target": "0x182fa0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2ef",
+          "target": "0x21dcc30"
+        },
+        {
+          "kind": "call",
+          "offset": "0x309",
+          "target": "0x1cfcd30"
+        },
+        {
+          "kind": "call",
+          "offset": "0x351",
+          "target": "0x173dd0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x37c",
+          "target": "0x21da170"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x392",
+          "target": "0x26ed250"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x39c",
+          "target": "0x26ed260"
+        },
+        {
+          "kind": "call",
+          "offset": "0x3d5",
+          "target": "0x1ce2220"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x418",
+          "target": "0x257dd6c"
+        },
+        {
+          "kind": "call",
+          "offset": "0x423",
+          "target": "0x1ce2220"
+        },
+        {
+          "kind": "call",
+          "offset": "0x434",
+          "target": "0x173a80"
+        },
+        {
+          "kind": "call",
+          "offset": "0x45e",
+          "target": "0x173dd0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x468",
+          "target": "0x173f50"
+        },
+        {
+          "kind": "call",
+          "offset": "0x47f",
+          "target": "0x1d1c5d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x493",
+          "target": "0x1d6b2e0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x498",
+          "target": "0x276f6d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x4b4",
+          "target": "0x1d62850"
+        },
+        {
+          "kind": "call",
+          "offset": "0x501",
+          "target": "0x173dd0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x50e",
+          "target": "0x1d629c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x51b",
+          "target": "0x1d6b3b0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x525",
+          "target": "0x1cfce50"
+        },
+        {
+          "kind": "call",
+          "offset": "0x53f",
+          "target": "0x21da1ac"
+        },
+        {
+          "kind": "call",
+          "offset": "0x55a",
+          "target": "0x1d1c5d0"
+        }
+      ]
+    },
+    "instance_release": {
+      "rva": "0x1b9a7d0",
+      "size": 685,
+      "sha256": "204776b38cf4ae0780ee8b856472f0bf46707ed34a2e7f4ec04428aaf96474f2",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x1b",
+          "target": "0x334cca0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x51",
+          "target": "0x334ccb0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xae",
+          "target": "0x334ccac"
+        },
+        {
+          "kind": "call",
+          "offset": "0x136",
+          "target": "0x1922eb0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x187",
+          "target": "0x19226c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x201",
+          "target": "0x2ce640"
+        },
+        {
+          "kind": "call",
+          "offset": "0x232",
+          "target": "0x191b4d0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x257",
+          "target": "0x251bcc0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x266",
+          "target": "0x2538b0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x274",
+          "target": "0x21da1ac"
+        }
+      ]
+    },
     "evidence": {
       "heap_initialization": "0x22169c8",
       "imports": {
@@ -14482,7 +14736,29 @@
         "0x2210b60",
         "0x220e0ac",
         "0x2204900"
-      ]
+      ],
+      "instance_cache": {
+        "message": "0x26ed458",
+        "lookup": "0x1bab080",
+        "globals": [
+          "0x334cca0",
+          "0x334ccac",
+          "0x334ccb0"
+        ],
+        "release_callers": [
+          "0x1af2470",
+          "0x1af2550",
+          "0x1af29e0"
+        ],
+        "static_users": [
+          "0x12b490",
+          "0x23cbba0"
+        ],
+        "publish": "0x1af2bfd",
+        "fill": "0x1af2eb9",
+        "shared_count": "0x1af2c33",
+        "lock_imports_called": "none"
+      }
     }
   },
   "colony_monthly_batch": {

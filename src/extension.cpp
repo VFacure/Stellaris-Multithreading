@@ -60,6 +60,7 @@
 #include "income_target_rounds.hpp"
 #include "fleet_intel_cache.hpp"
 #include "heap_swap.hpp"
+#include "instance_lock.hpp"
 #include "crash_dump.hpp"
 #include <cstring>
 #include <initializer_list>
@@ -134,12 +135,14 @@ static bool latch_shut_down(void*) {
     static bool hooks_off=false,defines_back=false,patches_back=false;
     const auto active=static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features,0,0));
     if(!hooks_off) {
-        // The heap hooks stay on (heap_swap.hpp): turned off, they would hand mimalloc blocks to the Win32 heap. All other
-        // hooks go off in the same queued step, so no thread ever runs with the heap hooks off.
+        // The heap hooks stay on (heap_swap.hpp): turned off, they would hand mimalloc blocks to the Win32 heap. So does the
+        // trigger instance lock that mimalloc needs (instance_lock.hpp). All other hooks go off in the same queued step,
+        // so no thread ever runs with the heap hooks off.
         bool queued=MH_QueueDisableHook(MH_ALL_HOOKS)==MH_OK;
         if(active&smt::mimalloc_heap) {
             const auto& heap=latch_build->mimalloc_heap;
-            for(const smt::Routine* routine:{&heap.malloc_base,&heap.calloc_base,&heap.realloc_base,&heap.free_base,&heap.msize_base})
+            for(const smt::Routine* routine:{&heap.malloc_base,&heap.calloc_base,&heap.realloc_base,&heap.free_base,&heap.msize_base,
+                                             &heap.instance_build,&heap.instance_release})
                 queued=queued && MH_QueueEnableHook(latch_base+routine->rva)==MH_OK;
         }
         hooks_off=queued && MH_ApplyQueued()==MH_OK;
@@ -614,6 +617,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             {&heap.free_base,reinterpret_cast<void*>(&smt::free_base_entry),reinterpret_cast<void**>(&smt::original_free_base)},
             {&heap.msize_base,reinterpret_cast<void*>(&smt::msize_base_entry),reinterpret_cast<void**>(&smt::original_msize_base)}};
         for(const auto& hook:heap_hooks)
+            if(MH_CreateHook(base+hook.routine->rva,hook.entry,hook.original)!=MH_OK || MH_QueueEnableHook(base+hook.routine->rva)!=MH_OK)
+                return smt::hook_error;
+        // The engine's shared scripted trigger instances, built on several threads at load, under one lock (C-108).
+        if(!smt::instance_lock_start([](const char* line) { smt::crash_note(line); })) return smt::system_error;
+        const struct { const smt::Routine* routine; void* entry; void** original; } instance_hooks[]={
+            {&heap.instance_build,reinterpret_cast<void*>(&smt::instance_build_entry),reinterpret_cast<void**>(&smt::original_instance_build)},
+            {&heap.instance_release,reinterpret_cast<void*>(&smt::instance_release_entry),reinterpret_cast<void**>(&smt::original_instance_release)}};
+        for(const auto& hook:instance_hooks)
             if(MH_CreateHook(base+hook.routine->rva,hook.entry,hook.original)!=MH_OK || MH_QueueEnableHook(base+hook.routine->rva)!=MH_OK)
                 return smt::hook_error;
     }

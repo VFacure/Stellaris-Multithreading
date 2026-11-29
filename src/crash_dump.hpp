@@ -11,11 +11,15 @@
 // - A heap corruption mimalloc reports (heap_swap_watch) writes `stellaris_mt_heap.dmp` once, and the game goes on.
 // - Every event also adds a line to `stellaris_mt_crash.log`: what, where, the module and offset, and the registers.
 //
-// A dump is written by a thread of its own, started with the DLL, while the thread that faulted waits, so the dump
-// shows that thread as it stood. It holds the threads' stacks, the memory they point at, this DLL's data (mimalloc's
-// and the features' state) and the memory around every register of the faulting thread and around a reported block.
-// Each kind is written once per game start; a later start replaces the files. Nothing here allocates on the engine's
-// heap.
+// A dump is written by a thread of its own, started with the DLL, while the thread that faulted waits. It is a
+// standard minidump (debuggers and tools read it) that this file writes itself, from reads of the process's own memory:
+// no dbghelp, no thread suspended, nothing allocated by this file. Its directory and stream records come first, so a
+// copy taken while it is written still reads. (With dbghelp's MiniDumpWriteDump, which is not meant to dump its own
+// process, the modded boot crash froze the game with the dump's directory never written; C-108 did not find which
+// wait froze it.) The dump holds the faulting thread (its context and its stack), the
+// exception, the module list with each module's debug record, the memory around every register of the faulting thread
+// and around a reported block, and the writable data of the game and of this DLL (mimalloc's and the features' state).
+// Each kind is written once per game start; a later start replaces the files.
 namespace smt {
 // Starts the dump thread and the handler. `folder` is where the files go (with its trailing backslash).
 bool install_crash_dump(const wchar_t* folder) noexcept;

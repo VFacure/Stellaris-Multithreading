@@ -157,6 +157,10 @@ try {
     Invoke-RecordedTest 'fleet intel cache: the engine intel lookup, plain and behind the search-scoped cache, two threads' "$out\fleet_intel_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_intel_cache.bin") 'fleet_intel_cache'
     # mimalloc heap (Melchior): fixture from tools\heap_swap.py --fixture.
     Invoke-RecordedTest 'mimalloc heap: the engine C runtime heap routines behind the hooks, old and new blocks, threads' "$out\heap_swap_test.exe" @($BuildId, "$FixtureDirectory\heap_swap.bin") 'mimalloc_heap'
+    # The engine's shared scripted trigger instances under one lock (C-108): a model of the load race, both ways.
+    Invoke-RecordedTest 'mimalloc heap: shared trigger instances built on several threads wait for each other' "$out\instance_lock_test.exe" @() 'mimalloc_heap'
+    # Crash evidence (C-108): the dump is a complete minidump, and a held lock cannot freeze the process while it writes.
+    Invoke-RecordedTest 'crash evidence: a complete minidump, written without freezing the process' "$out\crash_dump_test.exe" @()
     # Fleet power cache (Balthazar): fixture from tools\fleet_power_cache.py --fixture.
     Invoke-RecordedTest 'fleet power cache: the engine CalcMilitaryPower behind the GUI-site cache, differential' "$out\fleet_power_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_power_cache.bin") 'fleet_power_cache'
     Invoke-RecordedTest 'fleet upgrade cache: the upgrade button answer with the engine CString append, differential' "$out\fleet_upgrade_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_upgrade_cache.bin") 'fleet_upgrade_cache'

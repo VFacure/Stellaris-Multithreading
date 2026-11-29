@@ -47,8 +47,8 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
     ("src/crash_dump.cpp", "CreateFileW"): (2, "writes stellaris_mt_crash.dmp or stellaris_mt_heap.dmp beside the DLL when the "
                                                "game faults or mimalloc reports a corruption, and stellaris_mt_crash.log, one "
                                                "line per such event (C-107)"),
-    ("src/crash_dump.cpp", "WriteFile"): (1, "writes those lines to stellaris_mt_crash.log"),
-    ("src/crash_dump.cpp", "LoadLibraryExW"): (1, "loads the system folder's dbghelp.dll by full path, for MiniDumpWriteDump"),
+    ("src/crash_dump.cpp", "WriteFile"): (2, "writes those lines to stellaris_mt_crash.log, and the dump's bytes (the "
+                                             "minidump is written by this file, without dbghelp: C-108)"),
     ("src/save_split.cpp", "CreateFileW"): (2, "opens stellaris_mt_save_parallel.ini read-only when it exists: the "
                                                "sitting's list of save sections to split (save_split, off by default); and "
                                                "stellaris_mt_save_watch.jsonl beside the DLL, for appending, after a "
@@ -99,13 +99,13 @@ ALLOWED_IMPORTS = {
     "CreateFileW": "the build check reads stellaris.exe; the loader reads the INI and writes its log; the diagnostic log; "
                    "the save split reads its parallel list; the crash evidence writes its dumps and log",
     "ReadFile": "the same reads",
-    "WriteFile": "the loader's log, the diagnostic log and the crash log; the C runtime's console output (no console in the game)",
+    "WriteFile": "the loader's log, the diagnostic log, the crash log and the crash dumps; the C runtime's console output (no console in the game)",
     "GetFileSizeEx": "the loader sizes the INI before reading it",
     "GetModuleFileNameW": "own folder and the game's path",
     "GetFullPathNameA": "mimalloc's realpath (alloc.c), unused by this project",
     "GetFullPathNameW": "the injector makes the DLL argument an absolute path",
     "LoadLibraryA": "mimalloc loads system DLLs by name (ntdll, kernel32, psapi) for optional APIs",
-    "LoadLibraryExW": "the loader loads stellaris_mt.dll by full path; the crash evidence loads the system dbghelp.dll by full path",
+    "LoadLibraryExW": "the loader loads stellaris_mt.dll by full path",
 }
 FILE_IMPORT = re.compile(r"^(?:CreateFile\w*|OpenFile|ReOpenFile|ReadFile\w*|WriteFile\w*|GetFileSize\w*|"
                          r"GetFullPathName\w*|GetModuleFileName\w*|LoadLibrary\w*|CreateFileMapping\w*|"

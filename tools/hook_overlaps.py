@@ -60,6 +60,7 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("mimalloc_heap",), "mimalloc_heap.malloc_base"), (("mimalloc_heap",), "mimalloc_heap.calloc_base"),
     (("mimalloc_heap",), "mimalloc_heap.realloc_base"), (("mimalloc_heap",), "mimalloc_heap.free_base"),
     (("mimalloc_heap",), "mimalloc_heap.msize_base"),
+    (("mimalloc_heap",), "mimalloc_heap.instance_build"), (("mimalloc_heap",), "mimalloc_heap.instance_release"),
     (("fleet_intel_cache",), "fleet_intel_cache.lookup"), (("fleet_intel_cache",), "fleet_intel_cache.searches[*]"),
     (("income_target_rounds",), "income_target_rounds.scaling"),
     (("mega_afford_cache",), "mega_afford_cache.can_afford"), (("mega_afford_cache",), "mega_afford_cache.find_best"),

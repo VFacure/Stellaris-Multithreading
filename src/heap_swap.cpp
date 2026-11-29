@@ -246,7 +246,8 @@ std::size_t msize_base_entry(void* block) {
 
 bool heap_swap_routines_match(const unsigned char* base, const BuildAdapter& build) noexcept {
     const auto& h=build.mimalloc_heap;
-    for(const Routine* r:{&h.malloc_base,&h.calloc_base,&h.realloc_base,&h.free_base,&h.msize_base})
+    for(const Routine* r:{&h.malloc_base,&h.calloc_base,&h.realloc_base,&h.free_base,&h.msize_base,&h.instance_build,
+                          &h.instance_release})
         if(!r->size || !expected_code(base+r->rva,r->size,r->sha256)) return false;
     return true;
 }

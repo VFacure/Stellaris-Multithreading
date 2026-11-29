@@ -278,9 +278,10 @@ struct FleetIntelLayout {
 };
 
 // mimalloc heap (feature mimalloc_heap, Melchior; heap_swap.hpp): the static C runtime's five heap routines, all hooked,
-// and its heap handle global (evidence only). Empty when the build does not offer it.
+// and its heap handle global (evidence only). Then the engine's shared scripted trigger instance builder and the
+// cache's release, both hooked to run under one lock (instance_lock.hpp, C-108). Empty when the build does not offer it.
 struct HeapSwapLayout { Routine malloc_base; Routine calloc_base; Routine realloc_base; Routine free_base; Routine msize_base;
-                        std::uintptr_t crt_heap_rva=0; };
+                        std::uintptr_t crt_heap_rva=0; Routine instance_build; Routine instance_release; };
 
 // Ship daily update (features ship_exp_idle and ai_ship_regen_weekly, Balthazar; ship_daily.hpp): task 101's per-ship
 // update, its tail-called experience routine and its regen-rate routine (both hooked), the engine's ship -> owner chain

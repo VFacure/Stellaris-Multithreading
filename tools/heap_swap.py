@@ -14,11 +14,24 @@ this project's own, checked on the executable:
   HeapFree, `_msize_base` jumps to HeapSize.
 - No other routine in .text loads the handle, so no other code reaches the CRT heap behind the hooks' back.
 
+The engine's shared scripted trigger instances (C-108) are served under one lock with this feature, because mimalloc
+reuses a freed block at once and so turns the engine's load-time race on them into a crash. The rules, checked here:
+
+- The instance builder is the one routine that formats "Scripted Trigger %s is invalid at %s".
+- Among its direct callees, exactly two share globals in a writable section: the cache's lookup (it also calls itself
+  when the table grows) and its release (also called from the call site's destructors).
+- Every other routine that touches those globals has no direct caller: the static constructor and destructor, which run
+  before and after the game.
+- The builder publishes a new instance in the cache entry (`+0x20`) before the call that reads the template into it
+  (`call [rax+0x28]`), and counts a shared use with a plain `inc qword [reg+0x28]`, not an atomic.
+- None of the three calls a lock or wait import, so the engine serializes nothing around them itself.
+
 The fixture heap_swap.bin holds the five routines with their external references, from the reviewed manifest only.
 """
 import argparse
 import hashlib
 import json
+import re
 import struct
 from pathlib import Path
 
@@ -26,7 +39,7 @@ import capstone
 import pefile
 
 from binary_query import Binary
-from code_patches import external_records, text_section
+from code_patches import external_records, rip_users, routine_of, string_rva, text_section
 from extract_test_kernels import externals
 from fleet_kernels import kernel_size
 
@@ -87,6 +100,87 @@ def classify(binary, rva, slots, handle):
                         return 'calloc_base' if zero else 'malloc_base'
                     return {v: n for n, v in IMPORT_OF.items() if n not in ('malloc_base', 'calloc_base')}[name]
     return None
+
+
+LOCK_IMPORTS = ('AcquireSRWLockExclusive', 'AcquireSRWLockShared', 'EnterCriticalSection', 'TryEnterCriticalSection',
+                'WaitForSingleObject', 'WaitForMultipleObjects', 'SleepConditionVariableSRW', 'SleepConditionVariableCS')
+INVALID_TRIGGER = 'Scripted Trigger %s is invalid at %s'
+
+
+def import_slots(binary, names):
+    binary.pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY['IMAGE_DIRECTORY_ENTRY_IMPORT']])
+    base = binary.pe.OPTIONAL_HEADER.ImageBase
+    return {item.address - base: item.name.decode() for entry in binary.pe.DIRECTORY_ENTRY_IMPORT
+            for item in entry.imports if item.name and item.name.decode() in names}
+
+
+def writable_rva(binary, rva):
+    return any(s.Characteristics & 0x80000000 and s.VirtualAddress <= rva < s.VirtualAddress + s.Misc_VirtualSize
+               for s in binary.pe.sections)
+
+
+def instance_cache(binary, text_rva, text):
+    """The engine's shared scripted trigger instances: the builder, the cache's lookup and release, and the evidence
+    that the builder publishes before it fills and that nothing serializes them (C-108)."""
+    message = string_rva(binary, INVALID_TRIGGER)
+    builders = {routine_of(binary, r) for r, _, _ in rip_users(binary, text_rva, text, message)}
+    if len(builders) != 1:
+        raise SystemExit(f'instance cache: {len(builders)} routines format {INVALID_TRIGGER!r}')
+    build, build_size = builders.pop()
+    instructions = list(binary.cs.disasm(binary.read(build, build_size), build))
+    callees = sorted({int(i.op_str, 16) for i in instructions if i.mnemonic == 'call' and i.op_str.startswith('0x')})
+    data_of = {}
+    for callee in callees:
+        if not any(start == callee for start, _ in binary.functions):
+            continue  # a leaf routine without an unwind entry: not the cache's lookup or release, which keep frames
+        size = kernel_size(binary, callee)
+        data_of[callee] = {t for i in binary.cs.disasm(binary.read(callee, size), callee)
+                           for t in [rip_target(i)] if t is not None and writable_rva(binary, t)}
+    callees = sorted(data_of)
+    def direct_callers(target):
+        return {routine_of(binary, int(r['rva'], 16))[0] for r in binary.address_refs(target) if r['kind'] != 'rip_candidate'}
+
+    def outside_users(pair, shared):
+        """Routines other than the pair that touch the shared globals."""
+        return {routine_of(binary, rva)[0] for target in shared for rva, _, _ in rip_users(binary, text_rva, text, target)} - set(pair)
+    # The cache's pair: the two callees sharing globals that no other routine with a caller touches. (The C runtime's
+    # memset and memcpy share a CPU-feature global too, which many routines read.)
+    pairs = []
+    for a in callees:
+        for b in callees:
+            shared = sorted(data_of[a] & data_of[b]) if a < b else []
+            if shared:
+                others = outside_users((a, b), shared)
+                if not any(direct_callers(r) for r in others):
+                    pairs.append((a, b, shared, others))
+    if len(pairs) != 1:
+        raise SystemExit(f'instance cache: {len(pairs)} pairs of the builder\'s callees own their shared globals (expected 1)')
+    first, second, shared, others = pairs[0]
+    # A call from inside the callee's own run of unwind entries (a chained part, such as the lookup's growth) is itself.
+    callers = {c: {c if c <= r < c + kernel_size(binary, c) else r for r in direct_callers(c)} for c in (first, second)}
+    # The lookup is called by the builder and by itself (the table's growth); the release by the builder and others.
+    lookup = next((c for c in (first, second) if callers[c] <= {build, c}), None)
+    release = second if lookup == first else first
+    if lookup is None or not callers[release] - {build, release}:
+        raise SystemExit(f'instance cache: cannot tell the lookup from the release ({callers})')
+    others = {r for r in others if not any(c <= r < c + kernel_size(binary, c) for c in (first, second))}
+    publish = [i.address for i in instructions if i.mnemonic == 'mov' and re.fullmatch(r'qword ptr \[r\w+ \+ 0x20\], rax', i.op_str)]
+    fill = [i.address for i in instructions if i.mnemonic == 'call' and i.op_str == 'qword ptr [rax + 0x28]']
+    count = [i.address for i in instructions if i.mnemonic == 'inc' and re.fullmatch(r'qword ptr \[r\w+ \+ 0x28\]', i.op_str)]
+    if len(publish) != 1 or len(fill) != 1 or len(count) != 1 or not publish[0] < fill[0]:
+        raise SystemExit(f'instance cache: publish {publish}, fill {fill}, shared count {count}: not the reviewed shape')
+    locks = import_slots(binary, LOCK_IMPORTS)
+    for name, rva in (('builder', build), ('lookup', lookup), ('release', release)):
+        size = kernel_size(binary, rva)
+        used = sorted({locks[t] for i in binary.cs.disasm(binary.read(rva, size), rva)
+                       for t in [rip_target(i)] if i.mnemonic in ('call', 'jmp') and t in locks})
+        if used:
+            raise SystemExit(f'instance cache: the {name} calls {used}')
+    return dict(instance_build=describe(binary, build), instance_release=describe(binary, release),
+                evidence=dict(message=hex(message), lookup=hex(lookup), globals=[hex(g) for g in shared],
+                              release_callers=sorted(hex(c) for c in callers[release]),
+                              static_users=sorted(hex(r) for r in others), publish=hex(publish[0]), fill=hex(fill[0]),
+                              shared_count=hex(count[0]), lock_imports_called='none'))
 
 
 def fixture(binary, manifest_path, output):
@@ -156,11 +250,15 @@ def main():
     realloc_calls = {e['target'] for e in describe(binary, named['realloc_base'])['externals'] if e['kind'] == 'call'}
     if not {hex(named['malloc_base']), hex(named['free_base'])} <= realloc_calls:
         raise SystemExit('_realloc_base does not call _malloc_base and _free_base directly')
+    instances = instance_cache(binary, text_rva, text)
     report = dict(executable_sha256=binary.sha256, game_launched=False, status='discovery report, not a manifest',
                   mimalloc_heap=dict(**{n: describe(binary, named[n]) for n in NAMES}, crt_heap=hex(handle),
+                                     instance_build=instances['instance_build'],
+                                     instance_release=instances['instance_release'],
                                      evidence=dict(heap_initialization=hex(init),
                                                    imports={hex(k): v for k, v in sorted(slots.items())},
-                                                   only_loads_of_crt_heap=[hex(named[n]) for n in NAMES])))
+                                                   only_loads_of_crt_heap=[hex(named[n]) for n in NAMES],
+                                                   instance_cache=instances['evidence'])))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8', newline='\n')
     print('CRT heap ' + hex(handle) + ': ' + ', '.join(f'{n} {named[n]:#x}' for n in NAMES) + f'; wrote {args.output}')
