@@ -106,8 +106,8 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     // Balthazar (C9). The cursor's ETA path for the selected fleet and the hovered system, kept for 250 ms on the GUI
     // thread and drawn again (path_cache.hpp).
     cursor_eta_throttle = 1ull<<45,
-    // Melchior (2^48-2^55). New blocks of the executable's C runtime heap come from mimalloc; blocks of the old heap
-    // stay on it (heap_swap.hpp; from stellaris-engine-fixes by Anodarai, MIT; mimalloc by Microsoft, MIT).
+    // Melchior (2^48-2^55). New blocks of the executable's C runtime heap come from mimalloc, 1,793 to 2,048 bytes on pages
+    // (B-40); old blocks stay (heap_swap.hpp, block_guard.hpp; stellaris-engine-fixes by Anodarai, MIT; mimalloc, MIT).
     mimalloc_heap = 1ull << 48,
     // Melchior. Code patches from stellaris-engine-fixes (Anodarai, MIT), re-implemented (code_patch.hpp,
     // tools/ai_code_patches.py): the AI war score's distance malus counts the jumps above
@@ -183,8 +183,8 @@ enum class Feature2 : std::uint64_t {
     // Balthazar (B-35). At the fastest speed, a frame runs its batches of ticks up to the next day boundary before its
     // one GUI pass and draw, at most 100 ms of them: a day reaches the GUI once instead of twice (frame_day_batch.hpp).
     frame_day_batch = 1ull<<24,
-    // Balthazar (B-38, B-39). Diagnostic for the modded load crash: every freed mimalloc block is watched. Blocks of 3,585
-    // bytes up to 1 GiB get pages of their own, decommitted and never reused at the free, so a stale access faults at its
+    // Balthazar (B-38, B-39). Diagnostic for the modded load crash: every freed mimalloc block is watched. Blocks of 1,793
+    // to 2,048 bytes and 3,585 bytes to 1 GiB get pages, never reused after the free, so a stale access faults at its
     // instruction and is logged with its stack; smaller blocks are zeroed and held in a quarantine, and a byte written
     // while held is logged with its offset, value, class and free site. Needs mimalloc_heap. Off in a fresh install,
     // like the observers (block_guard.hpp).

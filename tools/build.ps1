@@ -160,6 +160,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Crash dump test build failed' }
 # Freed-block guard (B-38): stale and overflowing accesses to guarded blocks, caught through the production heap hooks.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" -I "$mimalloc\include" "$projectRoot\tests\block_guard_test.cpp" "$projectRoot\src\heap_swap.cpp" "$projectRoot\src\block_guard.cpp" "$out\mimalloc.o" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\block_guard_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Freed-block guard test build failed' }
+# The 2 KiB shield (B-40): the modded load crash's stale stamp replayed through the production heap hooks, before and
+# with the shield that mimalloc_heap always runs.
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" -I "$mimalloc\include" "$projectRoot\tests\stale_stamp_test.cpp" "$projectRoot\src\heap_swap.cpp" "$projectRoot\src\block_guard.cpp" "$out\mimalloc.o" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\stale_stamp_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Stale stamp test build failed' }
 # Fleet line (Balthazar): the GUI's fleet power answers kept per fleet (feature fleet_power_cache).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\fleet_power_cache_test.cpp" "$projectRoot\src\fleet_power_cache.cpp" "$projectRoot\src\gui_cache.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\fleet_power_cache_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Fleet power cache test build failed' }

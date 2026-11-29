@@ -1,10 +1,10 @@
 // Feature2::freed_block_guard (Balthazar, B-38, B-39): the diagnostic for the modded load crash, through the production
 // heap hook entries (src/heap_swap.cpp) on mimalloc, with this executable standing in for the game's image.
 //
-// Checked, for the pages: before the guard starts, every size is mimalloc's. Once it starts, 3,585 bytes up to 1 GiB get
-// pages of their own and smaller sizes stay mimalloc's; a guarded block is 16-aligned, zeroed, sized as asked and
-// writable to its end; calloc of a guarded total is guarded; no freed address is ever handed out again. The crash,
-// modelled on pages: a 32-bit store of 0x1e87a at +0x80 of a freed 4,000-byte block must not reach any live block, and the
+// Checked, for the pages: before the guard starts, every size is mimalloc's. Once it starts, 1,793 to 2,048 bytes (the
+// shield's class, B-40) and 3,585 bytes up to 1 GiB get pages of their own and other sizes stay mimalloc's; a guarded
+// block is 16-aligned, zeroed, sized as asked and writable to its end; calloc of a guarded total is guarded; no freed
+// address is ever handed out again. The crash, modelled on pages: a 32-bit store of 0x1e87a at +0x80 of a freed 4,000-byte block must not reach any live block, and the
 // log must name the storing instruction, the offset, the size, the value, and where the block was allocated and freed. A
 // second instruction storing into the same freed block is caught too, a stale read sees zeros and is logged as a read,
 // stores past a block's end are overflows, a second free is logged and ignored, repeats are counted. realloc out of the
@@ -124,15 +124,17 @@ int main() {
     log_path = std::wstring(folder) + L"smt_block_guard_test_" + std::to_wstring(GetCurrentProcessId()) + L".log";
     DeleteFileW(log_path.c_str());
     check(smt::start_block_guard(GetModuleHandleW(nullptr), log_path.c_str()), "the guard starts");
-    check(has(read_log(), "{\"start\":\"freed_block_guard\",\"pages\":[3585,1073741824]"), "the log opens with its start line");
+    check(has(read_log(), "{\"start\":\"freed_block_guard\",\"mode\":\"diagnostic\",\"pages\":[[1793,2048],[3585,1073741824]]"),
+          "the log opens with its start line");
 
     // ---- Pages ----
-    // Sizes: 3,585 bytes up to 1 GiB get pages; smaller sizes stay mimalloc's.
-    for (std::size_t size : {std::size_t{64}, std::size_t{216}, std::size_t{512}, std::size_t{3584}, std::size_t{3585},
+    // Sizes: 1,793 to 2,048 bytes and 3,585 bytes up to 1 GiB get pages; other sizes stay mimalloc's.
+    for (std::size_t size : {std::size_t{64}, std::size_t{216}, std::size_t{512}, std::size_t{1792}, std::size_t{1793},
+                             std::size_t{1900}, std::size_t{2048}, std::size_t{2049}, std::size_t{3584}, std::size_t{3585},
                              std::size_t{4096}, std::size_t{0x3000}, std::size_t{1} << 20, (std::size_t{1} << 20) + 1,
                              std::size_t{64} << 20}) {
         void* p = smt::malloc_base_entry(size);
-        const bool guarded = size >= 3585;
+        const bool guarded = size >= 3585 || (size >= 1793 && size <= 2048);
         char what[96];
         std::snprintf(what, sizeof what, "%zu bytes are %s", size, guarded ? "page-guarded" : "mimalloc's");
         check(p && smt::guard_owns(p) == guarded && smt::heap_swap_owns(p) == !guarded, what);
@@ -282,7 +284,7 @@ int main() {
     // A block realloc moves is quarantined.
     auto* small = static_cast<unsigned char*>(smt::malloc_base_entry(300));
     for (int i = 0; i < 300; ++i) small[i] = static_cast<unsigned char>(i);
-    auto* bigger = static_cast<unsigned char*>(smt::realloc_base_entry(small, 2000));
+    auto* bigger = static_cast<unsigned char*>(smt::realloc_base_entry(small, 1500));
     kept = bigger != small && smt::heap_swap_owns(bigger);
     for (int i = 0; i < 300; ++i) kept = kept && bigger[i] == static_cast<unsigned char>(i);
     check(kept, "realloc that moves a mimalloc block keeps the contents");

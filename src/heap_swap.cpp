@@ -179,7 +179,7 @@ extern "C" void* smt_calloc_base_hook(std::size_t count, std::size_t size, const
 }
 
 namespace {
-// A mimalloc block's free: held by the freed-block guard's quarantine while it is on, else mimalloc's at once.
+// A mimalloc block's free: held by the freed-block guard's quarantine while the diagnostic is on, else mimalloc's at once.
 void release_block(void* block, const std::uintptr_t* slot) noexcept {
     if(code_end) record_free(block,slot);
     if(!quarantine_free(block,slot)) mi_free(block);
@@ -194,9 +194,10 @@ extern "C" void* smt_realloc_base_hook(void* block, std::size_t size, const std:
         release_block(block,slot);
         return nullptr;
     }
-    if(block_guard_active) {
-        // With the guard on, a block realloc moves is freed through the guard too: the new block is the guard's when its
-        // size is, and the old one is quarantined. A block that grows in place is not freed.
+    if(block_guard_quarantines || block_guard_wants(size)) {
+        // With the diagnostic on, a block realloc moves is freed through the guard too: the new block is the guard's when
+        // its size is, and the old one is quarantined. With the shield alone, only a move into the shielded class comes
+        // here, so that class never lies in a mimalloc page. A block that grows in place is not freed.
         if(mi_expand(block,size)) return block;
         void* moved=smt_malloc_base_hook(size,slot);
         if(!moved) return nullptr;                                         // as the C runtime: the old block stays

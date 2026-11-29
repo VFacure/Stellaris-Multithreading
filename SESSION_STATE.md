@@ -2,6 +2,61 @@
 
 Updated 2026-11-29.
 
+## 2026-11-29 (B-40, Balthazar): the modded load crash's stale stamp, found and shielded
+
+Nothing ran in the game. The evidence, the readings ruled out and the fix are in `research/B-40 Stale Stamp.md`.
+
+- **What the engine does** (the Star's three guarded boots of `4d451bd1…`, all crashed, and our own minidumps). With
+  the 61 mods, the game's load thread keeps pointers to objects of mimalloc's 2,048-byte class (1,793 to 2,048 bytes
+  asked for) after their free, and later stores one 32-bit value (about `0x1e848` + 0 to 0xe2) at **+0x280** of each.
+  - **Boot 2's dump:** `0x1e870` at +0x280 of four consecutive 2,048-byte slots of a 64 KiB page that mimalloc had
+    since given to 896-byte objects. They cut those objects at +0, +0x100, +0x200 and +0x300. The first is the crash's
+    vtable (`0x7ff60001e870`, read at `+0x3da46b`).
+  - **Boot 1:** the same at two slots.
+  - **Boot 3:** a vector's data pointer at +0x10 (`0x5fb0001e8f1`, `+0x43f096`).
+  - **The guard v2 logs:** the quarantine held every freed block of 3,584 bytes or less for 4 Mi frees and found the
+    stamp only in 2,048-byte blocks freed by the script-text splicer `0xc08510` (and one 64-byte block at the same
+    `≡ 0x280 mod 0x800` address). So the stamped objects died more than 4 Mi frees before the stamps, and those
+    buffers are later tenants, not the writer's objects.
+- **Ruled out:** the item's "script reader writes into its freed text buffers" (above); "the Win32 heap makes it
+  harmless" (a model of the sequence on a low-fragmentation Win32 heap hits live 896-byte objects in 19 of 20 runs,
+  mimalloc in 20 of 20); this DLL (no 32-bit store at +0x280 that fits; `alloc_cache` keeps only 128 KB to 8 MB).
+- **Not named:** the storing instruction. The game has 621 32-bit stores at +0x280 and none fits statically. The fix
+  logs it at its first stamp.
+- **The fix, the 2 KiB class's shield** (`src/block_guard.*`, started from `src/extension.cpp` with `mimalloc_heap`):
+  - Every block of 1,793 to 2,048 bytes gets a page of its own in a 1 TiB region, decommitted at its free and never
+    handed out again.
+  - A stale store faults, is logged once per instruction as an `after_free` trip in `stellaris_mt_guard.log` (the
+    instruction, offset, size, value, allocation and free sites, stack), and goes into a scratch page.
+  - No quarantine, no other size paged; realloc stays `mi_realloc` unless the new size is the class.
+    `freed_block_guard = on` still gives the whole diagnostic, now with this class paged too.
+  - **Cost:** about 2.4 µs per allocation and free of the class instead of about 40 ns, and the class's live memory
+    doubles. Its rate in play is not measured: the 10-year step P will show it.
+- **Proof.** `tests/stale_stamp_test.cpp` (new, in `tools/test.ps1`, group `mimalloc_heap`), through the production hook
+  entries: on plain mimalloc every replay's stamps change live 896-byte objects (up to 31); with the shield none do,
+  all 160 stamps fault, and the log names the instruction, `0x280`, `1900` and `0x1e870`. It also covers sizes,
+  calloc, realloc in and out of the class, and eight threads. 5 of 5 mutations caught (scratch copies of `src/`).
+  `tests/block_guard_test.cpp` expects the diagnostic's two ranges.
+- **For the Star:**
+  - boot `build-merged` with the 61 mods 6 times (`mimalloc_heap = on`, `freed_block_guard = off`, every other feature
+    as released), and send `stellaris_mt_guard.log` and any crash log or dump;
+  - then the 10-year step P from 2352 on vanilla, for the speed.
+- **Builds** (unmodified `tools\build.ps1`, the one old warning). Suites 87 of 87 on each.
+  - `build-balthazar\`: `stellaris_mt.dll` `fc9307ba1b68c7397277a85b8ae7167fbec4ff6783d371728ac3970c17131cbd`, `winmm.dll` `10137fa51331aab997c39f6308c66792030dc11f34fe8e7fd4c2610c5a56af4b` (`validation_build-balthazar.json`).
+  - `build-merged\`: `stellaris_mt.dll` `c2b851c3a68631f2768daa4a8c19c5cb62ae0d64e9c751434cfe22472b1002cb`, `winmm.dll` `8b28d38a1abd6f9d16d0afb1fb6cd5b5cf201a30832f41f7ec1f987bb5d73567`, `stellaris_mt.ini` `b45c79e6…`
+    (unchanged; `validation_build-merged.json`).
+  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_B-39/` (B-39's `4d451bd1…`, `a6c27f64…`,
+    `b45c79e6…`, its suite record and `SHA256SUMS`). It replaces `rollback_build-merged_B-38/`, deleted by plan
+    (5 files, 7,209,489 bytes).
+  - **Not deployed:** the game folder holds no extension (the Star restored it after its boots), and the boots are the
+    Star's to run.
+- Files, mine:
+  - `src/block_guard.*`, `src/heap_swap.cpp` (realloc), `src/extension.cpp` (the shield's start), `src/smt_api.hpp`
+    (two feature comments);
+  - `tests/stale_stamp_test.cpp` (new), `tests/block_guard_test.cpp`, the test's lines in `tools/build.ps1` and
+    `tools/test.ps1`;
+  - the 4.6.0 manifest notes, FEATURES.md (regenerated), CHANGELOG, BACKLOG I12's status, `research/B-40 Stale Stamp.md`.
+
 ## 2026-11-29 (B-39, Balthazar): the freed-block guard went blind mid-load; rebuilt so it cannot
 
 Nothing ran in the game. The evidence and the design are in `research/B-39 Guard Blind Spot.md`.

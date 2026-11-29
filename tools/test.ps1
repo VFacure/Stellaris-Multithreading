@@ -163,6 +163,8 @@ try {
     Invoke-RecordedTest 'crash evidence: a complete minidump, written without freezing the process' "$out\crash_dump_test.exe" @()
     # Freed-block guard (B-38): the diagnostic for the modded load crash, through the production heap hooks.
     Invoke-RecordedTest 'freed-block guard: stores into freed blocks and past block ends caught and logged, threads' "$out\block_guard_test.exe" @() 'freed_block_guard'
+    # The 2 KiB shield (B-40): the modded load crash's stale stamp lands in live objects on plain mimalloc, in none with it.
+    Invoke-RecordedTest 'mimalloc heap: the stale stamp into freed 2 KiB objects reaches no live block, and is named' "$out\stale_stamp_test.exe" @() 'mimalloc_heap'
     # Fleet power cache (Balthazar): fixture from tools\fleet_power_cache.py --fixture.
     Invoke-RecordedTest 'fleet power cache: the engine CalcMilitaryPower behind the GUI-site cache, differential' "$out\fleet_power_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_power_cache.bin") 'fleet_power_cache'
     Invoke-RecordedTest 'fleet upgrade cache: the upgrade button answer with the engine CString append, differential' "$out\fleet_upgrade_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_upgrade_cache.bin") 'fleet_upgrade_cache'

@@ -10,14 +10,14 @@
 //
 // With this bit on, every block that mimalloc_heap serves is watched after its free, in one of two ways:
 //
-// - Pages (3,585 bytes up to 1 GiB). The block gets pages of its own instead: it ends where its last page ends, and the
+// - Pages (1,793 to 2,048 bytes, and 3,585 bytes up to 1 GiB). The block gets pages of its own instead: it ends where its last page ends, and the
 //   page after it is never committed. A freed block's pages are decommitted and their addresses are never handed out
 //   again. So a read or write into a block after its free, or past its end, faults at the instruction that makes it.
 //   The fault is logged (the instruction, the thread, the code addresses on its stack, where the block was allocated
 //   and freed, the offset in the block and, for a write, the value written) and the access is let through, one
 //   instruction, into a scratch page that is decommitted again after it: a stale write lands in no live block, and a
 //   stale read sees zeros. Each distinct (instruction, kind) is logged once in full; repeats are counted.
-// - Quarantine (every smaller mimalloc block, and a larger one the pages decline). At its free the block is zeroed and
+// - Quarantine (every other mimalloc block, and one the pages decline). At its free the block is zeroed and
 //   held back from mimalloc, first in first out, until the quarantine is full. Then the oldest block is read: a byte
 //   that is no longer zero is a stale write, logged with the offset, the value there, the block's size, where it was
 //   freed, its first word at the free (a vtable names its class) and how many frees later it was read. Only then does
@@ -37,7 +37,7 @@
 // - a wild write into a live block is not seen (the guard watches freed memory and block ends only).
 //
 // The log is JSON, one object per line, `stellaris_mt_guard.log` beside the DLL:
-//   start        the page-guarded size range, the region, the budgets;
+//   start        the mode, the page-guarded size ranges, the region, the budgets;
 //   trip         the first time an (instruction, kind) is seen, `kind` one of after_free, overflow, wild;
 //   stale_write  the first time a (free site, size, offset) is found written in quarantine;
 //   count        how often a key was seen, at each power of two;
@@ -45,7 +45,18 @@
 //   double_free  a second free of a page-guarded block, logged and ignored;
 //   totals       every 2^16 guarded events (page allocations and quarantined frees), and when flushed.
 // Code addresses are "game+0x…" (the executable), "smt+0x…" (this DLL), or absolute.
+//
+// The shield (B-40, research/B-40 Stale Stamp.md): the same pages, for one size class, in production. With the
+// 61-mod playset the engine keeps pointers to objects of mimalloc's 2,048-byte class (1,793 to 2,048 bytes asked for)
+// after they are freed, and later stores a 32-bit value (about 0x1e8xx) at +0x280 of each of them. mimalloc gives an
+// emptied 64 KiB page to another size class, so those stores land inside live objects of other classes (vtables,
+// vector pointers, a trigger node's children list): the load crashes. So while mimalloc_heap is on, that class always
+// gets pages of its own, with no quarantine and no other class paged: the stale store faults, is logged once per
+// instruction as an after_free trip (which names the writer), and goes into a scratch page. The freed_block_guard bit
+// turns the shield into the whole diagnostic above, with this class paged too.
 namespace smt {
+constexpr std::size_t shield_min_bytes=1793;      // mimalloc's 2 KiB class: 1,793 to 2,048 bytes asked for
+constexpr std::size_t shield_max_bytes=2048;
 constexpr std::size_t guard_page_min_bytes=3585;  // mimalloc's 4 KiB class starts here
 constexpr std::size_t guard_page_max_bytes=std::size_t{1}<<30;
 constexpr std::size_t guard_page_bytes=4096;
@@ -57,15 +68,20 @@ constexpr std::size_t quarantine_slots=std::size_t{1}<<22;
 constexpr std::size_t quarantine_bytes=std::size_t{2}<<30;
 constexpr std::size_t quarantine_block_max_bytes=std::size_t{1}<<20;
 
-// Reserves the region and the quarantine, opens `log_path` and installs the fault handler. `image` is the game's
-// module: its executable sections are the code that names a site. False when any step fails; nothing is guarded then.
-// Call once, before the heap hooks are enabled.
-bool start_block_guard(const void* image, const wchar_t* log_path) noexcept;
+// shield: pages for 1,793 to 2,048 bytes only. diagnostic: those, 3,585 bytes up to 1 GiB, and the quarantine.
+enum class GuardMode { shield, diagnostic };
 
-// True once start_block_guard succeeded. Read on every heap call: a plain load.
+// Reserves the region (and, for the diagnostic, the quarantine), opens `log_path` and installs the fault handler.
+// `image` is the game's module: its executable sections are the code that names a site. False when any step fails;
+// nothing is guarded then. Call once, before the heap hooks are enabled.
+bool start_block_guard(const void* image, const wchar_t* log_path, GuardMode mode=GuardMode::diagnostic) noexcept;
+
+// True once start_block_guard succeeded. Read on every heap call: plain loads.
 extern bool block_guard_active;
+extern bool block_guard_quarantines;   // the diagnostic: larger sizes paged, smaller blocks quarantined
 inline bool block_guard_wants(std::size_t size) noexcept {
-    return block_guard_active && size-guard_page_min_bytes<=guard_page_max_bytes-guard_page_min_bytes;
+    return block_guard_active && (size-shield_min_bytes<=shield_max_bytes-shield_min_bytes ||
+                                  (block_guard_quarantines && size-guard_page_min_bytes<=guard_page_max_bytes-guard_page_min_bytes));
 }
 
 // A new zeroed block of `size` bytes, or nullptr when the guard will not serve it (budget, region or commit): the caller
@@ -80,8 +96,9 @@ std::size_t guard_size(const void* block) noexcept;
 // `fallback` allocates when the guard does not serve the new size. Size 0 frees and returns nullptr.
 void* guard_reallocate(void* block, std::size_t size, const std::uintptr_t* slot, void* (*fallback)(std::size_t)) noexcept;
 
-// The free of a mimalloc block while the guard is on: the block is zeroed and held; the oldest held blocks are checked
-// and given back to mimalloc. False when the block is not held (too large, or the guard is off): free it yourself.
+// The free of a mimalloc block while the diagnostic is on: the block is zeroed and held; the oldest held blocks are
+// checked and given back to mimalloc. False when the block is not held (too large, the shield, or the guard is off):
+// free it yourself.
 bool quarantine_free(void* block, const std::uintptr_t* slot) noexcept;
 // Checks every held block and gives it back to mimalloc, as if each had reached the end of the quarantine.
 void drain_quarantine() noexcept;

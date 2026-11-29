@@ -527,15 +527,20 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                              [](std::uintptr_t block) { smt::crash_dump_now("heap",block); });
         // Where a reported block was freed (B-37). Without it the report still names the block.
         smt::heap_swap_trace_frees(base);
-        // The freed-block guard (B-38, block_guard.hpp): a diagnostic inside these hooks, off in a fresh install. Its
-        // log sits beside the DLL. A guard that cannot start leaves the heap as it is, and says so in the crash log.
-        if(config.features2&smt::bit(smt::Feature2::freed_block_guard)) {
+        // The 2 KiB class's shield (B-40, block_guard.hpp), always with these hooks: that class gets pages of its own, so
+        // the engine's stale stores into freed objects of it land in no live block. The freed_block_guard bit (B-38) makes
+        // it the whole diagnostic, off in a fresh install. The log sits beside the DLL. A guard that cannot start leaves
+        // the heap as it is, and says so in the crash log.
+        {
+            const bool diagnostic=(config.features2&smt::bit(smt::Feature2::freed_block_guard))!=0;
             wchar_t guard_log[1024];
             const DWORD n=GetModuleFileNameW(pinned,guard_log,1024);
             wchar_t* slash=n && n<1000?std::wcsrchr(guard_log,L'\\'):nullptr;
             if(slash) std::wcscpy(slash+1,L"stellaris_mt_guard.log");
-            if(!slash || !smt::start_block_guard(base,guard_log))
-                smt::crash_note("freed_block_guard: could not start (region, log or handler); the heap runs unguarded");
+            if(!slash || !smt::start_block_guard(base,guard_log,diagnostic?smt::GuardMode::diagnostic:smt::GuardMode::shield))
+                smt::crash_note(diagnostic?"freed_block_guard: could not start (region, log or handler); the heap runs unguarded"
+                                          :"mimalloc_heap: the 2 KiB shield could not start (region, log or handler); that class "
+                                           "stays mimalloc's");
         }
     } else if(config.features2&smt::bit(smt::Feature2::freed_block_guard)) {
         smt::crash_note("freed_block_guard: needs mimalloc_heap on; nothing is guarded");

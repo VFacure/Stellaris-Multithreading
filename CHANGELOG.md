@@ -5,6 +5,15 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **The modded load crash's writer is caught in the act and made harmless** (I12, Balthazar, B-40). With the owner's 61
+  mods, the game keeps pointers to some objects of about 2 KB after it has freed them, and later writes a number into
+  each of them. mimalloc soon reuses that memory for objects of other sizes, so the number landed inside live ones and
+  the load crashed. `mimalloc_heap` now gives every block of 1,793 to 2,048 bytes a memory page of its own, never reused
+  after its free: the late write stops harmlessly at the instruction that makes it, the game goes on, and
+  `stellaris_mt_guard.log` names that instruction. Every other size stays on mimalloc. A block of that size costs about
+  2.4 µs to allocate and free instead of about 0.04 µs; the Star's 10-year run measures what that costs the game.
+  - The crash was reproduced in a test: on plain mimalloc the late writes change up to 31 live objects per replay, and
+    with the change none. Details: `research/B-40 Stale Stamp.md`.
 - **A diagnostic switch for the modded load crash: `freed_block_guard`** (I12, Balthazar, B-38, B-39). It is off in a
   fresh install and needs `mimalloc_heap` on. Every block freed while it is on is watched until long after its free:
   - blocks of 3,585 bytes up to 1 GiB get memory pages of their own, never reused, so a write into one after its free
