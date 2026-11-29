@@ -8,12 +8,20 @@
 // refuses an overflowing size; realloc of NULL allocates, realloc to 0 frees and returns NULL, contents survive growth
 // and shrinking; free(NULL) does nothing; msize(NULL) takes the engine's invalid-parameter path; _realloc_base's own
 // calls to _malloc_base and _free_base reach the hooks; four threads allocating and freeing each other's blocks.
+//
+// The player path (C-107): the loader starts the swap at WinMain, before the game makes its threads. 512 threads made
+// after the swap, eight at a time, free, size and reallocate blocks of the old heap and each other's, and exit with a
+// fiber-local callback that frees and allocates after mimalloc's own thread exit, as the C runtime's per-thread data
+// does. mimalloc's free list checks must report nothing. Then a write into a freed block (the 2026-11-29 crash): the
+// allocations that follow must go on, the corruption must be reported with the block's address, and a heap dump must be
+// written. A child process that faults must leave stellaris_mt_crash.dmp and a line naming the fault.
 // Usage: heap_swap_test.exe <build-id> <heap_swap.bin>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "MinHook.h"
 #include "build_adapter.hpp"
 #include "heap_swap.hpp"
+#include "crash_dump.hpp"
 #include "mimalloc.h"
 #include "relocated_routine.hpp"
 #include <atomic>
@@ -43,7 +51,61 @@ static int zero() { return 0; }
 static void invalid_parameter() { ++invalid_parameters; }
 static void map_os_error(unsigned long) {}
 
+static std::atomic<long> reports{0}, faults{0};
+static std::atomic<std::uintptr_t> faulted_block{0};
+static char last_report[640];
+static void count_report(const char* line) {
+    ++reports;
+    std::snprintf(last_report, sizeof(last_report), "%s", line);
+    smt::crash_note(line);
+}
+static void count_fault(std::uintptr_t block) {
+    ++faults;
+    faulted_block = block;
+    smt::crash_dump_now("heap", block);
+}
+
+// Without the free list checks, mi_malloc follows the overwritten link and faults; this names that failure.
+static LONG CALLBACK fail_on_fault(EXCEPTION_POINTERS* pointers) {
+    if (pointers->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION) return EXCEPTION_CONTINUE_SEARCH;
+    std::fprintf(stderr, "FAIL: an allocation after a write into a freed block faulted (C-107, exception at %p)\n",
+                 pointers->ExceptionRecord->ExceptionAddress);
+    std::fflush(stderr);
+    TerminateProcess(GetCurrentProcess(), 1);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+static std::wstring own_folder() {
+    wchar_t path[MAX_PATH];
+    const DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    std::wstring folder(path, n);
+    return folder.substr(0, folder.find_last_of(L"\\/") + 1);
+}
+
+static std::string read_file(const std::wstring& path) {
+    std::string text;
+    if (FILE* f = _wfopen(path.c_str(), L"rb")) {
+        char buffer[4096];
+        std::size_t n;
+        while ((n = std::fread(buffer, 1, sizeof(buffer), f)) > 0) text.append(buffer, n);
+        std::fclose(f);
+    }
+    return text;
+}
+
+// The child: crash evidence on, then a write to an unmapped address.
+static int crash_child(const std::wstring& folder) {
+    if (!smt::install_crash_dump(folder.c_str())) return 3;
+    volatile int* nowhere = reinterpret_cast<int*>(0x10);
+    *nowhere = 1;
+    return 4;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 3 && std::strcmp(argv[1], "--crash-child") == 0) {
+        const std::string narrow(argv[2]);
+        return crash_child(std::wstring(narrow.begin(), narrow.end()));
+    }
     if (argc != 3) { std::fprintf(stderr, "usage: heap_swap_test <build-id> <heap_swap.bin>\n"); return 2; }
     const auto* build = smt::find_build_id(argv[1]);
     check(build && build->mimalloc_heap.malloc_base.size, "the build offers mimalloc_heap");
@@ -124,6 +186,23 @@ int main(int argc, char** argv) {
         blocks.push_back({p, n, seed, true});
     }
     check(heap_allocs == 300, "the plain engine reached HeapAlloc");
+    // Kept for the player path: old blocks that threads made after the swap free, size and reallocate.
+    std::vector<Block> kept_old;
+    for (int i = 0; i < 400; ++i) {
+        const std::size_t n = 1 + random() % 3000;
+        auto* p = static_cast<unsigned char*>(engine_malloc(n));
+        check(p && !smt::heap_swap_owns(p), "an old block for the player path");
+        const auto seed = static_cast<unsigned char>(random());
+        fill(p, n, seed);
+        kept_old.push_back({p, n, seed, true});
+    }
+
+    // Crash evidence and the heap report, as SMT_Initialize sets them before it enables the hooks.
+    const std::wstring dumps = own_folder() + L"heap_swap_test_evidence\\";
+    CreateDirectoryW(dumps.c_str(), nullptr);
+    for (const wchar_t* name : {L"stellaris_mt_heap.dmp", L"stellaris_mt_crash.dmp", L"stellaris_mt_crash.txt"}) DeleteFileW((dumps + name).c_str());
+    check(smt::install_crash_dump(dumps.c_str()), "crash evidence installs");
+    smt::heap_swap_watch(&count_report, &count_fault);
 
     // The swap.
     check(MH_Initialize() == MH_OK, "MinHook");
@@ -224,9 +303,156 @@ int main(int argc, char** argv) {
     check(wrong == 0, "four threads freeing each other's blocks");
     check(heap_allocs == allocs_at_swap, "the threads never reached HeapAlloc");
 
+    // The player path: threads made after the swap, eight at a time, 64 rounds, over the old heap's blocks and their own.
+    struct Shared { unsigned char* p; std::size_t size; unsigned char seed; bool old; };
+    std::vector<Shared> pool;
+    for (const auto& b : kept_old) pool.push_back({b.p, b.size, b.seed, true});
+    kept_old.clear();
+    // The C runtime's per-thread data: allocated as the thread starts, freed by a fiber-local callback as it exits,
+    // after mimalloc's own callback (registered when mimalloc started) has given the thread's heap up.
+    static Free fls_free = nullptr;
+    static Malloc fls_malloc = nullptr;
+    static std::atomic<long> fls_exits{0};
+    fls_free = engine_free;
+    fls_malloc = engine_malloc;
+    const DWORD fls = FlsAlloc([](void* data) {
+        if (!data) return;
+        fls_free(data);
+        void* late = fls_malloc(40);  // a thread that allocates after its heap was given up
+        if (late) std::memset(late, 0x5a, 40);
+        fls_free(late);
+        ++fls_exits;
+    });
+    check(fls != FLS_OUT_OF_INDEXES, "a fiber-local slot for the per-thread data");
+    long old_freed_by_threads = 0;
+    for (int round = 0; round < 64; ++round) {
+        std::vector<std::thread> threads;
+        for (int t = 0; t < 8; ++t) threads.emplace_back([&, seed = static_cast<unsigned>(round * 8 + t + 100)] {
+            std::mt19937 r(seed);
+            void* per_thread = engine_malloc(96);
+            if (!per_thread || !smt::heap_swap_owns(per_thread)) ++wrong;
+            FlsSetValue(fls, per_thread);
+            for (int i = 0; i < 1500; ++i) {
+                const auto op = r() % 10;
+                Shared b{};
+                {
+                    std::lock_guard<std::mutex> guard(lock);
+                    if (op >= 4 && !pool.empty()) {
+                        const std::size_t k = r() % pool.size();
+                        b = pool[k];
+                        pool[k] = pool.back();
+                        pool.pop_back();
+                    }
+                }
+                if (!b.p) {
+                    const std::size_t n = r() % 4 ? 1 + r() % 512 : 1 + r() % 140000;
+                    auto* p = static_cast<unsigned char*>(op == 0 ? engine_calloc(1, n) : engine_malloc(n));
+                    if (!p || !smt::heap_swap_owns(p)) { ++wrong; continue; }
+                    const auto s8 = static_cast<unsigned char>(r());
+                    fill(p, n, s8);
+                    std::lock_guard<std::mutex> guard(lock);
+                    pool.push_back({p, n, s8, false});
+                    continue;
+                }
+                if (!intact(b.p, b.size, b.seed)) ++wrong;
+                if (op < 7) {
+                    engine_free(b.p);
+                    if (b.old) { std::lock_guard<std::mutex> guard(lock); ++old_freed_by_threads; }
+                    continue;
+                }
+                if (op < 9) {
+                    const std::size_t n = 1 + r() % 6000;
+                    auto* p = static_cast<unsigned char*>(engine_realloc(b.p, n));
+                    if (!p || smt::heap_swap_owns(p) == b.old || !intact(p, n < b.size ? n : b.size, b.seed)) { ++wrong; continue; }
+                    b = {p, n, static_cast<unsigned char>(r()), b.old};
+                    fill(b.p, b.size, b.seed);
+                } else {
+                    const std::size_t size = engine_msize(b.p);
+                    if (b.old ? size != b.size : size < b.size) ++wrong;
+                }
+                std::lock_guard<std::mutex> guard(lock);
+                pool.push_back(b);
+            }
+        });
+        for (auto& thread : threads) thread.join();
+    }
+    for (const auto& b : pool) {
+        check(intact(b.p, b.size, b.seed), "a block outlives the threads with its contents");
+        if (b.old) ++old_freed_by_threads;
+        engine_free(b.p);
+    }
+    pool.clear();
+    check(wrong == 0, "512 threads made after the swap, over old and new blocks");
+    check(fls_exits == 512, "every thread's per-thread data was freed, and a block allocated, after mimalloc's thread exit");
+    check(old_freed_by_threads == 400, "every old block was freed once");
+    check(heap_allocs == allocs_at_swap, "the player path never reached HeapAlloc");
+    check(reports == 0 && faults == 0 && smt::heap_swap_corruptions() == 0,
+          std::string("mimalloc's free list checks found nothing on the player path: ") + last_report);
+
+    // A write into a freed block (C-107). On a thread of its own, so the page is that thread's alone.
+    AddVectoredExceptionHandler(1, &fail_on_fault);
+    std::uintptr_t written_block = 0;
+    std::atomic<int> after{0};
+    std::thread([&] {
+        constexpr std::size_t size = 48;
+        unsigned char* page_blocks[64];
+        for (auto& p : page_blocks) p = static_cast<unsigned char*>(engine_malloc(size));
+        for (auto* p : page_blocks) engine_free(p);
+        // The engine still holds the last block it freed and writes into it: two modifier entries, as in I11.
+        const std::uint32_t entries[4] = {3000, 47, 4000, 57};
+        std::memcpy(page_blocks[63], entries, sizeof(entries));
+        written_block = reinterpret_cast<std::uintptr_t>(page_blocks[63]);
+        for (int i = 0; i < 400; ++i) {
+            auto* p = static_cast<unsigned char*>(engine_malloc(size));
+            if (!p || !smt::heap_swap_owns(p)) return;
+            std::memset(p, 0x77, size);
+            ++after;
+        }
+    }).join();
+    check(after == 400, "allocations go on after a write into a freed block");
+    check(faults == 1 && smt::heap_swap_corruptions() == 1, "the corrupted free list entry is reported once");
+    check(faulted_block == written_block, "the report names the block that was written into");
+    check(std::strstr(last_report, "corrupted free list entry") != nullptr, std::string("the report says what it found: ") + last_report);
+    const std::string heap_dump = read_file(dumps + L"stellaris_mt_heap.dmp");
+    check(heap_dump.size() > 4096 && heap_dump.compare(0, 4, "MDMP") == 0, "a heap dump was written");
+    check(read_file(dumps + L"stellaris_mt_crash.txt").find("corrupted free list entry") != std::string::npos,
+          "stellaris_mt_crash.txt has the report");
+    check(smt::heap_swap_checks_free_lists(), "this mimalloc checks its free lists");
+
+    // A fault: the child writes to an unmapped address with the evidence installed.
+    {
+        const std::wstring child_folder = dumps + L"child\\";
+        CreateDirectoryW(child_folder.c_str(), nullptr);
+        DeleteFileW((child_folder + L"stellaris_mt_crash.dmp").c_str());
+        DeleteFileW((child_folder + L"stellaris_mt_crash.txt").c_str());
+        wchar_t self[MAX_PATH];
+        GetModuleFileNameW(nullptr, self, MAX_PATH);
+        std::wstring command = L"\"" + std::wstring(self) + L"\" --crash-child \"" + child_folder + L"\"";
+        STARTUPINFOW startup{};
+        startup.cb = sizeof(startup);
+        PROCESS_INFORMATION process{};
+        // No Windows Error Reporting window for the child's deliberate fault (the mode is inherited).
+        const UINT modes = SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+        check(CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process), "start the crash child");
+        SetErrorMode(modes);
+        check(WaitForSingleObject(process.hProcess, 120000) == WAIT_OBJECT_0, "the crash child ends");
+        DWORD code = 0;
+        GetExitCodeProcess(process.hProcess, &code);
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+        check(code == EXCEPTION_ACCESS_VIOLATION, "the child died of its fault (the handler lets it go on), exit " + std::to_string(code));
+        const std::string dump = read_file(child_folder + L"stellaris_mt_crash.dmp");
+        check(dump.size() > 4096 && dump.compare(0, 4, "MDMP") == 0, "the fault wrote stellaris_mt_crash.dmp");
+        const std::string note = read_file(child_folder + L"stellaris_mt_crash.txt");
+        check(note.find("crash: exception 0xc0000005") != std::string::npos && note.find("write address 0x10,") != std::string::npos,
+              "stellaris_mt_crash.txt names the fault: " + note);
+    }
+
     MH_DisableHook(MH_ALL_HOOKS);
     MH_Uninitialize();
     std::printf("mimalloc heap: 300 old blocks kept and returned to their heap (%ld freed, %ld reallocated there), every new block "
-                "from mimalloc over 40,000 random steps and four threads; edge cases as the engine's\n", old_freed, old_reallocated);
+                "from mimalloc over 40,000 random steps and four threads; edge cases as the engine's; the player path (512 threads "
+                "after the swap, 400 old blocks, exits after mimalloc's) clean; a write into a freed block reported and survived, "
+                "with a heap dump; a fault leaves a crash dump\n", old_freed, old_reallocated);
     return 0;
 }

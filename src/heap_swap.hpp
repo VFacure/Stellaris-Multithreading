@@ -15,6 +15,13 @@
 // The hooks stay for the life of the process. Turning them off would hand mimalloc blocks to the Win32 heap, so the
 // multiplayer latch keeps them (an allocator changes no game result).
 //
+// Corruption (C-107). mimalloc keeps each free block's link to the next one in the block's first word. A write into a
+// block after the engine freed it replaces that link, and a release mimalloc that trusts it faults on the next
+// allocation of that size (the 2026-11-29 player-path crash, `mi_malloc`+0x3f). The build compiles mimalloc with
+// encoded free lists (MI_ENCODE_FREELIST, tools/build.ps1): a link that does not decode to a block of its own page is
+// reported and dropped, and the allocation goes on with the page's other lists. The few blocks behind the broken link
+// are lost to that page; the block that was written into is still handed out.
+//
 // Known difference: _msize of a mimalloc block is its usable size, which can exceed the size asked for (the Win32 heap
 // reports the size asked for). _recalloc, which zeroes from the old _msize, then leaves those extra bytes as they were.
 namespace smt {
@@ -40,4 +47,15 @@ bool heap_swap_owns(const void* block) noexcept;
 bool heap_swap_routines_match(const unsigned char* base, const BuildAdapter& build) noexcept;
 // Blocks of the old heap handed back to the engine's routines since the swap (diagnostics and tests).
 std::uint64_t heap_swap_foreign_frees() noexcept;
+
+// Routes mimalloc's error and warning messages to `report` (one line each, without a newline), counts its corruption
+// errors and calls `fault` after each one with the block its message named (0 when none). Call once, before the hooks
+// are enabled. Both run on the allocating thread, inside mimalloc: they must not allocate through the engine.
+using HeapReport = void (*)(const char* line);
+using HeapFault = void (*)(std::uintptr_t block);
+void heap_swap_watch(HeapReport report, HeapFault fault) noexcept;
+// Corrupted free list entries (and other EFAULT errors) mimalloc reported since heap_swap_watch.
+std::uint64_t heap_swap_corruptions() noexcept;
+// True when this mimalloc checks its free lists (MI_ENCODE_FREELIST).
+bool heap_swap_checks_free_lists() noexcept;
 }

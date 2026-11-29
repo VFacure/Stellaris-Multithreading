@@ -29,6 +29,8 @@ worker current whenever a task starts or finishes. Workers read it and never edi
 
 **Overnight test window (owner, 2026-11-27 01:50 until 10:20 local).** Once everything is final, the Star has full control of the machine and runs the sitting itself: boot the game, run the kit (C, then the Star's go, then B and A), read the results, turn on clean switches, test more, send fixes back to the workers, retest, and repeat as often as useful. Then deploy. A hard stop at 10:12 restores and verifies the game files and writes the owner a morning report.
 
+**All features, no partial builds (owner, 2026-11-29, definitive).** No version ships with any feature switched off, the mimalloc allocator included. The Star loops on the whole machine: run the full build on the 2352 save until it crashes, have a worker fix the cause, rebuild, and test again, until every feature runs crash-free at the full speed-up. Feature-off runs are diagnosis only.
+
 ## Owner's decisions, 2026-11-25
 - **Single-player only.** The mod refuses multiplayer. Cross-machine determinism and desync are not constraints.
   Within one game, results must still be correct: no races, no corruption, no crashes.

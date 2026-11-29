@@ -1,5 +1,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <cwchar>
 #include "MinHook.h"
 #include "build_guard.hpp"
 #include "kernels.hpp"
@@ -59,6 +60,7 @@
 #include "income_target_rounds.hpp"
 #include "fleet_intel_cache.hpp"
 #include "heap_swap.hpp"
+#include "crash_dump.hpp"
 #include <cstring>
 #include <initializer_list>
 
@@ -509,6 +511,16 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // The DLL stays resident until process exit. No unsafe hot-unload path.
     if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
                          reinterpret_cast<LPCWSTR>(&SMT_Initialize),&pinned)) return smt::system_error;
+    // Crash evidence (crash_dump.hpp): dumps and stellaris_mt_crash.txt beside this DLL. Without them the game runs on.
+    {
+        wchar_t folder[1024];
+        const DWORD n=GetModuleFileNameW(pinned,folder,1024);
+        wchar_t* slash=n && n<1024?std::wcsrchr(folder,L'\\'):nullptr;
+        if(slash) { slash[1]=L'\0'; smt::install_crash_dump(folder); }
+    }
+    if(config.features&smt::mimalloc_heap)
+        smt::heap_swap_watch([](const char* line) { smt::crash_note(line); },
+                             [](std::uintptr_t block) { smt::crash_dump_now("heap",block); });
     trace_enabled=(config.features&smt::task_trace)!=0;
     economic_enabled=(config.features&smt::economic_batch)!=0;
     if(trace_enabled && !smt::initialize_trace(SMT_TraceData,config.features))return smt::system_error;
