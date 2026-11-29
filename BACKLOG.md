@@ -31,7 +31,7 @@ worker current whenever a task starts or finishes. Workers read it and never edi
 
 **Full autonomy to the done state (owner, 2026-11-29).** The Star needs no authorization for anything that gets SMT to done (I12's definition), including disabling mods for the modded test. Nothing waits for the owner, and the owner expects to find the work either in progress or done.
 
-**Test length (owner, 2026-11-29).** Test runs are 10 game years (`-ProfileDays 3650`). 50-year runs are only for the final modded-against-unmodded benchmark in I12. No long runs to measure what one feature saves: every feature ships anyway.
+**Test length (owner, 2026-11-29).** Test runs are 10 game years (`-ProfileDays 3650`). 50-year runs are only for the final milestone in I12: a full 50-year run with no crash. If it crashes, fix the cause and run the 50 years again. Mid-progress debugging stays light. No long runs to measure what one feature saves: every feature ships anyway.
 
 **All features, no partial builds (owner, 2026-11-29, definitive).** No version ships with any feature switched off, the mimalloc allocator included. The Star loops on the whole machine: run the full build on the 2352 save until it crashes, have a worker fix the cause, rebuild, and test again, until every feature runs crash-free at the full speed-up. Feature-off runs are diagnosis only.
 
