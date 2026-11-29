@@ -13,14 +13,69 @@
 // While running, the main thread works as the game loop does (it spins rather than sleeps) and a second thread works a
 // quarter of the time, as a worker would, so the kit's CPU measure (M-67) has a busiest thread to find. SMT_FAKE_THREAD_FILE
 // names a file that gets a line with the main thread's id at each start.
+// Like the game it imports WINMM.dll, so a winmm.dll in its folder (the loader, step P of the kit) is loaded in place of the
+// system copy and starts what sits beside it. SMT_FAKE_EXIT_AT_START=<code>[:<ms>] makes it exit with that code as it
+// starts (after <ms> milliseconds), after the loader has run, as the game did in I10; with SMT_FAKE_WER_DIR it first
+// leaves a Windows Error Reporting folder there (AppCrash_stellaris.exe_<pid>\Report.wer), as Windows does for a crash.
+// SMT_FAKE_IGNORE_PAUSE=1 keeps it running when told to pause once it has run (an owner who missed the pause prompt).
+// SMT_FAKE_UNLOAD_EXTENSION=1 unloads stellaris_mt.dll after the loader started it, so its log says ok while the
+// module is gone.
+// Its entry point has the shape of the game's (Microsoft's static runtime), which the loader reads to find WinMain
+// (src/loader/game_start.hpp, I10):
+//     fake_entry:       sub rsp,28h ; call fake_cookie ; add rsp,28h ; jmp fake_common_main
+//     fake_common_main: ... lea rcx,[__ImageBase] ; call fake_winmain
+// fake_winmain, where the loader starts the extension, hands over to MinGW's own start-up (mainCRTStartup), which sets up
+// this program's C runtime and calls wmain. The build links it with -Wl,-e,fake_entry.
 // Usage: stellaris.exe <control file>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <mmsystem.h>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cwchar>
 #include <string>
+
+extern "C" void fake_cookie() {}
+asm(R"(
+    .intel_syntax noprefix
+    .text
+    .globl fake_entry
+fake_entry:
+    sub rsp,0x28
+    call fake_cookie
+    add rsp,0x28
+    .byte 0xe9
+    .long fake_common_main-.-4
+    int3
+    int3
+fake_common_main:
+    push rbx
+    sub rsp,0x20
+    xor r9d,r9d
+    xor r8d,r8d
+    xor edx,edx
+    lea rcx,[rip+__ImageBase]
+    call fake_winmain
+    int3
+fake_winmain:
+    sub rsp,0x28
+    call mainCRTStartup
+    int3
+    int3
+    int3
+    int3
+    int3
+    int3
+    int3
+    int3
+    int3
+    int3
+    int3
+    int3
+    .att_syntax prefix
+)");
 
 struct GameState {
     unsigned char head[0xc0];
@@ -69,8 +124,25 @@ static DWORD WINAPI worker(void*) {
     }
 }
 
+static void exit_at_start() {
+    wchar_t code[32], dir[1024];
+    if (!GetEnvironmentVariableW(L"SMT_FAKE_EXIT_AT_START", code, 32)) return;
+    if (const wchar_t* delay = std::wcschr(code, L':')) Sleep(std::wcstoul(delay + 1, nullptr, 10));
+    if (GetEnvironmentVariableW(L"SMT_FAKE_WER_DIR", dir, 1024)) {
+        const std::wstring report = std::wstring(dir) + L"\\AppCrash_stellaris.exe_" + std::to_wstring(GetCurrentProcessId());
+        CreateDirectoryW(report.c_str(), nullptr);
+        if (FILE* file = _wfopen((report + L"\\Report.wer").c_str(), L"wb")) { std::fputs("EventType=APPCRASH\r\nSig[0].Value=stellaris.exe\r\n", file); std::fclose(file); }
+    }
+    ExitProcess(static_cast<UINT>(std::wcstoul(code, nullptr, 10)));
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc != 2) return 2;
+    timeGetTime();  // the WINMM.dll import, as the game has it
+    exit_at_start();
+    wchar_t unload[8] = {};
+    if (GetEnvironmentVariableW(L"SMT_FAKE_UNLOAD_EXTENSION", unload, 8) && unload[0] == L'1')
+        if (HMODULE extension = GetModuleHandleW(L"stellaris_mt.dll")) FreeLibrary(extension);
     Sleep(300);  // the save loads
     touch_owner_files();
     wchar_t thread_file[1024];
@@ -84,8 +156,13 @@ int wmain(int argc, wchar_t** argv) {
     smt_fake_game_state = &state;
     ULONGLONG last = GetTickCount64();
     bool saved = false;
+    wchar_t ignore_text[8] = {};
+    const bool ignore_pause = GetEnvironmentVariableW(L"SMT_FAKE_IGNORE_PAUSE", ignore_text, 8) && ignore_text[0] == L'1';
+    std::string last_run;
     for (;;) {
-        const std::string control = read_control(argv[1]);
+        std::string control = read_control(argv[1]);
+        if (control.rfind("run:", 0) == 0) last_run = control;
+        else if (ignore_pause && control == "paused" && !last_run.empty()) control = last_run;
         if (control == "close") return 0;
         wchar_t dir[1024];
         if (control == "save" && !saved && GetEnvironmentVariableW(L"SMT_FAKE_SAVE_DIR", dir, 1024)) {

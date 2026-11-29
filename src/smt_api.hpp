@@ -223,7 +223,10 @@ enum Status : std::uint32_t {
     // The game is in a multiplayer session (the engine's own is_multiplayer reads true). Nothing is hooked: the mod
     // is single-player only. Parallel features also re-check this before every split, so a session that becomes
     // multiplayer later runs the original code (parallel_guard.hpp).
-    multiplayer_session=8
+    multiplayer_session=8,
+    // The game's C runtime has not started: its heap handle is still null, so a feature that calls the game as it
+    // starts would fault (backlog I10). Nothing is hooked. A loader starts the DLL at WinMain, after the runtime.
+    runtime_not_started=9
 };
 // The start-up contract between a loader and the DLL. `size` is its version: SMT_Initialize reads `magic` and `size`
 // first and refuses any other size, so a loader and a DLL built around different layouts refuse each other

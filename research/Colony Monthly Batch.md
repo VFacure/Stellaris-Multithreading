@@ -31,16 +31,18 @@ While a colony's pass runs on a thread:
    that thread is dropped. Each reader inside the pass sees the node as it was when the pass began.
 2. **The cached values are left alone.** The recomputation at the two forced-refresh sites is skipped for the colony
    whose pass runs.
-3. **A new pop group's rebuild is put off.** The rebuild calls at the three pop group sites are recorded, up to 64 per
-   pass. A call beyond that runs at once.
-4. **The flush is held.** The manager's pending mark stays set, so the next flush after the pass does the work.
+3. **The flush is held.** The manager's pending mark stays set, so the next flush after the pass does the work.
 
 When the pass ends:
 
-1. The pop group nodes put off are rebuilt, in the order they were asked for.
-2. If anything of the colony's was dropped, its node is rebuilt (or cleared, when the colony's clear-node flag is
+1. If anything of the colony's was dropped, its node is rebuilt (or cleared, when the colony's clear-node flag is
    set), its cached values are recomputed, and the colony is invalidated. The invalidation makes the engine rebuild
    what was built from the frozen node inside the pass.
+
+Every other rebuild inside the pass, a pop group's included, runs where the engine asks for it. A pop group's rebuild
+asks for the frozen colony node first, which is dropped and so owes the colony its refresh at the end. (Until B-36 the
+rebuilds at the three pop group sites were put off to the end of the pass and named by address then. That was the
+cause of the I11 crash: `research/I11 Crash.md`.)
 
 A pass that starts while another runs on the same thread runs as the engine's. Other threads are never affected: the
 state of a pass belongs to its thread. Another colony touched from inside the pass keeps the engine's forced refresh.
@@ -102,10 +104,7 @@ Only a live game can measure these. The DLL counts what it did (`smt::colony_bat
 1. **A reader that needs the node from after a change inside the pass.** The engine's own pass applies amounts
    computed beforehand. A mod's event that reads the colony's modifiers in the middle of the pass gets the values
    from the start of the pass.
-2. **A pop group node destroyed before the pass ends.** A put-off rebuild names the node by address. In the engine a
-   pop group emptied by a move is only flagged, and its node stays until dead objects are swept. stellaris-perf
-   ships the same replay. If a pass can free a pop group it created, the replay would touch freed memory.
-3. **Code that expects a flush inside the pass to have rebuilt a node, and reads it without asking for a rebuild.**
+2. **Code that expects a flush inside the pass to have rebuilt a node, and reads it without asking for a rebuild.**
    stellaris-perf held 1,051 flushes over 72 months with no mismatch reported.
 
 ## Proof
@@ -117,11 +116,14 @@ Only a live game can measure these. The DLL counts what it did (`smt::colony_bat
   invalidation, the tail of `OnAddPops`, `OnRemovePops`, and the add-size and move-size routines. The pass, the
   cached-values routine and the flush are stand-ins behind the production hooks.
   - Plain, every forced refresh and every rebuild runs where the engine puts it.
-  - Hooked, a pass freezes its node, and each put-off refresh comes once at the end, in order.
+  - Hooked, a pass freezes its node, each pop group is rebuilt in place, and the colony's own refresh comes once at
+    the end.
+  - A pop group created inside the pass and then freed (its page loses all access) is rebuilt in place while it lives
+    and never touched again (B-36, I11).
   - Random passes, plain and hooked, each agree with an independent model in every event and every dirty byte. The
     steps cover reads, invalidations, both forced refreshes on any colony, new and existing pop groups, flushes, a
     pass inside a pass, the clear-node flag and another thread.
-  - More new pop groups than the limit, the clear-node flag, a pass that drops nothing, and the restore behave as
+  - Seventy new pop groups in one pass, the clear-node flag, a pass that drops nothing, and the restore behave as
     described above. The hooks' counters equal the model's.
 - The deliberate mutations of the source and their result are in `SESSION_STATE.md`, in the entry of the item that
   built the feature.

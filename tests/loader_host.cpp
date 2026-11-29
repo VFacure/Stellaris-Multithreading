@@ -1,4 +1,5 @@
-// A stand-in game for tests/loader_test.cpp, copied into a temporary folder as stellaris.exe (or another name). Like
+// A stand-in game for tests/loader_test.cpp with the MinGW runtime's start, whose shape the loader does not recognise (the
+// "unknown start" case; tests/loader_msvc_host.cpp is the stand-in that starts like the game). Like
 // the game it imports WINMM.dll, so Windows loads the loader from its folder. It writes what it saw to
 // host_result.txt beside itself: which winmm.dll it got, whether a winmm call works, and what the stand-in extension
 // recorded (stellaris_mt.dll, tests/loader_fake_extension.cpp).

@@ -26,14 +26,17 @@ because autosaves land there, then walks you through three sessions, in this ord
 | *Pause* | **Wait for the Star's go, about 10 minutes.** The Star reads the diagnostic and switches on what it shows safe | |
 | B | The same save, with the mod's final build | fastest |
 | A | The game as it is, no mod | fastest |
+| P | Only when asked for (`-Steps P`): the mod the way a player installs it, its three files beside `stellaris.exe` | fastest |
 
 ## In each session
 
 1. **Start Stellaris** the way you always do and load the save named **`smt_sitting`**. It sits in the same list as
    your campaign. When it has loaded, leave it **paused** and press **Enter** in the PowerShell window.
 2. **Unpause** at the speed the window names, then leave the game alone.
-3. In sessions C and B the window asks you to **pause** after a few days (press Space), then **Enter**. It loads the
-   mod, then tells you to unpause again.
+3. In sessions C and B the window **beeps** after a few days and asks you to **pause** (press Space). No Enter is
+   needed: it sees the pause, loads the mod, then tells you to unpause again. Its first message for the session already
+   says this pause is coming. If the game runs on for more than about three game months, the session stops: start it
+   again when asked. Sessions A and P never ask you to pause.
 4. **At the end of session C only**, the window asks you to **save once**: pause, press Esc, click Save Game, keep the
    name it offers, click Save. When the game shows the save is done, press **Enter**. This lets the diagnostic watch a
    save. The save takes longer than usual, and the game may stop responding and its sound may stutter while it saves:
@@ -41,6 +44,13 @@ because autosaves land there, then walks you through three sessions, in this ord
 5. When the window says so, **pause and close the game** (Esc menu, Quit, Exit to desktop). Do not save again.
 
 The window counts the game days itself. It says when to keep the game running for a little longer.
+
+## Session P, the player install
+
+The script copies `winmm.dll`, `stellaris_mt.dll` and `stellaris_mt.ini` beside `stellaris.exe` first, so start the game
+the way a player does (Steam, or Play in the launcher). Nothing is injected: the mod starts with the game. If the game
+closes by itself while it starts, just press Enter when asked; the script notes the crash and keeps Windows' report of
+it. Afterwards the three files are removed, and anything they replaced is put back.
 
 ## The pause
 

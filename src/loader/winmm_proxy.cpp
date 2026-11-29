@@ -3,25 +3,28 @@
 // Where it hooks in. stellaris.exe imports WINMM.dll, and winmm is not a known DLL, so Windows loads this file from the
 // game folder in place of the system copy. Every winmm export is forwarded to the system copy by the linker
 // (winmm.def), so this file holds no code for them. Its DllMain runs while the game's imports are being loaded, under
-// the loader lock, so it only does one thing there: it replaces the first 14 bytes of the executable's entry point with
-// a jump to game_entry. When Windows then starts the game, game_entry puts those bytes back, starts the extension and
-// jumps on to the real entry point.
+// the loader lock, so it only does one thing there: it finds the game's WinMain from the entry point (game_start.hpp)
+// and replaces its first 14 bytes with a jump to game_main. When the C runtime then calls WinMain, game_main puts those
+// bytes back, starts the extension and calls the real WinMain with the same arguments.
 //
-// Why that moment. It is early enough: the game's C runtime has not started, so no allocation, define read or
-// database load has happened yet, which is what the load-time features and the define reader hooks need. It is late
-// enough: every DLL the game imports is loaded and initialized, the loader lock is released, and only the game's main
-// thread exists, so loading a DLL and installing hooks are both safe.
+// Why that moment. It is late enough: the game's C runtime has started (its heap exists, its static constructors have
+// run), every DLL the game imports is loaded and initialized, and the loader lock is released, so loading a DLL,
+// installing hooks and calling any routine of the game are all safe. Earlier, at the entry point, the runtime's heap
+// handle is still null, and a feature that allocates through the game as it starts faults inside RtlAllocateHeap
+// (backlog I10). It is early enough: the game's own start (WinMain) is still ahead, so the game runs with every feature
+// from its first frame, and a define the static constructors already read is tuned with the rest (tune_loaded_defines).
 //
 // What it starts. stellaris_mt.ini beside this file chooses the features (settings_file.hpp). stellaris_mt.dll beside
 // it is loaded by full path and must report this loader's own version; then SMT_Initialize checks the exact build,
 // the reviewed bytes of every hooked routine and the multiplayer flag before it hooks anything, and keeps every
 // feature out of a multiplayer session opened later (multiplayer_latch.hpp). Each start writes one
-// short stellaris_mt.log beside this file, replacing the last one. A missing or invalid file, an unknown build or any
-// refusal leaves the game running unmodified.
+// short stellaris_mt.log beside this file, replacing the last one. A missing or invalid file, an unknown build, a game
+// start this file does not recognise, or any refusal leaves the game running unmodified.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "smt_api.hpp"
 #include "settings_file.hpp"
+#include "game_start.hpp"
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -35,15 +38,17 @@
 
 namespace {
 constexpr char loader_version[]=SMT_STRINGIZE(SMT_VERSION);
-constexpr std::size_t jump_size=14;  // jmp qword ptr [rip+0] ; dq target
+constexpr std::size_t jump_size=smt::game_start_jump_size;  // jmp qword ptr [rip+0] ; dq target
 constexpr DWORD max_settings_bytes=65536;
-using EntryPoint=DWORD (WINAPI*)(void*);
+// WinMain(HINSTANCE, HINSTANCE, LPSTR, int): four register arguments, an int result. game_main forwards all four
+// registers unchanged, whatever their types.
+using GameMain=std::uintptr_t (*)(std::uintptr_t,std::uintptr_t,std::uintptr_t,std::uintptr_t);
 using Exported=DWORD (WINAPI*)(void*);
 using VersionQuery=const char* (WINAPI*)();
 
 HMODULE self=nullptr;
-unsigned char* entry_point=nullptr;
-unsigned char saved_entry[jump_size];
+unsigned char* game_main_routine=nullptr;
+unsigned char saved_main[jump_size];
 
 std::wstring own_folder() {
     wchar_t path[32768];
@@ -97,6 +102,7 @@ const char* status_name(DWORD status) {
     case smt::system_error: return "system error";
     case smt::unavailable_feature: return "a chosen feature is not available on this build";
     case smt::multiplayer_session: return "multiplayer session";
+    case smt::runtime_not_started: return "the game's C runtime has not started";
     default: return "unknown status";
     }
 }
@@ -160,20 +166,20 @@ void start_extension(const std::wstring& folder, Log& log) {
              static_cast<unsigned long long>(active),static_cast<unsigned long long>(active2));
 }
 
-// The game's real entry point runs right after this returns; the bytes are back before anything else reads them.
-extern "C" DWORD WINAPI game_entry(void* parameter) {
+// The C runtime has started and calls WinMain; the bytes are back before WinMain runs.
+extern "C" std::uintptr_t game_main(std::uintptr_t instance,std::uintptr_t previous,std::uintptr_t command_line,std::uintptr_t show) {
     DWORD protection=0;
-    if(VirtualProtect(entry_point,jump_size,PAGE_EXECUTE_READWRITE,&protection)) {
-        std::memcpy(entry_point,saved_entry,jump_size);
-        VirtualProtect(entry_point,jump_size,protection,&protection);
-        FlushInstructionCache(GetCurrentProcess(),entry_point,jump_size);
+    if(VirtualProtect(game_main_routine,jump_size,PAGE_EXECUTE_READWRITE,&protection)) {
+        std::memcpy(game_main_routine,saved_main,jump_size);
+        VirtualProtect(game_main_routine,jump_size,protection,&protection);
+        FlushInstructionCache(GetCurrentProcess(),game_main_routine,jump_size);
     }
     {
         const auto folder=own_folder();
         Log log(folder+L"stellaris_mt.log");
         if(!folder.empty()) start_extension(folder,log);
     }
-    return reinterpret_cast<EntryPoint>(entry_point)(parameter);
+    return reinterpret_cast<GameMain>(game_main_routine)(instance,previous,command_line,show);
 }
 
 bool main_module_is_game() {
@@ -185,35 +191,37 @@ bool main_module_is_game() {
     return _wcsicmp(name,L"stellaris.exe")==0;
 }
 
-bool arm_entry_hook() {
+bool arm_main_hook() {
     auto* base=reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr));
     const auto* dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     if(dos->e_magic!=IMAGE_DOS_SIGNATURE) return false;
     const auto* nt=reinterpret_cast<const IMAGE_NT_HEADERS64*>(base+dos->e_lfanew);
-    if(nt->Signature!=IMAGE_NT_SIGNATURE || nt->FileHeader.Machine!=IMAGE_FILE_MACHINE_AMD64 ||
-       !nt->OptionalHeader.AddressOfEntryPoint) return false;
-    entry_point=base+nt->OptionalHeader.AddressOfEntryPoint;
+    if(nt->Signature!=IMAGE_NT_SIGNATURE) return false;
+    const std::uint32_t main_rva=smt::find_game_main(base,nt->OptionalHeader.SizeOfImage);
+    if(!main_rva) return false;
+    game_main_routine=base+main_rva;
     unsigned char jump[jump_size]={0xff,0x25,0,0,0,0};
-    const auto target=reinterpret_cast<std::uint64_t>(&game_entry);
+    const auto target=reinterpret_cast<std::uint64_t>(&game_main);
     std::memcpy(jump+6,&target,sizeof(target));
     DWORD protection=0;
-    if(!VirtualProtect(entry_point,jump_size,PAGE_EXECUTE_READWRITE,&protection)) return false;
-    std::memcpy(saved_entry,entry_point,jump_size);
-    std::memcpy(entry_point,jump,jump_size);
-    VirtualProtect(entry_point,jump_size,protection,&protection);
-    FlushInstructionCache(GetCurrentProcess(),entry_point,jump_size);
+    if(!VirtualProtect(game_main_routine,jump_size,PAGE_EXECUTE_READWRITE,&protection)) return false;
+    std::memcpy(saved_main,game_main_routine,jump_size);
+    std::memcpy(game_main_routine,jump,jump_size);
+    VirtualProtect(game_main_routine,jump_size,protection,&protection);
+    FlushInstructionCache(GetCurrentProcess(),game_main_routine,jump_size);
     return true;
 }
 }
 
-// Under the loader lock: no DLL loading and no hooks here, only the entry-point jump (kernel32 calls only).
+// Under the loader lock: no DLL loading and no hooks here, only the jump at WinMain (kernel32 calls only).
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
     if(reason==DLL_PROCESS_ATTACH) {
         self=instance;
         DisableThreadLibraryCalls(instance);
-        if(main_module_is_game() && !arm_entry_hook()) {
+        if(main_module_is_game() && !arm_main_hook()) {
             Log log(own_folder()+L"stellaris_mt.log");
-            log.line("Stellaris Multithreading loader %s: the game's entry point cannot be found; nothing started",loader_version);
+            log.line("Stellaris Multithreading loader %s: the game's WinMain cannot be found from its entry point; nothing started",
+                     loader_version);
         }
     }
     return TRUE;

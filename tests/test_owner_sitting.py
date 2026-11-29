@@ -24,6 +24,7 @@ stand-in, times the game days, samples the process, restores the owner's files a
 - A game executable of the wrong build is refused before anything is touched.
 - A dry run refuses the real Stellaris executable.
 """
+import contextlib
 import hashlib
 import json
 import os
@@ -50,6 +51,29 @@ def child_env(**extra):
     environment = {k: v for k, v in os.environ.items() if k.upper() != 'PSMODULEPATH'}
     environment.update(extra)
     return environment
+
+
+# The worlds live in the build folder, inside the project, which the machine's Windows Defender exclusion covers: in the
+# system temporary folder Defender quarantines the loader (winmm.dll) as soon as step P copies it there.
+WORLDS = None
+
+
+@contextlib.contextmanager
+def world_folder():
+    """A world folder, removed afterwards. The stand-in game's file stays locked for a moment after it exits, so the
+    removal is retried; a world that will not go fails the test rather than pile up."""
+    base = tempfile.mkdtemp(dir=WORLDS)
+    try:
+        yield base
+    finally:
+        stop_stand_ins(base)
+        for _ in range(100):
+            shutil.rmtree(base, ignore_errors=True)
+            if not os.path.exists(base):
+                break
+            time.sleep(0.1)
+        else:
+            raise SystemExit(f'FAIL: the world {base} could not be removed')
 
 
 def check(ok, message):
@@ -94,6 +118,7 @@ class World:
         self.thread_file = self.base / 'main_thread.txt'
         pe = pefile.PE(str(self.exe))
         exports = {e.name: e.address for e in pe.DIRECTORY_ENTRY_EXPORT.symbols}
+        pe.close()  # pefile maps the file; left open, the stand-in cannot be deleted with its world
         self.clock_rva = hex(exports[b'smt_fake_game_state'])
         self.docs_before = {name: sha(self.docs / name) for name in SETTINGS}
         self.saves_before = tree(self.saves)
@@ -114,6 +139,18 @@ class World:
         summary_path = self.out / 'summary.json'
         summary = json.loads(summary_path.read_text(encoding='utf-8-sig')) if summary_path.exists() else None
         return result, summary
+
+    def player_files(self, build):
+        """Step P's three files: the real loader, the loader test's stand-in extension as stellaris_mt.dll, the build's INI."""
+        folder = self.base / 'player'
+        folder.mkdir()
+        shutil.copy(build / 'winmm.dll', folder / 'winmm.dll')
+        shutil.copy(build / 'loader_fake_extension.dll', folder / 'stellaris_mt.dll')
+        shutil.copy(build / 'stellaris_mt.ini', folder / 'stellaris_mt.ini')
+        return folder
+
+    def log_events(self):
+        return [json.loads(line) for line in (self.out / 'sitting_log.jsonl').read_text(encoding='utf-8-sig').splitlines()]
 
     def injections(self):
         if not self.inject_log.exists():
@@ -140,7 +177,7 @@ def no_stand_in_left(world):
 
 
 def full_sitting(build):
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
+    with world_folder() as base:
         world = World(base, build)
         world.out.mkdir()
         (world.out / 'star_go.json').write_text(json.dumps(dict(enable=['save_split', 'piece_research'], save_parallel=['country', 'ships'])),
@@ -218,7 +255,7 @@ def full_sitting(build):
 
 
 def refused_injection(build):
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
+    with world_folder() as base:
         world = World(base, build)
         result, summary = world.run('-Steps', 'B,A', env={'SMT_FAKE_INJECT_FAIL': '1'})
         check(result.returncode == 0 and summary['status'] == 'finished with failed steps', 'refused injection: the kit finishes')
@@ -229,7 +266,7 @@ def refused_injection(build):
 
 
 def stalled_day(build):
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
+    with world_folder() as base:
         world = World(base, build)
         # The warm-up (2 days) and the first timed day pass, the stand-in may run a day or two more between windows, then no
         # day ends before the 6 the diagnostic asks for.
@@ -242,7 +279,7 @@ def stalled_day(build):
 
 
 def without_heap(build):
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
+    with world_folder() as base:
         world = World(base, build)
         result, summary = world.run('-Steps', 'C', '-WithoutHeap')
         injected = world.injections()
@@ -257,7 +294,7 @@ def without_heap(build):
 def save_only(build):
     """The save watch's re-run (M-67): step C alone with -SaveOnly watches the save and nothing else, the owner saves once,
     and the DLL's save_watch line is kept with the step."""
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
+    with world_folder() as base:
         world = World(base, build)
         result, summary = world.run('-Steps', 'C', '-SaveOnly')
         injected = world.injections()
@@ -275,7 +312,7 @@ def save_only(build):
 
 def no_go(build):
     for go, status in ((None, 'timed out'), (dict(enable=['no_such_feature'], save_parallel=[]), 'refused')):
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
+        with world_folder() as base:
             world = World(base, build)
             if go:
                 world.out.mkdir()
@@ -291,7 +328,7 @@ def no_go(build):
 def star_go_in_the_pause(build):
     """The Star's go as the sitting makes it (Caspar, C-103, I9): the kit analyses step C and waits; tools/star_go.py
     reads the results folder and writes star_go.json; the kit takes it and the modded session injects exactly that."""
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
+    with world_folder() as base:
         world = World(base, build)
         environment = dict(SMT_FAKE_A3_SECTIONS='country,ships')
         waiting = threading.Event()
@@ -330,8 +367,124 @@ def star_go_in_the_pause(build):
               'star go in the pause: the sections list is gone, the files are restored and the game closed')
 
 
+def player_install(build):
+    """Step P (M-69, I10): the three player files beside the game, nothing injected, the real loader starts the stand-in
+    extension with the game; the step proves it from the loader's log and the module list, times the same days as B, never
+    asks for a pause, and puts back what the files replaced."""
+    with world_folder() as base:
+        world = World(base, build)
+        # The owner's game folder already holds a settings file and an old log under the mod's names.
+        (world.game / 'stellaris_mt.ini').write_text('the owner\'s own settings', encoding='utf-8')
+        (world.game / 'stellaris_mt.log').write_text('an old log', encoding='utf-8')
+        world.game_before = tree(world.game)
+        player = world.player_files(build)
+        result, summary = world.run('-Steps', 'P,A', '-PlayerFiles', str(player))
+        check(result.returncode == 0 and summary and summary['status'] == 'passed',
+              f'player install: the kit passes ({result.returncode}): {result.stderr[-2000:]} {summary and summary["steps"]}')
+        step = summary['steps']['P']
+        check(step['status'] == 'passed' and step['injection'] is None and not world.injections(), 'player install: nothing is injected')
+        record = step['player']
+        files = {name: sha(player / name) for name in ('winmm.dll', 'stellaris_mt.dll', 'stellaris_mt.ini')}
+        check(record['loaded'] and record['files'] == files, f'player install: the three files went beside the game ({record})')
+        check(any(line.startswith('extension: status 0 (ok)') for line in record['log']), f'player install: the loader started the mod ({record["log"]})')
+        # The system winmm.dll is listed too: the loader forwards every winmm call to it.
+        check(all(any(m['name'] == n and m['sha256'] == files[n] for m in record['modules']) for n in ('winmm.dll', 'stellaris_mt.dll')),
+              f'player install: the game loaded both files from its folder ({record["modules"]})')
+        check('status 0 (ok)' in (world.out / 'step_P' / 'stellaris_mt.log').read_text(encoding='utf-8'), 'player install: the loader log is kept with the step')
+        check(step['run']['days'] in (12, 13) and step['stats']['mean_seconds_per_day'] > 0 and step['cpu'] and step['sampler']['exit_code'] == 0,
+              f'player install: the same timed window as step B ({step["run"]["days"]})')
+        comparison = summary['comparison']
+        check(comparison['player_speedup'] > 0 and comparison['player_main_thread_cpu_speedup'] > 0 and comparison['speedup'] is None,
+              f'player install: vanilla against the player install ({comparison})')
+        check(summary['reports']['profile_P']['exit_code'] == 0, 'player install: the capture is reported')
+        owner = [e['data']['text'] for e in world.log_events() if e['event'] == 'owner']
+        check(not any('PAUSE THE GAME NOW' in text for text in owner) and not any(e['event'] == 'paused' for e in world.log_events()),
+              'player install: no pause is asked for')
+        check(any('never asks you to pause' in text and 'Steam' in text for text in owner), 'player install: the first instruction says so')
+        check({r['name'] for r in record['replaced']} == {'stellaris_mt.ini', 'stellaris_mt.log'} and record['restore_verified'],
+              f'player install: what the files replaced is backed up and put back ({record})')
+        check(world.restored() and summary['after']['player_files_restored'] and summary['after']['backup_deleted'] and no_stand_in_left(world),
+              'player install: the game folder is back byte for byte, the backup deleted, the game closed')
+
+
+def player_not_started(build):
+    """A loader that starts nothing (here the extension reports another version) fails step P; nothing is timed."""
+    with world_folder() as base:
+        world = World(base, build)
+        player = world.player_files(build)
+        result, summary = world.run('-Steps', 'P', '-PlayerFiles', str(player), env={'SMT_FAKE_VERSION': '9.99'})
+        step = summary['steps']['P']
+        check(result.returncode == 0 and step['status'].startswith('failed: The loader did not start the mod') and not step['player']['loaded']
+              and step['run'] is None, f'player not started: the step fails on the loader log ({step["status"]})')
+        check(world.restored() and step['player']['restore_verified'] and no_stand_in_left(world),
+              'player not started: the files are removed and the game closed')
+
+
+def player_dll_gone(build):
+    """The loader's log says ok, but stellaris_mt.dll is not in the game any more: step P trusts the module list too."""
+    with world_folder() as base:
+        world = World(base, build)
+        player = world.player_files(build)
+        result, summary = world.run('-Steps', 'P', '-PlayerFiles', str(player), env={'SMT_FAKE_UNLOAD_EXTENSION': '1'})
+        step = summary['steps']['P']
+        check(result.returncode == 0 and 'has not loaded both files' in step['status'] and not step['player']['loaded']
+              and any(line.startswith('extension: status 0 (ok)') for line in step['player']['log']),
+              f'dll gone: the step fails on the module list, though the log says ok ({step["status"]})')
+        check(world.restored() and no_stand_in_left(world), 'dll gone: the files are removed and the game closed')
+
+
+def player_startup_exit(build):
+    """A game that exits during start-up (I10) fails step P with its exit code and the Windows Error Reporting folder,
+    whether the kit saw the process (a later exit) or not (an exit at once)."""
+    # An exit at once can still be listed for a moment, so the kit may read its code too.
+    for exit_at_start, codes in (('3221225477:2000', ('0xC0000005',)), ('3221225477', ('0xC0000005', None))):
+        with world_folder() as base:
+            world = World(base, build)
+            player = world.player_files(build)
+            wer = world.base / 'wer'
+            wer.mkdir()
+            result, summary = world.run('-Steps', 'P', '-PlayerFiles', str(player), '-WerFolders', str(wer),
+                                        env={'SMT_FAKE_EXIT_AT_START': exit_at_start, 'SMT_FAKE_WER_DIR': str(wer)})
+            step = summary['steps']['P']
+            check(result.returncode == 0 and step['status'].startswith('failed: The game exited during start-up') and summary['status'] == 'finished with failed steps',
+                  f'startup exit ({exit_at_start}): the step fails ({step["status"]})')
+            evidence = json.loads((world.out / 'step_P' / 'startup_crash.json').read_text(encoding='utf-8-sig'))
+            check(evidence['exit_code_hex'] in codes and step['startup']['exit_code_hex'] == evidence['exit_code_hex'],
+                  f'startup exit ({exit_at_start}): the exit code ({evidence})')
+            kept = list((world.out / 'step_P' / 'wer').glob('AppCrash_stellaris.exe_*/Report.wer'))
+            check(len(kept) == 1 and len(evidence['wer_reports']) == 1, f'startup exit ({exit_at_start}): the WER report is kept ({evidence})')
+            check('status 0 (ok)' in (world.out / 'step_P' / 'stellaris_mt.log').read_text(encoding='utf-8'), f'startup exit ({exit_at_start}): the loader log is kept')
+            check(world.restored() and step['player']['restore_verified'] and no_stand_in_left(world),
+                  f'startup exit ({exit_at_start}): the files are removed')
+
+
+def missed_pause(build):
+    """A pause request the owner misses: the game runs on, and once it passes PauseGraceDays the step fails with nothing
+    injected, rather than profiling from a later date (the 2026-11-28 sitting)."""
+    with world_folder() as base:
+        world = World(base, build)
+        result, summary = world.run('-Steps', 'B', '-PauseGraceDays', '10', env={'SMT_FAKE_IGNORE_PAUSE': '1'})
+        step = summary['steps']['B']
+        check(result.returncode == 0 and 'days past the pause request' in step['status'] and not world.injections(),
+              f'missed pause: the step fails, nothing injected ({step["status"]})')
+        owner = [e['data']['text'] for e in world.log_events() if e['event'] == 'owner']
+        check(any('BEEPS and asks you to PAUSE' in text for text in owner[:3]), 'missed pause: the first instruction names the pause')
+        check(world.restored() and no_stand_in_left(world), 'missed pause: the files are restored and the game closed')
+
+
+def loader_in_game_refused(build):
+    """A loader already beside the game would make step A modded: the kit refuses before touching anything."""
+    with world_folder() as base:
+        world = World(base, build)
+        (world.game / 'winmm.dll').write_bytes(b'a loader left behind')
+        world.game_before = tree(world.game)
+        result, _ = world.run('-Steps', 'A')
+        check(result.returncode != 0 and 'Remove them first' in result.stdout + result.stderr and not (world.out / 'backup').exists()
+              and world.restored(), 'loader in game: the kit refuses and touches nothing')
+
+
 def wrong_build(build):
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
+    with world_folder() as base:
         world = World(base, build)
         result, summary = world.run(expected='0' * 64)
         check(result.returncode != 0 and summary['status'] == 'refused' and not world.injections(),
@@ -344,7 +497,7 @@ def real_game_refused(build):
     if not REAL_GAME.exists():
         print('real game refusal: skipped, no Stellaris on this machine')
         return
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as base:
+    with world_folder() as base:
         world = World(base, build)
         args = ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(KIT), '-Save', str(world.save),
                 '-BuildDirectory', str(world.build), '-GameExe', str(REAL_GAME), '-Documents', str(world.docs), '-DryRun',
@@ -359,6 +512,9 @@ def main():
     if len(sys.argv) != 2:
         raise SystemExit('usage: test_owner_sitting.py <build folder>')
     build = Path(sys.argv[1])
+    global WORLDS
+    WORLDS = build.resolve() / 'owner_sitting_worlds'
+    WORLDS.mkdir(exist_ok=True)
     try:
         full_sitting(build)
         refused_injection(build)
@@ -367,14 +523,21 @@ def main():
         save_only(build)
         no_go(build)
         star_go_in_the_pause(build)
+        player_install(build)
+        player_not_started(build)
+        player_dll_gone(build)
+        player_startup_exit(build)
+        missed_pause(build)
+        loader_in_game_refused(build)
         wrong_build(build)
         real_game_refused(build)
     finally:
-        stop_stand_ins(tempfile.gettempdir())
+        stop_stand_ins(str(WORLDS))
     print('test_owner_sitting: the full dry sitting (C with its save, the Star\'s go, then B on the release defaults and the '
           'go\'s features, then A; exact day windows, captures and logs kept, owner files restored and verified), a refused '
           'injection, a stalled day, the step C fallback without the heap fence, no go and a refused go, the go star_go.py made in '
-          'the pause, a wrong build and the '
+          'the pause, the player install through the real loader (started, not started, the DLL gone, a start-up exit with its '
+          'WER report), a missed pause, a loader left beside the game, a wrong build and the '
           'real game refused; no game started')
 
 

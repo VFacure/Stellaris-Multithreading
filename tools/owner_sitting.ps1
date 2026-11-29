@@ -16,9 +16,16 @@ One run of this script walks the owner through every in-game test that is left, 
                         (removed again afterwards). So the profile measures the final configuration. This is also the
                         load check of the merged build.
   A  vanilla profile    the same save, warm-up, days and speed as B. No DLL.
+  P  player install     the same save, warm-up, days and speed as B, the way a player runs the mod (M-69, I10): the three
+                        player files (winmm.dll, stellaris_mt.dll, stellaris_mt.ini from -PlayerFiles) beside
+                        stellaris.exe, nothing injected, so the loader starts the mod with the game. The step fails unless
+                        the loader's stellaris_mt.log says `status 0 (ok)` and stellaris_mt.dll is loaded from the game
+                        folder. A game that exits before the save's date can be read fails the step with the Windows Error
+                        Reporting evidence (startup_crash.json, wer\). It never asks for a pause. The files are removed
+                        afterwards, and anything they replaced is put back and checked by hash.
 
-The script never starts Stellaris: the owner does, when told. It injects from the build folder and writes nothing into
-the game folder. Before the first step it hashes stellaris.exe, backs up the settings files and the save's whole folder
+The script never starts Stellaris: the owner does, when told. It injects from the build folder, and writes into the
+game folder only in step P, for that step's length. Before the first step it hashes stellaris.exe, backs up the settings files and the save's whole folder
 (autosaves land there) and keeps a pristine copy of the save; every step starts from that copy. Afterwards it restores
 and verifies all of it, checks the game folder and the executable again, and leaves every log, capture and result in
 research\private\<build>\owner_sitting_<date>\. Nothing has to be sent back.
@@ -48,7 +55,15 @@ param(
     [string]$GameExe = 'D:\SteamLibrary\steamapps\common\Stellaris\stellaris.exe',
     [string]$Documents = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Paradox Interactive\Stellaris'),
     # The sessions to run, in order, comma-separated (one string, so `powershell -File` can pass it).
-    [ValidatePattern('^[ABC](,[ABC])*$')][string]$Steps = 'C,B,A',
+    [ValidatePattern('^[ABCP](,[ABCP])*$')][string]$Steps = 'C,B,A',
+    # Step P: the folder holding the three player files, a build folder or a release folder (tools\package_release.ps1).
+    [string]$PlayerFiles = $BuildDirectory,
+    # The pause for the injection (step B) must come within this many game days of the request, or the profile would
+    # not start at the save's date and the step fails.
+    [int]$PauseGraceDays = 90,
+    # Where Windows Error Reporting keeps its reports; step P copies a start-up crash's report from here.
+    [string[]]$WerFolders = @("$env:ProgramData\Microsoft\Windows\WER\ReportArchive", "$env:ProgramData\Microsoft\Windows\WER\ReportQueue",
+                              "$env:LOCALAPPDATA\Microsoft\Windows\WER\ReportArchive", "$env:LOCALAPPDATA\Microsoft\Windows\WER\ReportQueue"),
     [int]$WarmupDays = 5,
     [int]$ProfileDays = 60,
     [int]$DiagnosticDays = 31,
@@ -148,6 +163,13 @@ public static class SittingClock {
     // Read-only access: query and read memory. Nothing is written, suspended or called in the game.
     public static IntPtr Open(int pid) { return OpenProcess(0x1000 | 0x0010, false, (uint)pid); }
     public static void Close(IntPtr process) { CloseHandle(process); }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern uint GetLongPathNameW(string path, System.Text.StringBuilder longPath, uint size);
+    // A path with its short (8.3) names expanded, so a temporary folder compares equal to a process's own path.
+    public static string LongPath(string path) {
+        System.Text.StringBuilder text = new System.Text.StringBuilder(32768);
+        uint n = GetLongPathNameW(path, text, 32768);
+        return n > 0 && n < 32768 ? text.ToString() : path;
+    }
     static bool Read(IntPtr process, long address, byte[] buffer) {
         IntPtr read;
         return ReadProcessMemory(process, new IntPtr(address), buffer, new IntPtr(buffer.Length), out read) && read.ToInt64() == buffer.Length;
@@ -230,8 +252,26 @@ if ($DryRun) {
     foreach ($file in @($dll, $Injector, $sampler)) { if (-not (Test-Path -LiteralPath $file)) { throw "Missing $file. Build first: tools\build.ps1" } }
 }
 if (-not (Test-Path -LiteralPath $sampler)) { throw "Missing $sampler" }
+$playerNames = @('winmm.dll', 'stellaris_mt.dll', 'stellaris_mt.ini')
+if ($stepList -contains 'P') {
+    $playerSource = (Resolve-Path -LiteralPath $PlayerFiles).Path
+    foreach ($name in $playerNames) { if (-not (Test-Path -LiteralPath (Join-Path $playerSource $name))) { throw "Step P needs $name in $playerSource" } }
+}
+# A loader already beside the game would start the mod in the vanilla step and a second copy in the injected ones.
+$loaderInGame = @('winmm.dll', 'stellaris_mt.dll') | Where-Object { Test-Path -LiteralPath (Join-Path (Split-Path -Parent $GameExe) $_) }
+if ($loaderInGame -and @($stepList | Where-Object { $_ -ne 'P' }).Count) {
+    throw "The game folder holds $($loaderInGame -join ' and '), so steps A, B and C would not run as asked. Remove them first; step P alone backs them up and puts them back."
+}
 if (-not (Test-Path -LiteralPath $Save) -or [IO.Path]::GetExtension($Save) -ne '.sav') { throw "Not a save file: $Save" }
-if (Get-Process -Name stellaris -ErrorAction SilentlyContinue) { throw 'Stellaris is running. Close it, then start this script again.' }
+# The game this sitting runs is the stellaris.exe at -GameExe, and only that one: a dry run never sees the real game, even
+# while the owner plays it.
+$gameExeLong = [SittingClock]::LongPath((Resolve-Path -LiteralPath $GameExe).Path)
+function Game-Processes {
+    # The previous session's game can still be listed while it exits, and a starting game has no path yet.
+    @(Get-Process -Name stellaris -ErrorAction SilentlyContinue |
+      Where-Object { -not $_.HasExited -and $_.Path -and [SittingClock]::LongPath($_.Path) -ieq $script:gameExeLong })
+}
+if (@(Game-Processes).Count) { throw 'Stellaris is running. Close it, then start this script again.' }
 # Step B starts the release defaults: the injector's `defaults` resolves them inside the running build, with the same
 # function the settings file uses (release_defaults.hpp). Step C is the combined A3 diagnostic as
 # research/A3 Diagnostic Run.md gives it: nothing from the first word, the write watch (bit 1) of the second. The watch
@@ -289,6 +329,7 @@ $pristine = Join-Path $backup 'sitting_save.sav'
 Copy-Item -LiteralPath $Save -Destination $pristine
 if ((Hash $pristine) -ne $before.save_sha256) { throw 'The copy of the save does not match the save.' }
 $defenderPaths = @($dll, $Injector, $sampler)
+if ($stepList -contains 'P') { $defenderPaths += @('winmm.dll', 'stellaris_mt.dll' | ForEach-Object { Join-Path $gameFolder $_ }) }
 if ($ManageDefender -and -not $DryRun) {
     $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     if (-not $admin) { throw '-ManageDefender needs an elevated PowerShell (Run as administrator).' }
@@ -299,13 +340,18 @@ Write-Log 'before' $before
 Save-Summary
 
 # ---- One game session ----
-function Wait-Game {
+function Wait-Game([switch]$Player, [datetime]$Since) {
     $deadline = (Get-Date).AddSeconds($script:WaitSeconds)
+    $loaderLog = Join-Path $script:gameFolder 'stellaris_mt.log'
+    $logSeen = $null
     while ((Get-Date) -lt $deadline) {
-        # The previous session's game can still be listed while it exits, and a starting game has no path yet.
-        $process = Get-Process -Name stellaris -ErrorAction SilentlyContinue |
-                   Where-Object { -not $_.HasExited -and $_.Path } | Select-Object -First 1
+        $process = Game-Processes | Select-Object -First 1
         if ($process) { return $process }
+        # Step P: the loader writes its log as the game starts. A log from this step and no game for 5 s means the game
+        # exited during start-up (null).
+        if ($Player -and (Test-Path -LiteralPath $loaderLog) -and (Get-Item -LiteralPath $loaderLog).LastWriteTime -ge $Since) {
+            if (-not $logSeen) { $logSeen = Get-Date } elseif (((Get-Date) - $logSeen).TotalSeconds -gt 5) { return $null }
+        }
         Start-Sleep -Milliseconds 250
     }
     throw 'Stellaris did not start in time.'
@@ -382,14 +428,144 @@ function Day-Stats($Run) {
     [ordered]@{ days = $days; seconds = $t[$t.Count - 1] - $t[0]; mean_seconds_per_day = ($t[$t.Count - 1] - $t[0]) / $days;
                 median_seconds_per_day = $sorted[[int][Math]::Floor($sorted.Count / 2)]; slowest_day_seconds = $sorted[$sorted.Count - 1] }
 }
-function Wait-Paused($Handle, [long]$Module) {
-    for ($attempt = 0; $attempt -lt 5; ++$attempt) {
+# The pause for an injection. It waits for no Enter: it watches the date, and beeps until the game stands still, so a
+# missed prompt cannot let the game run on unmodded (the 2026-11-28 sitting ran a century that way). Returns 'paused', or
+# why there is no pause. A pause later than PauseGraceDays after the request fails the step: the profile would not start
+# at the save's date.
+function Wait-PauseRequest($Process, $Handle, [long]$Module) {
+    $asked = Read-Date $Handle $Module
+    Tell-Owner 'PAUSE THE GAME NOW (Space). The kit sees the pause by itself; no Enter needed.'
+    Set-Control 'paused'
+    $settle = $(if ($script:DryRun) { 200 } else { 1500 })
+    $beeped = [datetime]::MinValue
+    while ($true) {
+        if ($Process.HasExited) { return 'The game exited before it was paused; nothing was injected.' }
         $a = Read-Date $Handle $Module
-        Start-Sleep -Milliseconds $(if ($script:DryRun) { 200 } else { 1500 })
-        if ((Read-Date $Handle $Module) -eq $a) { return $true }
-        Tell-Owner "The game is still running. Pause it (Space), then press Enter." -Enter
+        Start-Sleep -Milliseconds $settle
+        $b = Read-Date $Handle $Module
+        if ($b -ne [long]::MinValue -and $b -eq $a) { Write-Log 'paused' @{ days_after_request = ($b - $asked) / $script:hoursPerDay }; return 'paused' }
+        if ($b -ne [long]::MinValue -and ($b - $asked) / $script:hoursPerDay -gt $script:PauseGraceDays) {
+            return "The game ran over $($script:PauseGraceDays) days past the pause request, so the profile would not start at the save's date; nothing was injected."
+        }
+        if (-not $script:DryRun -and ((Get-Date) - $beeped).TotalSeconds -ge 3) {
+            [Console]::Beep(880, 300)
+            Write-Host '  PAUSE THE GAME NOW (Space)' -ForegroundColor Red
+            $beeped = Get-Date
+        }
     }
-    $false
+}
+
+# ---- Step P: the three player files beside the game, for the step's length ----
+# Anything already there under those names (and an old stellaris_mt.log) is backed up and checked first; nothing in the
+# game folder changes before every backup matches.
+function Install-PlayerFiles($Record) {
+    $saved = Join-Path $script:backup 'game_folder'
+    New-Item -ItemType Directory -Path $saved -Force | Out-Null
+    foreach ($name in $script:playerNames + 'stellaris_mt.log') {
+        $path = Join-Path $script:gameFolder $name
+        if (-not (Test-Path -LiteralPath $path)) { continue }
+        $copy = Join-Path $saved $name
+        Copy-Item -LiteralPath $path -Destination $copy -Force
+        $sha = Hash $path
+        if ((Hash $copy) -ne $sha) { throw "The backup of $name from the game folder does not match. Nothing was changed there." }
+        $Record.replaced += [ordered]@{ name = $name; sha256 = $sha }
+    }
+    $Record.changed = $true
+    Remove-Item -LiteralPath (Join-Path $script:gameFolder 'stellaris_mt.log') -Force -ErrorAction SilentlyContinue
+    foreach ($name in $script:playerNames) {
+        $from = Join-Path $script:playerSource $name
+        $to = Join-Path $script:gameFolder $name
+        Copy-Item -LiteralPath $from -Destination $to -Force
+        $sha = Hash $to
+        if ($sha -ne (Hash $from)) { throw "The copy of $name in the game folder does not match $from." }
+        $Record.files[$name] = $sha
+    }
+    Write-Log 'player files' @{ files = $Record.files; replaced = $Record.replaced }
+}
+# After the game has closed: the loader's log and anything else the mod wrote beside itself are kept with the step, the
+# mod's files are removed, and what they replaced is put back and checked by hash.
+function Remove-PlayerFiles($Record, [string]$Into) {
+    if (-not $Record.changed) { return }
+    $saved = Join-Path $script:backup 'game_folder'
+    $ok = $true
+    $ours = Get-ChildItem -LiteralPath $script:gameFolder -File | Where-Object {
+        $script:playerNames -contains $_.Name -or $_.Name -eq 'stellaris_mt.log' -or ($_.Name -like 'stellaris_mt*' -and -not $script:before.game_folder.Contains($_.Name))
+    }
+    foreach ($file in @($ours)) {
+        if ($script:playerNames -notcontains $file.Name) { Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $Into $file.Name) -Force }
+        try { Remove-Item -LiteralPath $file.FullName -Force; $Record.removed += $file.Name }
+        catch { $ok = $false; $Record.errors += "$($file.Name): $($_.Exception.Message)" }
+    }
+    foreach ($entry in $Record.replaced) {
+        $path = Join-Path $script:gameFolder $entry.name
+        Copy-Item -LiteralPath (Join-Path $saved $entry.name) -Destination $path -Force
+        $Record.restored += $entry.name
+        if ((Hash $path) -ne $entry.sha256) { $ok = $false; $Record.errors += "$($entry.name): not restored" }
+    }
+    $restoredNames = @($Record.replaced | ForEach-Object { $_.name })
+    foreach ($name in $script:playerNames + 'stellaris_mt.log') {
+        if ($restoredNames -notcontains $name -and (Test-Path -LiteralPath (Join-Path $script:gameFolder $name))) { $ok = $false; $Record.errors += "$($name): still in the game folder" }
+    }
+    $Record.restore_verified = $ok
+    Write-Log 'player files removed' @{ removed = $Record.removed; restored = $Record.restored; verified = $ok }
+}
+# The proof that the loader, not an injector, started the mod: its log from this start says `status 0 (ok)`, and the
+# process has both files loaded, with the bytes step P put beside the game.
+function Confirm-Loader($Process, $Record, [datetime]$Since) {
+    $log = Join-Path $script:gameFolder 'stellaris_mt.log'
+    if (-not (Test-Path -LiteralPath $log) -or (Get-Item -LiteralPath $log).LastWriteTime -lt $Since) {
+        throw 'The loader wrote no stellaris_mt.log for this start, so winmm.dll was not loaded with the game.'
+    }
+    $Record.log = @([IO.File]::ReadAllLines($log))
+    $Process.Refresh()
+    $Record.modules = @($Process.Modules | Where-Object { $_.ModuleName -in 'winmm.dll', 'stellaris_mt.dll' } |
+                        ForEach-Object { [ordered]@{ name = $_.ModuleName.ToLowerInvariant(); path = $_.FileName; sha256 = (Hash $_.FileName) } })
+    $started = @($Record.log | Where-Object { $_ -match '^extension: status 0 \(ok\)' }).Count -gt 0
+    $loaded = @('winmm.dll', 'stellaris_mt.dll' | Where-Object { $name = $_; @($Record.modules | Where-Object { $_.name -eq $name -and $_.sha256 -eq $Record.files[$name] }).Count }).Count -eq 2
+    $Record.loaded = $started -and $loaded
+    Write-Log 'loader' @{ log = $Record.log; modules = $Record.modules; loaded = $Record.loaded }
+    if (-not $started) { throw "The loader did not start the mod: $($Record.log[-1])" }
+    if (-not $loaded) { throw 'The loader says the mod started, but the game has not loaded both files from the game folder.' }
+}
+# A game that exited during start-up: its exit code, the Application log's crash events since the step began, and copies of
+# the Windows Error Reporting folders and the game's own crash folders made since then (startup_crash.json, wer\, crashes\).
+function Collect-StartupExit([string]$Into, [datetime]$Since, $Process) {
+    $code = $null
+    if ($Process) { try { $Process.WaitForExit(); $code = $Process.ExitCode } catch { } }
+    # Windows writes its report a moment after the crash.
+    Start-Sleep -Seconds $(if ($script:DryRun) { 1 } else { 10 })
+    $exe = Split-Path -Leaf $script:GameExe
+    $evidence = [ordered]@{ exit_code = $code; exit_code_hex = $(if ($null -ne $code) { '0x{0:X8}' -f $code } else { $null })
+                            events = @(); events_error = $null; wer_reports = @(); game_crash_folders = @(); copy_errors = @() }
+    try {
+        $evidence.events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $Since } -ErrorAction Stop |
+            Where-Object { $_.ProviderName -in 'Application Error', 'Windows Error Reporting' -and $_.Message -match [regex]::Escape($exe) } |
+            ForEach-Object { [ordered]@{ time = $_.TimeCreated.ToString('o'); provider = $_.ProviderName; id = $_.Id; message = $_.Message } })
+    } catch {
+        if ($_.FullyQualifiedErrorId -notmatch 'NoMatchingEventsFound') { $evidence.events_error = $_.Exception.Message }
+    }
+    foreach ($folder in $script:WerFolders) {
+        if (-not (Test-Path -LiteralPath $folder)) { continue }
+        foreach ($report in Get-ChildItem -LiteralPath $folder -Directory -Filter "*$exe*" -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $Since }) {
+            $evidence.wer_reports += $report.FullName
+            # The machine-wide folders can refuse a normal user; the path is still evidence.
+            try {
+                New-Item -ItemType Directory -Path (Join-Path $Into 'wer') -Force | Out-Null
+                Copy-Item -LiteralPath $report.FullName -Destination (Join-Path $Into "wer\$($report.Name)") -Recurse -Force
+            } catch { $evidence.copy_errors += "$($report.Name): $($_.Exception.Message)" }
+        }
+    }
+    $crashes = Join-Path $script:Documents 'crashes'
+    if (Test-Path -LiteralPath $crashes) {
+        foreach ($crash in Get-ChildItem -LiteralPath $crashes -Directory | Where-Object { $_.LastWriteTime -ge $Since }) {
+            New-Item -ItemType Directory -Path (Join-Path $Into 'crashes') -Force | Out-Null
+            Copy-Item -LiteralPath $crash.FullName -Destination (Join-Path $Into "crashes\$($crash.Name)") -Recurse -Force
+            $evidence.game_crash_folders += $crash.Name
+        }
+    }
+    $evidence | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $Into 'startup_crash.json') -Encoding UTF8
+    Write-Log 'startup exit' $evidence
+    $evidence
 }
 function Collect-GameLogs([string]$Into) {
     $logs = Join-Path $script:Documents 'logs'
@@ -491,24 +667,51 @@ function Invoke-Step([string]$Id) {
         'A' { $title = 'Step A of the sitting: the vanilla game'; $mask = $null; $watch = $null; $days = $script:ProfileDays; $speed = 'the fastest speed'; $sample = $true }
         'B' { $title = 'Step B of the sitting: the modded game'; $mask = $script:masks.release; $watch = $null; $days = $script:ProfileDays; $speed = 'the fastest speed'; $sample = $true }
         'C' { $title = 'Step C of the sitting: the A3 diagnostic'; $mask = $script:masks.diagnostic; $watch = $script:watchChoice; $days = $script:DiagnosticDays; $speed = 'NORMAL speed'; $sample = $false }
+        'P' { $title = 'Step P of the sitting: the player install (the loader starts the mod, nothing is injected)'; $mask = $null; $watch = $null; $days = $script:ProfileDays; $speed = 'the fastest speed'; $sample = $true }
     }
+    # Every pause the step will ask for is named in its first instruction.
+    $start = $(if ($Id -eq 'P') { "The mod's three files are beside stellaris.exe now. Start Stellaris the way a player does (Steam, or Play in the launcher)." }
+               else { 'Start Stellaris.' })
+    $later = $(if ($mask) { "After the $($script:WarmupDays)-day warm-up this window BEEPS and asks you to PAUSE (Space) for the injection. Keep it in sight." }
+               else { 'After that, this step never asks you to pause: let the game run until told.' })
+    if ($Id -eq 'P') { $step.player = [ordered]@{ source = $script:playerSource; changed = $false; files = [ordered]@{}; replaced = @(); log = $null; modules = @(); loaded = $false
+                                                  removed = @(); restored = @(); errors = @(); restore_verified = $null }
+                       $step.startup = $null }
     $process = $null; $handle = [IntPtr]::Zero; $threads = $null
+    $stepStart = Get-Date
     try {
         Copy-Item -LiteralPath $script:pristine -Destination $script:playCopy -Force
         if ((Hash $script:playCopy) -ne $script:before.save_sha256) { throw 'The save copy for this step does not match the save.' }
+        if ($Id -eq 'P') { Install-PlayerFiles $step.player }
         Set-Control 'paused'
-        Tell-Owner "$title`nStart Stellaris and load the save named smt_sitting (in the same list as your campaign).`nWhen it has loaded, leave it PAUSED, then press Enter here." -Enter
+        Tell-Owner "$title`n$start Load the save named smt_sitting (in the same list as your campaign).`nWhen it has loaded, leave it PAUSED, then press Enter here.`n$later" -Enter
         if ($script:DryRun) { Start-Process -FilePath $script:GameExe -ArgumentList "`"$($script:ControlFile)`"" | Out-Null }
-        $process = Wait-Game
-        if ((Hash $process.Path) -ne $script:ExpectedSha256) { throw "The running stellaris.exe ($($process.Path)) is not the build this kit was made for." }
-        $handle = [SittingClock]::Open($process.Id)
-        if ($handle -eq [IntPtr]::Zero) { throw 'Cannot read the game process.' }
-        $module = $process.MainModule.BaseAddress.ToInt64()
+        $process = Wait-Game -Player:($Id -eq 'P') -Since $stepStart
+        if (-not $process) {
+            $step.startup = Collect-StartupExit $folder $stepStart $null
+            throw 'The game exited during start-up: the loader wrote its log, and no game is running.'
+        }
+        try { $null = $process.Handle } catch { }  # keeps the handle, so the exit code can be read if it ends
+        # A game that exits while it starts or loads; in step P that is the start-up crash the step is there to catch (I10).
+        function Stop-IfExited {
+            if (-not $process.HasExited) { return }
+            if ($Id -ne 'P') { throw 'The game exited before the save was loaded.' }
+            $step.startup = Collect-StartupExit $folder $stepStart $process
+            throw "The game exited during start-up (exit code $($step.startup.exit_code_hex))."
+        }
+        try {
+            if ((Hash $process.Path) -ne $script:ExpectedSha256) { throw "The running stellaris.exe ($($process.Path)) is not the build this kit was made for." }
+            $handle = [SittingClock]::Open($process.Id)
+            if ($handle -eq [IntPtr]::Zero) { throw 'Cannot read the game process.' }
+            $module = $process.MainModule.BaseAddress.ToInt64()
+        } catch { Stop-IfExited; throw }  # an exited game has no path or main module left to read
         $deadline = (Get-Date).AddSeconds(60)
         while ((Read-Date $handle $module) -eq [long]::MinValue) {
+            Stop-IfExited
             if ((Get-Date) -gt $deadline) { throw 'The game date cannot be read: is the save loaded?' }
             Start-Sleep -Milliseconds 100
         }
+        if ($Id -eq 'P') { Confirm-Loader $process $step.player $stepStart }
         # Warm-up, in every step alike: the first days after a load do the load's own work, and the DLL is injected
         # into a game that has run (research/A3 Diagnostic Run.md, PROFILING.md).
         Tell-Owner "Unpause the game at $speed (top right). Do not touch it until told."
@@ -517,9 +720,8 @@ function Invoke-Step([string]$Id) {
         Write-Log 'warmup' @{ step = $Id; ended = $warm.ended; days = $warm.days }
         if ($warm.ended -ne 'done') { throw "Warm-up ended: $($warm.ended)" }
         if ($mask) {
-            Tell-Owner 'Pause the game now (Space), then press Enter here.' -Enter
-            Set-Control 'paused'
-            if (-not (Wait-Paused $handle $module)) { throw 'The game did not stay paused; nothing was injected.' }
+            $paused = Wait-PauseRequest $process $handle $module
+            if ($paused -ne 'paused') { throw $paused }
             $a3 = Join-Path $script:build 'stellaris_mt_a3.jsonl'
             $a3Start = $(if (Test-Path -LiteralPath $a3) { (Get-Item -LiteralPath $a3).Length } else { 0 })
             # The save watch's own line (M-67): the DLL appends one per watched save, beside itself.
@@ -587,6 +789,7 @@ function Invoke-Step([string]$Id) {
         }
         if ($handle -ne [IntPtr]::Zero) { [SittingClock]::Close($handle) }
         if ($threads) { [SittingThreads]::Close($threads) }
+        if ($step.player) { Remove-PlayerFiles $step.player $folder }
         if ($step.a3_log -and (Test-Path -LiteralPath $step.a3_log.path)) {
             $bytes = [IO.File]::ReadAllBytes($step.a3_log.path)
             $new = $bytes.Length - $step.a3_log.start_byte
@@ -630,13 +833,20 @@ try {
         Remove-Item -LiteralPath $listWritten -Force -ErrorAction SilentlyContinue
         if ($listBackup) { Copy-Item -LiteralPath $listBackup -Destination $listWritten -Force }
     }
-    $after = [ordered]@{ settings_restored = $true; save_folder_restored = $true; removed = @(); restored = @(); game_sha256 = (Hash $GameExe);
-                         game_folder_changes = @(); our_files_in_game_folder = @(); defender = 'not managed'; backup_deleted = $false }
+    $after = [ordered]@{ settings_restored = $true; save_folder_restored = $true; player_files_restored = $null; removed = @(); restored = @();
+                         game_sha256 = (Hash $GameExe); game_folder_changes = @(); our_files_in_game_folder = @(); defender = 'not managed'; backup_deleted = $false }
     $summary.after = $after
-    if (Get-Process -Name stellaris -ErrorAction SilentlyContinue) {
+    $running = @(Game-Processes)
+    if ($running.Count) {
         Tell-Owner 'Close Stellaris now, please. The kit restores your files once it has closed.'
         Set-Control 'close'
-        Wait-Process -Name stellaris -Timeout $WaitSeconds -ErrorAction SilentlyContinue
+        $running | Wait-Process -Timeout $WaitSeconds -ErrorAction SilentlyContinue
+    }
+    # Step P's files: a game that was not closed in time kept them locked, so they go now.
+    $player = $summary.steps['P']
+    if ($player -and $player.player) {
+        if ($player.player.restore_verified -ne $true) { Remove-PlayerFiles $player.player (Join-Path $out 'step_P') }
+        $after.player_files_restored = ($player.player.restore_verified -eq $true) -or -not $player.player.changed
     }
     foreach ($entry in $before.settings.GetEnumerator()) {
         $path = Join-Path $Documents $entry.Key
@@ -666,7 +876,7 @@ try {
         foreach ($path in $defenderPaths) { Remove-MpPreference -ExclusionPath $path }
         $after.defender = @{ removed = $defenderPaths }
     }
-    $verified = $after.settings_restored -and $after.save_folder_restored -and $after.game_sha256 -eq $before.game_sha256
+    $verified = $after.settings_restored -and $after.save_folder_restored -and $after.game_sha256 -eq $before.game_sha256 -and $after.player_files_restored -ne $false
     if ($verified) {
         $size = (Get-ChildItem -LiteralPath $backup -File -Recurse | Measure-Object -Sum Length).Sum
         Remove-Item -LiteralPath $backup -Recurse -Force
@@ -676,7 +886,7 @@ try {
     Write-Log 'after' $after
 
     # ---- Reports (the Star reads them; a report that fails is recorded, not fatal) ----
-    foreach ($id in @('A', 'B')) {
+    foreach ($id in @('A', 'B', 'P')) {
         $samples = Join-Path $out "step_$id\samples_$id.jsonl"
         if (Test-Path -LiteralPath $samples) {
             $report = Join-Path $out "step_$id\report_$id.json"
@@ -685,19 +895,27 @@ try {
         }
     }
     Analyze-A3
-    $a = $summary.steps['A']; $b = $summary.steps['B']
-    if ($a -and $b -and $a.stats -and $b.stats) {
-        $summary.comparison = [ordered]@{ vanilla_seconds_per_day = $a.stats.mean_seconds_per_day; modded_seconds_per_day = $b.stats.mean_seconds_per_day
-                                          speedup = $a.stats.mean_seconds_per_day / $b.stats.mean_seconds_per_day
-                                          vanilla_main_thread_cpu_seconds_per_day = $null; modded_main_thread_cpu_seconds_per_day = $null
-                                          main_thread_cpu_speedup = $null; main_thread_cycles_speedup = $null }
-        # The simulation's cost, B against A, whatever the wall clock does (M-67).
-        if ($a.cpu -and $b.cpu -and $b.cpu.main_thread_cpu_seconds_per_day -gt 0 -and $b.cpu.main_thread_cycles_per_day -gt 0) {
-            $summary.comparison.vanilla_main_thread_cpu_seconds_per_day = $a.cpu.main_thread_cpu_seconds_per_day
-            $summary.comparison.modded_main_thread_cpu_seconds_per_day = $b.cpu.main_thread_cpu_seconds_per_day
-            $summary.comparison.main_thread_cpu_speedup = $a.cpu.main_thread_cpu_seconds_per_day / $b.cpu.main_thread_cpu_seconds_per_day
-            $summary.comparison.main_thread_cycles_speedup = $a.cpu.main_thread_cycles_per_day / $b.cpu.main_thread_cycles_per_day
+    # Vanilla (A) against the injected mod (B) and against the player install (P): seconds per game day, and the
+    # simulation's cost whatever the wall clock does (M-67), the main thread's CPU time and cycles per game day.
+    $a = $summary.steps['A']
+    if ($a -and $a.stats) {
+        $comparison = [ordered]@{ vanilla_seconds_per_day = $a.stats.mean_seconds_per_day
+                                  vanilla_main_thread_cpu_seconds_per_day = $(if ($a.cpu) { $a.cpu.main_thread_cpu_seconds_per_day } else { $null }) }
+        foreach ($pair in @(@('B', 'modded_', ''), @('P', 'player_', 'player_'))) {
+            $x = $summary.steps[$pair[0]]
+            $comparison["$($pair[1])seconds_per_day"] = $null; $comparison["$($pair[2])speedup"] = $null
+            $comparison["$($pair[1])main_thread_cpu_seconds_per_day"] = $null
+            $comparison["$($pair[2])main_thread_cpu_speedup"] = $null; $comparison["$($pair[2])main_thread_cycles_speedup"] = $null
+            if (-not ($x -and $x.stats)) { continue }
+            $comparison["$($pair[1])seconds_per_day"] = $x.stats.mean_seconds_per_day
+            $comparison["$($pair[2])speedup"] = $a.stats.mean_seconds_per_day / $x.stats.mean_seconds_per_day
+            if ($a.cpu -and $x.cpu -and $x.cpu.main_thread_cpu_seconds_per_day -gt 0 -and $x.cpu.main_thread_cycles_per_day -gt 0) {
+                $comparison["$($pair[1])main_thread_cpu_seconds_per_day"] = $x.cpu.main_thread_cpu_seconds_per_day
+                $comparison["$($pair[2])main_thread_cpu_speedup"] = $a.cpu.main_thread_cpu_seconds_per_day / $x.cpu.main_thread_cpu_seconds_per_day
+                $comparison["$($pair[2])main_thread_cycles_speedup"] = $a.cpu.main_thread_cycles_per_day / $x.cpu.main_thread_cycles_per_day
+            }
         }
+        $summary.comparison = $comparison
     }
     $summary.finished = (Get-Date).ToString('o')
     $failed = @($summary.steps.Values | Where-Object { $_.status -notmatch '^(passed|stopped)' })

@@ -217,7 +217,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Rule and opinion cache test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$projectRoot\tests" -I "$minhook\include" "$projectRoot\tests\scripted_trigger_cache_test.cpp" "$projectRoot\src\scripted_trigger_cache.cpp" "$projectRoot\src\ai_weight_cache.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\scripted_trigger_cache_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Scripted trigger cache test build failed' }
 # The owner's one-sitting kit (Melchior, I7): the stand-in game its dry run drives (tests\test_owner_sitting.py).
-& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -Wall -Wextra -static -municode "$projectRoot\tests\owner_sitting_fake_game.cpp" -o "$out\owner_sitting_fake_game.exe"
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -Wall -Wextra -static -municode "$projectRoot\tests\owner_sitting_fake_game.cpp" -lwinmm "-Wl,-e,fake_entry" -o "$out\owner_sitting_fake_game.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Owner sitting stand-in game build failed' }
 # Delivery (Melchior, I4): the loader (winmm.dll), the installer (smt_install.exe) that carries it and the DLL, and
 # their tests. The loader and the installer embed VERSION; the loader starts only a DLL of the same version.
@@ -249,6 +249,12 @@ if ($LASTEXITCODE -ne 0) { throw 'Multiplayer latch test build failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Loader stand-in extension build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode "$projectRoot\tests\loader_host.cpp" -lwinmm -o "$out\loader_host.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Loader stand-in game build failed' }
+# The stand-in that starts like the game (C-106, I10): no C runtime, Microsoft's start-up shape, a heap only after its
+# runtime start. Then the start finder on the real game's start-up bytes.
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -nostartfiles "-Wl,-e,msvc_entry" "$projectRoot\tests\loader_msvc_host.cpp" -lwinmm -lkernel32 -o "$out\loader_msvc_host.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Loader MSVC-shaped stand-in game build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\game_start_test.cpp" -o "$out\game_start_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Game start test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode $versionDefine -I "$projectRoot\src" "$projectRoot\tests\loader_test.cpp" -o "$out\loader_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Loader test build failed' }
 # The release defaults (I2): smt_settings writes the stellaris_mt.ini the loader reads, for the newest supported build,

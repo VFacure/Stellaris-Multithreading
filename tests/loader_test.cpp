@@ -1,14 +1,21 @@
 // The loader (winmm.dll) in a stand-in game, in temporary folders; never the real game.
 //
 // Usage: loader_test BUILD_DIRECTORY\winmm.dll
-// The loader's folder holds winmm.dll (the loader), stellaris_mt.dll (the real extension), loader_host.exe and
-// loader_fake_extension.dll (tests/loader_host.cpp, tests/loader_fake_extension.cpp).
+// The loader's folder holds winmm.dll (the loader), stellaris_mt.dll (the real extension), loader_msvc_host.exe,
+// loader_host.exe and loader_fake_extension.dll (tests/loader_msvc_host.cpp, tests/loader_host.cpp,
+// tests/loader_fake_extension.cpp).
+//
+// The main stand-in, loader_msvc_host.exe, starts like the game: Microsoft's start-up stub, then a runtime start that
+// creates its heap, then WinMain. Its stand-in extension allocates through it as it starts.
 //
 // What it shows: every winmm export of this machine resolves through the loader to the system copy; in a host named
-// stellaris.exe the loader starts the extension with exactly the features stellaris_mt.ini turns on, before the host's
-// C runtime starts and with the entry point's bytes already put back; a missing or invalid settings file, a missing
-// extension or one of another version start nothing; a host with another name is left alone; the real extension
-// refuses the stand-in game as an unknown build. In every case the host runs to the end.
+// stellaris.exe the loader starts the extension with exactly the features stellaris_mt.ini turns on, after the host's
+// runtime has started (an allocation through the host works) and with the entry point's and WinMain's bytes already put
+// back, and WinMain gets its own arguments; a missing or invalid settings file, a missing extension or one of another
+// version start nothing; a host whose start the loader does not recognise starts nothing and says so; a host with
+// another name is left alone; the real extension refuses the stand-in game as an unknown build. In every case the host
+// runs to the end. A loader that starts the extension at the entry point (the I10 crash) fails here: the host dies with
+// an access violation in RtlAllocateHeap.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "smt_api.hpp"
@@ -59,13 +66,14 @@ struct Case {
     const wchar_t* extension;      // which DLL becomes stellaris_mt.dll, or nullptr for none
     const char* settings;          // stellaris_mt.ini, or nullptr for none
     const char* fake_version;      // SMT_FAKE_VERSION, or nullptr
+    const wchar_t* host=L"loader_msvc_host.exe";  // which stand-in game
 };
 
 static Run run(const std::wstring& build,const std::wstring& root,const Case& c) {
     const std::wstring folder=join(root,std::wstring(c.name,c.name+std::char_traits<char>::length(c.name)));
     remove_tree(folder);
     CreateDirectoryW(folder.c_str(),nullptr);
-    CopyFileW(join(build,L"loader_host.exe").c_str(),join(folder,c.host_name).c_str(),FALSE);
+    CopyFileW(join(build,c.host).c_str(),join(folder,c.host_name).c_str(),FALSE);
     CopyFileW(join(build,L"winmm.dll").c_str(),join(folder,L"winmm.dll").c_str(),FALSE);
     if(c.extension) CopyFileW(join(build,c.extension).c_str(),join(folder,L"stellaris_mt.dll").c_str(),FALSE);
     if(c.settings) write(join(folder,L"stellaris_mt.ini"),c.settings);
@@ -154,8 +162,11 @@ int wmain(int argc,wchar_t** argv) {
     check(started.facts["started"]=="1","the loader starts the extension");
     check(started.facts["features"]==std::to_string(chosen_mask),"the extension gets exactly the features turned on ("+started.facts["features"]+")");
     check(started.facts["features2"]=="0","the extension gets an empty second mask word ("+started.facts["features2"]+")");
-    check(started.facts["started_before_crt"]=="1","the extension starts before the host's C runtime");
+    check(started.facts["started_after_runtime"]=="1","the extension starts after the host's C runtime");
+    check(started.facts["allocated"]=="1","an allocation through the host works when the extension starts");
     check(started.facts["entry_restored"]=="1","the entry point holds its own bytes when the extension starts");
+    check(started.facts["main_restored"]=="1","WinMain holds its own bytes when the extension starts");
+    check(started.facts["arguments_forwarded"]=="1","WinMain gets the runtime's own arguments through the loader");
     check(logged(started,"status 0 (ok)") && logged(started,"loader " SMT_STRINGIZE(SMT_VERSION)),"the log names the version and the status:\n"+started.log);
 
     const struct { Case c; const char* log; const char* why; } refusals[]={
@@ -171,6 +182,12 @@ int wmain(int argc,wchar_t** argv) {
         check(logged(result,refusal.log),std::string("the log says why for ")+refusal.why+":\n"+result.log);
     }
 
+    // A start without the runtime stub's shape (this host has the MinGW runtime's): nothing starts, the log says why.
+    auto unknown_start=run(build,root,{"unknown_start",L"stellaris.exe",L"loader_fake_extension.dll",chosen,nullptr,L"loader_host.exe"});
+    check(unknown_start.exit==0 && unknown_start.facts["host_main_ran"]=="1","the host runs to the end with a start the loader does not know");
+    check(unknown_start.facts["extension_loaded"]=="0" && logged(unknown_start,"WinMain cannot be found from its entry point; nothing started"),
+          "a start the loader does not know starts nothing:\n"+unknown_start.log);
+
     auto other=run(build,root,{"other_host",L"dowser.exe",L"loader_fake_extension.dll",chosen,nullptr});
     check(other.exit==0 && other.facts["host_main_ran"]=="1" && other.facts["winmm_from_host_folder"]=="1","a host with another name still gets winmm");
     check(other.facts["extension_loaded"]=="0" && !other.has_log,"a host with another name is left alone (no extension, no log)");
@@ -185,6 +202,6 @@ int wmain(int argc,wchar_t** argv) {
 
     remove_tree(root);
     if(failures) return 1;
-    std::printf("loader: starts before the C runtime with the chosen features; refusals start nothing; other hosts untouched; real extension refuses an unknown build\n");
+    std::printf("loader: starts at WinMain after the C runtime with the chosen features; refusals and unknown starts start nothing; other hosts untouched; real extension refuses an unknown build\n");
     return 0;
 }

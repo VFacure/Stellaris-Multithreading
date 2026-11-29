@@ -205,7 +205,9 @@ try {
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.
     Invoke-RecordedTest 'trace protocol, overlap analysis and owned-process capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_task_trace.py", "$out\task_trace_test.exe")
     # The owner's one-sitting kit (Melchior, I7): a dry run against a stand-in game and injector; never the real game.
-    Invoke-RecordedTest 'owner sitting kit: dry sitting on a stand-in game, exact day windows, injections, restore verified by hash' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_owner_sitting.py", $out)
+    Invoke-RecordedTest 'owner sitting kit: dry sitting on a stand-in game, exact day windows, injections, the player install through the loader, restore verified by hash' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_owner_sitting.py", $out)
+    # The release folder (Melchior, I4, M-69): the three player files, SHA256SUMS and the readme from a tested build.
+    Invoke-RecordedTest 'release folder: the build''s three player files, SHA256SUMS and the readme, only from a build with a passing suite record' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_package_release.py")
     Invoke-RecordedTest 'profiling report on a synthetic capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_profile_report.py")
     # B-35 (Balthazar): the modded-against-vanilla main thread per game day, by function and call site (tools\hotspot_compare.py).
     Invoke-RecordedTest 'hotspot comparison: main-thread cycles per game day, two synthetic sitting steps' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_hotspot_compare.py")
@@ -223,7 +225,12 @@ try {
     Invoke-RecordedTest 'settings file: one name per feature bit, fail-closed reader, round trips, upgrades' "$out\settings_file_test.exe" @()
     Invoke-RecordedTest 'multiplayer latch: single-player idle, multiplayer or unknown shuts every feature off once' "$out\multiplayer_latch_test.exe" @()
     Invoke-RecordedTest 'installer: refusals, install, upgrade, rollback, uninstall, foreign files, undone failures (fake game folder)' "$out\installer_test.exe" @()
-    Invoke-RecordedTest 'loader: forwards every winmm export, starts the chosen features before the C runtime, refusals start nothing' "$out\loader_test.exe" @("$out\winmm.dll")
+    Invoke-RecordedTest 'loader: forwards every winmm export, starts the chosen features at WinMain after the C runtime (a stand-in that starts like the game), refusals and unknown starts start nothing' "$out\loader_test.exe" @("$out\winmm.dll")
+    # The loader's start (Caspar, C-106, I10): the finder on the real game's start-up bytes, from tools\loader_start.py --fixture.
+    if (Test-Path -LiteralPath "$FixtureDirectory\loader_start.bin") {
+        Invoke-RecordedTest 'loader start: the finder answers the game''s WinMain from its entry point, and 0 for every broken rule' "$out\game_start_test.exe" @($BuildId, "$FixtureDirectory\loader_start.bin")
+        Invoke-RecordedTest 'loader start: SMT_Initialize refuses before the game''s C runtime (runtime_not_started), on the proved heap global' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_loader_start.py", $FixtureDirectory)
+    }
     Invoke-RecordedTest 'installer command line: carries the built loader and DLL, refusals change nothing' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_installer_cli.py", "$out\smt_install.exe")
     $report.status='passed'
 } catch {

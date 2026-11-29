@@ -5,6 +5,38 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **The sitting kit tests the player install, and a release folder can be built** (I4, I10, Melchior, M-69).
+  - Step P of `tools/owner_sitting.ps1` puts `winmm.dll`, `stellaris_mt.dll` and `stellaris_mt.ini` beside
+    `stellaris.exe` and injects nothing, so the loader starts the mod, then times the same warm-up and days as step B.
+    It fails unless the loader's log says `status 0 (ok)` and the game has loaded both files. A game that exits while it
+    starts fails the step with its exit code and Windows' crash report. The files are removed afterwards, and anything
+    they replaced is put back and checked by hash.
+  - The injection pause of steps B and C no longer waits for Enter. The step's first instruction names it, the kit
+    beeps until the game is paused, and a pause more than 90 game days late fails the step with nothing injected.
+  - The kit only looks at the `stellaris.exe` it was given, so a dry run never reads the real game while it runs.
+  - `tools/package_release.ps1` writes `release\` from a build with a passing suite record: the three files as tested,
+    `SHA256SUMS`, and `RELEASE_README.md` with the version and each file's hash. It neither zips nor publishes.
+  - Windows Defender's machine-learning check quarantined our `winmm.dll` in a folder it does not exclude
+    (`Trojan:Win32/Bearfoos.A!ml`), as `RELEASE_README.md` warns players it may.
+
+- **The game no longer crashes at startup with the three files beside it** (I10, Caspar, C-106). The `winmm.dll` loader
+  started the extension at the game's entry point, before the game's C runtime had created its heap. Two release
+  defaults call the game as they start: `alloc_cache` allocates a probe block, and `save_fast_format` runs the game's
+  `sprintf`. That made `HeapAlloc` run on a null heap and fault in `RtlAllocateHeap` (`ntdll +0x31267`).
+  - The loader now finds the game's `WinMain` from its entry point and starts the extension there, after the runtime.
+    If the game's start has any other shape, it starts nothing and says so in `stellaris_mt.log`.
+  - `SMT_Initialize` itself refuses an earlier start with the new status 9, `runtime_not_started`, instead of
+    crashing.
+  - Details: `research/I10 Loader Start.md`.
+
+- **The in-game crash of the release defaults is fixed** (I11, Balthazar, B-36). In the 2026-11-28 sitting the modded
+  game crashed at about 2361.10, in the AI's valuation of a ship design. The crash was in the engine's merge of the
+  `SMALL_ARMOR_4` component's modifier, whose first 32 bytes had been overwritten with two modifier entries. The writer
+  was the colony monthly batch (`colony_monthly_batch`). It put each new pop group's node rebuild off to the end of the
+  colony's monthly pass and named the node by address then, so a group freed inside the pass was rebuilt from freed
+  memory. Pop group nodes are now rebuilt where the engine asks for them. The batch keeps its frozen colony node, its
+  cached values left to the end of the pass, and its held flush (`research/I11 Crash.md`).
+
 - **The save split is on by default** (A8, Melchior, M-68; the Star's go from the sitting of 2026-11-27). Second word,
   bit 46 `save_split`, now starts on in a fresh install. The sitting's save watch, with the world stop, saw 134 section
   windows and refused none, and read 62 of the 71 save sections clean; the 4.6.0 manifest now marks those 62 parallel

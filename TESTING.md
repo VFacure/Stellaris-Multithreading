@@ -43,6 +43,10 @@ Every standalone-passed feature starts at its release default: on, except the ob
 and the injector-only `country_write_watch`. [FEATURES.md](FEATURES.md) lists every bit, its default, its owner and its
 test group.
 
+- The loader starts the extension at the game's `WinMain`, after the C runtime (I10, `research/I10 Loader Start.md`).
+  A good start logs `status 0 (ok)` in `stellaris_mt.log`. `status 9` means something started the DLL before the
+  runtime, and it refused. A log line saying WinMain cannot be found means the executable's start has an unknown
+  shape, and nothing was started.
 - With the loader, the folder's `stellaris_mt.ini` already holds the defaults. `smt_settings.exe 4_6_0_6b23d65a` writes
   it again, and `smt_settings.exe 4_6_0_6b23d65a --mask` prints the two mask words.
 - With the injector, pass `defaults` in place of the mask: `.\build-merged\smt_inject.exe $game
@@ -192,7 +196,7 @@ reads the diagnostic and writes `star_go.json` (features to add, save sections t
 `stellaris_mt_save_parallel.ini` beside the DLL for that session only) and the vanilla profile, one game session each,
 every one from a fresh copy of the same save. Without a go in time, the modded profile runs on the release defaults. It reads the game date from the process
 (read-only) and times exactly the same game days in A and B, so `summary.json` compares seconds per game day. It backs
-up the settings files and the save's whole folder, writes nothing into the game folder, and restores and checks
+up the settings files and the save's whole folder, writes into the game folder only in step P (below), and restores and checks
 everything by hash at the end; the results stay in `research\private\<build>\owner_sitting_<date>\`.
 `-ManageDefender` (elevated) adds and removes per-file Defender exclusions for the three files it runs; it is not
 needed while the project folder is excluded. `tests/test_owner_sitting.py` runs the whole sitting dry, against a
@@ -226,6 +230,34 @@ the process for each section window (`src/world_stop.*`). Re-run it alone:
 
 Then run `tools\star_go.py` on the results folder. `step_C\save_watch.jsonl` is the DLL's line for the save: windows,
 stops, refusals and early resumes. `research/Save Watch Crash.md` has the cause, the fix and what is left.
+
+**The player install, step P** (M-69, I10). Steps B and C inject, so they never test the way a player runs the mod.
+Step P puts the three player files (`winmm.dll`, `stellaris_mt.dll`, `stellaris_mt.ini` from `-PlayerFiles`, a build
+folder or a release folder) beside `stellaris.exe`, injects nothing, and times the same warm-up and days as B. It
+fails unless the loader's `stellaris_mt.log` from that start says `status 0 (ok)` and the game has loaded both files,
+with the bytes it copied. A game that exits before the save's date can be read fails the step and leaves
+`step_P\startup_crash.json` (exit code, the Application log's crash events) with copies of the Windows Error Reporting
+folders (`wer\`) and the game's own crash folders made since the step began. It never asks for a pause. Afterwards the
+files go, anything they replaced is put back and checked by hash, and the loader's log stays with the step. The
+comparison adds `player_speedup` and `player_main_thread_cpu_speedup`, vanilla against P:
+
+    powershell -ExecutionPolicy Bypass -File tools\owner_sitting.ps1 -Save "<save>" -Steps P,A -ProfileDays 18250 -PlayerFiles build-merged
+
+Before any step the kit refuses a game folder that already holds `winmm.dll` or `stellaris_mt.dll`, unless step P is the
+only step: a leftover loader would mod the vanilla step. **The injection pause** (steps B and C) no longer waits for
+Enter: the first instruction of the step names it, and the kit beeps until the date stands still. A pause more than
+`-PauseGraceDays` (90) game days after the request fails the step with nothing injected, since the profile would no
+longer start at the save's date. The kit only ever looks at the `stellaris.exe` at `-GameExe`, so a dry run never sees
+the real game, even while it runs. `tests/test_owner_sitting.py` runs step P dry with the real loader and the loader
+test's stand-in extension. The stand-in game has the game's start-up shape, so the loader finds its WinMain. Its worlds
+live in `<build>\owner_sitting_worlds\`, inside the project's Defender exclusion: in the system temporary folder
+Defender's machine-learning heuristic quarantines `winmm.dll` (`Trojan:Win32/Bearfoos.A!ml`, 2026-11-29).
+
+**The release folder** (I4, M-69). `tools/package_release.ps1 -BuildDirectory <build>` writes `release\` (ignored by
+git): the build's three player files, copied and checked by hash, `RELEASE_README.md` (the project's, without its draft
+note, plus the version, the game build and each file's SHA-256) and `SHA256SUMS`. It packages only a build whose DLL
+has a passing suite record (`research\private\<build id>\validation_<build folder>.json`), and refuses an output
+folder that holds anything it did not make. It neither zips nor publishes. `tests/test_package_release.py` checks it.
 
 **The narrow re-verify of projects and diplomacy** (C-104): one 31-day run with `projects,diplomacy,heap` and no save.
 `research/A3 Diagnostic Run.md`, *The narrow re-verify*, has the injector line and the three commands that read it.

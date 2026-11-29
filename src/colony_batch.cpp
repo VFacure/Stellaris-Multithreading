@@ -15,8 +15,6 @@ namespace {
 ColonyBatchLayout batch;
 std::uintptr_t cached_returns[colony_batch_max_sites] = {};
 std::size_t cached_return_count = 0;
-std::uintptr_t group_returns[colony_batch_max_sites] = {};
-std::size_t group_return_count = 0;
 NodeRebuild clear_node = nullptr;
 using InvalidateColony = void (*)(void* colony);
 InvalidateColony invalidate_colony = nullptr;
@@ -26,12 +24,10 @@ struct Pass {
     void* colony = nullptr;
     void* node = nullptr;
     bool refresh_owed = false;  // a rebuild of the frozen node or a cached-value recomputation was dropped
-    std::size_t deferred_count = 0;
-    void* deferred[colony_batch_max_deferred];
 };
 thread_local Pass pass;
 
-std::atomic<std::uint64_t> passes{0}, refreshed{0}, frozen_rebuilds{0}, cached_skipped{0}, groups_deferred{0}, flushes_held{0};
+std::atomic<std::uint64_t> passes{0}, refreshed{0}, frozen_rebuilds{0}, cached_skipped{0}, flushes_held{0};
 
 // pop_jobs_node_batch: where the two forced pop group rebuilds of the job assignment return to. Zero while the
 // feature is off; no call returns to address zero.
@@ -79,7 +75,6 @@ void configure_colony_batch(const unsigned char* base, const ColonyBatchLayout& 
     batch = layout;
     const auto image = reinterpret_cast<std::uintptr_t>(base);
     cached_return_count = bind_sites(image, layout.cached_sites, layout.cached_site_count, layout.call_length, cached_returns);
-    group_return_count = bind_sites(image, layout.group_sites, layout.group_site_count, layout.call_length, group_returns);
     clear_node = reinterpret_cast<NodeRebuild>(image + layout.clear.rva);
     invalidate_colony = reinterpret_cast<InvalidateColony>(image + layout.invalidate.rva);
 }
@@ -92,18 +87,13 @@ void node_rebuild_entry(void* node) {
         return;
     }
     Pass& running = pass;
-    if (running.colony) {
-        if (node == running.node) {
-            running.refresh_owed = true;
-            frozen_rebuilds.fetch_add(1, std::memory_order_relaxed);
-            return;
-        }
-        if (running.deferred_count < colony_batch_max_deferred && listed(group_returns, group_return_count, caller)) {
-            running.deferred[running.deferred_count++] = node;
-            groups_deferred.fetch_add(1, std::memory_order_relaxed);
-            return;
-        }
+    if (running.colony && node == running.node) {
+        running.refresh_owed = true;
+        frozen_rebuilds.fetch_add(1, std::memory_order_relaxed);
+        return;
     }
+    // Every other node is rebuilt when the engine asks, a pop group's included. Putting a pop group's rebuild off to the
+    // end of the pass named its node by address after the engine could have freed it (I11, research/I11 Crash.md).
     original_node_rebuild(node);
 }
 
@@ -135,15 +125,14 @@ std::uint64_t colony_monthly_pass_entry(void* colony, void* demography, void* ra
     running.colony = colony;
     running.node = node;
     running.refresh_owed = false;
-    running.deferred_count = 0;
     passes.fetch_add(1, std::memory_order_relaxed);
     std::uint64_t result;
     {
         const PassScope scope;
         result = original_colony_monthly_pass(colony, demography, randoms, unused);
     }
-    // What the pass put off, once, in the engine's order: the new pop groups' nodes, then the colony.
-    for (std::size_t i = 0; i < running.deferred_count; ++i) original_node_rebuild(running.deferred[i]);
+    // What the pass put off, once: the colony's own refresh. The colony is the one object named after the pass returns,
+    // and it is the pass's own argument.
     if (running.refresh_owed) {
         std::uint32_t flags;
         std::memcpy(&flags, static_cast<unsigned char*>(colony) + batch.colony_flags, sizeof flags);
@@ -179,6 +168,6 @@ std::uint64_t pop_jobs_node_skipped() noexcept { return job_rebuilds_skipped.loa
 ColonyBatchCounts colony_batch_counts() noexcept {
     return {passes.load(std::memory_order_relaxed), refreshed.load(std::memory_order_relaxed),
             frozen_rebuilds.load(std::memory_order_relaxed), cached_skipped.load(std::memory_order_relaxed),
-            groups_deferred.load(std::memory_order_relaxed), flushes_held.load(std::memory_order_relaxed)};
+            flushes_held.load(std::memory_order_relaxed)};
 }
 }

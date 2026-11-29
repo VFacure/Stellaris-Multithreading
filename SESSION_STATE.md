@@ -1,6 +1,144 @@
 # Current session state
 
-Updated 2026-11-27.
+Updated 2026-11-29.
+
+## 2026-11-29 (M-69, Melchior): the player install in the sitting kit, and the release folder
+
+Nothing ran in the game.
+
+- **Step P** in `tools/owner_sitting.ps1` (`-Steps P`, `-PlayerFiles <folder>`): the three player files go beside
+  `stellaris.exe`, nothing is injected, and the step times the same warm-up and days as B.
+  - It fails unless the loader's `stellaris_mt.log` from this start says `status 0 (ok)` and both files are loaded with
+    the bytes it copied.
+  - A game that exits while it starts or loads fails the step with `step_P\startup_crash.json` (exit code, Application
+    log events) and copies of the WER and game crash folders made since the step began.
+  - It never asks for a pause. Afterwards the files go, and anything they replaced is restored and checked by hash.
+  - The comparison gains `player_speedup` and `player_main_thread_cpu_speedup` (vanilla A against P).
+- **The pause for an injection** (B, C) waits for no Enter: the step's first instruction names it, the kit beeps until
+  the date stands still, and a pause over `-PauseGraceDays` (90) game days late fails the step with nothing injected.
+- **The kit only looks at the `stellaris.exe` at `-GameExe`.** It used to take any `stellaris` process, so a dry run
+  could read the real game while the Star played (one of my runs did, read-only, for five minutes).
+- A game folder that already holds `winmm.dll` or `stellaris_mt.dll` is refused before any step but P.
+- **`tools/package_release.ps1 -BuildDirectory <build>`** writes `release\` (now in `.gitignore`): the three files as
+  tested, `SHA256SUMS`, and `RELEASE_README.md` with the version and hashes. It needs a passing suite record for that
+  DLL, and refuses a folder holding anything it did not make. It does not zip or publish. A run on `build-merged` against
+  its real record gave the M-68 hashes (`99bebd44…`, `c9dbdd1a…`, `ca710a0f…`), and `sha256sum -c` passed.
+- **Defender:** in an unexcluded folder, the ML check quarantined our `winmm.dll` as `Trojan:Win32/Bearfoos.A!ml`
+  (00:11). The sitting test's worlds now live in `<build>\owner_sitting_worlds\`, inside the project exclusion. Players
+  will meet this; `RELEASE_README.md` already covers the exclusion.
+- **The stand-in game** (`tests/owner_sitting_fake_game.cpp`) now imports winmm, and has the game's MSVC start shape
+  (linked `-Wl,-e,fake_entry`), so Caspar's new loader (C-106) finds its WinMain. It also gained a start-up exit with a
+  WER folder, a missed pause, and an unloaded extension.
+- **Proof.**
+  - `tests/test_owner_sitting.py` has six new cases: player install, loader not started, DLL gone, start-up exit (both
+    timings), missed pause, and a loader left beside the game. They run against the real loader and the loader test's
+    stand-in extension. 9 of 9 kit mutations were caught.
+  - The test had always left its stand-in behind: `pefile` kept the executable mapped. It now closes the mapping, and a
+    world that cannot be removed fails the test. 62 stale worlds (46,337,024 bytes) were deleted.
+  - `tests/test_package_release.py` (new, in `test.ps1`): 9 of 10 mutations caught. The one missed is the clearing of old
+    release files, which matters only when a run fails part way.
+- **The recorded suite on `build-melchior`:** `research/private/4_6_0_6b23d65a/validation_build-melchior.json`, `passed`,
+  83 of 83 groups, under pwsh 7, while the Star's game ran. The DLL is `3a189744…6e4fe7` and the loader `12796034…`, from
+  the unmodified `tools\build.ps1` with Caspar's and Balthazar's work in flight at 00:47. Its one warning is the old
+  `fleet_intel_cache_test.cpp:161`. The later test-only fix (`pe.close()`) was re-run on its own: it passes.
+- Files, mine:
+  - `tools/owner_sitting.ps1`, `tools/package_release.ps1` (new);
+  - `tests/test_owner_sitting.py`, `tests/test_package_release.py` (new), `tests/owner_sitting_fake_game.cpp`;
+  - `OWNER_SITTING.md`.
+- Shared, in small blocks: the stand-in's line in `tools/build.ps1`, two rows in `tools/test.ps1`, `.gitignore`,
+  TESTING, CHANGELOG, and BACKLOG I4's status.
+
+## 2026-11-29 (B-36, Balthazar): the in-game crash of the release defaults (I11) found and fixed
+
+Nothing ran in the game. The minidump decode, the feature-by-feature verdicts, the fix and its proof are in
+`research/I11 Crash.md`.
+
+- **What crashed.** On a game job thread, during an AI country update (`country_ai_update_entry` was only the frame
+  that wraps the update), the AI valued a ship design. The engine's modifier merge `0x2c8c00` read the modifier holder at
+  `+0x478` of the component template `SMALL_ARMOR_4`. That holder's first 32 bytes had been overwritten with two
+  modifier entries, `{3000, type 47}` and `{4000, type 57}`, in place of its vtable and its small vector's header.
+- **The writer.** `colony_monthly_batch` put the rebuild of each pop group's node, at the three reviewed pop group
+  sites, off to the end of the colony's monthly pass, and then rebuilt the recorded nodes by address. A group freed
+  inside the pass was rebuilt from freed memory: the engine read its sources and its entry storage from whatever reused
+  the block, and wrote merged entries through it. This was the feature's own open risk 2. Across every default-on
+  feature that writes or rebuilds modifier data, it was the only code naming an engine object by an address kept past
+  the engine's call. The template itself was allocated before injection and never freed, so a freed-block write could
+  not have landed on it directly. Not proven: the dump holds the victim, not the write.
+- **The fix** (`src/colony_batch.cpp`, `src/colony_batch.hpp`). No rebuild is put off. A pop group's node is rebuilt
+  where the engine asks; its request for the frozen colony node is dropped and owes the colony its refresh, and the
+  end-of-pass `invalidate_colony` re-dirties what was built from the frozen node. The frozen colony node, the cached
+  values left to the end and the held flush stay. `colony_batch_max_deferred` and `ColonyBatchCounts::groups_deferred`
+  are gone. The manifest and adapter are unchanged: the pop group sites stay hash-checked.
+- **The test** (`tests/colony_batch_test.cpp`). The model has no deferral. The anchor and the 70-group pass expect each
+  group rebuilt in place. A new case creates a pop group on its own page, frees it (`PAGE_NOACCESS`) inside the pass
+  and ends the pass. A vectored handler fails the test if anything touches the group after it is freed.
+  - **Mutation.** With the old replay put back (every rebuild recorded and rebuilt by address after the pass), the test
+    fails at the anchor pass's order. With every other check made non-fatal, it fails with
+    `FAIL: a pop group freed inside the pass had its node touched after it was freed (I11)`. The fixed source passes.
+- **The build.** `build-balthazar\` comes from HEAD `13ae94d` plus only these three files. They were built in a git
+  worktree at `build-balthazar\_tree` (ignored), with the unmodified `tools\build.ps1`, so other agents' in-flight
+  edits are not in it. One warning, the old `fleet_intel_cache_test.cpp:161`. DLL
+  `c9926004350a3da472b73b247f33214c8ac4ffcecbb4203c2acd23b885aae909`.
+- **The suite.** `tools\test.ps1` against `build-balthazar` recorded 68 passed groups, `colony monthly batch` among them,
+  then stopped at the owner sitting kit's dry run. That test refuses to start while a real Stellaris runs, and the Star
+  had the game open throughout (00:05 to 00:42, then again from 00:44). The 11 groups after it were run one by one
+  against the same binaries, and all passed: profile report, hotspot comparison, merged build, I8 lifecycle audit, I3
+  audit, A8 main-thread map, settings file, multiplayer latch, installer, loader and installer command line. The kit's
+  dry run is the one group still to run with the game closed. Report:
+  `research/private/4_6_0_6b23d65a/validation_build-balthazar.json`, which reads `failed` for that refusal only.
+- **The loader in `build-balthazar` is HEAD's,** which still has the I10 startup crash. Test this DLL by injection, or
+  wait for the integration with C-106.
+- Docs: `research/I11 Crash.md` (new), `research/Colony Monthly Batch.md`, the README's colony batch row and CHANGELOG.
+
+## 2026-11-29 (C-106, Caspar): the loader's startup crash (I10) found and fixed
+
+Nothing ran in the game. The cause, the evidence and the tests are in `research/I10 Loader Start.md`.
+
+**The cause.** The loader started the extension at the game's entry point, before Microsoft's static C runtime had set
+its heap global (`__acrt_heap`, `0x3336fd0`). The configure steps of `alloc_cache` (the probe `operator new`) and
+`save_fast_format` (the engine's `sprintf`) call the game. The first one then ran `HeapAlloc(NULL)`, which faults at
+`RtlAllocateHeap+0x27`, the owner's `ntdll +0x31267`. The new loader test reproduces this exactly on the old M-68
+loader: `0xC0000005`, the same three-line log, and the same instruction under `lldb`.
+
+**The fix.**
+- `src/loader/winmm_proxy.cpp` now patches WinMain instead of the entry point. WinMain is found by
+  `src/loader/game_start.hpp` from the entry stub and the common main: on 4.6.0 it is `0x221efa0`, called at
+  `0x21da071`.
+- WinMain's first call puts the bytes back, starts the extension and calls WinMain with the same arguments.
+- `SMT_Initialize` returns the new status 9, `runtime_not_started` (`src/smt_api.hpp`), while the build's
+  `crt_heap_rva` is still null. It does this before any game call or hook.
+
+**Tests.** New:
+- `tests/loader_msvc_host.cpp`, a stand-in with the game's start-up shape and a null heap until its runtime start;
+  `loader_test` now runs on it;
+- `tests/game_start_test.cpp`, on the real start-up bytes (`research/private/4_6_0_6b23d65a/loader_start.bin`, from
+  `tools/loader_start.py --fixture`);
+- `tests/test_loader_start.py`, a static check of the guard.
+
+13 mutations are caught, counting the old loader.
+
+**The build.** `build-caspar\`, by `tools\build.ps1 -OutputDirectory build-caspar`, at 00:55 on 2026-11-29:
+- `winmm.dll` `90ff1ea008e74648…`;
+- `stellaris_mt.dll` `04ef670ffd353190…`;
+- `stellaris_mt.ini` `ca710a0f116d88d4…`, the release defaults, the same file as M-68's.
+
+The tree is shared, so this DLL also carries Balthazar's B-36 colony-batch edits as they stood at that moment. The
+DLL with only the C-106 guard was `bffcc1f81e861be7…`. The full suite passed 83 of 83
+(`research/private/4_6_0_6b23d65a/validation_build-caspar.json`).
+
+**Integration (Caspar, second to finish).** `build-merged\` now holds C-106 and B-36 together, with every release
+default on, built by the unmodified `tools\build.ps1 -OutputDirectory build-merged`:
+- `winmm.dll` `8d6b6672ee1f165411b7e2c6bfd1ba1f0a332076380adcce29c2fee1039891b9`;
+- `stellaris_mt.dll` `949c8a144b64296fcd36d5ad740f2dda5a526caa78e6d7b48d37b89766df8058`;
+- `stellaris_mt.ini` `ca710a0f116d88d45d234a80135db053280e8a1295923d0e556feefddffbd08f`, unchanged.
+
+The full suite passed 83 of 83 (`research/private/4_6_0_6b23d65a/validation_build-merged.json`).
+- The first run stopped at `path_cache_test`'s check "the world really changed (witness)". That test is untouched by
+  either fix, and it passed 15 of 15 times run alone and in the rerun. The check moves the world by a different step
+  from the one its route was chosen with, after a multi-threaded section, so it can very occasionally hold. It is a
+  pre-existing intermittent check: Balthazar's to harden.
+- The one rollback is M-68's three files and report, in
+  `research/private/4_6_0_6b23d65a/rollback_build-merged_M-68/` (with `SHA256SUMS`).
 
 ## 2026-11-27 (M-68, Melchior): the save split on by default, 62 sections parallel
 
@@ -331,7 +469,7 @@ ships are not fenced, and every own write is stepped, so only the profile can sa
 - 20 of 20 source mutations caught, from scratch copies: 11 of the enablers and pieces, 4 of the fence, 5 of ships
   monthly. `country_safety_net_test` and `research_split_test` still pass.
 - `tools/hook_overlaps.py` passes on both builds, with the defaults and with every feature. `FEATURES.md` regenerated.
-- The unmodified `toolsuild.ps1 -OutputDirectory build-merged` built clean (one warning, Melchior's known
+- The unmodified `tools\build.ps1 -OutputDirectory build-merged` built clean (one warning, Melchior's known
   `tests/fleet_intel_cache_test.cpp:161`), DLL `fa394efb…5856b88`, with every worker's work of that moment. The
   recorded run `research/private/4_6_0_6b23d65a/validation_build-merged.json` reads **failed**: 56 of 57 groups passed,
   including this item's four and the owned-process injection test. It stopped at `path_cache_test` ("a new game starts
@@ -940,7 +1078,7 @@ Evidence:
   8 of 8 source mutations caught. A first version of the slot hash mixed the mode in after the multiply, so keys that
   differed in system or country collided for every mode or none; the forced-collision cases found it, and the hash and a
   larger table (1,024 entries thrashed even on the test's 336 keys) replaced it.
-- **No full DLL and no recorded suite run this round, because of Caspar's in-flight C-99.** `toolsuild.ps1 -OutputDirectory
+- **No full DLL and no recorded suite run this round, because of Caspar's in-flight C-99.** `tools\build.ps1 -OutputDirectory
   build-melchior` stops at the DLL link: `extension.cpp` already calls `research_split_*`, `start_parallel_pool` and
   `configure_safety_net`, whose sources are not on the DLL line yet; a scratch copy of the script that adds them stops at
   `research_split.cpp:135` (`SafetyNetStats::stepped_windows` does not exist yet). Every source of this item compiled in
@@ -1309,7 +1447,7 @@ New files: `src/colony_batch.*`, `src/flag_scan.*`, `src/ai_weight_cache.*`, `sr
 disabled), `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, README, `CREDITS.md`, `CHANGELOG.md` and the
 prior-art note.
 
-**Evidence, and what is missing from it.** `toolsuild.ps1 -OutputDirectory build-caspar`, unmodified, is clean:
+**Evidence, and what is missing from it.** `tools\build.ps1 -OutputDirectory build-caspar`, unmodified, is clean:
 DLL `cdbdaa4e…3648bd`, with Balthazar's and Melchior's work of that moment in it. The full `test.ps1` run into
 `research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `failed`. It stops at its first group, and not
 because of this work:

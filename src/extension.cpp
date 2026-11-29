@@ -197,6 +197,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         InterlockedExchange(&initialization,0); return smt::unavailable_feature;
     }
     auto* base=reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr));
+    // Before the game's C runtime has started, its heap handle is null and the first allocation through the game (the
+    // allocation cache's probe, the save formats' comparison with the runtime) faults in RtlAllocateHeap (I10).
+    if(build->mimalloc_heap.crt_heap_rva &&
+       !*reinterpret_cast<void* const volatile*>(base+build->mimalloc_heap.crt_heap_rva)) {
+        InterlockedExchange(&initialization,0); return smt::runtime_not_started;
+    }
     void* compare=base+build->byte_compare.rva;
     void* equality=base+build->string_equal.rva;
     void* economic=base+build->economic_batch.rva;

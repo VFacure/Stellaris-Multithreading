@@ -165,10 +165,29 @@ static const smt::ColonyCachedValues volatile cached_entry = &fake_cached;
 
 // ---- A pass: the steps the stand-in monthly pass runs, on the engine's routines ----
 enum class Op { read, invalidate, add_pops, remove_pops, add_new, add_existing, move_new, move_existing, flush, nested_pass,
-                set_clear, cached_changes, dirty, other_thread, cached_direct };
+                set_clear, cached_changes, dirty, other_thread, cached_direct, add_guarded, free_guarded };
 struct Step { Op op; int a; int b; };
 struct Script { std::vector<Step> steps; std::vector<Step> nested; };
 static unsigned char pass_token_a, pass_token_b;
+
+// I11: a pop group the pass creates and the engine then frees, on a page of its own. Freeing it takes all access away
+// from the page, so any later touch of the group's node faults, and the handler fails the test with the reason.
+constexpr std::size_t guarded_bytes = 0x1000;
+static unsigned char* guarded_page = nullptr;
+static LONG WINAPI freed_group_touched(EXCEPTION_POINTERS* exception) {
+    const EXCEPTION_RECORD& record = *exception->ExceptionRecord;
+    const auto* page = guarded_page;
+    if (record.ExceptionCode == EXCEPTION_ACCESS_VIOLATION && page && record.NumberParameters >= 2) {
+        const auto address = static_cast<std::uintptr_t>(record.ExceptionInformation[1]);
+        const auto first = reinterpret_cast<std::uintptr_t>(page);
+        if (address >= first && address < first + guarded_bytes) {
+            std::fprintf(stderr, "FAIL: a pop group freed inside the pass had its node touched after it was freed (I11)\n");
+            std::fflush(stderr);
+            ExitProcess(1);
+        }
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
 
 static Thing& new_thing(int parent) {
     things.emplace_back();
@@ -251,6 +270,24 @@ static void run_step(const Step& step, const Script& script) {
         case Op::dirty: at(step.a).node[node_dirty] = 1; break;
         // The cached values asked for by a caller that is not one of the reviewed sites.
         case Op::cached_direct: cached_entry(at(step.a).block.get(), at(step.a).block.get() + layout->colony_modifier); break;
+        case Op::add_guarded: {
+            // add-size creating a group, as Op::add_new, but the group lives on its own page.
+            Thing& created = new_thing(step.a);
+            check(!guarded_page, "one guarded pop group at a time");
+            guarded_page = static_cast<unsigned char*>(VirtualAlloc(nullptr, guarded_bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+            check(guarded_page, "the guarded group's page");
+            std::memcpy(guarded_page, created.block.get(), group_size);
+            created.node = guarded_page + group_node;
+            created.node[node_dirty] = 1;
+            find_result = null_group; create_result = guarded_page;
+            check(engine_add_size(at(step.a).block.get(), key, 1, key) == guarded_page, "add-size returns the guarded group it created");
+            break;
+        }
+        case Op::free_guarded: {
+            DWORD old = 0;
+            check(guarded_page && VirtualProtect(guarded_page, guarded_bytes, PAGE_NOACCESS, &old), "the engine frees the guarded group");
+            break;
+        }
         case Op::other_thread: {
             std::thread other([&] {
                 unsigned char other_key[16] = {};
@@ -286,7 +323,6 @@ struct Model {
     std::vector<int> parent;
     int frozen = -1;
     bool owed = false;
-    std::vector<int> deferred;
     std::vector<Event> out;
     smt::ColonyBatchCounts counts{};
 
@@ -302,14 +338,13 @@ struct Model {
     void engine_rebuild_of(int thing) {
         if (!dirty[static_cast<std::size_t>(thing)]) return;
         dirty[static_cast<std::size_t>(thing)] = 0;
-        if (parent[static_cast<std::size_t>(thing)] >= 0) rebuild(parent[static_cast<std::size_t>(thing)], false);
+        if (parent[static_cast<std::size_t>(thing)] >= 0) rebuild(parent[static_cast<std::size_t>(thing)]);
         out.push_back({Kind::calc, thing});
     }
-    void rebuild(int thing, bool group_site) {
-        if (hooked && frozen >= 0) {
-            if (thing == frozen) { owed = true; ++counts.frozen_rebuilds; return; }
-            if (group_site && deferred.size() < smt::colony_batch_max_deferred) { deferred.push_back(thing); ++counts.groups_deferred; return; }
-        }
+    // Hooked, only the frozen colony node's rebuild is dropped; every other node, a pop group's included, is rebuilt
+    // where the engine asks for it (I11: a rebuild put off to the end of the pass could name a freed node).
+    void rebuild(int thing) {
+        if (hooked && frozen >= 0 && thing == frozen) { owed = true; ++counts.frozen_rebuilds; return; }
         engine_rebuild_of(thing);
     }
     void invalidate(int colony) {
@@ -322,7 +357,7 @@ struct Model {
         out.push_back({Kind::cascade, colony}); out.push_back({Kind::enqueue, colony});
     }
     void forced_refresh(int colony) {
-        if (clear[static_cast<std::size_t>(colony)]) clear_node(colony); else rebuild(colony, false);
+        if (clear[static_cast<std::size_t>(colony)]) clear_node(colony); else rebuild(colony);
         if (hooked && frozen == colony) { owed = true; ++counts.cached_skipped; return; }
         out.push_back({Kind::cached, colony});
         if (changes[static_cast<std::size_t>(colony)]) invalidate(colony);
@@ -337,23 +372,24 @@ struct Model {
     }
     void step(const Step& s, const Script& script) {
         switch (s.op) {
-            case Op::read: rebuild(s.a, false); break;
+            case Op::read: rebuild(s.a); break;
             case Op::invalidate: invalidate(s.a); break;
             case Op::add_pops: forced_refresh(s.a); out.push_back({Kind::tail, s.a}); break;
             case Op::remove_pops: forced_refresh(s.a); break;
-            case Op::add_new: rebuild(created(s.a), true); break;
+            case Op::add_new: rebuild(created(s.a)); break;
             case Op::add_existing: case Op::move_existing: break;
-            case Op::move_new: { const int group = created(s.a); rebuild(s.b, true); rebuild(group, true); break; }
+            case Op::move_new: { const int group = created(s.a); rebuild(s.b); rebuild(group); break; }
             case Op::flush: flush(); break;
             case Op::nested_pass: { Script inner; inner.steps = script.nested; pass(s.a, inner); break; }
             case Op::set_clear: clear[static_cast<std::size_t>(s.a)] = s.b != 0; break;
             case Op::cached_changes: changes[static_cast<std::size_t>(s.a)] = s.b != 0; break;
             case Op::dirty: dirty[static_cast<std::size_t>(s.a)] = 1; break;
             case Op::cached_direct: out.push_back({Kind::cached, s.a}); break;
+            case Op::add_guarded: case Op::free_guarded: check(false, "the model never runs the guarded steps"); break;
             case Op::other_thread: {  // another thread has no pass: everything it does is the engine's
                 const int running = frozen;
                 frozen = -1;
-                forced_refresh(s.a); flush(); rebuild(s.a, false);
+                forced_refresh(s.a); flush(); rebuild(s.a);
                 frozen = running;
                 break;
             }
@@ -363,11 +399,10 @@ struct Model {
     void pass(int colony, const Script& script) {
         if (!hooked || frozen >= 0) { steps(script.steps, script); return; }
         engine_rebuild_of(colony);
-        frozen = colony; owed = false; deferred.clear();
+        frozen = colony; owed = false;
         ++counts.passes;
         steps(script.steps, script);
         frozen = -1;
-        for (const int group : deferred) engine_rebuild_of(group);
         if (owed) {
             if (clear[static_cast<std::size_t>(colony)]) clear_node(colony); else engine_rebuild_of(colony);
             out.push_back({Kind::cached, colony});
@@ -402,7 +437,7 @@ static bool same_dirty(const Model& model) {
 static smt::ColonyBatchCounts tally;  // what the model says the hooks did, summed over every pass run hooked
 static void add(smt::ColonyBatchCounts& sum, const smt::ColonyBatchCounts& part) {
     sum.passes += part.passes; sum.refreshed += part.refreshed; sum.frozen_rebuilds += part.frozen_rebuilds;
-    sum.cached_skipped += part.cached_skipped; sum.groups_deferred += part.groups_deferred; sum.flushes_held += part.flushes_held;
+    sum.cached_skipped += part.cached_skipped; sum.flushes_held += part.flushes_held;
 }
 // Runs `before` outside a pass and `script` as a pass of `colony`, and compares every event and dirty byte with the model.
 static bool agrees(bool hooked, const std::vector<Step>& before, int colony, const Script& script, const char* what) {
@@ -678,15 +713,15 @@ int main(int argc, char** argv) {
 
     anchor_world();
     check(run_pass(0, anchor) == pass_answer, "hooked: the pass returns the engine's value");
-    check(same_events({{Kind::calc, 0}, {Kind::cascade, 0}, {Kind::enqueue, 0}, {Kind::carrier, 0}, {Kind::tail, 0}, {Kind::calc, colonies},
-                       {Kind::calc, 0}, {Kind::calc, made}, {Kind::cached, 0}, {Kind::cascade, 0}, {Kind::enqueue, 0}, {Kind::carrier, 0}},
-                      "hooked: the node is rebuilt once at the start and frozen; the new group, the colony, its cached values and its "
-                      "invalidation come once at the end; the flush is held"),
+    check(same_events({{Kind::calc, 0}, {Kind::cascade, 0}, {Kind::enqueue, 0}, {Kind::carrier, 0}, {Kind::tail, 0}, {Kind::calc, made},
+                       {Kind::calc, colonies}, {Kind::calc, 0}, {Kind::cached, 0}, {Kind::cascade, 0}, {Kind::enqueue, 0}, {Kind::carrier, 0}},
+                      "hooked: the node is rebuilt once at the start and frozen; the new group is rebuilt in place; the colony, its "
+                      "cached values and its invalidation come once at the end; the flush is held"),
           "hooked anchor");
     check(at(0).node[node_dirty] == 1 && at(made).node[node_dirty] == 0, "hooked: the pass leaves the colony invalidated and the new group clean");
     smt::ColonyBatchCounts counts = smt::colony_batch_counts();
-    check(counts.passes == 1 && counts.refreshed == 1 && counts.frozen_rebuilds == 3 && counts.cached_skipped == 1 &&
-          counts.groups_deferred == 1 && counts.flushes_held == 1, "hooked: the anchor pass is counted");
+    check(counts.passes == 1 && counts.refreshed == 1 && counts.frozen_rebuilds == 4 && counts.cached_skipped == 1 &&
+          counts.flushes_held == 1, "hooked: the anchor pass is counted");
 
     // A pass that drops nothing ends without a refresh: no cached values, no invalidation.
     anchor_world();
@@ -697,20 +732,36 @@ int main(int argc, char** argv) {
           "hooked quiet pass");
     check(smt::colony_batch_counts().refreshed == counts.refreshed, "hooked: a pass that dropped nothing is not counted as refreshed");
 
-    // More new pop groups than a pass puts off: the first are rebuilt at the end, in order, the rest at once.
+    // Many new pop groups: each is rebuilt in place, in the order asked, however many there are.
     anchor_world();
     Script crowded;
-    const int extra = 6;
-    for (std::size_t i = 0; i < smt::colony_batch_max_deferred + extra; ++i) crowded.steps.push_back({Op::add_new, 0, 0});
+    const int new_groups = 70;
+    for (int i = 0; i < new_groups; ++i) crowded.steps.push_back({Op::add_new, 0, 0});
     run_pass(0, crowded);
     {
         std::vector<Event> expected{{Kind::calc, 0}};
-        for (int i = 0; i < extra; ++i) expected.push_back({Kind::calc, made + static_cast<int>(smt::colony_batch_max_deferred) + i});
-        for (int i = 0; i < static_cast<int>(smt::colony_batch_max_deferred); ++i) expected.push_back({Kind::calc, made + i});
-        // A rebuild that ran at once asked for the frozen colony node, so the pass ends with the colony's refresh.
+        for (int i = 0; i < new_groups; ++i) expected.push_back({Kind::calc, made + i});
+        // Each group's rebuild asked for the frozen colony node, so the pass ends with the colony's refresh.
         for (const Kind kind : {Kind::cached, Kind::cascade, Kind::enqueue, Kind::carrier}) expected.push_back({kind, 0});
-        check(same_events(expected, "hooked: rebuilds beyond the limit run at once; the ones put off run at the end in the order asked"),
-              "hooked crowded pass");
+        check(same_events(expected, "hooked: every new group is rebuilt in place, in the order asked"), "hooked crowded pass");
+    }
+
+    // I11: a pop group created inside the pass and freed before it ends. Its node is rebuilt in place, while it lives,
+    // and nothing touches it after it is freed: the colony's own refresh at the end names only the colony.
+    check(AddVectoredExceptionHandler(1, &freed_group_touched) != nullptr, "the freed-group handler");
+    anchor_world();
+    const Script freed{{{Op::add_guarded, 0, 0}, {Op::free_guarded, 0, 0}, {Op::add_pops, 0, 0}}, {}};
+    run_pass(0, freed);
+    check(same_events({{Kind::calc, 0}, {Kind::calc, made}, {Kind::tail, 0}, {Kind::cached, 0}, {Kind::cascade, 0}, {Kind::enqueue, 0},
+                       {Kind::carrier, 0}},
+                      "hooked: a group freed inside the pass was rebuilt in place and never touched again"),
+          "hooked freed-group pass");
+    {
+        DWORD old = 0;
+        check(VirtualProtect(guarded_page, guarded_bytes, PAGE_READWRITE, &old) && VirtualFree(guarded_page, 0, MEM_RELEASE),
+              "the guarded page returned");
+        guarded_page = nullptr;
+        anchor_world();
     }
 
     // A colony whose clear-node flag is set when its pass ends is cleared, not rebuilt.
@@ -740,11 +791,10 @@ int main(int argc, char** argv) {
     check(counts.passes - before_run.passes == tally.passes && counts.refreshed - before_run.refreshed == tally.refreshed &&
           counts.frozen_rebuilds - before_run.frozen_rebuilds == tally.frozen_rebuilds &&
           counts.cached_skipped - before_run.cached_skipped == tally.cached_skipped &&
-          counts.groups_deferred - before_run.groups_deferred == tally.groups_deferred &&
           counts.flushes_held - before_run.flushes_held == tally.flushes_held, "the hooks' counters equal the model's");
     check(hooked_flushes + tally.flushes_held == plain_flushes, "every flush the scripts ask for is made or held");
     check(tally.passes >= static_cast<std::uint64_t>(rounds) && tally.refreshed > 1000 && tally.frozen_rebuilds > 1000 &&
-          tally.cached_skipped > 1000 && tally.groups_deferred > 1000 && tally.flushes_held > 300, "the differential run covers every hook");
+          tally.cached_skipped > 1000 && tally.flushes_held > 300, "the differential run covers every hook");
 
     // ---- Restored ----
     check(MH_DisableHook(MH_ALL_HOOKS) == MH_OK && MH_Uninitialize() == MH_OK, "unhooked");
@@ -753,10 +803,11 @@ int main(int argc, char** argv) {
     check(count_of(Kind::flush) == 1 && count_of(Kind::cached) == 1 && events.size() == 10, "restored: the pass runs as the engine's again");
     std::printf("colony_batch_test: the engine's rebuild, clear, invalidate and four site routines on %s; %d passes plain and %d hooked "
                 "equal an independent model; hooked, %llu rebuild requests for a frozen node dropped, %llu cached-value computations "
-                "and %llu pop group rebuilds put off, %llu of %zu flushes held; limit, clear flag, other colonies, nested passes, "
-                "another thread and restore pass; %d fingerprint refusals\n",
+                "put off, %llu of %zu flushes held; every pop group rebuilt in place; a group freed inside the pass is never "
+                "touched (I11); clear flag, other colonies, nested passes, another thread and restore pass; %d fingerprint "
+                "refusals\n",
                 argv[1], rounds, rounds, static_cast<unsigned long long>(tally.frozen_rebuilds),
-                static_cast<unsigned long long>(tally.cached_skipped), static_cast<unsigned long long>(tally.groups_deferred),
-                static_cast<unsigned long long>(tally.flushes_held), plain_flushes, refused);
+                static_cast<unsigned long long>(tally.cached_skipped), static_cast<unsigned long long>(tally.flushes_held),
+                plain_flushes, refused);
     return 0;
 }

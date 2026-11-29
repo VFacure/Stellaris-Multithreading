@@ -13,12 +13,17 @@
 // - the colony's own node is frozen. It is rebuilt once when the pass begins, and every later rebuild request for it
 //   on that thread is dropped, so each reader inside the pass sees the node as it was when the pass began;
 // - the cached values the engine recomputes after each change (at the reviewed call sites) are left alone;
-// - the rebuild of a pop group's node at a reviewed call site is put off;
 // - the modifier manager's flush is held. Its pending mark stays set, so the next flush after the pass does the work.
 //
-// When the pass ends, the pop group nodes put off are rebuilt in the order they were asked for. If anything of the
-// colony's was dropped, its node is rebuilt, its cached values are recomputed, and the colony is invalidated, so what
-// was built from the frozen node inside the pass is rebuilt from the fresh one.
+// Every other node, a pop group's included, is rebuilt when the engine asks, from the frozen colony node. When the
+// pass ends, if anything of the colony's was dropped, its node is rebuilt, its cached values are recomputed, and the
+// colony is invalidated, so what was built from the frozen node inside the pass is rebuilt from the fresh one.
+//
+// After the engine's call for an object returns, the batch names no object but the colony. An earlier version put a
+// pop group's rebuild off to the end of the pass and named the group's node by address then, so a group freed inside
+// the pass was rebuilt from freed memory (I11, research/I11 Crash.md). The reviewed pop group sites stay in the layout
+// and stay hash-checked: the test runs the engine's add-size and move-size routines that hold them, and the batch
+// must leave their rebuilds where the engine puts them.
 //
 // What differs from the engine: a reader inside the pass sees the colony's modifier and cached values from the start
 // of the pass, not from after the pass's latest change.
@@ -26,10 +31,8 @@
 // Hooks: the pass, the node rebuild routine, the cached-values routine and the manager's flush. A pass that starts
 // while another runs on the same thread runs as the engine's. Other threads are never affected.
 namespace smt {
-// The most call sites of one kind a build may list, and the most pop group rebuilds one pass puts off. A rebuild
-// beyond that runs at once, as the engine's.
+// The most call sites of one kind a build may list.
 constexpr std::size_t colony_batch_max_sites = 4;
-constexpr std::size_t colony_batch_max_deferred = 64;
 
 // True when every routine the batch hooks or calls, and every routine that holds a reviewed site, has its reviewed
 // bytes.
@@ -73,7 +76,6 @@ struct ColonyBatchCounts {
     std::uint64_t refreshed;        // of those, passes that ended with the colony's one refresh
     std::uint64_t frozen_rebuilds;  // rebuild requests for the frozen node, dropped
     std::uint64_t cached_skipped;   // cached-value recomputations left to the end of the pass
-    std::uint64_t groups_deferred;  // pop group rebuilds put off to the end of the pass
     std::uint64_t flushes_held;     // manager flushes held during a pass
 };
 ColonyBatchCounts colony_batch_counts() noexcept;
