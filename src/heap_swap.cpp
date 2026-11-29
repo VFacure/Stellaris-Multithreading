@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "heap_swap.hpp"
+#include "block_guard.hpp"
 #include "build_guard.hpp"
 #include "mimalloc.h"
 #include <atomic>
@@ -162,14 +163,24 @@ void heap_error(int error, void*) {
 
 bool heap_swap_owns(const void* block) noexcept { return block && mi_is_in_heap_region(block); }
 
-void* malloc_base_entry(std::size_t size) { return mi_malloc(size); }
+// The hooks are entered by MinHook's jump with the engine's return address at [rsp]. Their entries are two
+// instructions that pass that slot on (record_free and the freed-block guard read the caller's stack from it), then the
+// bodies below. A size the freed-block guard watches (B-38, block_guard.hpp) goes to it first while it is on.
+extern "C" void* smt_malloc_base_hook(std::size_t size, const std::uintptr_t* slot) {
+    if(block_guard_wants(size))
+        if(void* block=guard_allocate(size,slot)) return block;
+    return mi_malloc(size);
+}
 
-void* calloc_base_entry(std::size_t count, std::size_t size) { return mi_calloc(count,size); }  // NULL on overflow
+extern "C" void* smt_calloc_base_hook(std::size_t count, std::size_t size, const std::uintptr_t* slot) {
+    if(block_guard_active && size && count<=SIZE_MAX/size && block_guard_wants(count*size))
+        if(void* block=guard_allocate(count*size,slot)) return block;          // a fresh page is zeroed
+    return mi_calloc(count,size);                                              // NULL on overflow
+}
 
-// The realloc and free hooks are entered by MinHook's jump with the engine's return address at [rsp]. Their entries
-// are two instructions that pass that slot on (record_free reads the caller's stack from it), then the bodies below.
 extern "C" void* smt_realloc_base_hook(void* block, std::size_t size, const std::uintptr_t* slot) {
-    if(!block) return mi_malloc(size);
+    if(!block) return smt_malloc_base_hook(size,slot);
+    if(guard_owns(block)) return guard_reallocate(block,size,slot,&mi_malloc);
     if(!heap_swap_owns(block)) return original_realloc_base(block,size);  // stays on the heap it came from
     if(!size) {                                                            // as the C runtime: free, return NULL
         if(code_end) record_free(block,slot);
@@ -183,6 +194,7 @@ extern "C" void* smt_realloc_base_hook(void* block, std::size_t size, const std:
 
 extern "C" void smt_free_base_hook(void* block, const std::uintptr_t* slot) {
     if(!block) return;
+    if(guard_owns(block)) { guard_free(block,slot); return; }
     if(heap_swap_owns(block)) {
         if(code_end) record_free(block,slot);
         mi_free(block);
@@ -190,6 +202,14 @@ extern "C" void smt_free_base_hook(void* block, const std::uintptr_t* slot) {
     }
     foreign_frees.fetch_add(1,std::memory_order_relaxed);
     original_free_base(block);
+}
+
+__attribute__((naked)) void* malloc_base_entry(std::size_t) {
+    asm volatile("movq %rsp, %rdx" "\n\t" "jmp smt_malloc_base_hook");
+}
+
+__attribute__((naked)) void* calloc_base_entry(std::size_t, std::size_t) {
+    asm volatile("movq %rsp, %r8" "\n\t" "jmp smt_calloc_base_hook");
 }
 
 __attribute__((naked)) void* realloc_base_entry(void*, std::size_t) {
@@ -241,6 +261,7 @@ bool heap_swap_free_site(std::uintptr_t block, std::uintptr_t& site) noexcept {
 }
 
 std::size_t msize_base_entry(void* block) {
+    if(guard_owns(block)) return guard_size(block);
     return heap_swap_owns(block)?mi_usable_size(block):original_msize_base(block);  // NULL: the engine's own error path
 }
 

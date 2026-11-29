@@ -183,6 +183,11 @@ enum class Feature2 : std::uint64_t {
     // Balthazar (B-35). At the fastest speed, a frame runs its batches of ticks up to the next day boundary before its
     // one GUI pass and draw, at most 100 ms of them: a day reaches the GUI once instead of twice (frame_day_batch.hpp).
     frame_day_batch = 1ull<<24,
+    // Balthazar (B-38). Diagnostic for the modded load crash: blocks of 193-224 bytes and of 3,585 bytes to 1 MiB get pages
+    // of their own, and a freed block's pages are decommitted and never reused, so a read or write after the free (or
+    // past the end) faults at its instruction and is logged with its stack; the access then goes into a scratch page.
+    // Needs mimalloc_heap. Off in a fresh install, like the observers (block_guard.hpp).
+    freed_block_guard = 1ull<<25,
     // Melchior (C7). An AI country's on_monthly_pulse_country and on_yearly_pulse_country fire on its own day of the
     // month and year instead of the first; each still fires once a month and once a year (pulse_spread.hpp).
     pulse_spread = 1ull<<43,
@@ -198,7 +203,7 @@ enum class Feature2 : std::uint64_t {
     // must find them equal (save_split.hpp). Default off; no section is parallel until the sitting's save watch.
     save_split = 1ull<<46 };
 constexpr std::uint64_t bit(Feature2 feature) noexcept { return static_cast<std::uint64_t>(feature); }
-constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::piece_research)|bit(Feature2::piece_projects)|bit(Feature2::piece_diplomacy)|bit(Feature2::piece_detection)|bit(Feature2::ships_monthly)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days)|bit(Feature2::route_line_throttle)|bit(Feature2::frame_day_batch)|bit(Feature2::save_split);
+constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::piece_research)|bit(Feature2::piece_projects)|bit(Feature2::piece_diplomacy)|bit(Feature2::piece_detection)|bit(Feature2::ships_monthly)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days)|bit(Feature2::route_line_throttle)|bit(Feature2::frame_day_batch)|bit(Feature2::save_split)|bit(Feature2::freed_block_guard);
 
 // Both words as one value: what the settings file, the installer and the injector pass around. A first-word bit or mask
 // converts by itself, and so does a Feature2.

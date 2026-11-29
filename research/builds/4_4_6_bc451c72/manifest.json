@@ -752,6 +752,12 @@
       "word": 2,
       "state": "disabled",
       "note": "Recovered on 4.6.0 only."
+    },
+    "freed_block_guard": {
+      "bit": 33554432,
+      "word": 2,
+      "state": "disabled",
+      "note": "Second mask word, bit 25 (Balthazar, B-38). Not offered on this build: it needs mimalloc_heap."
     }
   }
 }

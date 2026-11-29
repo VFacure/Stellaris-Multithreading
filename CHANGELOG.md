@@ -5,6 +5,15 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **A diagnostic switch for the modded load crash: `freed_block_guard`** (I12, Balthazar, B-38). It is off in a fresh
+  install and needs `mimalloc_heap` on. Blocks of 193 to 224 bytes and of 3,585 bytes to 1 MiB get memory pages of
+  their own, and a freed block's pages are never reused. A write into a block after its free then stops at the very
+  instruction that makes it. `stellaris_mt_guard.log` names that instruction, its stack, where the block was allocated
+  and freed, and the value written, and the game goes on.
+  - The Star's four new crashes narrowed the writer. In all seven crashes the overwritten field sits at the same place
+    in its 4 KiB page (`0xa80`), whichever object is there. That points to a stale pointer into a page-aligned block,
+    which only mimalloc hands out again at once. The writer is not named yet; the guard is built to catch it.
+    Details: `research/B-38 Trigger Node Writer.md`.
 - **A race in the game's own script loading is closed; the modded load crash is not yet fixed** (I12, Caspar, C-108).
   With the owner's 61 mods, three boots in five died before the main menu, in the engine's check of whether a trigger
   is safe on a worker thread. The engine builds the scripted trigger instances that call sites share on several

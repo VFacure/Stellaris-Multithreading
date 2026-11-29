@@ -161,6 +161,8 @@ try {
     Invoke-RecordedTest 'mimalloc heap: shared trigger instances built on several threads wait for each other' "$out\instance_lock_test.exe" @() 'mimalloc_heap'
     # Crash evidence (C-108): the dump is a complete minidump, and a held lock cannot freeze the process while it writes.
     Invoke-RecordedTest 'crash evidence: a complete minidump, written without freezing the process' "$out\crash_dump_test.exe" @()
+    # Freed-block guard (B-38): the diagnostic for the modded load crash, through the production heap hooks.
+    Invoke-RecordedTest 'freed-block guard: stores into freed blocks and past block ends caught and logged, threads' "$out\block_guard_test.exe" @() 'freed_block_guard'
     # Fleet power cache (Balthazar): fixture from tools\fleet_power_cache.py --fixture.
     Invoke-RecordedTest 'fleet power cache: the engine CalcMilitaryPower behind the GUI-site cache, differential' "$out\fleet_power_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_power_cache.bin") 'fleet_power_cache'
     Invoke-RecordedTest 'fleet upgrade cache: the upgrade button answer with the engine CString append, differential' "$out\fleet_upgrade_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_upgrade_cache.bin") 'fleet_upgrade_cache'

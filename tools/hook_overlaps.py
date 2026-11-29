@@ -29,7 +29,7 @@ from pathlib import Path
 
 QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "performance accepted"}
 # feature_names.hpp: observer_features and injector_only_features stay off by default.
-OBSERVERS = {"task_trace", "fleet_trace"}
+OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the owner's A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
 EVIDENCE_GATED = {"piece_research", "piece_detection", "ships_monthly"}

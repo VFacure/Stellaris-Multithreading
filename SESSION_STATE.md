@@ -2,6 +2,46 @@
 
 Updated 2026-11-29.
 
+## 2026-11-29 (B-38, Balthazar): the modded load crash's writer narrowed; a diagnostic switch to catch it
+
+Nothing ran in the game. The evidence, the ruling-out and the diagnostic are in `research/B-38 Trigger Node Writer.md`.
+
+- **The writer is not named yet.** In all seven crashes (C-108's three and the Star's four on `6ce96eb3`, 4 of 5 boots),
+  a pointer's low 32 bits hold about `0x1e870`–`0x1e923`, and **the field written always sits at `0xa80` within its 4 KiB
+  page**, whatever object is there: a node's children pointer (`+0x80`), or other objects' vtables (`+0`, read as
+  `0x7ff60001e9xx`). So the writer stores a running count through a stale pointer into a page-aligned block: mimalloc's
+  4 KiB and medium classes, which only mimalloc reuses at once.
+- **Ruled out statically:** the engine's children vector (64-bit writes only), my B-37 thunks, `define_tuning`, any
+  32-bit store of this DLL at `0xa80 + n*0x1000`, and the engine's direct stores at those offsets (constructor inits).
+- **The diagnostic** (`src/block_guard.*`, Feature2 bit 25, `freed_block_guard`, an observer: off in a fresh install).
+  It lives inside the `mimalloc_heap` hooks. Blocks of 193-224 bytes and of 3,585 bytes to 1 MiB get pages of their own
+  in a 256 GiB region, each ending on its last page with an uncommitted page after it. A freed block's pages are
+  decommitted and never reused. A stale or overflowing access faults; the vectored handler logs it once per
+  (instruction, kind) to `stellaris_mt_guard.log` with the value, the sites and the stack, steps it into a scratch page,
+  and the game goes on. The malloc and calloc hook entries are now the same two-instruction thunks as free and realloc.
+  - **For the Star:** `mimalloc_heap = on` and `freed_block_guard = on` in `stellaris_mt.ini`, every other feature as
+    released; boot the 61 mods 3 to 6 times and send the log. An `after_free` trip with `value` about `0x1e8xx` names
+    the writer.
+- **Proof.** `tests/block_guard_test.cpp` (in `tools/test.ps1`): 37 checks through the production hooks, both crash
+  shapes modelled. 4 of 4 mutations caught (no decommit, reuse, page left open, no guard page).
+- **Builds** (unmodified `tools\build.ps1`, the one old warning).
+  - `build-balthazar\`: `stellaris_mt.dll` `34601dc3127f2deadc76d4c8ffe334a7e15c1b8c4c87117691e9ef7cc58cf578`,
+    `winmm.dll` `814abcfd41f086fe5c629aaa9b00046d832bc947438dd5867b8b39897f74f382` (the loader's feature names),
+    `stellaris_mt.ini` `b45c79e679ece516f30bf8f6aec587e7148545a0c27f4ab006fc2c296dd760c3`. Suite: 86 of 86.
+  - `build-merged\`: `stellaris_mt.dll` `2d446e23b8b594dc8e16417d7e68da66b0ea063cff83184f6d825c1ac416acbb`,
+    `winmm.dll` `5fa32c28cc62ede12b967211d9d0b52ee86083c1b8dace4a6bc8939fc5e617d7`, `stellaris_mt.ini` `b45c79e6…` (writes
+    `freed_block_guard = off`). Suite: 86 of 86 (`research/private/4_6_0_6b23d65a/validation_build-merged.json`).
+  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_C-108/` (C-108's `6ce96eb3…`, `17955e11…`,
+    `ca710a0f…`, its suite record and `SHA256SUMS`), which is also what the game folder holds. It replaces
+    `rollback_build-merged_B-37/`, deleted (5 files, 7,061,579 bytes).
+  - **Not deployed to the game folder:** the Star is mid-series on the deployed `6ce96eb3` (the `mimalloc_heap = off`
+    boots), and the diagnostic boots are the Star's to run.
+- Files, mine: `src/block_guard.*`, `tests/block_guard_test.cpp`, `research/B-38 Trigger Node Writer.md` (new); the hook
+  entries in `src/heap_swap.cpp`; the guard's start in `src/extension.cpp`; the bit in `src/smt_api.hpp` and
+  `src/feature_names.hpp`; both manifests, the regenerated 4.6.0 adapter, `tools/generate_build_adapters.py`,
+  `tools/hook_overlaps.py`, `tools/i3_audit.py`, the guard's lines in `tools/build.ps1` and `tools/test.ps1`;
+  FEATURES.md, CHANGELOG and BACKLOG I12's status.
+
 ## 2026-11-29 (C-108, Caspar): the modded load crash (I12): an engine race locked; the crashes' writer not found
 
 Nothing ran in the game. The two crashes, the race, the fix, the proof and the Star's next runs are in

@@ -1678,6 +1678,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Second mask word, bit 6 (Caspar, A6 target #4, C-102). The monthly per-fleet work (the fleet update, then the navy and growth pair) runs on the safety net, one run per fleet, each fleet its run's own range on the sub-page fence. Evidence-gated: off by default, since a fleet's ships are not fenced and each own write is stepped. Discovery: tools/ships_monthly.py; proof: tests/ships_monthly_test.cpp."
+    },
+    "freed_block_guard": {
+      "bit": 33554432,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 25 (Balthazar, B-38). Diagnostic for the modded load crash, off in a fresh install: blocks of 193-224 bytes (the crashed trigger node's class, 0xd8) and of 3,585 bytes to 1 MiB (page-aligned classes: every crash's field sits at page offset 0xa80) get pages of their own inside the mimalloc_heap hooks, a freed block's page is decommitted and never reused, and a stale or overflowing access is logged with its instruction, stack, allocation and free sites to stellaris_mt_guard.log, then let through into a scratch page. Hooks nothing of its own; proof: tests/block_guard_test.cpp. See research/B-38 Trigger Node Writer.md."
     }
   },
   "defines": {

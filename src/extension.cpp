@@ -60,6 +60,7 @@
 #include "income_target_rounds.hpp"
 #include "fleet_intel_cache.hpp"
 #include "heap_swap.hpp"
+#include "block_guard.hpp"
 #include "instance_lock.hpp"
 #include "crash_dump.hpp"
 #include <cstring>
@@ -526,6 +527,18 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                              [](std::uintptr_t block) { smt::crash_dump_now("heap",block); });
         // Where a reported block was freed (B-37). Without it the report still names the block.
         smt::heap_swap_trace_frees(base);
+        // The freed-block guard (B-38, block_guard.hpp): a diagnostic inside these hooks, off in a fresh install. Its
+        // log sits beside the DLL. A guard that cannot start leaves the heap as it is, and says so in the crash log.
+        if(config.features2&smt::bit(smt::Feature2::freed_block_guard)) {
+            wchar_t guard_log[1024];
+            const DWORD n=GetModuleFileNameW(pinned,guard_log,1024);
+            wchar_t* slash=n && n<1000?std::wcsrchr(guard_log,L'\\'):nullptr;
+            if(slash) std::wcscpy(slash+1,L"stellaris_mt_guard.log");
+            if(!slash || !smt::start_block_guard(base,guard_log))
+                smt::crash_note("freed_block_guard: could not start (region, log or handler); the heap runs unguarded");
+        }
+    } else if(config.features2&smt::bit(smt::Feature2::freed_block_guard)) {
+        smt::crash_note("freed_block_guard: needs mimalloc_heap on; nothing is guarded");
     }
     trace_enabled=(config.features&smt::task_trace)!=0;
     economic_enabled=(config.features&smt::economic_batch)!=0;

@@ -9,7 +9,7 @@
 namespace smt {
 struct FeatureName { std::string_view name; FeatureSet bit; };
 inline constexpr FeatureName feature_names[]={
-    {"country_write_watch",Feature2::country_write_watch},{"research_split",Feature2::research_split},{"piece_research",Feature2::piece_research},{"piece_projects",Feature2::piece_projects},{"piece_diplomacy",Feature2::piece_diplomacy},{"piece_detection",Feature2::piece_detection},{"ships_monthly",Feature2::ships_monthly},{"numeric_resource_amount",Feature2::numeric_resource_amount},{"pulse_spread",Feature2::pulse_spread},{"ai_threat_day_cache",Feature2::ai_threat_day_cache},{"scripted_trigger_cache",Feature2::scripted_trigger_cache},{"galaxy_offscreen_skip",Feature2::galaxy_offscreen_skip},{"path_keep_days",Feature2::path_keep_days},{"route_line_throttle",Feature2::route_line_throttle},{"frame_day_batch",Feature2::frame_day_batch},{"save_split",Feature2::save_split},
+    {"country_write_watch",Feature2::country_write_watch},{"research_split",Feature2::research_split},{"piece_research",Feature2::piece_research},{"piece_projects",Feature2::piece_projects},{"piece_diplomacy",Feature2::piece_diplomacy},{"piece_detection",Feature2::piece_detection},{"ships_monthly",Feature2::ships_monthly},{"numeric_resource_amount",Feature2::numeric_resource_amount},{"pulse_spread",Feature2::pulse_spread},{"ai_threat_day_cache",Feature2::ai_threat_day_cache},{"scripted_trigger_cache",Feature2::scripted_trigger_cache},{"galaxy_offscreen_skip",Feature2::galaxy_offscreen_skip},{"path_keep_days",Feature2::path_keep_days},{"route_line_throttle",Feature2::route_line_throttle},{"frame_day_batch",Feature2::frame_day_batch},{"save_split",Feature2::save_split},{"freed_block_guard",Feature2::freed_block_guard},
     {"byte_compare",byte_compare},{"string_equal",string_equal},{"economic_batch",economic_batch},
     {"task_context",task_context},{"task_trace",task_trace},{"modifier_scratch",modifier_scratch},
     {"resource_scale",resource_scale},{"research_cadence",research_cadence},{"fleet_trace",fleet_trace},
@@ -23,9 +23,10 @@ inline constexpr FeatureName feature_names[]={
     {"cursor_path_cache",cursor_path_cache},{"ship_exp_idle",ship_exp_idle},{"ai_ship_regen_weekly",ai_ship_regen_weekly},{"logistics_class_cache",logistics_class_cache},{"path_day_cache",path_day_cache},{"cursor_eta_throttle",cursor_eta_throttle},
     {"ai_war_distance",ai_war_distance},{"ai_survey_monthly",ai_survey_monthly},{"modifier_coalesce",modifier_coalesce},{"ai_unmet_monthly",ai_unmet_monthly},{"ai_colony_ships",ai_colony_ships},{"ai_construction_ships",ai_construction_ships},{"ai_boss_threat_floor",ai_boss_threat_floor},{"ai_opportunist_wars",ai_opportunist_wars},{"ai_war_plan_check",ai_war_plan_check},{"ai_build_plan_keep",ai_build_plan_keep},{"ai_build_plan_skip",ai_build_plan_skip}};
 
-// Features that only observe (timing spans for the profiling kit). They change nothing in the game and cost time, so
-// a fresh install leaves them off; every other feature the build offers starts on.
-inline constexpr FeatureSet observer_features=task_trace|fleet_trace;
+// Features that only observe (timing spans for the profiling kit, and the freed-block guard's log of stale accesses).
+// They change nothing in the game and cost time, so a fresh install leaves them off; every other feature the build
+// offers starts on.
+inline constexpr FeatureSet observer_features=FeatureSet{task_trace|fleet_trace}|Feature2::freed_block_guard;
 // Features only the injector starts: each needs a choice the settings file does not carry (StartConfig::write_watch).
 // The installer never writes one and the settings reader refuses one, so the loader never asks for it.
 inline constexpr FeatureSet injector_only_features=Feature2::country_write_watch;
