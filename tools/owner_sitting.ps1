@@ -253,6 +253,9 @@ if ($DryRun) {
 }
 if (-not (Test-Path -LiteralPath $sampler)) { throw "Missing $sampler" }
 $playerNames = @('winmm.dll', 'stellaris_mt.dll', 'stellaris_mt.ini')
+# What the mod writes beside itself in a game start: the loader's log and the extension's crash evidence
+# (src/crash_dump.hpp). Step P backs up any older copies, keeps this start's with the step and puts the old ones back.
+$playerWrites = @('stellaris_mt.log', 'stellaris_mt_crash.log', 'stellaris_mt_crash.dmp', 'stellaris_mt_heap.dmp')
 if ($stepList -contains 'P') {
     $playerSource = (Resolve-Path -LiteralPath $PlayerFiles).Path
     foreach ($name in $playerNames) { if (-not (Test-Path -LiteralPath (Join-Path $playerSource $name))) { throw "Step P needs $name in $playerSource" } }
@@ -461,7 +464,7 @@ function Wait-PauseRequest($Process, $Handle, [long]$Module) {
 function Install-PlayerFiles($Record) {
     $saved = Join-Path $script:backup 'game_folder'
     New-Item -ItemType Directory -Path $saved -Force | Out-Null
-    foreach ($name in $script:playerNames + 'stellaris_mt.log') {
+    foreach ($name in $script:playerNames + $script:playerWrites) {
         $path = Join-Path $script:gameFolder $name
         if (-not (Test-Path -LiteralPath $path)) { continue }
         $copy = Join-Path $saved $name
@@ -471,7 +474,7 @@ function Install-PlayerFiles($Record) {
         $Record.replaced += [ordered]@{ name = $name; sha256 = $sha }
     }
     $Record.changed = $true
-    Remove-Item -LiteralPath (Join-Path $script:gameFolder 'stellaris_mt.log') -Force -ErrorAction SilentlyContinue
+    foreach ($name in $script:playerWrites) { Remove-Item -LiteralPath (Join-Path $script:gameFolder $name) -Force -ErrorAction SilentlyContinue }
     foreach ($name in $script:playerNames) {
         $from = Join-Path $script:playerSource $name
         $to = Join-Path $script:gameFolder $name
@@ -489,10 +492,13 @@ function Remove-PlayerFiles($Record, [string]$Into) {
     $saved = Join-Path $script:backup 'game_folder'
     $ok = $true
     $ours = Get-ChildItem -LiteralPath $script:gameFolder -File | Where-Object {
-        $script:playerNames -contains $_.Name -or $_.Name -eq 'stellaris_mt.log' -or ($_.Name -like 'stellaris_mt*' -and -not $script:before.game_folder.Contains($_.Name))
+        $script:playerNames -contains $_.Name -or $script:playerWrites -contains $_.Name -or ($_.Name -like 'stellaris_mt*' -and -not $script:before.game_folder.Contains($_.Name))
     }
     foreach ($file in @($ours)) {
-        if ($script:playerNames -notcontains $file.Name) { Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $Into $file.Name) -Force }
+        if ($script:playerNames -notcontains $file.Name) {
+            Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $Into $file.Name) -Force
+            if ($file.Name -ne 'stellaris_mt.log') { $Record.crash_evidence += $file.Name }
+        }
         try { Remove-Item -LiteralPath $file.FullName -Force; $Record.removed += $file.Name }
         catch { $ok = $false; $Record.errors += "$($file.Name): $($_.Exception.Message)" }
     }
@@ -503,11 +509,11 @@ function Remove-PlayerFiles($Record, [string]$Into) {
         if ((Hash $path) -ne $entry.sha256) { $ok = $false; $Record.errors += "$($entry.name): not restored" }
     }
     $restoredNames = @($Record.replaced | ForEach-Object { $_.name })
-    foreach ($name in $script:playerNames + 'stellaris_mt.log') {
+    foreach ($name in $script:playerNames + $script:playerWrites) {
         if ($restoredNames -notcontains $name -and (Test-Path -LiteralPath (Join-Path $script:gameFolder $name))) { $ok = $false; $Record.errors += "$($name): still in the game folder" }
     }
     $Record.restore_verified = $ok
-    Write-Log 'player files removed' @{ removed = $Record.removed; restored = $Record.restored; verified = $ok }
+    Write-Log 'player files removed' @{ removed = $Record.removed; restored = $Record.restored; verified = $ok; crash_evidence = $Record.crash_evidence }
 }
 # The proof that the loader, not an injector, started the mod: its log from this start says `status 0 (ok)`, and the
 # process has both files loaded, with the bytes step P put beside the game.
@@ -675,7 +681,7 @@ function Invoke-Step([string]$Id) {
     $later = $(if ($mask) { "After the $($script:WarmupDays)-day warm-up this window BEEPS and asks you to PAUSE (Space) for the injection. Keep it in sight." }
                else { 'After that, this step never asks you to pause: let the game run until told.' })
     if ($Id -eq 'P') { $step.player = [ordered]@{ source = $script:playerSource; changed = $false; files = [ordered]@{}; replaced = @(); log = $null; modules = @(); loaded = $false
-                                                  removed = @(); restored = @(); errors = @(); restore_verified = $null }
+                                                  removed = @(); restored = @(); errors = @(); restore_verified = $null; crash_evidence = @() }
                        $step.startup = $null }
     $process = $null; $handle = [IntPtr]::Zero; $threads = $null
     $stepStart = Get-Date

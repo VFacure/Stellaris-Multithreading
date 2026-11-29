@@ -511,7 +511,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // The DLL stays resident until process exit. No unsafe hot-unload path.
     if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
                          reinterpret_cast<LPCWSTR>(&SMT_Initialize),&pinned)) return smt::system_error;
-    // Crash evidence (crash_dump.hpp): dumps and stellaris_mt_crash.txt beside this DLL. Without them the game runs on.
+    // Crash evidence (crash_dump.hpp): dumps and stellaris_mt_crash.log beside this DLL. Without them the game runs on.
     {
         wchar_t folder[1024];
         const DWORD n=GetModuleFileNameW(pinned,folder,1024);

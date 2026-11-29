@@ -55,6 +55,7 @@ void heap_output(const char* message, void*) {
     n+=p;
     while(n && (line[n-1]=='\n' || line[n-1]=='\r')) --n;
     line[n]='\0';
+    if(!n) return;  // mimalloc flushes its start-up buffer, a lone newline, when the output is registered
     named_block=block_named(line);
     if(const HeapReport report=reporter.load(std::memory_order_acquire)) report(line);
 }

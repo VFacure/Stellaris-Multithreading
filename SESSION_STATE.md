@@ -2,6 +2,57 @@
 
 Updated 2026-11-29.
 
+## 2026-11-29 (C-107, Caspar): the player-path crash in `mi_malloc` (I13), contained, with evidence from now on
+
+Nothing ran in the game. The disassembly, the suspects ruled out, the fix, the proof and the Star's next steps are in
+`research/C-107 Heap Corruption.md`.
+
+- **What crashed.** `stellaris_mt.dll` `+0x3875f` is the load of `block->next` in mimalloc's inlined `mi_malloc` fast
+  path. The heap and the page were sound; the page's free-list head pointed at unmapped memory, because the first word
+  of a freed block (mimalloc's unchecked link to the next free block) had been overwritten. That is a write into freed
+  memory (or an overflow from the block before it, or a double free).
+- **Ruled out by test:** wrong-heap routing, threads made after the swap, the C runtime freeing and allocating after
+  mimalloc's thread exit, and `alloc_cache` (it never keeps small blocks). **Not found:** the writer. No dump survived.
+  The same swap runs for stellaris-engine-fixes' players, and I11 was traced to one of our features, so our own code
+  is the likelier writer.
+- **The fix.**
+  - mimalloc is built from `src/mimalloc_build.c` with `MI_ENCODE_FREELIST`. A link that does not decode to a block of
+    its own page is reported and dropped, and the game goes on.
+  - `heap_swap_watch` sends mimalloc's messages to `stellaris_mt_crash.log` and writes `stellaris_mt_heap.dmp` once.
+  - `src/crash_dump.*`: the first fault in the game or the DLL writes `stellaris_mt_crash.dmp` and a log line. The
+    handler is a vectored one, registered last, and lets the exception go on. A thread of its own writes the dumps.
+    No admin rights are needed.
+  - Step P keeps those files with the step (`player.crash_evidence`) and puts back the owner's older ones.
+  - The I3 audit lists the new file calls. The log is `.log`, because the audit counts `.txt` as a script type. It is
+    replaced on the first event of a start, never deleted, because the audit forbids `DeleteFile`.
+- **Proof** (`tests/heap_swap_test.cpp`).
+  - The player path (512 threads after the swap, 400 old blocks, exits after mimalloc's) reports nothing.
+  - A write of I11's two modifier entries into a freed 48-byte block is survived. The written block is named, and a
+    365 KB heap dump is written.
+  - A child that writes to `0x10` dies of `0xC0000005` as before and leaves a 404 KB dump and the line.
+  - **Mutation:** linked with the old mimalloc, the test fails with `FAIL: an allocation after a write into a freed
+    block faulted (C-107, …)`.
+  - `test_owner_sitting.py` plants an old crash log and checks that it is restored and not taken as this start's.
+- **Cost:** about +30 ns per malloc and free pair in a scratch eight-thread allocator loop (66 to 69 ns before, 94 to
+  102 ns after). The Star's step P measures the in-game effect against 0.146 s of main-thread CPU per day.
+- **Builds** (unmodified `tools\build.ps1`, one warning, the old `fleet_intel_cache_test.cpp:161`).
+  - `build-merged\`: `winmm.dll` `c916fc953512fdbb6224538d9691b97309d057e76dd684ceb003b0b105d8c503`, `stellaris_mt.dll`
+    `515a74dc8c3da6d7ece2926af6cef4a9c4e86fff68a1a27b90e5bf26308b741b`, `stellaris_mt.ini` `ca710a0f…`, unchanged.
+  - `build-caspar\` was the working build; `build-merged\` is the one to test. The I8 lifecycle audit now allows the
+    dump thread as a fourth kind (it waits in finite steps), and its test still catches 18 of 18 mutations.
+- **Rollback.** `research/private/4_6_0_6b23d65a/rollback_build-merged_C-106/` holds the previous merged build
+  (`8d6b6672…`, `949c8a14…`, `ca710a0f…`, its suite record and `SHA256SUMS`). It replaces
+  `rollback_build-merged_M-68/`, which was deleted (5 files, 6,962,480 bytes).
+- **The kit's "stalled day" case** failed twice in the suite while the Star's game was running, then passed twice
+  alone, with HEAD's kit and with mine. It is timing-sensitive under load, like `path_cache_test`'s witness.
+- Files, mine:
+  - `src/crash_dump.cpp`, `src/crash_dump.hpp` and `src/mimalloc_build.c` (new); `src/heap_swap.*`;
+  - the start-up block in `src/extension.cpp`; `tests/heap_swap_test.cpp`;
+  - the mimalloc and heap test lines in `tools/build.ps1`; `tools/i3_audit.py`'s lists; the thread rule in
+    `tools/lifecycle_audit.py` and `tests/test_lifecycle_audit.py`; OWNER_SITTING's step P paragraph;
+  - step P's evidence handling in `tools/owner_sitting.ps1` and its test case;
+  - README's mimalloc row, RELEASE_README's crash section, CHANGELOG, and BACKLOG I13.
+
 ## 2026-11-29 (M-69, Melchior): the player install in the sitting kit, and the release folder
 
 Nothing ran in the game.

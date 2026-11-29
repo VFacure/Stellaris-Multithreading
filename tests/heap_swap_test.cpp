@@ -104,7 +104,7 @@ static int crash_child(const std::wstring& folder) {
 int main(int argc, char** argv) {
     if (argc == 3 && std::strcmp(argv[1], "--crash-child") == 0) {
         const std::string narrow(argv[2]);
-        return crash_child(std::wstring(narrow.begin(), narrow.end()));
+        return crash_child(std::wstring(narrow.begin(), narrow.end()) + L"\\");
     }
     if (argc != 3) { std::fprintf(stderr, "usage: heap_swap_test <build-id> <heap_swap.bin>\n"); return 2; }
     const auto* build = smt::find_build_id(argv[1]);
@@ -200,7 +200,7 @@ int main(int argc, char** argv) {
     // Crash evidence and the heap report, as SMT_Initialize sets them before it enables the hooks.
     const std::wstring dumps = own_folder() + L"heap_swap_test_evidence\\";
     CreateDirectoryW(dumps.c_str(), nullptr);
-    for (const wchar_t* name : {L"stellaris_mt_heap.dmp", L"stellaris_mt_crash.dmp", L"stellaris_mt_crash.txt"}) DeleteFileW((dumps + name).c_str());
+    for (const wchar_t* name : {L"stellaris_mt_heap.dmp", L"stellaris_mt_crash.dmp", L"stellaris_mt_crash.log"}) DeleteFileW((dumps + name).c_str());
     check(smt::install_crash_dump(dumps.c_str()), "crash evidence installs");
     smt::heap_swap_watch(&count_report, &count_fault);
 
@@ -415,8 +415,8 @@ int main(int argc, char** argv) {
     check(std::strstr(last_report, "corrupted free list entry") != nullptr, std::string("the report says what it found: ") + last_report);
     const std::string heap_dump = read_file(dumps + L"stellaris_mt_heap.dmp");
     check(heap_dump.size() > 4096 && heap_dump.compare(0, 4, "MDMP") == 0, "a heap dump was written");
-    check(read_file(dumps + L"stellaris_mt_crash.txt").find("corrupted free list entry") != std::string::npos,
-          "stellaris_mt_crash.txt has the report");
+    check(read_file(dumps + L"stellaris_mt_crash.log").find("corrupted free list entry") != std::string::npos,
+          "stellaris_mt_crash.log has the report");
     check(smt::heap_swap_checks_free_lists(), "this mimalloc checks its free lists");
 
     // A fault: the child writes to an unmapped address with the evidence installed.
@@ -424,10 +424,11 @@ int main(int argc, char** argv) {
         const std::wstring child_folder = dumps + L"child\\";
         CreateDirectoryW(child_folder.c_str(), nullptr);
         DeleteFileW((child_folder + L"stellaris_mt_crash.dmp").c_str());
-        DeleteFileW((child_folder + L"stellaris_mt_crash.txt").c_str());
+        DeleteFileW((child_folder + L"stellaris_mt_crash.log").c_str());
         wchar_t self[MAX_PATH];
         GetModuleFileNameW(nullptr, self, MAX_PATH);
-        std::wstring command = L"\"" + std::wstring(self) + L"\" --crash-child \"" + child_folder + L"\"";
+        // The folder goes without its last backslash, which would escape the closing quote; the child adds it back.
+        std::wstring command = L"\"" + std::wstring(self) + L"\" --crash-child \"" + child_folder.substr(0, child_folder.size() - 1) + L"\"";
         STARTUPINFOW startup{};
         startup.cb = sizeof(startup);
         PROCESS_INFORMATION process{};
@@ -443,10 +444,15 @@ int main(int argc, char** argv) {
         check(code == EXCEPTION_ACCESS_VIOLATION, "the child died of its fault (the handler lets it go on), exit " + std::to_string(code));
         const std::string dump = read_file(child_folder + L"stellaris_mt_crash.dmp");
         check(dump.size() > 4096 && dump.compare(0, 4, "MDMP") == 0, "the fault wrote stellaris_mt_crash.dmp");
-        const std::string note = read_file(child_folder + L"stellaris_mt_crash.txt");
+        const std::string note = read_file(child_folder + L"stellaris_mt_crash.log");
         check(note.find("crash: exception 0xc0000005") != std::string::npos && note.find("write address 0x10,") != std::string::npos,
-              "stellaris_mt_crash.txt names the fault: " + note);
+              "stellaris_mt_crash.log names the fault: " + note);
+        for (const wchar_t* name : {L"stellaris_mt_crash.dmp", L"stellaris_mt_crash.log"}) DeleteFileW((child_folder + name).c_str());
+        RemoveDirectoryW(child_folder.c_str());
     }
+    // A passing run leaves nothing behind (the heap dump file stays open in no process: the dump thread closed it).
+    for (const wchar_t* name : {L"stellaris_mt_heap.dmp", L"stellaris_mt_crash.log"}) DeleteFileW((dumps + name).c_str());
+    RemoveDirectoryW(dumps.c_str());
 
     MH_DisableHook(MH_ALL_HOOKS);
     MH_Uninitialize();

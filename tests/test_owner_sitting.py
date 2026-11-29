@@ -376,6 +376,8 @@ def player_install(build):
         # The owner's game folder already holds a settings file and an old log under the mod's names.
         (world.game / 'stellaris_mt.ini').write_text('the owner\'s own settings', encoding='utf-8')
         (world.game / 'stellaris_mt.log').write_text('an old log', encoding='utf-8')
+        # ... and crash evidence from the owner's own play (C-107), which this start must not overwrite or take.
+        (world.game / 'stellaris_mt_crash.log').write_text('an old crash note', encoding='utf-8')
         world.game_before = tree(world.game)
         player = world.player_files(build)
         result, summary = world.run('-Steps', 'P,A', '-PlayerFiles', str(player))
@@ -401,8 +403,10 @@ def player_install(build):
         check(not any('PAUSE THE GAME NOW' in text for text in owner) and not any(e['event'] == 'paused' for e in world.log_events()),
               'player install: no pause is asked for')
         check(any('never asks you to pause' in text and 'Steam' in text for text in owner), 'player install: the first instruction says so')
-        check({r['name'] for r in record['replaced']} == {'stellaris_mt.ini', 'stellaris_mt.log'} and record['restore_verified'],
-              f'player install: what the files replaced is backed up and put back ({record})')
+        check({r['name'] for r in record['replaced']} == {'stellaris_mt.ini', 'stellaris_mt.log', 'stellaris_mt_crash.log'} and
+              record['restore_verified'], f'player install: what the files replaced is backed up and put back ({record})')
+        check(record['crash_evidence'] == [] and not (world.out / 'step_P' / 'stellaris_mt_crash.log').exists(),
+              f'player install: a clean start brings no crash evidence, and the old note is not taken as this start\'s ({record})')
         check(world.restored() and summary['after']['player_files_restored'] and summary['after']['backup_deleted'] and no_stand_in_left(world),
               'player install: the game folder is back byte for byte, the backup deleted, the game closed')
 

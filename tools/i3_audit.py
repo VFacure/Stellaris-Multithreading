@@ -42,8 +42,13 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
                                                         "INI refuses (injector-only)"),
     ("src/country_write_watch.cpp", "WriteFile"): (1, "appends to stellaris_mt_a3.jsonl (diagnostic only)"),
     ("src/country_write_watch.cpp", "GetModuleFileNameW"): (1, "names a module in a diagnostic log line"),
-    ("src/extension.cpp", "GetModuleFileNameW"): (2, "puts the diagnostic log, and the save split's parallel list, beside "
-                                                      "the DLL"),
+    ("src/extension.cpp", "GetModuleFileNameW"): (3, "puts the diagnostic log, the save split's parallel list and the crash "
+                                                      "evidence beside the DLL"),
+    ("src/crash_dump.cpp", "CreateFileW"): (2, "writes stellaris_mt_crash.dmp or stellaris_mt_heap.dmp beside the DLL when the "
+                                               "game faults or mimalloc reports a corruption, and stellaris_mt_crash.log, one "
+                                               "line per such event (C-107)"),
+    ("src/crash_dump.cpp", "WriteFile"): (1, "writes those lines to stellaris_mt_crash.log"),
+    ("src/crash_dump.cpp", "LoadLibraryExW"): (1, "loads the system folder's dbghelp.dll by full path, for MiniDumpWriteDump"),
     ("src/save_split.cpp", "CreateFileW"): (2, "opens stellaris_mt_save_parallel.ini read-only when it exists: the "
                                                "sitting's list of save sections to split (save_split, off by default); and "
                                                "stellaris_mt_save_watch.jsonl beside the DLL, for appending, after a "
@@ -75,11 +80,11 @@ SCRIPT_PATH = re.compile(
     r"Paradox Interactive|dlc_load\.json|settings\.txt|game_data\.json")
 # File names the product owns. Any other `name.ext` with a file extension in a binary is reported.
 OWNED_FILES = {"stellaris_mt.dll", "stellaris_mt.ini", "stellaris_mt.log", "stellaris_mt_a3.jsonl", "stellaris_mt_save_parallel.ini",
-               "stellaris_mt_save_watch.jsonl",
+               "stellaris_mt_save_watch.jsonl", "stellaris_mt_crash.log", "stellaris_mt_crash.dmp", "stellaris_mt_heap.dmp",
                "stellaris.exe"}
 FILE_NAME = re.compile(r"(?i)\b[\w.-]+\.(?:dll|ini|log|jsonl|json|exe|txt|yml|mod|sav|csv|zip)\b")
 # System modules a binary may name (imports and runtime lookups by name). Not files the product drops.
-SYSTEM_MODULES = re.compile(r"(?i)^(?:kernel32|kernelbase|ntdll|advapi32|user32|bcrypt|psapi|winmm|ucrtbase|"
+SYSTEM_MODULES = re.compile(r"(?i)^(?:kernel32|kernelbase|ntdll|advapi32|user32|bcrypt|psapi|winmm|ucrtbase|dbghelp|"
                             r"api-ms-win-[\w-]+|msvcrt|libgcc_s_seh-1|libstdc\+\+-6|libwinpthread-1)\.dll$")
 
 # Imports that would let a binary create, delete, move, copy or list files, or find the user's folders.
@@ -92,15 +97,15 @@ FORBIDDEN_IMPORTS = re.compile(
 # File APIs a binary may import, and why. Third-party entries come from mimalloc and the mingw C runtime.
 ALLOWED_IMPORTS = {
     "CreateFileW": "the build check reads stellaris.exe; the loader reads the INI and writes its log; the diagnostic log; "
-                   "the save split reads its parallel list",
+                   "the save split reads its parallel list; the crash evidence writes its dumps and log",
     "ReadFile": "the same reads",
-    "WriteFile": "the loader's log and the diagnostic log; the C runtime's console output (no console in the game)",
+    "WriteFile": "the loader's log, the diagnostic log and the crash log; the C runtime's console output (no console in the game)",
     "GetFileSizeEx": "the loader sizes the INI before reading it",
     "GetModuleFileNameW": "own folder and the game's path",
     "GetFullPathNameA": "mimalloc's realpath (alloc.c), unused by this project",
     "GetFullPathNameW": "the injector makes the DLL argument an absolute path",
     "LoadLibraryA": "mimalloc loads system DLLs by name (ntdll, kernel32, psapi) for optional APIs",
-    "LoadLibraryExW": "the loader loads stellaris_mt.dll by full path",
+    "LoadLibraryExW": "the loader loads stellaris_mt.dll by full path; the crash evidence loads the system dbghelp.dll by full path",
 }
 FILE_IMPORT = re.compile(r"^(?:CreateFile\w*|OpenFile|ReOpenFile|ReadFile\w*|WriteFile\w*|GetFileSize\w*|"
                          r"GetFullPathName\w*|GetModuleFileName\w*|LoadLibrary\w*|CreateFileMapping\w*|"

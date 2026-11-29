@@ -58,7 +58,10 @@ Your saves are ordinary Stellaris saves. They load with or without the speed-up.
 
 Please send:
 
-1. `stellaris_mt.log` and `stellaris_mt.ini` from your Stellaris folder.
+1. `stellaris_mt.log` and `stellaris_mt.ini` from your Stellaris folder, and, if they are there,
+   `stellaris_mt_crash.log`, `stellaris_mt_crash.dmp` and `stellaris_mt_heap.dmp`. The speed-up writes these itself when
+   something goes wrong; each game start replaces them. A `.dmp` file holds part of the game's memory at that moment,
+   so send it only to us.
 2. The game's own crash report: the newest folder in `Documents\Paradox Interactive\Stellaris\crashes\`, and
    `Documents\Paradox Interactive\Stellaris\logs\error.log`.
 3. Your mod list (or say "no mods"), and roughly what was happening: the game year, the speed, and what you clicked.

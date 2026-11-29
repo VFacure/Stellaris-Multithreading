@@ -5,6 +5,12 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **A write into freed memory no longer crashes the game inside mimalloc, and every crash now leaves evidence** (I13, Caspar, C-107). The Star's player-install run died after 1,539 days in `mi_malloc`: a freed block's first word, mimalloc's link to the next free block, had been overwritten, and mimalloc followed it.
+  - mimalloc is built with checked free lists (`src/mimalloc_build.c`). A broken link is reported and dropped, and the game goes on. It costs about 30 ns per allocation and free in a pure allocator loop.
+  - New files beside `stellaris_mt.dll` when something goes wrong: `stellaris_mt_crash.log` (one line per event), `stellaris_mt_heap.dmp` (the first heap corruption) and `stellaris_mt_crash.dmp` (the first fault in the game or the DLL). The handler never changes how the game handles a fault.
+  - Step P of the sitting kit keeps those files with the step and puts back any older ones.
+  - The writer itself is not named yet; the next report will show it. Details: `research/C-107 Heap Corruption.md`.
+
 - **The sitting kit tests the player install, and a release folder can be built** (I4, I10, Melchior, M-69).
   - Step P of `tools/owner_sitting.ps1` puts `winmm.dll`, `stellaris_mt.dll` and `stellaris_mt.ini` beside
     `stellaris.exe` and injects nothing, so the loader starts the mod, then times the same warm-up and days as step B.

@@ -50,7 +50,8 @@ The window counts the game days itself. It says when to keep the game running fo
 The script copies `winmm.dll`, `stellaris_mt.dll` and `stellaris_mt.ini` beside `stellaris.exe` first, so start the game
 the way a player does (Steam, or Play in the launcher). Nothing is injected: the mod starts with the game. If the game
 closes by itself while it starts, just press Enter when asked; the script notes the crash and keeps Windows' report of
-it. Afterwards the three files are removed, and anything they replaced is put back.
+it. Afterwards the three files are removed, and anything they replaced is put back. If the mod wrote crash evidence
+(`stellaris_mt_crash.log`, `stellaris_mt_crash.dmp`, `stellaris_mt_heap.dmp`), it is kept in the step's folder.
 
 ## The pause
 
