@@ -64,8 +64,10 @@ def guard_problem(source: str) -> str | None:
 
 
 def adapter_heap(adapter: str) -> int | None:
-    # The mimalloc heap layout: five routines, then the runtime heap global.
-    match = re.search(r'\{(\{0x[0-9a-f]+,\d+,"[0-9a-f]{64}"\},){5}(0x[0-9a-f]+)\}', adapter)
+    # The mimalloc heap layout: five routines, then the runtime heap global, then the two trigger instance routines
+    # (instance_lock.hpp, C-108).
+    routine = r'\{0x[0-9a-f]+,\d+,"[0-9a-f]{64}"\}'
+    match = re.search(r'\{(' + routine + r',){5}(0x[0-9a-f]+),' + routine + ',' + routine + r'\}', adapter)
     return int(match.group(2), 16) if match else None
 
 
@@ -112,7 +114,7 @@ def main() -> None:
             fail(f"mutation not caught: {why}")
         caught += 1
     proved = int(fixture["runtime_heap"]["crt_heap"], 16)
-    shifted = adapter.replace(f"{proved:#x}}}", f"{proved + 8:#x}}}")
+    shifted = adapter.replace(f"{proved:#x},{{", f"{proved + 8:#x},{{")  # the global, before the instance routines
     if shifted == adapter or heap_problem(shifted, fixture) is None:
         fail("mutation not caught: the adapter's heap global off by eight")
     caught += 1

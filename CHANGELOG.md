@@ -5,6 +5,18 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **A race in the game's own script loading is closed; the modded load crash is not yet fixed** (I12, Caspar, C-108).
+  With the owner's 61 mods, three boots in five died before the main menu, in the engine's check of whether a trigger
+  is safe on a worker thread. The engine builds the scripted trigger instances that call sites share on several
+  threads at once, through a cache nothing locks: a new instance is shared before it is read in. The Win32 heap hid the
+  stale reads that followed; mimalloc reuses a freed block at once. `mimalloc_heap` now builds and releases those
+  instances under one lock, with a 5-second bound so a load can slow but never hang.
+  - All three crashes show a 32-bit value written over the low half of a trigger node's list pointer, which this race
+    does not explain. That writer is not found yet. Details: `research/C-108 Modded Boot Crash.md`.
+- **The crash dump is written by the mod itself, and holds every thread** (C-108). After the first modded crash the game
+  froze, with Windows' dump writer half done. The dump is now written without it and without stopping any thread: a
+  standard minidump with the faulting thread, every other thread's stack, the modules and the data the old one held.
+
 - **A heap corruption report now names where the block was freed** (I13, Balthazar, B-37). Each thread remembers its
   last 1,024 frees of mimalloc blocks and the game routine that made each one. When mimalloc reports a block written
   after it was freed, a second line in `stellaris_mt_crash.log` names that routine and the block's first 32 bytes.

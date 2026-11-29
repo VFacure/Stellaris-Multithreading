@@ -7,12 +7,14 @@
 #include <cstring>
 #include <cwchar>
 #include <initializer_list>
+#include <tlhelp32.h>
 
 namespace smt {
 namespace {
 using EnumModules = BOOL (WINAPI*)(HANDLE, HMODULE*, DWORD, LPDWORD);
 using ModuleName = DWORD (WINAPI*)(HANDLE, HMODULE, LPWSTR, DWORD);
 using GetVersion = LONG (WINAPI*)(OSVERSIONINFOW*);
+using QueryThread = LONG (NTAPI*)(HANDLE, ULONG, PVOID, ULONG, PULONG);
 
 constexpr std::size_t path_chars = 1024;
 wchar_t dump_folder[path_chars];
@@ -28,6 +30,7 @@ std::uintptr_t own_start = 0, own_end = 0, game_start = 0, game_end = 0;
 EnumModules enum_modules = nullptr;
 ModuleName module_file_name = nullptr;
 SYSTEM_INFO system_info{};
+QueryThread query_thread = nullptr;
 OSVERSIONINFOW os_version{};
 
 // The request the dump thread serves; written under request_lock by the thread that wants the dump.
@@ -60,6 +63,13 @@ Range ranges[range_room];
 int range_count = 0;
 std::size_t range_bytes = 0;
 Range stack{};  // the faulting thread's stack, kept apart: the thread record points at it
+// Every other thread of the process, with the committed stack next to its limit (where its frames are), read from its
+// TEB while it runs: none is suspended, so these are a moment's picture without a context.
+struct Other { DWORD id; std::uintptr_t teb; Range stack; };
+constexpr int other_room = 160;
+constexpr std::size_t other_stack_room = 0x40000;
+Other others[other_room];
+int other_count = 0;
 
 bool readable(const MEMORY_BASIC_INFORMATION& region) {
     return region.State == MEM_COMMIT && !(region.Protect & (PAGE_NOACCESS | PAGE_GUARD)) && (region.Protect & 0xee);
@@ -105,7 +115,30 @@ void keep_writable_sections(std::uintptr_t base) {
             keep_span(base + section->VirtualAddress, base + section->VirtualAddress + section->Misc.VirtualSize);
 }
 
-// Sorted, merged, and without the stack (the thread record's own memory), so no byte is described twice.
+// Takes `reserved` (a thread's stack, described by its thread record) out of the kept ranges.
+void cut(const Range& reserved) {
+    if (!reserved.size) return;
+    const std::uintptr_t s0 = reserved.base, s1 = reserved.base + reserved.size;
+    for (int i = 0; i < range_count; ++i) {
+        const std::uintptr_t start = ranges[i].base, end = start + ranges[i].size;
+        if (end <= s0 || start >= s1) continue;
+        const bool before = start < s0, after = end > s1;
+        if (before && after && range_count < range_room) {
+            for (int j = range_count; j > i + 1; --j) ranges[j] = ranges[j - 1];
+            ++range_count;
+            ranges[i + 1] = {s1, end - s1};
+        }
+        if (before) ranges[i] = {start, s0 - start};
+        else if (after) ranges[i] = {s1, end - s1};
+        else ranges[i].size = 0;
+    }
+    int n = 0;
+    for (int i = 0; i < range_count; ++i)
+        if (ranges[i].size) ranges[n++] = ranges[i];
+    range_count = n;
+}
+
+// Sorted, merged, and without the threads' stacks (their records' own memory), so no byte is described twice.
 void settle_ranges() {
     for (int i = 1; i < range_count; ++i)
         for (int j = i; j > 0 && ranges[j].base < ranges[j - 1].base; --j) {
@@ -122,25 +155,45 @@ void settle_ranges() {
         ranges[n++] = {start, end - start};
     }
     range_count = n;
-    if (!stack.size) return;
-    const std::uintptr_t s0 = stack.base, s1 = stack.base + stack.size;
-    for (int i = 0; i < range_count; ++i) {
-        const std::uintptr_t start = ranges[i].base, end = start + ranges[i].size;
-        if (end <= s0 || start >= s1) continue;
-        const bool before = start < s0, after = end > s1;
-        if (before && after && range_count < range_room) {
-            for (int j = range_count; j > i + 1; --j) ranges[j] = ranges[j - 1];
-            ++range_count;
-            ranges[i + 1] = {s1, end - s1};
-        }
-        if (before) ranges[i] = {start, s0 - start};
-        else if (after) ranges[i] = {s1, end - s1};
-        else ranges[i].size = 0;
+    cut(stack);
+    for (int i = 0; i < other_count; ++i) cut(others[i].stack);
+}
+
+// The committed part of [start, end) that holds its lowest page: a stack's live end, next to its limit.
+Range committed_from(std::uintptr_t start, std::uintptr_t end) {
+    MEMORY_BASIC_INFORMATION region{};
+    if (start >= end || !VirtualQuery(reinterpret_cast<const void*>(start), &region, sizeof(region)) || !readable(region)) return {};
+    std::uintptr_t stop = reinterpret_cast<std::uintptr_t>(region.BaseAddress) + region.RegionSize;
+    if (stop > end) stop = end;
+    return stop > start ? Range{start, stop - start} : Range{};
+}
+
+void find_other_threads(DWORD faulting) {
+    other_count = 0;
+    if (!query_thread) return;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return;
+    THREADENTRY32 entry{};
+    entry.dwSize = sizeof(entry);
+    const DWORD process = GetCurrentProcessId();
+    for (BOOL more = Thread32First(snapshot, &entry); more && other_count < other_room; more = Thread32Next(snapshot, &entry)) {
+        if (entry.th32OwnerProcessID != process || entry.th32ThreadID == faulting || entry.th32ThreadID == dump_thread_id) continue;
+        HANDLE thread = OpenThread(THREAD_QUERY_INFORMATION, FALSE, entry.th32ThreadID);
+        if (!thread) continue;
+        struct { LONG exit_status; PVOID teb; struct { HANDLE process, thread; } client; ULONG_PTR affinity; LONG priority, base_priority; } basic{};
+        const bool known = query_thread(thread, 0 /* ThreadBasicInformation */, &basic, sizeof(basic), nullptr) >= 0 && basic.teb;
+        CloseHandle(thread);
+        if (!known) continue;
+        MEMORY_BASIC_INFORMATION region{};
+        if (!VirtualQuery(basic.teb, &region, sizeof(region)) || !readable(region)) continue;  // a thread that just ended
+        const auto* tib = static_cast<const NT_TIB*>(basic.teb);
+        const auto limit = reinterpret_cast<std::uintptr_t>(tib->StackLimit), base = reinterpret_cast<std::uintptr_t>(tib->StackBase);
+        Range kept = base > limit ? committed_from(limit, base - limit > other_stack_room ? limit + other_stack_room : base) : Range{};
+        if (kept.size > data_room - range_bytes) kept = {};
+        range_bytes += kept.size;
+        others[other_count++] = {entry.th32ThreadID, reinterpret_cast<std::uintptr_t>(basic.teb), kept};
     }
-    n = 0;
-    for (int i = 0; i < range_count; ++i)
-        if (ranges[i].size) ranges[n++] = ranges[i];
-    range_count = n;
+    CloseHandle(snapshot);
 }
 
 // ---- The minidump's metadata, laid out in one static buffer, then the memory written straight from the process ----
@@ -254,15 +307,28 @@ bool write_minidump(HANDLE file, const Request& r) {
     add_stream(SystemInfoStream, rva_of(system), sizeof(MINIDUMP_SYSTEM_INFO));
 
     // The faulting (or reporting) thread, as it stood.
+    // Then every other thread, whose record has an empty context (ContextFlags 0): only its stack's memory is known.
     const RVA context_rva = place_bytes(&r.context, sizeof(CONTEXT));
+    alignas(16) static CONTEXT no_context{};
+    const RVA no_context_rva = place_bytes(&no_context, sizeof(CONTEXT));
     auto* threads = place<ULONG32>();
-    *threads = 1;
+    *threads = static_cast<ULONG32>(1 + other_count);
     auto* thread = place<MINIDUMP_THREAD>();
     thread->ThreadId = r.thread;
     thread->Teb = r.teb;
     thread->ThreadContext = {static_cast<ULONG32>(sizeof(CONTEXT)), context_rva};
     thread->Stack.StartOfMemoryRange = stack.base;
-    add_stream(ThreadListStream, rva_of(threads), static_cast<ULONG32>(sizeof(ULONG32) + sizeof(MINIDUMP_THREAD)));
+    MINIDUMP_THREAD* other_records[other_room];
+    for (int i = 0; i < other_count; ++i) {
+        other_records[i] = place<MINIDUMP_THREAD>();
+        if (!other_records[i]) return false;
+        other_records[i]->ThreadId = others[i].id;
+        other_records[i]->Teb = others[i].teb;
+        other_records[i]->ThreadContext = {static_cast<ULONG32>(sizeof(CONTEXT)), no_context_rva};
+        other_records[i]->Stack.StartOfMemoryRange = others[i].stack.base;
+    }
+    add_stream(ThreadListStream, rva_of(threads),
+               static_cast<ULONG32>(sizeof(ULONG32) + sizeof(MINIDUMP_THREAD) * (1 + other_count)));
 
     if (r.has_record) {
         auto* exception = place<MINIDUMP_EXCEPTION_STREAM>();
@@ -309,20 +375,29 @@ bool write_minidump(HANDLE file, const Request& r) {
 
     // The memory: the stack first, then every kept range. Their bytes follow the metadata, in this order.
     auto* memory_list = place<ULONG32>();
-    *memory_list = static_cast<ULONG32>(range_count + (stack.size ? 1 : 0));
+    int other_stacks = 0;
+    for (int i = 0; i < other_count; ++i) other_stacks += others[i].stack.size ? 1 : 0;
+    *memory_list = static_cast<ULONG32>(range_count + other_stacks + (stack.size ? 1 : 0));
     const std::size_t descriptors = meta_used;
     meta_used += sizeof(MINIDUMP_MEMORY_DESCRIPTOR) * *memory_list;
     if (meta_used > sizeof(meta)) return false;
     add_stream(MemoryListStream, rva_of(memory_list),
                static_cast<ULONG32>(sizeof(ULONG32) + sizeof(MINIDUMP_MEMORY_DESCRIPTOR) * *memory_list));
     std::uint64_t at = (meta_used + 15) & ~std::size_t{15};
-    if (at + range_bytes + stack.size > 0xffffffffull) return false;  // RVAs are 32 bits
+    if (at + range_bytes > 0xffffffffull) return false;  // RVAs are 32 bits; range_bytes counts every stack too
     const std::size_t padding = at - meta_used;
     auto* descriptor = reinterpret_cast<MINIDUMP_MEMORY_DESCRIPTOR*>(meta + descriptors);
     if (stack.size) {
         *descriptor = {stack.base, {static_cast<ULONG32>(stack.size), static_cast<RVA>(at)}};
         thread->Stack.Memory = descriptor->Memory;
         at += stack.size;
+        ++descriptor;
+    }
+    for (int i = 0; i < other_count; ++i) {
+        if (!others[i].stack.size) continue;
+        *descriptor = {others[i].stack.base, {static_cast<ULONG32>(others[i].stack.size), static_cast<RVA>(at)}};
+        other_records[i]->Stack.Memory = descriptor->Memory;
+        at += others[i].stack.size;
         ++descriptor;
     }
     for (int i = 0; i < range_count; ++i, ++descriptor) {
@@ -345,6 +420,8 @@ bool write_minidump(HANDLE file, const Request& r) {
 
     if (!put(file, meta, meta_used) || !put(file, zeros, padding)) return false;
     if (stack.size && !put_memory(file, stack.base, stack.size)) return false;
+    for (int i = 0; i < other_count; ++i)
+        if (others[i].stack.size && !put_memory(file, others[i].stack.base, others[i].stack.size)) return false;
     for (int i = 0; i < range_count; ++i)
         if (!put_memory(file, ranges[i].base, ranges[i].size)) return false;
     return true;
@@ -374,6 +451,7 @@ void serve(const Request& r) {
             range_bytes = stack.size;
         }
     }
+    find_other_threads(r.thread);
     // The thread's TEB and the process's PEB, which debuggers read for the thread and the loaded modules.
     if (r.teb) {
         keep_span(r.teb, r.teb + 0x2000);
@@ -387,7 +465,8 @@ void serve(const Request& r) {
     keep_writable_sections(own_start);
     keep_writable_sections(game_start);
     settle_ranges();
-    range_bytes = 0;
+    range_bytes = stack.size;
+    for (int i = 0; i < other_count; ++i) range_bytes += others[i].stack.size;
     for (int i = 0; i < range_count; ++i) range_bytes += ranges[i].size;
 
     wchar_t name[64], path[path_chars];
@@ -480,6 +559,7 @@ bool install_crash_dump(const wchar_t* folder) noexcept {
     os_version.dwOSVersionInfoSize = sizeof(os_version);
     if (const auto version = reinterpret_cast<GetVersion>(reinterpret_cast<void*>(GetProcAddress(ntdll, "RtlGetVersion"))))
         version(&os_version);
+    query_thread = reinterpret_cast<QueryThread>(reinterpret_cast<void*>(GetProcAddress(ntdll, "NtQueryInformationThread")));
     HMODULE self = nullptr;
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                             reinterpret_cast<LPCWSTR>(&install_crash_dump), &self))

@@ -2,6 +2,65 @@
 
 Updated 2026-11-29.
 
+## 2026-11-29 (C-108, Caspar): the modded load crash (I12): an engine race locked; the crashes' writer not found
+
+Nothing ran in the game. The two crashes, the race, the fix, the proof and the Star's next runs are in
+`research/C-108 Modded Boot Crash.md`.
+
+- **The crashes** (the Star's 61-mod boots, 2 of 4). Both are in `stellaris.exe` `0x3dcc80`, the engine's recursive "is
+  this trigger safe on a worker thread" walk over a composite's children list (`+0x80`). The first list held a freed,
+  reused 16-byte block (`0x100000001`). The second crash's node (class `0x27513a8`) is alive, but its list header reads
+  `{0x5000001e87a, 1, 1}`.
+- **The race, in the engine.** Shared scripted trigger instances are built by `0x1af29e0` through a global cache that
+  nothing locks (lookup `0x1bab080`, release `0x1b9a7d0`). A new instance is published (`0x1af2bfd`) before it is read in
+  (`0x1af2eb9`), and a shared use is a plain `inc` (`0x1af2c33`). `error.log` proves the builder runs on several threads:
+  the same 150 builder messages come out in a different order each boot. Mods make many call sites share one fallback
+  template ("Scripted Trigger pop is invalid").
+- **The fix** (`src/instance_lock.*`, part of `mimalloc_heap`): the builder and the release under one recursive mutex,
+  with a 5 s bound past which a call goes on unlocked, is counted and is reported once. They are hash-checked with the
+  heap routines, and kept on through the multiplayer latch. `tools/heap_swap.py` checks the shape on the executable; the
+  manifest records it under `mimalloc_heap`; `tools/generate_build_adapters.py` and `tools/hook_overlaps.py` know both
+  routines.
+- **Not explained by the fix, and not found:** in all three crashes (the third at 10:44), the bad list pointer keeps
+  the high half of a real heap pointer, and its low 32 bits hold about `0x1e87a`. So a 32-bit store of an id-like
+  number landed on a live node's `+0x80`: a stale or type-confused writer, like I13's. The shared instances (0xc0
+  bytes) are in another mimalloc size class than the second crash's node (0xd8), so the cache race is not that
+  writer. The modded crash may remain; the note names the diagnostic that would catch it.
+- **The crash evidence** (`src/crash_dump.*`). The first crash's dbghelp dump was never finished (zero directory), and
+  the game froze; what froze is not known (dbghelp completed beside held loader and heap locks in the test). The DLL now
+  writes its own minidump: no dbghelp, no thread suspended, static buffers, the directory first. It holds the faulting
+  thread, every other thread's stack (from its TEB, without a context), modules with debug records, the TEB and PEB, the
+  memory around the registers and the writable sections. The I3 audit lists the dump's `WriteFile`, and the dbghelp
+  `LoadLibraryExW` is gone.
+- **Proof.**
+  - `tests/instance_lock_test.cpp`: the engine's order reads the reused block on mimalloc; through the hook, the walk
+    sees the whole instance; nested builds and the bound work. 3 of 3 mutations caught.
+  - `tests/crash_dump_test.cpp`: a child faulting beside held loader and heap locks dies within seconds, with a dump
+    that reads in full. 4 of 4 mutations caught. The Python `minidump` reader opens it too.
+  - Both are in `tools/test.ps1`.
+- **Builds** (unmodified `tools\build.ps1`, one warning, the old `fleet_intel_cache_test.cpp:161`).
+  - `build-caspar\`: `stellaris_mt.dll` `275e7004b7f3cbd828e51c6bb0a7648f2c8fe0a1bd95770a6e08497d24baa952`, `winmm.dll`
+    `734c7dd7740867d8d4bd70b1664622d4b42cd4cdcd8f09d94b422047cdc23569` (loader source unchanged), `stellaris_mt.ini`
+    `ca710a0f…`, unchanged. Its suite record stopped at the loader-start check, whose reading of the adapter text still
+    expected the heap global last; `tests/test_loader_start.py` now reads the new layout (4 of 4 mutations caught).
+  - `build-merged\`: `stellaris_mt.dll` `6ce96eb3c5f841c612a6dc484e7149da467130aeeeb5d8f67af95ff4898e6ec4`, `winmm.dll`
+    `17955e11b545ea841234fbe02d33362d7018e634f1746f1f5b6d124be3425132`, `stellaris_mt.ini` `ca710a0f…`. Suite: 85 of 85
+    groups passed (`research/private/4_6_0_6b23d65a/validation_build-merged.json`).
+  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_B-37/` (B-37's `e299d5b5…`, `2eccb28b…`,
+    `ca710a0f…`, its suite record and `SHA256SUMS`). It replaces `rollback_build-merged_C-107/`, deleted
+    (5 files, 7,040,074 bytes).
+- **For the Star:** boot `build-merged` with the 61 mods at least 6 times. A crash now leaves a full dump; if one comes,
+  boot the same with `mimalloc_heap` off.
+- Files, mine:
+  - `src/instance_lock.cpp`, `src/instance_lock.hpp`, `tests/instance_lock_test.cpp` and `tests/crash_dump_test.cpp`
+    (new); `src/crash_dump.*`;
+  - the `mimalloc_heap` block and the latch in `src/extension.cpp`; `HeapSwapLayout` in `src/build_adapter.hpp`; the
+    routine check in `src/heap_swap.cpp`; the regenerated 4.6.0 adapter;
+  - `tools/heap_swap.py`, `tools/generate_build_adapters.py`, `tools/hook_overlaps.py`, `tools/i3_audit.py`,
+    `tests/test_loader_start.py`, and the two tests' lines in `tools/build.ps1` and `tools/test.ps1`;
+  - the 4.6.0 manifest's `mimalloc_heap`; `research/C-108 Modded Boot Crash.md` (new); README's mimalloc row,
+    CHANGELOG, and BACKLOG I12's status.
+
 ## 2026-11-29 (B-37, Balthazar): the I13 writer, audited; not named; the report now names the free site
 
 Nothing ran in the game. The runs, the audit table and the proof are in `research/I13 Writer.md`.
