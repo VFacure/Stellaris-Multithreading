@@ -183,10 +183,11 @@ enum class Feature2 : std::uint64_t {
     // Balthazar (B-35). At the fastest speed, a frame runs its batches of ticks up to the next day boundary before its
     // one GUI pass and draw, at most 100 ms of them: a day reaches the GUI once instead of twice (frame_day_batch.hpp).
     frame_day_batch = 1ull<<24,
-    // Balthazar (B-38). Diagnostic for the modded load crash: blocks of 193-224 bytes and of 3,585 bytes to 1 MiB get pages
-    // of their own, and a freed block's pages are decommitted and never reused, so a read or write after the free (or
-    // past the end) faults at its instruction and is logged with its stack; the access then goes into a scratch page.
-    // Needs mimalloc_heap. Off in a fresh install, like the observers (block_guard.hpp).
+    // Balthazar (B-38, B-39). Diagnostic for the modded load crash: every freed mimalloc block is watched. Blocks of 3,585
+    // bytes up to 1 GiB get pages of their own, decommitted and never reused at the free, so a stale access faults at its
+    // instruction and is logged with its stack; smaller blocks are zeroed and held in a quarantine, and a byte written
+    // while held is logged with its offset, value, class and free site. Needs mimalloc_heap. Off in a fresh install,
+    // like the observers (block_guard.hpp).
     freed_block_guard = 1ull<<25,
     // Melchior (C7). An AI country's on_monthly_pulse_country and on_yearly_pulse_country fire on its own day of the
     // month and year instead of the first; each still fires once a month and once a year (pulse_spread.hpp).

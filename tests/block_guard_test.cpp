@@ -1,17 +1,22 @@
-// Feature2::freed_block_guard (Balthazar, B-38): the diagnostic for the modded load crash, through the production heap
-// hook entries (src/heap_swap.cpp) on mimalloc, with this executable standing in for the game's image.
+// Feature2::freed_block_guard (Balthazar, B-38, B-39): the diagnostic for the modded load crash, through the production
+// heap hook entries (src/heap_swap.cpp) on mimalloc, with this executable standing in for the game's image.
 //
-// Checked: before the guard starts, every size is mimalloc's. Once it starts, sizes 193 to 224 and 3,585 bytes to 1 MiB
-// get pages of their own and every other size stays mimalloc's; a guarded block is 16-aligned, zeroed, sized as asked and writable to its end;
-// calloc of a guarded total is guarded; no freed address is ever handed out again. Then the 2026-11-29 crash, modelled:
-// a 32-bit store of 0x1e87a at +0x80 of a freed 216-byte block must not reach any live block, and the log must name the
-// storing instruction (inside this test's stale_write), the offset, the size, the value, and where the block was
-// allocated and freed. A second instruction storing into the same freed block is caught too (the page is closed again
-// after each step), a stale read sees zeros and is logged as a read, a store past a block's end is logged as an
-// overflow, a second free is logged and ignored. The Star's later crashes, modelled: a store at +0xa80 of a freed 12 KiB
-// block, and one past its end, repeats are counted. realloc out of the guard, inside it and to zero
-// keeps the contents and frees the old block. Eight threads allocate, free and write into their freed blocks at once:
-// every stale write is caught, and the counts add up.
+// Checked, for the pages: before the guard starts, every size is mimalloc's. Once it starts, 3,585 bytes up to 1 GiB get
+// pages of their own and smaller sizes stay mimalloc's; a guarded block is 16-aligned, zeroed, sized as asked and
+// writable to its end; calloc of a guarded total is guarded; no freed address is ever handed out again. The crash,
+// modelled on pages: a 32-bit store of 0x1e87a at +0x80 of a freed 4,000-byte block must not reach any live block, and the
+// log must name the storing instruction, the offset, the size, the value, and where the block was allocated and freed. A
+// second instruction storing into the same freed block is caught too, a stale read sees zeros and is logged as a read,
+// stores past a block's end are overflows, a second free is logged and ignored, repeats are counted. realloc out of the
+// pages, inside them and to zero keeps the contents and frees the old block.
+//
+// Checked, for the quarantine (every smaller block, B-39: the guard's 3 GiB of one-page blocks ran out mid-load and it
+// went blind): a freed 512-byte block is zeroed and its address is not handed out again while it is held. The crash,
+// modelled: a 32-bit store of 0x1e873 at +0x80 of it is reported when the block is released, with the offset, the value,
+// the size, its first word at the free (the class) and where it was freed, and a block nobody wrote is released without
+// a report. The quarantine's slot bound releases the oldest block by itself. A block realloc moves is quarantined. Eight
+// threads free and store into their freed blocks at once: every stale store is found, the counts add up, and the log
+// goes on whichever side serves.
 // Usage: block_guard_test.exe
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -59,6 +64,8 @@ __attribute__((noinline)) void medium_write_at(void* block, std::size_t offset) 
 __attribute__((noinline)) void write_at(void* block, std::size_t offset) {
     static_cast<volatile unsigned char*>(block)[offset] = 0x5a;
 }
+// A class's vtable, as the first word of a freed object: any address in this image's code names it.
+__attribute__((noinline)) void fake_vtable() { std::printf("%s", ""); }
 
 std::wstring log_path;
 std::string read_log() {
@@ -89,6 +96,13 @@ std::string trip_line(const std::string& log, const char* kind, const void* func
     }
     return "";
 }
+// The stale_write line of the block at `block`, or "".
+std::string stale_line(const std::string& log, const void* block) {
+    char key[64];
+    std::snprintf(key, sizeof key, "{\"stale_write\":\"0x%llx\"", static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(block)));
+    const std::size_t at = log.find(key);
+    return at == std::string::npos ? "" : log.substr(at, log.find('\n', at) - at);
+}
 bool has(const std::string& line, const char* text) { return line.find(text) != std::string::npos; }
 }
 
@@ -99,47 +113,52 @@ int main() {
     smt::original_free_base = &crt_free;
     smt::original_msize_base = &crt_msize;
 
-    // Before the guard: a guarded size is mimalloc's.
-    void* before = smt::malloc_base_entry(216);
-    check(before && smt::heap_swap_owns(before) && !smt::guard_owns(before), "before the guard starts, 216 bytes come from mimalloc");
+    // Before the guard: a guarded size is mimalloc's, and a free is mimalloc's at once.
+    void* before = smt::malloc_base_entry(4000);
+    check(before && smt::heap_swap_owns(before) && !smt::guard_owns(before), "before the guard starts, 4,000 bytes come from mimalloc");
     smt::free_base_entry(before);
+    check(smt::block_guard_counts().quarantined == 0, "before the guard starts, nothing is quarantined");
 
     wchar_t folder[MAX_PATH];
     GetTempPathW(MAX_PATH, folder);
     log_path = std::wstring(folder) + L"smt_block_guard_test_" + std::to_wstring(GetCurrentProcessId()) + L".log";
     DeleteFileW(log_path.c_str());
     check(smt::start_block_guard(GetModuleHandleW(nullptr), log_path.c_str()), "the guard starts");
-    check(has(read_log(), "{\"start\":\"freed_block_guard\",\"sizes\":[[193,224],[3585,1048576]]"), "the log opens with its start line");
+    check(has(read_log(), "{\"start\":\"freed_block_guard\",\"pages\":[3585,1073741824]"), "the log opens with its start line");
 
-    // Sizes: 193 to 224 are guarded, the sizes either side are not.
-    for (std::size_t size : {192, 193, 216, 224, 225, 64, 3584, 3585, 4096, 0x3000, 1 << 20, (1 << 20) + 1}) {
+    // ---- Pages ----
+    // Sizes: 3,585 bytes up to 1 GiB get pages; smaller sizes stay mimalloc's.
+    for (std::size_t size : {std::size_t{64}, std::size_t{216}, std::size_t{512}, std::size_t{3584}, std::size_t{3585},
+                             std::size_t{4096}, std::size_t{0x3000}, std::size_t{1} << 20, (std::size_t{1} << 20) + 1,
+                             std::size_t{64} << 20}) {
         void* p = smt::malloc_base_entry(size);
-        const bool guarded = (size >= 193 && size <= 224) || (size >= 3585 && size <= (1 << 20));
+        const bool guarded = size >= 3585;
         char what[96];
-        std::snprintf(what, sizeof what, "%zu bytes are %s", size, guarded ? "guarded" : "mimalloc's");
+        std::snprintf(what, sizeof what, "%zu bytes are %s", size, guarded ? "page-guarded" : "mimalloc's");
         check(p && smt::guard_owns(p) == guarded && smt::heap_swap_owns(p) == !guarded, what);
         smt::free_base_entry(p);
     }
+    smt::drain_quarantine();
 
     // A guarded block: aligned, zeroed, sized as asked, writable to its end.
-    auto* block = static_cast<unsigned char*>(smt::malloc_base_entry(216));
+    auto* block = static_cast<unsigned char*>(smt::malloc_base_entry(4000));
     bool zero = true;
-    for (int i = 0; i < 216; ++i) zero = zero && block[i] == 0;
-    std::memset(block, 0xab, 216);
-    check(reinterpret_cast<std::uintptr_t>(block) % 16 == 0 && zero && smt::msize_base_entry(block) == 216,
+    for (int i = 0; i < 4000; ++i) zero = zero && block[i] == 0;
+    std::memset(block, 0xab, 4000);
+    check(reinterpret_cast<std::uintptr_t>(block) % 16 == 0 && zero && smt::msize_base_entry(block) == 4000,
           "a guarded block is 16-aligned, zeroed, sized as asked and writable to its end");
-    void* zeroed = smt::calloc_base_entry(8, 27);
-    check(smt::guard_owns(zeroed) && smt::msize_base_entry(zeroed) == 216 && static_cast<unsigned char*>(zeroed)[100] == 0,
-          "calloc of 8 x 27 bytes is guarded and zeroed");
+    void* zeroed = smt::calloc_base_entry(8, 500);
+    check(smt::guard_owns(zeroed) && smt::msize_base_entry(zeroed) == 4000 && static_cast<unsigned char*>(zeroed)[100] == 0,
+          "calloc of 8 x 500 bytes is guarded and zeroed");
     smt::free_base_entry(zeroed);
 
-    // The crash, modelled: a 32-bit store at +0x80 of a freed block.
+    // The crash, modelled on pages: a 32-bit store at +0x80 of a freed block.
     smt::free_base_entry(block);
     stale_write(block, 0x1e87a);
     std::string log = read_log();
     std::string trip = trip_line(log, "after_free", reinterpret_cast<const void*>(&stale_write));
     check(!trip.empty(), "the store into the freed block is logged as after_free, naming its instruction");
-    check(has(trip, "\"access\":\"write\"") && has(trip, "\"offset\":\"0x80\"") && has(trip, "\"block_size\":216") &&
+    check(has(trip, "\"access\":\"write\"") && has(trip, "\"offset\":\"0x80\"") && has(trip, "\"block_size\":4000") &&
           has(trip, "\"value\":\"0x1e87a\""), "the trip gives the access, the offset, the size and the value stored");
     check(has(trip, "\"alloc_sites\":[\"game+0x") && has(trip, "\"free_sites\":[\"game+0x") && has(trip, "\"stack\":[\"game+0x"),
           "the trip names where the block was allocated and freed, and the stack");
@@ -160,21 +179,21 @@ int main() {
     std::vector<void*> many;
     bool reused = false;
     for (int i = 0; i < 2000; ++i) {
-        many.push_back(smt::malloc_base_entry(200 + i % 25));
+        many.push_back(smt::malloc_base_entry(3600 + i % 500));
         reused = reused || many.back() == block;
     }
     for (void* p : many) smt::free_base_entry(p);
     check(!reused, "2,000 allocations after the free never reuse its address");
 
     // Past the end: the page after a block is never committed.
-    void* edge = smt::malloc_base_entry(216);
-    write_at(edge, 223);  // the padding up to 16 bytes is still the block's page
-    write_at(edge, 224);
+    void* edge = smt::malloc_base_entry(4000);
+    write_at(edge, 3999);
+    write_at(edge, 4000);
     log = read_log();
     trip = trip_line(log, "overflow", reinterpret_cast<const void*>(&write_at));
-    check(!trip.empty() && has(trip, "\"offset\":\"0xe0\""), "a store past the block's end is logged as an overflow");
+    check(!trip.empty() && has(trip, "\"offset\":\"0xfa0\""), "a store past the block's end is logged as an overflow");
 
-    // The later crashes: a freed 12 KiB block written at +0xa80, and a store past its end.
+    // A freed 12 KiB block written at +0xa80, and a store past a medium block's end.
     auto* medium = static_cast<unsigned char*>(smt::malloc_base_entry(0x3000));
     std::memset(medium, 0x11, 0x3000);
     check(reinterpret_cast<std::uintptr_t>(medium) % 4096 == 0 && smt::msize_base_entry(medium) == 0x3000,
@@ -198,56 +217,128 @@ int main() {
     check(smt::block_guard_counts().double_frees == doubles + 1 && has(read_log(), "{\"double_free\":\""),
           "a second free is logged and ignored");
 
-    // realloc: inside the guard, out of it, and to zero.
-    auto* r = static_cast<unsigned char*>(smt::malloc_base_entry(200));
+    // realloc: inside the pages, out of them, and to zero.
+    auto* r = static_cast<unsigned char*>(smt::malloc_base_entry(3700));
     for (int i = 0; i < 200; ++i) r[i] = static_cast<unsigned char>(i);
-    auto* r2 = static_cast<unsigned char*>(smt::realloc_base_entry(r, 220));
-    bool kept = smt::guard_owns(r2) && r2 != r && smt::msize_base_entry(r2) == 220;
+    auto* r2 = static_cast<unsigned char*>(smt::realloc_base_entry(r, 5000));
+    bool kept = smt::guard_owns(r2) && r2 != r && smt::msize_base_entry(r2) == 5000;
     for (int i = 0; i < 200; ++i) kept = kept && r2[i] == static_cast<unsigned char>(i);
-    check(kept, "realloc inside the guarded sizes moves to a new guarded block with the contents");
+    check(kept, "realloc inside the page-guarded sizes moves to a new guarded block with the contents");
     write_at(r, 5);
     check(!trip_line(read_log(), "after_free", reinterpret_cast<const void*>(&write_at)).empty(), "the block realloc left is freed");
-    auto* r3 = static_cast<unsigned char*>(smt::realloc_base_entry(r2, 3000));
+    auto* r3 = static_cast<unsigned char*>(smt::realloc_base_entry(r2, 300));
     kept = smt::heap_swap_owns(r3);
     for (int i = 0; i < 200; ++i) kept = kept && r3[i] == static_cast<unsigned char>(i);
-    check(kept, "realloc out of the guarded sizes moves to mimalloc with the contents");
-    void* r4 = smt::realloc_base_entry(smt::malloc_base_entry(216), 0);
+    check(kept, "realloc out of the page-guarded sizes moves to mimalloc with the contents");
+    void* r4 = smt::realloc_base_entry(smt::malloc_base_entry(4000), 0);
     check(r4 == nullptr, "realloc to 0 frees a guarded block and returns NULL");
     smt::free_base_entry(r3);
-    void* grown = smt::realloc_base_entry(nullptr, 210);
+    void* grown = smt::realloc_base_entry(nullptr, 4100);
     check(smt::guard_owns(grown), "realloc of NULL to a guarded size is guarded");
     smt::free_base_entry(grown);
+    smt::drain_quarantine();
+
+    // ---- Quarantine ----
+    // The crash, modelled: a 32-bit store of the count at +0x80 of a freed 512-byte object.
+    const auto stale_before = smt::block_guard_counts().stale_writes;
+    auto* object = static_cast<unsigned char*>(smt::malloc_base_entry(512));
+    const auto vtable = reinterpret_cast<std::uintptr_t>(&fake_vtable);
+    std::memcpy(object, &vtable, 8);
+    std::memset(object + 8, 0x77, 504);
+    smt::free_base_entry(object);
+    bool cleared = true;
+    for (int i = 0; i < 512; ++i) cleared = cleared && object[i] == 0;
+    check(cleared && smt::block_guard_counts().quarantined > 0, "a freed 512-byte block is held, and zeroed");
+    stale_write(object, 0x1e873);
+    std::vector<void*> neighbours;
+    reused = false;
+    for (int i = 0; i < 1000; ++i) {
+        neighbours.push_back(smt::malloc_base_entry(512));
+        reused = reused || neighbours.back() == object;
+    }
+    check(!reused, "1,000 allocations of its size never get its address while it is held");
+    for (void* p : neighbours) smt::free_base_entry(p);
+    smt::drain_quarantine();
+    log = read_log();
+    std::string stale = stale_line(log, object);
+    check(!stale.empty(), "the store into the held block is reported when the block is released");
+    check(has(stale, "\"size\":512") && has(stale, "\"offset\":\"0x80\"") && has(stale, "\"value32\":\"0x1e873\"") &&
+          has(stale, "\"changed_bytes\":3"), "the report gives the size, the offset, the value and how much was written");
+    check(has(stale, "\"first_word\":\"game+0x") && has(stale, "\"free_sites\":[\"game+0x") && has(stale, "\"age_frees\":"),
+          "the report names the block's class (its first word at the free) and where it was freed");
+    check(smt::block_guard_counts().stale_writes == stale_before + 1,
+          "the 1,000 blocks nobody wrote after their free are released without a report");
+
+    // The slot bound releases the oldest block by itself.
+    void* oldest = smt::malloc_base_entry(48);
+    smt::free_base_entry(oldest);
+    write_at(oldest, 9);
+    for (std::size_t i = 0; i < smt::quarantine_slots + 16; ++i) smt::free_base_entry(smt::malloc_base_entry(16));
+    check(!stale_line(read_log(), oldest).empty(), "a full quarantine releases its oldest block, which is checked");
+    const auto full = smt::block_guard_counts();
+    check(full.quarantined - full.released <= smt::quarantine_slots, "the quarantine holds no more than its slots");
+    smt::drain_quarantine();
+
+    // A block realloc moves is quarantined.
+    auto* small = static_cast<unsigned char*>(smt::malloc_base_entry(300));
+    for (int i = 0; i < 300; ++i) small[i] = static_cast<unsigned char>(i);
+    auto* bigger = static_cast<unsigned char*>(smt::realloc_base_entry(small, 2000));
+    kept = bigger != small && smt::heap_swap_owns(bigger);
+    for (int i = 0; i < 300; ++i) kept = kept && bigger[i] == static_cast<unsigned char>(i);
+    check(kept, "realloc that moves a mimalloc block keeps the contents");
+    write_at(small, 17);
+    auto* moved_page = static_cast<unsigned char*>(smt::realloc_base_entry(bigger, 3600));
+    check(smt::guard_owns(moved_page) && moved_page[299] == static_cast<unsigned char>(299 & 0xff),
+          "realloc into the page-guarded sizes moves a mimalloc block onto pages");
+    smt::free_base_entry(moved_page);
+    smt::drain_quarantine();
+    check(!stale_line(read_log(), small).empty(), "the block realloc left is quarantined, and a store into it is found");
 
     // Threads: each allocates and frees, and stores into some of its freed blocks, all at once.
-    const auto trips_before = smt::block_guard_counts().trips;
-    std::atomic<std::uint64_t> stale{0};
+    const auto counts_before = smt::block_guard_counts();
+    std::atomic<std::uint64_t> page_stale{0}, held_stale{0};
     std::vector<std::thread> threads;
     for (int t = 0; t < 8; ++t)
-        threads.emplace_back([t, &stale] {
+        threads.emplace_back([t, &page_stale, &held_stale] {
             std::uint32_t seed = 12345u + static_cast<std::uint32_t>(t);
-            std::vector<void*> held;
-            for (int i = 0; i < 4000; ++i) {
+            std::vector<void*> live;
+            for (int i = 0; i < 6000; ++i) {
                 seed = seed * 1664525u + 1013904223u;
-                held.push_back(smt::malloc_base_entry(180 + (seed >> 24) % 60));
-                if (held.size() > 32) {
-                    void* p = held[seed % held.size()];
-                    held[seed % held.size()] = held.back();
-                    held.pop_back();
-                    const bool guarded = smt::guard_owns(p) && smt::msize_base_entry(p) >= 0x84;
+                live.push_back(smt::malloc_base_entry(i % 3 ? 136 + (seed >> 22) % 3000 : 3600 + (seed >> 24) % 2000));
+                if (live.size() > 32) {
+                    void* p = live[seed % live.size()];
+                    live[seed % live.size()] = live.back();
+                    live.pop_back();
+                    const bool paged = smt::guard_owns(p);
                     smt::free_base_entry(p);
-                    if (guarded && i % 16 == 0) { stale_write(p, 0x1e920); ++stale; }
+                    if (i % 16 == 0) {
+                        stale_write(p, 0x1e920);
+                        ++(paged ? page_stale : held_stale);
+                    }
                 }
             }
-            for (void* p : held) smt::free_base_entry(p);
+            for (void* p : live) smt::free_base_entry(p);
         });
     for (auto& thread : threads) thread.join();
+    smt::drain_quarantine();
     const auto counts = smt::block_guard_counts();
-    check(stale > 0 && counts.trips - trips_before == stale, "every stale store of eight threads is caught");
-    check(counts.allocations - counts.frees == counts.live && counts.live == 0, "the counts add up, and nothing is left live");
+    check(page_stale > 0 && counts.trips - counts_before.trips == page_stale, "every stale store of eight threads into pages is caught");
+    check(held_stale > 0 && counts.stale_writes - counts_before.stale_writes == held_stale,
+          "every stale store of eight threads into held blocks is found");
+    check(counts.live == 0 && counts.live_pages == 0 && counts.quarantined == counts.released && counts.held_bytes == 0,
+          "the counts add up: nothing is left live or held");
+    // The log went blind in the Star's boots when only page allocations counted toward the totals: every 2^16 guarded
+    // events must write one, so the quarantine's frees alone write more than this test's flushes do.
+    log = read_log();
+    std::size_t totals_lines = 0;
+    for (std::size_t at = 0; (at = log.find("{\"totals\":", at)) != std::string::npos; ++at) ++totals_lines;
+    check(totals_lines >= counts.quarantined / 65536 && has(log.substr(log.rfind("{\"totals\":")), "\"quarantined\":"),
+          "the totals go on as the quarantine serves");
 
-    std::printf("allocations %llu, frees %llu, trips %llu, distinct %llu\n",
-                static_cast<unsigned long long>(counts.allocations), static_cast<unsigned long long>(counts.frees),
-                static_cast<unsigned long long>(counts.trips), static_cast<unsigned long long>(counts.distinct));
+    std::printf("pages %llu, trips %llu, quarantined %llu, stale writes %llu, distinct %llu\n",
+                static_cast<unsigned long long>(counts.allocations), static_cast<unsigned long long>(counts.trips),
+                static_cast<unsigned long long>(counts.quarantined), static_cast<unsigned long long>(counts.stale_writes),
+                static_cast<unsigned long long>(counts.distinct));
     if (!failures) DeleteFileW(log_path.c_str());
     std::printf(failures ? "block_guard_test: %d failed\n" : "block_guard_test: all passed\n", failures);
     return failures ? 1 : 0;

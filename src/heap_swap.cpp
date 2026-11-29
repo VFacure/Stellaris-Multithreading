@@ -178,14 +178,32 @@ extern "C" void* smt_calloc_base_hook(std::size_t count, std::size_t size, const
     return mi_calloc(count,size);                                              // NULL on overflow
 }
 
+namespace {
+// A mimalloc block's free: held by the freed-block guard's quarantine while it is on, else mimalloc's at once.
+void release_block(void* block, const std::uintptr_t* slot) noexcept {
+    if(code_end) record_free(block,slot);
+    if(!quarantine_free(block,slot)) mi_free(block);
+}
+}
+
 extern "C" void* smt_realloc_base_hook(void* block, std::size_t size, const std::uintptr_t* slot) {
     if(!block) return smt_malloc_base_hook(size,slot);
     if(guard_owns(block)) return guard_reallocate(block,size,slot,&mi_malloc);
     if(!heap_swap_owns(block)) return original_realloc_base(block,size);  // stays on the heap it came from
     if(!size) {                                                            // as the C runtime: free, return NULL
-        if(code_end) record_free(block,slot);
-        mi_free(block);
+        release_block(block,slot);
         return nullptr;
+    }
+    if(block_guard_active) {
+        // With the guard on, a block realloc moves is freed through the guard too: the new block is the guard's when its
+        // size is, and the old one is quarantined. A block that grows in place is not freed.
+        if(mi_expand(block,size)) return block;
+        void* moved=smt_malloc_base_hook(size,slot);
+        if(!moved) return nullptr;                                         // as the C runtime: the old block stays
+        const std::size_t old_size=mi_usable_size(block);
+        std::memcpy(moved,block,old_size<size?old_size:size);
+        release_block(block,slot);
+        return moved;
     }
     void* moved=mi_realloc(block,size);                                    // NULL on failure, the block untouched
     if(code_end && moved && moved!=block) record_free(block,slot);         // the old block was freed inside mimalloc
@@ -196,8 +214,7 @@ extern "C" void smt_free_base_hook(void* block, const std::uintptr_t* slot) {
     if(!block) return;
     if(guard_owns(block)) { guard_free(block,slot); return; }
     if(heap_swap_owns(block)) {
-        if(code_end) record_free(block,slot);
-        mi_free(block);
+        release_block(block,slot);
         return;
     }
     foreign_frees.fetch_add(1,std::memory_order_relaxed);

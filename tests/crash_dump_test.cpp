@@ -7,8 +7,10 @@
 // after two seconds, as a running thread would). The child must die of the fault within seconds, and its dump must
 // read as a minidump: every stream in the directory, the exception and its address, the
 // faulting thread's context, its stack from the stack pointer (holding the faulting routine's return address), and the
-// module list with the child itself. A heap report's dump, written while the process goes on, must read the same way,
-// without an exception and with the reported block's memory.
+// module list with the child itself. It must also keep the last page of a writable section that VirtualQuery sees as
+// more regions than the dump has records (B-39: the modded crash dumps lost the game's data that way). A heap report's
+// dump, written while the process goes on, must read the same way, without an exception and with the reported block's
+// memory.
 // Usage: crash_dump_test.exe                 (the test)
 //        crash_dump_test.exe fault <folder>  (the child)
 #define WIN32_LEAN_AND_MEAN
@@ -69,7 +71,24 @@ __attribute__((noinline)) void fault_here() {
     *reinterpret_cast<volatile int*>(0x10) = 1;
 }
 
+// A writable section that VirtualQuery sees as many regions, as a module's data is once some of its pages are written:
+// every other page read-only, more regions than the dump has records. Its last page holds a mark made from the child's
+// process id, so no copy of the mark sits in the code the dump keeps around the instruction pointer.
+constexpr std::size_t fragmented_pages = 512;
+alignas(4096) unsigned char fragmented[fragmented_pages * 4096];
+std::uint64_t tail_mark(DWORD process, int i) { return (i ? 0x4c4941542d474146ull : 0x5452454d47415246ull) ^ process; }
+
+void fragment_data() {
+    const std::uint64_t mark[2] = {tail_mark(GetCurrentProcessId(), 0), tail_mark(GetCurrentProcessId(), 1)};
+    std::memcpy(fragmented + (fragmented_pages - 1) * 4096, mark, sizeof(mark));
+    for (std::size_t page = 1; page < fragmented_pages; page += 2) {
+        DWORD old = 0;
+        VirtualProtect(fragmented + page * 4096, 4096, PAGE_READONLY, &old);
+    }
+}
+
 int child(const wchar_t* folder) {
+    fragment_data();
     if (!smt::install_crash_dump(folder)) return 3;
     heap_held = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     HANDLE holder = CreateThread(nullptr, 0, &hold_process_heap, nullptr, 0, nullptr);
@@ -187,6 +206,7 @@ int wmain(int argc, wchar_t** argv) {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     const bool started = CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process);
     check(started, "the child starts");
+    const DWORD child_id = started ? process.dwProcessId : 0;
     if (started) {
         const ULONGLONG t0 = GetTickCount64();
         const DWORD waited = WaitForSingleObject(process.hProcess, 45000);
@@ -227,6 +247,10 @@ int wmain(int argc, wchar_t** argv) {
                   "the other thread (the one holding the locks) is listed, with its stack's memory");
             check(d.system->ProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64 && d.system->MajorVersion >= 10,
                   "the system stream names x64 Windows");
+            const std::uint64_t mark[2] = {tail_mark(child_id, 0), tail_mark(child_id, 1)};
+            check(d.bytes.find(std::string(reinterpret_cast<const char*>(mark), sizeof(mark))) != std::string::npos,
+                  "the dump keeps the last page of a writable section split into more regions than it has records (B-39: "
+                  "the modded crash dumps lost the game's data and most of the DLL's)");
         }
         check(read_file(folder + L"stellaris_mt_crash.log").find("crash: exception 0xc0000005") != std::string::npos,
               "the crash line was written");

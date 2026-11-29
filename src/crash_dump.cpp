@@ -75,10 +75,18 @@ bool readable(const MEMORY_BASIC_INFORMATION& region) {
     return region.State == MEM_COMMIT && !(region.Protect & (PAGE_NOACCESS | PAGE_GUARD)) && (region.Protect & 0xee);
 }
 
+// A range that continues the last one kept extends it. A module's data section is many regions to VirtualQuery
+// (pages written since load and pages not yet written differ in protection), and one record per region would use up the
+// room before the game's own data is reached.
 void keep(std::uintptr_t start, std::uintptr_t end) {
-    if (end <= start || range_count >= range_room || range_bytes >= data_room) return;
+    if (end <= start || range_bytes >= data_room) return;
     if (end - start > data_room - range_bytes) end = start + (data_room - range_bytes);
-    ranges[range_count++] = {start, end - start};
+    if (range_count && ranges[range_count - 1].base + ranges[range_count - 1].size == start) {
+        ranges[range_count - 1].size += end - start;
+    } else {
+        if (range_count >= range_room) return;
+        ranges[range_count++] = {start, end - start};
+    }
     range_bytes += end - start;
 }
 

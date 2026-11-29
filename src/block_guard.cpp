@@ -1,15 +1,17 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "block_guard.hpp"
+#include "mimalloc.h"
 #include <atomic>
 #include <cstdio>
 #include <cstring>
 
-// Feature2::freed_block_guard (Balthazar, B-38). See block_guard.hpp for what it watches and what it cannot see.
+// Feature2::freed_block_guard (Balthazar, B-38, B-39). See block_guard.hpp for what it watches and what it cannot see.
 namespace smt {
 bool block_guard_active=false;
 
 namespace {
+// ---- Pages ----
 // Per page, in a side table committed as pages are handed out (a block's own pages are decommitted at its free). Every
 // page of a block, and the guard page after it, names the block's first page (`owner`, plus one: 0 is a page no block
 // ever had). The block's own record is its first page's.
@@ -24,6 +26,7 @@ struct Meta {
 };
 static_assert(sizeof(Meta)==32);
 constexpr std::size_t page_count=guard_reserve_bytes/guard_page_bytes;
+static_assert(page_count<=0xffffffffu,"Meta::owner holds a page number");
 constexpr std::size_t meta_chunk_bytes=std::size_t{1}<<20;
 constexpr std::size_t meta_chunk_entries=meta_chunk_bytes/sizeof(Meta);
 
@@ -33,7 +36,25 @@ std::atomic<std::size_t> meta_committed{0};   // entries
 SRWLOCK meta_lock=SRWLOCK_INIT;
 std::atomic<std::size_t> next_page{0};
 std::atomic<std::size_t> live_pages{0};
-std::atomic<std::uint64_t> allocations{0}, frees{0}, declined{0}, double_frees{0}, trips{0}, distinct{0};
+std::atomic<std::uint64_t> allocations{0}, frees{0}, declined{0}, double_frees{0}, trips{0}, distinct{0}, events{0};
+
+// ---- Quarantine ----
+// A ring of held blocks, oldest at `tail`. Only the ring's indices and counts are under the lock; a block is zeroed
+// before it is pushed and checked after it is popped, both outside it, by the thread that owns it at that moment.
+struct Held {
+    void* block;
+    std::uint64_t first;           // the block's first word at its free
+    std::uint64_t serial;          // the quarantine's free count when it was held
+    std::uint32_t size;            // mimalloc's usable size: every byte of it was zeroed
+    std::uint32_t free_thread;
+    std::uint32_t free_site[2];
+};
+Held* held=nullptr;
+SRWLOCK held_lock=SRWLOCK_INIT;
+std::uint64_t held_head=0, held_tail=0;   // under held_lock
+std::size_t held_bytes=0;                 // under held_lock
+std::atomic<std::uint64_t> quarantined{0}, released{0}, stale_writes{0};
+constexpr int release_batch=8;            // the most blocks one free pops
 
 std::uintptr_t game_base=0, game_end=0, game_code_begin=0, game_code_end=0;
 std::uintptr_t dll_base=0, dll_end=0, dll_code_begin=0, dll_code_end=0;
@@ -130,28 +151,56 @@ std::size_t first_page(const void* block) noexcept {
 }
 
 void write_totals() noexcept {
-    char line[320];
+    AcquireSRWLockShared(&held_lock);
+    const std::uint64_t held_now=held_head-held_tail, bytes_now=held_bytes;
+    ReleaseSRWLockShared(&held_lock);
+    char line[512];
+    const std::uint64_t a=allocations.load(), f=frees.load();
     const int n=std::snprintf(line,sizeof line,
-        "{\"totals\":{\"allocations\":%llu,\"frees\":%llu,\"live\":%llu,\"declined\":%llu,\"double_frees\":%llu,"
-        "\"trips\":%llu,\"distinct\":%llu}}\r\n",
-        static_cast<unsigned long long>(allocations.load()),static_cast<unsigned long long>(frees.load()),
+        "{\"totals\":{\"allocations\":%llu,\"frees\":%llu,\"live\":%llu,\"live_pages\":%llu,\"declined\":%llu,"
+        "\"double_frees\":%llu,\"trips\":%llu,\"distinct\":%llu,\"quarantined\":%llu,\"released\":%llu,\"held\":%llu,"
+        "\"held_bytes\":%llu,\"stale_writes\":%llu}}\r\n",
+        static_cast<unsigned long long>(a),static_cast<unsigned long long>(f),static_cast<unsigned long long>(a-f),
         static_cast<unsigned long long>(live_pages.load()),static_cast<unsigned long long>(declined.load()),
         static_cast<unsigned long long>(double_frees.load()),static_cast<unsigned long long>(trips.load()),
-        static_cast<unsigned long long>(distinct.load()));
+        static_cast<unsigned long long>(distinct.load()),static_cast<unsigned long long>(quarantined.load()),
+        static_cast<unsigned long long>(released.load()),static_cast<unsigned long long>(held_now),
+        static_cast<unsigned long long>(bytes_now),static_cast<unsigned long long>(stale_writes.load()));
     if(n>0 && n<static_cast<int>(sizeof line)) write_line(line,n);
 }
 
-// ---- Trips ----
-// Keys: (instruction, kind). The first sighting is logged in full; a repeat bumps the count, logged at powers of two.
+// Every guarded event (a page allocation, a quarantined free) counts toward the periodic totals, so the log keeps going
+// whichever of the two is serving.
+void count_event() noexcept {
+    if(!(events.fetch_add(1,std::memory_order_relaxed)+1&0xffff)) write_totals();
+}
+
+enum Decline : int { by_budget=0, by_region=1, by_commit=2 };
+const char* const decline_names[]={"budget","region","commit"};
+std::atomic<bool> decline_said[3];
+void decline(int reason, std::size_t size) noexcept {
+    declined.fetch_add(1,std::memory_order_relaxed);
+    if(decline_said[reason].exchange(true,std::memory_order_relaxed)) return;
+    char line[256];
+    const int n=std::snprintf(line,sizeof line,
+        "{\"declined\":\"%s\",\"size\":%zu,\"live_pages\":%llu,\"allocations\":%llu,\"next_page\":%llu}\r\n",
+        decline_names[reason],size,static_cast<unsigned long long>(live_pages.load()),
+        static_cast<unsigned long long>(allocations.load()),static_cast<unsigned long long>(next_page.load()));
+    if(n>0 && n<static_cast<int>(sizeof line)) write_line(line,n);
+}
+
+// ---- Keys ----
+// A trip's key is (instruction, kind); a stale write's is (free site, size, offset). The first sighting is logged in
+// full; a repeat bumps the count, logged at powers of two.
 constexpr std::size_t key_capacity=4096;
 struct Key { std::atomic<std::uint64_t> key; std::atomic<std::uint64_t> count; };
 Key keys[key_capacity];
-enum Kind : int { after_free=0, overflow=1, wild=2 };
+enum Kind : int { after_free=0, overflow=1, wild=2, quarantine_kind=3 };
 const char* const kind_names[]={"after_free","overflow","wild"};
 
 // Returns the key's count after this sighting; 0 when the table is full.
-std::uint64_t sight(std::uintptr_t instruction, int kind, std::uint64_t& number) noexcept {
-    const std::uint64_t key=(static_cast<std::uint64_t>(instruction)<<2|static_cast<std::uint64_t>(kind))+1;
+std::uint64_t sight(std::uint64_t key, std::uint64_t& number) noexcept {
+    key|=std::uint64_t{1}<<63;     // never 0, the empty slot
     std::size_t at=static_cast<std::size_t>((key*0x9e3779b97f4a7c15ull)>>52)&(key_capacity-1);
     for(std::size_t probe=0;probe<key_capacity;++probe,at=(at+1)&(key_capacity-1)) {
         std::uint64_t seen=keys[at].key.load(std::memory_order_acquire);
@@ -160,7 +209,22 @@ std::uint64_t sight(std::uintptr_t instruction, int kind, std::uint64_t& number)
     }
     return 0;
 }
+std::uint64_t trip_key(std::uintptr_t instruction, int kind) noexcept {
+    return static_cast<std::uint64_t>(instruction)<<2|static_cast<std::uint64_t>(kind);
+}
+std::uint64_t stale_key(std::uint32_t site, std::uint32_t size, std::size_t offset) noexcept {
+    return (static_cast<std::uint64_t>(site)<<32^static_cast<std::uint64_t>(size)<<12^offset)<<2|quarantine_kind;
+}
+// A repeat of a logged key, at powers of two.
+void log_repeat(std::uint64_t count, std::uint64_t number) noexcept {
+    if(!count || count==1 || count&(count-1)) return;
+    char line[160];
+    const int n=std::snprintf(line,sizeof line,"{\"count\":{\"key\":%llu,\"seen\":%llu}}\r\n",
+                              static_cast<unsigned long long>(number),static_cast<unsigned long long>(count));
+    if(n>0 && n<static_cast<int>(sizeof line)) write_line(line,n);
+}
 
+// ---- Trips ----
 // One faulting access per thread, between the fault and the single step after it. A fixed table, so the handler never
 // allocates or touches thread-local storage.
 constexpr std::size_t step_capacity=512;
@@ -234,15 +298,12 @@ LONG CALLBACK on_exception(EXCEPTION_POINTERS* info) {
         Step* step=step_of(GetCurrentThreadId(),false);
         if(!step) return EXCEPTION_CONTINUE_SEARCH;
         std::uint64_t number=0;
-        const std::uint64_t count=sight(step->instruction,step->kind,number);
+        const std::uint64_t count=sight(trip_key(step->instruction,step->kind),number);
         if(count==1) {
             distinct.fetch_add(1,std::memory_order_relaxed);
             log_trip(*step,context,number);
-        } else if(count && !(count&(count-1))) {
-            char line[160];
-            const int n=std::snprintf(line,sizeof line,"{\"count\":{\"key\":%llu,\"seen\":%llu}}\r\n",
-                                      static_cast<unsigned long long>(number),static_cast<unsigned long long>(count));
-            if(n>0 && n<static_cast<int>(sizeof line)) write_line(line,n);
+        } else {
+            log_repeat(count,number);
         }
         // Closed again: the page holds nothing live (a freed page is never handed out again, and a guard page or a page
         // no block had is never committed).
@@ -280,6 +341,73 @@ LONG CALLBACK on_exception(EXCEPTION_POINTERS* info) {
     context.EFlags|=0x100u;
     return EXCEPTION_CONTINUE_EXECUTION;
 }
+
+// ---- Quarantine: the check at release ----
+void log_stale(const Held& h, std::size_t offset, std::size_t changed, std::uint64_t key_number) noexcept {
+    const auto* bytes=static_cast<const unsigned char*>(h.block);
+    std::uint32_t value32=0;
+    std::uint64_t value64=0;
+    const std::size_t at32=offset&~std::size_t{3}, at64=offset&~std::size_t{7};
+    std::memcpy(&value32,bytes+at32,h.size-at32<4?h.size-at32:4);
+    std::memcpy(&value64,bytes+at64,h.size-at64<8?h.size-at64:8);
+    std::uint64_t now;
+    AcquireSRWLockShared(&held_lock);
+    now=held_head;
+    ReleaseSRWLockShared(&held_lock);
+    char line[1024];
+    int n=std::snprintf(line,sizeof line,
+        "{\"stale_write\":\"0x%llx\",\"key\":%llu,\"size\":%u,\"offset\":\"0x%zx\",\"value32\":\"0x%x\",\"value64\":\"0x%llx\","
+        "\"changed_bytes\":%zu,\"first_word\":",
+        static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(h.block)),static_cast<unsigned long long>(key_number),
+        h.size,offset,value32,static_cast<unsigned long long>(value64),changed);
+    n+=describe(line+n,sizeof line-n,static_cast<std::uintptr_t>(h.first));
+    n+=std::snprintf(line+n,sizeof line-n,",\"free_sites\":");
+    n+=sites_text(line+n,sizeof line-n,h.free_site,2);
+    if(n>0 && n<static_cast<int>(sizeof line))
+        n+=std::snprintf(line+n,sizeof line-n,",\"free_thread\":%u,\"age_frees\":%llu,\"reader\":%lu}\r\n",h.free_thread,
+                         static_cast<unsigned long long>(now-h.serial),GetCurrentThreadId());
+    if(n>0 && n<static_cast<int>(sizeof line)) write_line(line,n);
+}
+
+// Reads a held block that has left the quarantine, reports a stale write, and gives the block back to mimalloc.
+void release(const Held& h) noexcept {
+    const auto* bytes=static_cast<const unsigned char*>(h.block);
+    std::size_t offset=h.size, changed=0;
+    const std::size_t words=h.size/8;
+    const auto* word=static_cast<const std::uint64_t*>(h.block);
+    for(std::size_t i=0;i<words;++i) {
+        if(!word[i]) continue;
+        for(int b=0;b<8;++b) if(bytes[i*8+b]) { if(offset==h.size) offset=i*8+b; ++changed; }
+    }
+    for(std::size_t i=words*8;i<h.size;++i) if(bytes[i]) { if(offset==h.size) offset=i; ++changed; }
+    if(changed) {
+        stale_writes.fetch_add(1,std::memory_order_relaxed);
+        std::uint64_t number=0;
+        const std::uint64_t count=sight(stale_key(h.free_site[0],h.size,offset&~std::size_t{3}),number);
+        if(count==1) {
+            distinct.fetch_add(1,std::memory_order_relaxed);
+            log_stale(h,offset,changed,number);
+        } else {
+            log_repeat(count,number);
+        }
+    }
+    mi_free(h.block);
+    released.fetch_add(1,std::memory_order_relaxed);
+}
+
+// Pops up to `room` of the oldest held blocks into `out` while the quarantine is over either bound, or every one of
+// them when `all`. Under held_lock.
+int pop_locked(Held* out, int room, std::size_t incoming, bool all) noexcept {
+    int popped=0;
+    while(popped<room && held_tail<held_head &&
+          (all || held_head-held_tail>=quarantine_slots || held_bytes+incoming>quarantine_bytes)) {
+        out[popped]=held[held_tail%quarantine_slots];
+        held_bytes-=out[popped].size;
+        ++held_tail;
+        ++popped;
+    }
+    return popped;
+}
 }
 
 bool start_block_guard(const void* image, const wchar_t* log_path) noexcept {
@@ -293,20 +421,24 @@ bool start_block_guard(const void* image, const wchar_t* log_path) noexcept {
         return false;
     region=static_cast<unsigned char*>(VirtualAlloc(nullptr,guard_reserve_bytes,MEM_RESERVE,PAGE_NOACCESS));
     meta=static_cast<Meta*>(VirtualAlloc(nullptr,page_count*sizeof(Meta),MEM_RESERVE,PAGE_NOACCESS));
+    // Committed whole: its pages are the system's zero pages until a slot is first written.
+    held=static_cast<Held*>(VirtualAlloc(nullptr,quarantine_slots*sizeof(Held),MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));
     log_file=CreateFileW(log_path,FILE_APPEND_DATA,FILE_SHARE_READ,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
-    if(!region || !meta || log_file==INVALID_HANDLE_VALUE || !AddVectoredExceptionHandler(1,&on_exception)) {
+    if(!region || !meta || !held || log_file==INVALID_HANDLE_VALUE || !AddVectoredExceptionHandler(1,&on_exception)) {
         if(region) VirtualFree(region,0,MEM_RELEASE);
         if(meta) VirtualFree(meta,0,MEM_RELEASE);
+        if(held) VirtualFree(held,0,MEM_RELEASE);
         if(log_file!=INVALID_HANDLE_VALUE) CloseHandle(log_file);
-        region=nullptr; meta=nullptr; log_file=INVALID_HANDLE_VALUE;
+        region=nullptr; meta=nullptr; held=nullptr; log_file=INVALID_HANDLE_VALUE;
         return false;
     }
-    char line[400];
+    char line[512];
     const int n=std::snprintf(line,sizeof line,
-        "{\"start\":\"freed_block_guard\",\"sizes\":[[%zu,%zu],[%zu,%zu]],\"region\":\"0x%llx\",\"reserve\":%zu,"
-        "\"budget\":%zu,\"game\":\"0x%llx\",\"smt\":\"0x%llx\",\"process\":%lu}\r\n",
-        guard_min_bytes,guard_max_bytes,guard_medium_min_bytes,guard_medium_max_bytes,
+        "{\"start\":\"freed_block_guard\",\"pages\":[%zu,%zu],\"region\":\"0x%llx\",\"reserve\":%zu,\"budget\":%zu,"
+        "\"quarantine\":{\"slots\":%zu,\"bytes\":%zu,\"block_max\":%zu},\"game\":\"0x%llx\",\"smt\":\"0x%llx\",\"process\":%lu}\r\n",
+        guard_page_min_bytes,guard_page_max_bytes,
         static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(region)),guard_reserve_bytes,guard_commit_budget,
+        quarantine_slots,quarantine_bytes,quarantine_block_max_bytes,
         static_cast<unsigned long long>(game_base),static_cast<unsigned long long>(dll_base),GetCurrentProcessId());
     if(n>0 && n<static_cast<int>(sizeof line)) write_line(line,n);
     block_guard_active=true;
@@ -322,15 +454,19 @@ void* guard_allocate(std::size_t size, const std::uintptr_t* slot) noexcept {
     const std::size_t pages=pages_for(size);
     if(live_pages.fetch_add(pages,std::memory_order_relaxed)+pages>guard_commit_budget/guard_page_bytes) {
         live_pages.fetch_sub(pages,std::memory_order_relaxed);
-        declined.fetch_add(1,std::memory_order_relaxed);
+        decline(by_budget,size);
         return nullptr;
     }
     // The block's pages, then its guard page: page numbers are handed out once, in order, and never again.
     const std::size_t first=next_page.fetch_add(pages+1,std::memory_order_relaxed);
-    if(first+pages+1>page_count || !ensure_meta(first+pages) ||
-       !VirtualAlloc(page_of(first),pages*guard_page_bytes,MEM_COMMIT,PAGE_READWRITE)) {
+    if(first+pages+1>page_count) {
         live_pages.fetch_sub(pages,std::memory_order_relaxed);
-        declined.fetch_add(1,std::memory_order_relaxed);
+        decline(by_region,size);
+        return nullptr;
+    }
+    if(!ensure_meta(first+pages) || !VirtualAlloc(page_of(first),pages*guard_page_bytes,MEM_COMMIT,PAGE_READWRITE)) {
+        live_pages.fetch_sub(pages,std::memory_order_relaxed);
+        decline(by_commit,size);
         return nullptr;
     }
     for(std::size_t page=first;page<=first+pages;++page) meta[page].owner=static_cast<std::uint32_t>(first+1);
@@ -338,7 +474,8 @@ void* guard_allocate(std::size_t size, const std::uintptr_t* slot) noexcept {
     game_sites(slot,m.alloc_site,2);
     m.size=static_cast<std::uint32_t>(size);
     m.state.store(live,std::memory_order_release);
-    if(!(allocations.fetch_add(1,std::memory_order_relaxed)+1&0xffff)) write_totals();
+    allocations.fetch_add(1,std::memory_order_relaxed);
+    count_event();
     return block_of(first,size);
 }
 
@@ -383,10 +520,51 @@ void* guard_reallocate(void* block, std::size_t size, const std::uintptr_t* slot
     return moved;
 }
 
+bool quarantine_free(void* block, const std::uintptr_t* slot) noexcept {
+    if(!block_guard_active || !held) return false;
+    const std::size_t size=mi_usable_size(block);
+    if(!size || size>quarantine_block_max_bytes) return false;
+    Held h{};
+    h.block=block;
+    std::memcpy(&h.first,block,size<8?size:8);
+    h.size=static_cast<std::uint32_t>(size);
+    h.free_thread=GetCurrentThreadId();
+    game_sites(slot,h.free_site,2);
+    std::memset(block,0,size);
+    Held out[release_batch];
+    AcquireSRWLockExclusive(&held_lock);
+    const int popped=pop_locked(out,release_batch,size,false);
+    h.serial=held_head;
+    held[held_head%quarantine_slots]=h;
+    ++held_head;
+    held_bytes+=size;
+    ReleaseSRWLockExclusive(&held_lock);
+    quarantined.fetch_add(1,std::memory_order_relaxed);
+    for(int i=0;i<popped;++i) release(out[i]);
+    count_event();
+    return true;
+}
+
+void drain_quarantine() noexcept {
+    if(!held) return;
+    for(;;) {
+        Held out[release_batch];
+        AcquireSRWLockExclusive(&held_lock);
+        const int popped=pop_locked(out,release_batch,0,true);
+        ReleaseSRWLockExclusive(&held_lock);
+        if(!popped) return;
+        for(int i=0;i<popped;++i) release(out[i]);
+    }
+}
+
 GuardCounts block_guard_counts() noexcept {
     GuardCounts c;
-    c.allocations=allocations.load(); c.frees=frees.load(); c.live=live_pages.load(); c.declined=declined.load();
-    c.double_frees=double_frees.load(); c.trips=trips.load(); c.distinct=distinct.load();
+    c.allocations=allocations.load(); c.frees=frees.load(); c.live=c.allocations-c.frees; c.live_pages=live_pages.load();
+    c.declined=declined.load(); c.double_frees=double_frees.load(); c.trips=trips.load(); c.distinct=distinct.load();
+    c.quarantined=quarantined.load(); c.released=released.load(); c.stale_writes=stale_writes.load();
+    AcquireSRWLockShared(&held_lock);
+    c.held_bytes=held_bytes;
+    ReleaseSRWLockShared(&held_lock);
     return c;
 }
 

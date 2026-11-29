@@ -2,6 +2,50 @@
 
 Updated 2026-11-29.
 
+## 2026-11-29 (B-39, Balthazar): the freed-block guard went blind mid-load; rebuilt so it cannot
+
+Nothing ran in the game. The evidence and the design are in `research/B-39 Guard Blind Spot.md`.
+
+- **Why the Star's 4 guarded boots logged nothing** (2 crashed at the same sites as before): B-38's guard gave each
+  193–224 byte node a whole page and hit its 3 GiB budget at about 780,000 live pages. All four logs end on the same
+  line (1,507,328 guarded allocations). Past it every guarded size went back to mimalloc, and the log stopped because
+  `totals` was written only on a served allocation. Both crashes came later, at the end-of-load check.
+- **What the guarded crashes add:** the fields written sit at page offsets `0x680` and `0x480`, not `0xa80`. In all 7
+  crashes the field's address is `≡ 0x80 (mod 0x200)` and the value about `0x1e8xx` (`0x1e873` in both guarded boots).
+  The writer's block is most likely a 512-aligned mimalloc class of 512 to 3,584 bytes, which B-38's guard never covered.
+- **A second defect, fixed:** the crash dump ran out of its 192 memory records partway through the DLL's data (each
+  `VirtualQuery` region was a record) and dropped the game's `.data`. `keep()` in `src/crash_dump.cpp` now extends a
+  record that a range continues.
+- **The guard, rebuilt** (same switch, `freed_block_guard`, still off in a fresh install):
+  - pages for 3,585 bytes up to 1 GiB (8 GiB budget, 1 TiB region);
+  - a zeroing quarantine (4 Mi blocks or 2 GiB, first in first out) for every smaller block, which reports a stale
+    write at release with its offset, value, size, first word (class) and free site;
+  - realloc moves go through the guard;
+  - totals on every 2^16 events of either kind, and a `declined` line at the first decline of each kind.
+  - **For the Star:** `mimalloc_heap = on`, `freed_block_guard = on`, every other feature as released; boot the 61
+    mods 3 times; send `stellaris_mt_guard.log` and any crash log or dump. A `stale_write` or `trip` with a value
+    about `0x1e8xx` names the writer's object.
+- **Proof.** `tests/block_guard_test.cpp`, 46 checks; `tests/crash_dump_test.cpp`, a new check on a section split into
+  512 regions. 7 of 7 mutations caught (scratch copies of `src/`).
+- **The owner sitting kit's stalled-day check is flaky, on every build** (`never unpaused`): the stand-in stalls 8 days
+  in, which leaves the kit about 125 ms between windows. Run right after the trace test, as the suite does, it failed 1 of
+  2 on B-38's `build-merged` and 1 of 2 on `build-balthazar`. Its step C runs with mask `0,1` (no `mimalloc_heap`, no
+  guard), so none of B-39's code runs in it. Recorded as BACKLOG I14 for the Star; the suites above passed on rerun.
+- **Builds** (unmodified `toolsuild.ps1`, the one old warning). Suites 86 of 86 on each.
+  - `build-balthazar\`: `stellaris_mt.dll` `44823c8550e1de008014db063dee8f7aa2db5976e7c49ebaffb5c8a5e0f06b89`, `winmm.dll`
+    `14848fa584dcf851556dca12790b1f6a3e3a326df8dab0b25ea826a88e5d05ad` (`validation_build-balthazar.json`).
+  - `build-merged\`: `stellaris_mt.dll` `4d451bd126e186b8fdc507c3f3ce3a257547a917382b06f500cbc9772528772d`, `winmm.dll`
+    `a6c27f640b87eb40deb71132d6830cc4507ef49c3625fb7a4019909caf507b86`, `stellaris_mt.ini` `b45c79e6…` (writes
+    `freed_block_guard = off`; `validation_build-merged.json`).
+  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_B-38/` (B-38's `2d446e23…`, `5fa32c28…`, `b45c79e6…`,
+    its suite record and `SHA256SUMS`). It replaces `rollback_build-merged_C-108/`, deleted by plan (5 files, 7,123,601
+    bytes).
+  - **Not deployed:** the game folder holds no extension now (the Star restored it after its boots), and the guarded
+    boots are the Star's to run.
+- Files, mine: `src/block_guard.*`, `src/heap_swap.cpp` (frees and realloc moves through the guard), `src/crash_dump.cpp`
+  (`keep()`), `src/smt_api.hpp` (the bit's comment), `tests/block_guard_test.cpp`, `tests/crash_dump_test.cpp`, the
+  4.6.0 manifest note, FEATURES.md (regenerated), CHANGELOG, BACKLOG I12's status, `research/B-39 Guard Blind Spot.md`.
+
 ## 2026-11-29 (B-38, Balthazar): the modded load crash's writer narrowed; a diagnostic switch to catch it
 
 Nothing ran in the game. The evidence, the ruling-out and the diagnostic are in `research/B-38 Trigger Node Writer.md`.

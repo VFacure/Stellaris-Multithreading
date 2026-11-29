@@ -5,15 +5,19 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
-- **A diagnostic switch for the modded load crash: `freed_block_guard`** (I12, Balthazar, B-38). It is off in a fresh
-  install and needs `mimalloc_heap` on. Blocks of 193 to 224 bytes and of 3,585 bytes to 1 MiB get memory pages of
-  their own, and a freed block's pages are never reused. A write into a block after its free then stops at the very
-  instruction that makes it. `stellaris_mt_guard.log` names that instruction, its stack, where the block was allocated
-  and freed, and the value written, and the game goes on.
-  - The Star's four new crashes narrowed the writer. In all seven crashes the overwritten field sits at the same place
-    in its 4 KiB page (`0xa80`), whichever object is there. That points to a stale pointer into a page-aligned block,
-    which only mimalloc hands out again at once. The writer is not named yet; the guard is built to catch it.
-    Details: `research/B-38 Trigger Node Writer.md`.
+- **A diagnostic switch for the modded load crash: `freed_block_guard`** (I12, Balthazar, B-38, B-39). It is off in a
+  fresh install and needs `mimalloc_heap` on. Every block freed while it is on is watched until long after its free:
+  - blocks of 3,585 bytes up to 1 GiB get memory pages of their own, never reused, so a write into one after its free
+    stops at the very instruction that makes it, and `stellaris_mt_guard.log` names that instruction, its stack, where
+    the block was allocated and freed, and the value written;
+  - smaller blocks are cleared and held back from reuse for millions of frees, and a write into one while it is held is
+    logged with where in the block it landed, the value, the block's size and kind of object, and where it was freed.
+  - The game goes on either way. B-39: the first version gave each 216-byte block a whole page, ran out of its 3 GiB
+    partway through the modded load, and then watched nothing, which is why the Star's four guarded boots logged no
+    writer. Details: `research/B-39 Guard Blind Spot.md`.
+- **The crash dump keeps the game's data again** (I12, Balthazar, B-39). A module's data counted as hundreds of small
+  pieces, so the dump ran out of room partway through the extension's data and left out the game's entirely. Pieces
+  that follow each other are now kept as one.
 - **A race in the game's own script loading is closed; the modded load crash is not yet fixed** (I12, Caspar, C-108).
   With the owner's 61 mods, three boots in five died before the main menu, in the engine's check of whether a trigger
   is safe on a worker thread. The engine builds the scripted trigger instances that call sites share on several

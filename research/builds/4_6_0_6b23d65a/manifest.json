@@ -1683,7 +1683,7 @@
       "bit": 33554432,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 25 (Balthazar, B-38). Diagnostic for the modded load crash, off in a fresh install: blocks of 193-224 bytes (the crashed trigger node's class, 0xd8) and of 3,585 bytes to 1 MiB (page-aligned classes: every crash's field sits at page offset 0xa80) get pages of their own inside the mimalloc_heap hooks, a freed block's page is decommitted and never reused, and a stale or overflowing access is logged with its instruction, stack, allocation and free sites to stellaris_mt_guard.log, then let through into a scratch page. Hooks nothing of its own; proof: tests/block_guard_test.cpp. See research/B-38 Trigger Node Writer.md."
+      "note": "Second mask word, bit 25 (Balthazar, B-38, B-39). Diagnostic for the modded load crash, off in a fresh install, inside the mimalloc_heap hooks: every freed mimalloc block is watched. Blocks of 3,585 bytes up to 1 GiB get pages of their own, a freed block's pages are decommitted and never reused, and a stale or overflowing access is logged with its instruction, stack, allocation and free sites, then let through into a scratch page. Smaller blocks are zeroed at the free and held in a first-in first-out quarantine; a byte written while held is logged at release with its offset, value, size, first word (class) and free site. All to stellaris_mt_guard.log. Hooks nothing of its own; proof: tests/block_guard_test.cpp. See research/B-39 Guard Blind Spot.md."
     }
   },
   "defines": {
