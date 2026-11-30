@@ -1,5 +1,9 @@
 # What the multithreading mod can do for the five costliest mods
 
+> **Engine-only estimate and plan:** `research/Modded Engine Plan.md` breaks the whole modded day down (GUI, script,
+> ships and fleets, pops, the AI) and ranks the engine changes for it. Realistic result: about 1.06 s per modded day
+> against today's 1.456 s (1.37×); best case about 0.62 s.
+
 2026-11-30. Research only: nothing was built, and Stellaris was not started. The question: the owner keeps the five
 mods that each cost more than 3% of script time. What can be built into this project to make the game faster with
 them? Changing the mods' own scripts is a later phase; those fixes are listed at the end.
