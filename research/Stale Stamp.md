@@ -1,6 +1,6 @@
 # The stale stamp into freed 2 KiB objects (I12, the modded load crash)
 
-**Superseded by `research/B-41 Modifier Links.md`:** the writer is Init Game's modifier link pass, the root cause is fixed
+**Superseded by `research/Modifier Links.md`:** the writer is Init Game's modifier link pass, the root cause is fixed
 there, and the shield below is removed.
 
 The second agent, 2026-11-29. Static work and dumps only: no game was launched. The evidence is the Star's three guarded boots

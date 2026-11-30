@@ -17,7 +17,7 @@ public release. See `BACKLOG.md` for the plan and who works on what.
     (about 2.4 µs per such block). It never covered every kind of definition, which is why one boot in six still
     crashed.
   - The crash was reproduced in a test: without the fix, the game's late writes change up to 32 live objects per
-    replay, and with it none. Details: `research/B-41 Modifier Links.md`.
+    replay, and with it none. Details: `research/Modifier Links.md`.
 - **A diagnostic switch for the modded load crash: `freed_block_guard`** (I12, the second agent). It is off in a
   fresh install and needs `mimalloc_heap` on. Every block freed while it is on is watched until long after its free:
   - blocks of 3,585 bytes up to 1 GiB get memory pages of their own, never reused, so a write into one after its free
@@ -27,7 +27,7 @@ public release. See `BACKLOG.md` for the plan and who works on what.
     logged with where in the block it landed, the value, the block's size and kind of object, and where it was freed.
   - The game goes on either way. The first version gave each 216-byte block a whole page, ran out of its 3 GiB
     partway through the modded load, and then watched nothing, which is why the Star's four guarded boots logged no
-    writer. Details: `research/B-39 Guard Blind Spot.md`.
+    writer. Details: `research/Guard Blind Spot.md`.
 - **The crash dump keeps the game's data again** (I12, the second agent). A module's data counted as hundreds of small
   pieces, so the dump ran out of room partway through the extension's data and left out the game's entirely. Pieces
   that follow each other are now kept as one.
@@ -38,7 +38,7 @@ public release. See `BACKLOG.md` for the plan and who works on what.
   stale reads that followed; mimalloc reuses a freed block at once. `mimalloc_heap` now builds and releases those
   instances under one lock, with a 5-second bound so a load can slow but never hang.
   - All three crashes show a 32-bit value written over the low half of a trigger node's list pointer, which this race
-    does not explain. That writer is not found yet. Details: `research/C-108 Modded Boot Crash.md`.
+    does not explain. That writer is not found yet. Details: `research/Modded Boot Crash.md`.
 - **The crash dump is written by the mod itself, and holds every thread**. After the first modded crash the game
   froze, with Windows' dump writer half done. The dump is now written without it and without stopping any thread: a
   standard minidump with the faulting thread, every other thread's stack, the modules and the data the old one held.
@@ -55,7 +55,7 @@ public release. See `BACKLOG.md` for the plan and who works on what.
   - mimalloc is built with checked free lists (`src/mimalloc_build.c`). A broken link is reported and dropped, and the game goes on. It costs about 30 ns per allocation and free in a pure allocator loop.
   - New files beside `stellaris_mt.dll` when something goes wrong: `stellaris_mt_crash.log` (one line per event), `stellaris_mt_heap.dmp` (the first heap corruption) and `stellaris_mt_crash.dmp` (the first fault in the game or the DLL). The handler never changes how the game handles a fault.
   - Step P of the sitting kit keeps those files with the step and puts back any older ones.
-  - The writer itself is not named yet; the next report will show it. Details: `research/C-107 Heap Corruption.md`.
+  - The writer itself is not named yet; the next report will show it. Details: `research/Heap Corruption.md`.
 
 - **The sitting kit tests the player install, and a release folder can be built** (I4, I10, the third agent).
   - Step P of `tools/owner_sitting.ps1` puts `winmm.dll`, `stellaris_mt.dll` and `stellaris_mt.ini` beside

@@ -1,6 +1,6 @@
 # I13: who writes into freed heap blocks
 
-The second agent. The earlier crash (`research/C-107 Heap Corruption.md`) was a write into a freed block: mimalloc's link
+The second agent. The earlier crash (`research/Heap Corruption.md`) was a write into a freed block: mimalloc's link
 to the next free block, the block's first word, had been overwritten. This note says what the evidence now shows, what
 every candidate feature was checked for, and what was added so the next occurrence names more of the writer. Nothing in
 it ran in the game: the Star ran the game, and its runs are the evidence below.

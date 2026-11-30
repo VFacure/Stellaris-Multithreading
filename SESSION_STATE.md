@@ -4,7 +4,7 @@ Updated 2026-11-29.
 
 ## 2026-11-29: the stale stamp's writer named, and the root fix
 
-Nothing ran in the game. The evidence, the Star's three questions and the fix are in `research/B-41 Modifier Links.md`;
+Nothing ran in the game. The evidence, the Star's three questions and the fix are in `research/Modifier Links.md`;
 the boots' logs and boot 6's dump are in `research/private/4_6_0_6b23d65a/shield_boots_2026-11-29/`.
 
 - **The writer** (`game+0x1dc5c8`, the only key the shield logged, 256 to 511 times a boot): Init Game's modifier link
@@ -51,12 +51,12 @@ the boots' logs and boot 6's dump are in `research/private/4_6_0_6b23d65a/shield
   - `tests/modifier_links_test.cpp` (new), `tests/block_guard_test.cpp`, `tests/test_loader_start.py`;
   - `tools/heap_swap.py`, `tools/generate_build_adapters.py`, `tools/hook_overlaps.py`, `tools/i3_audit.py`,
     `tools/owner_sitting.ps1` (the new file in `$playerWrites`), `tools/build.ps1`, `tools/test.ps1`;
-  - the 4.6.0 manifest, FEATURES.md (regenerated), CHANGELOG, BACKLOG I12 and I15, `research/B-41 Modifier Links.md`,
+  - the 4.6.0 manifest, FEATURES.md (regenerated), CHANGELOG, BACKLOG I12 and I15, `research/Modifier Links.md`,
     and the earlier note's pointer to it.
 
 ## 2026-11-29: the modded load crash's stale stamp, found and shielded
 
-Nothing ran in the game. The evidence, the readings ruled out and the fix are in `research/B-40 Stale Stamp.md`.
+Nothing ran in the game. The evidence, the readings ruled out and the fix are in `research/Stale Stamp.md`.
 
 - **What the engine does** (the Star's three guarded boots of `4d451bd1…`, all crashed, and our own minidumps). With
   the 61 mods, the game's load thread keeps pointers to objects of mimalloc's 2,048-byte class (1,793 to 2,048 bytes
@@ -107,11 +107,11 @@ Nothing ran in the game. The evidence, the readings ruled out and the fix are in
     (two feature comments);
   - `tests/stale_stamp_test.cpp` (new), `tests/block_guard_test.cpp`, the test's lines in `tools/build.ps1` and
     `tools/test.ps1`;
-  - the 4.6.0 manifest notes, FEATURES.md (regenerated), CHANGELOG, BACKLOG I12's status, `research/B-40 Stale Stamp.md`.
+  - the 4.6.0 manifest notes, FEATURES.md (regenerated), CHANGELOG, BACKLOG I12's status, `research/Stale Stamp.md`.
 
 ## 2026-11-29: the freed-block guard went blind mid-load; rebuilt so it cannot
 
-Nothing ran in the game. The evidence and the design are in `research/B-39 Guard Blind Spot.md`.
+Nothing ran in the game. The evidence and the design are in `research/Guard Blind Spot.md`.
 
 - **Why the Star's 4 guarded boots logged nothing** (2 crashed at the same sites as before): the earlier guard gave each
   193–224 byte node a whole page and hit its 3 GiB budget at about 780,000 live pages. All four logs end on the same
@@ -151,11 +151,11 @@ Nothing ran in the game. The evidence and the design are in `research/B-39 Guard
     boots are the Star's to run.
 - Files, mine: `src/block_guard.*`, `src/heap_swap.cpp` (frees and realloc moves through the guard), `src/crash_dump.cpp`
   (`keep()`), `src/smt_api.hpp` (the bit's comment), `tests/block_guard_test.cpp`, `tests/crash_dump_test.cpp`, the
-  4.6.0 manifest note, FEATURES.md (regenerated), CHANGELOG, BACKLOG I12's status, `research/B-39 Guard Blind Spot.md`.
+  4.6.0 manifest note, FEATURES.md (regenerated), CHANGELOG, BACKLOG I12's status, `research/Guard Blind Spot.md`.
 
 ## 2026-11-29: the modded load crash's writer narrowed; a diagnostic switch to catch it
 
-Nothing ran in the game. The evidence, the ruling-out and the diagnostic are in `research/B-38 Trigger Node Writer.md`.
+Nothing ran in the game. The evidence, the ruling-out and the diagnostic are in `research/Trigger Node Writer.md`.
 
 - **The writer is not named yet.** In all seven crashes (the earlier three and the Star's four on `6ce96eb3`, 4 of 5 boots),
   a pointer's low 32 bits hold about `0x1e870`–`0x1e923`, and **the field written always sits at `0xa80` within its 4 KiB
@@ -187,7 +187,7 @@ Nothing ran in the game. The evidence, the ruling-out and the diagnostic are in 
     `rollback_build-merged_B-37/`, deleted (5 files, 7,061,579 bytes).
   - **Not deployed to the game folder:** the Star is mid-series on the deployed `6ce96eb3` (the `mimalloc_heap = off`
     boots), and the diagnostic boots are the Star's to run.
-- Files, mine: `src/block_guard.*`, `tests/block_guard_test.cpp`, `research/B-38 Trigger Node Writer.md` (new); the hook
+- Files, mine: `src/block_guard.*`, `tests/block_guard_test.cpp`, `research/Trigger Node Writer.md` (new); the hook
   entries in `src/heap_swap.cpp`; the guard's start in `src/extension.cpp`; the bit in `src/smt_api.hpp` and
   `src/feature_names.hpp`; both manifests, the regenerated 4.6.0 adapter, `tools/generate_build_adapters.py`,
   `tools/hook_overlaps.py`, `tools/i3_audit.py`, the guard's lines in `tools/build.ps1` and `tools/test.ps1`;
@@ -196,7 +196,7 @@ Nothing ran in the game. The evidence, the ruling-out and the diagnostic are in 
 ## 2026-11-29: the modded load crash (I12): an engine race locked; the crashes' writer not found
 
 Nothing ran in the game. The two crashes, the race, the fix, the proof and the Star's next runs are in
-`research/C-108 Modded Boot Crash.md`.
+`research/Modded Boot Crash.md`.
 
 - **The crashes** (the Star's 61-mod boots, 2 of 4). Both are in `stellaris.exe` `0x3dcc80`, the engine's recursive "is
   this trigger safe on a worker thread" walk over a composite's children list (`+0x80`). The first list held a freed,
@@ -249,7 +249,7 @@ Nothing ran in the game. The two crashes, the race, the fix, the proof and the S
     routine check in `src/heap_swap.cpp`; the regenerated 4.6.0 adapter;
   - `tools/heap_swap.py`, `tools/generate_build_adapters.py`, `tools/hook_overlaps.py`, `tools/i3_audit.py`,
     `tests/test_loader_start.py`, and the two tests' lines in `tools/build.ps1` and `tools/test.ps1`;
-  - the 4.6.0 manifest's `mimalloc_heap`; `research/C-108 Modded Boot Crash.md` (new); README's mimalloc row,
+  - the 4.6.0 manifest's `mimalloc_heap`; `research/Modded Boot Crash.md` (new); README's mimalloc row,
     CHANGELOG, and BACKLOG I12's status.
 
 ## 2026-11-29: the I13 writer, audited; not named; the report now names the free site
@@ -286,7 +286,7 @@ Nothing ran in the game. The runs, the audit table and the proof are in `researc
 ## 2026-11-29: the player-path crash in `mi_malloc` (I13), contained, with evidence from now on
 
 Nothing ran in the game. The disassembly, the suspects ruled out, the fix, the proof and the Star's next steps are in
-`research/C-107 Heap Corruption.md`.
+`research/Heap Corruption.md`.
 
 - **What crashed.** `stellaris_mt.dll` `+0x3875f` is the load of `block->next` in mimalloc's inlined `mi_malloc` fast
   path. The heap and the page were sound; the page's free-list head pointed at unmapped memory, because the first word

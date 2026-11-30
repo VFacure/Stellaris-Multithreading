@@ -1,6 +1,6 @@
 # Why the freed-block guard caught nothing, and the guard that cannot go blind
 
-The second agent. Follows `research/B-38 Trigger Node Writer.md`. Nothing in this note ran in the game: the evidence is the
+The second agent. Follows `research/Trigger Node Writer.md`. Nothing in this note ran in the game: the evidence is the
 Star's four guarded boots of `build-merged` `2d446e23` (61 mods, every release feature on, `mimalloc_heap = on`,
 `freed_block_guard = on`), two of which crashed during load, and their logs and dumps.
 

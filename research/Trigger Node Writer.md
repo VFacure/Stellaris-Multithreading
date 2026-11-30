@@ -1,6 +1,6 @@
 # The writer behind the modded load crash, narrowed, and the diagnostic that catches it
 
-The second agent. Follows `research/C-108 Modded Boot Crash.md`. Nothing in this note ran in the game: the crashes are the
+The second agent. Follows `research/Modded Boot Crash.md`. Nothing in this note ran in the game: the crashes are the
 Star's boots (61 mods, every release feature on), and their logs and dumps are the evidence.
 
 **Result.** The writer is **not named yet**, but the evidence now says what kind of writer it is, and the build carries a
