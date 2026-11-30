@@ -2806,3 +2806,21 @@ The earlier deploy crashed `stellaris.exe` at startup in `ntdll.dll` `+0x31267`,
 logged its settings (backlog I10). The Star removed `winmm.dll`, `stellaris_mt.dll`, `stellaris_mt.ini` and
 `stellaris_mt.log` from the game folder, and vanilla starts normally again. Copies are kept in the session backup.
 Nothing gets deployed again until I10 is fixed and a start-to-main-menu check of the loader passes.
+
+## Deployed to the owner's game (2026-11-30)
+
+`build-merged` copied into `D:\SteamLibrary\steamapps\common\Stellaris`. The hashes:
+- `winmm.dll` `8429e9405d67abd3…`
+- `stellaris_mt.dll` `8543b87d14dea38b…`
+- `stellaris_mt.ini` `b45c79e679ece516…`, release defaults with every feature on.
+
+Before deploying, this exact build passed:
+- a 10-year vanilla player-path run (2352 save, 580.5 s against 706.5 s);
+- 6 of 6 boots with 61 mods;
+- a 15-year modded run, with no crash.
+
+A start to the main menu after deploying reports `status 0 (ok)`. No mod files were in the folder before.
+`stellaris.exe` is unchanged (`6b23d65a…`).
+
+Roll back: close the game and delete `winmm.dll`, `stellaris_mt.dll`, `stellaris_mt.ini` and the `stellaris_mt*`
+logs from that folder.
