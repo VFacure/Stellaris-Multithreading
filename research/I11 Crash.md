@@ -1,6 +1,6 @@
 # I11: the in-game crash of the release defaults
 
-B-36, Balthazar, 2026-11-29. The crash is the one from step B of the 2026-11-28 sitting: `build-merged` (M-68) with the
+The second agent, 2026-11-29. The crash is the one from step B of the 2026-11-28 sitting: `build-merged` with the
 release defaults, from the 2352.02.08 save, at about 2361.10. Its evidence is in
 `research/private/4_6_0_6b23d65a/owner_sitting_2026-11-28_1942/crash_step_B/`. Nothing in this note ran in the game.
 
@@ -108,4 +108,4 @@ relocated:
 - The anchor pass, the many-groups pass (70 new groups, each rebuilt in place, in order), and the 4,000-round
   differential against the independent model, which now has no deferral.
 - **The mutation.** Putting the old replay back makes the I11 case fail with that message. The run is recorded in
-  B-36's queue entry.
+  the earlier queue entry.

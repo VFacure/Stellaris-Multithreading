@@ -1,6 +1,6 @@
 # I3: the final audit of what the product touches
 
-M-63 (Melchior), 2026-11-26. Build `4_6_0_6b23d65a`, binaries from `build-merged\` (I2, DLL `5f71f79a…015fc7`). Static
+2026-11-26. Build `4_6_0_6b23d65a`, binaries from `build-merged\` (I2, DLL `5f71f79a…015fc7`). Static
 only: no game was launched or injected into.
 
 **Result: passed.** The shipped product reads and writes no game script, defines, localisation or mod file, and ships
@@ -19,7 +19,7 @@ inventory below is the state on the date above.
 | 2 | No shipped source names a script path | Every string literal (comments excluded) against script folders (`common/`, `events/`, `localisation/`, `interface/`, `gfx/`, `map/`, `history/`, `mod/` and more), the file types mods edit (`.txt`, `.yml`, `.mod`, `.gui`, `.gfx`, `.asset`, `.shader`, `.csv`), `descriptor.mod`, `Paradox Interactive`, `settings.txt`, `dlc_load.json` | none |
 | 3 | The binaries cannot change the file system | The import tables of the three built binaries: no API that creates folders, deletes, moves, copies, renames or lists files, finds the user's folders, or opens files through the C runtime | none imported |
 | 4 | No binary names a script path or a foreign file | Every ASCII and UTF-16 string of the three binaries, against the patterns of check 2, and every `name.ext` against the files the product owns and the system DLLs | none |
-| 5 | Every in-memory touch is listed | Caspar's I2 tables (`tools/hook_overlaps.py`, which the merged test keeps complete) resolved against the reviewed manifest, plus the manifest's define list | 89 detoured routines, 17 written code ranges, 3 define values |
+| 5 | Every in-memory touch is listed | the I2 tables (`tools/hook_overlaps.py`, which the merged test keeps complete) resolved against the reviewed manifest, plus the manifest's define list | 89 detoured routines, 17 written code ranges, 3 define values |
 
 A source search also found every protection change in the DLL: the code writers (`code_patch.cpp`, `call_redirect.cpp`,
 `mid_hook.cpp`, MinHook) and the two fences (`country_safety_net.cpp`, `country_write_watch.cpp`), which make pages
@@ -69,7 +69,7 @@ The loader is parked (I4), so it was not changed. The decision goes to the Star.
 
 ## Every place the DLL touches the game
 
-The manifest as it stood for C-100's merged build. Balthazar's B-32 (`path_keep_days`, 15 more hooks, in flight while
+The manifest as it stood for the earlier merged build. An earlier change (`path_keep_days`, 15 more hooks, in flight while
 this was written) is not in the tables. `tools/i3_audit.py --json` prints the current list. With every feature the build
 offers switched on, observers and the diagnostic included. The release defaults leave out
 `task_trace`, `fleet_trace` and `country_write_watch`. Addresses are RVAs of the 4.6.0 executable. Each routine and

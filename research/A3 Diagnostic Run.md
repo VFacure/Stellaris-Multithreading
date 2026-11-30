@@ -78,9 +78,9 @@ The combined run (`research,projects,diplomacy,detection,save,heap`, 31 days and
 it in the sitting of 2026-11-27 (`research/Sitting 2026-11-27.md`). No piece read clean, and the run's 50,060
 protection failures (exactly ten a window) kept `star_go.py` from switching anything on.
 
-### The narrow re-verify: projects and diplomacy (C-104)
+### The narrow re-verify: projects and diplomacy
 
-C-104 named every shared write of those two pieces (`research/Country Daily Split.md`, *C-104*) and built the watch to
+Named every shared write of those two pieces (`research/Country Daily Split.md`, *an earlier change*) and built the watch to
 tell them apart: each one writes memory its country owns (a special project, a situation) or the calling thread's own
 scratch pool, which the watch now reports as `owned`. The refused regions behind the protection failures are now
 `unfenced` lines. What is left is **one short run** that checks this in the game:
@@ -126,7 +126,7 @@ The combined run's own line, for reference:
 & "$b\smt_inject.exe" $game "$b\stellaris_mt.dll" 0,1 0 research,projects,diplomacy,detection,save,heap
 ```
 
-**The heap fence (`heap`, A7, C-101).** Without it the watch sees only the other countries' objects and the three
+**The heap fence (`heap`, A7).** Without it the watch sees only the other countries' objects and the three
 named globals. With it, a window also fences the rest of the process's writable memory: every plain private
 read-write region (the game's heap and its other allocations) and the executable's writable data. A write there by
 the watched thread is logged as `image` (the game's data, keyed by RVA) or `heap` (keyed by the storing
@@ -144,7 +144,7 @@ allocator's free lists, and globals nobody named.
 - `tools/analyze_write_watch.py` gives each candidate a verdict: `clean`, `clean apart from the random generator`
   (only `random_state` and `random_last`, which the per-country streams cover) or `touches shared state`. Writes into
   own blocks and writes by other threads are listed apart.
-- Memory the country owns outside its object (C-104): before the run starts, each window reads the objects the
+- Memory the country owns outside its object: before the run starts, each window reads the objects the
   subject's lists name for its candidate (manifest `owned_lists`: the projects piece's special projects and
   situations) and the watching thread's scratch pool of the executable (`thread_scratch`: every script trigger borrows
   its buffers from the calling thread's pool). A write there is logged as `owned` and does not count against the
@@ -162,7 +162,7 @@ allocator's free lists, and globals nobody named.
   could lose its status. A window lasts one candidate call. If the game reports a read or save error during step C,
   run it again without `heap`. The log written up to then stands.
 
-**The save watch (`save`, M-65).** Each of the save's 71 sections runs in its own window while the owner saves once.
+**The save watch (`save`).** Each of the save's 71 sections runs in its own window while the owner saves once.
 A window has no subject country: every country, the named globals and, with `heap`, the rest of writable memory are
 fenced, except the section's own output (its writer, the memory file and the blob). Trip lines carry `"candidate":"save"`
 with the section's key and site, and each window ends with a `save_section` line that proves it ran. The analyser
@@ -205,18 +205,18 @@ routine made them, with the first call chain seen. Read it like this:
 | `read another country` (runs with `reads`) | The subtree reads those fields of other countries. | Safe on a worker only if no subtree writes those fields of its own country in the same pass. That second half is not in this log; see *Limits*. |
 | `(another thread)` | A thread other than the one in the daily update touched a watched object during a window. | Something else runs beside the daily update. Find it from the call chain before any split. |
 | `dropped` or `protection failures` above zero | The log is not the whole picture. | Do not conclude "nothing touched" from this run. |
-| `owned memory` (writes apart, not counted) | The run wrote an object its country's lists name (a special project, a situation), or its own thread's scratch pool (C-104). | Expected. The pieces check each day that no two empires name one object (`src/country_owned.hpp`). |
+| `owned memory` (writes apart, not counted) | The run wrote an object its country's lists name (a special project, a situation), or its own thread's scratch pool. | Expected. The pieces check each day that no two empires name one object (`src/country_owned.hpp`). |
 | `unfenced:` lines | The system would not let the fence protect that region, so writes there were not seen. Nothing was changed there. | `star_go.py` accepts up to 16 named holes a run (`--max-unfenced`) and lists them; a hole the totals count but no line names refuses the run. |
 | `windows` far below `calls` | Most calls were not watched: `unknown_callers` in the totals line says how many reached a candidate without a registered country. | Read the totals line; a candidate has a caller the static check did not see. |
 
-**What the verdicts switch on (A7 option 1, C-102).** Each candidate is one evidence-gated feature: `research` is
+**What the verdicts switch on (A7 option 1).** Each candidate is one evidence-gated feature: `research` is
 `piece_research`, `projects` is `piece_projects`, `diplomacy` is `piece_diplomacy`, `detection` is `piece_detection`. A
 verdict of `clean` or `clean apart from the random generator` lets that bit leave `evidence_gated_features` in
 `src/feature_names.hpp` (and `EVIDENCE_GATED` in `tools/hook_overlaps.py`), so the release defaults start it. A verdict
 of `touches shared state` keeps the bit off; the named routine is the next thing to defer. `ships_monthly` has no
 candidate here yet: a fleet's ships would need a watch of their own.
 
-**The Star's go (I9, C-103).** In the sitting's pause, `tools/star_go.py <results folder>` applies the rules above and
+**The Star's go (I9).** In the sitting's pause, `tools/star_go.py <results folder>` applies the rules above and
 writes `star_go.json`. It needs a window for every switch: the totals line now carries `candidate_windows`, each
 candidate's windows by name, because a candidate whose hook never ran reads `clean` with nothing to show for it. It also
 keeps out a candidate touched by another thread during its windows, takes a save section only when it reads strictly

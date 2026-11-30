@@ -1,7 +1,7 @@
 # A6 targets #5 (market) and #7 (armies) on the safety net
 
-M-63 (Melchior), 2026-11-27. Build `4_6_0_6b23d65a`. Static recovery of the installed executable, plus one measured
-benchmark of the safety net itself. Nothing was launched or injected into. Seam with Caspar (C-100/C-101): Feature2
+2026-11-27. Build `4_6_0_6b23d65a`. Static recovery of the installed executable, plus one measured
+benchmark of the safety net itself. Nothing was launched or injected into. Seam with the first agent: Feature2
 bits 46 (market) and 47 (armies) are reserved for these two targets. Neither is used yet, because neither was built.
 
 **Result: neither target was built, because on the net each would be no faster, or slower.** The measured cost of a
@@ -33,7 +33,7 @@ pass at 64 countries: a cold pool. The benchmark now warms up first. The game's 
 
 ### What the code does
 
-The A2 label "market and fluctuations" (C-91) is half wrong. Both routines run once a month, from
+The A2 label "market and fluctuations" is half wrong. Both routines run once a month, from
 `CGameState::MonthlyUpdate` (`0x2fd2da`, `0x2fd2e2`), and they are the **monthly trade orders**, not price fluctuation.
 
 **`0xa065f0` (flag 1), the orders.** `rcx` is the market (`[[0x3340908]+0x950]`). The routine clears two per-country,
@@ -95,7 +95,7 @@ then `0x8eb110(army)` and, for a dead army, `0x33d0d0` queues its removal.
 
 1. Health 0 or not deployed (`+0x140 <= 0`, `+0x2c1 == 0`): nothing.
 2. The kill checks. An army whose type has `+0x33c` (and an owner that allows it) checks the
-   `CanGenerateArmyFromSpecies` rule (`0x6282c0`) one day in 30 (`(year*360 + day + army id) % 30`, as C-100 found). An
+   `CanGenerateArmyFromSpecies` rule (`0x6282c0`) one day in 30 (`(year*360 + day + army id) % 30`, found). An
    army whose type has `+0x338` checks its planet's validity virtual. A failed check tail-calls `0x8eb8c0`, which logs
    `A%u TBK` and sets health to 0.
 3. If the army's refresh byte `+0xd8` is set, it clears it and calls `0x706ad0`, which invalidates the army's modifier

@@ -88,7 +88,7 @@ offset; a flush busy gate left at its 4.4.6 offset; the 4.6.0 scratch fixture un
 address moved onto the AI update (the extractor refuses the bytes); a forwarder whose jump reaches no reviewed body,
 flush gates that alias, and a getter size without a harness variant (the generator or the extractor refuses).
 
-## Multiplayer guard (C-91)
+## Multiplayer guard
 
 `multiplayer_flag` is the evaluator of the script trigger `is_multiplayer`: the trigger is registered by name with id
 `0x4885` at `0x1c03fe`, its factory builds a boolean trigger whose vtable `0x2743130` overrides slot 3 with `0x1b22c40`
@@ -96,7 +96,7 @@ flush gates that alias, and a getter size without a harness variant (the generat
 the only reference the DLL needs. `tools/extract_parallel_fixtures.py` checks the bytes and the single RIP load and
 writes the fixture. `parallel_guard_test` runs it unmodified against the DLL's reader.
 
-## Weekly AI (M-53)
+## Weekly AI
 
 `weekly_ai` gates the base AI planner `0x1cb0f70` (1,105 bytes), which only the country-AI daily update `0xc79860`
 (267 bytes, slot 8 of vtable `0x25a9b78`) reaches, by tail call. The country is AI exactly when the `is_ai` evaluator
@@ -106,7 +106,7 @@ runs at sub-tick 4 (`0x300080`). The country lookup is the registry `0x3340f38` 
 re-proven from the instructions by `tools/extract_weekly_ai_fixtures.py`; the engine's date helpers
 (`0xa62080`..`0xa62253`) are the fixture. See `research/Weekly AI.md`.
 
-## Weekly jobs, and AI at war (M-54)
+## Weekly jobs, and AI at war
 
 **At war.** The `is_at_war` evaluator `0x1b03010` (40 bytes; trigger id `0x4817`, registered by name at `0x1bf940`,
 creator vtable `0x274d478`, trigger vtable `0x27456d0`, slot 3) reads the country's war count at `+0x303c` after the
@@ -130,7 +130,7 @@ daily. `CPlanetManager::DailyUpdate` (`0xf60f80`) runs four per-planet lambdas: 
 deposit and colony modifiers. All four read a per-planet random value from a shared 1,000-entry table indexed by the
 planet id, so skipping a planet does not shift the others' draws.
 
-## Combat skip-empty (M-55)
+## Combat skip-empty
 
 The micro update `0x2ee400` (render_cap's) empties a static fleet id -> `SCombatParticipants` map every tick: the loop at
 `0x2ee7bd` destroys each occupied slot and counts the entry count `0x372c990` down to zero. Its first fleet loop then
@@ -151,7 +151,7 @@ update, `UpdateShipParallel` (which passes the map to the ship body) and the sta
 Every fact is re-derived from the instructions by `tools/combat_skip_empty.py`; the insert and the micro update are the
 `combat_skip_empty.bin` fixture.
 
-## Megastructure affordability cache (M-55)
+## Megastructure affordability cache
 
 `CAIInteriorMinister::FindBestPositionForMegaStructure` `0xce6400` (1,047 bytes) is called once, at `0xce5c97`, with
 seven arguments (four in registers, three stored at `[rsp+0x20]`, `[rsp+0x28]`, `[rsp+0x30]`). It seeds a CCrudeRandom
@@ -165,7 +165,7 @@ resource object at `+0x2f00`: virtual `+0x88` chooses it or the global object at
 table, why) is the answer. Nothing in it depends on a system, and it writes nothing outside its frame.
 `tools/mega_afford_cache.py` re-derives each fact; both routines are the `mega_afford_cache.bin` fixture.
 
-## Tick batching (M-55)
+## Tick batching
 
 `CInGameIdler::CheckTick` `0xa3e2d0` (1,122 bytes; called once a frame from `0x9ca4fb` and `0xa326b2`) adds the frame time
 to the idler's accumulator (`+0x5cc`). When that passes the current speed's turn time (`+0x590` indexes the table

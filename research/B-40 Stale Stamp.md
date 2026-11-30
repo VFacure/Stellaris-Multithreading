@@ -1,9 +1,9 @@
-# B-40: the stale stamp into freed 2 KiB objects (I12, the modded load crash)
+# The stale stamp into freed 2 KiB objects (I12, the modded load crash)
 
 **Superseded by `research/B-41 Modifier Links.md`:** the writer is Init Game's modifier link pass, the root cause is fixed
 there, and the shield below is removed.
 
-Balthazar, 2026-11-29. Static work and dumps only: no game was launched. The evidence is the Star's three guarded boots
+The second agent, 2026-11-29. Static work and dumps only: no game was launched. The evidence is the Star's three guarded boots
 of `build-merged` `4d451bd1…` with the 61 mods (`research/private/4_6_0_6b23d65a/guard_v2_boots_2026-11-29/`: three
 `*_guard.log`, the crash logs and our own minidumps).
 
@@ -13,7 +13,7 @@ With the 61-mod playset, the game's load thread keeps pointers to objects of mim
 2,048 bytes asked for) after they are freed. Later it stores one 32-bit value, about `0x1e848` + 0 to 0xe2 (125,000 to
 125,226), at **+0x280 of each of them**. mimalloc gives an emptied 64 KiB page to whatever size class needs a page
 next. So the stores land inside live objects of other classes: a vtable's low half (the crashes at `+0x3da46b`), a
-vector's data pointer (`+0x43f096`), and earlier a trigger node's children list (C-108, B-38, B-39).
+vector's data pointer (`+0x43f096`), and earlier a trigger node's children list.
 
 ## The evidence
 
@@ -75,7 +75,7 @@ never handed out again. A stale store into it faults. The vectored handler logs 
 scratch page and decommits that page again. Nothing is quarantined and no other size is paged. Every other block is
 mimalloc's, as before. realloc stays `mi_realloc` unless the new size is the shield's class.
 
-- With `freed_block_guard = on`, the shield becomes the full B-38/B-39 diagnostic, with this class paged too.
+- With `freed_block_guard = on`, the shield becomes the full an earlier change diagnostic, with this class paged too.
 - Past its 8 GiB live budget or its region, a block of the class goes back to mimalloc. The first decline is logged.
 - **Cost.** One allocation and its free of the class cost about 2.4 µs instead of about 40 ns (`stale_stamp_test`).
   Every other size costs what it did. The live memory of the class doubles (a 4 KiB page per block). How often the

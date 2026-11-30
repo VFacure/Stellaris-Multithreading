@@ -1,6 +1,6 @@
 # Work ahead (A5) and the empire and economy panels (C9)
 
-B-31 (Balthazar), 2026-11-26. Build `4_6_0_6b23d65a`. Static analysis only: Stellaris was not launched or injected
+2026-11-26. Build `4_6_0_6b23d65a`. Static analysis only: Stellaris was not launched or injected
 into. `tools/work_ahead_map.py` derives every address below from the instructions and checks it. Its report is
 `research/private/4_6_0_6b23d65a/work_ahead_discovery.json`.
 
@@ -63,9 +63,9 @@ A result computed ahead for day N+1 can be used only when both hold:
 | --- | --- | --- | --- |
 | Fleet daily kernels 101, 103, 105, 108–112 ([Fleet Performance](Fleet%20Performance.md)) | The ship's or fleet's own state, position and orders; auras read nearby ships | Orders change between days (the player) and during the day (the AI). Movement changes positions. Wars at `0x2f8c86` change hostility | Fails test 2. Fails test 1 when run beside the tail |
 | Task 102, the triggered ship modifiers (`0x2faef0`) | Scripted triggers, which can read any scope | The country update at `0x2fa6d9` runs earlier the same day and fires on_actions and edicts. Wars at `0x2f8c86` | Fails both. It is already staggered one ship in `TRIGGERED_MODIFIER_UPDATE_DELAY`, and define tuning doubles that delay |
-| Pre-warming `path_day_cache` (2^44) | The fleet's context, both positions, hyperlanes, borders, wars, cosmic storms | Wars at `0x2f8c86`. The war and storm writers have no hook (B-29), which is why the game day is in the key. A moving fleet's start position changes every day | Fails test 2. A kept path cannot be shown valid on the next morning |
+| Pre-warming `path_day_cache` (2^44) | The fleet's context, both positions, hyperlanes, borders, wars, cosmic storms | Wars at `0x2f8c86`. The war and storm writers have no hook, which is why the game day is in the key. A moving fleet's start position changes every day | Fails test 2. A kept path cannot be shown valid on the next morning |
 | Pre-warming `ai_threat_day_cache` (Feature2 44) | The fleets in the system, their power, hostility | Movement, combat, and wars at `0x2f8c86` | Fails test 2 |
-| A2 stretches that read only settled state | — | None qualifies. Every A2 stretch is serial because it fires script, posts messages, draws random numbers, or creates and destroys objects | Their pure parts are A6's splits within the day (Caspar) |
+| A2 stretches that read only settled state | — | None qualifies. Every A2 stretch is serial because it fires script, posts messages, draws random numbers, or creates and destroys objects | Their pure parts are A6's splits within the day |
 | Lambda 1 (`0x2f8ed4`), the first parallel-for of the day | Not decoded. Kernel `0x3a6820` reaches its body only through the lambda | It runs after the wars and after the driver's own calls | Fails test 1 when run beside the tail. Its inputs were not traced |
 
 ### The wait between days
@@ -83,12 +83,12 @@ reasons:
 
 Hooks on the war list's writers and on the storm movers would give `path_day_cache` an epoch for each of them. The
 cache could then keep a path across days for as long as no epoch moves. That would be a longer-lived cache, not work
-ahead, and it needs those writers first (open since B-29).
+ahead, and it needs those writers first (open).
 
-Built in B-32 as `path_keep_days` (second word, bit 22): the search reads wars and access through three per-country
+Built as `path_keep_days` (second word, bit 22): the search reads wars and access through three per-country
 tables that only three engine rebuilders write, and storms through a field that two storm virtuals and the load fixup
 write. Their entries are hooked; what has no writer is hashed at each request, and a computation that reads live
-fleets keeps the day. See [Fleet Performance](Fleet%20Performance.md), B-32. It does not change A5's verdict: nothing is
+fleets keeps the day. See [Fleet Performance](Fleet%20Performance.md). It does not change A5's verdict: nothing is
 computed ahead.
 
 ## C9: the empire and economy panels

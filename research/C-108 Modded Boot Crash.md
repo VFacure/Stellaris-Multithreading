@@ -1,6 +1,6 @@
-# C-108: the multithreading crash while a heavily modded game loads
+# The multithreading crash while a heavily modded game loads
 
-C-108, Caspar. With the owner's 61-mod playset, the player install (`build-merged`, `stellaris_mt.dll` `e299d5b5`,
+The first agent. With the owner's 61-mod playset, the player install (`build-merged`, `stellaris_mt.dll` `e299d5b5`,
 every release feature on) crashed while the game loaded the mods, before the main menu, in three boots of five (the
 Star's runs, 09:44, 10:39 and 10:44). The same 61 mods without the extension booted eight times of eight. Nothing in this note
 ran in the game: the Star ran it, and its runs and dumps are the evidence.
@@ -117,7 +117,7 @@ bytes and the second crash's node is 0xd8, which mimalloc keeps in another size 
 direct writer of that node. It is still a real race and stays fixed, but **the modded load crash may well remain**.
 What would catch the writer: put the trigger nodes the end-of-load check walks (classes `0x26c51a0` and `0x27513a8`)
 on guarded pages, or watch their `+0x80` for a 32-bit store, and break the first time anything other than the
-vector's own growth writes it. That is a diagnostic build for the Star's boots; it was not built in C-108.
+vector's own growth writes it. That is a diagnostic build for the Star's boots; it was not built.
 
 ## What the Star should run next
 

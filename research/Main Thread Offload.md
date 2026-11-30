@@ -1,7 +1,7 @@
 # Main-thread offload, first half: AI evaluations, messages and the save (A8)
 
-M-64 and M-65 (Melchior), 2026-11-27. Build `4_6_0_6b23d65a`. Static analysis only: Stellaris was not launched or injected
-into. Addresses are RVAs of that executable. Balthazar's B-33 takes the other half (GUI, map, outliner, tooltips, UI
+2026-11-27. Build `4_6_0_6b23d65a`. Static analysis only: Stellaris was not launched or injected
+into. Addresses are RVAs of that executable. The earlier takes the other half (GUI, map, outliner, tooltips, UI
 path requests).
 
 Every fact below is re-derived from the executable's instructions by `tools/main_thread_offload.py`, which compares it
@@ -14,10 +14,10 @@ mutations: 12 wrong claims, and 4 byte changes made to in-memory copies of the e
 | # | Candidate | Runs on the main thread today? | Main-thread time a move would save | Decision |
 |---|---|---|---|---|
 | 1 | AI evaluations: candidate scoring, threat and war planning, build planning | **No.** Every country AI update already runs as a job on the engine's workers | None | Nothing to move. The serial remainder is the AI's commands, which are actions |
-| 2 | Message building and checks | Only the player's messages are posted, with a short duplicate check and an append | Tens of microseconds a day at most | Not built. The display side belongs to B-33 |
-| 3 | Save serialization | **Yes.** One thread writes the whole gamestate while the game waits | A share of each autosave pause (the gamestate text), not of the daily tick | Built (M-65): the save watch (choice `save`) in step C, and the split (`save_split`, Feature2 bit 46), default off until the watch's verdicts |
+| 2 | Message building and checks | Only the player's messages are posted, with a short duplicate check and an append | Tens of microseconds a day at most | Not built. The display side belongs to an earlier change |
+| 3 | Save serialization | **Yes.** One thread writes the whole gamestate while the game waits | A share of each autosave pause (the gamestate text), not of the daily tick | Built: the save watch (choice `save`) in step C, and the split (`save_split`, Feature2 bit 46), default off until the watch's verdicts |
 
-M-64 took no feature bit. M-65 took Feature2 bit 46 (`save_split`). The save watch is a word of the write watch's choice, not a bit, so bit 47 stays unused.
+Took no feature bit. One change took Feature2 bit 46 (`save_split`). The save watch is a word of the write watch's choice, not a bit, so bit 47 stays unused.
 
 ## 1. AI evaluations already run on the workers
 
@@ -46,7 +46,7 @@ The worker count `0xc92050` uses is the job system's thread count plus one (`[0x
 only when that count is 1, which means a one-core machine.
 
 **So nothing of the AI's thinking is left on the main thread.** Its share of the AI phase is only the jobs it steals
-while waiting. Moving more would mean running the AI beside the main thread's own serial work. B-31
+while waiting. Moving more would mean running the AI beside the main thread's own serial work. An earlier change
 (`research/Work Ahead.md`) showed that this races: the AI reads fleets, countries and wars that the main thread
 changes in the sub-ticks between AI phases.
 
@@ -73,9 +73,9 @@ The cost on the main thread is building messages for AI empires that are then th
 (`TARGET_PLANET`, `TARGET_SYSTEM`, `TARGET_FLEET`) and a few strings each. With dozens of such messages a day, that is
 tens of microseconds. It cannot move to a worker, because each builder runs inside serial engine code that is changing
 state at that moment. Skipping it would mean patching 139 call sites for a gain below the cost of the patches. Turning
-message texts into display text happens when the GUI shows them, which is B-33's half.
+message texts into display text happens when the GUI shows them, which is the earlier half.
 
-## 3. The save: the save watch and the split (M-65)
+## 3. The save: the save watch and the split
 
 **A correction to C10.** C10 (`research/Event Pulses and AI Maths.md`) called parallel serialization blocked because
 it "needs a consistent snapshot of every object". It does not. The gamestate writer runs while the game waits, so the
@@ -87,7 +87,7 @@ header itself (first key `version`, then the date, the player, flags and the res
 lives in `rdi`. The routine makes 74 slot-1 virtual calls (`call [rax+8]`). 71 of them are sections, each a key token
 followed by the `Write(writer)` of one object, with the writer passed by `mov rdx, rdi` right before the call. The other
 three are not sections: two are predicates (`test al, al` follows), and one writes a date through a nested object
-without the writer in `rdx`. M-64's count of 74 included them. Of the 71, 58 are databases held by the game state's
+without the writer in `rdx`. The earlier count of 74 included them. Of the 71, 58 are databases held by the game state's
 container (`[state+0x750]`). Among them:
 
 | Key | Container offset | | Key | Container offset |
@@ -152,7 +152,7 @@ sitting itself, a file beside the DLL, `stellaris_mt_save_parallel.ini` (one key
 Star can turn on the clean sections in the pause after step C without a rebuild. The kit writes it from the Star's go
 and removes it afterwards. For release, the Star copies the verdicts into the manifest's flags.
 
-**Proof (standalone).** `tests/save_sections_test.cpp` runs the engine's own writer routines (Caspar's save writer
+**Proof (standalone).** `tests/save_sections_test.cpp` runs the engine's own writer routines (the save writer
 fixture) behind the fast writer's hooks. Across random model saves and random parallel sets:
 - the verifying save and every split save after it are byte for byte the serial save, size and position included;
 - every private storage is released;

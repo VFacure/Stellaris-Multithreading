@@ -1,6 +1,6 @@
 # Fleet performance on 4.6.0
 
-B-23 (Balthazar), 2026-11-25. Static analysis of the installed Corona Borealis v4.6.0 executable (`6b23d65a…`). Stellaris
+2026-11-25. Static analysis of the installed Corona Borealis v4.6.0 executable (`6b23d65a…`). Stellaris
 was not launched, injected into or benchmarked. Private evidence (disassembly, reference scans, the defines map) is in
 `research/private/4_6_0_6b23d65a/` (`fleet_asm/`, `fleet_kernels.json`, `defines_map.json`).
 
@@ -93,7 +93,7 @@ Two details matter for any change here:
 ### Triggered modifiers
 
 `TRIGGERED_MODIFIER_UPDATE_DELAY` lives at `0x3341a58` (registration thunk `0x40f0d0`). The engine divides by it in 20
-places, ships among them, to spread the scripted-trigger checks of every object type over that many days. Melchior's
+places, ships among them, to spread the scripted-trigger checks of every object type over that many days. The third agent's
 feature `32768` (define tuning) already raises it from 5 to 10 in memory, which halves those checks for ships and
 fleets too.
 
@@ -101,7 +101,7 @@ fleets too.
 
 Every engine define is registered by a 29-byte thunk that names its section, key, global and typed reader. All 2,491
 were enumerated (`defines_map.json`, private): section, name, global address and reader. That is the address book for
-setting any define in memory instead of shipping `common/defines`. Melchior's define tuning uses the same thunk form.
+setting any define in memory instead of shipping `common/defines`. The define tuning uses the same thunk form.
 
 ## Fixes, ranked by expected gain and risk
 
@@ -110,20 +110,20 @@ Gains are estimates from cost models; nothing has been timed in the game.
 | # | Fix | Expected gain | Risk | State |
 | --- | --- | --- | --- | --- |
 | 1 | **Fleet trace** (bit `2048`): time all 14 fleet and ship kernels in the live profile | None by itself; it tells which of the rows below matters, and by how much | Very low: observe-only, hashes checked, one call per original | Done, standalone passed |
-| 2 | `TRIGGERED_MODIFIER_UPDATE_DELAY` 5 → 10 | Halves the scripted-trigger checks per ship, fleet and every other object | Triggered modifiers apply up to 10 days late | Done by Melchior (bit `32768`) |
-| 3 | `AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS` 30 → 60 | Halves failed galaxy-wide searches of idle automated fleets | Idle automated fleets pick up work later | Done by Melchior (bit `32768`) |
-| 4 | **AI ships on a weekly cadence** for task 101 | The ship's experience routine and its regen-rate recompute, for most ships on most days | Exact for experience; for regen, a new drain on a full-strength AI ship at peace starts up to six days late | Done (B-27): bits `2^41` `ship_exp_idle` and `2^42` `ai_ship_regen_weekly`, standalone passed. No amount needed scaling (below) |
-| 5 | **Ship auras without the quadratic dedupe** | None measurable: the engine already does both parts (below) | — | Settled (B-27): not built. The lists hold only aura carriers, and the dedupe scans aura types, not ships |
-| 6 | **Defer forced pathfinding rebuilds to the daily gate**: the writers that call the builder directly (`0x985ed0`, `0xa9a970`, `RecalculateCachedData`) set bit 0 and leave the rebuild to `0xa0ea40`, so several hyperlane edits in one day rebuild once | One full all-pairs rebuild saved per extra edit in a day | Medium: anything that reads the table between the edit and the gate must tolerate the old table | B-24: the three direct sites and a 15-byte deferral patch are ready (below); not built, because two of the routines read on after the rebuild |
-| 7 | **Batch per-fleet work** for fleets that share a system and an order | Small per fleet (below) | Each task reads fleet-own state, except 114 | Done (B-28): bit `2^43` `logistics_class_cache` caches task 114's logistics class per (system owner, fleet owner) per run, standalone passed; the other tasks read fleet-own state |
-| 8 | **Stationary early-out** for tasks 108–111 when a fleet has no order and did not move | Movement work for idle fleets | Low once the movement state field is identified | B-24: 108, 109 and 111 already exit early for idle ships and fleets (below); only 110 lacks a gate |
+| 2 | `TRIGGERED_MODIFIER_UPDATE_DELAY` 5 → 10 | Halves the scripted-trigger checks per ship, fleet and every other object | Triggered modifiers apply up to 10 days late | Done (bit `32768`) |
+| 3 | `AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS` 30 → 60 | Halves failed galaxy-wide searches of idle automated fleets | Idle automated fleets pick up work later | Done (bit `32768`) |
+| 4 | **AI ships on a weekly cadence** for task 101 | The ship's experience routine and its regen-rate recompute, for most ships on most days | Exact for experience; for regen, a new drain on a full-strength AI ship at peace starts up to six days late | Done: bits `2^41` `ship_exp_idle` and `2^42` `ai_ship_regen_weekly`, standalone passed. No amount needed scaling (below) |
+| 5 | **Ship auras without the quadratic dedupe** | None measurable: the engine already does both parts (below) | — | Settled: not built. The lists hold only aura carriers, and the dedupe scans aura types, not ships |
+| 6 | **Defer forced pathfinding rebuilds to the daily gate**: the writers that call the builder directly (`0x985ed0`, `0xa9a970`, `RecalculateCachedData`) set bit 0 and leave the rebuild to `0xa0ea40`, so several hyperlane edits in one day rebuild once | One full all-pairs rebuild saved per extra edit in a day | Medium: anything that reads the table between the edit and the gate must tolerate the old table | an earlier change: the three direct sites and a 15-byte deferral patch are ready (below); not built, because two of the routines read on after the rebuild |
+| 7 | **Batch per-fleet work** for fleets that share a system and an order | Small per fleet (below) | Each task reads fleet-own state, except 114 | Done: bit `2^43` `logistics_class_cache` caches task 114's logistics class per (system owner, fleet owner) per run, standalone passed; the other tasks read fleet-own state |
+| 8 | **Stationary early-out** for tasks 108–111 when a fleet has no order and did not move | Movement work for idle fleets | Low once the movement state field is identified | an earlier change: 108, 109 and 111 already exit early for idle ships and fleets (below); only 110 lacks a gate |
 | 9 | Fleet aura kernel `0xeae8b0` in the trace | Completes the picture | Needs a jump-table-aware fixture harness | Open |
 
-Line P adds prior art on top of these. Three stellaris-perf ports landed in B-24: one fleet per work chunk
+Line P adds prior art on top of these. Three stellaris-perf ports landed in: one fleet per work chunk
 (bit `4096`), combat participants shared instead of copied (bit `8192`) and the render cap (bit `16384`). Details are
 in `research/Prior Art - stellaris-perf.md`.
 
-## B-24 findings for the rows above
+## Findings for the rows above
 
 **Row 8, stationary early-out.** The engine already has it where it matters:
 
@@ -164,13 +164,13 @@ Both readers must be mapped first. The gain is small either way, because these a
 - `0xdb33c0`;
 - a tail call to `0xdb3670`, which calls `0xdbb1b0` twice, `0xe40d40`, `0x2d3750` and one virtual.
 
-The gate itself is ready. A hook on the task 101 kernel's per-item routine can call Melchior's
+The gate itself is ready. A hook on the task 101 kernel's per-item routine can call the third agent's
 `smt::ai_cadence_skip(owner)`, which is pure, lock-free and fixed for the whole day. What is missing is which of these
 calls carry the per-day repair and experience amounts that must be multiplied on the cadence day. Without that
 scaling, AI fleets would repair and train at a seventh of the rate, a visible weakening of the AI. So no gate was
 built.
 
-## B-25 findings for the rows above
+## Findings for the rows above
 
 **Row 8, settled: no new gate.** Task 110 (`0xf4f830`) already exits early. After its preamble it walks the fleet's
 order chain and returns at `0xf4f950` or `0xf4f964` (both jump to `0xf50692`) when the current order reports no work.
@@ -200,7 +200,7 @@ deferring adds a window in which GUI path queries read the old table.
 repair or experience define. The amounts come from modifiers or ship data, not defines, and are still unidentified.
 The weekly gate stays unbuilt: without the scaling, AI fleets would repair and train at a seventh of the rate.
 
-## B-27 findings: row 4 built
+## findings: row 4 built
 
 **Nothing in task 101 is a per-day amount.** The per-ship daily update `0xdaf6e0` (382 bytes) does, in order:
 
@@ -241,9 +241,9 @@ rate and maximum), whose maximum getters give the cap ratios. It also checks the
 weekly AI country registry. `tests/ship_daily_test.cpp` runs the engine's four routines at their own RVAs in a fake
 image, unhooked and hooked, over two worlds of 640 ships for 42 days. Every ship-day was equal.
 
-## B-27 findings: rows 5 and 7
+## findings: rows 5 and 7
 
-**Row 5, auras: the premise does not hold on 4.6.0.** The B-23 cost model assumed that each ship walks every nearby
+**Row 5, auras: the premise does not hold on 4.6.0.** The earlier cost model assumed that each ship walks every nearby
 ship. The code shows otherwise:
 
 - The fleet aura updater `0xeabbc0` (task "SFleetAuraUpdater") builds one 0x98-byte record per fleet with three id
@@ -265,7 +265,7 @@ so it was not built.
 
 **Row 7, per-fleet batching.**
 
-- Tasks 105, 109 and 110 already return early for fleets without an order (row 8, B-24 and B-25). For fleets with
+- Tasks 105, 109 and 110 already return early for fleets without an order (row 8). For fleets with
   one, each run moves its own fleet; two fleets with the same order still have their own position, speed and path
   state.
 - Task 107 evaluates each fleet's own triggered modifiers.
@@ -279,7 +279,7 @@ so it was not built.
   the economy graph would save the lookups and relation calls of every fleet after the first in each pair. That is a
   few hundred nanoseconds per fleet, so it was not built this round. It is the only exact batch row 7 has.
 
-## B-28 findings: row 7 built
+## findings: row 7 built
 
 **The class routine.** `0xd9a470` (413 bytes) takes the fleet and an out pointer and stores one of four define values:
 
@@ -333,7 +333,7 @@ the pass on four persistent worker threads, so each thread's cache lives across 
 The gain is the owner test and up to three relation calls per fleet after the first of each pair on each thread, a few
 hundred nanoseconds a fleet. It is not measured in the game.
 
-## B5: pathfinding off the main thread (B-28)
+## B5: pathfinding off the main thread
 
 **Fleet order pathfinding is already off the main thread.** Task 105 (`TFunctorWithRandomValues<CFleet,
 DailyUpdateHandleOrderPathfinding>`, kernel `0x3a17e0`) is an engine parallel-for over fleets on the worker threads.
@@ -370,7 +370,7 @@ storms. Its result is also an engine-owned path container (`0xf4bee0`) that the 
 `0xf49110` keyed on the full context. It needs an epoch that the war, border and storm writers move. Those writers are
 what must be mapped first.
 
-## C9 GUI targets found in B-28
+## C9 GUI targets found
 
 - **The cursor ETA.** `0xa284f0` takes no arguments. It reads the in-game idler's selection (`0x3341140`, `+0xb10`,
   count `+0xb1c`) and the hovered system index (`0x2a1ca70`). It computes the selected fleet's path to that system
@@ -381,11 +381,11 @@ what must be mapped first.
   and draw it again, so the path container's copy and lifetime have to be mapped first. Not built.
 - **The outliner.** In its window's vtable `0x2610410`, the slots that point into the window's own code (`0x13f8...`)
   are 18 (`0x13f8620`), 49 (`0x13f8730`), 51 (`0x13f8900`), 53 (the set-up `0x13f8a20`), 55 (the thunk `0x13f8d20`),
-  78 (`0x13f89e0`) and 79 (`0x13f8d30`, 1,634 bytes, the layout routine B-27 found). Neither these routines nor
+  78 (`0x13f89e0`) and 79 (`0x13f8d30`, 1,634 bytes, the layout routine an earlier change found). Neither these routines nor
   their direct callees call a clock import (`QueryPerformanceCounter`, `GetTickCount*`, `timeGetTime`,
   `GetSystemTimeAsFileTime`), so none of them is the timed refresh. They measured −0.1 % for an interval change and did not ship it. Not built.
 
-## B-29: the path request cached (B5) and the cursor ETA throttled (C9)
+## The path request cached (B5) and the cursor ETA throttled (C9)
 
 **The request.** `0xf49110` (1,336 bytes) takes the out path, the start and goal positions, a fourth object, the fleet
 (stack) and a mode (stack, 2 or 3 from `0xd9c150` at every site):
@@ -490,9 +490,9 @@ owned-process injection test, DLL `f8a0f32c…0f646cc` from the unmodified `tool
 
 **Not done.** Nothing ran in the game, so the gain is unmeasured: it is one search saved per repeated AI request in a
 day, and the ETA's search on all but about four frames a second. War and storm writers were not found. B5's
-asynchronous path (a fleet waits a tick) is still not built, for the reasons in the B-28 section.
+asynchronous path (a fleet waits a tick) is still not built, for the reasons in the earlier section.
 
-## B-30: the rest of C9 (GUI and rendering)
+## The rest of C9 (GUI and rendering)
 
 **The views that refresh by the clock are already throttled below 250 ms while the game runs.** Six GUI routines
 read the GUI clock (`[[0x3341138]+0x110]`, virtual `+0x28`, seconds) and do their expensive work only when the
@@ -560,16 +560,16 @@ direction and projection at their RVAs in a fake image, with stubs at their call
 
 **The outliner** stays settled: not found on the way.
 
-## B-31: the empire and economy panels (C9)
+## The empire and economy panels (C9)
 
 Mapped in [Work Ahead](Work%20Ahead.md), *C9: the empire and economy panels*. The empire window's per-frame update and
 its budget tab recompute nothing heavy. The empire view's sector list rebuilds every entry each time it runs, and the
 C1 profile says whether that is every frame.
 
-## B-32: paths kept across days (second word, bit 22, `path_keep_days`)
+## Paths kept across days (second word, bit 22, `path_keep_days`)
 
-B-29's day cache threw every path away at the start of each day, because the day stood in for wars and cosmic storms,
-whose writers were not found. B-32 mapped everything the galaxy search reads and who writes it. With
+the earlier day cache threw every path away at the start of each day, because the day stood in for wars and cosmic storms,
+whose writers were not found. One change mapped everything the galaxy search reads and who writes it. With
 `path_keep_days` on (it needs 2^44), the day leaves the key, so a kept AI path lasts until something the search
 actually reads changes. `tools/path_keep.py` derives every value below from the instructions, and `tools/path_cache.py`
 checks the reviewed manifest against it.
@@ -589,7 +589,7 @@ one of three A* variants (`0xf7a4d0`, `0xf7b000`, `0xf7bac0`), each with an expa
 | Country flags | `[owner + 0x2ee8] + 0x80`: bit 22 full intel, bit 21 the intel override, bit 49 in the gateway check | Keyed. An owner with bit 21 keeps the day |
 | Intel debug byte, a systems-rule global | `0x2a2a19c` (opens `0x7e2c10`); `0x3341a48` (in `0x81f180`'s out-of-range branch) | Keyed |
 | A system's cosmic storm | `system + 0x12f8`, looked up in the storm table `0x33410a8`, in the cost routine | Written by the storm's add and remove virtuals `0x19420b0` and `0x1942b70` and the load fixup `0x2e7910`; the system constructor `0x95bad0` sets it to -1 for a new system. The storm table (storms made and removed) is hashed at every request |
-| Hyperlanes, borders | The lane lists and each system's owner `+0x1598` | B-29's epoch: the table builder and the owner-change handler |
+| Hyperlanes, borders | The lane lists and each system's owner `+0x1598` | the earlier epoch: the table builder and the owner-change handler |
 
 **The writers.** The three tables are engine vectors. For each, exactly one routine in the executable takes the
 vector's address and resets its count (`lea R, [rcx + vector]`, then `mov [R + 0x14], 0`): `0x81e8a0` (lanes, with a
@@ -608,22 +608,22 @@ table's out-of-range fallback (`0x6ee030`, `0x81e500`, `0x7ea920`, `0x7d0180`, `
 is read through: its reads are the intel table, the remembered systems, the relations, the system owner and the scans.
 Each of the nine live routines has a naked entry that writes 1 to the calling thread's marker (its TLS slot holds the
 marker's address; rax is saved and restored, the stack is untouched). A computation that reached one keeps the day in
-its key, exactly as under B-29.
+its key, exactly as under an earlier change.
 
-**The key.** B-29's key without the day, plus the parameters and one world stamp: the owner's three tables (hashed again
+**The key.** the earlier key without the day, plus the parameters and one world stamp: the owner's three tables (hashed again
 only when the table sequence moved since that thread last hashed them), every country's relations table (the same
 rule), the intel table, the remembered systems and the storm table (hashed at each request), the war count, the flags,
 the intel debug byte and the rule global. An entry stores its day, or "lasting" when its computation read no live
 state. A lasting entry is served on any day while the key matches; a day entry only on its day. A human's fleets are
-never served, as in B-29.
+never served, as.
 
 **Wars, borders, access, storms.** A war or peace changes the relations table at the engine's next rebuild (daily, or at
 once for `set_hostile`), and the lane and systems tables at the next daily rebuild. Until then the engine's own search
 reads the old tables too, so a kept path is exactly what the engine would compute. The war count is in the parameters.
-A border change moves the epoch (B-29). Access rights live in the lane table. A storm moving onto or off a system moves
+A border change moves the epoch. Access rights live in the lane table. A storm moving onto or off a system moves
 the epoch; a storm made or removed changes the storm table's hash.
 
-**Evidence.** `tests/path_cache_test.cpp` runs B-29's checks unchanged, then a second phase with `path_keep_days`. The
+**Evidence.** `tests/path_cache_test.cpp` runs the earlier checks unchanged, then a second phase with `path_keep_days`. The
 search stand-in reads every input above the way the engine's search reads it, and one search in three calls one of the
 nine live routines at its RVA, behind the production marker entries, with an answer drawn from live state. The
 rebuilders, storm writers and load fixup are stand-ins behind the production naked entries; a rebuilder rewrites its
@@ -638,7 +638,7 @@ table.
 - What has no writer is seen at once: the intel table, the remembered systems, the storm table, the war count, the
   flags, the intel debug byte, the rule global and the fleet's order state each changed 96 to 108 of 120 paths, and
   none was stale.
-- Live state changed inside a day left 11 paths stale (the day rule, as under B-29); none the next day.
+- Live state changed inside a day left 11 paths stale (the day rule, as under an earlier change); none the next day.
 - The intel-override owner's paths are kept within a day and never carried over it. A human's fleets are exact.
 - Each rebuilder's entry moves the table sequence once and not the epoch; each storm writer's and the load fixup's moves
   the epoch once and not the sequence; requests, the live routines, the parameter builder and the day move neither.
@@ -652,12 +652,12 @@ table.
   served on another day. A first round missed two (the relations of a country that owns no tested query), and the
   relations witness now changes only such countries.
 
-Full run: `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`, 68 groups with the owned-process injection test, DLL `8c073818…1c0e03` from the unmodified `tools\build.ps1` into `build-balthazar\`, with Caspar's and Melchior's work of that moment in it. The figures above are that run's.
+Full run: `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`, 68 groups with the owned-process injection test, DLL `8c073818…1c0e03` from the unmodified `tools\build.ps1` into `build-balthazar\`, with the other agents' work of that moment in it. The figures above are that run's.
 
 **Not done.** Nothing ran in the game, so the gain is unmeasured: it is one search saved for each AI path asked again
 on a later day with nothing it reads changed. Paths that cross systems where the owner has full intel go through the
 live hostile-fleet scan and still keep the day. The rebuild-during-hash guard is not exercised by a test (no request
-runs beside the rebuild parallel-for). B5's one-tick asynchronous path is still not built (B-28's reasons stand).
+runs beside the rebuild parallel-for). B5's one-tick asynchronous path is still not built (the earlier reasons stand).
 
 ## Feature 2048: fleet trace
 

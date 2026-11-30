@@ -2,7 +2,7 @@
 
 Updated 2026-11-29.
 
-## 2026-11-29 (B-41, Balthazar): the stale stamp's writer named, and the root fix
+## 2026-11-29: the stale stamp's writer named, and the root fix
 
 Nothing ran in the game. The evidence, the Star's three questions and the fix are in `research/B-41 Modifier Links.md`;
 the boots' logs and boot 6's dump are in `research/private/4_6_0_6b23d65a/shield_boots_2026-11-29/`.
@@ -23,13 +23,13 @@ the boots' logs and boot 6's dump are in `research/private/4_6_0_6b23d65a/shield
     died after it was made, and writes `stellaris_mt_modifier_links.jsonl` beside the DLL; the pass skips such links;
   - proven from the instructions by `tools/heap_swap.py`, hash-checked with the heap routines, kept on through the
     multiplayer latch, mapped in `tools/hook_overlaps.py`, declared in `tools/i3_audit.py`.
-- **The B-40 shield is removed** (its cost too, about 2.4 µs per 2 KiB block). `freed_block_guard` stays as the
+- **The earlier shield is removed** (its cost too, about 2.4 µs per 2 KiB block). `freed_block_guard` stays as the
   diagnostic and still pages that class.
 - **Proof.** `tests/modifier_links_test.cpp` replaces `stale_stamp_test` (group `mimalloc_heap`). Without the fix,
   every replay changes live objects (up to 32); with it, none does, and every live value resolves. Also covered:
   address reuse, two links on one value, the window after a pass, eight threads, and the line. 6 of 6 mutations caught.
 - **A flaky test, recorded as BACKLOG I15:** one full suite run on `build-balthazar` stopped at `path_cache_test`
-  (exit 1). It passed 3 of 3 alone and in the rerun. B-41 does not touch the path cache.
+  (exit 1). It passed 3 of 3 alone and in the rerun. One change does not touch the path cache.
 - **For the Star:**
   - boot `build-merged` with the 61 mods 6 times (`mimalloc_heap = on`, `freed_block_guard = off`, the release INI;
     6 of 6 needed) and send each boot's `stellaris_mt_modifier_links.jsonl` and any crash log or dump;
@@ -38,7 +38,7 @@ the boots' logs and boot 6's dump are in `research/private/4_6_0_6b23d65a/shield
   - `build-balthazar\`: `stellaris_mt.dll` `3767680a83fb5f06aaaa218e7fa409b5a4f80287af8528ab15dd96ae8b56a9e0`, `winmm.dll` `bd8b93795d681eb064b4cc80d5fd23cba0c92b51d045b59d37bc65782fdfe1d7` (`validation_build-balthazar.json`).
   - `build-merged\`: `stellaris_mt.dll` `8543b87d14dea38b22e23642cd2cb9cbc161ae6551910ce6af545151bd160d15`, `winmm.dll` `8429e9405d67abd33e5c490e7c3a632de0d759395516bfdb1fb8d4fcc662fafb`, `stellaris_mt.ini` `b45c79e6…`
     (unchanged; `validation_build-merged.json`).
-  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_B-40/` (B-40's `c2b851c3…`, `8b28d38a…`,
+  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_B-40/` (the earlier `c2b851c3…`, `8b28d38a…`,
     `b45c79e6…`, its suite record and `SHA256SUMS`). It replaces `rollback_build-merged_B-39/`, deleted by plan
     (5 files, 7,320,571 bytes).
   - Also deleted by plan: `tests/stale_stamp_test.cpp` and its two binaries in `build-balthazar\` and `build-merged\`
@@ -52,9 +52,9 @@ the boots' logs and boot 6's dump are in `research/private/4_6_0_6b23d65a/shield
   - `tools/heap_swap.py`, `tools/generate_build_adapters.py`, `tools/hook_overlaps.py`, `tools/i3_audit.py`,
     `tools/owner_sitting.ps1` (the new file in `$playerWrites`), `tools/build.ps1`, `tools/test.ps1`;
   - the 4.6.0 manifest, FEATURES.md (regenerated), CHANGELOG, BACKLOG I12 and I15, `research/B-41 Modifier Links.md`,
-    and the B-40 note's pointer to it.
+    and the earlier note's pointer to it.
 
-## 2026-11-29 (B-40, Balthazar): the modded load crash's stale stamp, found and shielded
+## 2026-11-29: the modded load crash's stale stamp, found and shielded
 
 Nothing ran in the game. The evidence, the readings ruled out and the fix are in `research/B-40 Stale Stamp.md`.
 
@@ -97,7 +97,7 @@ Nothing ran in the game. The evidence, the readings ruled out and the fix are in
   - `build-balthazar\`: `stellaris_mt.dll` `fc9307ba1b68c7397277a85b8ae7167fbec4ff6783d371728ac3970c17131cbd`, `winmm.dll` `10137fa51331aab997c39f6308c66792030dc11f34fe8e7fd4c2610c5a56af4b` (`validation_build-balthazar.json`).
   - `build-merged\`: `stellaris_mt.dll` `c2b851c3a68631f2768daa4a8c19c5cb62ae0d64e9c751434cfe22472b1002cb`, `winmm.dll` `8b28d38a1abd6f9d16d0afb1fb6cd5b5cf201a30832f41f7ec1f987bb5d73567`, `stellaris_mt.ini` `b45c79e6…`
     (unchanged; `validation_build-merged.json`).
-  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_B-39/` (B-39's `4d451bd1…`, `a6c27f64…`,
+  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_B-39/` (the earlier `4d451bd1…`, `a6c27f64…`,
     `b45c79e6…`, its suite record and `SHA256SUMS`). It replaces `rollback_build-merged_B-38/`, deleted by plan
     (5 files, 7,209,489 bytes).
   - **Not deployed:** the game folder holds no extension (the Star restored it after its boots), and the boots are the
@@ -109,17 +109,17 @@ Nothing ran in the game. The evidence, the readings ruled out and the fix are in
     `tools/test.ps1`;
   - the 4.6.0 manifest notes, FEATURES.md (regenerated), CHANGELOG, BACKLOG I12's status, `research/B-40 Stale Stamp.md`.
 
-## 2026-11-29 (B-39, Balthazar): the freed-block guard went blind mid-load; rebuilt so it cannot
+## 2026-11-29: the freed-block guard went blind mid-load; rebuilt so it cannot
 
 Nothing ran in the game. The evidence and the design are in `research/B-39 Guard Blind Spot.md`.
 
-- **Why the Star's 4 guarded boots logged nothing** (2 crashed at the same sites as before): B-38's guard gave each
+- **Why the Star's 4 guarded boots logged nothing** (2 crashed at the same sites as before): the earlier guard gave each
   193–224 byte node a whole page and hit its 3 GiB budget at about 780,000 live pages. All four logs end on the same
   line (1,507,328 guarded allocations). Past it every guarded size went back to mimalloc, and the log stopped because
   `totals` was written only on a served allocation. Both crashes came later, at the end-of-load check.
 - **What the guarded crashes add:** the fields written sit at page offsets `0x680` and `0x480`, not `0xa80`. In all 7
   crashes the field's address is `≡ 0x80 (mod 0x200)` and the value about `0x1e8xx` (`0x1e873` in both guarded boots).
-  The writer's block is most likely a 512-aligned mimalloc class of 512 to 3,584 bytes, which B-38's guard never covered.
+  The writer's block is most likely a 512-aligned mimalloc class of 512 to 3,584 bytes, which the earlier guard never covered.
 - **A second defect, fixed:** the crash dump ran out of its 192 memory records partway through the DLL's data (each
   `VirtualQuery` region was a record) and dropped the game's `.data`. `keep()` in `src/crash_dump.cpp` now extends a
   record that a range continues.
@@ -136,15 +136,15 @@ Nothing ran in the game. The evidence and the design are in `research/B-39 Guard
   512 regions. 7 of 7 mutations caught (scratch copies of `src/`).
 - **The owner sitting kit's stalled-day check is flaky, on every build** (`never unpaused`): the stand-in stalls 8 days
   in, which leaves the kit about 125 ms between windows. Run right after the trace test, as the suite does, it failed 1 of
-  2 on B-38's `build-merged` and 1 of 2 on `build-balthazar`. Its step C runs with mask `0,1` (no `mimalloc_heap`, no
-  guard), so none of B-39's code runs in it. Recorded as BACKLOG I14 for the Star; the suites above passed on rerun.
+  2 on the earlier `build-merged` and 1 of 2 on `build-balthazar`. Its step C runs with mask `0,1` (no `mimalloc_heap`, no
+  guard), so none's code runs in it. Recorded as BACKLOG I14 for the Star; the suites above passed on rerun.
 - **Builds** (unmodified `toolsuild.ps1`, the one old warning). Suites 86 of 86 on each.
   - `build-balthazar\`: `stellaris_mt.dll` `44823c8550e1de008014db063dee8f7aa2db5976e7c49ebaffb5c8a5e0f06b89`, `winmm.dll`
     `14848fa584dcf851556dca12790b1f6a3e3a326df8dab0b25ea826a88e5d05ad` (`validation_build-balthazar.json`).
   - `build-merged\`: `stellaris_mt.dll` `4d451bd126e186b8fdc507c3f3ce3a257547a917382b06f500cbc9772528772d`, `winmm.dll`
     `a6c27f640b87eb40deb71132d6830cc4507ef49c3625fb7a4019909caf507b86`, `stellaris_mt.ini` `b45c79e6…` (writes
     `freed_block_guard = off`; `validation_build-merged.json`).
-  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_B-38/` (B-38's `2d446e23…`, `5fa32c28…`, `b45c79e6…`,
+  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_B-38/` (the earlier `2d446e23…`, `5fa32c28…`, `b45c79e6…`,
     its suite record and `SHA256SUMS`). It replaces `rollback_build-merged_C-108/`, deleted by plan (5 files, 7,123,601
     bytes).
   - **Not deployed:** the game folder holds no extension now (the Star restored it after its boots), and the guarded
@@ -153,16 +153,16 @@ Nothing ran in the game. The evidence and the design are in `research/B-39 Guard
   (`keep()`), `src/smt_api.hpp` (the bit's comment), `tests/block_guard_test.cpp`, `tests/crash_dump_test.cpp`, the
   4.6.0 manifest note, FEATURES.md (regenerated), CHANGELOG, BACKLOG I12's status, `research/B-39 Guard Blind Spot.md`.
 
-## 2026-11-29 (B-38, Balthazar): the modded load crash's writer narrowed; a diagnostic switch to catch it
+## 2026-11-29: the modded load crash's writer narrowed; a diagnostic switch to catch it
 
 Nothing ran in the game. The evidence, the ruling-out and the diagnostic are in `research/B-38 Trigger Node Writer.md`.
 
-- **The writer is not named yet.** In all seven crashes (C-108's three and the Star's four on `6ce96eb3`, 4 of 5 boots),
+- **The writer is not named yet.** In all seven crashes (the earlier three and the Star's four on `6ce96eb3`, 4 of 5 boots),
   a pointer's low 32 bits hold about `0x1e870`–`0x1e923`, and **the field written always sits at `0xa80` within its 4 KiB
   page**, whatever object is there: a node's children pointer (`+0x80`), or other objects' vtables (`+0`, read as
   `0x7ff60001e9xx`). So the writer stores a running count through a stale pointer into a page-aligned block: mimalloc's
   4 KiB and medium classes, which only mimalloc reuses at once.
-- **Ruled out statically:** the engine's children vector (64-bit writes only), my B-37 thunks, `define_tuning`, any
+- **Ruled out statically:** the engine's children vector (64-bit writes only), my an earlier change thunks, `define_tuning`, any
   32-bit store of this DLL at `0xa80 + n*0x1000`, and the engine's direct stores at those offsets (constructor inits).
 - **The diagnostic** (`src/block_guard.*`, Feature2 bit 25, `freed_block_guard`, an observer: off in a fresh install).
   It lives inside the `mimalloc_heap` hooks. Blocks of 193-224 bytes and of 3,585 bytes to 1 MiB get pages of their own
@@ -182,7 +182,7 @@ Nothing ran in the game. The evidence, the ruling-out and the diagnostic are in 
   - `build-merged\`: `stellaris_mt.dll` `2d446e23b8b594dc8e16417d7e68da66b0ea063cff83184f6d825c1ac416acbb`,
     `winmm.dll` `5fa32c28cc62ede12b967211d9d0b52ee86083c1b8dace4a6bc8939fc5e617d7`, `stellaris_mt.ini` `b45c79e6…` (writes
     `freed_block_guard = off`). Suite: 86 of 86 (`research/private/4_6_0_6b23d65a/validation_build-merged.json`).
-  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_C-108/` (C-108's `6ce96eb3…`, `17955e11…`,
+  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_C-108/` (the earlier `6ce96eb3…`, `17955e11…`,
     `ca710a0f…`, its suite record and `SHA256SUMS`), which is also what the game folder holds. It replaces
     `rollback_build-merged_B-37/`, deleted (5 files, 7,061,579 bytes).
   - **Not deployed to the game folder:** the Star is mid-series on the deployed `6ce96eb3` (the `mimalloc_heap = off`
@@ -193,7 +193,7 @@ Nothing ran in the game. The evidence, the ruling-out and the diagnostic are in 
   `tools/hook_overlaps.py`, `tools/i3_audit.py`, the guard's lines in `tools/build.ps1` and `tools/test.ps1`;
   FEATURES.md, CHANGELOG and BACKLOG I12's status.
 
-## 2026-11-29 (C-108, Caspar): the modded load crash (I12): an engine race locked; the crashes' writer not found
+## 2026-11-29: the modded load crash (I12): an engine race locked; the crashes' writer not found
 
 Nothing ran in the game. The two crashes, the race, the fix, the proof and the Star's next runs are in
 `research/C-108 Modded Boot Crash.md`.
@@ -237,7 +237,7 @@ Nothing ran in the game. The two crashes, the race, the fix, the proof and the S
   - `build-merged\`: `stellaris_mt.dll` `6ce96eb3c5f841c612a6dc484e7149da467130aeeeb5d8f67af95ff4898e6ec4`, `winmm.dll`
     `17955e11b545ea841234fbe02d33362d7018e634f1746f1f5b6d124be3425132`, `stellaris_mt.ini` `ca710a0f…`. Suite: 85 of 85
     groups passed (`research/private/4_6_0_6b23d65a/validation_build-merged.json`).
-  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_B-37/` (B-37's `e299d5b5…`, `2eccb28b…`,
+  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_B-37/` (the earlier `e299d5b5…`, `2eccb28b…`,
     `ca710a0f…`, its suite record and `SHA256SUMS`). It replaces `rollback_build-merged_C-107/`, deleted
     (5 files, 7,040,074 bytes).
 - **For the Star:** boot `build-merged` with the 61 mods at least 6 times. A crash now leaves a full dump; if one comes,
@@ -252,12 +252,12 @@ Nothing ran in the game. The two crashes, the race, the fix, the proof and the S
   - the 4.6.0 manifest's `mimalloc_heap`; `research/C-108 Modded Boot Crash.md` (new); README's mimalloc row,
     CHANGELOG, and BACKLOG I12's status.
 
-## 2026-11-29 (B-37, Balthazar): the I13 writer, audited; not named; the report now names the free site
+## 2026-11-29: the I13 writer, audited; not named; the report now names the free site
 
 Nothing ran in the game. The runs, the audit table and the proof are in `research/I13 Writer.md`.
 
-- **The evidence.** Step P with C-106's DLL `949c8a14` crashed at day 1,538 with `mimalloc_heap` on, and ran 50 years
-  clean with only that bit off. C-107's `515a74dc` (checked free lists) ran 3,649 days with no corruption reported and
+- **The evidence.** Step P's DLL `949c8a14` crashed at day 1,538 with `mimalloc_heap` on, and ran 50 years
+  clean with only that bit off. The earlier `515a74dc` (checked free lists) ran 3,649 days with no corruption reported and
   no dump. So: most likely a rare write after free that the Win32 heap tolerates. A double free would most likely have
   ended the 50-year run.
 - **The audit.** Every default-on feature the item lists, plus `split_enablers` (all 11 direct callers of the message
@@ -275,15 +275,15 @@ Nothing ran in the game. The runs, the audit table and the proof are in `researc
   each, recorded in `validation_build-balthazar.json` and `validation_build-merged.json`.
   - `build-merged\`: `stellaris_mt.dll` `e299d5b5324bdf163b7a5f3ceea10a5e4dc0fc14c61c75c052264f27887ef48d`, `winmm.dll`
     `2eccb28bee4c243a4b6c5193c283886500b2303f34c667ae1f47d778a06e0803` (loader source unchanged; its bytes differ from
-    C-107's build), `stellaris_mt.ini` `ca710a0f…`, unchanged. `build-balthazar\` DLL `eb4f75ac…`.
-  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_C-107/` (C-107's `515a74dc…`, `c916fc95…`,
+    the earlier build), `stellaris_mt.ini` `ca710a0f…`, unchanged. `build-balthazar\` DLL `eb4f75ac…`.
+  - Rollback: `research/private/4_6_0_6b23d65a/rollback_build-merged_C-107/` (the earlier `515a74dc…`, `c916fc95…`,
     `ca710a0f…`, its suite record and `SHA256SUMS`). It replaces `rollback_build-merged_C-106/`, deleted (5 files,
     6,967,929 bytes).
 - Files, mine: `src/heap_swap.cpp`, `src/heap_swap.hpp`, `src/extension.cpp` (the heap_swap_watch block),
-  `tests/heap_swap_test.cpp`, `research/I13 Writer.md` (new), the C-107 note's last section, BACKLOG I13, CHANGELOG,
+  `tests/heap_swap_test.cpp`, `research/I13 Writer.md` (new), the earlier note's last section, BACKLOG I13, CHANGELOG,
   README's mimalloc row.
 
-## 2026-11-29 (C-107, Caspar): the player-path crash in `mi_malloc` (I13), contained, with evidence from now on
+## 2026-11-29: the player-path crash in `mi_malloc` (I13), contained, with evidence from now on
 
 Nothing ran in the game. The disassembly, the suspects ruled out, the fix, the proof and the Star's next steps are in
 `research/C-107 Heap Corruption.md`.
@@ -312,7 +312,7 @@ Nothing ran in the game. The disassembly, the suspects ruled out, the fix, the p
     365 KB heap dump is written.
   - A child that writes to `0x10` dies of `0xC0000005` as before and leaves a 404 KB dump and the line.
   - **Mutation:** linked with the old mimalloc, the test fails with `FAIL: an allocation after a write into a freed
-    block faulted (C-107, …)`.
+    block faulted (…)`.
   - `test_owner_sitting.py` plants an old crash log and checks that it is restored and not taken as this start's.
 - **Cost:** about +30 ns per malloc and free pair in a scratch eight-thread allocator loop (66 to 69 ns before, 94 to
   102 ns after). The Star's step P measures the in-game effect against 0.146 s of main-thread CPU per day.
@@ -334,7 +334,7 @@ Nothing ran in the game. The disassembly, the suspects ruled out, the fix, the p
   - step P's evidence handling in `tools/owner_sitting.ps1` and its test case;
   - README's mimalloc row, RELEASE_README's crash section, CHANGELOG, and BACKLOG I13.
 
-## 2026-11-29 (M-69, Melchior): the player install in the sitting kit, and the release folder
+## 2026-11-29: the player install in the sitting kit, and the release folder
 
 Nothing ran in the game.
 
@@ -354,12 +354,12 @@ Nothing ran in the game.
 - **`tools/package_release.ps1 -BuildDirectory <build>`** writes `release\` (now in `.gitignore`): the three files as
   tested, `SHA256SUMS`, and `RELEASE_README.md` with the version and hashes. It needs a passing suite record for that
   DLL, and refuses a folder holding anything it did not make. It does not zip or publish. A run on `build-merged` against
-  its real record gave the M-68 hashes (`99bebd44…`, `c9dbdd1a…`, `ca710a0f…`), and `sha256sum -c` passed.
+  its real record gave the earlier hashes (`99bebd44…`, `c9dbdd1a…`, `ca710a0f…`), and `sha256sum -c` passed.
 - **Defender:** in an unexcluded folder, the ML check quarantined our `winmm.dll` as `Trojan:Win32/Bearfoos.A!ml`
   (00:11). The sitting test's worlds now live in `<build>\owner_sitting_worlds\`, inside the project exclusion. Players
   will meet this; `RELEASE_README.md` already covers the exclusion.
 - **The stand-in game** (`tests/owner_sitting_fake_game.cpp`) now imports winmm, and has the game's MSVC start shape
-  (linked `-Wl,-e,fake_entry`), so Caspar's new loader (C-106) finds its WinMain. It also gained a start-up exit with a
+  (linked `-Wl,-e,fake_entry`), so the new loader finds its WinMain. It also gained a start-up exit with a
   WER folder, a missed pause, and an unloaded extension.
 - **Proof.**
   - `tests/test_owner_sitting.py` has six new cases: player install, loader not started, DLL gone, start-up exit (both
@@ -371,7 +371,7 @@ Nothing ran in the game.
     release files, which matters only when a run fails part way.
 - **The recorded suite on `build-melchior`:** `research/private/4_6_0_6b23d65a/validation_build-melchior.json`, `passed`,
   83 of 83 groups, under pwsh 7, while the Star's game ran. The DLL is `3a189744…6e4fe7` and the loader `12796034…`, from
-  the unmodified `tools\build.ps1` with Caspar's and Balthazar's work in flight at 00:47. Its one warning is the old
+  the unmodified `tools\build.ps1` with the other agents' work in flight at 00:47. Its one warning is the old
   `fleet_intel_cache_test.cpp:161`. The later test-only fix (`pe.close()`) was re-run on its own: it passes.
 - Files, mine:
   - `tools/owner_sitting.ps1`, `tools/package_release.ps1` (new);
@@ -380,7 +380,7 @@ Nothing ran in the game.
 - Shared, in small blocks: the stand-in's line in `tools/build.ps1`, two rows in `tools/test.ps1`, `.gitignore`,
   TESTING, CHANGELOG, and BACKLOG I4's status.
 
-## 2026-11-29 (B-36, Balthazar): the in-game crash of the release defaults (I11) found and fixed
+## 2026-11-29: the in-game crash of the release defaults (I11) found and fixed
 
 Nothing ran in the game. The minidump decode, the feature-by-feature verdicts, the fix and its proof are in
 `research/I11 Crash.md`.
@@ -419,17 +419,17 @@ Nothing ran in the game. The minidump decode, the feature-by-feature verdicts, t
   dry run is the one group still to run with the game closed. Report:
   `research/private/4_6_0_6b23d65a/validation_build-balthazar.json`, which reads `failed` for that refusal only.
 - **The loader in `build-balthazar` is HEAD's,** which still has the I10 startup crash. Test this DLL by injection, or
-  wait for the integration with C-106.
+  wait for the integration.
 - Docs: `research/I11 Crash.md` (new), `research/Colony Monthly Batch.md`, the README's colony batch row and CHANGELOG.
 
-## 2026-11-29 (C-106, Caspar): the loader's startup crash (I10) found and fixed
+## 2026-11-29: the loader's startup crash (I10) found and fixed
 
 Nothing ran in the game. The cause, the evidence and the tests are in `research/I10 Loader Start.md`.
 
 **The cause.** The loader started the extension at the game's entry point, before Microsoft's static C runtime had set
 its heap global (`__acrt_heap`, `0x3336fd0`). The configure steps of `alloc_cache` (the probe `operator new`) and
 `save_fast_format` (the engine's `sprintf`) call the game. The first one then ran `HeapAlloc(NULL)`, which faults at
-`RtlAllocateHeap+0x27`, the owner's `ntdll +0x31267`. The new loader test reproduces this exactly on the old M-68
+`RtlAllocateHeap+0x27`, the owner's `ntdll +0x31267`. The new loader test reproduces this exactly on the old change
 loader: `0xC0000005`, the same three-line log, and the same instruction under `lldb`.
 
 **The fix.**
@@ -452,13 +452,13 @@ loader: `0xC0000005`, the same three-line log, and the same instruction under `l
 **The build.** `build-caspar\`, by `tools\build.ps1 -OutputDirectory build-caspar`, at 00:55 on 2026-11-29:
 - `winmm.dll` `90ff1ea008e74648…`;
 - `stellaris_mt.dll` `04ef670ffd353190…`;
-- `stellaris_mt.ini` `ca710a0f116d88d4…`, the release defaults, the same file as M-68's.
+- `stellaris_mt.ini` `ca710a0f116d88d4…`, the release defaults, the same file's.
 
-The tree is shared, so this DLL also carries Balthazar's B-36 colony-batch edits as they stood at that moment. The
-DLL with only the C-106 guard was `bffcc1f81e861be7…`. The full suite passed 83 of 83
+The tree is shared, so this DLL also carries the earlier colony-batch edits as they stood at that moment. The
+DLL with only the earlier guard was `bffcc1f81e861be7…`. The full suite passed 83 of 83
 (`research/private/4_6_0_6b23d65a/validation_build-caspar.json`).
 
-**Integration (Caspar, second to finish).** `build-merged\` now holds C-106 and B-36 together, with every release
+**Integration (second to finish).** `build-merged\` now holds earlier changes together, with every release
 default on, built by the unmodified `tools\build.ps1 -OutputDirectory build-merged`:
 - `winmm.dll` `8d6b6672ee1f165411b7e2c6bfd1ba1f0a332076380adcce29c2fee1039891b9`;
 - `stellaris_mt.dll` `949c8a144b64296fcd36d5ad740f2dda5a526caa78e6d7b48d37b89766df8058`;
@@ -468,11 +468,11 @@ The full suite passed 83 of 83 (`research/private/4_6_0_6b23d65a/validation_buil
 - The first run stopped at `path_cache_test`'s check "the world really changed (witness)". That test is untouched by
   either fix, and it passed 15 of 15 times run alone and in the rerun. The check moves the world by a different step
   from the one its route was chosen with, after a multi-threaded section, so it can very occasionally hold. It is a
-  pre-existing intermittent check: Balthazar's to harden.
-- The one rollback is M-68's three files and report, in
+  pre-existing intermittent check: the to harden.
+- The one rollback is the earlier three files and report, in
   `research/private/4_6_0_6b23d65a/rollback_build-merged_M-68/` (with `SHA256SUMS`).
 
-## 2026-11-27 (M-68, Melchior): the save split on by default, 62 sections parallel
+## 2026-11-27: the save split on by default, 62 sections parallel
 
 The Star's go from the sitting's save watch (`research/private/4_6_0_6b23d65a/owner_sitting_2026-11-27_0829/star_go.json`:
 134 windows, none refused, 62 of 71 sections clean). Nothing ran in the game.
@@ -486,7 +486,7 @@ The Star's go from the sitting's save watch (`research/private/4_6_0_6b23d65a/ow
   for the session (`save_split.cpp`, unchanged).
 - `build-merged\` rebuilt with the unmodified `tools\build.ps1` (one warning, the old `fleet_intel_cache_test.cpp:161`):
   DLL `c9dbdd1a12cece3f29335ae9a7fa0f10072aaa98ebe158c3fb21e827279418fc`. Its `stellaris_mt.ini` has `save_split = on`;
-  `smt_settings 4_6_0_6b23d65a --mask` reads `0xf0ff3fff7ffff16f,0x7c0001e0001a` (C-105's plus bit 46). No
+  `smt_settings 4_6_0_6b23d65a --mask` reads `0xf0ff3fff7ffff16f,0x7c0001e0001a` (the earlier plus bit 46). No
   `stellaris_mt_save_parallel.ini` ships, so the manifest's flags decide.
 - The recorded run `research/private/4_6_0_6b23d65a/validation_build-merged.json` reads `passed`, 80 of 80 groups,
   under pwsh 7.6 with Stellaris closed, against that DLL.
@@ -494,7 +494,7 @@ The Star's go from the sitting's save watch (`research/private/4_6_0_6b23d65a/ow
 - Still for a live test: a save written with the split against one written without it at the same paused moment,
   byte for byte, and the save pause in the profile.
 
-## 2026-11-27 (C-105, Caspar): projects and diplomacy on by default
+## 2026-11-27: projects and diplomacy on by default
 
 The Star's go from the sitting (`research/Sitting 2026-11-27.md`, *Second round*). Nothing ran in the game.
 
@@ -509,7 +509,7 @@ The Star's go from the sitting (`research/Sitting 2026-11-27.md`, *Second round*
 - `FEATURES.md` regenerated (63 features on by default); CHANGELOG, TESTING (second-word bits 2 to 6) and README's
   pieces row say the two are on.
 
-## 2026-11-27 (M-67, Melchior): the save watch's crash found and fixed (the world stop); CPU per game day in the kit
+## 2026-11-27: the save watch's crash found and fixed (the world stop); CPU per game day in the kit
 
 `research/Save Watch Crash.md` has the evidence, the fix, the proof, what is left and the Star's re-run line. Nothing
 ran in the game.
@@ -517,7 +517,7 @@ ran in the game.
 **The crash.** The Windows Application log has it at 03:53:28: `stellaris.exe` died in **CoreMessaging.dll**
 (10.0.26100.9818), exception `0xe0464645` (its fail-fast) at `+0x52094`. No game crash report was written.
 - `galactic_object`'s `save_section` line was written, so its window closed, and the game died in the next one.
-- The mechanism is the one C-101 named: with the heap fence, a system call into a fenced page fails rather than
+- The mechanism is the one an earlier change named: with the heap fence, a system call into a fenced page fails rather than
   trips. `tests/world_stop_test.cpp` reproduces it: a file read into a read-only page returns `ERROR_NOACCESS`.
 - The 4,992 country windows (17 minutes fenced) never met it: they run on the main thread inside the daily tick, which
   is not pumping input. During a save, the input threads run while one thread saves.
@@ -560,7 +560,7 @@ step C watch the save alone.
   mutations.
 - `tools/i3_audit.py` allows `save_split.cpp`'s save-watch line: a second `CreateFileW`, plus `WriteFile` and
   `GetModuleFileNameW`, and the owned file `stellaris_mt_save_watch.jsonl`, diagnostic only. It passes with 11
-  mutations caught. This was the one failing group in Caspar's `build-merged` run.
+  mutations caught. This was the one failing group in the first agent's `build-merged` run.
 - **The recorded suite on `build-melchior`:** `research/private/4_6_0_6b23d65a/validation_build-melchior.json`,
   `passed`, 80 of 80 groups, DLL `6163ac3f…abfaebf`, from the unmodified `tools\build.ps1` with every worker's work of
   06:14. Its one warning is the old `tests/fleet_intel_cache_test.cpp:161`.
@@ -580,7 +580,7 @@ step C watch the save alone.
   - `tools/i3_audit.py`: the save-watch line's file APIs and file name;
   - TESTING, OWNER_SITTING and CHANGELOG.
 
-## 2026-11-27 (B-35, Balthazar): what the modded build still spends its time on; one GUI pass a day
+## 2026-11-27: what the modded build still spends its time on; one GUI pass a day
 
 `research/Modded Hotspots.md` has the ranking and the fix. Nothing ran in the game.
 
@@ -606,15 +606,15 @@ step C watch the save alone.
   - `hook_overlaps.py` passes on the release defaults and on `--all`.
 - **Recorded runs.**
   - `build-balthazar\` (DLL `61a66e38…cd41eca`, `validation_build-balthazar.json`): 76 of 79 groups passed.
-  - The 3 failures were other lanes' work in flight at that moment: Caspar's write-watch test; the lifecycle audit on
-    Melchior's new `world_stop.cpp` thread (Melchior updated the audit at 05:58 and it passes now); and the I3 audit on
-    Melchior's `save_split.cpp` file calls (still failing on the current tree).
-  - The groups ran from a scratch copy of `test.ps1` that records a failed group and goes on, as in B-34.
-- **`build-merged\`.** Rebuilt at 05:55 (DLL `ea603c3c…2e12b5`, `frame_day_batch = on` in its INI). Caspar rebuilt it again
-  at 05:58 under C-104, which holds that folder. My recorded run on it raced his build, so his run is the record. The
+  - The 3 failures were other lanes' work in flight at that moment: the write-watch test; the lifecycle audit on
+    the new `world_stop.cpp` thread (the third agent updated the audit at 05:58 and it passes now); and the I3 audit on
+    the third agent's `save_split.cpp` file calls (still failing on the current tree).
+  - The groups ran from a scratch copy of `test.ps1` that records a failed group and goes on, as.
+- **`build-merged\`.** Rebuilt at 05:55 (DLL `ea603c3c…2e12b5`, `frame_day_batch = on` in its INI). The first agent rebuilt it again
+  at 05:58 under an earlier change, which holds that folder. My recorded run on it raced his build, so his run is the record. The
   sources his build compiles include this feature.
 - **Next targets, ranked in the note.** The fleet movement pass `0xf4cec0` (6 % of the modded main thread). At `0xc93ad7`
-  the AI weight cache's path costs what the engine routine did on this save (Caspar's feature).
+  the AI weight cache's path costs what the engine routine did on this save (the feature).
 
 Files, mine: `src/frame_day_batch.*`, `tests/frame_day_batch_test.cpp`, `tools/frame_day_batch.py`,
 `tools/hotspot_compare.py`, `tests/test_hotspot_compare.py`, `research/Modded Hotspots.md`. Shared, my blocks only:
@@ -622,9 +622,9 @@ Files, mine: `src/frame_day_batch.*`, `tests/frame_day_batch_test.cpp`, `tools/f
 manifests, `build.ps1`, `test.ps1`, `hook_overlaps.py`, `adapter_test.cpp`, FEATURES.md (regenerated), CHANGELOG,
 TESTING.
 
-## 2026-11-27 (C-104, Caspar): projects and diplomacy, every shared write named; owned memory; the fence's holes
+## 2026-11-27: projects and diplomacy, every shared write named; owned memory; the fence's holes
 
-`research/Country Daily Split.md`, *C-104*, has the sites and the reasoning; `research/A3 Diagnostic Run.md`, *The
+`research/Country Daily Split.md`, *an earlier change*, has the sites and the reasoning; `research/A3 Diagnostic Run.md`, *The
 narrow re-verify*, has the run for the Star. Nothing ran in the game.
 
 - **Every non-RNG shared write of the two pieces is the empire's own or the thread's own.** Projects: `0x8e3377` (a
@@ -655,7 +655,7 @@ log (not this item's lane). The sitting's A3 log beside the DLL was renamed `ste
 Shared files, my entries only: `src/build_adapter.hpp` (two structs, two fields), `tools/generate_build_adapters.py`
 (check and literal), the 4.6.0 manifest (`owned_lists`, `thread_scratch`), `TESTING.md`, `CHANGELOG.md`.
 
-## 2026-11-27 (M-66, Melchior): cache invalidation on load and new game (I8, second half); the game epoch
+## 2026-11-27: cache invalidation on load and new game (I8, second half); the game epoch
 
 **Seven features could serve an old game's answer** after a load in the same process at the same day count, when the
 new game reuses addresses and ids. Each now listens to one signal, **the game epoch** (`src/game_epoch.hpp`):
@@ -689,13 +689,13 @@ epoch differs.
 this either.
 
 **Files of other lanes, by small blocks.**
-- Caspar: `research_cadence.cpp` (the epoch in `forget_if_rewound`); `research_split.cpp`, `country_pieces.cpp` and
+- `research_cadence.cpp` (the epoch in `forget_if_rewound`); `research_split.cpp`, `country_pieces.cpp` and
   `ships_monthly.cpp` (pass and value days become day keys; their unused `never` constants are removed); a load case
   in each of their four tests.
 - Shared: `build_adapter.hpp`, the generator, `extension.cpp`, `build.ps1`, `test.ps1`, `hook_overlaps.py` and the
   4.6.0 manifest.
 
-## 2026-11-27 (C-103, Caspar): pre-sitting integration (I9), the Star's go
+## 2026-11-27: pre-sitting integration (I9), the Star's go
 
 - **`tools/star_go.py <results folder>`** reads step C's log (`step_C/a3_combined.jsonl`) and the kit's analysis of it,
   checks they agree (verdict, accesses, other threads, shared targets and windows, per candidate and run), and writes
@@ -721,7 +721,7 @@ this either.
 Shared files, my entries only: `tools/analyze_write_watch.py`, `tools/test.ps1` (one row), `tests/test_owner_sitting.py`
 (one case), `tests/owner_sitting_fake_inject.ps1`, TESTING, CHANGELOG, `research/A3 Diagnostic Run.md`.
 
-## 2026-11-27 (B-34, Balthazar): lifecycle robustness of every hook (I8)
+## 2026-11-27: lifecycle robustness of every hook (I8)
 
 `research/Lifecycle Robustness.md` has the verdict per feature and the five stages (injection mid-game, load and menu,
 new game, the multiplayer latch, exit).
@@ -741,11 +741,11 @@ new game, the multiplayer latch, exit).
 - **Not shown:** nothing ran in the game; per-feature menu behaviour outside the path group is by reading plus the audit;
   the static destructors at exit and the rebuild-while-hashing guard are untested.
 
-**Recorded full run (owed from B-33):** `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`, 75 of 75 groups with the owned-process injection test, DLL `8a9f6796…c74fb8` from the unmodified `tools\build.ps1` into `build-balthazar\`, with Caspar's and Melchior's work of that moment in it. It covers B-32's `path_keep_days`, B-33's `route_line_throttle` and B-34's lifecycle audit. The groups ran from a scratch copy of `tools/test.ps1` that records a failed group and goes on (the project's own script stops at the first failure); every group passed, so the two scripts give the same verdict. Earlier in the session the build was blocked by other workers' in-flight sources, and the I3 audit failed once on Melchior's save-split file name before he fixed it.
+**Recorded full run (owed):** `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`, 75 of 75 groups with the owned-process injection test, DLL `8a9f6796…c74fb8` from the unmodified `tools\build.ps1` into `build-balthazar\`, with the other agents' work of that moment in it. It covers the earlier `path_keep_days`, the earlier `route_line_throttle` and the earlier lifecycle audit. The groups ran from a scratch copy of `tools/test.ps1` that records a failed group and goes on (the project's own script stops at the first failure); every group passed, so the two scripts give the same verdict. Earlier in the session the build was blocked by other workers' in-flight sources, and the I3 audit failed once on the save-split file name before he fixed it.
 
 Shared files, my entries only: `tools/test.ps1` (one `Invoke-RecordedTest` row for the audit).
 
-## 2026-11-27 (C-102, Caspar): A7 option 1 built, off by default (the enablers, four pieces); the sub-page fence; target #4 built
+## 2026-11-27: A7 option 1 built, off by default (the enablers, four pieces); the sub-page fence; target #4 built
 
 `research/Country Daily Split.md`, *A7*, has the design and the evidence. Nothing here was run in the game.
 
@@ -801,12 +801,12 @@ ships are not fenced, and every own write is stepped, so only the profile can sa
 - 20 of 20 source mutations caught, from scratch copies: 11 of the enablers and pieces, 4 of the fence, 5 of ships
   monthly. `country_safety_net_test` and `research_split_test` still pass.
 - `tools/hook_overlaps.py` passes on both builds, with the defaults and with every feature. `FEATURES.md` regenerated.
-- The unmodified `tools\build.ps1 -OutputDirectory build-merged` built clean (one warning, Melchior's known
+- The unmodified `tools\build.ps1 -OutputDirectory build-merged` built clean (one warning, the known
   `tests/fleet_intel_cache_test.cpp:161`), DLL `fa394efb…5856b88`, with every worker's work of that moment. The
   recorded run `research/private/4_6_0_6b23d65a/validation_build-merged.json` reads **failed**: 56 of 57 groups passed,
   including this item's four and the owned-process injection test. It stopped at `path_cache_test` ("a new game starts
-  with none of the old game's paths"), Balthazar's B-32 work, whose source and test changed during the build. The 18
-  groups after it, run by hand on the same folder, pass, except the I3 audit. It fails on Melchior's in-flight
+  with none of the old game's paths"), the earlier work, whose source and test changed during the build. The 18
+  groups after it, run by hand on the same folder, pass, except the I3 audit. It fails on the in-flight
   `save_split` list file (`stellaris_mt_save_parallel.ini`, its CreateFileW/ReadFile, and a second
   GetModuleFileNameW). Neither failure touches this item's code. The recorded run needs repeating once both land.
 
@@ -818,16 +818,16 @@ and the two discovery reports. Changed: `src/country_safety_net.*`, `src/researc
 `tests/settings_file_test.cpp`, `tests/test_merged_build.py`, `FEATURES.md`, README, TESTING, CHANGELOG,
 `research/Country Daily Split.md`, `research/Serial Targets.md`, `research/A3 Diagnostic Run.md`.
 
-## 2026-11-27 (M-65, Melchior): the save watch (choice `save`), the save split (second word, bit 46, `save_split`, off), the sitting reordered
+## 2026-11-27: the save watch (choice `save`), the save split (second word, bit 46, `save_split`, off), the sitting reordered
 
 **The save's sections.** `tools/save_sections.py` derives them from the gamestate writer `0x2e0c80`. The writer makes 74
 slot-1 calls (`call [rax+8]`), and **71 are sections**: each passes the writer by `mov rdx, rdi` right before the call.
-The other three are two predicates and a nested date write, which M-64 counted in. Each section's run (6 to 13 bytes,
+The other three are two predicates and a nested date write, which an earlier change counted in. Each section's run (6 to 13 bytes,
 whole instructions, no branch into it) and its register moves are in the manifest's `save_sections`.
 `tests/test_save_sections.py` catches 9 of 9 wrong manifests. `research/Main Thread Offload.md` section 3 has the
 detail.
 
-**One mechanism, two uses** (`src/save_split.hpp`). Every section site is a mid-routine hook (M-58's framework, in
+**One mechanism, two uses** (`src/save_split.hpp`). Every section site is a mid-routine hook (the earlier framework, in
 page-sized groups). Its handler replays the run's moves and makes the call itself. The gamestate writer is hooked too,
 to open and close a save's session.
 
@@ -835,7 +835,7 @@ to open and close a save's session.
   country candidate. Each section's Write runs in its own window, with no subject country. With `heap` the window
   fences everything but the section's output, and each window ends with a `save_section` line.
   `tools/analyze_write_watch.py` gives a verdict per `save:<key>` and lists the watched, clean sections under
-  `save_parallel`. Only `clean` counts, and a section with no window is never listed. Done through Caspar's watch, in
+  `save_parallel`. Only `clean` counts, and a section with no window is never listed. Done through the watch, in
   additive blocks, after agreeing the seam with him.
 - **The split** (`save_split`, Feature2 bit 46, evidence-gated so off by default). A parallel section is deferred at
   its site with a copy of the writer. When the writer returns, the deferred sections run on the worker pool into
@@ -850,7 +850,7 @@ to open and close a save's session.
   No manifest section is parallel yet. For the sitting, `stellaris_mt_save_parallel.ini` beside the DLL replaces the
   flags without a rebuild.
 
-**Proof.** `tests/save_sections_test.cpp` runs on the engine's own writer routines (Caspar's `save_writer.bin`)
+**Proof.** `tests/save_sections_test.cpp` runs on the engine's own writer routines (the first agent's `save_writer.bin`)
 behind the fast writer's hooks:
 - 2,000 splices equal a naive build;
 - the mid-routine path makes the run's call and restores the bytes;
@@ -878,11 +878,11 @@ refused go.
 section's text depends only on the state: the first live save with the split on shows it. And the gain in the save
 pause, which is unmeasured.
 
-**Owned.** My `tools/build.ps1` line for the test went in before the test compiled, and it stopped B-33's 01:22 full
+**Owned.** My `tools/build.ps1` line for the test went in before the test compiled, and it stopped the earlier 01:22 full
 build at that line. The test compiles now. I also ran one read-only `git status` in this project against the item's
 "never run git"; nothing was changed by it.
 
-## 2026-11-27 (B-33, Balthazar): A8's GUI half mapped; route lines throttled (second word, bit 23, `route_line_throttle`)
+## 2026-11-27: A8's GUI half mapped; route lines throttled (second word, bit 23, `route_line_throttle`)
 
 `research/Main Thread GUI.md` has the map and the ranking.
 
@@ -890,7 +890,7 @@ build at that line. The test compiles now. I also ran one read-only `git status`
   - the in-game idler's frame `0x3ce320` and its per-frame slots `+0x110` and `+0x130`;
   - `RenderFrame` `0x2e6fb0` from the tick's 35 render-if-due sites, capped at 10 frames a second by `render_cap`.
 
-  So no GUI work runs beside a tick. Moving it to a worker while the tick goes on would race (B-31). Only a fork-join
+  So no GUI work runs beside a tick. Moving it to a worker while the tick goes on would race. Only a fork-join
   inside the frame, or less work, can help.
 - **The ranking.** Eleven pieces, ranked by main-thread time:
   - the route lines (built);
@@ -910,11 +910,11 @@ build at that line. The test compiles now. I also ran one read-only `git status`
 - `tools/path_cache.py` finds the two route sites from the instructions (a fleet site under a walk of the idler's
   selection) and checks the manifest.
 - `tests/path_cache_test.cpp` passes 24 route cases and 2 more refusals.
-- 6 of 6 route mutations caught (with B-32's 21: 27 of 27 against the final source).
-- Full recorded run: not possible at close. At 01:20 the tree did not link (Caspar's C-102 sources were not yet
+- 6 of 6 route mutations caught (with the earlier 21: 27 of 27 against the final source).
+- Full recorded run: not possible at close. At 01:20 the tree did not link (the earlier sources were not yet
   on `tools/build.ps1`'s DLL line). Once he added them, the unmodified `tools\build.ps1 -OutputDirectory build-balthazar`
-  built and linked the DLL with this work in it (`a49d2084…4518d4`, 01:22). It then stopped at Melchior's in-flight
-  save sections test (`build.ps1:167`, M-64), before the test binaries. The B-34 run below is the record for B-33 too.
+  built and linked the DLL with this work in it (`a49d2084…4518d4`, 01:22). It then stopped at the in-flight
+  save sections test (`build.ps1:167`), before the test binaries. The earlier run below is the record for an earlier change too.
 
 Shared files, my entries only:
 - `PathCacheLayout::route_sites`, the generator's path cache section, the manifest's `route_sites` and the new feature
@@ -928,7 +928,7 @@ Not done:
   (`save_split`, `piece_*`), which have no recorded test group yet.
 - The framework frame and the widget tree were not taken apart.
 
-## 2026-11-27 (M-64, Melchior): A8 first half mapped; the AI already runs on the workers; the save split routed to the heap watch; kit fix for the heap fence
+## 2026-11-27: A8 first half mapped; the AI already runs on the workers; the save split routed to the heap watch; kit fix for the heap fence
 
 **A8, AI evaluations, messages and the save.** The note is `research/Main Thread Offload.md`. Every fact in it is
 re-derived from the executable by `tools/main_thread_offload.py`. `tests/test_main_thread_offload.py` (in `test.ps1`)
@@ -940,11 +940,11 @@ catches 16 of 16 mutations: 12 wrong claims, and 4 byte changes to in-memory cop
   set to 0, or one core, makes the AI serial. What stays on the main thread is the activation lookup and the AI's
   commands, which are actions.
 - **Messages: not worth moving.** The post wrapper `0x3c2770` deletes an AI empire's message, and posting the player's
-  messages is a short duplicate check and an append. The cost is tens of microseconds a day. Display belongs to B-33.
+  messages is a short duplicate check and an append. The cost is tens of microseconds a day. Display belongs to an earlier change.
 - **Save: mapped, not built.** This corrects C10: the game waits for the whole write, so no snapshot is needed. The
   gamestate writer `0x2e0c80` writes 74 sections, 58 of them database `Write` virtuals. A parallel split into private
   memory files, spliced back in order, would produce the same bytes. It needs the writers' write set, which no
-  standalone test can give. It is routed to the sitting's heap watch as a `save` candidate (Caspar's) plus one save in
+  standalone test can give. It is routed to the sitting's heap watch as a `save` candidate (the first agent's) plus one save in
   step C. No feature bit was used: Feature2 bits 46 and 47 are still free.
 
 **Kit fix (Star).** Step C of `tools/owner_sitting.ps1` now watches `research,projects,diplomacy,detection,heap`.
@@ -959,11 +959,11 @@ No DLL code changed and nothing was compiled. No game was launched or injected i
   `tests/owner_sitting_fake_inject.ps1`, and a pointer under C10 in `research/Event Pulses and AI Maths.md`.
 - One line in `tools/test.ps1`.
 
-## 2026-11-27 (B-32, Balthazar): paths kept across days (second word, bit 22, `path_keep_days`)
+## 2026-11-27: paths kept across days (second word, bit 22, `path_keep_days`)
 
 `path_keep_days` is `standalone passed` and on by default with 2^44. A kept AI fleet path now lasts across days until
 something the galaxy search reads changes. Before, `path_day_cache` threw every path away each morning.
-`research/Fleet Performance.md` (B-32) has the map. `tools/path_keep.py`, called by `tools/path_cache.py`, derives it
+`research/Fleet Performance.md` has the map. `tools/path_keep.py`, called by `tools/path_cache.py`, derives it
 and checks the manifest.
 
 - **What the search reads, mapped.** The search `0xb6af10` reads:
@@ -987,10 +987,10 @@ and checks the manifest.
 - **Wars, borders, access, storms.**
   - Wars and access reach the search through the tables, so a kept path is what the engine itself computes from the
     same tables.
-  - Borders and hyperlanes: B-29's epoch.
+  - Borders and hyperlanes: the earlier epoch.
   - Storms: their writers' epoch and the storm table's hash.
 
-**Evidence.** `tests/path_cache_test.cpp` keeps B-29's checks, then runs a second phase with `path_keep_days`. The
+**Evidence.** `tests/path_cache_test.cpp` keeps the earlier checks, then runs a second phase with `path_keep_days`. The
 search stand-in reads every input above, and one search in three calls a live routine behind the production entries.
 
 - 36 game days × 4 threads × 600 requests were all equal to the engine's. 55,199 were served, 28,334 of them from
@@ -1000,7 +1000,7 @@ search stand-in reads every input above, and one search in three calls a live ro
 - Live state is seen the next day. The override owner is never carried. A human's fleets are exact.
 - Each entry moves its counter once. Nothing else moves either counter.
 - 21 of 21 source mutations were caught. The live entry hands rax on.
-- Full run: `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`, 68 groups with the owned-process injection test, DLL `8c073818…1c0e03` from the unmodified `tools\build.ps1` into `build-balthazar\`, with Caspar's and Melchior's work of that moment in it. The figures are that run's.
+- Full run: `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`, 68 groups with the owned-process injection test, DLL `8c073818…1c0e03` from the unmodified `tools\build.ps1` into `build-balthazar\`, with the other agents' work of that moment in it. The figures are that run's.
 
 Shared files, my entries only:
 - `PathCacheLayout`, the path cache section of the generator, the manifest's `path_cache` section and the new feature
@@ -1017,7 +1017,7 @@ Not done:
 - Paths through systems where the owner has full intel go through the live scan, and still keep the day.
 - The rebuild-during-hash guard is not exercised by any test.
 
-## 2026-11-27 (M-63, Melchior): I3 audit passed; player docs drafted; A6 #5 and #7 measured against the net, not built
+## 2026-11-27: I3 audit passed; player docs drafted; A6 #5 and #7 measured against the net, not built
 
 **I3, the audit: passed.** `research/I3 Audit.md`. `tools/i3_audit.py` reads the sources `build.ps1` compiles into
 `stellaris_mt.dll`, `winmm.dll` and `smt_inject.exe` (128 files with headers) and the three built binaries. Every file
@@ -1034,7 +1034,7 @@ loader is parked, so it was not changed.
 the Defender exclusion per file, how to check it works from the log, uninstall, what to send with a crash, and the
 feature list in plain words from `FEATURES.md`. It is not released.
 
-**A6 #5 market and #7 armies: recovered, measured, not built.** `research/Market and Armies.md`. The seam with Caspar
+**A6 #5 market and #7 armies: recovered, measured, not built.** `research/Market and Armies.md`. The seam with the first agent
 reserves Feature2 bits 46 and 47; neither is used yet. `tests/safety_net_overhead_benchmark.cpp` (built by
 `build.ps1`) measures a pass of the net: 60 / 105 / 210-300 µs with 64 / 128 / 256 countries fenced, and a break-even
 at about 1 µs of work per item.
@@ -1052,7 +1052,7 @@ launched or injected into. Files: new `tools/i3_audit.py`, `tests/test_i3_audit.
 `tests/safety_net_overhead_benchmark.cpp`, `research/I3 Audit.md`, `research/Market and Armies.md`,
 `RELEASE_README.md`. One line each in `build.ps1` and `test.ps1`, and a section in `research/Serial Targets.md`.
 
-## 2026-11-27 (C-101, Caspar): A7 option 2 built (the write watch's heap fence); option 1 not built, its path found
+## 2026-11-27: A7 option 2 built (the write watch's heap fence); option 1 not built, its path found
 
 **Option 2: the heap fence** (injector word `heap`, `StartConfig::write_watch` bit `0x200`, `watch_heap`). In a watched
 window the watch also fences every committed private read-write region and the executable's writable image pages.
@@ -1072,7 +1072,7 @@ are counted, not traced.
   `tools/hook_overlaps.py` lists the pair as refused.
 - `research/A3 Diagnostic Run.md` now gives the sitting's step C as
   `research,projects,diplomacy,detection,heap`, with the cost and the one risk: a system call that writes a fenced
-  page fails instead of tripping. Melchior's kit change went to the Star to queue.
+  page fails instead of tripping. The kit change went to the Star to queue.
 
 **Found while building it.** Windows' exception dispatch writes a reference count beside every vectored handler
 entry, and those live in the process heap. With them fenced, the first fault deadlocked. A probe
@@ -1097,11 +1097,11 @@ pointer to its count, and the watch now walks the list from its own entry and ke
   shared a page with a vectored handler entry, so the block now has a page of its own.
 - The full recorded run of `research/private/4_6_0_6b23d65a/validation_build-merged.json` reads `passed`: 68 groups,
   the owned-process injection test included, DLL `91375f95…6122e110`, built by the unmodified `tools\build.ps1` into
-  `build-merged\` with every worker's work of that moment. Its one warning is Melchior's
+  `build-merged\` with every worker's work of that moment. Its one warning is the third agent's
   (`tests/fleet_intel_cache_test.cpp:161`). No game was launched.
 
 **Option 1 (whole pieces on the pool, off by default) was not built.** Running research's full update, projects,
-diplomacy or detection on workers needs three things first, and C-101 found the evidence for each.
+diplomacy or detection on workers needs three things first, and an earlier change found the evidence for each.
 `research/Country Daily Split.md`, *A7*, has the detail:
 
 - a per-worker scratch message. AI empires receive no messages, and the build `0x3c2510` hands them the one shared
@@ -1118,10 +1118,10 @@ Target #4's per-object-kind fence belongs to the same work: fleets are about 1.1
   `tests/guard_test.cpp`, `tools/analyze_write_watch.py`, `tools/hook_overlaps.py`, `research/A3 Diagnostic Run.md`,
   `research/Country Daily Split.md`, CHANGELOG.
 
-## 2026-11-26 (C-100, Caspar): I2, the merged build and its recorded run; A6 targets 3, 4, 5 and 7 settled with evidence
+## 2026-11-26: I2, the merged build and its recorded run; A6 targets 3, 4, 5 and 7 settled with evidence
 
 **I2: `build-merged\`.** The unmodified `tools\build.ps1 -OutputDirectory build-merged` built clean. Its one warning is
-in `tests/fleet_intel_cache_test.cpp:161` (an unused variable, Melchior's). The full recorded run of
+in `tests/fleet_intel_cache_test.cpp:161` (an unused variable, the third agent's). The full recorded run of
 `research/private/4_6_0_6b23d65a/validation_build-merged.json` reads `passed`: 67 groups, the owned-process injection
 test included, DLL `5f71f79a…015fc7`, with every worker's work of that moment in it. No game was launched.
 
@@ -1162,10 +1162,10 @@ test included, DLL `5f71f79a…015fc7`, with every worker's work of that moment 
   because the copies did not compile (the `adapters` folder was missing). The write-watch mutant then escaped,
   because the INI never names that feature, so `--mask` was added to catch it.
 - **`test.ps1` fix.** A recorded test's folder argument is now recorded by name. Before, it was hashed as a file, and
-  the run stopped at the owner-sitting test. That test also failed on its own until Melchior removed pwsh 7's
+  the run stopped at the owner-sitting test. That test also failed on its own until the third agent removed pwsh 7's
   `PSModulePath` from its Windows PowerShell children.
 
-**A6 targets 3, 4, 5 and 7.** Read from the installed executable. `research/Serial Targets.md`, *C-100*, has the evidence.
+**A6 targets 3, 4, 5 and 7.** Read from the installed executable. `research/Serial Targets.md`, *an earlier change*, has the evidence.
 None fits the safety net as it stands, so none was built:
 
 - **#7, armies.** The engine already runs the rule for one army in 30 a day. Closed.
@@ -1174,7 +1174,7 @@ None fits the safety net as it stands, so none was built:
 - **#5, market.** A reduction into one shared market object.
 - **#3, galactic community.** A cache, which is C7's.
 
-Melchior has since taken #5 and #7 (Feature2 bits 46 and 47) on the net's public API.
+The third agent has since taken #5 and #7 (Feature2 bits 46 and 47) on the net's public API.
 
 **Files.**
 
@@ -1184,7 +1184,7 @@ Melchior has since taken #5 and #7 (Feature2 bits 46 and 47) on the net's public
   `-ReleaseBuildId`, MinHook for the code patch test), `tools/test.ps1`, README, TESTING, CHANGELOG and
   `research/Serial Targets.md`.
 
-## 2026-11-26 (M-61, Melchior): C7's scripted trigger cache (second word, bit 45) and I7, the one-sitting test kit
+## 2026-11-26: C7's scripted trigger cache (second word, bit 45) and I7, the one-sitting test kit
 
 **Feature2 bit 45 `scripted_trigger_cache`, `standalone passed`.** The scripted trigger class's evaluation (vtable
 `0x27514a0`, slot 3, `0x1af2f60`) is hooked. Inside one country's AI update on a thread (the AI weight cache's window
@@ -1220,7 +1220,7 @@ from its own `$PSHOME` and hashes through .NET, so it runs from Windows PowerShe
 Also: the `threat_cache_test` line in `build.ps1` got `-I "$minhook\include"` and `@objects` (the Star's request).
 
 No game was launched or injected into. The full build and the recorded `test.ps1` run are the merged build's (I2,
-Caspar), which carries every file above.
+The first agent), which carries every file above.
 
 Files: new `src/scripted_trigger_cache.*`, `tools/scripted_trigger_cache.py`, `tests/scripted_trigger_cache_test.cpp`,
 `tools/owner_sitting.ps1`, `tests/owner_sitting_fake_game.cpp`, `tests/owner_sitting_fake_inject.ps1`,
@@ -1229,7 +1229,7 @@ Small scripted additions: `smt_api.hpp`, `feature_names.hpp`, `build_adapter.hpp
 regenerated), both manifests (4.4.6: disabled), `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, README,
 TESTING, CHANGELOG and the research note.
 
-## 2026-11-26 (B-31, Balthazar): A5 work ahead mapped, nothing built; C9's empire and economy panels mapped, nothing built
+## 2026-11-26: A5 work ahead mapped, nothing built; C9's empire and economy panels mapped, nothing built
 
 `research/Work Ahead.md` has the evidence. `tools/work_ahead_map.py` derives it and checks it, and writes
 `research/private/4_6_0_6b23d65a/work_ahead_discovery.json`.
@@ -1263,7 +1263,7 @@ was launched.
 **Files.** New: `research/Work Ahead.md`, `tools/work_ahead_map.py`, and the discovery report in
 `research/private/4_6_0_6b23d65a/`. Changed: this file and `research/Fleet Performance.md` (a pointer).
 
-## 2026-11-26 (C-99, Caspar): A6, the safety net, and the research modifier on it (second word bit 2, research_split)
+## 2026-11-26: A6, the safety net, and the research modifier on it (second word bit 2, research_split)
 
 **The safety net** (`src/country_safety_net.*`) is the country split for engine code that is not proven to write only
 its own country.
@@ -1306,7 +1306,7 @@ its own country.
 - 19 of 19 source mutations caught; two weak checks were found and strengthened.
 - The unmodified `tools\build.ps1 -OutputDirectory build-caspar` built clean. The full recorded run of
   `research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `passed`: 65 groups, the owned-process injection
-  test included, DLL `aeb9d745…caaabd3`, with Balthazar's and Melchior's work of that moment in it.
+  test included, DLL `aeb9d745…caaabd3`, with the other agents' work of that moment in it.
 - No game was launched.
 
 **A3, one combined run.** `research/A3 Diagnostic Run.md` records run 1, which the owner ran in game: outside its own
@@ -1328,7 +1328,7 @@ country, the research subtree writes only the main random generator. What remain
   adapters, `build.ps1`, `test.ps1`, README, TESTING, CHANGELOG, `research/Country Daily Split.md` and
   `research/A3 Diagnostic Run.md`.
 
-## 2026-11-26 (B-30, Balthazar): C9 finished (second word bit 21, galaxy_offscreen_skip; the clock-throttled views need nothing); C11 settled (nothing left to pool)
+## 2026-11-26: C9 finished (second word bit 21, galaxy_offscreen_skip; the clock-throttled views need nothing); C11 settled (nothing left to pool)
 
 **Second word, bit 21 `galaxy_offscreen_skip`, `standalone passed`.** In the galaxy view every known system has a map entry (vtable
 `0x2657b80`). Every frame the engine runs each shown entry's prepare (`0x178dc40`, builds the icon state) and update
@@ -1371,15 +1371,15 @@ Files:
   `research/Memory Pools.md`, and the discovery report and fixture in `research/private/4_6_0_6b23d65a/`.
 - Small additions: `smt_api.hpp`, `feature_names.hpp`, `build_adapter.hpp` (`GalaxyOffscreenLayout`, the last
   `BuildAdapter` field), the generator, both manifests (4.4.6: disabled), `extension.cpp` (`ai_mid_hooks` grows to 9),
-  `build.ps1`, `test.ps1`, README, TESTING step 25, the CHANGELOG and `research/Fleet Performance.md` (B-30).
+  `build.ps1`, `test.ps1`, README, TESTING step 25, the CHANGELOG and `research/Fleet Performance.md`.
 
 Evidence: standalone only. `galaxy_offscreen_test` passed against the regenerated 4.6.0 adapter after the move to the
 second word, and 18 of 18 source mutations were caught. The recorded full run is owed to the merge: the tree did not
-link while Caspar's C-99 was in flight (`research_split.cpp` reads `SafetyNetStats` fields that did not exist yet), and
+link while the earlier was in flight (`research_split.cpp` reads `SafetyNetStats` fields that did not exist yet), and
 the Star takes one recorded full run for everyone at integration (I2). `extension.cpp` with this wiring compiled; only
 the link and that file failed.
 
-## 2026-11-26 (M-60, Melchior): C7 and C8 built (second word, bits 43 and 44); C10 blocked with evidence
+## 2026-11-26: C7 and C8 built (second word, bits 43 and 44); C10 blocked with evidence
 
 **Feature2 bit 43 `pulse_spread` (C7), `standalone passed`.** An AI empire's `on_monthly_pulse_country` fires on day
 `id % 30` of each month and its `on_yearly_pulse_country` on day `(id % 12) * 30 + id % 30` of each year, instead of all
@@ -1410,22 +1410,22 @@ Evidence:
   8 of 8 source mutations caught. A first version of the slot hash mixed the mode in after the multiply, so keys that
   differed in system or country collided for every mode or none; the forced-collision cases found it, and the hash and a
   larger table (1,024 entries thrashed even on the test's 336 keys) replaced it.
-- **No full DLL and no recorded suite run this round, because of Caspar's in-flight C-99.** `tools\build.ps1 -OutputDirectory
+- **No full DLL and no recorded suite run this round, because of the in-flight an earlier change.** `tools\build.ps1 -OutputDirectory
   build-melchior` stops at the DLL link: `extension.cpp` already calls `research_split_*`, `start_parallel_pool` and
   `configure_safety_net`, whose sources are not on the DLL line yet; a scratch copy of the script that adds them stops at
   `research_split.cpp:135` (`SafetyNetStats::stepped_windows` does not exist yet). Every source of this item compiled in
   that DLL command; only the link failed, on those symbols. Rebuilt and passed standalone: `adapter_test` (both
   builds' feature sets, the 4.6.0 second word complete), `settings_file_test` (60 names, one per bit),
-  `pulse_spread_test`, `threat_cache_test`. The full build, `test.ps1` and the injection test are owed once C-99 lands.
+  `pulse_spread_test`, `threat_cache_test`. The full build, `test.ps1` and the injection test are owed once an earlier change lands.
   One read-only `git status` was run by mistake during the item (the rule is never to run git); it changed nothing.
 
 No game was launched or injected into. New files: `src/pulse_spread.*`, `src/threat_cache.*`, `tests/pulse_spread_test.cpp`,
 `tests/threat_cache_test.cpp`, `tools/pulse_spread.py`, `tools/threat_cache.py`, the discovery reports and fixtures in
 `research/private/4_6_0_6b23d65a/`. Small scripted additions: `smt_api.hpp`, `feature_names.hpp`, `build_adapter.hpp`,
-the generator (and the misplaced M-59 build plan `elif`, moved to its own `if`), both manifests (4.4.6: disabled),
+the generator (and the misplaced build plan `elif`, moved to its own `if`), both manifests (4.4.6: disabled),
 `extension.cpp`, `build.ps1`, `test.ps1`, CHANGELOG, TESTING and the research note.
 
-## 2026-11-26 (B-29, Balthazar): B5 day path cache (2^44 path_day_cache) and C9 cursor ETA throttle (2^45 cursor_eta_throttle)
+## 2026-11-26: B5 day path cache (2^44 path_day_cache) and C9 cursor ETA throttle (2^45 cursor_eta_throttle)
 
 Both bits are `standalone passed`. One detour on the general path request `0xf49110` serves both, told apart by
 return address.
@@ -1457,7 +1457,7 @@ engine's request, append and same-system routine at their RVAs, called from all 
 
 The full recorded run of `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`: 59 groups,
 the owned-process injection test included. DLL `f8a0f32c…0f646cc` was built by the unmodified `tools\build.ps1` into
-`build-balthazar\`, with Caspar's and Melchior's work of that moment in it.
+`build-balthazar\`, with the other agents' work of that moment in it.
 
 Two test lessons, both fixed:
 
@@ -1465,15 +1465,15 @@ Two test lessons, both fixed:
 - The first slot hash mixed the last key bytes poorly, and now has a 64-bit finalizer.
 
 One shared-file note: `PathCacheLayout path_cache` sits right after `logistics_class_cache` in `BuildAdapter`, and the
-generator emits it in that place. It moved there when Melchior's `numeric_fixes` landed at the end.
+generator emits it in that place. It moved there when the third agent's `numeric_fixes` landed at the end.
 
 Not done:
 
 - Nothing in the game: the gain is unmeasured.
 - War and storm writers.
-- B5's asynchronous one-tick path (B-28's reasons stand).
+- B5's asynchronous one-tick path (the earlier reasons stand).
 
-Details: `research/Fleet Performance.md`, B-29.
+Details: `research/Fleet Performance.md`.
 
 Files:
 
@@ -1483,7 +1483,7 @@ Files:
   disabled), `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, README, TESTING steps 23 and 24, the
   CHANGELOG and the research note.
 
-## 2026-11-26 (C-98, Caspar): I6: a second mask word; A3: the country write watch built; V1: features 1 to 64 reviewed
+## 2026-11-26: I6: a second mask word; A3: the country write watch built; V1: features 1 to 64 reviewed
 
 **I6, the mask is two 64-bit words.** `Feature` names the first word's bits and `enum class Feature2` the second's
 (`smt_api.hpp`). `FeatureSet` carries both words through the settings file, the installer and the injector; a
@@ -1494,7 +1494,7 @@ first-word mask converts by itself, and a second-word bit cannot be mistaken for
   `"word": 2`; the generator keeps one integer and emits two words.
 - `SMT_ActiveFeatures2` reports the second word. `smt_inject` takes `FEATURES[,FEATURES2]`.
 - The settings file names every feature of both words except the injector-only ones, which it refuses.
-- Ranges in the second word: Caspar 0 to 20, Balthazar 21 to 41, Melchior 42 to 62. Both were told by message.
+- Ranges in the second word: The first agent 0 to 20, the second agent 21 to 41, the third agent 42 to 62. Both were told by message.
 - `guard_test` no longer assumes first-word bit 63 is free (it was taken while this item ran).
 
 **A3, the country write watch (second word, bit 0, `country_write_watch`), `standalone passed`.** It is the runtime
@@ -1553,19 +1553,19 @@ tests `guard_test`, `settings_file_test`, `adapter_test`, `installer_test`, `loa
 
 **Evidence.** The unmodified `tools\build.ps1 -OutputDirectory build-caspar` was clean, and the full recorded run of
 `research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `passed`: 59 groups, the owned-process injection
-test included, DLL `54b00e39…2a24a5f4`, with Balthazar's and Melchior's work of that moment in it. No game was
+test included, DLL `54b00e39…2a24a5f4`, with the other agents' work of that moment in it. No game was
 launched.
 
 After that run, `inject_main.cpp` and `tests/country_write_watch_test.cpp` changed. Both were rebuilt into
 `build-caspar\` with their `build.ps1` lines, with no warnings. `country_write_watch_test` passes in both modes, and so
 does the injection test. `smt_inject` refuses a watch without a choice, and a choice without the watch (exit 2).
 
-A full `build.ps1` run now stops at the DLL link. `extension.cpp` calls Melchior's in-progress `pulse_spread` (M-60),
-and `pulse_spread.cpp` is not in the link line yet. The full run is Melchior's to repeat when M-60 lands.
+A full `build.ps1` run now stops at the DLL link. `extension.cpp` calls the in-progress `pulse_spread`,
+and `pulse_spread.cpp` is not in the link line yet. The full run is the to repeat when an earlier change lands.
 
-## 2026-11-26 (M-59, Melchior): M-58 finished: the build plan pair (2^62, 2^63) and the first numeric port (second word, bit 42); C7 and C8 mapped, not built
+## 2026-11-26: an earlier change finished: the build plan pair (2^62, 2^63) and the first numeric port (second word, bit 42); C7 and C8 mapped, not built
 
-M-58 stopped at its usage limit without a record. What it built is in the code: the mid-routine hook framework
+Stopped at its usage limit without a record. What it built is in the code: the mid-routine hook framework
 (`mid_hook.*`), 2^55 `ai_unmet_monthly` (C6) and five AI ports on it (2^52, 2^53, 2^54, 2^60, 2^61, `ai_mid_fixes.*`).
 Their CHANGELOG and CREDITS lines are written now.
 
@@ -1583,7 +1583,7 @@ every site on 4.6.0:
   the month. The tool's run proof allows that one `call`, because the handler does its work.
 - Skip: the failed check's `je` (6 bytes at `0xccfe5f`) is a mid-routine run with two continuations: `0xccfe65` when
   the check passed, the loop's continue `0xcd02e9` when it failed.
-- Both live in `src/ai_build_plan.*`, not in Balthazar's code-patch table. Their runs join `ai_mid_hooks` in
+- Both live in `src/ai_build_plan.*`, not in the code-patch table. Their runs join `ai_mid_hooks` in
   `extension.cpp` (now 8 slots), so every write, rollback and shutdown restore covers them.
 
 `tests/ai_build_plan_test.cpp` lays the walk, Clear, the item check, ResolveColony and HasQueued out at their own RVAs.
@@ -1610,10 +1610,10 @@ recovered and its cost measured first. Upstream's numeric code is about 9,000 li
 on_action database, reached only through a virtual-base thunk; the engine's own `id % 30` monthly slot; the hostile
 fleet threat estimate `0xcb0bc0` and its callees) and ranks the next steps.
 
-**Evidence.** `tools\build.ps1 -OutputDirectory build-melchior`, unmodified, is clean: DLL `4478eacb…e48517`, with Caspar's
-and Balthazar's work of that moment in it. The recorded `test.ps1` run into
-`research/private/4_6_0_6b23d65a/validation_build-melchior.json` reads `failed`: it stops at Balthazar's in-flight path
-cache test (B-29), which exits with an access violation. A scratch copy of `test.ps1` that records a failed group and goes
+**Evidence.** `tools\build.ps1 -OutputDirectory build-melchior`, unmodified, is clean: DLL `4478eacb…e48517`, with the first agent's
+and the work of that moment in it. The recorded `test.ps1` run into
+`research/private/4_6_0_6b23d65a/validation_build-melchior.json` reads `failed`: it stops at the in-flight path
+cache test, which exits with an access violation. A scratch copy of `test.ps1` that records a failed group and goes
 on ran all 59 groups: 58 passed (the build plan, numeric, mid-routine, adapter table and owned-process injection tests
 among them); only the path cache test failed. No game was launched and no git command changed anything.
 
@@ -1623,7 +1623,7 @@ fixtures in `research/private/4_6_0_6b23d65a/`. Small additions: `smt_api.hpp`, 
 (`AiBuildPlanLayout`, `NumericFixesLayout`), the generator, both manifests (4.4.6: disabled), `extension.cpp`,
 `build.ps1`, `test.ps1`, `adapter_test.cpp` (the 4.4.6 pin), CHANGELOG, CREDITS, TESTING and the prior-art note.
 
-## 2026-11-26 (B-28, Balthazar): fleet row 7 built (2^43 logistics_class_cache); B5 and C9 mapped, not built
+## 2026-11-26: fleet row 7 built (2^43 logistics_class_cache); B5 and C9 mapped, not built
 
 **2^43 `logistics_class_cache`, `standalone passed`.** Task 114's logistics class routine `0xd9a470` depends, after its
 docked test, only on the system's owner and the fleet's owner. The fleet pass only reads the world.
@@ -1672,16 +1672,16 @@ No game was launched. Files:
   22, the CHANGELOG, `research/Fleet Performance.md` and the prior-art note.
 
 **Evidence, and what is missing from it.** `tools\build.ps1 -OutputDirectory build-balthazar`, unmodified, is clean:
-DLL `f4a13111…6a684`, with Caspar's and Melchior's work of that moment in it.
+DLL `f4a13111…6a684`, with the other agents' work of that moment in it.
 
 The recorded `test.ps1` run into `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `failed`. It
-stops at the adapter table, because of Melchior's M-58, which is in flight and not this work: five new bits
+stops at the adapter table, because of an earlier change, which is in flight and not this work: five new bits
 (`ai_unmet_monthly`, `ai_colony_ships`, `ai_construction_ships`, `ai_boss_threat_floor`, `ai_opportunist_wars`) are in
 `all_features` but not yet in the test's 4.4.6 pin. A scratch copy of `test.ps1` that records a failed group and goes
 on ran all 55 groups: 54 passed, the logistics cache test and the owned-process injection test among them, and the
-adapter table failed on that pin alone. One full recorded run is still owed once M-58 lands.
+adapter table failed on that pin alone. One full recorded run is still owed once an earlier change lands.
 
-## 2026-11-26 (C-97, Caspar): P2: seven more stellaris-perf features built (2^33 to 2^39); the faction batch does not apply to 4.6.0
+## 2026-11-26: P2: seven more stellaris-perf features built (2^33 to 2^39); the faction batch does not apply to 4.6.0
 
 All seven are adopted from stellaris-perf (Yidhar, MIT), re-implemented for 4.6.0, and `standalone passed`. Their savings
 in the game are not measured. No game was launched.
@@ -1736,8 +1736,8 @@ evaluation. The scope layout stellaris-perf read on 4.5 holds on 4.6.0; it is pr
 `0x428040`. Details and open risks: `research/AI Weight Cache.md`. Their measurement: the AI phase of a day at
 15.54 → 15.35 ms.
 
-- The hook on the country AI update is new. Melchior's weekly AI hooks the planner that update jumps to; the two
-  stack, because this hook only opens and closes a window around the engine's routine. Melchior was told by message.
+- The hook on the country AI update is new. The weekly AI hooks the planner that update jumps to; the two
+  stack, because this hook only opens and closes a window around the engine's routine. The third agent was told by message.
 - `tools/ai_weight_cache.py` proves three groups of facts. Nineteen wrong manifest values were each refused.
 - `tests/ai_weight_cache_test.cpp` runs the engine's weight routine, country AI update and scope constructor,
   relocated: 3,000 updates agree with the engine's answers.
@@ -1780,20 +1780,20 @@ disabled), `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, README,
 prior-art note.
 
 **Evidence, and what is missing from it.** `tools\build.ps1 -OutputDirectory build-caspar`, unmodified, is clean:
-DLL `cdbdaa4e…3648bd`, with Balthazar's and Melchior's work of that moment in it. The full `test.ps1` run into
+DLL `cdbdaa4e…3648bd`, with the other agents' work of that moment in it. The full `test.ps1` run into
 `research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `failed`. It stops at its first group, and not
 because of this work:
 
 - the adapter table: its 4.4.6 pin does not yet exclude `ai_unmet_monthly`, `ai_boss_threat_floor`, `ai_colony_ships`
   and `ai_construction_ships` (other workers' items in flight);
-- the logistics class cache test (B-28, in flight).
+- the logistics class cache test (in flight).
 
 With those two groups left out, the other 50 pass, the five new tests and the owned-process injection test among them.
 That run used a scratch copy of `test.ps1` and a scratch report; it is not the project's record, so one full recorded
 run is still owed once those items land. An earlier full run of this item passed 40 groups on DLL `843adc8a…` before
 the last two features existed. Each feature's `*_verification.json` is beside the report. No game was launched.
 
-## 2026-11-26 (B-27, Balthazar): fleet row 4 built (2^41 ship_exp_idle, 2^42 ai_ship_regen_weekly); rows 5 and 7 assessed; outliner still not located
+## 2026-11-26: fleet row 4 built (2^41 ship_exp_idle, 2^42 ai_ship_regen_weekly); rows 5 and 7 assessed; outliner still not located
 
 **Row 4: nothing needed scaling.** CShip's daily self-update (task 101, `0xdaf6e0`) holds no per-day repair or experience
 amount:
@@ -1855,7 +1855,7 @@ No game was launched; the gains in the game are unmeasured. Full run: `research/
 reads `passed`, 48 of 48 groups, the owned-process injection test included. DLL `b7efcfdc…5348`, built by the unmodified
 `tools\build.ps1` into `build-balthazar\`.
 
-## 2026-11-26 (M-57, Melchior): P4: 2^49 ai_war_distance and 2^50 ai_survey_monthly; C4: 2^51 modifier_coalesce on the cascade gate
+## 2026-11-26: P4: 2^49 ai_war_distance and 2^50 ai_survey_monthly; C4: 2^51 modifier_coalesce on the cascade gate
 
 **2^49 `ai_war_distance`, `standalone passed`** (stellaris-engine-fixes, `war_distance_slope`). `CalcGoingToWarScoreAgainst`
 (`0xd519f0`) scales a war target's score by `max(MINIMUM_SCORE, 1 - d * MALUS)` once `d > WAR_DECLARATION_MALUS_DISTANCE`.
@@ -1868,7 +1868,7 @@ does not fit the code-patch table's 16-byte limit, so this one leaves the engine
 (routine `0xcc1b90`) empties its survey blacklist only when `id % 12` equals the month. The `jne +4` at `0xcc1c36` becomes
 a two-byte NOP.
 
-Both patches are entries of Balthazar's shared code-patch table (`code_patch.hpp`). `tools/ai_code_patches.py` finds them
+Both patches are entries of the shared code-patch table (`code_patch.hpp`). `tools/ai_code_patches.py` finds them
 and writes their own fixture, `ai_code_patches.bin`. `tools/code_patches.py` and `tests/code_patch_test.cpp` now take only
 their own two features from the table, and `adapter_test` checks four patches. `tests/ai_code_patches_test.cpp` lays the
 engine's routines out at their own RVAs in a reserved fake image, with the defines at theirs. The production writer patches
@@ -1880,7 +1880,7 @@ a missing patch), and the fixture tool refused 7 wrong manifest values.
 call, not a fix. **Rejected:** `expansion_refresh_monthly`, because it rebuilds the AI's expansion lists 12 times as often
 and so makes the game slower by construction.
 
-**2^51 `modifier_coalesce`, `standalone passed`** (C4, on top of Caspar's `modifier_cascade_gate`). For an AI country's node,
+**2^51 `modifier_coalesce`, `standalone passed`** (C4, on top of the first agent's `modifier_cascade_gate`). For an AI country's node,
 the gate rebuilds only at the node's first held invalidation of a game day. Later ones that day are left to the engine's
 single rebuild of the dirty node. The next day's first one also compares with the content the children were last left with,
 so a child is at most a day behind. Human countries, unregistered nodes and unknown dates keep the gate. The node offsets
@@ -1894,8 +1894,8 @@ planet step did not fall out: planets' own invalidations do not pass the held si
 **Not reached from P4:** idle colony and construction ships, the opportunist pass, the war plan check, the boss threat floor,
 the build plan pair and the numeric group. Nothing was tried and failed on them.
 
-**Evidence.** `tools\build.ps1 -OutputDirectory build-melchior`, unmodified, is clean: DLL `bc636c5e…8e5ffe`, with Caspar's and
-Balthazar's work of that moment in it. `test.ps1` into `research/private/4_6_0_6b23d65a/validation_build-melchior.json`
+**Evidence.** `tools\build.ps1 -OutputDirectory build-melchior`, unmodified, is clean: DLL `bc636c5e…8e5ffe`, with the first agent's and
+the work of that moment in it. `test.ps1` into `research/private/4_6_0_6b23d65a/validation_build-melchior.json`
 reads `passed`: 48 groups, the owned-process injection test included. No game was launched.
 
 New files: `src/modifier_coalesce.*`, `tests/ai_code_patches_test.cpp`, `tests/modifier_coalesce_test.cpp`,
@@ -1904,7 +1904,7 @@ the fixture in `research/private/`. Small additions: `smt_api.hpp` (three bits),
 generator, both manifests (4.4.6: disabled), `code_patches.py`, `code_patch_test.cpp`, `adapter_test.cpp`,
 `modifier_cascade_gate.*` (the hook), `build.ps1`, `test.ps1`, README, CHANGELOG, CREDITS and the prior-art note.
 
-## 2026-11-26 (C-96, Caspar): P2: the modifier cascade gate (2^22) and the allocation cache (2^32) built; seven ports not reached
+## 2026-11-26: P2: the modifier cascade gate (2^22) and the allocation cache (2^32) built; seven ports not reached
 
 **P2 port 2, `modifier_cascade_gate`, bit 2^22 (4194304), `standalone passed`.** Adopted from stellaris-perf (Yidhar,
 MIT). The cascade routine `0x2d18c0` is hooked. A full cascade from a reviewed call site is held: the node is rebuilt
@@ -1919,7 +1919,7 @@ flush at 10,100 → 3,500 rebuilds; the saving here is not measured.
 - `tests/modifier_cascade_gate_test.cpp` runs the engine's rebuild routine and both site routines, relocated, around a
   stand-in cascade behind the production hook. 34 source mutations were each seen to fail. Two survived the first
   version of the test, which lacked content that becomes unreadable after the rebuild and one valid site too many.
-- It covers the largest case of C4 (Melchior's line): the country and relay cascades. It does not coalesce other
+- It covers the largest case of C4 (the line): the country and relay cascades. It does not coalesce other
   nodes' invalidations and does not touch the flush.
 - Two risks only a live game can measure are written down in the note: a caller that invalidates before it changes
   the data, and another thread rebuilding the node at the same moment.
@@ -1934,8 +1934,8 @@ Their measurement was −7 to −8 % wall time in a large battle; the saving her
 - `tests/alloc_cache_test.cpp` runs the engine's five allocator routines, relocated, on a private heap whose system
   calls are counted. 30 source mutations were each seen to fail. Four survived the first version of the test: one was
   a malformed mutation, and three showed missing cases, which were added.
-- **Stacking with `mimalloc_heap` (Melchior).** The cache hooks none of the five base routines. It calls the size
-  routine through its public entry, so a replaced allocator answers for its own blocks. Melchior was told by message.
+- **Stacking with `mimalloc_heap`.** The cache hooks none of the five base routines. It calls the size
+  routine through its public entry, so a replaced allocator answers for its own blocks. The third agent was told by message.
 - When the size routine does not answer at start-up, the cache stays off and `SMT_ActiveFeatures` leaves the bit out.
   `extension.cpp` gained a `declined` mask for that.
 
@@ -1951,24 +1951,24 @@ Small additions: `smt_api.hpp` (two bits), `feature_names.hpp`, `build_adapter.h
 `build.ps1`, `test.ps1`, `adapter_test.cpp`, README, `CREDITS.md`, `CHANGELOG.md`.
 
 **Evidence, and what is missing from it.** `tools\build.ps1 -OutputDirectory build-caspar`, unmodified, is clean:
-DLL `36a44bca…902afc0a`, with Balthazar's and Melchior's work of that moment in it. The full `test.ps1` run into
+DLL `36a44bca…902afc0a`, with the other agents' work of that moment in it. The full `test.ps1` run into
 `research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `failed`. It stops at the adapter table, and not
 because of this work. Three groups fail, each on another worker's item in flight:
 
-- the adapter table: its 4.4.6 pin does not yet exclude `mimalloc_heap` (M-56);
-- the settings file test: `mimalloc_heap` has no name in `feature_names.hpp` yet (M-56);
-- the cursor path cache test (B-26).
+- the adapter table: its 4.4.6 pin does not yet exclude `mimalloc_heap`;
+- the settings file test: `mimalloc_heap` has no name in `feature_names.hpp` yet;
+- the cursor path cache test.
 
 With those three left out, the other 35 groups pass, the two new tests and the owned-process injection test among
 them. The injection test runs again since the backlog switched it on (2026-11-26). That run used a scratch copy of
 `test.ps1` and a scratch report; it is not the project's record, so one full recorded run is still owed once those
-two items land. Melchior was told of both gaps by message.
+two items land. The third agent was told of both gaps by message.
 
 An earlier build of this item stopped half-way because the `mimalloc_heap` wiring was being written into the shared
-files while it ran; Melchior repaired it. `modifier_cascade_gate_verification.json` and
+files while it ran; the third agent repaired it. `modifier_cascade_gate_verification.json` and
 `alloc_cache_verification.json` are beside the report. No game was launched.
 
-## 2026-11-26 (M-56, Melchior): I4 parked by the owner; P4: 2^30 income_target_rounds, 2^29 fleet_intel_cache and 2^48 mimalloc_heap built
+## 2026-11-26: I4 parked by the owner; P4: 2^30 income_target_rounds, 2^29 fleet_intel_cache and 2^48 mimalloc_heap built
 
 **I4, the installer, is parked** by the owner's order ("We don't want the installer before I consider it stable"). It
 stopped where it stood, neither deleted nor extended. What exists, all building through `tools\build.ps1` and passing
@@ -2028,7 +2028,7 @@ multiplayer latch keeps these hooks: it disables the others and re-enables these
 test runs the engine's five routines on a private heap behind the hooks: old blocks kept and returned, every new
 block from mimalloc, four threads. 7 of 8 mutations were caught; the eighth (the `free(NULL)` shortcut) is
 equivalent. A process slip: a non-idempotent wiring retry loop wrote 23 copies of its layout into
-`build_adapter.hpp` and the generator for a few minutes. It is fixed, and Caspar and Balthazar were told.
+`build_adapter.hpp` and the generator for a few minutes. It is fixed, and the first agent and the second agent were told.
 
 **Not reached from P4:** the AI and numeric fixes (mapped in the prior-art note, none ported) and the four load-time
 ports. Those act while the game loads its databases; an injected DLL arrives after that, so they cannot work
@@ -2036,7 +2036,7 @@ through the injection path and wait for a loader. C4 was not started.
 
 **Evidence.** `research/private/4_6_0_6b23d65a/validation_build-melchior.json` reads `passed`: 43 groups, the owned-process
 injection test included (run again after the Defender exclusion), DLL `deaf6d86…ba020f43` in `build-melchior\`, built by
-the unmodified `tools\build.ps1` with Caspar's and Balthazar's features of that moment in it. No game was launched.
+the unmodified `tools\build.ps1` with the other agents' features of that moment in it. No game was launched.
 
 New files: `src/income_target_rounds.*`, `src/fleet_intel_cache.*`, `src/multiplayer_latch.*`, `tests/` for each,
 `tools/income_target_rounds.py`, `tools/fleet_intel_cache.py`, and the parked I4 files above. Small additions:
@@ -2044,7 +2044,7 @@ New files: `src/income_target_rounds.*`, `src/fleet_intel_cache.*`, `src/multipl
 manifests (4.4.6: disabled), `extension.cpp`, `define_tuning.*`, `build.ps1`, `test.ps1`, `adapter_test.cpp`,
 `define_tuning_test.cpp`, README, CHANGELOG, CREDITS and the prior-art note. No game was launched or injected.
 
-## 2026-11-26 (B-26, Balthazar): two more GUI ports (P2): tooltip_cache 2^26, cursor_path_cache 2^40; outliner and fleet rows 4, 5, 7 not reached
+## 2026-11-26: two more GUI ports (P2): tooltip_cache 2^26, cursor_path_cache 2^40; outliner and fleet rows 4, 5, 7 not reached
 
 - **2^26 `tooltip_cache`.** `CTooltipManager::Update` (`0x11432b0`) resets its static tooltip every frame and asks a
   provider to fill it again. Its two six-byte provider calls (`0x1143536`, the hovered object's handler getter;
@@ -2092,10 +2092,10 @@ Full run: `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` read
 
 - 43 groups passed, including the owned-process injection test (run again: the Star reported Defender's exclusion).
 - DLL `d3bf0708…2fc8fb6`, built by the unmodified `tools\build.ps1` into `build-balthazar\`.
-- One process slip: a single test compile started while Melchior held `COMPILE.lock` (seconds, failed at once, into
+- One process slip: a single test compile started while the third agent held `COMPILE.lock` (seconds, failed at once, into
   `build-balthazar\` only).
 
-## 2026-11-26 (B-25, Balthazar): three fleet GUI ports (P2): 2^23, 2^24, 2^25; fleet rows 6 and 8 settled
+## 2026-11-26: three fleet GUI ports (P2): 2^23, 2^24, 2^25; fleet rows 6 and 8 settled
 
 The GUI caches recognise the GUI by **call site**: each hook answers from its cache only the calls that return into
 reviewed GUI call sites, on the GUI thread. Every other caller, the AI and the simulation included, gets the engine's
@@ -2152,13 +2152,13 @@ Full run: `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` read
 - Run under PowerShell 7 (`pwsh`). Windows PowerShell 5.1 stops at the Python trace-protocol group, because it treats
   unittest's progress dots on stderr as an error.
 
-## 2026-11-25 (M-55, Melchior): stellaris-engine-fixes surveyed (P3); three ports built (P4): 262144, 2^27, 2^28
+## 2026-11-25: stellaris-engine-fixes surveyed (P3); three ports built (P4): 262144, 2^27, 2^28
 
 **Survey.** `research/Prior Art - stellaris-engine-fixes.md` maps every fix of stellaris-engine-fixes (Anodarai, MIT,
 commit `60c406d`, v0.3.1) to our tasks, with their measured numbers, a port order and the `winmm.dll` loader as I4's
 reference. `tools/engine_fixes_sites.py` scans their byte patterns against an executable: on 4.6.0, 128 of 226 match
 once, including 12 of 12 tick patterns, 12 of 14 speed patterns and 5 of 5 heap patterns. Their in-tick frame cap is
-already covered by Balthazar's `render_cap`.
+already covered by the second agent's `render_cap`.
 
 **Ports, all `standalone passed` on 4.6.0, each with its own discovery tool, fixture and test:**
 
@@ -2185,12 +2185,12 @@ and the tick test did not compare an unknown speed with the engine.
 
 **Evidence.** `tools\build.ps1 -OutputDirectory build-melchior` is clean (DLL `fbd9fa97…0206a9f`).
 `test.ps1 -SkipInjectionTest` into `research/private/4_6_0_6b23d65a/validation_build-melchior.json` reads `failed`:
-it stops at Balthazar's in-progress "fleet upgrade cache" test (B-25), not at mine. Every group before it passes,
+it stops at the in-progress "fleet upgrade cache" test, not at mine. Every group before it passes,
 including the adapter table and the three new tests, and the five groups after it pass when run directly. The
 injection test is skipped by the owner's order. No game was launched. The gains in the game are not measured.
 
 **Not reached, in port order:** mimalloc (it needs the I4 loader, because the heap must be swapped before the CRT
-starts; its stacking with Caspar's `alloc_cache` is agreed), `fleet_intel_cache` (2^29; the 4.6.0 search entry is
+starts; its stacking with the first agent's `alloc_cache` is agreed), `fleet_intel_cache` (2^29; the 4.6.0 search entry is
 `0xf7b000`, but it reaches the lookup `0x828310` only through callbacks, which are not yet recovered),
 `income_target_rounds` (2^30), the four load-time ports (with I4), and the AI and numeric fixes (mapped only).
 
@@ -2199,7 +2199,7 @@ and `tools/engine_fixes_sites.py`. Small additions: `smt_api.hpp`, `build_adapte
 both manifests (4.4.6: disabled), `RECOVERY.md`, `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, README,
 CHANGELOG and CREDITS.
 
-## 2026-11-26 (C-95, Caspar): I5 done (64-bit feature mask); P2: the fast save writer (2^19), the single pop-job pass (2^20) and the fast save formats (2^21) built; seven ports not reached
+## 2026-11-26: I5 done (64-bit feature mask); P2: the fast save writer (2^19), the single pop-job pass (2^20) and the fast save formats (2^21) built; seven ports not reached
 
 **I5, done.** The feature mask is 64 bits wide everywhere it travels.
 
@@ -2208,7 +2208,7 @@ CHANGELOG and CREDITS.
   injector from different sides of the change refuse each other with `invalid_config`.
 - `BuildAdapter::features`, `CodePatch::feature` and `unavailable_features` are 64-bit. The generator emits `ull`
   masks and rejects a feature that is not one distinct bit below 2^64.
-- `code_patch.*` (Balthazar's, by agreement): 64-bit parameters, and the loop that requires a patch per requested bit
+- `code_patch.*` (the second agent's, by agreement): 64-bit parameters, and the loop that requires a patch per requested bit
   now walks all 64 bits. It walked 32 and would have skipped a high bit silently.
 - `SMT_ActiveFeatures` writes the 64-bit mask through its pointer argument and returns 0 or 1.
 - The trace header keeps its layout: the high half of the mask sits in the field that was reserved.
@@ -2279,9 +2279,9 @@ facts for whoever takes them next:
   What worked for port 1: the engine routines keep their distances from each other between the 4.5 build their SDK
   header lists (`sdk/stellaris_sdk.hpp`) and 4.6.0. Find one routine of a group by a byte pattern, then look for its
   neighbours at the same distances and read each one.
-- `alloc_cache` and Melchior's mimalloc (waits for I4) were agreed by message: the cache stays a layer above the
+- `alloc_cache` and the mimalloc (waits for I4) were agreed by message: the cache stays a layer above the
   allocator and calls whatever `_malloc_base` and `_free_base` the executable has. It must not hook the five CRT
-  entries Melchior listed without telling him which.
+  entries the third agent listed without telling him which.
 
 New files: `src/save_writer.*`, `src/pop_jobs_single_pass.*`, `src/save_format.*`, a test and a tool for each, and
 `research/Save Writer.md`. Small
@@ -2292,10 +2292,10 @@ For I5 also: `code_patch.*`, `task_trace.*`, `inject_main.cpp`, `capture_task_tr
 
 Evidence: `research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `passed`: 35 groups passed and the
 injection test skipped by the owner's order, DLL `67ee08f7…74ed2936f` in `build-caspar\`, built by the unmodified
-`tools\build.ps1` with Balthazar's and Melchior's work of that moment in it. `save_writer_verification.json`,
+`tools\build.ps1` with the other agents' work of that moment in it. `save_writer_verification.json`,
 `pop_jobs_single_pass_verification.json` and `save_format_verification.json` are beside it. No game was launched.
 
-## 2026-11-25 (C-94, Caspar): A3: no subtree can be proven safe on a worker offline; research cadence shipped (bit 256); script classes recovered
+## 2026-11-25: A3: no subtree can be proven safe on a worker offline; research cadence shipped (bit 256); script classes recovered
 
 **Not done: nothing of `CCountry::DailyUpdate` runs in parallel.** The item asked for one heavy subtree on the
 workers behind bit 128. All four were tried against the evidence that exists without running the game, and none
@@ -2329,7 +2329,7 @@ twelve functions (step 5). Both only matter once a subtree runs on a worker.
 New files: `src/research_cadence.*`, `tests/research_cadence_test.cpp`, `tools/verify_research_cadence.py`,
 `tools/map_script_classes.py`. Small additions: `smt_api.hpp` (bit 256), `build_adapter.hpp`
 (`ResearchCadenceLayout`, last adapter field), the generator, both manifests (4.4.6: disabled), `extension.cpp`
-(`research_cadence` joins Melchior's `cadence_features`, agreed by message), `build.ps1`, `test.ps1`,
+(`research_cadence` joins the third agent's `cadence_features`, agreed by message), `build.ps1`, `test.ps1`,
 `adapter_test.cpp`, the README row.
 
 Evidence: `research/private/4_6_0_6b23d65a/validation_build-caspar.json` reads `passed`, 21 groups, injection test
@@ -2337,14 +2337,14 @@ skipped by the owner's order, DLL `06f2ef61…42dbdd15` in `build-caspar\`, buil
 `research_cadence_verification.json` and `script_classes.json` are beside it. Eleven mutations of the hook were each
 seen to fail; the verifier refused eight wrong manifest values. No game was launched.
 
-## 2026-11-25 (M-54, Melchior): C3 continued: AI at war plans daily; weekly AI jobs (bit 131072); economy and planet layers assessed
+## 2026-11-25: C3 continued: AI at war plans daily; weekly AI jobs (bit 131072); economy and planet layers assessed
 
 All five layers the Star listed were examined. Two were built; three were not gated, each with evidence. Details,
 addresses and the proof are in `research/Weekly AI.md` and the build's `RECOVERY.md`.
 
 1. **AI at war plans daily (built).** The engine's `is_at_war` evaluator `0x1b03010` reads the war count at
    `country+0x303c`. `ai_cadence_skip()` now returns false for an AI at war, so every weekly gate keeps it daily. The war
-   part of the answer can change the day a war starts or ends (Caspar told by message).
+   part of the answer can change the day a war starts or ends (the first agent told by message).
 2. **Country economy recompute (nothing to gate).** `SUpdateCountryDontReadOthersParallel<0>` runs from
    `CGameState::MonthlyUpdate` (`0x17cd4b0`), and `<1>` from a load-time initializer. It already runs monthly, coarser
    than weekly.
@@ -2364,7 +2364,7 @@ addresses and the proof are in `research/Weekly AI.md` and the build's `RECOVERY
    was not recovered. A weekly gate could stack on an engine stagger and starve a planet. C4 is too big for this item
    and was not started.
 
-Tests on `build-melchior\` (DLL `690d91b6…2ddba1`, built by `tools\build.ps1` with Caspar's `research_cadence` in it):
+Tests on `build-melchior\` (DLL `690d91b6…2ddba1`, built by `tools\build.ps1` with the first agent's `research_cadence` in it):
 the full `test.ps1` run for 4.6.0 passed, report `research/private/4_6_0_6b23d65a/validation_build-melchior.json`,
 status `passed`. The owned-process injection test was skipped (owner's order). `weekly_jobs_test` runs the engine's
 daily job pass and host resolver unmodified in a fake image. 231 host handles agree with the engine's resolver. Over
@@ -2372,7 +2372,7 @@ three weeks of 38 colonies, the driver got exactly the expected colonies each da
 `is_at_war` evaluator unmodified. 14 of 14 source mutations were caught, and the extractor refused 17 wrong manifest
 values. Nothing ran in the game; the gain is unmeasured (profile bucket `POP_JOBS`).
 
-## 2026-11-25 (B-24, Balthazar): stellaris-perf survey (P1) and three ports; fleet rows 4, 6 and 8 assessed
+## 2026-11-25: stellaris-perf survey (P1) and three ports; fleet rows 4, 6 and 8 assessed
 
 **Survey.** `research/Prior Art - stellaris-perf.md` maps every stellaris-perf optimization to our task or a new
 port, with their measured numbers and a port order for each line.
@@ -2438,9 +2438,9 @@ What the tests showed:
   GUI widgets.
 
 Not done: anything at runtime (no game was launched or injected). One process slip: a single test binary was compiled
-while Melchior held `COMPILE.lock` (5 seconds, into `build-balthazar\` only).
+while the third agent held `COMPILE.lock` (5 seconds, into `build-balthazar\` only).
 
-## 2026-11-25 (M-53, Melchior): weekly AI, feature 65536 (C3, with C5 folded in)
+## 2026-11-25: weekly AI, feature 65536 (C3, with C5 folded in)
 
 Every AI empire's planner now runs one day a week, on its own weekday (country index mod 7, so the AI load is spread
 over the week). Human-controlled empires run daily. The hook is the base AI planner `0x1cb0f70`, which `CCountryAI`'s
@@ -2451,29 +2451,29 @@ New: `src/weekly_ai.*`, `tests/weekly_ai_test.cpp`, `tools/extract_weekly_ai_fix
 Small additions: `build_adapter.hpp` (`WeeklyAiLayout`, `BuildAdapter::weekly_ai`), `smt_api.hpp` bit, generator,
 both manifests, `extension.cpp`, `build.ps1`, `test.ps1`, `adapter_test.cpp`, README row, `RECOVERY.md`.
 
-**Seam with Caspar (C-92), agreed by message.** Melchior never hooks the per-country daily loop
-`0x2fa590..0x2fa708`, its call `0x2fa6d9`, `CCountry::DailyUpdate` `0x7bdd90` or `0xa75e30`; Caspar never hooks the
-weekly-AI planner or the economy/job routines Melchior gates. Caspar's parallel pre-pass may call
+**Seam with the first agent, agreed by message.** the third agent never hooks the per-country daily loop
+`0x2fa590..0x2fa708`, its call `0x2fa6d9`, `CCountry::DailyUpdate` `0x7bdd90` or `0xa75e30`; the first agent never hooks the
+weekly-AI planner or the economy/job routines the third agent gates. The parallel pre-pass may call
 `smt::ai_cadence_skip(country)` read-only from any thread: it is pure, lock-free, allocation-free, and fixed for the
 whole game day (the date moves once, before the daily tick). The serial order of the original loop does not change.
-Neither edits the other's hook or source files. Balthazar (B-24 row 4) calls the same predicate the same way.
+Neither edits the other's hook or source files. The second agent (row 4) calls the same predicate the same way.
 
 Tests on `build-melchior\` (DLL `cd8cfa50…6b6a5e`): weekly AI passes. That covers 578,743 dates against the engine's
 own date helpers run unmodified, plus ten weeks of a 23-country galaxy: humans every day, AI on their weekday only,
 at most `ceil(n/7)` empires per weekday, stable all day and across eight threads, and nine refusal paths plan
 normally. 12 of 12 source mutations were caught; the extractor refused 14 wrong manifest values. Every other group
 passed except two:
-- the adapter table fails on the 4.4.6 pin until Balthazar adds his in-flight bits 4096/8192 (he was told);
+- the adapter table fails on the 4.4.6 pin until the second agent adds his in-flight bits 4096/8192 (he was told);
 - the owned-process injection test was skipped (Star's order).
 
-`build-melchior` was built from a private copy of `build.ps1` that links Balthazar's `code_patch.cpp`, which the DLL
+`build-melchior` was built from a private copy of `build.ps1` that links the second agent's `code_patch.cpp`, which the DLL
 line does not yet include, and builds no injection payload. Report:
 `research/private/4_6_0_6b23d65a/validation_build-melchior.json`.
 
 Not done: the economy recompute, planet jobs, planet daily and modifier gates. They are ranked, with reasons, in
 `research/Weekly AI.md`. The cheapest next step is daily planning for AI empires at war. Nothing ran in the game.
 
-## 2026-11-25 (B-23, Balthazar): fleet research, feature 2048 (fleet trace)
+## 2026-11-25: fleet research, feature 2048 (fleet trace)
 
 `research/Fleet Performance.md` maps the fleet and ship work on 4.6.0 and ranks the fixes. Findings: logistics upkeep
 is linear (one location check per fleet, one multiply-and-add per ship); the pathfinding rebuild flag (`0x2a1ca44`,
@@ -2490,10 +2490,10 @@ writes `fleet_kernels.bin` from the manifest). Small additions: `smt_api.hpp` (b
 Evidence: `research/private/4_6_0_6b23d65a/validation_build-balthazar.json`, status `passed`, DLL `13c21197…a91525` in
 `build-balthazar\`, owned-process injection test skipped by the owner's order. The 14 kernels ran from the extracted
 bytes on guarded empty worksets: unhooked, observed, through trampolines and restored. Sixteen deliberate mutations
-were caught (listed in the research note). Next fleet tasks (B3) are in the note's ranked table: AI ships on Melchior's
+were caught (listed in the research note). Next fleet tasks (B3) are in the note's ranked table: AI ships on the third agent's
 weekly cadence, the aura dedupe, stationary early-outs, and the profile to choose between them.
 
-## 2026-11-25 (C-93, Caspar): A3 walls: random streams and the split machinery built; no subtree on a worker yet
+## 2026-11-25: A3 walls: random streams and the split machinery built; no subtree on a worker yet
 
 Under the owner's bar (single-player, results need not match, nothing may break), the three walls of
 `CCountry::DailyUpdate` were taken in turn. The full account is `research/Country Daily Split.md`.
@@ -2527,10 +2527,10 @@ Tests, built into `build-caspar\` by `tools\build.ps1` and listed in `tools\test
 - `parallel_pool_test` and `parallel_guard_test` still pass.
 
 `tools\build.ps1 -OutputDirectory build-caspar` built these tests and then stopped at `code_patch_test`, which is
-Balthazar's in-flight work, so the DLL in `build-caspar\` is from that partial run and the full `test.ps1` was not
+the in-flight work, so the DLL in `build-caspar\` is from that partial run and the full `test.ps1` was not
 run. The owned-process injection test was skipped (owner's policy). No game was launched.
 
-## 2026-11-25 (C-92, Caspar): A3 target #1 recovered; no split proven safe yet
+## 2026-11-25: A3 target #1 recovered; no split proven safe yet
 
 `CCountry::DailyUpdate` `0x7bdd90` is recovered call by call in `research/Country Daily Split.md`, from the evidence
 `research/private/4_6_0_6b23d65a/country_daily_callgraph.json` made by the new `tools/map_country_daily.py`. That tool
@@ -2543,15 +2543,15 @@ would be both correct and faster on this evidence. No source, build or DLL chang
 nothing new to test. The note names what unblocks it: resolving the trigger evaluator's virtual calls, or the owner's
 profile choosing which phase is worth the proof.
 
-Seam with Melchior (M-53), agreed by message: the country loop `0x2fa590..0x2fa708`, its call at `0x2fa6d9` and
-`0x7bdd90` are Caspar's. Melchior's hooks sit only on the economy and job recompute routines below it. A future
+Seam with the third agent, agreed by message: the country loop `0x2fa590..0x2fa708`, its call at `0x2fa6d9` and
+`0x7bdd90` are the first agent's. The hooks sit only on the economy and job recompute routines below it. A future
 pre-pass may call `smt::ai_cadence_skip(country)` read-only. That predicate must be pure, lock-free, allocation-free
 and stable for the whole day. Neither worker edits the other's hook.
 
 The loop also calls `0x2e70d0(gamestate, 0)` after every second country: a time-throttled pump on the session object.
 A hook on the call site keeps that cadence; a hook on the loop would have to reproduce it.
 
-## 2026-11-25 (C-91, Caspar): single-player guard, serial-stretch map, parallel pool
+## 2026-11-25: single-player guard, serial-stretch map, parallel pool
 
 **Single-player only** (owner): recorded in `DECISIONS.md` and `Project Conception.md` section 6. Enforcement uses the
 engine's own `is_multiplayer` evaluator: trigger id `0x4885` (registered by name at `0x1c03fe`), boolean-trigger vtable
@@ -2583,7 +2583,7 @@ injection test had passed. The Python step passed when run directly. The saved r
 `research/private/4_6_0_6b23d65a/validation_build-caspar.json` therefore says `failed` at the injection step.
 Not tested: the injector's remote refusal against a real game (no game may be run).
 
-## 2026-11-25 (M-52): profiling kit, and feature 32768 (define tuning)
+## 2026-11-25: profiling kit, and feature 32768 (define tuning)
 
 - **C1, profiling kit.** `PROFILING.md` is the owner's one-session guide: a clean `smt_sample.exe` capture, then the
   same stretch with features `16`+`8` and a task-trace capture. `tools/profile_report.py` (new) turns them into a
@@ -2601,11 +2601,11 @@ Not tested: the injector's remote refusal against a real game (no game may be ru
   generator, adapter types, `smt_api.hpp` bit, `extension.cpp`, `build.ps1`, `test.ps1`, and the 4.4.6 pin in
   `adapter_test.cpp`. Details, ranking and the values not applied are in `research/Defines Quick Wins.md`.
 
-Built into `build-melchior\` only. `tools\build.ps1` stops at the DLL link while `parallel_guard.cpp` (Caspar's
+Built into `build-melchior\` only. `tools\build.ps1` stops at the DLL link while `parallel_guard.cpp` (the first agent's
 in-flight multiplayer guard) is missing from its DLL line, so the DLL and the adapter, guard and define-tuning tests
 were built by hand with it added. All three passed. The full `test.ps1` run waits for that build line.
 
-## 2026-11-25 (M-51): features 16 and 32 qualified offline on 4.6.0
+## 2026-11-25: features 16 and 32 qualified offline on 4.6.0
 
 Both disabled features are now `standalone passed` in `research/builds/4_6_0_6b23d65a/manifest.json`. Identities,
 layouts and the reasoning are in that build's `RECOVERY.md`. In short:
@@ -2650,7 +2650,7 @@ The project now supports several exact executables through reviewed build adapte
 - `tools/recover_build_routines.py` (new) finds the previous build's routines by masked instruction shape and writes a discovery report only. `tools/extract_test_kernels.py` is now manifest-driven and checks every external reference against the manifest and the harness patch points.
 - Each fixture test takes the build ID and refuses a fixture that does not match that build's routine. This was needed because the comparator and resource-scaling routines are byte-identical across builds, so "find the build from the bytes" was ambiguous. That first design was caught by the test run and replaced. `test.ps1 -BuildId` runs only the tests of qualified features and records the others as `not applicable`. A new `adapter_test` pins each build's feature set.
 
-4.6.0 decisions: features 1, 2, 4, 8 and 64 are standalone passed (16 and 32 followed in M-51, above). Reasons and addresses are in `research/builds/4_6_0_6b23d65a/RECOVERY.md`. In short: the comparator and resource scaling are byte-identical; equality differs only in its call displacement. The economic wrapper was told apart from its identical twin by RTTI (`SCalcUnitsParallel<1, CEconomicContainer>` at `0x1840ce0`). The task-context getter differs only in the two TLS offsets (+8).
+4.6.0 decisions: features 1, 2, 4, 8 and 64 are standalone passed (16 and 32 followed, above). Reasons and addresses are in `research/builds/4_6_0_6b23d65a/RECOVERY.md`. In short: the comparator and resource scaling are byte-identical; equality differs only in its call displacement. The economic wrapper was told apart from its identical twin by RTTI (`SCalcUnitsParallel<1, CEconomicContainer>` at `0x1840ce0`). The task-context getter differs only in the two TLS offsets (+8).
 
 Evidence in `research/private/4_6_0_6b23d65a/`:
 
@@ -2794,7 +2794,7 @@ When the user resumes, read the saved query, launch, estimate and commit routine
 
 ## Deployed to the owner's game (2026-11-27, the Star, at the owner's request)
 
-`build-merged` (M-68) copied into `D:\SteamLibrary\steamapps\common\Stellaris` for the owner's own play-testing:
+`build-merged` copied into `D:\SteamLibrary\steamapps\common\Stellaris` for the owner's own play-testing:
 `winmm.dll` `99bebd4446887bc0…`, `stellaris_mt.dll` `c9dbdd1a12cece3f…`, `stellaris_mt.ini` `ca710a0f116d88d4…`
 (release defaults, with `piece_projects`, `piece_diplomacy` and `save_split` on). No mod files were in the folder
 before, so there was nothing to back up. `stellaris.exe` is unchanged (`6b23d65a…`). Roll back: close the game and
@@ -2802,7 +2802,7 @@ delete `winmm.dll`, `stellaris_mt.dll`, `stellaris_mt.ini` and `stellaris_mt.log
 
 ## Deploy rolled back (2026-11-28, the Star)
 
-The M-68 deploy crashed `stellaris.exe` at startup in `ntdll.dll` `+0x31267`, right after the `winmm.dll` loader
+The earlier deploy crashed `stellaris.exe` at startup in `ntdll.dll` `+0x31267`, right after the `winmm.dll` loader
 logged its settings (backlog I10). The Star removed `winmm.dll`, `stellaris_mt.dll`, `stellaris_mt.ini` and
 `stellaris_mt.log` from the game folder, and vanilla starts normally again. Copies are kept in the session backup.
 Nothing gets deployed again until I10 is fixed and a start-to-main-menu check of the loader passes.

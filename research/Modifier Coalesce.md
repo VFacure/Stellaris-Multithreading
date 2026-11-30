@@ -1,6 +1,6 @@
 # Modifier coalescing (C4)
 
-Feature `modifier_coalesce` (bit 2^51), Melchior, backlog task C4. It is built on Caspar's `modifier_cascade_gate`
+Feature `modifier_coalesce` (bit 2^51), the third agent, backlog task C4. It is built on the first agent's `modifier_cascade_gate`
 (bit 2^22; `research/Modifier Cascade Gate.md`) and needs it: without the gate it stays off. Stellaris 4.6.0
 (`6b23d65a…`). Static work only: no game was launched.
 
@@ -81,7 +81,7 @@ The saving in the game is not measured. The modded-versus-vanilla profile (C1) s
 ## The hook in the gate
 
 `modifier_cascade_gate.cpp` gained one null-by-default pointer, `cascade_gate_coalescer`. With it null the gate is
-unchanged, and Caspar's gate test passes as before. `configure_modifier_coalesce` sets it before the hooks are enabled.
+unchanged, and the gate test passes as before. `configure_modifier_coalesce` sets it before the hooks are enabled.
 
 ## Not done
 

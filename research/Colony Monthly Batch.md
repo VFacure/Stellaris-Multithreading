@@ -40,7 +40,7 @@ When the pass ends:
    what was built from the frozen node inside the pass.
 
 Every other rebuild inside the pass, a pop group's included, runs where the engine asks for it. A pop group's rebuild
-asks for the frozen colony node first, which is dropped and so owes the colony its refresh at the end. (Until B-36 the
+asks for the frozen colony node first, which is dropped and so owes the colony its refresh at the end. (Until an earlier change the
 rebuilds at the three pop group sites were put off to the end of the pass and named by address then. That was the
 cause of the I11 crash: `research/I11 Crash.md`.)
 
@@ -119,7 +119,7 @@ Only a live game can measure these. The DLL counts what it did (`smt::colony_bat
   - Hooked, a pass freezes its node, each pop group is rebuilt in place, and the colony's own refresh comes once at
     the end.
   - A pop group created inside the pass and then freed (its page loses all access) is rebuilt in place while it lives
-    and never touched again (B-36, I11).
+    and never touched again (I11).
   - Random passes, plain and hooked, each agree with an independent model in every event and every dirty byte. The
     steps cover reads, invalidations, both forced refreshes on any colony, new and existing pop groups, flushes, a
     pass inside a pass, the clear-node flag and another thread.

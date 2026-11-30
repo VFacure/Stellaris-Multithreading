@@ -125,8 +125,8 @@ for up to a second. Load them the same way as the steps above, one per session:
 
 `build-balthazar\` adds two features to every ship's daily self-update (fleet row 4 in
 [Fleet Performance](research/Fleet%20Performance.md)) and one to the fleet upkeep pass (row 7). Steps 23 and 24 cache
-the general path request for AI fleets and throttle the cursor's ETA path (B-29 in the same note), and step 25 skips
-off-screen galaxy map systems (B-30). Load them one per
+the general path request for AI fleets and throttle the cursor's ETA path (in the same note), and step 25 skips
+off-screen galaxy map systems. Load them one per
 session, the same way:
 
 | Step | FEATURES | What it changes | What to watch |
@@ -208,11 +208,11 @@ piece that opened a window and reads clean (or clean apart from the random gener
 ran and reads clean, plus `save_split` when there is one. `star_go_reasons.json` beside it says why each switch is in or
 out. A run with dropped trips, protection failures, no totals line or no heap fence switches nothing on
 (`--allow-unfenced` accepts a `-WithoutHeap` run). Regions the system would not let the fence protect are named in the
-log (`unfenced` lines, C-104): up to `--max-unfenced` (16) of them a run are accepted and listed; a hole the totals count
+log (`unfenced` lines): up to `--max-unfenced` (16) of them a run are accepted and listed; a hole the totals count
 but no line names refuses the run. `tests/test_star_go.py` checks it on synthetic logs, and with `--mutations` that each
 of its rules is needed.
 
-**Main-thread CPU per game day** (M-67). Every timed window also reads each game thread's cycles and CPU time at each
+**Main-thread CPU per game day**. Every timed window also reads each game thread's cycles and CPU time at each
 date change (read-only). Each step's `cpu` in `summary.json` gives:
 - `main_thread_cpu_seconds_per_day` and its per-day median;
 - `main_thread_busy_share`, the main thread's CPU time over the wall time;
@@ -222,7 +222,7 @@ The comparison adds `main_thread_cpu_speedup`, the simulation's cost B against A
 paced. The first sitting had the main thread about 95 % busy at the fastest speed in both A and B, so there was no floor
 per day (`research/Save Watch Crash.md`, section 4).
 
-**The save watch's re-run** (M-67). The first sitting's save under `save,heap` crashed the game in Windows'
+**The save watch's re-run**. The first sitting's save under `save,heap` crashed the game in Windows'
 CoreMessaging.dll: another thread's system call failed on a fenced page. The save watch now stops every other thread of
 the process for each section window (`src/world_stop.*`). Re-run it alone:
 
@@ -231,7 +231,7 @@ the process for each section window (`src/world_stop.*`). Re-run it alone:
 Then run `tools\star_go.py` on the results folder. `step_C\save_watch.jsonl` is the DLL's line for the save: windows,
 stops, refusals and early resumes. `research/Save Watch Crash.md` has the cause, the fix and what is left.
 
-**The player install, step P** (M-69, I10). Steps B and C inject, so they never test the way a player runs the mod.
+**The player install, step P** (I10). Steps B and C inject, so they never test the way a player runs the mod.
 Step P puts the three player files (`winmm.dll`, `stellaris_mt.dll`, `stellaris_mt.ini` from `-PlayerFiles`, a build
 folder or a release folder) beside `stellaris.exe`, injects nothing, and times the same warm-up and days as B. It
 fails unless the loader's `stellaris_mt.log` from that start says `status 0 (ok)` and the game has loaded both files,
@@ -253,13 +253,13 @@ test's stand-in extension. The stand-in game has the game's start-up shape, so t
 live in `<build>\owner_sitting_worlds\`, inside the project's Defender exclusion: in the system temporary folder
 Defender's machine-learning heuristic quarantines `winmm.dll` (`Trojan:Win32/Bearfoos.A!ml`, 2026-11-29).
 
-**The release folder** (I4, M-69). `tools/package_release.ps1 -BuildDirectory <build>` writes `release\` (ignored by
+**The release folder** (I4). `tools/package_release.ps1 -BuildDirectory <build>` writes `release\` (ignored by
 git): the build's three player files, copied and checked by hash, `RELEASE_README.md` (the project's, without its draft
 note, plus the version, the game build and each file's SHA-256) and `SHA256SUMS`. It packages only a build whose DLL
 has a passing suite record (`research\private\<build id>\validation_<build folder>.json`), and refuses an output
 folder that holds anything it did not make. It neither zips nor publishes. `tests/test_package_release.py` checks it.
 
-**The narrow re-verify of projects and diplomacy** (C-104): one 31-day run with `projects,diplomacy,heap` and no save.
+**The narrow re-verify of projects and diplomacy**: one 31-day run with `projects,diplomacy,heap` and no save.
 `research/A3 Diagnostic Run.md`, *The narrow re-verify*, has the injector line and the three commands that read it.
 
 ## Second-word bit 46: the save split

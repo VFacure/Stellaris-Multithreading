@@ -64,7 +64,7 @@ movable bytes for a hook.
 
 The cache is a layer above the allocator. It allocates with the engine's `operator new`, releases with the engine's
 `free`, and asks the engine's size routine. It hooks none of the base routines. A feature that replaces the base
-routines, such as Melchior's `mimalloc_heap`, sits underneath: the cache's calls reach whatever those routines have
+routines, such as the third agent's `mimalloc_heap`, sits underneath: the cache's calls reach whatever those routines have
 become, so the size question is answered by the allocator that owns the block.
 
 stellaris-perf differs here. It hooks the base release and asks `HeapSize` on the C runtime's heap directly, which a

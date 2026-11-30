@@ -1,6 +1,6 @@
 # The fast save writer (feature `save_fast_writer`)
 
-Caspar, backlog task P2 (non-fleet ports, first in the survey's order). Build `4_6_0_6b23d65a`. Static analysis and
+The first agent, backlog task P2 (non-fleet ports, first in the survey's order). Build `4_6_0_6b23d65a`. Static analysis and
 standalone tests only: Stellaris was not launched, injected into or profiled. Addresses are RVAs of that executable.
 
 Adopted from **stellaris-perf** by Yidhar (MIT), their `save_fast_writer`, read at commit `a374d19`. The idea is

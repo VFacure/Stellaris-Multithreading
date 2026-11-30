@@ -1,6 +1,6 @@
 # Review of features 1 to 64 (V1)
 
-Caspar, C-98. Build `4_6_0_6b23d65a`. Static analysis, standalone tests and synthetic timing only: Stellaris was not
+The first agent. Build `4_6_0_6b23d65a`. Static analysis, standalone tests and synthetic timing only: Stellaris was not
 launched. Addresses are RVAs of that executable.
 
 The seven first features were written before anything was known about how often the engine calls their routines.
@@ -116,7 +116,7 @@ six instructions. There is nothing to shorten there, so the feature was not wide
 
 An observer: it changes no calculation and is off by default. Its targets are the parallel-for kernels (each reached
 through one pointer), the modifier range pass and the modifier flush (13 call sites). The colony batch shares the
-flush hook with it; that chain is described in `SESSION_STATE.md` (C-97). Nothing to change.
+flush hook with it; that chain is described in `SESSION_STATE.md`. Nothing to change.
 
 ## 32: modifier scratch
 

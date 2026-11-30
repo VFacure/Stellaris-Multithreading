@@ -1,6 +1,6 @@
-# What still costs the most in the modded build (B-35)
+# What still costs the most in the modded build
 
-B-35 (Balthazar), 2026-11-27. Build `4_6_0_6b23d65a`. Input: the owner's sitting of 2026-11-27
+2026-11-27. Build `4_6_0_6b23d65a`. Input: the owner's sitting of 2026-11-27
 (`research/private/4_6_0_6b23d65a/owner_sitting_2026-11-27_0435/`), the same 2271 save in both steps:
 
 - step B: `build-merged\` `45370ad4…cfdf66` with the release defaults;
@@ -124,7 +124,7 @@ By modded main-thread cycles per game day (millions) and the share of the modded
 | 2 | Micro update `0x2ee400` (each tick) | 67.9 | 140.5 | 18 % | `fleet_parallel_grain`, `combat_no_copy`, `combat_skip_empty` | Its largest piece is #4 |
 | 3 | `CGameState::DailyUpdate` `0x2f8660` | 61.5 | 119.0 | 17 % | the weekly AI, caches and cadences | Spread over more than 20 call sites of 1 to 5 each: no single target |
 | 4 | Fleet movement `0xf4cec0` (in the micro update, `0x2eed6d`) | 23.1 | 31.5 | 6.3 % | `path_day_cache`, `path_keep_days` | Recover it; it reaches `fleet_movement.cpp`'s MIA handling `0xf4f4a0` and scripted checks (`0x1cf2880`). Candidate: skip or batch fleets with no move this tick |
-| 5 | AI dispatch `0xc91d10` (main thread's share of `AI_PARALLEL`) | 16.9 | 29.4 | 4.6 % | weekly AI, the AI caches | Already parallel. At `0xc93ad7` the AI weight cache's path (in `ai_weight_cache.cpp`) costs 10.5 against the engine routine's 10.7: no gain at that site on this save (Caspar's feature) |
+| 5 | AI dispatch `0xc91d10` (main thread's share of `AI_PARALLEL`) | 16.9 | 29.4 | 4.6 % | weekly AI, the AI caches | Already parallel. At `0xc93ad7` the AI weight cache's path (in `ai_weight_cache.cpp`) costs 10.5 against the engine routine's 10.7: no gain at that site on this save (the feature) |
 | 6 | `0xeaaa60` (in the micro update, `0x2eed72`) | 10.6 | 14.2 | 2.9 % | none | Recover: it reads the game state through the access guard |
 | 7 | `CGameState::MonthlyUpdate` `0x2fcfc0` | 7.8 | 13.8 | 2.1 % | the monthly ports | Small on this save |
 

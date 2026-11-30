@@ -1,7 +1,7 @@
-# B-41: the stale stamp's writer, and its root fix (I12, the modded load crash)
+# The stale stamp's writer, and its root fix (I12, the modded load crash)
 
-Balthazar, 2026-11-29. Static work, our own dumps and the Star's logs only: no game was launched. The evidence is the
-Star's six boots of `build-merged` `c2b851c3…` (B-40's shield) with the 61 mods, 5 of which passed, and boot 6's crash
+The second agent, 2026-11-29. Static work, our own dumps and the Star's logs only: no game was launched. The evidence is the
+Star's six boots of `build-merged` `c2b851c3…` (the earlier shield) with the 61 mods, 5 of which passed, and boot 6's crash
 and minidump (`research/private/4_6_0_6b23d65a/shield_boots_2026-11-29/`).
 
 ## What the shield logged
@@ -32,7 +32,7 @@ at `0x1d9917`. Its return address, `game+0x1d991c`, is in every trip's stack. Th
 ```
 
 So the stamp is not a running count: it is a modifier's index. With the 61 mods the game has about 125,000 modifiers,
-which is why every value seen since C-108 is `0x1e848` (125,000) plus a little.
+which is why every value seen is `0x1e848` (125,000) plus a little.
 
 The links come from one routine, `0x3e2880`, the parser of a script value's keys. For `modifier = <name>` it looks
 the name up; when the modifier is not defined yet it stores `0x7fffffff` at `this+0x1a8`, creates the registry on its
@@ -47,7 +47,7 @@ database object with the value at `+0xd8` (so `+0xd8 + 0x1a8 = +0x280`, the offs
 cleared by `0x16b1e6`, which calls each element's deleting destructor (`0x861580`: `~X` at `0x8615c0`, which destroys
 the value at `+0xd8` through `0x3e1180`, then frees 0x7b0 bytes at `0x8615a6`). Nothing removes the value's link from
 the registry, so the link outlives its value and the pass stores into freed memory. Vanilla has the same bug; its heap
-mostly leaves the memory unused until then (B-40's model: still 19 of 20 hits). With mods that replace definitions,
+mostly leaves the memory unused until then (the earlier model: still 19 of 20 hits). With mods that replace definitions,
 there are hundreds of such links.
 
 ## The Star's three questions
@@ -62,7 +62,7 @@ there are hundreds of such links.
    deferred link was never unregistered when its definition was cleared.
 3. **What does the remaining crash hit?** Boot 6's dump has the stamp `0x7ff60001e873` at `…ba80` and `…e280`,
    `0x2800` apart (`≡ 0x280 mod 0x800`), in a page mimalloc had since given to 640-byte objects. It is the same pass,
-   through an owner outside 1,793 to 2,048 bytes, which the shield never paged. B-39's crashes at page offsets `0x480`
+   through an owner outside 1,793 to 2,048 bytes, which the shield never paged. The earlier crashes at page offsets `0x480`
    and `0x680` fit other owner sizes the same way. A size-class shield could never cover every owner, because 167
    routines destroy these values.
 
@@ -81,7 +81,7 @@ before the loop:
 - **Exactness.** The registry only appends, so a link made before its value's death has an index below the count read
   at the death. A new value at the same address makes its links later, at higher indices, and they stay and resolve.
 - **Every heap-hook rule applies.** The routines are hash-checked with the heap routines (a mismatch refuses the whole
-  DLL), the hook stays on through the multiplayer latch like the C-108 lock, and `tools/heap_swap.py` proves the shape
+  DLL), the hook stays on through the multiplayer latch like the earlier lock, and `tools/heap_swap.py` proves the shape
   from the instructions: the pass is the one routine that formats "Invalid modifier %s at %s" *and* stores through a
   link, the registry has exactly two users, the registration appends at the count, the constructors store one vtable
   with `0x7fffffff`, its first slot's first call is the destructor, and the run is whole. `tools/hook_overlaps.py` maps

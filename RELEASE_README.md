@@ -1,4 +1,4 @@
-<!-- DRAFT (M-63, Melchior). Not released. The packaging script (I4, parked) puts this text in the release zip; the
+<!-- DRAFT. Not released. The packaging script (I4, parked) puts this text in the release zip; the
      version, the zip's file list and the SHA256SUMS line are filled in when a release is built. -->
 
 # Stellaris Multithreading

@@ -1,7 +1,7 @@
 # Event pulses, AI maths and the autosave (C7, C8, C10) on 4.6.0
 
 Backlog tasks C7 (spread the periodic event pulses across days, engine side only), C8 (cheaper approximate maths for AI
-scoring, threat and fleet power) and C10 (autosave off the main thread). Mapped in M-59, built in M-60 (Melchior). Static
+scoring, threat and fleet power) and C10 (autosave off the main thread). Mapped, built. Static
 analysis and standalone tests only: Stellaris was not launched or injected into. Addresses are RVAs of `4_6_0_6b23d65a`.
 
 ## C7: Feature2 bit 43 `pulse_spread`, built (`standalone passed`)
@@ -54,7 +54,7 @@ engine. 9 of 9 layout mutations and 8 of 8 source mutations (run from scratch co
 
 **Gain, honestly.** The work is the same; it is spread over the month, so the month-start frame time drops. A profile
 that sums all days of a month (the owner's comparison) will show little; the hitch at the first of the month is what
-changes. Seam: if Caspar's country split moves the daily country loop off the main thread, the fire stops (its call no
+changes. Seam: if the country split moves the daily country loop off the main thread, the fire stops (its call no
 longer comes from `0x2fa6ea`), and must move to the split's serial step.
 
 ### C7 step 3: Feature2 bit 45 `scripted_trigger_cache`, built (`standalone passed`)
@@ -112,7 +112,7 @@ human always compute; three forced table collisions (mode, country, system) each
 keep their own answers; multiplayer computes. 3 of 3 layout mutations and 8 of 8 source mutations were caught.
 
 Next C8 layers, not built: the AI's economic scoring, and a war-score distance cache (`0xd519f0` asks a path distance
-through `0xb6b120` and the path cache `0x622ae0`; B-29's path day cache covers part of it).
+through `0xb6b120` and the path cache `0x622ae0`; the earlier path day cache covers part of it).
 
 ## C10: autosave off the main thread, blocked (evidence)
 
@@ -131,6 +131,6 @@ through `0xb6b120` and the path cache `0x622ae0`; B-29's path day cache covers p
 
 So C10 stays open with this blocker; the next layer that is not blocked is making the serialization itself cheaper.
 
-**Corrected in M-64 (A8).** No snapshot is needed. The game waits for the whole write, so the state stands still. The
+**Corrected (A8).** No snapshot is needed. The game waits for the whole write, so the state stands still. The
 real blocker is the section writers' own write set. [Main Thread Offload](Main%20Thread%20Offload.md) maps the 74
 sections, describes the split, and routes the evidence it needs to the sitting's heap watch.

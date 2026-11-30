@@ -1,14 +1,14 @@
 # Main-thread offload, second half: the GUI, the map, the outliner, tooltips and UI path requests (A8)
 
-B-33 (Balthazar), 2026-11-27. Build `4_6_0_6b23d65a`. Static analysis only: Stellaris was not launched or injected
-into. Addresses are RVAs of that executable. Melchior's M-64 took the other half (AI evaluations, messages, the save) in
+2026-11-27. Build `4_6_0_6b23d65a`. Static analysis only: Stellaris was not launched or injected
+into. Addresses are RVAs of that executable. The earlier took the other half (AI evaluations, messages, the save) in
 [Main Thread Offload](Main%20Thread%20Offload.md).
 
 ## Result
 
 - **Where the GUI runs.** All GUI work runs on the main thread, the same thread as the simulation. Nothing of it runs
   beside a tick, so moving it to a worker while the tick goes on would read game state the tick is writing (the race
-  B-31 measured in [Work Ahead](Work%20Ahead.md), test 1). Offloading GUI work can only mean a fork-join inside the
+  Measured in [Work Ahead](Work%20Ahead.md), test 1). Offloading GUI work can only mean a fork-join inside the
   frame, which the engine already does for its heaviest map work, or less work on the main thread.
 - **Built: second word, bit 23, `route_line_throttle`.** On every drawn frame, the map's route renderer recomputed a
   full galaxy path search on the main thread for each of the player's selected fleets, only to draw its route line.
@@ -39,15 +39,15 @@ the one test sitting ranks them for real.
 | # | Piece | On the main thread today? | Needs the main thread? | Decision |
 | --- | --- | --- | --- | --- |
 | 1 | **Route lines** of the player's selected fleets (`0x14ecfb0` → `0x14eeff0`, path requests at `0x14efbe3` and `0x14eec77`) | Yes: at least one full galaxy search per selected fleet per drawn frame | Reading the galaxy, yes (it is live state); recomputing it every frame, no: the line is display | **Built:** `route_line_throttle`, 250 ms per route |
-| 2 | Galaxy map system entries: prepare and update | No. Two parallel-fors on the workers (B-30) | No | Already off; off-screen entries skipped by `galaxy_offscreen_skip` (second word, bit 21) |
+| 2 | Galaxy map system entries: prepare and update | No. Two parallel-fors on the workers | No | Already off; off-screen entries skipped by `galaxy_offscreen_skip` (second word, bit 21) |
 | 3 | The cursor ETA (`0xa284f0`): the selected fleet's path to the hovered system, every frame | Yes, once per drawn frame | Same as #1 | Already throttled: `cursor_eta_throttle` (2^45), 250 ms |
 | 4 | Tooltips: the tooltip manager rebuilds the hovered text | Yes, per drawn frame while hovering | The text builders call script and localisation on game objects | Already cached: `tooltip_cache` (2^26) |
-| 5 | Views that refresh by the clock: fleet manager, planet view, list rows and others (six routines, B-30) | Yes, about once a second while running | Yes: they write widget state | Already self-throttled by the engine; a throttle gains nothing (B-30) |
-| 6 | The outliner's layout (`0x13f8d30`, B-27) | Yes, light | Yes: it lays out widgets | Not built: upstream measured −0.1 % for an interval change |
-| 7 | The empire window and budget tab (B-31) | Yes, light | Yes | Nothing heavy per frame |
-| 8 | The empire view's sector list (`0x14ac270`) | Yes, when it runs | Yes | Rebuilds every entry; whether it runs every frame is for the C1 capture to say (B-31) |
+| 5 | Views that refresh by the clock: fleet manager, planet view, list rows and others (six routines) | Yes, about once a second while running | Yes: they write widget state | Already self-throttled by the engine; a throttle gains nothing |
+| 6 | The outliner's layout (`0x13f8d30`) | Yes, light | Yes: it lays out widgets | Not built: upstream measured −0.1 % for an interval change |
+| 7 | The empire window and budget tab | Yes, light | Yes | Nothing heavy per frame |
+| 8 | The empire view's sector list (`0x14ac270`) | Yes, when it runs | Yes | Rebuilds every entry; whether it runs every frame is for the C1 capture to say |
 | 9 | Path requests from the fleet views for **AI** fleets (the same two sites as #1) | Yes | Same as #1 | Already served by the day cache (2^44) and `path_keep_days` (second word, bit 22) |
-| 10 | Message and notification display | Yes: widgets of the message windows | Yes | Stays. Building messages is M-64's half: only the player's are posted |
+| 10 | Message and notification display | Yes: widgets of the message windows | Yes | Stays. Building messages is the earlier half: only the player's are posted |
 | 11 | The draw: the framework frame `0x1bfe850` and the flush (`RenderFrame`'s virtual `+0x38` of `+0x60`) | Yes | Yes: the device context is used from one thread | Stays; `render_cap` already draws fewer frames |
 
 ## The route lines
@@ -60,7 +60,7 @@ the one test sitting ranks them for real.
   country), it calls `0x14eeff0`.
 - `0x14eeff0` builds the fleet's route from its orders. It asks the general path request `0xf49110` at `0x14efbe3`,
   and through `0x14eebf0` at `0x14eec77`.
-- These are two of B-29's eleven fleet sites. The day cache serves them only for AI fleets, so for the player's own
+- These are two's eleven fleet sites. The day cache serves them only for AI fleets, so for the player's own
   selected fleets each drawn frame computed every route again.
 
 **The cost.** One full galaxy search (the search `0xb6af10`: A*, the cost and passability tables, live hostile-fleet
@@ -68,7 +68,7 @@ scans) at least once per selected fleet, ten times a second while the game runs 
 fleet). It grows with the selection and with the length of the routes.
 
 **The feature.**
-- The detour B-29 put on the request serves this bit too, told apart by return address. At a route site, on the GUI
+- The detour an earlier change put on the request serves this bit too, told apart by return address. At a route site, on the GUI
   thread, for a fleet a human plays (the context builder's owner, as the day cache decides it), the route is kept per
   (fleet, its id, the goal position, the fourth argument and its validity, the mode) for at most 250 ms. Within that
   time it is written back with the engine's own append.
@@ -95,11 +95,11 @@ frames in three). A fork-join would only split what is left, at the cost of a pa
     player's fleet; with the bit off nothing is drawn again.
   - 24 cases over the two sites, and 2 layout refusals.
 - 6 of 6 source mutations were caught, each by the check written for it: the goal or the mode left out of the key, no
-  age limit, an AI fleet throttled, any thread throttled, every fleet site throttled. They ran with B-32's 21 against
+  age limit, an AI fleet throttled, any thread throttled, every fleet site throttled. They ran's 21 against
   the same final source, all 27 caught.
 
 The DLL with this feature was built and linked by the unmodified `tools\build.ps1` into `build-balthazar\` (`a49d2084…4518d4`).
-The recorded full suite ran later, in B-34: 75 of 75 groups passed (see `SESSION_STATE.md`).
+The recorded full suite ran later, in: 75 of 75 groups passed (see `SESSION_STATE.md`).
 
 ## Not done
 

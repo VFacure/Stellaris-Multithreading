@@ -1,24 +1,24 @@
 # Weekly AI (task C3, with C5 folded in)
 
-M-53 and M-54 (Melchior), 2026-11-25. Build `4_6_0_6b23d65a`. Static analysis and standalone tests only: Stellaris
+2026-11-25. Build `4_6_0_6b23d65a`. Static analysis and standalone tests only: Stellaris
 was not launched, injected into or profiled. Addresses are RVAs of that exact executable. Feature bits `65536`
 (`weekly_ai`, the planner) and `131072` (`weekly_jobs`, colony job reassignment). Both ask one predicate,
-`ai_cadence_skip(country)`, which since M-54 also keeps an AI empire at war on a daily cadence.
+`ai_cadence_skip(country)`, which also keeps an AI empire at war on a daily cadence.
 
 ## Summary of the C3 layers
 
 | Layer | Result | Bit |
 |---|---|---|
-| AI planner weekly, on the empire's own weekday (C5) | Built (M-53) | `65536` |
-| 1. AI at war plans daily | Built (M-54): the engine's `is_at_war` test is part of the predicate, so it covers every weekly gate | — |
+| AI planner weekly, on the empire's own weekday (C5) | Built | `65536` |
+| 1. AI at war plans daily | Built: the engine's `is_at_war` test is part of the predicate, so it covers every weekly gate | — |
 | 2. Country economy recompute | Nothing to gate: the budget kernel runs **monthly** (and once at load), not daily | — |
-| 3. Planet job reassignment | Built (M-54): AI colonies reassign jobs on the owner's weekday | `131072` |
+| 3. Planet job reassignment | Built: AI colonies reassign jobs on the owner's weekday | `131072` |
 | 4. Planet daily update | Not gated: it is planet `mean_time_to_happen` events; a weekly gate cuts AI event rates about sevenfold, which changes what mods' events do | — |
 | 5. Modifier refresh (with C4) | Not done this item: the triggered planet modifiers ride an engine-built per-day planet list whose selection is not yet recovered; C4 is a task of its own | — |
 
-The details, evidence and the proof of each built layer follow. The M-53 planner section comes first.
+The details, evidence and the proof of each built layer follow. The earlier planner section comes first.
 
-## What was built (M-53: the planner)
+## What was built (the planner)
 
 Every AI empire's **planner** runs on one day of each week, on that empire's own weekday. Any empire a human controls
 runs every day, as before. The weekday is the country index (low 24 bits of the id) mod 7. Indices are mostly
@@ -84,9 +84,9 @@ country-AI vtable.
 tick, so the answer is the same all day, from any thread. The predicate takes no lock, allocates nothing and writes
 nothing.
 
-**Seam with Caspar (C-92).** Agreed by message, recorded in `SESSION_STATE.md`. This feature never hooks the
+**Seam with the first agent.** Agreed by message, recorded in `SESSION_STATE.md`. This feature never hooks the
 per-country daily loop `0x2fa590..0x2fa708`, its call `0x2fa6d9` or `CCountry::DailyUpdate` `0x7bdd90`; those are
-Caspar's. His parallel pre-pass may call `ai_cadence_skip(country)` read-only. Balthazar's B-24
+The first agent's. His parallel pre-pass may call `ai_cadence_skip(country)` read-only. An earlier change
 row 4 will call it the same way.
 
 ## Proof
@@ -136,13 +136,13 @@ row 4 will call it the same way.
   - id read from the wrong field;
   - cadence 6.
 - **Suite** on `build-melchior\` (DLL `cd8cfa50…6b6a5e`): every group passed except two. The adapter table fails on
-  the 4.4.6 pin, waiting for Balthazar's in-flight bits 4096/8192 (his edit, he was told). The owned-process injection
+  the 4.4.6 pin, waiting for the in-flight bits 4096/8192 (his edit, he was told). The owned-process injection
   test was skipped (Star's order). Report: `research/private/4_6_0_6b23d65a/validation_build-melchior.json`.
 
 ## Risks
 
 1. **The AI reacts up to six days late in peace.** Fleet orders and construction move weekly. This is the owner's
-   stated trade ("the player doesn't care about AI correct to the cent"). Since M-54 an AI empire at war plans every
+   stated trade ("the player doesn't care about AI correct to the cent"). An AI empire at war plans every
    day, so military response in a war is unchanged; the first week of a war still starts from a plan up to six days old.
 2. **Ministers that count updates rather than days** run seven times slower in game time. The interval of each
    minister was not recovered.
@@ -153,7 +153,7 @@ row 4 will call it the same way.
 5. **Runtime is unproven.** Real minister state, saves and loads across a skipped day, and the gain itself are all
    untested. The owner's single profile (`PROFILING.md`, buckets `AI_*`) settles it.
 
-## Layer 1 (M-54): an AI empire at war plans daily
+## Layer 1: an AI empire at war plans daily
 
 The script trigger `is_at_war` (id `0x4817`, registered by name at `0x1bf940`) is built by factory `0x12d3f0`: creator
 vtable `0x274d478`, whose slot 1 `0x1b7bce0` builds the trigger with vtable `0x27456d0`. Its evaluator (slot 3)
@@ -162,9 +162,9 @@ country's war count at `+0x303c` is not zero.
 
 `ai_cadence_skip()` now returns false for an AI country at war, so every weekly gate (the planner, the job pass, and any
 later one) treats it as daily. The date part of the decision is still fixed all day; the war part changes the day a
-war starts or ends. A caller that needs one decision for a whole day takes it once and keeps it (Caspar was told).
+war starts or ends. A caller that needs one decision for a whole day takes it once and keeps it (the first agent was told).
 
-## Layer 2 (M-54): the country economy recompute is not daily
+## Layer 2: the country economy recompute is not daily
 
 `SUpdateCountryDontReadOthersParallel<0>` (kernel `0x1844810`) is reached through the parallel-for poster `0x1831540`,
 `0x1811e00`, `0x180b050` and `0x17de010` from `0x17cd4b0`, whose only caller is `CGameState::MonthlyUpdate` (`0x2fcfc0`,
@@ -173,7 +173,7 @@ load path). Per country, the kernel copies the current budget (`country+0x2100+0
 adds the contributions the monthly pass prepared, and finalizes. It already runs once a month for every empire, which is
 coarser than the weekly target, and gating it would change the monthly payout itself. Nothing is gained by a gate.
 
-## Layer 3 (M-54): AI colonies reassign jobs on the owner's weekday (bit `131072`)
+## Layer 3: AI colonies reassign jobs on the owner's weekday (bit `131072`)
 
 **The routines.** `CGameState::DailyUpdate` calls the daily job pass `0xf66ae0` (123 bytes) once a day, at `0x2faa34`,
 with the colony manager (`state+0x398`), run flag 1 and the date. The pass reads only two manager fields, the colony-id
@@ -243,7 +243,7 @@ a colony whose dirty bit is set when certain events fire) is not gated, so some 
 anyway; that costs gain, not correctness. The gain itself is unmeasured: the owner's profile (bucket `POP_JOBS`)
 settles it.
 
-## Layers 4 and 5 (M-54): the planet daily update and modifier refresh
+## Layers 4 and 5: the planet daily update and modifier refresh
 
 `CPlanetManager::DailyUpdate` (`0xf60f80`, called at `0x2fa9ca`) runs four per-planet parallel-for lambdas over planet
 lists the engine prepares for the day:
@@ -254,7 +254,7 @@ lists the engine prepares for the day:
   deposit and colony modifiers (`.planet_modifiers`, `.triggered_planet_modifiers`, `.triggered_colony_modifiers`).
 
 Each per-planet routine seeds its own random stream from a shared 1,000-entry table at `(planet id + constant) mod
-1000`, so skipping one planet would not change another's draws. That question from M-53 is settled.
+1000`, so skipping one planet would not change another's draws. That question is settled.
 
 They were still not gated:
 - **Events (layer 4).** A planet `mean_time_to_happen` event fires with a daily probability. Evaluating AI planets one
@@ -273,7 +273,7 @@ They were still not gated:
 | 1 | **Triggered planet modifiers weekly for AI planets** (`0xf23470` / `0xf237c0`) | Needs the per-day planet-list selection (`0xf61c30`) recovered, to avoid stacking on an engine stagger (C4) | Medium | Medium |
 | 2 | **The on-demand job path for AI colonies** (`0xedd690` and the `0xefb450` callers) | Reassigns single dirty colonies on events; gating it needs each caller's purpose | Low to medium | Medium |
 | 3 | **Planet `mean_time_to_happen` events at a preserved rate** (`0xf23c00` / `0xf23fb0`) | Needs the MTTH evaluation (`0xf23090`, `0xf22ea0`) scaled to seven days on the planet's day; C7 territory | Medium | Medium: event timing on AI planets |
-| 4 | **The rest of the AI country daily update** (`0x7bdd90`: edicts, government, messages) | Caspar's seam: he owns that loop. His pre-pass can use `ai_cadence_skip` | Medium | High: on_actions and edict expiry are gameplay, not cadence |
+| 4 | **The rest of the AI country daily update** (`0x7bdd90`: edicts, government, messages) | the seam: he owns that loop. His pre-pass can use `ai_cadence_skip` | Medium | High: on_actions and edict expiry are gameplay, not cadence |
 
 "Stale but valid" holds for the planner (the AI's own plan) and for job lists (pops keep last week's jobs). It does not
 hold automatically for event rates or for modifiers other systems read.

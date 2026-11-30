@@ -1,6 +1,6 @@
-# The save watch's crash, and the measurement ceiling (M-67)
+# The save watch's crash, and the measurement ceiling
 
-Melchior, 2026-11-27, from the first in-game sitting (`research/Sitting 2026-11-27.md`). Nothing here was run in the game.
+The third agent, 2026-11-27, from the first in-game sitting (`research/Sitting 2026-11-27.md`). Nothing here was run in the game.
 The Star re-runs it with the line at the end.
 
 ## 1. The crash: Windows' message plumbing, failing a system call into a fenced page
@@ -25,9 +25,9 @@ CoreMessaging is Windows' input and window-message plumbing. The game code did n
 handler.
 
 **The mechanism.** The heap fence makes nearly every writable page of the process read-only for a window's length
-(C-101). A thread that stores into such a page trips the watch's handler and is let through, which is the design. A
+. A thread that stores into such a page trips the watch's handler and is let through, which is the design. A
 **system call** that writes such a page does not trip: the kernel's write fails and the call returns an error (for a
-file read, `ERROR_NOACCESS`). This was the one risk C-101 named. `tests/world_stop_test.cpp` reproduces it on its own:
+file read, `ERROR_NOACCESS`). This was the one risk an earlier change named. `tests/world_stop_test.cpp` reproduces it on its own:
 a thread reading a file into a page that is made read-only gets `ERROR_NOACCESS` back, more than 100,000 times in
 200 ms, and never an exception.
 
@@ -109,7 +109,7 @@ so sections written on several workers may allocate at once. The analyser had re
 `tools/analyze_write_watch.py` now reports such a write apart, as `allocator`. The rule: a save section's write into the
 heap, made inside ntdll, on a call chain that climbs through ntdll frames only to a frame inside one of the manifest's
 `mimalloc_heap` routines. It does not count against the section. The rule applies to save sections only; the country
-pieces are C-104's. `tools/star_go.py` recomputes the verdicts the same way.
+pieces are the earlier. `tools/star_go.py` recomputes the verdicts the same way.
 
 `tests/test_save_sections.py` checks these cases:
 - writes from malloc and free leave a section clean;
@@ -135,7 +135,7 @@ rewritten):
 | pop_groups | clean | 22,045 | 15,980 | 168,739 |
 
 So the saving thread wrote nothing shared in any section that ran. What stopped `star_go` was the run's protection
-failures (C-104 now names and skips the regions the system will not protect) and, for nine sections, other threads'
+failures (now names and skips the regions the system will not protect) and, for nine sections, other threads'
 writes, which the world stop removes. The other 57 sections have no evidence yet.
 
 ## 4. The measurement: there is no floor per day at the fastest speed

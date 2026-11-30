@@ -1,7 +1,7 @@
 # Memory pools (C11)
 
 Backlog task C11: reuse hot short-lived allocations through per-thread pools. Static work on Stellaris 4.6.0
-(`6b23d65a…`), Balthazar, B-30. No game was launched.
+(`6b23d65a…`), the second agent. No game was launched.
 
 ## Result
 
@@ -10,12 +10,12 @@ makes while it runs already goes through a per-thread pool.
 
 ## What already pools
 
-- **Below 128 KB: mimalloc (2^48 `mimalloc_heap`, Melchior).** The engine's `operator new` (`0x21da170`) allocates
+- **Below 128 KB: mimalloc (2^48 `mimalloc_heap`, the third agent).** The engine's `operator new` (`0x21da170`) allocates
   through the C runtime's base allocation, which `mimalloc_heap` hooks, as it hooks the base release, reallocation,
   `calloc` and size routines. mimalloc serves each thread from its own pages, one free list per size class: a small
   allocation and its free on the same thread are a list pop and push, with no lock. A block freed on another thread goes
   back through mimalloc's delayed free list, one atomic operation.
-- **128 KB to 8 MB: the allocation cache (2^32 `alloc_cache`, Caspar).** Each thread keeps up to eight big blocks it
+- **128 KB to 8 MB: the allocation cache (2^32 `alloc_cache`, the first agent).** Each thread keeps up to eight big blocks it
   freed and hands them out again while they are still in its core's cache.
 - **Above 8 MB:** mimalloc again, from its huge pages. Blocks this big are rare and not rebuilt per day.
 - **mimalloc's options.** stellaris-engine-fixes measured `purge_delay=10000` as no gain (+0.5 %, its two pairs

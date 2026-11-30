@@ -1,18 +1,18 @@
-# B-39: why the freed-block guard caught nothing, and the guard that cannot go blind
+# Why the freed-block guard caught nothing, and the guard that cannot go blind
 
-B-39, Balthazar. Follows `research/B-38 Trigger Node Writer.md`. Nothing in this note ran in the game: the evidence is the
+The second agent. Follows `research/B-38 Trigger Node Writer.md`. Nothing in this note ran in the game: the evidence is the
 Star's four guarded boots of `build-merged` `2d446e23` (61 mods, every release feature on, `mimalloc_heap = on`,
 `freed_block_guard = on`), two of which crashed during load, and their logs and dumps.
 
-**Result.** The writer is **not named yet**, and the reason is now known and fixed. B-38's guard ran out of its memory
+**Result.** The writer is **not named yet**, and the reason is now known and fixed. The earlier guard ran out of its memory
 budget partway through the load and from then on watched nothing, without saying so. The two crashes came after that
 point. The guarded crashes also moved the target: the writer's block is most likely between 225 and 3,584 bytes, a range
-B-38's guard never covered. The guard is rebuilt so that every freed block is watched, whatever its size, for the whole
+the earlier guard never covered. The guard is rebuilt so that every freed block is watched, whatever its size, for the whole
 load, and its log says when anything is declined.
 
 ## Why the guard logged nothing
 
-- **The budget ran out.** B-38 gave every guarded block pages of its own, with a budget of 3 GiB of live pages
+- **The budget ran out.** One change gave every guarded block pages of its own, with a budget of 3 GiB of live pages
   (786,432 pages). All four logs end on the same line: 1,507,328 guarded allocations, about 861,000 frees, so about
   646,000 live blocks holding about 780,000 live pages, `declined 0`. Most live blocks were therefore one-page blocks,
   which is the 193–224 byte class (the crashed node's): a whole 4 KiB page for each 216-byte node. The next allocation
@@ -42,17 +42,17 @@ it: four boots, four logs ending at the same allocation count with live pages at
 - At `+0x3dcd06` the walk has loaded child `rcx` from the list at `rbx` and its vtable `rax=[rcx]`; at `+0x3da46b` the
   registry check has loaded object `rcx=[rbx+8]` and `rax=[rcx]`. In both guarded crashes the object is otherwise
   intact (read from the dumps, `131033` and `131503`). Only the low half of its vtable is `0x0001e873`.
-- **The page offset is not fixed after all.** With the guard on, the fields sit at `0x680` and `0x480`. B-38's reading
+- **The page offset is not fixed after all.** With the guard on, the fields sit at `0x680` and `0x480`. The earlier reading
   (a page-aligned writer block, field at `+0xa80`) explained the first five crashes but not these two.
 - **What holds in all seven is `address ≡ 0x80 (mod 0x200)`.** By chance that is one in four per crash. The victims
   are mimalloc blocks at 128-byte-aligned addresses (the 13:10 list's other children sit at `…7900`, `…8600`, `…9000`,
   `…8500`, `…8580`, `…7180`), and the nodes of 10:39 and 10:44 are 224-byte blocks.
 - **So the writer's block is most likely in a 512-byte-aligned class of mimalloc's: 512, 1,024, 1,536, 2,048, 2,560,
   3,072 or 3,584 bytes,** with its field at `+0x80` (or `+0x280` and the like). A freed block of such a class is handed
-  out again at once, and the 128- and 224-byte objects that end up over the same address take the store. **B-38's guard
+  out again at once, and the 128- and 224-byte objects that end up over the same address take the store. **the earlier guard
   never covered 225 to 3,584 bytes.** With the guard on, mimalloc's layout changes (the guarded sizes leave it), which is
   why the page offset moved while the `mod 0x200` rule did not.
-- The same value in both guarded boots (`0x1e873`) and close values in the others fit B-38's reading of a running count
+- The same value in both guarded boots (`0x1e873`) and close values in the others fit the earlier reading of a running count
   stored repeatedly through a kept pointer.
 
 ## A second defect: the crash dump dropped the game's data
@@ -113,9 +113,9 @@ under 1 MiB, and a page commit and decommit per larger block. Expect a slower lo
 | no zeroing at the free | 4 |
 | nothing held (freed at once) | 9 |
 | released without a check | 7 |
-| totals counted on page allocations only (B-38's log) | 1 |
+| totals counted on page allocations only (the earlier log) | 1 |
 | realloc frees the old block inside mimalloc | 2 |
-| pages end at 1 MiB (B-38's range) | 2 |
+| pages end at 1 MiB (the earlier range) | 2 |
 | the dump keeps no continuing range together | 5 |
 
 Not tested: the `declined` lines (reaching 8 GiB of live pages or 1 TiB of address space in a test is not practical; the
@@ -142,7 +142,7 @@ and dump) to a worker. What to look for:
    the free.
 3. **If a boot still crashes with no such line,** look at the `totals` and `declined` lines first. A `declined` line, or
    `held` at the slot bound with the crash long after, says the window was too short. No decline and no line says the
-   writer is not a stale pointer into a heap block, and B-38's other ideas come next (an out-of-bounds write from a
+   writer is not a stale pointer into a heap block, and the earlier other ideas come next (an out-of-bounds write from a
    neighbour, memory the engine freed outside these hooks).
 
 The crash dump now also keeps the game's data and the whole of the extension's, so the guard's counters at a crash can

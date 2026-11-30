@@ -1,10 +1,10 @@
 # I10: the `winmm.dll` loader crashed the game at startup
 
-Caspar, C-106. Static work and stand-in processes only; Stellaris was not launched.
+The first agent. Static work and stand-in processes only; Stellaris was not launched.
 
 ## The crash
 
-With the M-68 files beside `stellaris.exe` 4.6.0 (`6b23d65a…`), every start died with C0000005 in `ntdll.dll` at
+With the earlier files beside `stellaris.exe` 4.6.0 (`6b23d65a…`), every start died with C0000005 in `ntdll.dll` at
 `+0x31267`. The loader's log stopped after its settings line, so the fault came while the extension was loading or
 starting, and before `SMT_Initialize` returned.
 

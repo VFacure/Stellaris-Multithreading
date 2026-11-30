@@ -1,10 +1,10 @@
-# C-107: the player-path crash in `mi_malloc`
+# The player-path crash in `mi_malloc`
 
-Caspar, 2026-11-29. Nothing here ran in the game. The Star boots the game; this note says what to look for.
+The first agent, 2026-11-29. Nothing here ran in the game. The Star boots the game; this note says what to look for.
 
 ## What crashed
 
-The Star ran step P (the player install) with `build-merged` (C-106 + B-36: `winmm.dll` `8d6b6672…`,
+The Star ran step P (the player install) with `build-merged` (`winmm.dll` `8d6b6672…`,
 `stellaris_mt.dll` `949c8a14…`) from `2352.02.08.sav`. The loader said `status 0 (ok)`. The game ran 1,539 days at the
 fastest speed and then died at 01:19:27: an access violation in `stellaris_mt.dll` at `+0x3875f`.
 
@@ -53,8 +53,8 @@ reporter wrote an empty folder, so no register, no stack and no memory survived.
   process) for its players, and the I11 crash (`research/I11 Crash.md`) was traced to one of our own features writing
   through freed memory (the mechanism was proven; the write itself was not caught). So the writer is more likely in
   this extension than in the game.
-- **B-36's fix removed one such writer** (the colony batch's replay over freed pop groups) from `build-merged`. This
-  crash happened with that fix in. Either a second writer exists, or B-36's was not the only path of the first one.
+- **The earlier fix removed one such writer** (the colony batch's replay over freed pop groups) from `build-merged`. This
+  crash happened with that fix in. Either a second writer exists, or the earlier was not the only path of the first one.
 
 This is a "not reproduced" result in the sense of the handbook's D2: the stand-in cannot run the game's day, and the
 evidence that would name the writer was never written. The fix below makes sure the next one is.
@@ -127,7 +127,7 @@ CPU per day with this run's 0.146 s (vanilla 0.189 s).
   - `alloc_cache = off`: removes the one feature that keeps freed blocks for reuse. If the crash stops with this off
     and mimalloc on, the cache is the writer's partner (a block it hands out while someone still writes into it).
 
-## After C-107
+##
 
-B-37's note (`research/I13 Writer.md`) has the runs since, the audit of every default-on feature, and the free site
+the earlier note (`research/I13 Writer.md`) has the runs since, the audit of every default-on feature, and the free site
 that the report now adds: the engine routine that freed the written block, and the block's first 32 bytes.

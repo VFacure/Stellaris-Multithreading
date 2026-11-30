@@ -25,17 +25,17 @@ Our framework differs in three ways that shape each port:
 Their numbers are from their `README.md` and `bench/RESULTS.md`. "Port" is this project's task or feature bit. Port
 order ranks by measured gain, then by how directly it serves the owner's fleet complaint.
 
-### Fleet, combat and GUI (B-24's share)
+### Fleet, combat and GUI (the earlier share)
 
 | Theirs | What it does | Their measurement | Port | Order |
 |---|---|---|---|---|
-| `fleet_parallel_grain1` | Chunk the ship micro update's parallel-for one fleet at a time instead of `fleets / tasks / 3` | Part of the all-on set: −23 % wall time in a 16k-ship battle, −6.2 % late game | **Bit 4096 `fleet_parallel_grain`**, built in B-24 | 1 |
-| `combat_no_copy` | Pass the combat table's own `SCombatParticipants` instead of a deep copy per ship | Works in the arena; gain overlaps `alloc_cache` | **Bit 8192 `combat_no_copy`**, built in B-24 | 2 |
-| `tick_render_fps`, `render_cap_between_ticks` | Cap `RenderFrame` at 10 fps inside ticks, and between ticks while the simulation runs | −4.4 % (inside ticks), then −9.9 % more (between ticks), late game | **Bit 16384 `render_cap`**, built in B-24 | 3 |
-| `ui_power_cache`, `fleet_manager_cache` | Cache `CFleet::CalcMilitaryPower` inside per-frame GUI updates (≤1 s, never across a game day, keyed by fleet, ship array and count) | Fleet window entry 0.95 → 0.34 ms per GUI update with a 139-ship fleet selected | **Bit 8388608 `fleet_power_cache`**, built in B-25 (below) | 4 |
-| `fleet_upgrade_cache` | Keep the upgrade button's affordability check (≤1 s, no input, same day) | Largest item of the fleet window's update | **Bit 16777216 `fleet_upgrade_cache`**, built in B-25 (below) | 5 |
-| `tooltip_cache` | Keep a tooltip's content while nothing that could change it happened (≤250 ms) | Tooltips built 70–90 times less | **Bit 2^26 `tooltip_cache`**, built in B-26 (below) | 6 |
-| `cursor_path_cache` | Keep the cursor's and hover indicator's path check (≤0.5 s, same day) | 0.15–0.25 ms per GUI update, then twice a second | **Bit 2^40 `cursor_path_cache`**, built in B-26 (below) | 7 |
+| `fleet_parallel_grain1` | Chunk the ship micro update's parallel-for one fleet at a time instead of `fleets / tasks / 3` | Part of the all-on set: −23 % wall time in a 16k-ship battle, −6.2 % late game | **Bit 4096 `fleet_parallel_grain`**, built | 1 |
+| `combat_no_copy` | Pass the combat table's own `SCombatParticipants` instead of a deep copy per ship | Works in the arena; gain overlaps `alloc_cache` | **Bit 8192 `combat_no_copy`**, built | 2 |
+| `tick_render_fps`, `render_cap_between_ticks` | Cap `RenderFrame` at 10 fps inside ticks, and between ticks while the simulation runs | −4.4 % (inside ticks), then −9.9 % more (between ticks), late game | **Bit 16384 `render_cap`**, built | 3 |
+| `ui_power_cache`, `fleet_manager_cache` | Cache `CFleet::CalcMilitaryPower` inside per-frame GUI updates (≤1 s, never across a game day, keyed by fleet, ship array and count) | Fleet window entry 0.95 → 0.34 ms per GUI update with a 139-ship fleet selected | **Bit 8388608 `fleet_power_cache`**, built (below) | 4 |
+| `fleet_upgrade_cache` | Keep the upgrade button's affordability check (≤1 s, no input, same day) | Largest item of the fleet window's update | **Bit 16777216 `fleet_upgrade_cache`**, built (below) | 5 |
+| `tooltip_cache` | Keep a tooltip's content while nothing that could change it happened (≤250 ms) | Tooltips built 70–90 times less | **Bit 2^26 `tooltip_cache`**, built (below) | 6 |
+| `cursor_path_cache` | Keep the cursor's and hover indicator's path check (≤0.5 s, same day) | 0.15–0.25 ms per GUI update, then twice a second | **Bit 2^40 `cursor_path_cache`**, built (below) | 7 |
 | `fleet_manager_reinforce_ms` | Run the fleet manager's reinforcement pass at most once a second | Display only; window open only | New port **P2-reinforce** | 8 |
 
 **The owner's "100 ships lag even when stationary".** Their GUI measurements answer what the static reading in
@@ -71,7 +71,7 @@ the top of the GUI port order after the render cap.
 
 Under line P, "not ported" applies only where they measured no gain or a loss.
 
-## The three ports built in B-24
+## The three ports built
 
 ### Bit 4096 `fleet_parallel_grain`
 
@@ -135,7 +135,7 @@ clock:
 Each drawn frame sets and restores `RenderFrame`'s own `+0x5d0` byte. The micro update's entry is hooked and restored
 byte for byte. Five mutations were caught.
 
-## The GUI caches (B-25)
+## The GUI caches
 
 Their GUI caches recognise the GUI by context: a thread-local depth set by hooks on the per-frame GUI update and the
 fleet windows' update functions. 4.6.0 names none of those, so our ports recognise the GUI by the **call site**
@@ -191,7 +191,7 @@ has changed since it was computed, for less than a second. An answer computed wi
 The hook is on the grid update, from that one call site only. It clears a set flag when the last pass was let through
 less than a second ago. `tools/fleet_reinforce_throttle.py` checks each of these instructions.
 
-## The GUI caches (B-26)
+## The GUI caches
 
 ### Bit 2^26 `tooltip_cache` (their `tooltip_cache`)
 
@@ -238,7 +238,7 @@ the idler update, the hover site in the map icon code. A kept answer is reused f
 target, on the same game day, for less than 500 ms. `tools/cursor_path_cache.py` finds the routine and both sites by
 rule.
 
-### Not reached in B-26
+### Not reached
 
 - The outliner every 500 ms. `CCountryTabbedOutliner::Update` is not located on 4.6.0. The class has no RTTI. Its rows
   (`0x160e300`, `0x1612690`, `0x1617bf0`, the fleet power cache's outliner sites) are reached only through widget
@@ -246,7 +246,7 @@ rule.
   from its import. The define `OUTLINER_UPDATE_EVERY_N_FRAMES` (`0x33412cc`) is still read by no instruction. They
   measured −0.1 % and did not ship it.
 
-### Outliner, tried from the widget side (B-27)
+### Outliner, tried from the widget side
 
 Still not located. What was tried, so the next attempt starts further on:
 
@@ -265,10 +265,10 @@ Still not located. What was tried, so the next attempt starts further on:
   of the row widgets (`.rdata` `0x2639a00`, `0x263bec0`, `0x263c288`, `0x263c758`). Lined up the same way, none of
   those vtables shares more than four slots with the fleet view, so the row's update slot cannot be read off them.
 
-B-28 checked the window's own vtable routines and their direct callees for a clock read and found none, and it found a
+Checked the window's own vtable routines and their direct callees for a clock read and found none, and it found a
 per-frame fleet path search behind the cursor's ETA text instead. Both are in `research/Fleet Performance.md` (C9 GUI
 targets).
 
 Next step: find which of the row routines the frame loop reaches, by walking from the GUI's per-frame update
-(`CTooltipManager::Update`'s caller, B-26) down to the outliner window's child. Then throttle that call at its site,
+(`CTooltipManager::Update`'s caller) down to the outliner window's child. Then throttle that call at its site,
 as `fleet_reinforce_throttle` does.

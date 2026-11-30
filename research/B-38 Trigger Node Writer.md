@@ -1,12 +1,12 @@
-# B-38: the writer behind the modded load crash, narrowed, and the diagnostic that catches it
+# The writer behind the modded load crash, narrowed, and the diagnostic that catches it
 
-B-38, Balthazar. Follows `research/C-108 Modded Boot Crash.md`. Nothing in this note ran in the game: the crashes are the
+The second agent. Follows `research/C-108 Modded Boot Crash.md`. Nothing in this note ran in the game: the crashes are the
 Star's boots (61 mods, every release feature on), and their logs and dumps are the evidence.
 
 **Result.** The writer is **not named yet**, but the evidence now says what kind of writer it is, and the build carries a
 diagnostic made to catch exactly that kind.
 
-- **One writer, every crash.** In all seven crashes (three before C-108's lock, four after it), the bad pointer keeps its
+- **One writer, every crash.** In all seven crashes (three's lock, four after it), the bad pointer keeps its
   high half and its low 32 bits hold a number between 125,040 and 125,220 (`0x1e870` to `0x1e923`).
 - **The field it hits is always at `0xa80` within its 4 KiB page,** whatever object lives there. Victims include a node's
   children pointer at `+0x80` and other objects' vtables at `+0`, which is why two crashes read `0x7ff6…` (the
@@ -15,7 +15,7 @@ diagnostic made to catch exactly that kind.
   those are the medium blocks, whose size classes are multiples of 4 KiB, so every such block starts on a page.
   - The victims all lie in mimalloc's own address range, and only mimalloc reuses a freed block at once. That is why
     the same mods boot 8 times of 8 without the extension.
-- **C-108's lock is not the writer, and it did not help:** with it, 4 of 5 boots crashed (3 of 5 before).
+- **The earlier lock is not the writer, and it did not help:** with it, 4 of 5 boots crashed (3 of 5 before).
 - **The diagnostic:** `freed_block_guard`, a new switch, off in a fresh install. Freed blocks of the guarded sizes are
   never reused and are made inaccessible, so the stale store faults at its own instruction. The log names that
   instruction, its stack, where the block was allocated and freed, the offset and the value stored. The game then goes
@@ -50,7 +50,7 @@ running total kept in a block the engine has already freed.
 - **The engine's own vector code.** The composite trigger's children list is an object at node `+0x78`:
   {allocator `0x24d3228`, data `+0x80`, capacity `+0x88`, size `+0x8c`}. Its constructor (`0x3dddf0`) and its growth
   (`0x297320`, from the child reader `0x3dc1e0`) write `+0x80` only as a whole 64-bit pointer.
-- **My B-37 free-site thunks** (`src/heap_swap.cpp`). They pass the return slot and write only the DLL's static rings.
+- **My an earlier change free-site thunks** (`src/heap_swap.cpp`). They pass the return slot and write only the DLL's static rings.
   Every modded boot so far ran with them, so they were checked first.
 - **`define_tuning`.** It writes only the executable's own define globals, and only at their own addresses.
 - **This DLL's direct stores.** `stellaris_mt.dll` (the crashing build) holds no 32-bit store at `0xa80` or at
@@ -67,10 +67,10 @@ The 0x1e87a value is not a script hash: the engine's string hash `0x1cf63b0` is 
 
 ## The diagnostic: `freed_block_guard`
 
-`src/block_guard.*` (Feature2 bit 25, Balthazar). It lives inside the `mimalloc_heap` hooks (`src/heap_swap.cpp`) and
+`src/block_guard.*` (Feature2 bit 25, the second agent). It lives inside the `mimalloc_heap` hooks (`src/heap_swap.cpp`) and
 hooks nothing of its own.
 
-- **Guarded sizes:** 193 to 224 bytes (mimalloc's class of the crashed node, which C-108 suspected) and 3,585 bytes to
+- **Guarded sizes:** 193 to 224 bytes (mimalloc's class of the crashed node, which an earlier change suspected) and 3,585 bytes to
   1 MiB. That covers mimalloc's 4 KiB class (3,585 to 4,096 bytes) and the medium blocks, which the page offsets point to, plus the large ones above them.
 - **Each guarded block gets pages of its own** in a 256 GiB reserved region. The block ends where its last page ends,
   and the page after it is never committed. At its free, its pages are decommitted, and no address in the region is ever

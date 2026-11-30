@@ -1,8 +1,8 @@
 # Lifecycle robustness of every hook (I8)
 
-B-34 (Balthazar), 2026-11-27. Build `4_6_0_6b23d65a`. Static analysis and standalone tests only: Stellaris was not launched or
-injected into. The cache-invalidation half of I8 (state keyed by pointers or ids across a load or a new game) is M-66's
-(Melchior); this note covers the lifecycle itself.
+2026-11-27. Build `4_6_0_6b23d65a`. Static analysis and standalone tests only: Stellaris was not launched or
+injected into. The cache-invalidation half of I8 (state keyed by pointers or ids across a load or a new game) is the earlier
+; this note covers the lifecycle itself.
 
 ## Result
 
@@ -18,7 +18,7 @@ injected into. The cache-invalidation half of I8 (state keyed by pointers or ids
   Each request equals the engine's.
 - **One known one-time effect, not a crash:** `pulse_spread` (below).
 
-**Recorded full run (owed from B-33):** `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`, 75 of 75 groups with the owned-process injection test, DLL `8a9f6796…c74fb8` from the unmodified `tools\build.ps1` into `build-balthazar\`, with Caspar's and Melchior's work of that moment in it. It covers B-32's `path_keep_days`, B-33's `route_line_throttle` and B-34's lifecycle audit. The groups ran from a scratch copy of `tools/test.ps1` that records a failed group and goes on (the project's own script stops at the first failure); every group passed, so the two scripts give the same verdict. Earlier in the session the build was blocked by other workers' in-flight sources, and the I3 audit failed once on Melchior's save-split file name before he fixed it.
+**Recorded full run (owed):** `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`, 75 of 75 groups with the owned-process injection test, DLL `8a9f6796…c74fb8` from the unmodified `tools\build.ps1` into `build-balthazar\`, with the other agents' work of that moment in it. It covers the earlier `path_keep_days`, the earlier `route_line_throttle` and the earlier lifecycle audit. The groups ran from a scratch copy of `tools/test.ps1` that records a failed group and goes on (the project's own script stops at the first failure); every group passed, so the two scripts give the same verdict. Earlier in the session the build was blocked by other workers' in-flight sources, and the I3 audit failed once on the save-split file name before he fixed it.
 
 ## The five stages
 
@@ -37,7 +37,7 @@ rate); none can fault at the menu. `render_cap` reads no game state at all. At t
 
 **3. A new game.** The galaxy builder, the three country table rebuilders and country creation run, which move the path
 epoch and table sequence. The relation hash also tracks the registry's address and count, and the per-country memo its
-object, so a new world cannot be mistaken for the old one (new in B-34).
+object, so a new world cannot be mistaken for the old one (new).
 
 **4. The multiplayer latch.** The watcher thread (`multiplayer_latch.cpp`, the only `CreateThread`) calls
 `latch_shut_down`, which in one queued step disables every detour except the heap hooks, restores the tuned defines, then
@@ -63,12 +63,12 @@ Verdict key: **safe** = reasons below hold for it; the audit and tests are the e
 | Define tuning | `define_tuning` | safe: reads the engine's defines as they load | safe: `restore_tuned_defines` runs in the shutdown | Audit checks the call |
 | Date-keyed AI cadence | `weekly_ai`, `weekly_jobs`, `research_cadence`, `ai_unmet_monthly`, `ai_survey_monthly`, `ai_war_distance`, `income_target_rounds` | safe: no game state means `engine_day` -1 and the engine's own cadence | safe: stateless, so shutdown resumes the engine's daily run | Not measured across a mid-week switch-off |
 | Pulses | `pulse_spread` | safe | safe | Stateless by design. **Injecting mid-month** repeats that month's pulse once for a country whose day comes later; **a latch trip mid-month** skips it once for a country whose day has not come |
-| Per-country caches | `ai_weight_cache`, `rule_cache`, `opinion_cache`, `scripted_trigger_cache`, `ai_threat_day_cache`, `fleet_intel_cache`, `logistics_class_cache`, `ship_exp_idle`, `ai_ship_regen_weekly`, `fleet_power_cache`, `fleet_upgrade_cache`, `mega_afford_cache`, `modifier_coalesce`, `modifier_cascade_gate` | safe: held inside one update, one day or one run, and registry reads fall back to the engine's null object | safe: nothing outlives a hook | Pointer-and-id invalidation across a load is M-66's |
+| Per-country caches | `ai_weight_cache`, `rule_cache`, `opinion_cache`, `scripted_trigger_cache`, `ai_threat_day_cache`, `fleet_intel_cache`, `logistics_class_cache`, `ship_exp_idle`, `ai_ship_regen_weekly`, `fleet_power_cache`, `fleet_upgrade_cache`, `mega_afford_cache`, `modifier_coalesce`, `modifier_cascade_gate` | safe: held inside one update, one day or one run, and registry reads fall back to the engine's null object | safe: nothing outlives a hook | Pointer-and-id invalidation across a load is the earlier |
 | Fleet and path | `path_day_cache`, `path_keep_days`, `cursor_eta_throttle`, `route_line_throttle`, `cursor_path_cache`, `fleet_parallel_grain`, `combat_no_copy`, `combat_skip_empty`, `fleet_reinforce_throttle` | safe: tested (200 lifecycle cases) | safe | `path_keep_days` memos now bound to the object and registry |
 | GUI | `render_cap`, `tooltip_cache`, `galaxy_offscreen_skip` | safe: a null idler, view or renderer counts as on screen or as no cursor; `render_cap` reads nothing | safe: in-place patch and hook both undone | |
 | Allocator | `mimalloc_heap`, `alloc_cache` | safe: foreign blocks go to the engine's routines | **stays on by design:** turning `mimalloc_heap` off would hand its blocks to the Win32 heap | Audit keeps the heap hooks out of the latch's disable |
 | Save | `save_fast_writer`, `save_fast_format`, `save_split` | safe: not called at the menu | safe: the save-section hooks are undone | |
-| Parallel splits | `economic_batch`, `colony_monthly_batch`, `pop_jobs_single_pass`, `pop_jobs_node_batch`, `flag_simd`, `flag_expiry_skip`, `research_split`, `piece_research`, `piece_projects`, `piece_diplomacy`, `piece_detection`, `ships_monthly`, `tick_batch` | safe: they run inside the daily or monthly tick, which does not run at the menu | safe: every split re-checks the multiplayer flag; a pass in flight finishes on the engine's routines | Caspar's in-flight pieces and Melchior's save split follow the same rule |
+| Parallel splits | `economic_batch`, `colony_monthly_batch`, `pop_jobs_single_pass`, `pop_jobs_node_batch`, `flag_simd`, `flag_expiry_skip`, `research_split`, `piece_research`, `piece_projects`, `piece_diplomacy`, `piece_detection`, `ships_monthly`, `tick_batch` | safe: they run inside the daily or monthly tick, which does not run at the menu | safe: every split re-checks the multiplayer flag; a pass in flight finishes on the engine's routines | the in-flight pieces and the save split follow the same rule |
 | AI fixes | `ai_colony_ships`, `ai_construction_ships`, `ai_boss_threat_floor`, `ai_opportunist_wars`, `ai_war_plan_check`, `ai_build_plan_keep`, `ai_build_plan_skip` | safe: registry reads test null | safe: mid-routine hooks undone, retried while a thread is inside | |
 | Diagnostics | `task_trace`, `fleet_trace`, `country_write_watch` | observers only; the write watch is injector-only | safe | Not in the release defaults |
 

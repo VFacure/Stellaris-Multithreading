@@ -1,7 +1,7 @@
 # Cache invalidation on load and new game (I8, second half)
 
-M-66 (Melchior), 2026-11-27. Build `4_6_0_6b23d65a`. Static analysis and standalone tests only: Stellaris was not
-launched or injected into. B-34 (`research/Lifecycle Robustness.md`) covers the lifecycle itself. This note covers the
+2026-11-27. Build `4_6_0_6b23d65a`. Static analysis and standalone tests only: Stellaris was not
+launched or injected into. One change (`research/Lifecycle Robustness.md`) covers the lifecycle itself. This note covers the
 state the DLL keeps across calls, which a load or a new game in the same process could turn stale.
 
 ## Result
@@ -35,7 +35,7 @@ One counter, starting at 1. It moves:
 Both routines are detoured by naked entries: one locked increment, then the engine's routine, with every argument
 register, the stack arguments and the return value untouched. The detours go in whenever one listening feature is on
 and the build offers them (`extension.cpp`, `epoch_listeners`). A build without them still has the last two rules. The
-two are the only detours on those routines (`tools/hook_overlaps.py`), and Balthazar's load fixup hook (`0x2e7910`, the
+two are the only detours on those routines (`tools/hook_overlaps.py`), and the load fixup hook (`0x2e7910`, the
 path epoch) is a different routine.
 
 A cache keeps an answer under `game_day_key` = (epoch << 32) | (day + 1), or empties itself when `game_epoch()`
@@ -55,7 +55,7 @@ column holds.
 | `research_split` | The values computed ahead and the pass, by day | **fixed** | Both by day key. `research_split_test`: after a load the old game's values are not served |
 | `piece_research`, `piece_projects`, `piece_diplomacy`, `piece_detection` | The pass by day; the countries already run ahead, by address | **fixed** | The pass by day key, so a new game on the same day runs its own pass. `country_pieces_test`: a load mid-day; every piece runs once in the new game |
 | `ships_monthly` | The pass by day; the fleets already updated, by address | **fixed** | As the pieces. `ships_monthly_test`: a load mid-day; every fleet is updated once in the new game |
-| `path_day_cache`, `path_keep_days`, `cursor_eta_throttle`, `route_line_throttle` | Paths by fleet, owner tables and day | safe | Balthazar's path epoch moves on the load fixup, the table builder and every rebuilder; memos are bound to the object and registry (B-34). `path_cache_test` lifecycle cases |
+| `path_day_cache`, `path_keep_days`, `cursor_eta_throttle`, `route_line_throttle` | Paths by fleet, owner tables and day | safe | the path epoch moves on the load fixup, the table builder and every rebuilder; memos are bound to the object and registry. `path_cache_test` lifecycle cases |
 | `fleet_power_cache`, `fleet_upgrade_cache` | GUI answers by fleet, ships and day, for at most 1000 ms | safe | A load takes longer than the age limit, and no GUI frame asks during one; the day is in the key too |
 | `tooltip_cache` | The tooltip text, for at most 250 ms | safe | As above |
 | `cursor_path_cache` | The cursor's answer, for at most 500 ms | safe | As above |

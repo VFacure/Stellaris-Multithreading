@@ -1,6 +1,6 @@
 # Splitting the per-country daily update (A3, target #1)
 
-Caspar, 2026-11-25 (C-92 recovery, C-93 walls and split machinery, C-94 script classes, subtree identities and the
+The first agent, 2026-11-25 (recovery, an earlier change walls and split machinery, an earlier change script classes, subtree identities and the
 research cadence). Build `4_6_0_6b23d65a`. Static analysis and standalone tests only: Stellaris was not launched,
 injected into or profiled. Addresses are RVAs of that exact executable.
 
@@ -19,13 +19,13 @@ unsplit game), the three walls stand like this:
 The split machinery is built and tested: `smt::run_country_split` runs one country per worker on the guarded pool
 with that country's stream bound, records every deferred call, and replays them on the main thread in country order.
 
-**No engine subtree runs on a worker.** C-94 identified what each of the four heavy subtrees is and tried each one
+**No engine subtree runs on a worker.** One change identified what each of the four heavy subtrees is and tried each one
 against the evidence that can be had without running the game. None can be shown safe on a worker that way: the
-reasons are in *Why no subtree went to a worker*. What C-94 ships instead is the serial layer the task allows for
+reasons are in *Why no subtree went to a worker*. What an earlier change ships instead is the serial layer the task allows for
 that case, on the research subtree: *Research cadence (feature 256)*. It is linked into the DLL and tested. Its gain
 is not measured; the owner's end-of-project profile (C1) measures it.
 
-**C-99 adds the safety net and puts the research modifier on it.** The net runs a candidate for every country on
+**One change adds the safety net and puts the research modifier on it.** The net runs a candidate for every country on
 workers behind a write fence, abandons any run that would write past it, and runs those again serially: see
 *The safety net*. The research speed modifier `0x8f6f40`, the expensive half of the research gain, is its first
 use (`research_split`, second word, bit 2). The A3 write watch's first run in the game agrees with the static map:
@@ -57,7 +57,7 @@ state (edge values and scattered ones), a stream equals the engine's sequence ac
 leaves the engine's words untouched, and four threads each see only their own stream while the main thread keeps the
 engine's sequence. Six deliberate mutations were each seen to fail.
 
-The hook landed in C-102 (`src/split_enablers.*`), with the routine in the manifest's `split_enablers` section. The
+The hook landed (`src/split_enablers.*`), with the routine in the manifest's `split_enablers` section. The
 other routines on the same words are read and classified under *A7*: the batch form and the scoped-seed routine are
 routed too; the rest run outside a day's tick or only read the words.
 
@@ -78,7 +78,7 @@ So the point to defer is the post, not the build: a worker can build its own mes
 **The hazard:** for a country that receives no messages, the constructor returns the single shared object whose
 pointer is stored at `0x333f970`, and the caller fills that object exactly as it would a real message. Serially that
 is harmless scratch. Two workers doing it at once would both assign strings inside one object, which corrupts the
-heap. C-102 gives each worker its own (*A7*, the enablers).
+heap. One change gives each worker its own (*A7*, the enablers).
 
 ## Script
 
@@ -102,7 +102,7 @@ What it establishes: script *evaluation* (scope building, trigger and weight eva
 run on workers. What it does not establish: that every trigger type is read-only, or which virtual calls in the
 country subtrees are effects.
 
-### The script classes (C-94)
+### The script classes
 
 The script classes carry no RTTI in this executable (its RTTI inventory holds only the standard-library and
 parallel-for types), so they cannot be told apart by name. They can be told apart by how the loader makes them.
@@ -140,7 +140,7 @@ interleaved, so no prefix of it is a parallel head:
 In each, an effect that runs on a worker could write another country or a shared manager while a second worker reads
 it.
 
-## Why no subtree went to a worker (C-94)
+## Why no subtree went to a worker
 
 Each subtree was named from the strings its routines use, then tested against the two kinds of evidence available
 offline.
@@ -199,7 +199,7 @@ empires, a human and an empire at war, and each refusal path above; several thre
 mutations of the hook were each seen to fail, and the verifier refused eight wrong manifest values (both offsets,
 the category count, a routine's bytes, a missing external, both evidence addresses, and two routines swapped).
 
-## The safety net (C-99, A6)
+## The safety net (A6)
 
 `src/country_safety_net.*` (tests: `tests/country_safety_net_test.cpp`). The owner's bar is that the split can never
 corrupt anything, and the static map cannot prove that of engine code. The net enforces it at run time instead.
@@ -374,17 +374,17 @@ a deferred call runs off the calling thread or out of order, a draw reaches the 
 streams depend on scheduling, seeding happens after work began, or a failure leaves calls applied or bindings behind.
 Eight deliberate mutations were each seen to fail.
 
-Where it attaches to the engine, unchanged from the C-92 design:
+Where it attaches to the engine, unchanged from the earlier design:
 
 - **Hook the call at `0x2fa6d9`, not the loop.** The loop's `0x2e70d0` pump after every second country and the
   kill branch stay where they are.
-- **Melchior's seam (agreed 2026-11-25).** The parallel step may call `smt::ai_cadence_skip(country)` read-only to
-  skip countries his gate holds today. Melchior never hooks the loop, `0x2fa6d9` or `0x7bdd90`; Caspar never hooks
+- **The seam (agreed 2026-11-25).** The parallel step may call `smt::ai_cadence_skip(country)` read-only to
+  skip countries his gate holds today. The third agent never hooks the loop, `0x2fa6d9` or `0x7bdd90`; the first agent never hooks
   his economy and job recompute routines.
 
 ## What moves a subtree next
 
-Step 1 of the C-93 list is done: the effect and trigger classes are recovered (*The script classes*). The rest, in
+Step 1 of the earlier list is done: the effect and trigger classes are recovered (*The script classes*). The rest, in
 order:
 
 1. **A runtime check that a subtree writes only its own country.** This is the missing evidence, and it cannot be
@@ -409,7 +409,7 @@ More serial layers of the same kind as the research cadence, each provable offli
 callers, and the other getters the daily update calls for values that an AI empire can hold for a week. The owner's
 end-of-project profile (C1) says which are worth taking.
 
-## A7 (C-101, C-102, Caspar): the evidence widened, and option 1 built
+## A7: the evidence widened, and option 1 built
 
 **Option 2 is built: the watch's heap fence** (choice `heap`). `research/A3 Diagnostic Run.md` has the details and the
 sitting's command. With it, the combined A3 run sees a candidate's writes into the heap and the game's own data, not
@@ -418,7 +418,7 @@ only into other countries and the three named globals. Its own temporaries are t
 exception dispatch writes a reference count beside each vectored handler entry, and those live in the process heap. A
 fence over them deadlocks the first fault, so those pages stay open. The test proves both.
 
-**Option 1 is built (C-102), off by default.** Four second-word bits run one whole piece each: `piece_research` (the
+**Option 1 is built, off by default.** Four second-word bits run one whole piece each: `piece_research` (the
 research daily update `0x8f8480`), `piece_projects` (`0x8e3250`), `piece_diplomacy` (`0x7c0d30`) and `piece_detection`
 (`0x7bedb0`). They are evidence-gated (`evidence_gated_features` in `src/feature_names.hpp`): a fresh install leaves them
 off, and a bit leaves that set when the sitting reads `clean` or `clean apart from the random generator` for its piece.
@@ -458,7 +458,7 @@ It draws from its own stream, and its messages reach the game state in country o
    serially. The post-or-destroy wrapper `0x3c2770` (139 callers) is deferred whole. A worker's own null message given to
    it is destroyed there, as the wrapper destroys every message it does not post.
 3. **Random numbers on streams.** The generator `0x1c2df80` and its batch form `0x1c2e1b0` (one routine in three chained
-   unwind regions, the second of which C-93 had noted without a caller) draw from the bound stream. Eighteen routines
+   unwind regions, the second of which an earlier change had noted without a caller) draw from the bound stream. Eighteen routines
    touch the generator's words. The other fifteen run at load, save, new game, hotjoin or multiplayer commands, or only
    read the words (`0x7dec40` logs the seed). By direct calls, the pieces reach only the generator, `0x7dec40` and, from
    diplomacy, the scoped-seed routine `0x10dea60` (incoming transmissions, then the portrait selector). That routine
@@ -490,7 +490,7 @@ its run's own range; every country and the watched globals are fenced for everyo
 other heap objects are not fenced. Each own write is also stepped with every runner held, so the profile decides
 whether it is a gain at all.
 
-## C-104 (Caspar): every shared write of projects and diplomacy, named
+## an earlier change: every shared write of projects and diplomacy, named
 
 The sitting of 2026-11-27 (`research/Sitting 2026-11-27.md`) watched the four pieces for 31 days with the heap fence. Apart
 from the random generator (which the per-country streams cover), projects and diplomacy wrote the heap at five storing
