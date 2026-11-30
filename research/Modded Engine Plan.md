@@ -216,3 +216,42 @@ day, 1.11× faster than today**.
 4. **Item 6**, the content-keyed memo, on the existing scripted-trigger hook.
 5. **Items 3 and 4**, the recoveries, ranked by what items 1 and 2 leave.
 6. **Items 7 to 9**.
+
+## 6. What the sample must settle
+
+The estimate above rests on inference. One modded sitting with the project's own sampler settles it.
+
+Cycle figures are main-thread cycles per game day at about 3.4 GHz: 0.1 s is about 340 million. "Realistic" and "best"
+are the plan's two cases from section 4. Addresses are for 4.6.0 (`6b23d65a…`), from the maps cited in each row.
+
+| Row | The question (where, and what the plan expects) | If lower | If higher |
+|---|---|---|---|
+| **Ships and fleets remainder** | What is the main thread's inclusive time per day under the micro update `0x2ee400` (tick call site `0x2eed6d` for fleet movement `0xf4cec0`, `0x2eed72` for `0xeaaa60`), the per-fleet daily loop `0x2fb270..0x2fb327` (`0xd76150`), the ship monthly work `0xd76bb0`/`0xd76470` and the modifier flush `0x2a6460`, together? Realistic 0.52 to 0.8 s (1.8 to 2.7 billion cycles); best case up to 1.06 s. | Below 0.4 s: the day is elsewhere (GUI, script or the AI). Items 2 to 5 drop in rank; read the top exclusive functions for the real owner. | Above 0.9 s: items 2 to 5 rise, and item 3's recovery comes before item 2. |
+| **GUI pass: count and cost** | How many GUI passes run per game day, and what does one cost: the per-frame slot `0xa321e0` (call site `0x3ced5f`), the GUI updates `0x1dbecc0` (`0x3ce9c0`) and `0x1bffe20` (`0x3ceeed`), and the draw slot `+0xa8` (`0x3cf4a5`) under the idler frame `0x3ce320`? Expected 6 to 10 passes at 28 to 45 ms: 0.17 to 0.45 s (0.6 to 1.5 billion cycles). | Under 4 passes or under 0.15 s: item 1 saves under 0.1 s and moves below item 2. | Over 0.45 s: item 1's best case holds, and its budget should be two passes a day or fewer. |
+| **1. GUI budget** | The same rows: GUI cycles per day divided by passes per day. Realistic saving 0.20 s (6 of 8 passes); best 0.36 s. | If a pass is cheaper than 25 ms, keep the 100 ms budget and make it only a setting. | Build it first, as planned. |
+| **2. Ship-side modifier gating** | What is the main thread's time in the node rebuild `0x2d1270` and the cascade `0x2d18c0`, and how much of it is under fleet and ship nodes (callers of the per-child invalidation `0x2d2bd0`)? Realistic rebuild time 0.2 s, of which a quarter to a half skippable; best 0.4 s. | Under 0.1 s: drop item 2 to after item 5. | Over 0.3 s: add the fleet sites first, then review a per-ship site. |
+| **3. Micro update serial work** | How much of `0x2ee400`'s main-thread time is outside its parallel-for (the main thread's own exclusive cycles in the micro update and the combat routines, against the workers' cycles in the same functions)? Realistic 0.1 to 0.2 s serial; best 0.4 s. | Under 0.05 s: drop item 3. | Over 0.2 s: recover it before item 4. |
+| **4. Per-fleet daily pre-pass** | What is the inclusive time of `0xd76150` under the loop `0x2fb270`? Realistic 0.06 s; best 0.12 s. | Under 0.03 s: drop item 4. | Over 0.1 s: recover it next. |
+| **5. `ships_monthly`** | What is `CGameState::MonthlyUpdate` `0x2fcfc0`'s time under `0xd76bb0` and `0xd76470`, averaged per day? Realistic 0.03 s; best 0.06 s. A month-boundary spike of about 30 times that should show in the per-day timing (`result.json`). | Under 0.01 s per day: leave it off. | Validate and turn it on. |
+| **6. Content-keyed memo** | What is the main thread's inclusive time under the scripted-trigger evaluation `0x1af2f60` (manifest `scripted_trigger_cache`)? The plan expects the whole script share at 0.09 to 0.20 s and item 6 at 12% of it. | Under 0.08 s of script: drop items 6 to 9 below every engine item. | Over 0.25 s: items 6 to 9 rise; build item 6 before item 4. |
+| **7. Country-static memo** | The same evaluation row. Expected about half of item 6. | Same as item 6. | Same as item 6. |
+| **8. Duplicate casus belli** | Not visible by address until the casus belli loop is recovered. Use the script profiler's casus belli category instead: 1,564 ms profiled for Guilli's in the 2260 capture. | | |
+| **9. AI weights** | The AI dispatch `0xc91d10`'s main-thread share. Expected 0.02 to 0.05 s with the country serial update `0x7bdd90`. | Under 0.02 s: drop item 9. | Over 0.1 s: widen the AI window to whole `ai_weight` blocks. |
+
+**How to take it.**
+
+- **The sitting:** one run of the kit, `tools\owner_sitting.ps1 -Save <modded_2260.sav> -Steps B,A -WarmupDays 5
+  -ProfileDays 220 -SampleSeconds 300 -SampleIntervalMs 20`, on the 61-mod playset.
+  - Step B is this project with the release defaults; step A is vanilla. The same save, at the fastest speed.
+  - At about 1.46 s per day, 300 s covers about 205 game days and about 15,000 main-thread samples. A 2% share is then
+    within about ±0.3 percentage points. Shorter windows leave items 5 and 7 to 9 inside the noise.
+- **One small addition before it:** a counter in `frame_day_batch` (rounds and GUI passes per game day, written to the
+  DLL's log). It answers the GUI pass count directly; the sampler gives cycles, not counts.
+- **The comparison:** `python tools\hotspot_compare.py --modded <step_B> --vanilla <step_A> --output <report.json>
+  --sites 0x3ce320,0x2ecf40,0x2ee400,0xa321e0,0x2f8660,0x2fcfc0,0x2fb270,0x2a6460,0x1af2f60 --top 60`.
+  - The sites split the frame, the tick, the micro update, the per-frame slot, the daily update, the monthly update,
+    the fleet loop, the modifier flush and the scripted-trigger evaluation into their call sites.
+  - Each row above is one line of that report, or a sum of a few.
+- **For the third column of section 1:** run the same comparison against the vanilla 2352 save's steps from
+  `owner_sitting_2026-11-28_1942/` (its `step_A` and `step_B` hold sampler captures). That checks the ships-against-day scaling on two vanilla
+  sizes instead of one.
