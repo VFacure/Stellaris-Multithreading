@@ -758,6 +758,12 @@
       "word": 2,
       "state": "disabled",
       "note": "Second mask word, bit 25 (Balthazar, B-38). Not offered on this build: it needs mimalloc_heap."
+    },
+    "spam_guard": {
+      "bit": 67108864,
+      "word": 2,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
     }
   }
 }

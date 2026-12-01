@@ -187,6 +187,22 @@ main thread's GUI share to fall and the seconds per game day at the fastest spee
 `stellaris_mt.ini`. A live test should watch that pause, the speed buttons, clicks and event pop-ups still answer at
 once at the fastest speed, and that pausing on an event or a message still stops the game within a day of it.
 
+## Second-word bit 26: engine work that repeats without getting anywhere
+
+`spam_guard` is on by default.
+- **What it does.** When a guarded operation runs more than 64 passes in a game day for one empire without reaching
+  its goal, that empire's operation gets 2 passes a day until it reaches its goal, until something changes what it
+  reads, or until a load. The first guarded operation is the ethics repair, which a mod's faulty ethics can make spin
+  its whole 1,000 passes every day.
+- **The numbers** are in `stellaris_mt.ini`'s `[spam_guard]` section.
+- **The log.** `stellaris_mt.log` gets one `spam_guard` line per operation every 30 game days, and a line for each trip
+  and each lift.
+- **In the profile,** expect the call at `0x7bec90` in `CCountry::DailyUpdate` to fall to a few million cycles a day
+  where an empire was spinning; elsewhere nothing changes.
+- **Saves and rollback.** It changes no save. Roll back by turning it off in `stellaris_mt.ini`.
+- **A live test should watch** that an empire over its ethics points still has valid ethics, and that a trip line names
+  only empires that really were stuck. `research/Spam Guard.md` gives the lines to expect on the 61-mod save.
+
 ## The one test sitting
 
 `OWNER_SITTING.md` is the owner's page; `tools/owner_sitting.ps1` runs it, in this order: the combined A3

@@ -1,0 +1,280 @@
+# Spam guard
+
+Stellaris 4.6.0 (`stellaris.exe` sha256 `6b23d65a…`). The feature `spam_guard` (second mask word, bit 26): a general
+governor for engine operations that repeat pointlessly, with the ethics repair as its first operation. Static analysis of
+the executable, the two modded sittings of 2026-11-30 and 2026-12-01, and tests on the engine's own routine bytes; the game
+was not run. **[E]** marks evidence (code, captures or tests), **[I]** inference.
+
+## Result
+
+- **One definition, one governor.** An operation is spamming for one scope (a country, a planet, a fleet) on one game day
+  when it runs more than `threshold` units (default 64) without reaching its goal. The governor counts only declared
+  operations. On a trip it cuts that scope to the least that keeps the game correct: first a few passes a day (`budget`,
+  default 2), else one run every `every_days` days (default 30), and only if neither is possible, skipping. The cut lifts on
+  the goal, on a change of the operation's inputs, and on a load or new game. Adding an operation is one declaration
+  (`SpamOperation`, `src/spam_guard.hpp`) plus its reviewed routines in the build manifest.
+- **The ethics repair is the first entry, proven on the engine's bytes.** A repair that converges is untouched: the same
+  ethics, the same random draws and the same passes. A repair that spins runs the engine's own first 64 passes, then 2 a
+  day, and ends each call through the engine's own exit. The other callers are untouched.
+- **No other operation qualifies yet.** In both sittings, the ethics repair is the only operation repeating anywhere near
+  spam rates. Outside it, the 61-mod game and the game without Ethics and Civics Classic cost the same within 1.1% on the
+  main thread. The static scan finds six other re-selection loops (species, names, deposits). None of them ran in any
+  sitting step; section 4 lists them with the evidence each would need.
+- **Expected gain on `modded_2260.sav` with the unpatched mod files:** the repair's 3,041 Mcycles a day (64% of the main
+  thread) fall to about 6, and the day falls from 1.403 s to about 0.50 s. That is the time the same game measures without
+  the faulty mod (0.499 s).
+
+## 1. What spam is
+
+**The definition** (in one place, `src/spam_guard.hpp`): an operation, for one scope, on one game day, that runs more than
+`threshold` units without reaching its goal. A unit is a pass of the operation's loop, or a run of the routine when it has
+no loop. Its goal is the state it drives toward (for the ethics repair: the country's ethics points equal the cap).
+
+**Why 64.**
+- **[E] A valid ethics repair lowers the points by exactly one per pass.** It removes a regular ethic, or downgrades a
+  fanatic or an absolute one (`Ethics Mod-Side Fix.md`, section 2). Otherwise the pick is the engine's null ethic and the
+  loop exits.
+- **[I] So a valid repair needs at most (points − cap) passes.** A country's points are at most 3 per axis. The base game
+  has 8 axes, so at most 24 points; Ethics and Civics Classic has 12, so at most 36. Every valid repair therefore finishes
+  in under 64 passes.
+- **[E] A spinning repair runs the engine's whole limit of 1,000 passes every day.** The limit is `mov eax, 0x3e8` at
+  `0x48b939`, and the sitting measures it at 3,041 Mcycles a day.
+- **The threshold sits between the two:** about twice the largest valid need, and 16 times below the spin.
+
+**Valid heavy work never trips it.** Only declared operations are counted. Pathfinding, modifier rebuilds and the AI's
+weights are not operations of the guard, however often they run. Within a declared operation, a call that reaches its
+goal within its budget never trips, however many calls a day a scope makes. The test runs 300 scopes for 90 days at heavy
+valid use with no trip.
+
+**The settings** (`stellaris_mt.ini`, section `[spam_guard]`, written by the installer and kept on upgrade):
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `threshold` | 64 | 8–100,000 | units a scope may run in a game day without reaching its goal |
+| `budget` | 2 | 1–1,000 | passes a day a cut scope still gets |
+| `every_days` | 30 | 1–3,600 | days between two runs of a cut scope whose operation has no passes |
+
+The reader fails closed, like the rest of the file: an unknown key, a repeated key, or a value outside its range makes the
+whole file invalid, and the loader starts nothing. The feature is on in the release defaults.
+
+## 2. The governor
+
+`src/spam_guard.cpp`; one table for every operation.
+
+- **Declaration.** Each `SpamOperation` declares:
+  - its name;
+  - its reduction (`pass_budget`, `every_n_days` or `skip`);
+  - the engine's own pass limit (for the estimate of passes held back);
+  - whether its units are passes;
+  - `applies`: the call is the one declared;
+  - `scope`: the key, shown in the log;
+  - `inputs`: a fingerprint of what decides the outcome;
+  - `goal` and `pass_goal`;
+  - `stop`: what the per-pass routine returns to end the loop the engine's own way;
+  - what a skipped run returns.
+- **Hooks.**
+  - The operation's routine is hooked at its entry and acts only when its return address is the reviewed call site + 5;
+    every other caller runs the engine's code untouched.
+  - An operation with passes also has the routine its loop calls once per pass hooked. That hook acts only when called
+    from the reviewed site inside the loop, during a governed call on the same thread. Every other caller gets the
+    engine's result unchanged.
+  - A nested call of the same operation is the engine's.
+- **Per call.**
+  1. The scope's record is found (the table holds 4,096 scopes; when it is full, a new scope runs the engine's code).
+  2. If the scope is cut and its inputs differ from what its last run left, the cut lifts.
+  3. An uncut scope's budget is the threshold minus what it already ran today. A cut scope gets its reduction.
+  4. The engine's routine then runs. At each pass the governor counts. A pass whose result reaches the goal ends the
+     count; at the budget, the pass routine returns `stop` instead of its result, so the loop ends through the engine's
+     own exit.
+  5. After the call: a goal reached is counted, and lifts a cut. An uncut call stopped at its budget trips the scope.
+     The fingerprint after the run is kept.
+- **Game day and epoch.** The key is `game_day_key` (`src/game_epoch.hpp`): the epoch moves on a load, a new game, or a day
+  that goes backwards, and the whole table is cleared when it does. The guard is a listener of the game epoch, so the load
+  and new-game hooks are installed with it.
+- **Multiplayer.** The engine runs alone in multiplayer: every call passes straight through.
+- **Cost.** One return-address compare per call of each hooked routine. Governed calls take one short lock before the run
+  and one after; passes take no lock.
+
+**The log** (`stellaris_mt.log` beside the DLL, always on with the feature). Every 30 game days, one line per operation:
+
+```
+spam_guard <operation> <local time> days <first>-<last> (<n>): calls <c>, passes <p> (goal reached in <g> calls, at most <m> passes), trips <t>, cut calls <k> (<kp> passes), skipped <s>, lifted <l>, up to <h> passes held back; cut: <scope ids | none>
+```
+
+Each trip and each lift also gets a line, at most eight a window per operation:
+
+```
+spam_guard <operation> <local time> day <d>: scope <id> tripped after <n> passes without reaching its goal; cut to <b> passes a day
+spam_guard <operation> <local time> day <d>: scope <id> cut lifted: <it reached its goal | its inputs changed>
+```
+
+An operation without passes writes `runs` in place of `passes`, and its trip line ends `cut to one run every <n> days` or
+`skipped`.
+- **List length.** The `cut:` list holds as many ids as fit, about 13; `trips` counts every one.
+- **Line length.** The longest window line, with ten-digit totals and the widest ids, is 447 characters, under the log
+  writer's 509.
+
+## 3. The first entry: the ethics repair
+
+`tools/spam_guard.py` recovers each fact from the executable and checks it against the manifest (section
+`spam_guard.ethics_repair`). It writes the test fixture. The DLL refuses to start the feature unless the three routines
+hash to their reviewed bytes and both sites hold their direct calls (`ethics_repair_routines_match`).
+
+**[E] The facts.**
+- **Caller.** `CCountry::DailyUpdate` (`0x7bdd90`, 4,123 bytes) phase 12 sums the cost (`+0x158`) of each ethic in the
+  country's list (`country+0x1a30`). Only when the sum is over `ETHOS_MAX_POINTS` does it call the repair at `0x7bec8b`
+  (return `0x7bec90`). The arguments are rcx = `country+0x1a20` (the ethos container: list `+0x10`, count `+0x1c`), rdx =
+  the country, and r8 = the null ethic (`[0x333ecc0]`). The cap is the define's global `0x3341948`, which its registration
+  thunk `0x410f20` loads before its `jmp`.
+- **Repair.** `0x48b8f0` (`ethic.cpp`) spans 1,443 bytes over its primary and chained unwind ranges. Its second caller is
+  `0x1881746`. Before the loop it sets the pass limit (`mov eax, 0x3e8` at `0x48b939`). Each pass:
+  - weighs every ethic and draws one random number per candidate (`0x1c2df80`, `ethic.cpp` line 0x14e);
+  - keeps the best, or exits if the best is the null ethic;
+  - applies one change through the container's virtual remove (`+0x50`) and add (`+0x40`);
+  - calls the recount `0x48b8b0` **once**, at `0x48be55` (return `0x48be5a`);
+  - then runs `mov r13d, eax; cmp eax, ebp; …; jne <loop top>`.
+- **Exit.** `ebp` holds the cap at that compare. On equality the code falls through to the epilogue, which only restores
+  registers and returns.
+- **Recount.** `0x48b8b0` (51 bytes) is a leaf: the sum of `+0x158` over the list. It has two other callers, `0x588f9d`
+  and `0x58900b`.
+- **What a pass changes.**
+  - The remove (`0x48b450`, 33 bytes) is a plain list erase (`0x494dc0`, 145 bytes, no calls).
+  - The add (`0x48bea0`, 293 bytes):
+    - asks the ethic's validity slot (`+8`);
+    - finds the ethic's place by a binary search on its id;
+    - inserts it into the sorted array (`0x2974d0`, which grows the array), after an erase (`0x28c420`) when it
+      replaces an ethic of the same category;
+    - writes to the error log ("Ethic '%s' already present in ethos") only for a duplicate.
+  - No modifier, event, history entry or flag is touched by the apply step. **[I]** The weights are evaluations of the
+    ethics' attraction blocks, which read the game.
+  - So the passes a cut omits change only the list, the random stream and the profiler's counts. The state the country
+    keeps is always one the engine's own passes produced.
+
+**[I] The proof.**
+- **A recount that returns the cap ends the loop exactly the engine's way.** The only exit at that point is the compare
+  with `ebp`; the epilogue writes nothing. The country is left as the last pass left it, which is a state the engine's own
+  call passes through.
+- **A budgeted call is an exact prefix of the engine's call.** The same passes run in the same order on the same state,
+  with the same random draws, because the guard reads and changes nothing until it returns `stop`.
+  - A converging call reaches the cap within its budget, so it is bit-identical.
+  - A cut call stops on a state the engine passes through.
+  - Across days, the state persists. The cut country walks the engine's own walk, 2 passes a day instead of 1,000.
+- **Scope, inputs and goal.**
+  - `applies`: rcx = rdx + `0x1a20`.
+  - `scope`: the country id (`country+0x20`).
+  - `inputs`: a hash of the cap, the count and the ethic pointers held.
+  - `goal`: the points equal the cap.
+  - `pass_goal`: the recount returned the cap.
+- **What lifts a cut.** Anything else that changes the country's ethics or the cap lifts its cut through the inputs:
+  events, effects, the player, the second caller, or an ascension perk. The country then gets the full threshold again.
+- **What the guard does not do.** It does not fix the mod: a cut country stays over the cap, exactly as the engine leaves
+  it after 1,000 passes. The mod-side fix (`Ethics Mod-Side Fix.md`) brings it to the cap; the guard bounds the cost for
+  any mod with the same fault.
+
+**[E] The test on the engine's bytes** (`tests/spam_guard_test.cpp`, part B). The fixture's routines are relocated and
+run against stand-in ethics.
+- A converging repair gives the same ethics, the same draws and the same single pass, governed or not.
+- A locked repair runs the engine's 1,000 passes plain. Governed, it runs 64 passes with the identical draw prefix, then
+  2 a day.
+- A recount from another caller during a governed call gets the engine's own sum.
+- A call from another caller runs its 1,000 passes, uncounted.
+- A change of the ethics lifts the cut and the repair finishes.
+- A load retries the country in full.
+
+## 4. Candidates
+
+**Method.**
+- **[E] Sittings.** In both sittings' steps P and A, every main-thread sample whose stack passes through the repair was
+  removed, and the rest ranked by inclusive cycles per game day (`tools/hotspot_compare.py`'s sampler reader and unwind
+  map).
+- **[E] Static scan.** Every function in the unwind table (113,576), with its chained ranges merged, was scanned for loops
+  bounded by an immediate counter:
+  - **down:** a location set to an immediate of at least 10 before the loop and decremented inside it (the repair's
+    shape);
+  - **up:** incremented and compared with an immediate of at least 10 at the back edge.
+
+  For each loop the scan records whether its body draws from the engine's random generator (`0x1c2df80`: a "pick again
+  until valid" loop) and whether it has an early exit. The scan finds the ethics repair, which checks it. It found 1,170
+  bounded loops (584 down, 586 up); 9 of them draw random numbers.
+
+**[E] The sittings.** Main-thread Mcycles per game day:
+
+| Step | Main thread | Under the repair | The rest |
+|---|---|---|---|
+| 61 mods, P (with the DLL) | 4,730 | 3,041 | 1,689 |
+| without Ethics and Civics Classic, P | 1,670 | 0.3 | 1,670 |
+| 61 mods, A (without the DLL) | 5,265 | 2,888 | 2,378 |
+| without Ethics and Civics Classic, A | 1,990 | 0 | 1,990 |
+
+- **Step P.** Outside the repair, the two games differ by 1.1%.
+- **Step A.** The 19% difference is spread across rendering, per-frame work and the daily update. The largest single
+  exclusive difference is 53 Mcycles a day (an `ntdll` wait). No routine shows a spam-sized ratio. **[I]** Frame-bound
+  work grows with seconds per game day: a 1.58 s day draws about 2.7 times as many frames as a 0.59 s day.
+
+**The loops found.** "Not hot" means below the 400 hottest functions in all four steps (under 4.5 to 7.2 Mcycles a day).
+
+| Loop | Where | Bound | In the sittings | Verdict |
+|---|---|---|---|---|
+| `0x48b8f0` loop `0x48b962` | ethics repair, `ethic.cpp` | 1,000, down, random draws | 3,041 Mcycles a day (61 mods) | **entry 1** |
+| `0x2f8660` loop `0x2f9fb0` | `CGameState::DailyUpdate` ("generated %i random numbers") | 1,000, up | part of the daily update | fixed work: a 30-byte body, no goal and no early exit. **Not a candidate.** |
+| `0x4f5580` loop `0x4f59a0` | `species.cpp` (draws at lines 0x3a0, 0x5fb) | 100, down, random draws | not hot | candidate |
+| `0x4fce60` loop `0x4fceb0` | `species.cpp` line 0x7d1, species names | 100, up, random draws | not hot | candidate |
+| `0x504d90` loop `0x504ed0` | `namelist.cpp` lines 0x19d, 0x1ad | 100, up, random draws | not hot | candidate |
+| `0x50b7f0` loop `0x50ba08` | `namelist.cpp` line 0x3c6 | 100, up, random draws | not hot | candidate |
+| `0xde5940` loop `0xde6286` | `CColonyCarrier::RandomizeDeposits` | 20, down, random draws | not hot | candidate |
+| `0x15e1f10` loop `0x15e1ff5` | species editor (interface) | 100, up, random draws | not hot | **Not a candidate:** interface, not simulation. |
+| `0x3ce320` loop `0x3cf230` | idler frame | 10,000, up | the frame is hot; the loop is not | **Not a candidate:** it finds a free `.png` name for a screenshot. |
+| `0xa321e0`, three loops | per-frame slot | 81, down | 128 (61 mods, P) | **Not a candidate:** fixed count, no early exit. |
+| `0xd82160` loop `0xd822a0` | — | "512" | 7 | **False positive:** 0x200 is a flag bit; the loop walks a list. |
+| `0xc36e30` loop `0xc372f0` | — | "872" | under the daily update | **False positive:** 0x368 is a thread-local slot offset. |
+
+**Under the daily updates.** From `CCountry::DailyUpdate` (582 functions within three direct calls) and
+`CGameState::DailyUpdate` (1,533), the only bounded loop with an early exit and a large counter is the ethics repair. The rest are fixed
+counts of 11 to 26 with no early exit.
+
+**What each candidate needs before it is declared.**
+1. **A capture where it is hot**, at a rate the threshold can tell from valid use. Each is bounded by 100 (or 20)
+   attempts per call, against the repair's 1,000, so a spin costs at most a tenth as much per call.
+2. **Its caller's rate:** how often each scope calls it in a day.
+3. **The goal test and the inputs fingerprint**, read from its code.
+4. **The proof that a cut leaves a valid state.** These loops create things (a species, a name, a set of deposits); a
+   trait set or a name cut short may not be valid the way an ethics state is.
+5. **The same fixture test** as the ethics repair.
+
+Until a capture shows one of them repeating, declaring it would be speculative.
+
+**Limits of the scan.** It finds loops bounded by an immediate counter. A retry loop bounded by a count read from data,
+or one with no bound, is not in it. For those, the sittings are the evidence, and outside the repair no routine in them
+repeats at spam rates.
+
+## 5. Risks
+
+- **The random stream.** From a trip on, the game draws fewer random numbers than an unguarded game would. The rest of the
+  game then sees a different sequence than it would have, as with any change of timing. Single player only; the guard
+  passes multiplayer through.
+- **A legitimately long repair.** Impossible for the ethics repair below 21 axes (section 1). If an operation ever needed
+  more, the scope would keep moving at its budget and lift on reaching its goal.
+- **A changed game.** A patch that changes any of the three routines or either site makes the DLL refuse the feature
+  (`modified_code`) instead of guessing.
+- **The recount hook.** The recount is a 51-byte leaf with three callers. The two foreign callers go through the detour
+  and get the engine's result unchanged (tested), at the cost of one compare per call.
+- **A full table.** Beyond 4,096 scopes, a new scope runs the engine's code; nothing breaks.
+- **A malformed `[spam_guard]` section** makes the whole settings file invalid, by the same rule as `[features]`.
+
+## 6. Expected gain and what a sitting should show
+
+On `modded_2260.sav` with the 61-mod playset, step P (with the DLL):
+
+- **With Ethics and Civics Classic's original ethics files** (the fault present):
+  - On the first day: `spam_guard ethics_repair … scope 16777225 tripped after 64 passes without reaching its goal; cut to
+    2 passes a day`.
+  - From then on, the call at `0x7bec8b` (return `0x7bec90`) costs about 3,041 × 2 / 1,000 ≈ 6 Mcycles a day instead of
+    3,041. Anything under 50 confirms the cut.
+  - The main thread falls from 4,730 to about 1,700 Mcycles a day, and the day from 1.403 s to about 0.50 s.
+  - The first 30-day line shows the country under `cut:`: 30 calls, 64 + 29 × 2 = 122 passes, 1 trip, 29 cut calls, and
+    up to 936 + 29 × 998 = 29,878 passes held back. Each later window shows 30 cut calls and 60 passes.
+- **With the patched files** (the owner's Workshop copy since 2026-12-01):
+  - The repair converges on the first day (6 to 5 points), then is no longer called.
+  - The line shows one call with its goal reached in a few passes, no trip, and `cut: none`. The time falls by the same
+    amount through the mod fix instead.
+- **Step A** (without the DLL) is unchanged in both cases.

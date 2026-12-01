@@ -1,6 +1,64 @@
 # Current session state
 
-Updated 2026-11-29.
+Updated 2026-12-01.
+
+## 2026-12-01: the spam guard, a general governor for operations that repeat without progress
+
+Nothing ran in the game. The definition, the design, the ethics repair's proof, the candidate search and the risks are in
+`research/Spam Guard.md`.
+
+- **The feature `spam_guard`** (second word, bit 26; on in the release defaults; `src/spam_guard.*`):
+  - **The definition.** A declared operation that runs more than `threshold` (64) passes in a game day for one scope
+    without reaching its goal trips that scope.
+  - **The cut.** A tripped scope is cut to `budget` (2) passes a day. The operation's other reductions are one run every
+    `every_days` (30) days, then a skip, only if a pass budget is impossible.
+  - **The lift.** The cut lifts on the goal, on a change of the operation's inputs, and on a load or new game.
+  - **Settings and log.** The three numbers are in `stellaris_mt.ini` `[spam_guard]`. One line per operation every 30
+    game days goes to `stellaris_mt.log`, plus a line for each trip and each lift.
+- **The first operation: the ethics repair** (`0x48b8f0`, called from `CCountry::DailyUpdate` at `0x7bec8b`).
+  - It is hooked at its entry and at its once-per-pass recount (`0x48b8b0`, the call at `0x48be55`); each hook acts only
+    at its reviewed site.
+  - At the budget, the recount returns the cap, which ends the loop through the engine's own exit. A converging call is
+    unchanged; a cut call is the engine's own first passes.
+  - `tools/spam_guard.py` proves the facts and writes the manifest section and the fixture `spam_guard.bin`. The DLL
+    refuses the feature unless the three routines and both sites hold their reviewed bytes.
+- **Candidates.**
+  - In both modded sittings, outside the repair, the 61-mod game and the game without Ethics and Civics Classic match
+    within 1.1% (step P).
+  - The scan of the game's bounded loops (1,170) finds six other re-selection loops (species, names, deposits). None ran
+    in any sitting step, so none is declared. Each one's needed evidence is listed in the write-up.
+- **Proof.**
+  - `tests/spam_guard_test.cpp` covers:
+    - the governor on a stand-in: heavy valid use never trips; spam trips; an input change, a reached goal and a load
+      each lift the cut; budget, then every N days, then skip;
+    - the engine's ethics repair from the fixture: a converging call identical; a spinning call is the engine's first 64
+      passes with the same random draws, then 2 a day; other callers and foreign recounts untouched.
+  - 8 of 8 source mutations are caught. The settings, adapter, installer and merged-build tests cover the new section and
+    layout.
+- **Build `build-merged\`** (unmodified `tools\build.ps1`, the one old warning). Suite 88 of 88
+  (`validation_build-merged.json`):
+  - `stellaris_mt.dll` `9ad095ad7ce919aa763b979a22a7c302fdd0fbc4e5c2dab4f8228ac93213103c`
+  - `winmm.dll` `b01a277a8c4fe21826c99dbd4444e9984b71039997a7c4fbbc5a3943561422e7`
+  - `stellaris_mt.ini` `3d513e3f11dd7f48a8f2470f8703d8e8c57e4dad5fb5e114ff36c7a2a598659f`
+  - `smt_install.exe` `e45997a43ec2231df61a3f982d8d69d4904a879d8d6ebfaf10247f028e2157ba`
+- **Rollback:** `research/private/4_6_0_6b23d65a/rollback_build-merged_c044e30/`.
+  - It holds `stellaris_mt.dll` `da5ed389…`, `winmm.dll` `329ddac4…`, `stellaris_mt.ini` `b45c79e6…`, `SHA256SUMS` and a
+    README.
+  - **A mistake, and the repair.** `build-merged` was rebuilt in place without first backing up the build the two
+    sittings ran (`597857d9…`). The rollback is that build's commit, `c044e30`, rebuilt from git: the same code, but
+    the PE timestamp differs, so its hash is not `597857d9…`.
+  - It replaces `rollback_build-merged_B-40/`, deleted by plan (5 files, 7,238,240 bytes).
+- **Not deployed.** The game folder holds no extension.
+- **For the validation sitting** (61 mods, `modded_2260.sav`, steps P and A):
+  - **Which ethics files ran.** The owner's Workshop copy of Ethics and Civics Classic is patched in place since
+    2026-12-01. With the patched files the repair converges on the first day: no trip, and the 30-day line reads
+    `calls 1, passes 1 (goal reached in 1 calls, at most 1 passes), trips 0, …; cut: none`.
+  - **What shows the guard itself.** With the original files, step P should show:
+    - `spam_guard ethics_repair … scope 16777225 tripped after 64 passes without reaching its goal; cut to 2 passes a
+      day`;
+    - the call at `0x7bec90` falling from about 3,041 to about 6 Mcycles a day (under 50);
+    - the day falling from 1.403 s to about 0.50 s.
+  - Step A is unchanged.
 
 ## 2026-11-29: the stale stamp's writer named, and the root fix
 

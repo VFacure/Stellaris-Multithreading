@@ -92,6 +92,8 @@ int main() {
         check((build->galaxy_offscreen.prepare.size!=0)==((build->features2&smt::bit(smt::Feature2::galaxy_offscreen_skip))!=0),"galaxy off-screen routines iff offered");
         check((build->frame_day_batch.tick_runner.size!=0)==((build->features2&smt::bit(smt::Feature2::frame_day_batch))!=0),"frame day batch routines iff offered");
         check(!(build->features2&smt::bit(smt::Feature2::frame_day_batch)) || (build->features&smt::tick_batch),"frame day batch only with tick_batch");
+        check((build->spam_guard.ethics.entry.size!=0)==((build->features2&smt::bit(smt::Feature2::spam_guard))!=0),"spam guard routines iff offered");
+        check(!(build->features2&smt::bit(smt::Feature2::spam_guard)) || build->weekly_ai.game_state_global_rva!=0,"spam guard only with the game day of weekly AI");
         check((build->scripted_trigger_cache.evaluate.size!=0)==((build->features2&smt::bit(smt::Feature2::scripted_trigger_cache))!=0),"scripted trigger evaluation iff offered");
         for(std::size_t i=0;i<build->trace_target_count;++i)check(build->trace_targets[i].id==i+1,"trace ids are 1..7 in order");
         std::size_t forwarded=0;
@@ -325,6 +327,14 @@ int main() {
           current->frame_day_batch.state_day_offset==0xc4 && current->frame_day_batch.budget_ms==100,
           "4.6.0 frame day batch layout");
     check(prototype->frame_day_batch.tick_runner.size==0,"4.4.6 has no frame day batch");
+    const auto& ethics=current->spam_guard.ethics;
+    check(ethics.caller.rva==0x7bdd90 && ethics.caller.size==4123 && ethics.entry.rva==0x48b8f0 && ethics.entry.size==1443 &&
+          ethics.pass.rva==0x48b8b0 && ethics.pass.size==51 && ethics.entry_site==0x7bec8b && ethics.entry_resume==0x7bec90 &&
+          ethics.pass_site==0x48be55 && ethics.pass_resume==0x48be5a && ethics.cap_rva==0x3341948 &&
+          ethics.container_offset==0x1a20 && ethics.list_offset==0x10 && ethics.count_offset==0x1c && ethics.cost_offset==0x158 &&
+          ethics.country_id_offset==0x20 && ethics.pass_limit==1000,
+          "4.6.0 spam guard: the ethics repair, its recount, the daily call and the pass limit");
+    check(prototype->spam_guard.ethics.entry.size==0,"4.4.6 has no spam guard");
     check(prototype->task_context_layout.flags_offset==0x10650 && prototype->task_context_layout.pointer_offset==0x10658,"4.4.6 TLS layout unchanged");
     check(prototype->modifier_scratch_layout.flags_offset==0x10404 && prototype->modifier_scratch_layout.entries_offset==0x10410 &&
           prototype->modifier_scratch_layout.inline_count==30,"4.4.6 scratch layout unchanged");

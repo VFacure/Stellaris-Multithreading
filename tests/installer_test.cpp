@@ -145,6 +145,10 @@ int main() {
     const auto at=edited.find("weekly_ai = on");
     check(at!=std::string::npos,"weekly_ai is on by default");
     edited.replace(at,14,"weekly_ai = off");
+    check(settings.spam.threshold==64 && settings.spam.budget==2 && settings.spam.every_days==30,"fresh install writes the spam guard's defaults");
+    const auto threshold_at=edited.find("threshold = 64");
+    check(threshold_at!=std::string::npos,"the spam guard's threshold is written");
+    if(threshold_at!=std::string::npos) edited.replace(threshold_at,14,"threshold = 200");
     write(join(game,L"stellaris_mt.ini"),edited);
     write(join(game,L"stellaris_mt.log"),"a log from the last game start");
     const auto v1_state=snapshot(game);
@@ -154,6 +158,7 @@ int main() {
     check(upgraded[L"winmm.dll"]==loader_v2 && upgraded[L"stellaris_mt.dll"]==extension_v2,"upgrade writes the new version");
     const auto kept=smt::parse_settings(upgraded[L"stellaris_mt.ini"]);
     check(kept.valid && !(kept.enabled&smt::weekly_ai) && (kept.enabled&smt::tick_batch),"upgrade keeps the player's off");
+    check(kept.spam.threshold==200 && kept.spam.budget==2,"upgrade keeps the player's spam guard numbers");
     check(upgraded[L"stellaris_mt_backup\\previous\\winmm.dll"]==loader_v1 && upgraded[L"stellaris_mt_backup\\previous\\stellaris_mt.ini"]==edited,
           "upgrade keeps the previous version's files");
     result=rollback(environment);

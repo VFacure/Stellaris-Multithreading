@@ -1,0 +1,13 @@
+#pragma once
+#include <string>
+
+// The DLL's own files beside it: the one place where the running DLL reads its settings and appends its log lines
+// (tools/i3_audit.py allows these calls here only).
+namespace smt {
+// Appends `line` and a line break to stellaris_mt.log beside this DLL: the loader's start-up log, which the loader has
+// closed by the time the game runs. Opened, written and closed per line; a line that cannot be written is dropped.
+void append_dll_log(const char* line) noexcept;
+
+// Reads stellaris_mt.ini beside this DLL into `text`. False when it is missing, unreadable or larger than 64 KB.
+bool read_dll_settings(std::string& text) noexcept;
+}

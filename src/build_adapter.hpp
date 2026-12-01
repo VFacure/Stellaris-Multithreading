@@ -563,6 +563,19 @@ struct FrameDayBatchLayout {
     std::uint32_t budget_ms=0;
 };
 
+// Spam guard (feature spam_guard, second mask word; spam_guard.hpp): each guarded operation's routines and reviewed
+// sites, proven by tools/spam_guard.py. The ethics repair: the routine that holds its call site (hash-checked, not
+// hooked), the repair and the recount it calls once per pass (both hooked, both hash-checked), each reviewed call site
+// and the return address the hooks compare, the cap define's global, the ethics container's offset in the country, the
+// container's list and count, an ethic's cost, the country id, and the repair's own pass limit. Empty when not offered.
+struct EthicsRepairLayout {
+    Routine caller, entry, pass;
+    std::uintptr_t entry_site=0, entry_resume=0, pass_site=0, pass_resume=0, cap_rva=0;
+    std::size_t container_offset=0, list_offset=0, count_offset=0, cost_offset=0, country_id_offset=0;
+    std::uint32_t pass_limit=0;
+};
+struct SpamGuardLayout { EthicsRepairLayout ethics; };
+
 struct BuildAdapter {
     const char* id;
     const char* game_label;
@@ -634,6 +647,7 @@ struct BuildAdapter {
     SaveSectionsLayout save_sections;
     GameEpochLayout game_epoch;
     FrameDayBatchLayout frame_day_batch;
+    SpamGuardLayout spam_guard;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

@@ -6,16 +6,29 @@
 #include <string_view>
 
 // stellaris_mt.ini: the player's feature choices, read by the loader when the game starts and written by the
-// installer. One section, `[features]`, with one `name = on|off` line per feature (names from feature_names.hpp).
+// installer. The section `[features]` has one `name = on|off` line per feature (names from feature_names.hpp). The
+// optional section `[spam_guard]` holds the spam guard's three numbers (spam_guard.hpp); the DLL reads it itself.
 //
-// The reader fails closed: an unknown section, an unknown or repeated name, a value other than on/off, or a line that
-// is not `name = value` makes the whole file invalid, and the loader then starts nothing. A typo never turns a feature
-// on or silently drops one.
+// The reader fails closed: an unknown section or key, a repeated name, a value other than on/off (or, in
+// [spam_guard], a whole number outside its range), or a line that is not `name = value` makes the whole file invalid,
+// and the loader then starts nothing. A typo never turns a feature on or silently drops one.
 namespace smt {
+// [spam_guard]: what counts as spam, and how far a cut scope is reduced.
+struct SpamGuardSettings {
+    std::uint32_t threshold=64;   // passes (or runs) one scope may take in a game day without reaching its goal
+    std::uint32_t budget=2;       // passes a game day a cut scope still gets
+    std::uint32_t every_days=30;  // game days between two runs of a cut scope whose operation has no passes
+};
+struct SpamGuardRange { std::string_view name; std::uint32_t SpamGuardSettings::*field; std::uint32_t low, high; };
+inline constexpr SpamGuardRange spam_guard_ranges[]={
+    {"threshold",&SpamGuardSettings::threshold,8,100000},
+    {"budget",&SpamGuardSettings::budget,1,1000},
+    {"every_days",&SpamGuardSettings::every_days,1,3600}};
 struct Settings {
     bool valid=false;
     FeatureSet enabled;        // names set to on
     FeatureSet named;          // names present, on or off
+    SpamGuardSettings spam;    // [spam_guard], the defaults where a key is absent
     std::size_t error_line=0;  // 1-based line of the first error; 0 when valid, or when the file is empty
     std::string error;         // what is wrong with that line
 };
@@ -23,7 +36,9 @@ Settings parse_settings(std::string_view text);
 
 // The file the installer writes: every feature in `offered` that the settings file can start (not the injector-only
 // ones, feature_names.hpp), in table order, `on` when it is in `enabled`.
-std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_view version);
+// The [spam_guard] section follows, with `spam`'s values (the defaults unless an upgrade keeps the player's).
+std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_view version,
+                            const SpamGuardSettings& spam = {});
 
 // The choices an upgrade keeps: a valid existing file's values for the features it names, the defaults for features it
 // does not name (new in this version). An invalid or missing file gives the defaults.

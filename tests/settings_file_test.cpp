@@ -70,6 +70,47 @@ int main() {
         check(!result.valid && !result.enabled && result.error_line==c.line && !result.error.empty(),std::string("refuses: ")+c.why);
     }
 
+    // [spam_guard]: the defaults when absent, written only when the build offers the guard, read back exactly, each key
+    // optional, either section first; every out-of-range, malformed, unknown or repeated key refused on its line.
+    const smt::SpamGuardSettings defaults;
+    check(empty.spam.threshold==64 && empty.spam.budget==2 && empty.spam.every_days==30 &&
+          defaults.threshold==64 && defaults.budget==2 && defaults.every_days==30,"spam guard defaults: threshold 64, budget 2, every 30 days");
+    const smt::FeatureSet guard(smt::Feature2::spam_guard);
+    const auto plain=smt::render_settings(startable&~guard,startable&~guard,"9.99");
+    check(plain.find("[spam_guard]")==std::string::npos,"no [spam_guard] section when the build does not offer the guard");
+    const auto written=smt::render_settings(startable,guard,"9.99");
+    const auto read_back=smt::parse_settings(written);
+    check(written.find("[spam_guard]\r\n")!=std::string::npos && read_back.valid && read_back.enabled==guard &&
+          read_back.spam.threshold==64 && read_back.spam.budget==2 && read_back.spam.every_days==30,"the default section round trips");
+    const auto kept=smt::parse_settings(smt::render_settings(startable,guard,"9.99",smt::SpamGuardSettings{500,5,10}));
+    check(kept.valid && kept.spam.threshold==500 && kept.spam.budget==5 && kept.spam.every_days==10,"a player's numbers round trip");
+    const auto partial=smt::parse_settings("[spam_guard]\r\nbudget = 7\r\n[features]\r\nspam_guard = on\r\n");
+    check(partial.valid && partial.enabled==guard && partial.spam.threshold==64 && partial.spam.budget==7 && partial.spam.every_days==30,
+          "one key given, the others keep their defaults, the section may come first");
+    const auto edges=smt::parse_settings("[spam_guard]\nthreshold = 8\nbudget = 1000\nevery_days = 3600\n");
+    check(edges.valid && edges.spam.threshold==8 && edges.spam.budget==1000 && edges.spam.every_days==3600,"the range edges are accepted");
+    const struct { const char* text; std::size_t line; const char* why; } bad_spam[]={
+        {"[spam_guard]\nthreshold = 7\n",2,"threshold below 8"},
+        {"[spam_guard]\nthreshold = 100001\n",2,"threshold above 100000"},
+        {"[spam_guard]\nbudget = 0\n",2,"budget of 0"},
+        {"[spam_guard]\nbudget = 1001\n",2,"budget above 1000"},
+        {"[spam_guard]\nevery_days = 0\n",2,"every_days of 0"},
+        {"[spam_guard]\nevery_days = 3601\n",2,"every_days above 3600"},
+        {"[spam_guard]\nthreshold = 6x\n",2,"a number with a letter"},
+        {"[spam_guard]\nthreshold = -64\n",2,"a negative number"},
+        {"[spam_guard]\nthreshold = 64.5\n",2,"a fraction"},
+        {"[spam_guard]\nthreshold =\n",2,"an empty value"},
+        {"[spam_guard]\nthreshold = 99999999999999999999\n",2,"a number too long to hold"},
+        {"[spam_guard]\nlimit = 5\n",2,"an unknown key"},
+        {"[spam_guard]\nbudget = 2\nbudget = 3\n",3,"a repeated key"},
+        {"[spam_guard]\nspam_guard = on\n",2,"a feature line in the spam_guard section"},
+        {"[features]\nthreshold = 64\n",2,"a spam_guard key in the features section"},
+        {"[features]\nspam_guard = on\n[spam_guard]\nthreshold = 0x40\n",4,"a hexadecimal number"}};
+    for(const auto& c:bad_spam) {
+        const auto result=smt::parse_settings(c.text);
+        check(!result.valid && !result.enabled && result.error_line==c.line && !result.error.empty(),std::string("refuses: ")+c.why);
+    }
+
     // Upgrades: a valid file keeps the player's choices, new features take their defaults, an invalid file gives defaults.
     const auto player=smt::parse_settings("[features]\nweekly_ai = off\ntask_trace = on\n");
     const auto merged=smt::merged_choices(player,smt::every_feature);
@@ -81,6 +122,7 @@ int main() {
     check(!(smt::merged_choices(player,smt::every_feature&~smt::FeatureSet(smt::task_trace))&smt::task_trace),"a choice the build no longer offers is dropped");
 
     if(failures) return 1;
-    std::printf("settings file: %zu feature names, %zu refusals, round trips and upgrades passed\n",std::size(smt::feature_names),std::size(bad));
+    std::printf("settings file: %zu feature names, %zu refusals, %zu spam guard refusals, round trips and upgrades passed\n",
+                std::size(smt::feature_names),std::size(bad),std::size(bad_spam));
     return 0;
 }

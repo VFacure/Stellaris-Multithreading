@@ -44,19 +44,29 @@ def manifest(build: str) -> dict:
     return json.loads((ROOT / "research" / "builds" / build / "manifest.json").read_text(encoding="utf-8"))
 
 
+SPAM_GUARD_DEFAULTS = {"threshold": "64", "budget": "2", "every_days": "30"}
+
+
 def parse_ini(text: str) -> dict[str, bool]:
-    values, section = {}, None
+    values, spam, section = {}, {}, None
     for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith(";"):
             continue
         if line.startswith("["):
+            check(line in ("[features]", "[spam_guard]"), f"unknown section {line}")
             section = line
             continue
-        check(section == "[features]", f"setting outside [features]: {line}")
         name, _, value = (part.strip() for part in line.partition("="))
+        if section == "[spam_guard]":
+            check(name in SPAM_GUARD_DEFAULTS and name not in spam, f"bad spam_guard line {line}")
+            spam[name] = value
+            continue
+        check(section == "[features]", f"setting outside [features]: {line}")
         check(name not in values and value in ("on", "off"), f"bad line {line}")
         values[name] = value == "on"
+    # The spam guard's numbers are written, at the release defaults, exactly when the guard is offered.
+    check(spam == (SPAM_GUARD_DEFAULTS if "spam_guard" in values else {}), f"the [spam_guard] section: {spam}")
     return values
 
 

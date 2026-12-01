@@ -5,6 +5,20 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 
 ## Unreleased
 
+- **A general guard against engine work that repeats without getting anywhere: `spam_guard`**, on by default.
+  - When a guarded operation runs more than 64 passes in a game day for one empire (or planet, or fleet) without
+    reaching its goal, that empire's operation is cut to 2 passes a day. The passes it still runs are the engine's own,
+    in the engine's order, so it keeps moving toward its goal, only slower. The cut lifts when the goal is reached,
+    when something else changes what the operation reads, or when a save is loaded or a game started. Multiplayer runs
+    the engine alone.
+  - The first guarded operation is the engine's ethics repair. A mod whose ethics lack a variant link (Ethics and
+    Civics Classic, before the fix applied to it) makes it spin its full 1,000 passes every day, which was 64% of the
+    main thread in the owner's 61-mod game. A repair that converges, as every valid one does well under 64 passes, is
+    untouched.
+  - `stellaris_mt.ini` has a `[spam_guard]` section with the three numbers (`threshold`, `budget`, `every_days`).
+    `stellaris_mt.log` gets one line per guarded operation every 30 game days, plus a line for each trip and each lift.
+  - The other candidates were looked for in both modded sittings and in a scan of the game's loops; none qualifies
+    yet. Details: `research/Spam Guard.md`.
 - **The modded load crash's cause is found and fixed at the root** (I12, the second agent). When a script names a
   modifier that isn't defined yet, the game leaves itself a note to fill in that modifier's number once everything has
   loaded. When a mod replaces a definition, the game deletes the old one but keeps its note, so at "Init Game" it wrote

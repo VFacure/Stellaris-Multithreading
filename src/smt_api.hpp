@@ -190,6 +190,10 @@ enum class Feature2 : std::uint64_t {
     // while held is logged with its offset, value, class and free site. Needs mimalloc_heap. Off in a fresh install,
     // like the observers (block_guard.hpp).
     freed_block_guard = 1ull<<25,
+    // The spam guard: an engine operation that repeats far beyond its normal rate without reaching its goal is cut to
+    // the fewest passes a day that keep it working, else to one run every N days, else skipped, per scope, until its
+    // inputs change or the game is loaded. The first operation is the ethics repair (spam_guard.hpp).
+    spam_guard = 1ull<<26,
     // Melchior (C7). An AI country's on_monthly_pulse_country and on_yearly_pulse_country fire on its own day of the
     // month and year instead of the first; each still fires once a month and once a year (pulse_spread.hpp).
     pulse_spread = 1ull<<43,
@@ -205,7 +209,7 @@ enum class Feature2 : std::uint64_t {
     // must find them equal (save_split.hpp). Default off; no section is parallel until the sitting's save watch.
     save_split = 1ull<<46 };
 constexpr std::uint64_t bit(Feature2 feature) noexcept { return static_cast<std::uint64_t>(feature); }
-constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::piece_research)|bit(Feature2::piece_projects)|bit(Feature2::piece_diplomacy)|bit(Feature2::piece_detection)|bit(Feature2::ships_monthly)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days)|bit(Feature2::route_line_throttle)|bit(Feature2::frame_day_batch)|bit(Feature2::save_split)|bit(Feature2::freed_block_guard);
+constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::piece_research)|bit(Feature2::piece_projects)|bit(Feature2::piece_diplomacy)|bit(Feature2::piece_detection)|bit(Feature2::ships_monthly)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days)|bit(Feature2::route_line_throttle)|bit(Feature2::frame_day_batch)|bit(Feature2::save_split)|bit(Feature2::freed_block_guard)|bit(Feature2::spam_guard);
 
 // Both words as one value: what the settings file, the installer and the injector pass around. A first-word bit or mask
 // converts by itself, and so does a Feature2.

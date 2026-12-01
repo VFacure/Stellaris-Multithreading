@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -1906,6 +1906,50 @@ def frame_day_batch_literal(manifest, mask):
             f'{f["after_run_slot"]},{f["session_offset"]},{f["state_day_offset"]},{f["budget_ms"]}}}')
 
 
+# The spam guard (src/spam_guard.hpp): each guarded operation's routines and reviewed sites. The ethics repair: the
+# routine holding its call site, the repair and the recount it calls once per pass (each hash-checked whole), each site's
+# direct call and its return address, the cap define, the container and field offsets, and the pass limit. Its scope key
+# is the country id the weekly AI layout reads and its day is the weekly AI's game date, so it needs weekly_ai
+# qualified. tools/spam_guard.py proves every value.
+SPAM_ETHICS_SITES = ('entry_site', 'entry_resume', 'pass_site', 'pass_resume', 'cap_rva')
+SPAM_ETHICS_OFFSETS = ('container_offset', 'list_offset', 'count_offset', 'cost_offset', 'country_id_offset')
+
+
+def check_spam_guard(build, g, mask):
+    name = f'{build}.spam_guard'
+    if not mask & FEATURES['weekly_ai']:
+        raise SystemExit(f'{name}: needs weekly_ai qualified (the game day and the country id)')
+    e = g['ethics_repair']
+    for key in ('caller', 'entry', 'pass_routine'):
+        check_routine(f'{name}.ethics_repair.{key}', e[key])
+    entry, recount, caller = (hexnum(e[k]['rva'], k) for k in ('entry', 'pass_routine', 'caller'))
+    site, resume, pass_site, pass_resume = (hexnum(e[k], f'{name}.{k}') for k in SPAM_ETHICS_SITES[:4])
+    if resume != site + 5 or pass_resume != pass_site + 5:
+        raise SystemExit(f'{name}: each return address is its 5-byte call site + 5')
+    if not caller <= site < caller + e['caller']['size'] or not entry <= pass_site < entry + e['entry']['size']:
+        raise SystemExit(f'{name}: the entry site lies in the caller and the pass site in the entry')
+    if not any(x['kind'] == 'call' and hexnum(x['target'], 'call') == entry for x in e['caller']['externals']):
+        raise SystemExit(f'{name}: the caller does not call the repair')
+    calls = [x for x in e['entry']['externals'] if x['kind'] == 'call' and hexnum(x['target'], 'call') == recount]
+    if len(calls) != 1 or entry + hexnum(calls[0]['offset'], 'offset') != pass_site:
+        raise SystemExit(f'{name}: the repair calls the recount once, at the pass site')
+    if not hexnum(e['cap_rva'], 'cap_rva') or any(not hexnum(e[k], k) for k in ('container_offset', 'count_offset', 'cost_offset',
+                                                                              'country_id_offset')):
+        raise SystemExit(f'{name}: the cap and the offsets must not be zero')
+    if not isinstance(e['pass_limit'], int) or not 1 <= e['pass_limit'] <= 1000000:
+        raise SystemExit(f'{name}.pass_limit must be 1 to 1,000,000')
+
+
+def spam_guard_literal(manifest, mask):
+    if not mask & FEATURES['spam_guard']:
+        return '{}'
+    e = manifest['spam_guard']['ethics_repair']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return ('{{' + ','.join(routine(e[k]) for k in ('caller', 'entry', 'pass_routine')) + ',' +
+            ','.join(e[k] for k in SPAM_ETHICS_SITES) + ',' + ','.join(e[k] for k in SPAM_ETHICS_OFFSETS) +
+            f',{e["pass_limit"]}}}}}')
+
+
 def game_epoch_literal(manifest, mask):
     if not mask & FEATURES['weekly_ai'] or 'game_epoch' not in manifest:
         return '{}'
@@ -2185,6 +2229,10 @@ def load(path):
         check_frame_day_batch(build, manifest['frame_day_batch'], mask)
     elif 'frame_day_batch' in manifest:
         raise SystemExit(f'{build}: frame day batch data present while the feature is not qualified')
+    if mask & FEATURES['spam_guard']:
+        check_spam_guard(build, manifest['spam_guard'], mask)
+    elif 'spam_guard' in manifest:
+        raise SystemExit(f'{build}: spam guard data present while the feature is not qualified')
     # The freed-block guard (Balthazar, B-38) lives inside the mimalloc heap hooks and hooks nothing of its own.
     if mask & FEATURES['freed_block_guard'] and not mask & FEATURES['mimalloc_heap']:
         raise SystemExit(f'{build}.freed_block_guard: needs mimalloc_heap qualified (it serves blocks inside its hooks)')
@@ -2358,7 +2406,8 @@ def adapter_header(manifest, mask):
               f'    {ships_monthly_literal(manifest, mask)},',
               f'    {save_sections},',
               f'    {game_epoch_literal(manifest, mask)},',
-              f'    {frame_day_batch_literal(manifest, mask)}',
+              f'    {frame_day_batch_literal(manifest, mask)},',
+              f'    {spam_guard_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

@@ -1,5 +1,7 @@
 #include "settings_file.hpp"
 #include "feature_names.hpp"
+#include <iterator>
+#include <string>
 
 namespace smt {
 namespace {
@@ -21,7 +23,8 @@ Settings parse_settings(std::string_view text) {
     Settings settings;
     constexpr std::string_view bom="\xEF\xBB\xBF";  // Notepad may save one
     if(text.starts_with(bom)) text.remove_prefix(bom.size());
-    bool in_features=false;
+    enum class Section { none, features, spam } section=Section::none;
+    bool spam_named[std::size(spam_guard_ranges)]{};
     std::size_t number=0;
     while(!text.empty()) {
         const auto end=text.find('\n');
@@ -30,15 +33,35 @@ Settings parse_settings(std::string_view text) {
         ++number;
         if(line.empty() || line.front()==';' || line.front()=='#') continue;
         if(line.front()=='[') {
-            if(line!="[features]") return refuse(settings,number,"unknown section "+std::string(line));
-            in_features=true;
+            if(line=="[features]") section=Section::features;
+            else if(line=="[spam_guard]") section=Section::spam;
+            else return refuse(settings,number,"unknown section "+std::string(line));
             continue;
         }
-        if(!in_features) return refuse(settings,number,"a setting before the [features] section");
+        if(section==Section::none) return refuse(settings,number,"a setting before the [features] section");
         const auto equals=line.find('=');
-        if(equals==std::string_view::npos) return refuse(settings,number,"not a 'name = on|off' line");
+        if(equals==std::string_view::npos) return refuse(settings,number,"not a 'name = value' line");
         const auto name=trim(line.substr(0,equals));
         const auto value=trim(line.substr(equals+1));
+        if(section==Section::spam) {
+            std::size_t which=std::size(spam_guard_ranges);
+            for(std::size_t i=0;i<std::size(spam_guard_ranges);++i) if(spam_guard_ranges[i].name==name) which=i;
+            if(which==std::size(spam_guard_ranges)) return refuse(settings,number,"unknown spam_guard setting '"+std::string(name)+"'");
+            if(spam_named[which]) return refuse(settings,number,"spam_guard setting '"+std::string(name)+"' is listed twice");
+            const auto& range=spam_guard_ranges[which];
+            std::uint64_t whole=0;
+            bool digits=!value.empty() && value.size()<=7;
+            for(const char c:value) {
+                digits=digits && c>='0' && c<='9';
+                if(digits) whole=whole*10+static_cast<std::uint64_t>(c-'0');
+            }
+            if(!digits || whole<range.low || whole>range.high)
+                return refuse(settings,number,"spam_guard setting '"+std::string(name)+"' must be a whole number from "+
+                                              std::to_string(range.low)+" to "+std::to_string(range.high));
+            spam_named[which]=true;
+            settings.spam.*range.field=static_cast<std::uint32_t>(whole);
+            continue;
+        }
         FeatureSet bit;
         for(const auto& feature:feature_names) if(feature.name==name) bit=feature.bit;
         if(!bit) return refuse(settings,number,"unknown feature '"+std::string(name)+"'");
@@ -52,7 +75,7 @@ Settings parse_settings(std::string_view text) {
     return settings;
 }
 
-std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_view version) {
+std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_view version, const SpamGuardSettings& spam) {
     std::string file="; Stellaris Multithreading ";
     file+=version;
     file+=". The game reads this file when it starts; restart the game after a change.\r\n[features]\r\n";
@@ -60,6 +83,16 @@ std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_
         if(!(offered&feature.bit) || (feature.bit&injector_only_features)) continue;
         file+=feature.name;
         file+=(enabled&feature.bit)?" = on\r\n":" = off\r\n";
+    }
+    if(offered&Feature2::spam_guard) {
+        file+="[spam_guard]\r\n"
+              "; Passes (or runs) one empire, planet or fleet may take in a game day without reaching its goal before\r\n"
+              "; the guard cuts it. Valid heavy work stays far below this.\r\n";
+        file+="threshold = "+std::to_string(spam.threshold)+"\r\n";
+        file+="; Passes a game day a cut one still gets, so it keeps working toward its goal.\r\n";
+        file+="budget = "+std::to_string(spam.budget)+"\r\n";
+        file+="; Game days between two runs of a cut one whose operation has no passes.\r\n";
+        file+="every_days = "+std::to_string(spam.every_days)+"\r\n";
     }
     return file;
 }

@@ -247,6 +247,10 @@ the day.
 
 1. **Bound the ethics repair loop.** The measured basis: 3,040 million cycles a day, 64% of the main thread; 2,884 in
    vanilla on the same save.
+   - **Built, in a general form: the feature `spam_guard` (`research/Spam Guard.md`).** It replaces steps 1 and 2 below:
+     - A country whose repair runs 64 passes in a day without reaching the cap is cut to 2 passes a day.
+     - At its budget, the recount returns the cap, which ends the loop through the engine's own exit.
+     - Its 30-day line in `stellaris_mt.log` carries the calls, passes, trips and cuts.
    - **Step 1, an observer.** Hook `0x48b8f0` and count, per game day: the calls (countries over the cap), the passes
      per call (the down-counter that starts at 1,000, from `0x48b939`), and whether each call ended with the points
      at the cap. Write one line every 30 days to `stellaris_mt.log`, like the GUI pass counter. Behaviour unchanged.

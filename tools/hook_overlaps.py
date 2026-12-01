@@ -37,7 +37,8 @@ PROLOGUE = 16  # MinHook relocates up to the first instructions covering 5 bytes
 
 # The features that listen to the game epoch (extension.cpp's epoch_listeners; src/game_epoch.hpp).
 EPOCH_LISTENERS = ("modifier_coalesce", "ai_colony_ships", "ai_construction_ships", "research_cadence", "ai_threat_day_cache",
-                   "research_split", "piece_research", "piece_projects", "piece_diplomacy", "piece_detection", "ships_monthly")
+                   "research_split", "piece_research", "piece_projects", "piece_diplomacy", "piece_detection", "ships_monthly",
+                   "spam_guard")
 
 # (features that install it, manifest path of the routine). One entry per MH_CreateHook in extension.cpp and the
 # modules it calls (fleet_trace.cpp queue_fleet_trace_hooks). `*` expands a list.
@@ -57,6 +58,8 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("weekly_ai",), "weekly_ai.planner"),
     (("tick_batch",), "tick_batch.check_tick"),
     (("frame_day_batch",), "frame_day_batch.tick_runner"),
+    # The spam guard: each guarded operation's entry and its per-pass routine.
+    (("spam_guard",), "spam_guard.ethics_repair.entry"), (("spam_guard",), "spam_guard.ethics_repair.pass_routine"),
     (("mimalloc_heap",), "mimalloc_heap.malloc_base"), (("mimalloc_heap",), "mimalloc_heap.calloc_base"),
     (("mimalloc_heap",), "mimalloc_heap.realloc_base"), (("mimalloc_heap",), "mimalloc_heap.free_base"),
     (("mimalloc_heap",), "mimalloc_heap.msize_base"),

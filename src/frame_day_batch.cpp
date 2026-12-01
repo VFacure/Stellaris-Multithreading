@@ -1,5 +1,6 @@
 #include "frame_day_batch.hpp"
 #include "build_guard.hpp"
+#include "dll_files.hpp"
 #include <windows.h>
 #include <atomic>
 #include <cstdio>
@@ -30,31 +31,6 @@ thread_local bool inside = false;
 FrameDayStats pass_stats{};
 void (*pass_sink)(const char* line) = nullptr;
 
-// Appends one line to stellaris_mt.log beside this DLL (the loader's log, closed by the time the game runs).
-void append_to_log(const char* line) noexcept {
-    HMODULE module = nullptr;
-    wchar_t path[MAX_PATH];
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                            reinterpret_cast<LPCWSTR>(&append_to_log), &module))
-        return;
-    const DWORD length = GetModuleFileNameW(module, path, MAX_PATH);
-    if (!length || length >= MAX_PATH) return;
-    wchar_t* name = path;
-    for (DWORD i = 0; i < length; ++i)
-        if (path[i] == L'\\' || path[i] == L'/') name = path + i + 1;
-    static constexpr wchar_t file_name[] = L"stellaris_mt.log";
-    if (static_cast<std::size_t>(name - path) + sizeof file_name / sizeof file_name[0] > MAX_PATH) return;
-    std::memcpy(name, file_name, sizeof file_name);
-    HANDLE file = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
-                              FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE) return;
-    char text[200];
-    const int n = std::snprintf(text, sizeof text, "%s\r\n", line);
-    DWORD written = 0;
-    if (n > 0 && static_cast<std::size_t>(n) < sizeof text) WriteFile(file, text, static_cast<DWORD>(n), &written, nullptr);
-    CloseHandle(file);
-}
-
 void report(const FrameDayWindow& window) noexcept {
     SYSTEMTIME t{};
     GetLocalTime(&t);
@@ -62,7 +38,7 @@ void report(const FrameDayWindow& window) noexcept {
     std::snprintf(when, sizeof when, "%04u-%02u-%02u %02u:%02u:%02u", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
     char line[192];
     if (!frame_day_format(window, when, line, sizeof line)) return;
-    if (pass_sink) pass_sink(line); else append_to_log(line);
+    if (pass_sink) pass_sink(line); else append_dll_log(line);
 }
 
 bool slot_holds(const unsigned char* base, std::uintptr_t vtable_rva, std::uint32_t slot, std::uintptr_t rva) noexcept {
