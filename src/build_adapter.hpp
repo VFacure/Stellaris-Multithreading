@@ -574,7 +574,15 @@ struct EthicsRepairLayout {
     std::size_t container_offset=0, list_offset=0, count_offset=0, cost_offset=0, country_id_offset=0;
     std::uint32_t pass_limit=0;
 };
-struct SpamGuardLayout { EthicsRepairLayout ethics; };
+// The retry loops (tools/spam_loops.py): each loop's routine (hash-checked whole), its control run, where it tries
+// again and where it ends, what species_name's lea loads, its kind (SpamLoopKind) and the engine's try limit.
+struct SpamLoopLayout {
+    MidSite run;
+    std::uintptr_t again=0, done=0, lea_target=0;
+    std::uint32_t kind=0, bound=0;
+};
+constexpr std::size_t spam_loop_capacity=4;
+struct SpamGuardLayout { EthicsRepairLayout ethics; SpamLoopLayout loops[spam_loop_capacity]; std::size_t loop_count=0; };
 
 struct BuildAdapter {
     const char* id;

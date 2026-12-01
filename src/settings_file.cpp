@@ -25,6 +25,7 @@ Settings parse_settings(std::string_view text) {
     if(text.starts_with(bom)) text.remove_prefix(bom.size());
     enum class Section { none, features, spam } section=Section::none;
     bool spam_named[std::size(spam_guard_ranges)]{};
+    bool switch_named[std::size(spam_guard_switches)]{};
     std::size_t number=0;
     while(!text.empty()) {
         const auto end=text.find('\n');
@@ -44,6 +45,15 @@ Settings parse_settings(std::string_view text) {
         const auto name=trim(line.substr(0,equals));
         const auto value=trim(line.substr(equals+1));
         if(section==Section::spam) {
+            std::size_t toggle=std::size(spam_guard_switches);
+            for(std::size_t i=0;i<std::size(spam_guard_switches);++i) if(spam_guard_switches[i].name==name) toggle=i;
+            if(toggle<std::size(spam_guard_switches)) {
+                if(switch_named[toggle]) return refuse(settings,number,"spam_guard setting '"+std::string(name)+"' is listed twice");
+                if(value!="on" && value!="off") return refuse(settings,number,"spam_guard setting '"+std::string(name)+"' must be on or off");
+                switch_named[toggle]=true;
+                settings.spam.*spam_guard_switches[toggle].field=value=="on";
+                continue;
+            }
             std::size_t which=std::size(spam_guard_ranges);
             for(std::size_t i=0;i<std::size(spam_guard_ranges);++i) if(spam_guard_ranges[i].name==name) which=i;
             if(which==std::size(spam_guard_ranges)) return refuse(settings,number,"unknown spam_guard setting '"+std::string(name)+"'");
@@ -93,6 +103,10 @@ std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_
         file+="budget = "+std::to_string(spam.budget)+"\r\n";
         file+="; Game days between two runs of a cut one whose operation has no passes.\r\n";
         file+="every_days = "+std::to_string(spam.every_days)+"\r\n";
+        file+="; Write a line to stellaris_mt.log for each one found spamming. If your modded game is slow, send that file.\r\n";
+        file+=std::string("detect = ")+(spam.detect?"on":"off")+"\r\n";
+        file+="; Cut the ones found spamming. off: only watch and log; the game then runs exactly as without the guard.\r\n";
+        file+=std::string("cut = ")+(spam.cut?"on":"off")+"\r\n";
     }
     return file;
 }

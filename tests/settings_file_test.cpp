@@ -105,11 +105,26 @@ int main() {
         {"[spam_guard]\nbudget = 2\nbudget = 3\n",3,"a repeated key"},
         {"[spam_guard]\nspam_guard = on\n",2,"a feature line in the spam_guard section"},
         {"[features]\nthreshold = 64\n",2,"a spam_guard key in the features section"},
-        {"[features]\nspam_guard = on\n[spam_guard]\nthreshold = 0x40\n",4,"a hexadecimal number"}};
+        {"[features]\nspam_guard = on\n[spam_guard]\nthreshold = 0x40\n",4,"a hexadecimal number"},
+        {"[spam_guard]\ndetect = yes\n",2,"detect neither on nor off"},
+        {"[spam_guard]\ncut = 1\n",2,"cut as a number"},
+        {"[spam_guard]\ncut = off\ncut = on\n",3,"a repeated switch"},
+        {"[features]\ndetect = on\n",2,"a spam_guard switch in the features section"}};
     for(const auto& c:bad_spam) {
         const auto result=smt::parse_settings(c.text);
         check(!result.valid && !result.enabled && result.error_line==c.line && !result.error.empty(),std::string("refuses: ")+c.why);
     }
+
+    // The detector switches: on by default, written and read back, each on its own.
+    check(defaults.detect && defaults.cut && empty.spam.detect && empty.spam.cut && read_back.spam.detect && read_back.spam.cut &&
+          written.find("detect = on\r\n")!=std::string::npos && written.find("cut = on\r\n")!=std::string::npos,
+          "detect and cut default to on and round trip");
+    smt::SpamGuardSettings watch_only;
+    watch_only.cut=false;
+    const auto watching=smt::parse_settings(smt::render_settings(startable,guard,"9.99",watch_only));
+    check(watching.valid && watching.spam.detect && !watching.spam.cut && watching.spam.threshold==64,"cut = off round trips");
+    const auto quiet=smt::parse_settings("[spam_guard]\ndetect = off\n");
+    check(quiet.valid && !quiet.spam.detect && quiet.spam.cut,"detect = off alone");
 
     // Upgrades: a valid file keeps the player's choices, new features take their defaults, an invalid file gives defaults.
     const auto player=smt::parse_settings("[features]\nweekly_ai = off\ntask_trace = on\n");

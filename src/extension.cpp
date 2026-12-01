@@ -123,8 +123,9 @@ static smt::MultiplayerState latch_read(void*) { return smt::armed_multiplayer_s
 static smt::CallRedirect tooltip_redirects[2];
 static bool tooltip_redirected=false;
 // The mid-routine AI fixes (ai_mid_fixes.hpp, then ai_build_plan.hpp's two runs after them), then the galaxy
-// map update's run (galaxy_offscreen.hpp): their prepared runs, and whether they are written.
-static smt::MidHook ai_mid_hooks[9];
+// map update's run (galaxy_offscreen.hpp), then the spam guard's retry loop runs (spam_guard.hpp): their prepared
+// runs, and whether they are written.
+static smt::MidHook ai_mid_hooks[9+smt::spam_loop_capacity];
 static std::size_t ai_mid_count=0;
 static bool ai_mid_written=false;
 constexpr std::uint64_t ai_mid_features=smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars|smt::ai_war_plan_check;
@@ -304,7 +305,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Spam guard: the ethics repair, the recount it calls once per pass, the routine holding the repair's reviewed call
     // site, and both direct calls. Its day and country id are the weekly AI's.
     if((config.features2&smt::bit(smt::Feature2::spam_guard)) &&
-       (!build->weekly_ai.game_state_global_rva || !smt::ethics_repair_routines_match(base,build->spam_guard.ethics))) {
+       (!build->weekly_ai.game_state_global_rva || !smt::ethics_repair_routines_match(base,build->spam_guard.ethics) ||
+        !smt::spam_loops_match(base,build->spam_guard))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Fleet power cache: CalcMilitaryPower and every reviewed GUI call site's routine.
@@ -899,6 +901,13 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::MidHookSpec spec=smt::galaxy_offscreen_update_spec(base,galaxy);
         if(!smt::prepare_mid_hooks(&spec,1,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
         ai_mid_count+=1;
+    }
+    if(config.features2&smt::bit(smt::Feature2::spam_guard)) {
+        // The retry loops' control runs, registered with the spam guard configured above; written with the other runs.
+        smt::MidHookSpec specs[smt::spam_loop_capacity];
+        const std::size_t loops=smt::spam_loop_specs(base,build->spam_guard,specs);
+        if(loops>smt::spam_loop_capacity || !smt::prepare_mid_hooks(specs,loops,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
+        ai_mid_count+=loops;
     }
     if(config.features&(smt::ship_exp_idle|smt::ai_ship_regen_weekly)) {
         smt::configure_ship_daily(base,build->weekly_ai,build->ship_daily,config.features);

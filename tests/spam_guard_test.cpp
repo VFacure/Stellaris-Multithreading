@@ -25,8 +25,10 @@ static std::int32_t today = 100;
 static std::vector<std::string> lines;
 static std::int64_t test_day_key(void*) { return smt::game_day_key_of(today); }
 static void capture(const char* line) { lines.emplace_back(line); }
-static void configure(std::uint32_t threshold = 64, std::uint32_t budget = 2, std::uint32_t every_days = 30) {
+static void configure(std::uint32_t threshold = 64, std::uint32_t budget = 2, std::uint32_t every_days = 30,
+                      bool cut = true) {
     smt::SpamGuardSettings s;
+    s.cut = cut;
     s.threshold = threshold;
     s.budget = budget;
     s.every_days = every_days;
@@ -199,6 +201,28 @@ static void governor_tests() {
         check(run(skip, r2) == 99, "a skip operation's cut scope is skipped");
     }
     check(ran == 2, "every 5 days: one run in each 5 (" + std::to_string(ran) + ")");
+
+    stage = "detector";
+    // cut = off: a stuck scope runs the engine's whole limit every call, is never cut, and gets one line a day.
+    smt::reset_game_epoch_for_tests();
+    today = 100;
+    configure(64, 2, 30, false);
+    op = add_standin(smt::SpamReduction::pass_budget, true);
+    const std::size_t runs = add_standin(smt::SpamReduction::skip, false);
+    Standin spinning{43, 0, 5, 0, 0, 0}, repeated{44, 0, 5, 0, 0, 0};
+    for (int d = 0; d < 3; ++d, ++today)
+        for (int i = 0; i < 100; ++i) {
+            spinning.passes_run = 0;
+            run(op, spinning);
+            check(spinning.passes_run == 1000, "cut = off: every call runs the engine's 1,000 passes");
+            check(run(runs, repeated) == 7, "cut = off: a runs-counted operation is never skipped");
+        }
+    t = smt::spam_totals(op);
+    check(!smt::spam_scope_cut(op, 43) && !smt::spam_scope_cut(runs, 44) && t.trips == 0 && t.cut_calls == 0,
+          "cut = off never cuts");
+    std::size_t observed = 0;
+    for (const auto& l : lines) observed += l.find("observed, not cut") != std::string::npos;
+    check(observed == 6, "one observed line a day per scope (" + std::to_string(observed) + ")");
 }
 
 // ---- Part B: the ethics repair, through the engine's routine -------------------------------------------------------

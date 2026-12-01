@@ -3,6 +3,23 @@
 Versions start at 0.01. Each build handed over for a live test bumps the version by 0.01, and 1.0 is the official
 public release.
 
+## 1.2 (unreleased)
+
+- **The spam guard now also covers the engine's four "try again" loops, before any mod is seen making them spin.**
+  - They are the loops that draw a name from a name list, draw a name nothing else has, draw a species name not yet in
+    use, and draw a valid set of species traits. Each tries up to 100 times and then takes its own fallback.
+  - A call site whose calls use all 100 tries ten times in one game day is cut: its later calls get 2 tries, then the
+    engine's own fallback, the same result the engine gives when every try fails. A call that succeeds lifts the cut.
+    Every other call site is untouched.
+  - `CColonyCarrier::RandomizeDeposits`, the fifth loop the scan found, places a deposit on every pass and needs no
+    guard. Details: `research/Spam Guard.md`, section 7.
+- **The spam detector.** Every guarded operation is counted per empire, planet or call site, per game day. One found
+  spamming gets a plain line in `stellaris_mt.log`: what, where, how many passes, and whether it was cut or only
+  observed (at most eight lines per operation every 30 game days).
+  - `[spam_guard]` has two new switches: `detect = on` writes those lines, and `cut = on` lets the guard cut.
+    With `cut = off` the guard only watches, and the game runs exactly as without it.
+  - If your modded game is slow, send `stellaris_mt.log` (README.md, *If your modded game is slow*).
+
 ## 1.1 (2026-12-01)
 
 - **Stellaris 4.6.1 is supported**, beside 4.6.0, with every feature of 1.0.

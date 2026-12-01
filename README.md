@@ -80,6 +80,20 @@ Nothing else was installed or changed. `RELEASE_README.md` is the player's page 
 - **The map draws at most 10 frames a second while the game runs.** Paused, in menus and while loading it draws at full
   speed.
 
+## If your modded game is slow
+
+Play until it gets slow, close the game, and send `stellaris_mt.log` (it is beside `stellaris.exe`). The extension
+counts the engine work that mods most often make spin, for every empire, planet and call site, every game day. When
+something repeats without getting anywhere, the log says what it is, where, how many times, and whether it was cut.
+Example:
+
+```
+spam_guard name_unique 2026-12-01 18:41:03 day 40: call site 0x6b2f31 tripped after 1000 tries today in calls that ran out; cut to 2 tries a call
+```
+
+In `stellaris_mt.ini`, under `[spam_guard]`, `cut = off` makes it watch and write only: the game then runs exactly as
+without it. `detect = off` silences those lines. Details: `research/Spam Guard.md`, sections 7 and 8.
+
 ## Every feature
 
 Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on unless the row says otherwise.
@@ -118,7 +132,7 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 
 | Setting | What it changes | How it helps |
 |---|---|---|
-| `spam_guard` | An engine operation that repeats far beyond its normal rate without reaching its goal is cut to the fewest passes a day that keep it working. Its first case is the ethics repair loop that some mods make spin. | Removes the largest single cost in a heavily modded game. |
+| `spam_guard` | An engine operation that repeats far beyond its normal rate without reaching its goal is cut to the fewest passes a day that keep it working. It covers the ethics repair loop that some mods make spin, and the engine's four "try again" loops for names, species names and traits, which leave through the engine's own fallback when cut. Each one found spamming gets a line in `stellaris_mt.log`; `cut = off` only watches. | Removes the largest single cost in a heavily modded game. |
 | `modifier_cascade_gate` | When a country's modifiers are rebuilt, its planets and fleets are invalidated only if the result changed. | Avoids rebuilding thousands of child modifiers for nothing. |
 | `modifier_coalesce` | An AI country whose modifiers are marked dirty many times in a day is rebuilt once. | One rebuild instead of dozens. |
 | `colony_monthly_batch` | During a colony's monthly update, its modifier refreshes are held and made once at the end. | The monthly colony pass stops refreshing the same colony again and again. |

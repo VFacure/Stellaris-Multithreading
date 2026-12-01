@@ -18,7 +18,11 @@ struct SpamGuardSettings {
     std::uint32_t threshold=64;   // passes (or runs) one scope may take in a game day without reaching its goal
     std::uint32_t budget=2;       // passes a game day a cut scope still gets
     std::uint32_t every_days=30;  // game days between two runs of a cut scope whose operation has no passes
+    bool detect=true;             // write a line for each scope found spamming (and each cut lifted)
+    bool cut=true;                // cut a scope found spamming; off: only watch and log (the detector mode)
 };
+struct SpamGuardSwitch { std::string_view name; bool SpamGuardSettings::*field; };
+inline constexpr SpamGuardSwitch spam_guard_switches[]={{"detect",&SpamGuardSettings::detect},{"cut",&SpamGuardSettings::cut}};
 struct SpamGuardRange { std::string_view name; std::uint32_t SpamGuardSettings::*field; std::uint32_t low, high; };
 inline constexpr SpamGuardRange spam_guard_ranges[]={
     {"threshold",&SpamGuardSettings::threshold,8,100000},

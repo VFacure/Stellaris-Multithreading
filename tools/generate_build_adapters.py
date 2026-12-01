@@ -1948,14 +1948,49 @@ def economic_id_check_literal(manifest, mask):
     return f"{{{economic['id_table_rva']},{economic['id_count_rva']}}}"
 
 
+# The retry loops (tools/spam_loops.py derives and proves them): in SpamLoopKind's order.
+SPAM_LOOP_KINDS = ('name_pick', 'name_unique', 'species_name', 'species_traits')
+
+
+def check_spam_loops(build, loops):
+    name = f'{build}.spam_guard.loops'
+    if len(loops) > 4 or len({l['kind'] for l in loops}) != len(loops):
+        raise SystemExit(f'{name}: at most one loop of each kind')
+    for loop in loops:
+        where = f'{name}.{loop["kind"]}'
+        if loop['kind'] not in SPAM_LOOP_KINDS:
+            raise SystemExit(f'{where}: unknown kind')
+        routine = loop['routine']
+        start, size = hexnum(routine['rva'], where), routine['size']
+        if not isinstance(size, int) or not 64 <= size <= 1 << 20 or not re.fullmatch(r'[0-9a-f]{64}', routine['sha256']):
+            raise SystemExit(f'{where}.routine: size and sha256 required')
+        site, length = hexnum(loop['site'], where), loop['length']
+        original = bytes.fromhex(loop['original'])
+        if not 5 <= length <= 16 or len(original) != length or hexnum(loop['resume'], where) != site + length:
+            raise SystemExit(f'{where}: a 5- to 16-byte run that resumes at its end')
+        if not start <= site < site + length <= start + size:
+            raise SystemExit(f'{where}: the run lies outside its routine')
+        for key in ('again', 'done'):
+            if not start <= hexnum(loop[key], where) < start + size:
+                raise SystemExit(f'{where}.{key}: outside its routine')
+        if (loop['kind'] == 'species_name') != bool(hexnum(loop['lea_target'], where)):
+            raise SystemExit(f'{where}: only species_name has a lea target')
+        if loop['bound'] != 100:
+            raise SystemExit(f'{where}: the reviewed loops try 100 times')
+
+
 def spam_guard_literal(manifest, mask):
     if not mask & FEATURES['spam_guard']:
         return '{}'
     e = manifest['spam_guard']['ethics_repair']
     routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    loops = manifest['spam_guard'].get('loops', [])
+    loop = lambda l: ('{{' + routine(l['routine']) + f',{l["site"]},{l["length"]},{{' +
+                      ','.join(f'0x{b:02x}' for b in bytes.fromhex(l['original'])) + '}},' +
+                      f'{l["again"]},{l["done"]},{l["lea_target"]},{SPAM_LOOP_KINDS.index(l["kind"])},{l["bound"]}}}')
     return ('{{' + ','.join(routine(e[k]) for k in ('caller', 'entry', 'pass_routine')) + ',' +
             ','.join(e[k] for k in SPAM_ETHICS_SITES) + ',' + ','.join(e[k] for k in SPAM_ETHICS_OFFSETS) +
-            f',{e["pass_limit"]}}}}}')
+            f',{e["pass_limit"]}}},{{' + ','.join(loop(l) for l in loops) + f'}},{len(loops)}}}')
 
 
 def game_epoch_literal(manifest, mask):
@@ -2246,6 +2281,7 @@ def load(path):
         raise SystemExit(f'{build}: frame day batch data present while the feature is not qualified')
     if mask & FEATURES['spam_guard']:
         check_spam_guard(build, manifest['spam_guard'], mask)
+        check_spam_loops(build, manifest['spam_guard'].get('loops', []))
     elif 'spam_guard' in manifest:
         raise SystemExit(f'{build}: spam guard data present while the feature is not qualified')
     # The freed-block guard lives inside the mimalloc heap hooks and hooks nothing of its own.

@@ -192,7 +192,9 @@ enum class Feature2 : std::uint64_t {
     freed_block_guard = 1ull<<25,
     // The spam guard: an engine operation that repeats far beyond its normal rate without reaching its goal is cut to
     // the fewest passes a day that keep it working, else to one run every N days, else skipped, per scope, until its
-    // inputs change or the game is loaded. The first operation is the ethics repair (spam_guard.hpp).
+    // inputs change or the game is loaded. It guards the ethics repair and the engine's four retry loops for names,
+    // species names and traits (cut to 2 tries a call, through the engine's own fallback); each scope found spamming
+    // gets a line in the log, and `cut = off` only watches (spam_guard.hpp).
     spam_guard = 1ull<<26,
     // An AI country's on_monthly_pulse_country and on_yearly_pulse_country fire on its own day of the
     // month and year instead of the first; each still fires once a month and once a year (pulse_spread.hpp).

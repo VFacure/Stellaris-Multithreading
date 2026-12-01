@@ -18,6 +18,8 @@ struct Slot {
     const void* pass_resume = nullptr;
     SpamRoutine entry_original = nullptr;
     SpamRoutine pass_original = nullptr;
+    bool is_loop = false;
+    SpamLoop loop{};
 };
 
 // One scope of one operation. Records are never removed, only reset all together when the game epoch moves.
@@ -25,7 +27,7 @@ struct Record {
     std::uint64_t scope = 0;
     std::uint32_t op = 0;
     bool used = false, cut = false, has_inputs = false;
-    std::int32_t day = -1, last_run_day = -1;
+    std::int32_t day = -1, last_run_day = -1, observed_day = -1;
     std::uint32_t units_today = 0;
     std::uint64_t inputs_after = 0;
 };
@@ -55,6 +57,18 @@ std::int32_t window_start = -1;
 bool table_full_reported = false;
 SRWLOCK lock = SRWLOCK_INIT;
 thread_local Call* current[spam_operation_capacity];
+
+// A retry loop's call in flight on this thread, known from the loop's own counter.
+struct LoopCall {
+    std::uint64_t generation = 0, scope = 0, epoch = 0;
+    std::int32_t day = 0;
+    std::uint32_t tries = 0, budget = 0;
+    bool open = false;
+};
+thread_local LoopCall loop_calls[spam_operation_capacity];
+std::uint64_t generation = 1;  // a configure_spam_guard forgets every thread's open loop call
+
+std::uint32_t threshold_of(const SpamOperation& op) noexcept { return std::max(settings.threshold, op.threshold_floor); }
 
 struct Locked {
     Locked() { AcquireSRWLockExclusive(&lock); }
@@ -106,14 +120,28 @@ void add(SpamTotals& to, std::uint64_t SpamTotals::*field, std::uint64_t value, 
 
 void event(std::size_t op, std::int32_t day, std::uint64_t scope, const char* what) noexcept {
     Window& w = windows[op];
-    if (w.events >= spam_event_lines) return;
+    if (!settings.detect || w.events >= spam_event_lines) return;
     ++w.events;
     char when[24];
     local_time(when);
     char line[256];
-    std::snprintf(line, sizeof line, "spam_guard %s %s day %d: scope %llu %s", slots[op].op.name, when, day,
-                  static_cast<unsigned long long>(scope), what);
+    if (slots[op].is_loop)  // a retry loop's scope is the call site that calls it
+        std::snprintf(line, sizeof line, "spam_guard %s %s day %d: call site 0x%llx %s", slots[op].op.name, when, day,
+                      static_cast<unsigned long long>(scope), what);
+    else
+        std::snprintf(line, sizeof line, "spam_guard %s %s day %d: scope %llu %s", slots[op].op.name, when, day,
+                      static_cast<unsigned long long>(scope), what);
     emit(line);
+}
+
+// With `cut = off` a scope over the threshold is only reported, once a day.
+void observe(std::size_t op, Record& r, std::int32_t day, std::uint32_t units) noexcept {
+    if (r.observed_day == day) return;
+    r.observed_day = day;
+    char what[160];
+    std::snprintf(what, sizeof what, "is spamming: %u %s today without reaching its goal; observed, not cut (cut = off)",
+                  units, slots[op].op.counts_passes ? (slots[op].is_loop ? "tries" : "passes") : "runs");
+    event(op, day, r.scope, what);
 }
 
 void close_window(std::int32_t last_day) noexcept {
@@ -156,7 +184,10 @@ void trip(std::size_t op, Record& r, std::int32_t day, std::uint32_t units) noex
         w.cut_scopes[w.cut_count++] = r.scope;
     const SpamOperation& o = slots[op].op;
     char what[160];
-    if (o.reduction == SpamReduction::pass_budget)
+    if (slots[op].is_loop)
+        std::snprintf(what, sizeof what, "tripped after %u tries today in calls that ran out; cut to %u tries a call", units,
+                      settings.budget);
+    else if (o.reduction == SpamReduction::pass_budget)
         std::snprintf(what, sizeof what, "tripped after %u passes without reaching its goal; cut to %u passes a day", units,
                       settings.budget);
     else if (o.reduction == SpamReduction::every_n_days)
@@ -203,6 +234,7 @@ void configure_spam_guard(const SpamGuardSettings& s, const SpamWorld& w) noexce
     table_epoch = 0;
     window_start = -1;
     table_full_reported = false;
+    ++generation;
 }
 
 std::size_t add_spam_operation(const SpamOperation& op, const void* entry_resume, const void* pass_resume) noexcept {
@@ -251,8 +283,9 @@ std::uintptr_t spam_govern_call(std::size_t index, const SpamArgs& args) {
                 r->units_today = 0;
             }
             if (r->cut && r->has_inputs && r->inputs_after != inputs) lift(index, *r, day, "its inputs changed");
+            const std::uint32_t threshold = threshold_of(op);
             if (!r->cut) {
-                budget = r->units_today < settings.threshold ? settings.threshold - r->units_today : 1;
+                budget = !settings.cut ? 0xffffffffu : r->units_today < threshold ? threshold - r->units_today : 1;
             } else if (op.reduction == SpamReduction::pass_budget) {
                 budget = settings.budget;
             } else if (op.reduction == SpamReduction::every_n_days &&
@@ -288,7 +321,9 @@ std::uintptr_t spam_govern_call(std::size_t index, const SpamArgs& args) {
                 totals[index].max_goal_units = std::max<std::uint64_t>(totals[index].max_goal_units, units);
                 windows[index].counts.max_goal_units = std::max<std::uint64_t>(windows[index].counts.max_goal_units, units);
                 if (was_cut) lift(index, *r, day, "it reached its goal");
-            } else if (!was_cut && (op.counts_passes ? call.stopped : r->units_today >= settings.threshold)) {
+            } else if (!was_cut && !settings.cut && r->units_today >= threshold_of(op)) {
+                observe(index, *r, day, r->units_today);
+            } else if (!was_cut && (op.counts_passes ? call.stopped : r->units_today >= threshold_of(op))) {
                 trip(index, *r, day, r->units_today);
                 if (op.engine_limit > units) add(totals[index], &SpamTotals::held_back, op.engine_limit - units, index);
             } else if (was_cut) {
@@ -354,6 +389,269 @@ int spam_window_line(const char* name, const SpamTotals& w, const std::uint64_t*
         static_cast<unsigned long long>(w.cut_units), unit, static_cast<unsigned long long>(w.skipped),
         static_cast<unsigned long long>(w.lifted), static_cast<unsigned long long>(w.held_back), unit, scopes);
     return n > 0 && static_cast<std::size_t>(n) < size ? n : 0;
+}
+
+// ---- Retry loops ---------------------------------------------------------------------------------------------------
+namespace {
+// Ends the loop call on this thread: `reached` it ended before its bound, `stopped` the guard ended it, else it ran out.
+void finish_loop_call(std::size_t index, LoopCall& call, bool reached, bool stopped) noexcept {
+    call.open = false;
+    if (call.generation != generation) return;
+    const Slot& slot = slots[index];
+    const std::uint32_t tries = call.tries, bound = slot.loop.bound;
+    Locked guard;
+    add(totals[index], &SpamTotals::units, tries, index);
+    Record* r = table_epoch == call.epoch ? find(index, call.scope) : nullptr;
+    if (reached) {
+        add(totals[index], &SpamTotals::goal_calls, 1, index);
+        totals[index].max_goal_units = std::max<std::uint64_t>(totals[index].max_goal_units, tries);
+        windows[index].counts.max_goal_units = std::max<std::uint64_t>(windows[index].counts.max_goal_units, tries);
+        if (r && r->cut) lift(index, *r, call.day, "a call reached its goal");
+        return;
+    }
+    if (stopped) {
+        add(totals[index], &SpamTotals::cut_calls, 1, index);
+        add(totals[index], &SpamTotals::cut_units, tries, index);
+        if (bound > tries) add(totals[index], &SpamTotals::held_back, bound - tries, index);
+    }
+    if (!r) return;
+    if (r->day != call.day) {
+        r->day = call.day;
+        r->units_today = 0;
+    }
+    r->units_today += tries;
+    r->last_run_day = call.day;
+    if (r->cut || r->units_today < threshold_of(slot.op)) return;
+    if (settings.cut) trip(index, *r, call.day, r->units_today);
+    else observe(index, *r, call.day, r->units_today);
+}
+
+std::uint64_t parity_flag(std::uint32_t value) noexcept {
+    return (__builtin_popcount(value & 0xff) & 1) ? 0 : 0x4;
+}
+// The flags `cmp a, b` sets on 32-bit operands (CF, PF, AF, ZF, SF, OF), merged into rflags.
+std::uint64_t cmp32_flags(std::uint64_t rflags, std::uint32_t a, std::uint32_t b) noexcept {
+    const std::uint32_t r = a - b;
+    std::uint64_t f = rflags & ~0x8d5ull;
+    if (a < b) f |= 0x1;
+    f |= parity_flag(r);
+    if ((a ^ b ^ r) & 0x10) f |= 0x10;
+    if (r == 0) f |= 0x40;
+    if (r & 0x80000000u) f |= 0x80;
+    if ((a ^ b) & (a ^ r) & 0x80000000u) f |= 0x800;
+    return f;
+}
+// The flags `test a, a` sets (CF and OF clear; AF is left as it was, the instruction leaves it undefined).
+std::uint64_t test32_flags(std::uint64_t rflags, std::uint32_t a) noexcept {
+    std::uint64_t f = rflags & ~0x8c5ull;
+    f |= parity_flag(a);
+    if (a == 0) f |= 0x40;
+    if (a & 0x80000000u) f |= 0x80;
+    return f;
+}
+
+template<std::size_t I> void loop_handler(MidContext& c) noexcept {
+    const SpamLoop& loop = slots[I].loop;
+    std::uint64_t* g = c.gpr;
+    const std::uint32_t bound = loop.bound;
+    switch (loop.kind) {
+    case SpamLoopKind::name_pick: {         // inc ebx; cmp ebx, bound; jl again
+        const std::uint32_t ebx = static_cast<std::uint32_t>(g[MidContext::rbx]) + 1;
+        g[MidContext::rbx] = ebx;
+        const bool natural = static_cast<std::int32_t>(ebx) >= static_cast<std::int32_t>(bound);
+        const bool stop = spam_govern_try(I, ebx, natural, c);
+        c.rflags = cmp32_flags(c.rflags, stop ? bound : ebx, bound);
+        c.continuation = natural || stop ? 1 : 0;
+        break;
+    }
+    case SpamLoopKind::name_unique: {       // inc r15d; cmp r15d, bound; mov rbx, [rbp+0x60]
+        const std::uint32_t r15 = static_cast<std::uint32_t>(g[MidContext::r15]) + 1;
+        g[MidContext::r15] = r15;
+        const bool natural = static_cast<std::int32_t>(r15) >= static_cast<std::int32_t>(bound);
+        const bool stop = spam_govern_try(I, r15, natural, c);
+        c.rflags = cmp32_flags(c.rflags, stop ? bound : r15, bound);
+        g[MidContext::rbx] = *reinterpret_cast<const std::uint64_t*>(g[MidContext::rbp] + 0x60);
+        c.continuation = 0;
+        break;
+    }
+    case SpamLoopKind::species_name: {      // cmp r15d, bound; lea rax, [lea_target]
+        const std::uint32_t r15 = static_cast<std::uint32_t>(g[MidContext::r15]);
+        const bool natural = static_cast<std::int32_t>(r15) >= static_cast<std::int32_t>(bound);
+        const bool stop = spam_govern_try(I, r15, natural, c);
+        c.rflags = cmp32_flags(c.rflags, stop ? bound : r15, bound);
+        g[MidContext::rax] = reinterpret_cast<std::uintptr_t>(loop.lea_target);
+        c.continuation = 0;
+        break;
+    }
+    case SpamLoopKind::species_traits: {    // test ebx, ebx; jle done (ebx counts the tries left)
+        const std::int32_t left = static_cast<std::int32_t>(g[MidContext::rbx]);
+        const bool natural = left <= 0;
+        const std::uint32_t tries = natural ? bound : static_cast<std::uint32_t>(left) >= bound ? 0 : bound - left;
+        const bool stop = spam_govern_try(I, tries, natural, c);
+        c.rflags = test32_flags(c.rflags, stop ? 0 : static_cast<std::uint32_t>(left));
+        c.continuation = natural || stop ? 1 : 0;
+        break;
+    }
+    }
+}
+template<std::size_t... I> constexpr auto loop_table(std::index_sequence<I...>) { return std::array<MidHandler, sizeof...(I)>{&loop_handler<I>...}; }
+constexpr auto loop_handlers = loop_table(std::make_index_sequence<spam_operation_capacity>{});
+
+bool loop_applies(const SpamArgs&) noexcept { return true; }
+std::uint64_t loop_scope(const SpamArgs&) noexcept { return 0; }
+std::uint64_t loop_inputs(const SpamArgs&) noexcept { return 0; }
+bool loop_goal(const SpamArgs&) noexcept { return false; }
+bool loop_pass_goal(const SpamArgs&, std::uintptr_t) noexcept { return false; }
+std::uintptr_t loop_stop(const SpamArgs&) noexcept { return 0; }
+}
+
+const char* spam_loop_name(SpamLoopKind kind) noexcept {
+    switch (kind) {
+    case SpamLoopKind::name_pick: return "name_pick";
+    case SpamLoopKind::name_unique: return "name_unique";
+    case SpamLoopKind::species_name: return "species_name";
+    case SpamLoopKind::species_traits: return "species_traits";
+    }
+    return nullptr;
+}
+
+std::uint32_t spam_loop_continuation_count(SpamLoopKind kind) noexcept {
+    return kind == SpamLoopKind::name_pick || kind == SpamLoopKind::species_traits ? 2 : 1;
+}
+
+std::size_t add_spam_loop(const SpamLoop& loop) noexcept {
+    const char* name = spam_loop_name(loop.kind);
+    if (!name || !loop.site || !loop.bound || loop.bound > 0x7fffffffu) return spam_operation_capacity;
+    if (loop.kind == SpamLoopKind::species_name && !loop.lea_target) return spam_operation_capacity;
+    SpamOperation op{};
+    op.name = name;
+    op.reduction = SpamReduction::pass_budget;
+    op.engine_limit = loop.bound;
+    op.counts_passes = true;
+    op.applies = &loop_applies;
+    op.scope = &loop_scope;
+    op.inputs = &loop_inputs;
+    op.goal = &loop_goal;
+    op.pass_goal = &loop_pass_goal;
+    op.stop = &loop_stop;
+    op.threshold_floor = loop.bound * 10;   // ten calls a day that run out, from one call site
+    Locked guard;
+    for (std::size_t i = 0; i < spam_operation_capacity; ++i) {
+        if (slots[i].used) continue;
+        slots[i] = Slot{};
+        slots[i].op = op;
+        slots[i].used = true;
+        slots[i].is_loop = true;
+        slots[i].loop = loop;
+        if (!slots[i].loop.caller) slots[i].loop.caller = &spam_loop_caller;
+        return i;
+    }
+    return spam_operation_capacity;
+}
+
+MidHandler spam_loop_handler(std::size_t index) noexcept {
+    return index < spam_operation_capacity ? loop_handlers[index] : nullptr;
+}
+
+bool spam_govern_try(std::size_t index, std::uint32_t tries, bool exhausted, const MidContext& context) noexcept {
+    if (index >= spam_operation_capacity || !slots[index].is_loop) return false;
+    const Slot& slot = slots[index];
+    LoopCall& call = loop_calls[index];
+    if (call.open && call.generation != generation) call.open = false;
+    // The counter restarted: a new call. The one before it on this thread did not run out, so it reached its goal.
+    if (!call.open || tries <= call.tries) {
+        if (call.open) finish_loop_call(index, call, true, false);
+        const std::int64_t key = world.day_key ? world.day_key(world.context) : 0;
+        if (key <= 0 || (world.allowed && !world.allowed(world.context))) return false;
+        call = LoopCall{};
+        call.generation = generation;
+        call.epoch = static_cast<std::uint64_t>(key) >> 32;
+        call.day = static_cast<std::int32_t>(key & 0xffffffff) - 1;
+        call.scope = slot.loop.caller(context, slot.loop.site);
+        call.budget = 0xffffffffu;
+        call.open = true;
+        Locked guard;
+        roll(call.epoch, call.day);
+        add(totals[index], &SpamTotals::calls, 1, index);
+        if (Record* r = find(index, call.scope); r && r->cut && settings.cut) call.budget = settings.budget;
+    }
+    call.tries = tries;
+    if (exhausted) {
+        finish_loop_call(index, call, false, false);
+        return false;
+    }
+    if (tries >= call.budget) {
+        finish_loop_call(index, call, false, true);
+        return true;
+    }
+    return false;
+}
+
+std::uint64_t spam_loop_caller(const MidContext& c, const unsigned char* site) noexcept {
+    DWORD64 image = 0;
+    PRUNTIME_FUNCTION function = RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(site), &image, nullptr);
+    if (!function) return 0;
+    CONTEXT context{};
+    context.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
+    DWORD64* registers[] = {&context.Rax, &context.Rcx, &context.Rdx, &context.Rbx, &context.Rsp, &context.Rbp, &context.Rsi,
+                            &context.Rdi, &context.R8, &context.R9, &context.R10, &context.R11, &context.R12, &context.R13,
+                            &context.R14, &context.R15};
+    for (std::size_t i = 0; i < 16; ++i) *registers[i] = c.gpr[i];
+    context.Rip = reinterpret_cast<DWORD64>(site);
+    void* handler_data = nullptr;
+    DWORD64 frame = 0;
+    RtlVirtualUnwind(UNW_FLAG_NHANDLER, image, context.Rip, function, &context, &handler_data, &frame, nullptr);
+    return context.Rip >= image ? context.Rip - image : context.Rip;
+}
+
+bool spam_loops_match(const unsigned char* base, const SpamGuardLayout& layout) noexcept {
+    if (layout.loop_count > spam_loop_capacity) return false;
+    for (std::size_t i = 0; i < layout.loop_count; ++i) {
+        const SpamLoopLayout& l = layout.loops[i];
+        const Routine& r = l.run.routine;
+        if (l.kind >= spam_loop_kind_count || !l.bound || !r.size || !r.sha256) return false;
+        if (l.run.length < mid_hook_min_length || l.run.length > mid_hook_max_length) return false;
+        if (l.run.site < r.rva || l.run.site + l.run.length > r.rva + r.size) return false;
+        if (!expected_code(base + r.rva, r.size, r.sha256)) return false;
+        if (std::memcmp(base + l.run.site, l.run.original, l.run.length) != 0) return false;
+        if ((static_cast<SpamLoopKind>(l.kind) == SpamLoopKind::species_name) != (l.lea_target != 0)) return false;
+    }
+    return true;
+}
+
+std::size_t spam_loop_specs(unsigned char* base, const SpamGuardLayout& layout, MidHookSpec* out) noexcept {
+    std::size_t count = 0;
+    for (std::size_t i = 0; i < layout.loop_count && i < spam_loop_capacity; ++i) {
+        const SpamLoopLayout& l = layout.loops[i];
+        SpamLoop loop{};
+        loop.kind = static_cast<SpamLoopKind>(l.kind);
+        loop.site = base + l.run.site;
+        loop.lea_target = l.lea_target ? base + l.lea_target : nullptr;
+        loop.bound = l.bound;
+        const std::size_t index = add_spam_loop(loop);
+        if (index >= spam_operation_capacity) return spam_loop_capacity + 1;
+        MidHookSpec& spec = out[count++];
+        spec = MidHookSpec{};
+        spec.site = base + l.run.site;
+        spec.length = l.run.length;
+        spec.original = l.run.original;
+        spec.handler = spam_loop_handler(index);
+        switch (loop.kind) {
+        case SpamLoopKind::name_pick:
+            spec.continuations[0] = base + l.again;
+            spec.continuations[1] = base + l.done;
+            break;
+        case SpamLoopKind::species_traits:
+            spec.continuations[0] = base + l.run.site + l.run.length;
+            spec.continuations[1] = base + l.done;
+            break;
+        default:
+            spec.continuations[0] = base + l.run.site + l.run.length;
+            break;
+        }
+        spec.continuation_count = spam_loop_continuation_count(loop.kind);
+    }
+    return count;
 }
 
 // ---- The ethics repair --------------------------------------------------------------------------------------------

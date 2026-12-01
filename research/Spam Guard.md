@@ -16,10 +16,15 @@ was not run. **[E]** marks evidence (code, captures or tests), **[I]** inference
 - **The ethics repair is the first entry, proven on the engine's bytes.** A repair that converges is untouched: the same
   ethics, the same random draws and the same passes. A repair that spins runs the engine's own first 64 passes, then 2 a
   day, and ends each call through the engine's own exit. The other callers are untouched.
-- **No other operation qualifies yet.** In both sittings, the ethics repair is the only operation repeating anywhere near
-  spam rates. Outside it, the 61-mod game and the game without Ethics and Civics Classic cost the same within 1.1% on the
-  main thread. The static scan finds six other re-selection loops (species, names, deposits). None of them ran in any
-  sitting step; section 4 lists them with the evidence each would need.
+- **Four more operations are guarded before they are seen spinning.** In both sittings, the ethics repair is the only
+  operation repeating anywhere near spam rates. Outside it, the 61-mod game and the game without Ethics and Civics Classic
+  cost the same within 1.1% on the main thread. The static scan finds five other re-selection loops (section 4). Four of
+  them are retry loops that make a name, a species name or a trait set, and are guarded pre-emptively (section 7). A call
+  site is cut only after ten of its calls in one game day have used every try. The cut leaves through the engine's own
+  exhaustion branch. The fifth, `RandomizeDeposits`, makes progress on every pass and is not a retry loop.
+- **The detector.** Every guarded operation is counted per scope per game day. A scope at spam rates gets one plain line
+  in `stellaris_mt.log`: what, which scope, how many passes, and whether it was cut or only observed. `cut = off` makes
+  the guard a pure detector: it watches and writes, and the game runs exactly as without it (section 8).
 - **Expected gain on `modded_2260.sav` with the mod's ethics as they ship:** the repair's 3,041 Mcycles a day (64% of the main
   thread) fall to about 6, and the day falls from 1.403 s to about 0.50 s. That is the time the same game measures without
   the faulty mod (0.499 s).
@@ -217,11 +222,11 @@ run against stand-in ethics.
 |---|---|---|---|---|
 | `0x48b8f0` loop `0x48b962` | ethics repair, `ethic.cpp` | 1,000, down, random draws | 3,041 Mcycles a day (61 mods) | **entry 1** |
 | `0x2f8660` loop `0x2f9fb0` | `CGameState::DailyUpdate` ("generated %i random numbers") | 1,000, up | part of the daily update | fixed work: a 30-byte body, no goal and no early exit. **Not a candidate.** |
-| `0x4f5580` loop `0x4f59a0` | `species.cpp` (draws at lines 0x3a0, 0x5fb) | 100, down, random draws | not hot | candidate |
-| `0x4fce60` loop `0x4fceb0` | `species.cpp` line 0x7d1, species names | 100, up, random draws | not hot | candidate |
-| `0x504d90` loop `0x504ed0` | `namelist.cpp` lines 0x19d, 0x1ad | 100, up, random draws | not hot | candidate |
-| `0x50b7f0` loop `0x50ba08` | `namelist.cpp` line 0x3c6 | 100, up, random draws | not hot | candidate |
-| `0xde5940` loop `0xde6286` | `CColonyCarrier::RandomizeDeposits` | 20, down, random draws | not hot | candidate |
+| `0x4f5580` loop `0x4f59a0` | `species.cpp` (draws at lines 0x3a0, 0x5fb) | 100, down, random draws | not hot | **guarded:** `species_traits` (section 7) |
+| `0x4fce60` loop `0x4fceb0` | `species.cpp` line 0x7d1, species names | 100, up, random draws | not hot | **guarded:** `species_name` |
+| `0x504d90` loop `0x504ed0` | `namelist.cpp` lines 0x19d, 0x1ad | 100, up, random draws | not hot | **guarded:** `name_pick` |
+| `0x50b7f0` loop `0x50ba08` | `namelist.cpp` line 0x3c6 | 100, up, random draws | not hot | **guarded:** `name_unique` |
+| `0xde5940` loop `0xde6286` | `CColonyCarrier::RandomizeDeposits` | the missing deposits, down | not hot | **Not a retry loop** (section 7): every pass places a deposit. |
 | `0x15e1f10` loop `0x15e1ff5` | species editor (interface) | 100, up, random draws | not hot | **Not a candidate:** interface, not simulation. |
 | `0x3ce320` loop `0x3cf230` | idler frame | 10,000, up | the frame is hot; the loop is not | **Not a candidate:** it finds a free `.png` name for a screenshot. |
 | `0xa321e0`, three loops | per-frame slot | 81, down | 128 (61 mods, P) | **Not a candidate:** fixed count, no early exit. |
@@ -232,16 +237,9 @@ run against stand-in ethics.
 `CGameState::DailyUpdate` (1,533), the only bounded loop with an early exit and a large counter is the ethics repair. The rest are fixed
 counts of 11 to 26 with no early exit.
 
-**What each candidate needs before it is declared.**
-1. **A capture where it is hot**, at a rate the threshold can tell from valid use. Each is bounded by 100 (or 20)
-   attempts per call, against the repair's 1,000, so a spin costs at most a tenth as much per call.
-2. **Its caller's rate:** how often each scope calls it in a day.
-3. **The goal test and the inputs fingerprint**, read from its code.
-4. **The proof that a cut leaves a valid state.** These loops create things (a species, a name, a set of deposits); a
-   trait set or a name cut short may not be valid the way an ethics state is.
-5. **The same fixture test** as the ethics repair.
-
-Until a capture shows one of them repeating, declaring it would be speculative.
+**The decision.** The owner asked for the candidates to be guarded pre-emptively (2026-12-01), without waiting for a
+capture that shows one hot. Section 7 decides each one: its goal test, its scope, a threshold that only a proven spin
+reaches, and the proof that a cut ends in a state the engine itself produces.
 
 **Limits of the scan.** It finds loops bounded by an immediate counter. A retry loop bounded by a count read from data,
 or one with no bound, is not in it. For those, the sittings are the evidence, and outside the repair no routine in them
@@ -260,6 +258,9 @@ repeats at spam rates.
   and get the engine's result unchanged (tested), at the cost of one compare per call.
 - **A full table.** Beyond 4,096 scopes, a new scope runs the engine's code; nothing breaks.
 - **A malformed `[spam_guard]` section** makes the whole settings file invalid, by the same rule as `[features]`.
+- **A cut retry loop can change a result.** A call cut after 2 tries gets the engine's fallback (an empty or default
+  name, a repeated species name, the fallback trait set) where try 3 to 100 might have succeeded. That is why only a
+  call site whose calls have already run out ten times in a game day is cut, and why one call that succeeds lifts it.
 
 ## 6. Expected gain and what a sitting should show
 
@@ -274,3 +275,88 @@ On `modded_2260.sav` with the 61-mod playset, step P (with the DLL):
   - The first 30-day line shows the country under `cut:`: 30 calls, 64 + 29 × 2 = 122 passes, 1 trip, 29 cut calls, and
     up to 936 + 29 × 998 = 29,878 passes held back. Each later window shows 30 cut calls and 60 passes.
 - **Step A** (without the DLL) is unchanged in both cases.
+
+## 7. The retry loops (guarded pre-emptively)
+
+Four engine loops try up to 100 times to make something and then take a fallback the engine defines itself. None was hot
+in a sitting; they are guarded so that a mod that makes one spin (an empty name list, a species class whose names are all
+used, traits that can never be valid together) is caught the first game day it happens. `tools/spam_loops.py` derives
+each loop from the instructions on every build and checks the manifest's `spam_guard.loops`. The game was not run.
+
+| Operation | Routine (4.6.0 / 4.6.1) | Control run (4.6.0 / 4.6.1) | One try ends | When every try fails |
+|---|---|---|---|---|
+| `name_pick` | `0x504d90` / `0x505ea0`, `namelist.cpp` | `0x504fa2` / `0x5060b2`: `inc ebx; cmp ebx, 100; jl` | after each draw; an empty name draws again | returns the empty name |
+| `name_unique` | `0x50b7f0` / `0x50c900`, `namelist.cpp` | `0x50bc12` / `0x50cd22`: `inc r15d; cmp r15d, 100; mov rbx, [rbp+0x60]` | after each duplicate | returns a default name |
+| `species_name` | `0x4fce60` / `0x4fdf70`, `species.cpp` | `0x4fcffb` / `0x4fe10b`: `cmp r15d, 100; lea rax, [species.cpp]` | after each name already in use | keeps the last name drawn |
+| `species_traits` | `0x4f5580` / `0x4f6690`, `species.cpp` | `0x4f59a0` / `0x4f6ab0`: `test ebx, ebx; jle` at the loop's top | after each invalid trait set | takes its fallback branch |
+
+**[E] The mechanism.**
+- **The hook.** Each control run is a mid-routine hook (`src/mid_hook.hpp`). The handler does the run's work exactly:
+  - the counter's increment;
+  - the compare's flags (CF, PF, AF, ZF, SF, OF; for `test`, AF is left as it was);
+  - `name_unique`'s load into rbx, `species_name`'s lea.
+
+  It then picks the branch the engine would take. `tools/spam_loops.py` proves four things about each run: its bytes are
+  whole instructions, no branch of its routine lands inside it, it does not move rsp, and where the hook resumes no
+  instruction reads flags the hook does not set.
+- **A call.** The hook needs no entry hook. The loop's own counter says where a call is: it restarts at its first value
+  for every call.
+- **The scope.** The scope is the routine's caller, its return address as an offset from the executable's base. The hook
+  finds it by unwinding from the site with the registers the run sees, once per call. One spinning call site is cut while
+  every other caller of the same routine runs untouched.
+- **The goal test.** A call that ends before its bound has reached its goal: it made its name, species name or trait set.
+  The guard sees it when the next call on that thread starts and the counter has restarted without running out.
+- **No inputs fingerprint.** What decides these loops is the name list or the set of names in use. Hashing that on every
+  call would cost more than the loop. A cut lifts on the goal, and on a load or new game.
+- **The threshold.** At least 10 × the bound: 1,000 tries a game day, from one call site, in calls that ran out. A valid
+  call never runs out, so valid use never counts toward it, however busy the call site (tested: 3,000 calls a day, each
+  needing up to 99 tries, for 40 days, never trip). A call that runs out is already on the engine's failure path.
+- **The cut.** A tripped call site's later calls each get `budget` tries (default 2). Then the hook leaves through the
+  exhaustion branch: the compare's flags as at the bound, or the fallback continuation. This is exactly the state the
+  engine reaches when its 100 tries fail, with the call's real counter. A spinning call costs 2 tries instead of 100.
+
+**[E] The tests** (`tests/spam_loops_test.cpp`, both builds, on the routines' own bytes from `spam_loops.bin`):
+- **The hash check.** The four routines and runs are checked against their reviewed hashes, and a changed byte is
+  refused.
+- **Hooked equals plain.** Each run is executed plain, at every counter value of a whole call, and again through its hook,
+  written by the production `prepare_mid_hooks`/`apply_mid_hooks`. The hooked run lands where the engine's does, with the
+  same rax, rbx, rbp, rsi and r15, at every try.
+- **The trip.** Ten calls that run out trip the call site.
+- **The cut.** The next call's second try lands on the exhaustion branch with the engine's registers.
+- **The lift.** A call that succeeds lifts the cut, and the next call runs in full.
+- **Detector mode.** With `cut = off`, fifteen spinning calls per loop run exactly as plain, with one observed line each.
+- **The scope.** The unwound caller equals the real return address.
+
+**[E] `CColonyCarrier::RandomizeDeposits` (`0xde5940`) is not a retry loop.**
+- **The loop.** Its loop (`dec r14d … jg 0xde6683`) places `NGameplay.MIN_BLOCKED_DEPOSITS` (the define at `0x33419f4`)
+  minus the deposits already there, one per pass. Every pass makes progress, and the loop ends when they are placed.
+- **The "20" in the scan.** It is `mov edx, 0x14`, an argument of a thread-local guard, not a bound.
+- **Verdict.** A guard would have no "without progress" to detect. Not guarded.
+
+**[E] Nothing else to count.** The other loops in section 4 are fixed-count work with no goal: the daily random draws,
+the per-frame slots, and the screenshot name search. None of them can repeat without progress, so a counter would only
+cost time. Under `CCountry::DailyUpdate` and `CGameState::DailyUpdate` no loop bounded by a count read from data retries
+anything (section 4). The four retry loops and the ethics repair are the engine's whole set of "try again until valid"
+loops the scan can see.
+
+## 8. The detector: if your modded game is slow
+
+**In plain words:** if your modded game gets slow, play until it does, then send `stellaris_mt.log` (it is next to
+`stellaris.exe`). Every guarded operation is counted for each empire, planet or call site, every game day. When one
+starts repeating without getting anywhere, the log says so in one line.
+
+```
+spam_guard ethics_repair 2026-12-01 18:40:12 day 3: scope 16777225 tripped after 64 passes without reaching its goal; cut to 2 passes a day
+spam_guard name_unique 2026-12-01 18:41:03 day 40: call site 0x6b2f31 is spamming: 1000 tries today without reaching its goal; observed, not cut (cut = off)
+```
+
+- **What it says.** Each line names the operation, the scope (an empire, planet or fleet id, or the engine's call site for
+  a retry loop) and the passes it used that day. It also says whether the guard cut it or only observed it.
+- **How many lines.** At most eight such lines per operation every 30 game days, plus one summary line per operation per
+  window. An "observed" scope gets at most one line a day.
+- **The settings** (`[spam_guard]` in `stellaris_mt.ini`):
+  - `detect = on` (default): write those lines. `off`: only the 30-day summaries.
+  - `cut = on` (default): cut what is found spamming. `off`: the detector mode. The guard counts and writes but never
+    cuts, never skips, and never ends a loop early, so the game runs exactly as without it (tested on the ethics stand-in
+    and on all four engine loops).
+- **Multiplayer.** The engine runs alone and nothing is counted.

@@ -163,6 +163,8 @@ WRITES: list[tuple[str, str, int | None]] = [
     ("ai_build_plan_keep", "ai_build_plan.keep", None),
     ("ai_build_plan_skip", "ai_build_plan.skip", None),
     ("galaxy_offscreen_skip", "galaxy_offscreen_skip.run", None),
+    # The spam guard's retry loop runs (tools/spam_loops.py).
+    ("spam_guard", "spam_guard.loops[*]", None),
     # The modifier links' run before the link pass's loop, part of mimalloc_heap.
     ("mimalloc_heap", "mimalloc_heap.link_pass", None),
     ("numeric_resource_amount", "numeric_fixes.resource_amount.patches[*]", None),

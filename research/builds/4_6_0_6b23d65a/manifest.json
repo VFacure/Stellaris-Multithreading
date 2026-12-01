@@ -38378,6 +38378,76 @@
         "0x58900b"
       ],
       "note": "The ethics repair (ethic.cpp). Phase 12 of CCountry::DailyUpdate calls it when a country's ethic points exceed ETHOS_MAX_POINTS; every pass re-weighs the ethics through script, draws random numbers, moves one ethic and calls the recount; the loop goes on while the recount differs from the cap, up to pass_limit passes. tools/spam_guard.py proves every fact."
-    }
+    },
+    "loops": [
+      {
+        "kind": "name_pick",
+        "routine": {
+          "rva": "0x504d90",
+          "size": 569,
+          "sha256": "966e4306490f320518395d3180d5abcc40c2f4bd88d83ff1ab447da82858c8ee"
+        },
+        "site": "0x504fa2",
+        "length": 11,
+        "original": "ffc383fb640f8c23ffffff",
+        "resume": "0x504fad",
+        "again": "0x504ed0",
+        "done": "0x504fad",
+        "window": 11,
+        "lea_target": "0x0",
+        "bound": 100
+      },
+      {
+        "kind": "name_unique",
+        "routine": {
+          "rva": "0x50b7f0",
+          "size": 1185,
+          "sha256": "bdbe4ba1584fc8bfeb12b26c41893bbafb1d45989d71fea5158efc4493e5c07f"
+        },
+        "site": "0x50bc12",
+        "length": 11,
+        "original": "41ffc74183ff64488b5d60",
+        "resume": "0x50bc1d",
+        "again": "0x50ba08",
+        "done": "0x50bc28",
+        "window": 22,
+        "lea_target": "0x0",
+        "bound": 100
+      },
+      {
+        "kind": "species_name",
+        "routine": {
+          "rva": "0x4fce60",
+          "size": 900,
+          "sha256": "86d317753f9e0826da8c1acef52149d75382c1dd1514ac6f86ffb1fe4c33d448"
+        },
+        "site": "0x4fcffb",
+        "length": 11,
+        "original": "4183ff64488d05723d0502",
+        "resume": "0x4fd006",
+        "again": "0x4fceb0",
+        "done": "0x4fd00c",
+        "window": 17,
+        "lea_target": "0x2550d78",
+        "bound": 100
+      },
+      {
+        "kind": "species_traits",
+        "routine": {
+          "rva": "0x4f5580",
+          "size": 2495,
+          "sha256": "e837e8981a21478df85246ab8a275694073c5ad5b2b02e513a8bd03e58da49ca"
+        },
+        "site": "0x4f59a0",
+        "length": 8,
+        "original": "85db0f8edd040000",
+        "resume": "0x4f59a8",
+        "again": "0x4f59a8",
+        "done": "0x4f5e85",
+        "window": 8,
+        "lea_target": "0x0",
+        "bound": 100
+      }
+    ]
   }
 }

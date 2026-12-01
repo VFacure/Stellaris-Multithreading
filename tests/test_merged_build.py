@@ -44,7 +44,7 @@ def manifest(build: str) -> dict:
     return json.loads((ROOT / "research" / "builds" / build / "manifest.json").read_text(encoding="utf-8"))
 
 
-SPAM_GUARD_DEFAULTS = {"threshold": "64", "budget": "2", "every_days": "30"}
+SPAM_GUARD_DEFAULTS = {"threshold": "64", "budget": "2", "every_days": "30", "detect": "on", "cut": "on"}
 
 
 def parse_ini(text: str) -> dict[str, bool]:
