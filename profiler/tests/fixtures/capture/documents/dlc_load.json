@@ -1,0 +1,7 @@
+{
+	"game_mods": [],
+	"enabled_mods": [
+		"mod/alpha.mod",
+		"mod/beta.mod"
+	]
+}

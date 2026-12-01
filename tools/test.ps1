@@ -224,6 +224,7 @@ try {
     Invoke-RecordedTest 'profiling report on a synthetic capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_profile_report.py")
     # an earlier change: the modded-against-vanilla main thread per game day, by function and call site (tools\hotspot_compare.py).
     Invoke-RecordedTest 'hotspot comparison: main-thread cycles per game day, two synthetic sitting steps' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_hotspot_compare.py")
+    Invoke-RecordedTest 'mod profiler (profiler\): its own unit tests, standard library only' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_profiler_tool.py")
     # The merged build (I2): the release defaults the loader and the injector start, and every feature together
     # on both reviewed builds with no double detour and no overlapping write (tools\hook_overlaps.py).
     Invoke-RecordedTest 'merged build: release defaults written and read, every feature together without a double detour or an overlapping write' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_merged_build.py", $out)

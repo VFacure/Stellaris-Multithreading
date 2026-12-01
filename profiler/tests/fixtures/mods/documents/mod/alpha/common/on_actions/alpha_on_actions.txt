@@ -1,0 +1,19 @@
+on_monthly_pulse = {
+	events = { alpha.1 }
+}
+
+# A commented-out block that would unbalance a naive counter: on_yearly_pulse = { events = { {
+after_comment_on_action = {
+	events = { alpha.2 }
+}
+
+inline_script = {
+	script = alpha_inline
+	TRIGGER = "owner = {
+		is_ai = no
+	}"
+}
+
+after_string_on_action = {
+	events = { alpha.2 }
+}

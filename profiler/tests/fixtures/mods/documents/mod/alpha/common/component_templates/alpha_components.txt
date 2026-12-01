@@ -1,0 +1,4 @@
+weapon_component_template = {
+	key = "ALPHA_GUN"
+	size = small
+}

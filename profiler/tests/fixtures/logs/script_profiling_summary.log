@@ -1,0 +1,8 @@
+[12:00:00][pdx_profiling.cpp:450]: Node, Total Time, Hits
+
+decision.decision_base.potential                                                                            10.000ms    100
+on_monthly_pulse                                                                                             4.000ms     10
+mystery.unknown_thing.potential                                                                              1.000ms      5
+CGameRules::CanDoThing                                                                                       0.500ms      5
+decision.decision_very_long_very_long_very_long_very_long_very_long_very_long_very_long_very_long_ve         0.300ms      3
+job.alpha_job.weight                                                                                         0.200ms      2

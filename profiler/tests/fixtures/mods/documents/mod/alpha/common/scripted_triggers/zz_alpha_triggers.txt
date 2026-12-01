@@ -1,0 +1,4 @@
+# Read after every aa_ file, whichever mod loads later.
+is_contested = { always = yes }
+
+alpha_is_slow = { always = yes }

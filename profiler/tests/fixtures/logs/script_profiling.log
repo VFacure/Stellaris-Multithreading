@@ -1,0 +1,19 @@
+                                                                                                         Root %    Parent %     Other %        Total T        Average    Hits
+decision.decision_base.potential                                                                         100.00%     100.00%      10.00%        10.000ms    100
+  none                                                                                                    90.00%      90.00%       0.00%         9.000ms    100
+    alpha_is_slow                                                                                         60.00%      66.67%      50.00%         6.000ms    100
+      or                                                                                                  30.00%      50.00%     100.00%         3.000ms    300
+    is_contested                                                                                          30.00%      33.33%     100.00%         3.000ms    100
+on_monthly_pulse                                                                                         100.00%     100.00%      50.00%         4.000ms     10
+  event.alpha.1.trigger                                                                                   50.00%      50.00%     100.00%         2.000ms     10
+  a name with spaces                                                                                       0.00%       0.00%     100.00%         0.000ms     10
+mystery.unknown_thing.potential                                                                          100.00%     100.00%      40.00%         1.000ms      5
+    always                                                                                                60.00%      60.00%     100.00%         0.600ms      5
+CGameRules::CanDoThing                                                                                   100.00%     100.00%     100.00%         0.500ms      5
+job.alpha_job.weight                                                                                     100.00%     100.00%      25.00%         0.200ms      2
+  none                                                                                                    25.00%      25.00%     100.00%         0.050ms      2
+                                                                                                          50.00%      50.00% -1000000.00%         0.100ms      2
+    is_contested                                                                                      500050.00% 1000100.00%     100.00%      1000.100ms  90000
+decision.decision_very_long_very_long_very_long_very_long_very_long_very_long_very_long_very_long_ve     100.00%     100.00%     100.00%         0.300ms      3
+-------------------------------------------------------------------------------
+decision.half_written

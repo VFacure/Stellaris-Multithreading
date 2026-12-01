@@ -1,0 +1,6 @@
+namespace = base
+
+country_event = {
+	id = base.1
+	is_triggered_only = yes
+}

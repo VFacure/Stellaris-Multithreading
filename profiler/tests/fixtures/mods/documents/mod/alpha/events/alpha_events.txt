@@ -1,0 +1,17 @@
+namespace = alpha
+
+@alpha_delay = 30
+
+country_event = {
+	id = Alpha.1
+	trigger = {
+		any_owned_planet = { id = nested_not_an_event }
+	}
+	immediate = {
+		inline_script = { script = effects/alpha }
+	}
+}
+
+ship_event = {
+	id = alpha.2
+}

@@ -1,0 +1,7 @@
+decision_base = {
+	potential = { always = yes }
+}
+
+decision_very_long_very_long_very_long_very_long_very_long_very_long_very_long_very_long_very_long_very_long_very_long_ = {
+	potential = { always = no }
+}

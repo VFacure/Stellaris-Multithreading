@@ -12,6 +12,9 @@ handful of engine operations that repeat for nothing are cut short. It changes n
 - **Single player.** In a multiplayer session it switches every feature off by itself.
 - **Every feature on by default.** Nothing to configure.
 
+**Find which mods slow your game:** [profiler/](profiler/) is a separate tool in this repository. It runs the game's own
+script profiler and ranks your mods, and their scripts, by the game time they cost.
+
 ## Speed
 
 Measured with the project's own sitting kit: the same save, the same game days, at the fastest speed, once with the
