@@ -17,6 +17,8 @@ def main() -> int:
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        # Never a window on the tester's screen, whatever started this script.
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     print(result.stdout.strip())
     if result.returncode == 0:

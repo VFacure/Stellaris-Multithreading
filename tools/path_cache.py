@@ -416,16 +416,19 @@ def main():
         fixture(binary, args.fixture, args.output)
         return
     found = discover(binary, manifest)
+    diff = []
     if 'path_cache' in manifest:
         reviewed = {k: v for k, v in manifest['path_cache'].items() if k not in ('evidence', 'note')}
         mine = {k: v for k, v in found.items() if k != 'evidence'}
-        if reviewed != mine:
-            diff = sorted(k for k in set(reviewed) | set(mine) if reviewed.get(k) != mine.get(k))
-            raise SystemExit(f'the reviewed manifest differs from discovery in: {diff}')
-    report = dict(executable_sha256=binary.sha256, game_launched=False, status='discovery report, not a manifest',
-                  path_cache=found)
+        diff = sorted(k for k in set(reviewed) | set(mine) if reviewed.get(k) != mine.get(k))
+    # The report is written even when it differs: a new build's review takes facts from it (review.json's
+    # from_discovery), so a fresh clone can regenerate everything the review reads from the executable alone.
+    status = 'discovery report, not a manifest' + (f'; differs from the reviewed manifest in: {diff}' if diff else '')
+    report = dict(executable_sha256=binary.sha256, game_launched=False, status=status, path_cache=found)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8', newline='\n')
+    if diff:
+        raise SystemExit(f'the reviewed manifest differs from discovery in: {diff}')
     print(f'request {found["request"]["rva"]}, {len(found["sites"])} fleet sites, ETA site {found["eta_sites"][0]["site"]}, '
           f'builder {found["builder"]["rva"]}, owner handler {found["owner_changed"]["rva"]}; wrote {args.output}')
 

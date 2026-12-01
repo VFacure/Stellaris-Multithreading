@@ -15,6 +15,9 @@ handful of engine operations that repeat for nothing are cut short. It changes n
 **Find which mods slow your game:** [profiler/](profiler/) is a separate tool in this repository. It runs the game's own
 script profiler and ranks your mods, and their scripts, by the game time they cost.
 
+**Stellaris updated and the extension switched itself off?** [docs/UPDATING.md](docs/UPDATING.md) shows how to port
+it to the new build yourself, from a fresh clone: mostly one command and a review of what it reports.
+
 ## Speed
 
 Measured with the project's own sitting kit: the same save, the same game days, at the fastest speed, once with the

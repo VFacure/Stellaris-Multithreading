@@ -4,6 +4,9 @@ Last updated: 2026-12-01.
 
 ## When Stellaris updates
 
+The step-by-step guide, written for anyone working from a fresh clone (setup, getting the previous executable, the
+review, publishing), is [docs/UPDATING.md](docs/UPDATING.md). This is the short form.
+
 The extension switches itself off on an executable it does not know, so the game always runs; it is only slower until
 the port is done. The port, in order:
 
