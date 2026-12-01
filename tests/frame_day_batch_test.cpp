@@ -154,6 +154,8 @@ static std::uint64_t logged_check_tick(void* self, float seconds) {
 static std::uint64_t test_clock() { return fake_ms; }
 
 static std::vector<std::int64_t> gui_seen;
+static std::vector<std::string> pass_lines;
+static void capture_line(const char* line) { pass_lines.emplace_back(line); }
 // The GUI pass of the frame before the first one: the first batch is queued, unlogged.
 static void prime() { engine_check_tick(idler.bytes, 1.0f / 60); }
 // AI commands posted and not yet run are still in the queue; every other one ran before the next tick (stub_runner).
@@ -394,6 +396,45 @@ int main(int argc, char** argv) {
     prime();
     frame(true);
     check(gui_seen.back() == 1008, "the budget stops the rounds before the day ends (" + std::to_string(gui_seen.back()) + ")");
+    ms_per_tick = 0;
+
+    stage = "GUI pass counts";
+    // 6b. Every hooked frame is one GUI pass, counted against the day it ends on; a line closes every 30 days.
+    smt::set_frame_day_sink(&capture_line);
+    auto logged_passes = [] {
+        std::uint64_t total = 0;
+        for (const std::string& l : pass_lines) {
+            const std::size_t at = l.find("): GUI passes ");
+            const std::size_t open = l.rfind('(', at);
+            check(at != std::string::npos && open != std::string::npos, "a line names its days and passes: " + l);
+            total += static_cast<std::uint64_t>(std::stod(l.substr(at + 14)) * std::stoi(l.substr(open + 1)) + 0.5);
+        }
+        return total;
+    };
+    arm(batched);                                            // configure: the counts start empty
+    pass_lines.clear();
+    reset_world(0, 300);
+    int driven = run_days(true, 61);
+    check(pass_lines.size() == 2, "two 30-day windows in 61 days (" + std::to_string(pass_lines.size()) + " lines)");
+    for (const std::string& l : pass_lines)
+        check(l.find("(30): GUI passes 1.00/day, max 1/day, rounds 30, budget stops 0") != std::string::npos,
+              "one GUI pass a day, one added round each, no budget stop: " + l);
+    check(logged_passes() + smt::frame_day_stats().passes == static_cast<std::uint64_t>(driven),
+          "the counted passes are the frames driven (" + std::to_string(driven) + ")");
+    arm(batched);
+    pass_lines.clear();
+    ms_per_tick = 30;                                        // 4 ticks = 120 ms: each day stops once on the budget
+    reset_world(0, 400);
+    driven = run_days(true, 61);
+    check(pass_lines.size() == 2 && pass_lines[1].find("(30): GUI passes 2.00/day, max 2/day, rounds 0, budget stops 30") !=
+          std::string::npos, "a slow day: two GUI passes, one budget stop (" + (pass_lines.empty() ? std::string("none") : pass_lines.back()) + ")");
+    check(logged_passes() + smt::frame_day_stats().passes == static_cast<std::uint64_t>(driven),
+          "the counted passes are the frames driven, slow (" + std::to_string(driven) + ")");
+    reset_world(0, 100);                                     // a load back in time starts a new window, no line
+    const std::size_t before_load = pass_lines.size();
+    run_days(true, 5);
+    check(pass_lines.size() == before_load && smt::frame_day_stats().window_start <= 101, "a load starts a new window");
+    smt::set_frame_day_sink(nullptr);
     ms_per_tick = 0;
 
     stage = "no extra round";

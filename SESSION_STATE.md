@@ -2824,3 +2824,31 @@ A start to the main menu after deploying reports `status 0 (ok)`. No mod files w
 
 Roll back: close the game and delete `winmm.dll`, `stellaris_mt.dll`, `stellaris_mt.ini` and the `stellaris_mt*`
 logs from that folder.
+
+## GUI pass counts for the modded sitting (2026-11-30)
+
+`frame_day_batch` now counts, observed only, every frame of the in-game idler that reaches its GUI pass. It counts them
+against the game day the frame ends on, with the batch rounds the frame added and whether its rounds stopped on the
+100 ms budget. Every 30 game days one line is appended to `stellaris_mt.log` beside the DLL:
+
+    frame_day_batch 2026-11-30 21:54:50 days 430-459 (30): GUI passes 2.00/day, max 2/day, rounds 0, budget stops 30
+
+- **The fields:** the computer's local time when the window closed; the game's day counter for the window's first and
+  last day (game state `+0xc4`), with the day count; the mean and maximum GUI passes per game day; the rounds added;
+  and how many frames' rounds stopped on the budget.
+- **A load** (the day moving back, or forward by more than two days in one frame) starts a new window and drops the
+  partial one. Behaviour is unchanged.
+- **Tests:** a new stage in `tests/frame_day_batch_test.cpp` checks the lines and that the counted passes equal the
+  frames driven, fast and slow. It caught two source mutations: the budget-stop count and the per-day pass count.
+- **The audit:** `tools/i3_audit.py` allows the new log append (one `CreateFileW`, `WriteFile` and `GetModuleFileNameW`).
+- **The suite:** the full suite passed on `build-merged`, 87 tests
+  (`research/private/4_6_0_6b23d65a/validation_build-merged.json`).
+  - The merged-build test compares `FEATURES.md` with `tools/features_table.py`'s output. The generator still writes the
+    owner names that the committed table replaced with neutral labels, so the comparison fails at HEAD as well. For this
+    run the table was regenerated in the working copy only, then restored.
+
+`build-merged` rebuilt with the release defaults, not deployed:
+- `winmm.dll` `a7f86e3f6de930d5cd0196d987ff1d856c5de0143ce79c953b579e996081f370`
+- `stellaris_mt.dll` `597857d969c553ce3a413f0809068d42d5c38d2961a32cd9ebe956efbae793d6`
+- `stellaris_mt.ini` `b45c79e679ece516f30bf8f6aec587e7148545a0c27f4ab006fc2c296dd760c3` (unchanged)
+- `smt_inject.exe` `2b5ad23519f646ffa905db9c2171446f87f71de18cabfe153b53df1f5ecb196f`

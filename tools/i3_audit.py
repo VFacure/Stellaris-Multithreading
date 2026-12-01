@@ -63,6 +63,10 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
                                                   "Init Game link pass, replaced at each game start (mimalloc_heap, B-41)"),
     ("src/modifier_links.cpp", "WriteFile"): (1, "writes that line: the links, those skipped, the destroyed values"),
     ("src/modifier_links.cpp", "GetModuleFileNameW"): (1, "finds the DLL's own folder for stellaris_mt_modifier_links.jsonl"),
+    ("src/frame_day_batch.cpp", "CreateFileW"): (1, "appends to stellaris_mt.log beside the DLL: one line of GUI pass counts "
+                                                   "every 30 game days (frame_day_batch, observed only)"),
+    ("src/frame_day_batch.cpp", "WriteFile"): (1, "writes that line"),
+    ("src/frame_day_batch.cpp", "GetModuleFileNameW"): (1, "finds the DLL's own folder for stellaris_mt.log"),
     ("src/loader/winmm_proxy.cpp", "CreateFileW"): (2, "reads stellaris_mt.ini; writes stellaris_mt.log"),
     ("src/loader/winmm_proxy.cpp", "ReadFile"): (1, "reads stellaris_mt.ini"),
     ("src/loader/winmm_proxy.cpp", "WriteFile"): (1, "writes stellaris_mt.log, one short file per start"),

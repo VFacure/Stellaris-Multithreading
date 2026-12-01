@@ -1,5 +1,6 @@
 #pragma once
 #include "build_adapter.hpp"
+#include <cstddef>
 #include <cstdint>
 
 // Feature frame_day_batch (second word, bit 24, Balthazar; B-35). A frame of the in-game idler runs the queued tick
@@ -53,4 +54,31 @@ void tick_runner_entry(void* session);
 // Rounds added to frames, and frames that added at least one (diagnostics and tests).
 std::uint64_t frame_day_rounds() noexcept;
 std::uint64_t frame_day_frames() noexcept;
+
+// GUI pass counts, observed only. Every frame of the in-game idler that reaches the hook goes on to one GUI pass and
+// draw; it is counted against the game day it ends on (the day counter at +state_day_offset), with the rounds it added
+// and whether its rounds stopped on the budget (`budget_ms`) rather than at the day boundary or for another reason.
+// Every `frame_day_window_days` game days one line goes to stellaris_mt.log beside this DLL:
+//   frame_day_batch 2026-11-30 21:50:12 days 4087-4116 (30): GUI passes 7.43/day, max 10/day, rounds 52, budget stops 201
+// The time is the computer's local time when the window closed; the days are the game's day counter. A load (the day
+// moving back, or forward by more than two days in one frame) starts a new window and drops the partial one.
+constexpr std::int32_t frame_day_window_days = 30;
+struct FrameDayStats {
+    std::int32_t window_start = -1, current_day = -1;
+    std::uint32_t passes_today = 0, max_per_day = 0;
+    std::uint64_t passes = 0, rounds = 0, budget_stops = 0;
+};
+struct FrameDayWindow {
+    std::int32_t first_day = 0, last_day = 0, days = 0;
+    std::uint64_t passes = 0, rounds = 0, budget_stops = 0;
+    std::uint32_t max_per_day = 0;
+};
+// Records one GUI pass that ends on `day`. True when that day closed a window of `window_days`; `closed` then holds it.
+bool frame_day_record(FrameDayStats& stats, std::int32_t day, std::uint32_t rounds, bool budget_stop,
+                      std::int32_t window_days, FrameDayWindow& closed) noexcept;
+// The log line for a closed window (no newline); its length, or 0 when it does not fit.
+int frame_day_format(const FrameDayWindow& window, const char* local_time, char* out, std::size_t size) noexcept;
+// Tests only: receive each line instead of the log file (nullptr restores the file), and read the running counts.
+void set_frame_day_sink(void (*sink)(const char* line)) noexcept;
+FrameDayStats frame_day_stats() noexcept;
 }
