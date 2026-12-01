@@ -41,6 +41,7 @@
 #include "tick_batch.hpp"
 #include "frame_day_batch.hpp"
 #include "spam_guard.hpp"
+#include "script_watch.hpp"
 #include "settings_file.hpp"
 #include "dll_files.hpp"
 #include "fleet_power_cache.hpp"
@@ -307,6 +308,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features2&smt::bit(smt::Feature2::spam_guard)) &&
        (!build->weekly_ai.game_state_global_rva || !smt::ethics_repair_routines_match(base,build->spam_guard.ethics) ||
         !smt::spam_loops_match(base,build->spam_guard))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Script watch: the event trigger and event run routines. Its day is the weekly AI's.
+    if((config.features2&smt::bit(smt::Feature2::script_watch)) &&
+       (!build->weekly_ai.game_state_global_rva || !smt::script_watch_routines_match(base,*build))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Fleet power cache: CalcMilitaryPower and every reviewed GUI call site's routine.
@@ -672,6 +678,35 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(smt::spam_entry_original(index)))!=MH_OK || MH_QueueEnableHook(repair)!=MH_OK ||
            MH_CreateHook(recount,reinterpret_cast<void*>(smt::spam_pass_detour(index)),
                          reinterpret_cast<void**>(smt::spam_pass_original(index)))!=MH_OK || MH_QueueEnableHook(recount)!=MH_OK)
+            return smt::hook_error;
+    }
+    if(config.features2&smt::bit(smt::Feature2::script_watch)) {
+        // Detection only: per event, its trigger checks and runs and their time; the [script_watch] numbers from
+        // stellaris_mt.ini (the defaults when absent). The DLL reads no mod files, so the report names event ids only;
+        // profiler/ (python -m msp script-watch) adds each event's mod.
+        smt::ScriptWatchSettings watch{};
+        std::string text;
+        if(smt::read_dll_settings(text)) {
+            const auto parsed=smt::parse_settings(text);
+            if(parsed.valid) watch=parsed.watch;
+        }
+        static struct WatchGame { unsigned char* base; const smt::WeeklyAiLayout* weekly; } watch_game{};
+        watch_game={base,&build->weekly_ai};
+        smt::ScriptWatchWorld world{};
+        world.day_key=[](void* context)->std::int64_t {
+            const auto* game=static_cast<const WatchGame*>(context);
+            return smt::game_day_key(game->base,*game->weekly);
+        };
+        world.context=&watch_game;
+        world.trigger_name_offset=build->script_watch.trigger_name_offset;
+        world.run_name_offset=build->script_watch.run_name_offset;
+        smt::configure_script_watch(watch,world);
+        void* trigger=base+build->script_watch.event_trigger.rva;
+        void* run=base+build->script_watch.event_run.rva;
+        if(MH_CreateHook(trigger,reinterpret_cast<void*>(&smt::event_trigger_entry),
+                         reinterpret_cast<void**>(&smt::original_event_trigger))!=MH_OK || MH_QueueEnableHook(trigger)!=MH_OK ||
+           MH_CreateHook(run,reinterpret_cast<void*>(&smt::event_run_entry),
+                         reinterpret_cast<void**>(&smt::original_event_run))!=MH_OK || MH_QueueEnableHook(run)!=MH_OK)
             return smt::hook_error;
     }
     if(config.features&smt::mimalloc_heap) {

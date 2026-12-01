@@ -703,7 +703,7 @@ int main(int argc, char** argv) {
         STARTUPINFOA startup{}; startup.cb = sizeof(startup);
         PROCESS_INFORMATION child{};
         std::fflush(stdout);
-        check(CreateProcessA(self, command.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &startup, &child), "start the save watch run");
+        check(CreateProcessA(self, command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &child), "start the save watch run");
         WaitForSingleObject(child.hProcess, INFINITE);
         DWORD exit_code = 1;
         GetExitCodeProcess(child.hProcess, &exit_code);

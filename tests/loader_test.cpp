@@ -82,7 +82,7 @@ static Run run(const std::wstring& build,const std::wstring& root,const Case& c)
     std::wstring command=L"\""+join(folder,c.host_name)+L"\"";
     STARTUPINFOW startup{}; startup.cb=sizeof(startup);
     PROCESS_INFORMATION process{};
-    if(CreateProcessW(nullptr,command.data(),nullptr,nullptr,FALSE,0,nullptr,folder.c_str(),&startup,&process)) {
+    if(CreateProcessW(nullptr,command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,folder.c_str(),&startup,&process)) {
         if(WaitForSingleObject(process.hProcess,30000)!=WAIT_OBJECT_0) TerminateProcess(process.hProcess,99);
         GetExitCodeProcess(process.hProcess,&result.exit);
         CloseHandle(process.hThread);

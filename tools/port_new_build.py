@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import ctypes
 import hashlib
 import json
 import re
@@ -44,6 +45,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_map  # noqa: E402
 import defines_map  # noqa: E402
 from extract_test_kernels import externals  # noqa: E402  (the decoder every feature tool checks references with)
+
+# Child processes never open a console window: started from a parent without a console (a hidden shell), each
+# console program would get its own window on the screen. With a console, children share it as usual.
+NO_WINDOW = (subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' and not ctypes.windll.kernel32.GetConsoleWindow()
+             else 0)
 
 ROOT = Path(__file__).resolve().parents[1]
 ADDRESS_FLOOR = 0x100000          # every address in a manifest is at or above it; offsets and constants are below
@@ -773,7 +779,7 @@ def run_fixtures(report: dict, exe: Path) -> None:
 
 
 def _run(command: list[str]) -> dict:
-    done = subprocess.run(command, capture_output=True, text=True, cwd=ROOT)
+    done = subprocess.run(command, capture_output=True, text=True, cwd=ROOT, creationflags=NO_WINDOW)
     text = (done.stdout + done.stderr).strip().splitlines()
     return dict(ok=done.returncode == 0, exit=done.returncode, last=text[-1][:300] if text else '')
 
@@ -851,7 +857,7 @@ def main() -> int:
                 for line in r.get('differ', [])[:5]:
                     print(f'      {line}')
     if args.adapters:
-        done = subprocess.run([sys.executable, str(ROOT / 'tools' / 'generate_build_adapters.py')], cwd=ROOT)
+        done = subprocess.run([sys.executable, str(ROOT / 'tools' / 'generate_build_adapters.py')], cwd=ROOT, creationflags=NO_WINDOW)
         if done.returncode:
             return done.returncode
     if args.build:
@@ -862,7 +868,7 @@ def main() -> int:
             if lock:
                 lock.write_text(f'port_new_build {report["build_id"]} {time.strftime("%Y-%m-%d %H:%M")}\n')
             done = subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'tools' / 'build.ps1'), '-OutputDirectory',
-                                   str(ROOT / 'build-merged')], cwd=ROOT)
+                                   str(ROOT / 'build-merged')], cwd=ROOT, creationflags=NO_WINDOW)
         finally:
             if lock and lock.exists():
                 lock.unlink()
@@ -872,7 +878,7 @@ def main() -> int:
         private = ROOT / 'research' / 'private' / report['build_id']
         done = subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'tools' / 'test.ps1'), '-BuildId', report['build_id'],
                                '-FixtureDirectory', str(private), '-BuildDirectory', str(ROOT / 'build-merged'),
-                               '-ReportPath', str(private / 'validation_build-merged.json')], cwd=ROOT)
+                               '-ReportPath', str(private / 'validation_build-merged.json')], cwd=ROOT, creationflags=NO_WINDOW)
         return done.returncode
     return 0
 

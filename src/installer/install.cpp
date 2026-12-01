@@ -292,7 +292,8 @@ Result install(const Environment& environment, const Payload& payload, bool repl
     if(read_file(join(folder,settings_name),text)) existing=parse_settings(text);
     const auto offered=offered_features(*game.build);
     const auto choices=merged_choices(existing,offered);
-    const auto settings=render_settings(offered,choices,payload.version,existing.valid?existing.spam:SpamGuardSettings{});
+    const auto settings=render_settings(offered,choices,payload.version,existing.valid?existing.spam:SpamGuardSettings{},
+                                        existing.valid?existing.watch:ScriptWatchSettings{});
 
     Transaction work;
     if(!work.folder(backup)) return io_failed(work);

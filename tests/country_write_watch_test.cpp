@@ -575,7 +575,7 @@ int main(int argc,char** argv) {
         std::string command="\""+std::string(self)+"\" "+argv[1]+" "+mode;
         STARTUPINFOA startup{}; startup.cb=sizeof(startup);
         PROCESS_INFORMATION child{};
-        check(CreateProcessA(self,command.data(),nullptr,nullptr,TRUE,0,nullptr,nullptr,&startup,&child),std::string("start the run with ")+mode);
+        check(CreateProcessA(self,command.data(),nullptr,nullptr,TRUE,CREATE_NO_WINDOW,nullptr,nullptr,&startup,&child),std::string("start the run with ")+mode);
         WaitForSingleObject(child.hProcess,INFINITE);
         DWORD exit_code=1;
         GetExitCodeProcess(child.hProcess,&exit_code);

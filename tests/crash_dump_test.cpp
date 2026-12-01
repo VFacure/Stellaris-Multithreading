@@ -204,7 +204,7 @@ int wmain(int argc, wchar_t** argv) {
     PROCESS_INFORMATION process{};
     // No error dialog, no Windows Error Reporting wait: the child just dies of its fault.
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
-    const bool started = CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process);
+    const bool started = CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process);
     check(started, "the child starts");
     const DWORD child_id = started ? process.dwProcessId : 0;
     if (started) {

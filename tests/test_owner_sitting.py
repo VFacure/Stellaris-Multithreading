@@ -24,6 +24,7 @@ stand-in, times the game days, samples the process, restores the files and check
 - A game executable of the wrong build is refused before anything is touched.
 - A dry run refuses the real Stellaris executable.
 """
+import ctypes
 import contextlib
 import hashlib
 import json
@@ -37,6 +38,11 @@ import time
 from pathlib import Path
 
 import pefile
+
+# Child processes never open a console window: started from a parent without a console (a hidden shell), each
+# console program would get its own window on the screen. With a console, children share it as usual.
+NO_WINDOW = (subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' and not ctypes.windll.kernel32.GetConsoleWindow()
+             else 0)
 
 ROOT = Path(__file__).resolve().parents[1]
 KIT = ROOT / 'tools' / 'owner_sitting.ps1'
@@ -135,7 +141,7 @@ class World:
         environment = child_env(SMT_FAKE_INJECT_LOG=str(self.inject_log), SMT_FAKE_SAVE_DIR=str(self.saves),
                                 SMT_FAKE_SETTINGS=str(self.docs / 'settings.txt'), SMT_FAKE_THREAD_FILE=str(self.thread_file))
         environment.update(env or {})
-        result = subprocess.run(args, capture_output=True, text=True, env=environment, timeout=600)
+        result = subprocess.run(args, capture_output=True, text=True, env=environment, timeout=600, creationflags=NO_WINDOW)
         summary_path = self.out / 'summary.json'
         summary = json.loads(summary_path.read_text(encoding='utf-8-sig')) if summary_path.exists() else None
         return result, summary
@@ -166,13 +172,13 @@ def stop_stand_ins(base):
     """Ends any stand-in game left under `base` (only those), so a failed case cannot leave one running."""
     subprocess.run(['powershell', '-NoProfile', '-Command',
                     f"Get-Process -Name stellaris -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -like '{base}*' }} | Stop-Process -Force"],
-                   capture_output=True, env=child_env())
+                   capture_output=True, env=child_env(), creationflags=NO_WINDOW)
 
 
 def no_stand_in_left(world):
     out = subprocess.run(['powershell', '-NoProfile', '-Command',
                           f"@(Get-Process -Name stellaris -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -eq '{world.exe}' }}).Count"],
-                         capture_output=True, text=True, env=child_env())
+                         capture_output=True, text=True, env=child_env(), creationflags=NO_WINDOW)
     return out.stdout.strip() == '0'
 
 
@@ -342,7 +348,7 @@ def sitting_go_in_the_pause(build):
                 # The kit writes the analyser's summary, then logs nothing until the go: wait for both.
                 if summary.exists() and log.exists() and 'wait for the go' in log.read_text(encoding='utf-8-sig', errors='replace'):
                     made['run'] = subprocess.run([sys.executable, str(ROOT / 'tools' / 'sitting_go.py'), str(world.out)],
-                                                 capture_output=True, text=True)
+                                                 capture_output=True, text=True, creationflags=NO_WINDOW)
                     return
                 time.sleep(0.2)
         star = threading.Thread(target=the_star)
@@ -517,7 +523,7 @@ def real_game_refused(build):
                 '-BuildDirectory', str(world.build), '-GameExe', str(REAL_GAME), '-Documents', str(world.docs), '-DryRun',
                 '-ControlFile', str(world.control), '-Injector', str(FAKE_INJECT), '-ClockRva', world.clock_rva,
                 '-OutputDirectory', str(world.out)]
-        result = subprocess.run(args, capture_output=True, text=True, timeout=300, env=child_env())
+        result = subprocess.run(args, capture_output=True, text=True, timeout=300, env=child_env(), creationflags=NO_WINDOW)
         check(result.returncode != 0 and 'never starts the real game' in result.stdout + result.stderr and not world.injections(),
               'real game refusal: a dry run refuses Stellaris itself')
 

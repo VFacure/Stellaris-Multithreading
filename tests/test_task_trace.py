@@ -1,4 +1,5 @@
 """Trace protocol/analysis tests and an owned-process read-only capture fixture."""
+import ctypes
 import json
 from pathlib import Path
 import struct
@@ -10,6 +11,11 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from capture_task_trace import HEADER,RECORD,MAGIC,CAPACITY,decode_snapshots,capture
 from analyze_task_trace import summarize
+
+# Child processes never open a console window: started from a parent without a console (a hidden shell), each
+# console program would get its own window on the screen. With a console, children share it as usual.
+NO_WINDOW = (subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' and not ctypes.windll.kernel32.GetConsoleWindow()
+             else 0)
 FIXTURE=Path(sys.argv.pop(1)).resolve() if len(sys.argv)>1 else ROOT/'build/task_trace_test.exe'
 
 def snapshot(records,claimed=None,features_high=0):
@@ -77,7 +83,7 @@ class TraceTests(unittest.TestCase):
 
     def test_owned_process_capture(self):
         # This is the project's tiny test executable, never Stellaris.
-        child=subprocess.Popen([str(FIXTURE),'--fixture'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        child=subprocess.Popen([str(FIXTURE),'--fixture'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True, creationflags=NO_WINDOW)
         try:
             ready=child.stdout.readline().strip()
             self.assertEqual(ready,f'READY {child.pid}')

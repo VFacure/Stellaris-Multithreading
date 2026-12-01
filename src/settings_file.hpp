@@ -28,11 +28,21 @@ inline constexpr SpamGuardRange spam_guard_ranges[]={
     {"threshold",&SpamGuardSettings::threshold,8,100000},
     {"budget",&SpamGuardSettings::budget,1,1000},
     {"every_days",&SpamGuardSettings::every_days,1,3600}};
+// [script_watch]: how many events the report lists, and how often (script_watch.hpp).
+struct ScriptWatchSettings {
+    std::uint32_t top=10;          // events listed by time and by runs
+    std::uint32_t every_days=30;   // game days between two reports
+};
+struct ScriptWatchRange { std::string_view name; std::uint32_t ScriptWatchSettings::*field; std::uint32_t low, high; };
+inline constexpr ScriptWatchRange script_watch_ranges[]={
+    {"top",&ScriptWatchSettings::top,1,100},
+    {"every_days",&ScriptWatchSettings::every_days,1,3600}};
 struct Settings {
     bool valid=false;
     FeatureSet enabled;        // names set to on
     FeatureSet named;          // names present, on or off
     SpamGuardSettings spam;    // [spam_guard], the defaults where a key is absent
+    ScriptWatchSettings watch; // [script_watch], the defaults where a key is absent
     std::size_t error_line=0;  // 1-based line of the first error; 0 when valid, or when the file is empty
     std::string error;         // what is wrong with that line
 };
@@ -42,7 +52,7 @@ Settings parse_settings(std::string_view text);
 // ones, feature_names.hpp), in table order, `on` when it is in `enabled`.
 // The [spam_guard] section follows, with `spam`'s values (the defaults unless an upgrade keeps the player's).
 std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_view version,
-                            const SpamGuardSettings& spam = {});
+                            const SpamGuardSettings& spam = {}, const ScriptWatchSettings& watch = {});
 
 // The choices an upgrade keeps: a valid existing file's values for the features it names, the defaults for features it
 // does not name (new in this version). An invalid or missing file gives the defaults.

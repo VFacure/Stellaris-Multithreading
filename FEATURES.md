@@ -12,7 +12,7 @@ them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which t
 `smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every
 feature at once, install without a double detour or an overlapping write.
 
-On 4.6.0 (4_6_0_6b23d65a) 65 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
+On 4.6.0 (4_6_0_6b23d65a) 66 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
 bit is the power of two inside its word. The lane column names the work lane that built the feature. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
@@ -85,6 +85,7 @@ bit is the power of two inside its word. The lane column names the work lane tha
 | `frame_day_batch` | 2 | 24 | on | lane 2 | standalone passed | disabled | `frame_day_batch_test` | At the fastest speed, a frame runs its batches of ticks up to the next day boundary before its one GUI pass and draw, at most 100 ms of them: a day reaches the GUI once instead... |
 | `freed_block_guard` | 2 | 25 | off (observer) | lane 2 | standalone passed | disabled | `block_guard_test` | Diagnostic for the modded load crash: every freed mimalloc block is watched. |
 | `spam_guard` | 2 | 26 | on | lane 2 | standalone passed | disabled | `spam_guard_test` | The spam guard: an engine operation that repeats far beyond its normal rate without reaching its goal is cut to the fewest passes a day that keep it working, else to one run eve... |
+| `script_watch` | 2 | 28 | on | lane 2 | standalone passed | disabled | `script_watch_test` | The script watch: per event, its trigger checks and runs and the time they take (events started inside subtracted); every 30 game days the events that cost most per day go to st... |
 | `numeric_resource_amount` | 2 | 42 | on | lane 3 | standalone passed | disabled | `numeric_fixes_test` | CEconomyCountryModule::AddResource keeps whole units in 64 bits instead of wrapping above 2,147,483,647 (numeric_fixes.hpp; from stellaris-engine-fixes, Anodarai, MIT, resource_... |
 | `pulse_spread` | 2 | 43 | on | lane 3 | standalone passed | disabled | `pulse_spread_test` | An AI country's on_monthly_pulse_country and on_yearly_pulse_country fire on its own day of the month and year instead of the first; each still fires once a month and once a yea... |
 | `ai_threat_day_cache` | 2 | 44 | on | lane 3 | standalone passed | disabled | `threat_cache_test` | The system threat sum the AI asks from its own call sites is kept per thread for one game day, for AI countries only; the hostile_military_power trigger and human countries comp... |

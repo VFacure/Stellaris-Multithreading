@@ -19,6 +19,19 @@ public release.
   - `[spam_guard]` has two new switches: `detect = on` writes those lines, and `cut = on` lets the guard cut.
     With `cut = off` the guard only watches, and the game runs exactly as without it.
   - If your modded game is slow, send `stellaris_mt.log` (README.md, *If your modded game is slow*).
+- **The script watch (`script_watch`, on): which events cost your game the most.**
+  - Every event's trigger checks and runs are counted and timed in the game, without the engine's script profiler
+    (which can make the game look frozen and turns achievements off). An event started inside another counts once,
+    in itself.
+  - Every 30 game days `stellaris_mt_script.log` lists the 10 costliest events per day by time and by runs.
+    `python -m msp script-watch` (the profiler, below) adds each event's mod and Workshop id from your playset.
+  - It only watches, at 15 to 30 ns per event call. `[script_watch]` in `stellaris_mt.ini` sets `top` and
+    `every_days`. It cannot see decisions, technologies or AI weights, nor tell whether a run changed anything.
+    Details: `research/Script Watch.md`.
+- **The mod profiler ships in this repository** (`profiler/`): it runs the game's script profiler and ranks mods, and
+  their scripts, by the time they cost. Standard-library Python, run with `python -m msp` from `profiler/`.
+- **Updating guide for forks** (`docs/UPDATING.md`): porting to a new Stellaris build works from a fresh clone.
+- The test suite no longer opens console windows: every process it starts runs hidden.
 
 ## 1.1 (2026-12-01)
 

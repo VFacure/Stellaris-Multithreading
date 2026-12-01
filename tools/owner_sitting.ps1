@@ -692,7 +692,7 @@ function Invoke-Step([string]$Id) {
         if ($Id -eq 'P') { Install-PlayerFiles $step.player }
         Set-Control 'paused'
         Tell-Tester "$title`n$start Load the save named smt_sitting (in the same list as your campaign).`nWhen it has loaded, leave it PAUSED, then press Enter here.`n$later" -Enter
-        if ($script:DryRun) { Start-Process -FilePath $script:GameExe -ArgumentList "`"$($script:ControlFile)`"" | Out-Null }
+        if ($script:DryRun) { Start-Process -FilePath $script:GameExe -ArgumentList "`"$($script:ControlFile)`"" -WindowStyle Hidden | Out-Null }
         $process = Wait-Game -Player:($Id -eq 'P') -Since $stepStart
         if (-not $process) {
             $step.startup = Collect-StartupExit $folder $stepStart $null
@@ -758,7 +758,7 @@ function Invoke-Step([string]$Id) {
         if ($sample) {
             $samples = Join-Path $folder "samples_$Id.jsonl"
             $samplerProcess = Start-Process -FilePath $script:sampler -ArgumentList @("$($process.Id)", "$($script:SampleSeconds)", "$($script:SampleIntervalMs)", "`"$samples`"") `
-                                            -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $folder 'sampler_stdout.txt') -RedirectStandardError (Join-Path $folder 'sampler_stderr.txt')
+                                            -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $folder 'sampler_stdout.txt') -RedirectStandardError (Join-Path $folder 'sampler_stderr.txt')
             $null = $samplerProcess.Handle  # keeps the handle, so the exit code can be read once it ends
         }
         # The threads are listed after the injection, so the DLL's own workers count in the process total.

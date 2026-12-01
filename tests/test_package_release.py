@@ -10,6 +10,8 @@
   a record of another game build, a build folder without one of the files, and an output folder holding a file the
   script did not make.
 """
+import ctypes
+import sys
 import hashlib
 import json
 import os
@@ -17,6 +19,11 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
+
+# Child processes never open a console window: started from a parent without a console (a hidden shell), each
+# console program would get its own window on the screen. With a console, children share it as usual.
+NO_WINDOW = (subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' and not ctypes.windll.kernel32.GetConsoleWindow()
+             else 0)
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / 'tools' / 'package_release.ps1'
@@ -61,7 +68,7 @@ class Bench:
     def run(self):
         return subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(SCRIPT),
                                '-BuildDirectory', str(self.build), '-OutputDirectory', str(self.out),
-                               '-ValidationRecord', str(self.record)], capture_output=True, text=True, timeout=120, env=child_env())
+                               '-ValidationRecord', str(self.record)], capture_output=True, text=True, timeout=120, env=child_env(), creationflags=NO_WINDOW)
 
     def release_state(self):
         return {p.name: sha(p) for p in sorted(self.out.iterdir())} if self.out.exists() else None

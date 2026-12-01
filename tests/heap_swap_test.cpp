@@ -482,7 +482,7 @@ int main(int argc, char** argv) {
         PROCESS_INFORMATION process{};
         // No Windows Error Reporting window for the child's deliberate fault (the mode is inherited).
         const UINT modes = SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
-        check(CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process), "start the crash child");
+        check(CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process), "start the crash child");
         SetErrorMode(modes);
         check(WaitForSingleObject(process.hProcess, 120000) == WAIT_OBJECT_0, "the crash child ends");
         DWORD code = 0;

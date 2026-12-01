@@ -156,6 +156,9 @@ try {
     Invoke-RecordedTest 'frame day batch: one GUI pass a day at the fastest speed, the engine CheckTick behind tick_batch, order and AI commands kept, budget and refusals' "$out\frame_day_batch_test.exe" @($BuildId, "$FixtureDirectory\tick_batch.bin") 'frame_day_batch'
     # Spam guard: fixture from tools\spam_guard.py --fixture (the engine ethics repair and its recount).
     Invoke-RecordedTest 'spam guard: heavy valid use never trips, spam is cut to its budget then lifted by an input change, a goal or a load; the engine ethics repair unchanged when it converges, cut after 64 passes when it spins' "$out\spam_guard_test.exe" @($BuildId, "$FixtureDirectory\spam_guard.bin") 'spam_guard'
+    # Script watch: synthetic events, the report, the mod index and the overhead; the engine routines are proven by
+    # tools\script_watch.py on each build (manifest check).
+    Invoke-RecordedTest 'script watch: per-event runs and self time, the report every 30 game days by time and by runs with the mod of each event, a load restarting the window, the overhead' "$out\script_watch_test.exe" @() 'script_watch'
     # Spam guard retry loops: fixture from tools\spam_loops.py --fixture (the engine's four control runs and their routines).
     Invoke-RecordedTest 'spam guard retry loops: ten calls that run out trip a call site, cut to 2 tries through the engine''s exhaustion branch, lifted by a goal or a load; cut = off only observes; the engine''s four runs hooked equal plain' "$out\spam_loops_test.exe" @($BuildId, "$FixtureDirectory\spam_loops.bin") 'spam_guard'
     # Income target rounds: fixture from tools\income_target_rounds.py --fixture.

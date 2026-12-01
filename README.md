@@ -94,6 +94,13 @@ spam_guard name_unique 2026-12-01 18:41:03 day 40: call site 0x6b2f31 tripped af
 In `stellaris_mt.ini`, under `[spam_guard]`, `cut = off` makes it watch and write only: the game then runs exactly as
 without it. `detect = off` silences those lines. Details: `research/Spam Guard.md`, sections 7 and 8.
 
+Send `stellaris_mt_script.log` too. Every 30 game days it lists the events that cost the game the most per day, by
+time and by how often they run. `python -m msp script-watch` (the profiler in `profiler/`) adds the mod that defines
+each event and its Workshop id. An event near the top of the "runs" list is usually an on_action or a polled event
+doing the same work over and over. It only watches. Under
+`[script_watch]`, `top` sets how many events each list shows and `every_days` how often it writes. It cannot see
+decisions, technologies or AI weights, nor tell whether a run changed anything. Details: `research/Script Watch.md`.
+
 ## Every feature
 
 Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on unless the row says otherwise.
@@ -173,6 +180,12 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `ai_build_plan_keep`, `ai_build_plan_skip` | The AI's build plan lasts the month, and it passes over items it cannot order instead of stopping. |
 | `ai_survey_monthly` | AI science ships retry systems they could not survey every month instead of once a year. |
 | `numeric_resource_amount` | Resource totals above 2,147,483,647 no longer wrap round to negative. |
+
+### Finding the slow mod
+
+| Setting | What it does |
+|---|---|
+| `script_watch` | Counts every event's trigger checks and runs, and their time, and writes the costliest per game day to `stellaris_mt_script.log`; `python -m msp script-watch` names each event's mod. It only watches; 15 to 30 ns per event call. |
 
 ### Diagnostics (off)
 

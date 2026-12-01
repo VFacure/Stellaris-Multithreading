@@ -17,6 +17,7 @@ analyser on it as the kit does in the pause, then runs sitting_go and checks the
 
 --mutations also changes tools/sitting_go.py in scratch copies, one change at a time, and checks the cases catch each.
 """
+import ctypes
 import argparse
 import copy
 import json
@@ -25,6 +26,11 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+# Child processes never open a console window: started from a parent without a console (a hidden shell), each
+# console program would get its own window on the screen. With a console, children share it as usual.
+NO_WINDOW = (subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' and not ctypes.windll.kernel32.GetConsoleWindow()
+             else 0)
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / 'research' / 'builds' / '4_6_0_6b23d65a' / 'manifest.json'
@@ -125,14 +131,14 @@ class World:
             manifest_path.write_text(json.dumps(manifest), encoding='utf-8')
         if summary:
             made = subprocess.run([sys.executable, str(ANALYSER), str(path), '--manifest', str(manifest_path), '--exe',
-                                   str(results / 'no_such.exe'), '--output', f'{path}.summary.json'], capture_output=True, text=True)
+                                   str(results / 'no_such.exe'), '--output', f'{path}.summary.json'], capture_output=True, text=True, creationflags=NO_WINDOW)
             check(made.returncode == 0, f'the analyser reads the model log: {made.stdout}{made.stderr}')
             if summary_change:
                 summaries = json.loads(Path(f'{path}.summary.json').read_text(encoding='utf-8'))
                 summary_change(summaries)
                 Path(f'{path}.summary.json').write_text(json.dumps(summaries), encoding='utf-8')
         done = subprocess.run([sys.executable, str(self.tool), str(results), '--manifest', str(manifest_path), *args],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, creationflags=NO_WINDOW)
         go_path = results / 'sitting_go.json'
         go = json.loads(go_path.read_text(encoding='utf-8')) if go_path.exists() else None
         return done, go, results
@@ -296,7 +302,7 @@ def mutation_pass(scratch):
         for name in ('analyze_write_watch.py', 'binary_query.py'):
             shutil.copy(ROOT / 'tools' / name, folder / name)
         (folder / 'sitting_go.py').write_text(source.replace(old, new), encoding='utf-8')
-        run = subprocess.run([sys.executable, __file__, '--tool', str(folder / 'sitting_go.py')], capture_output=True, text=True)
+        run = subprocess.run([sys.executable, __file__, '--tool', str(folder / 'sitting_go.py')], capture_output=True, text=True, creationflags=NO_WINDOW)
         if run.returncode != 0:
             caught += 1
         else:

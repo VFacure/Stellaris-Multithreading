@@ -9,6 +9,7 @@
   the heap or a watched global is not, a section whose window never ran is not listed (no save, no evidence), and a
   log without the save watch lists nothing.
 """
+import ctypes
 import argparse
 import copy
 import json
@@ -16,6 +17,11 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+# Child processes never open a console window: started from a parent without a console (a hidden shell), each
+# console program would get its own window on the screen. With a console, children share it as usual.
+NO_WINDOW = (subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' and not ctypes.windll.kernel32.GetConsoleWindow()
+             else 0)
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -105,7 +111,7 @@ def verdicts():
             out = folder / f'{name}.summary.json'
             run = subprocess.run([sys.executable, str(ROOT / 'tools' / 'analyze_write_watch.py'), str(folder / f'{name}.jsonl'),
                                   '--manifest', str(folder / 'manifest.json'), '--exe', str(folder / 'no_such.exe'), '--output', str(out)],
-                                 capture_output=True, text=True)
+                                 capture_output=True, text=True, creationflags=NO_WINDOW)
             check(run.returncode == 0, f'verdicts: the analyser runs ({run.stderr[-800:]})')
             results[name] = json.loads(out.read_text(encoding='utf-8'))[0]
     summary = results['log']

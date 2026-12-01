@@ -23,9 +23,10 @@ Settings parse_settings(std::string_view text) {
     Settings settings;
     constexpr std::string_view bom="\xEF\xBB\xBF";  // Notepad may save one
     if(text.starts_with(bom)) text.remove_prefix(bom.size());
-    enum class Section { none, features, spam } section=Section::none;
+    enum class Section { none, features, spam, watch } section=Section::none;
     bool spam_named[std::size(spam_guard_ranges)]{};
     bool switch_named[std::size(spam_guard_switches)]{};
+    bool watch_named[std::size(script_watch_ranges)]{};
     std::size_t number=0;
     while(!text.empty()) {
         const auto end=text.find('\n');
@@ -36,6 +37,7 @@ Settings parse_settings(std::string_view text) {
         if(line.front()=='[') {
             if(line=="[features]") section=Section::features;
             else if(line=="[spam_guard]") section=Section::spam;
+            else if(line=="[script_watch]") section=Section::watch;
             else return refuse(settings,number,"unknown section "+std::string(line));
             continue;
         }
@@ -72,6 +74,25 @@ Settings parse_settings(std::string_view text) {
             settings.spam.*range.field=static_cast<std::uint32_t>(whole);
             continue;
         }
+        if(section==Section::watch) {
+            std::size_t which=std::size(script_watch_ranges);
+            for(std::size_t i=0;i<std::size(script_watch_ranges);++i) if(script_watch_ranges[i].name==name) which=i;
+            if(which==std::size(script_watch_ranges)) return refuse(settings,number,"unknown script_watch setting '"+std::string(name)+"'");
+            if(watch_named[which]) return refuse(settings,number,"script_watch setting '"+std::string(name)+"' is listed twice");
+            const auto& range=script_watch_ranges[which];
+            std::uint64_t whole=0;
+            bool digits=!value.empty() && value.size()<=7;
+            for(const char c:value) {
+                digits=digits && c>='0' && c<='9';
+                if(digits) whole=whole*10+static_cast<std::uint64_t>(c-'0');
+            }
+            if(!digits || whole<range.low || whole>range.high)
+                return refuse(settings,number,"script_watch setting '"+std::string(name)+"' must be a whole number from "+
+                                              std::to_string(range.low)+" to "+std::to_string(range.high));
+            watch_named[which]=true;
+            settings.watch.*range.field=static_cast<std::uint32_t>(whole);
+            continue;
+        }
         FeatureSet bit;
         for(const auto& feature:feature_names) if(feature.name==name) bit=feature.bit;
         if(!bit) return refuse(settings,number,"unknown feature '"+std::string(name)+"'");
@@ -85,7 +106,8 @@ Settings parse_settings(std::string_view text) {
     return settings;
 }
 
-std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_view version, const SpamGuardSettings& spam) {
+std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_view version, const SpamGuardSettings& spam,
+                            const ScriptWatchSettings& watch) {
     std::string file="; Stellaris Multithreading ";
     file+=version;
     file+=". The game reads this file when it starts; restart the game after a change.\r\n[features]\r\n";
@@ -107,6 +129,15 @@ std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_
         file+=std::string("detect = ")+(spam.detect?"on":"off")+"\r\n";
         file+="; Cut the ones found spamming. off: only watch and log; the game then runs exactly as without the guard.\r\n";
         file+=std::string("cut = ")+(spam.cut?"on":"off")+"\r\n";
+    }
+    if(offered&Feature2::script_watch) {
+        file+="[script_watch]\r\n"
+              "; script_watch (in [features]) writes, every few game days, the events that cost the game most per day\r\n"
+              "; to stellaris_mt_script.log. It only watches. If your modded game is slow, send that file.\r\n"
+              "; How many events each list shows (by time, and by runs).\r\n";
+        file+="top = "+std::to_string(watch.top)+"\r\n";
+        file+="; Game days between two reports.\r\n";
+        file+="every_days = "+std::to_string(watch.every_days)+"\r\n";
     }
     return file;
 }

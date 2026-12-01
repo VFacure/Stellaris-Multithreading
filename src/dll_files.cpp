@@ -23,9 +23,11 @@ bool beside_dll(const wchar_t* file_name, wchar_t (&path)[MAX_PATH]) noexcept {
 }
 }
 
-void append_dll_log(const char* line) noexcept {
+void append_dll_log(const char* line) noexcept { append_dll_file_line(L"stellaris_mt.log", line); }
+
+void append_dll_file_line(const wchar_t* file_name, const char* line) noexcept {
     wchar_t path[MAX_PATH];
-    if (!line || !beside_dll(L"stellaris_mt.log", path)) return;
+    if (!line || !file_name || !beside_dll(file_name, path)) return;
     char text[512];
     const int n = std::snprintf(text, sizeof text, "%s\r\n", line);
     if (n <= 0 || static_cast<std::size_t>(n) >= sizeof text) return;

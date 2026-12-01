@@ -8,11 +8,17 @@ Usage: python tests/test_installer_cli.py BUILD_DIRECTORY\smt_install.exe
   folder without stellaris.exe gives exit 3; `uninstall` and `status` on a folder with nothing installed give exit 7;
   an unknown command gives exit 2.
 """
+import ctypes
 import hashlib
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+# Child processes never open a console window: started from a parent without a console (a hidden shell), each
+# console program would get its own window on the screen. With a console, children share it as usual.
+NO_WINDOW = (subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' and not ctypes.windll.kernel32.GetConsoleWindow()
+             else 0)
 
 
 def snapshot(folder: Path):
@@ -28,7 +34,7 @@ def main():
     def run(*arguments):
         # stdin is closed and the console is shared, so the installer never waits for Enter.
         done = subprocess.run([str(installer), *arguments], capture_output=True, text=True, encoding='utf-8',
-                              stdin=subprocess.DEVNULL, timeout=60)
+                              stdin=subprocess.DEVNULL, timeout=60, creationflags=NO_WINDOW)
         return done.returncode, done.stdout
 
     def check(ok, why):

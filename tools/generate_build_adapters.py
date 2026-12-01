@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -1940,6 +1940,24 @@ def check_spam_guard(build, g, mask):
         raise SystemExit(f'{name}.pass_limit must be 1 to 1,000,000')
 
 
+# The script watch (src/script_watch.hpp): the event trigger and event run routines, and the event id string's
+# offset from each one's `this`; tools/script_watch.py proves every value.
+def check_script_watch(build, w):
+    name = f'{build}.script_watch'
+    check_routine(name + '.event_trigger', w['event_trigger'])
+    check_routine(name + '.event_run', w['event_run'])
+    if w['trigger_name_offset'] != '0x10' or w['run_name_offset'] != '-0x58':
+        raise SystemExit(f'{name}: the name offsets the DLL reads are +0x10 and -0x58; review tools/script_watch.py')
+
+
+def script_watch_literal(manifest, mask):
+    if not mask & FEATURES['script_watch']:
+        return '{}'
+    w = manifest['script_watch']
+    routine = lambda x: f'{{{x["rva"]},{x["size"]},"{x["sha256"]}"}}'
+    return '{' + routine(w['event_trigger']) + ',' + routine(w['event_run']) + f',{int(w["trigger_name_offset"], 16)},-{int(w["run_name_offset"][1:], 16)}' + '}'
+
+
 def economic_id_check_literal(manifest, mask):
     """{id_table_rva, id_count_rva}: the engine's live-id table the economic pass checks each item against (4.6.1+)."""
     economic = manifest['routines'].get('economic_container_pass', {})
@@ -2284,6 +2302,10 @@ def load(path):
         check_spam_loops(build, manifest['spam_guard'].get('loops', []))
     elif 'spam_guard' in manifest:
         raise SystemExit(f'{build}: spam guard data present while the feature is not qualified')
+    if mask & FEATURES['script_watch']:
+        check_script_watch(build, manifest['script_watch'])
+    elif 'script_watch' in manifest:
+        raise SystemExit(f'{build}: script watch data present while the feature is not qualified')
     # The freed-block guard lives inside the mimalloc heap hooks and hooks nothing of its own.
     if mask & FEATURES['freed_block_guard'] and not mask & FEATURES['mimalloc_heap']:
         raise SystemExit(f'{build}.freed_block_guard: needs mimalloc_heap qualified (it serves blocks inside its hooks)')
@@ -2459,7 +2481,8 @@ def adapter_header(manifest, mask):
               f'    {game_epoch_literal(manifest, mask)},',
               f'    {frame_day_batch_literal(manifest, mask)},',
               f'    {spam_guard_literal(manifest, mask)},',
-              f'    {economic_id_check_literal(manifest, mask)}',
+              f'    {economic_id_check_literal(manifest, mask)},',
+              f'    {script_watch_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

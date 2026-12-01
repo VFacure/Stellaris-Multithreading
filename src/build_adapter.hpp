@@ -659,6 +659,9 @@ struct BuildAdapter {
     // Since 4.6.1 the economic container pass skips an item whose id is not live in the engine's id table (a global
     // array pointer and its count); 0 on builds without the check.
     struct { std::uintptr_t id_table_rva=0, id_count_rva=0; } economic_id_check;
+    // Script watch (feature script_watch, second mask word; script_watch.hpp): the engine's event trigger and event run
+    // routines, and where each finds the event's id string from its `this`; proven by tools/script_watch.py.
+    struct { Routine event_trigger, event_run; std::ptrdiff_t trigger_name_offset=0, run_name_offset=0; } script_watch;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

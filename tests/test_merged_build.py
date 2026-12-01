@@ -15,6 +15,7 @@ Usage: test_merged_build.py BUILD_DIRECTORY
 from __future__ import annotations
 
 import copy
+import ctypes
 import json
 import os
 import subprocess
@@ -25,6 +26,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import hook_overlaps  # noqa: E402
+
+# Child processes never open a console window: started from a parent without a console (a hidden shell), each
+# console program would get its own window on the screen. With a console, children share it as usual.
+NO_WINDOW = (subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' and not ctypes.windll.kernel32.GetConsoleWindow()
+             else 0)
 
 BUILDS = ["4_6_0_6b23d65a", "4_4_6_bc451c72"]
 RELEASE = "4_6_0_6b23d65a"
@@ -45,16 +51,17 @@ def manifest(build: str) -> dict:
 
 
 SPAM_GUARD_DEFAULTS = {"threshold": "64", "budget": "2", "every_days": "30", "detect": "on", "cut": "on"}
+SCRIPT_WATCH_DEFAULTS = {"top": "10", "every_days": "30"}
 
 
 def parse_ini(text: str) -> dict[str, bool]:
-    values, spam, section = {}, {}, None
+    values, spam, watch, section = {}, {}, {}, None
     for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith(";"):
             continue
         if line.startswith("["):
-            check(line in ("[features]", "[spam_guard]"), f"unknown section {line}")
+            check(line in ("[features]", "[spam_guard]", "[script_watch]"), f"unknown section {line}")
             section = line
             continue
         name, _, value = (part.strip() for part in line.partition("="))
@@ -62,11 +69,17 @@ def parse_ini(text: str) -> dict[str, bool]:
             check(name in SPAM_GUARD_DEFAULTS and name not in spam, f"bad spam_guard line {line}")
             spam[name] = value
             continue
+        if section == "[script_watch]":
+            check(name in SCRIPT_WATCH_DEFAULTS and name not in watch, f"bad script_watch line {line}")
+            watch[name] = value
+            continue
         check(section == "[features]", f"setting outside [features]: {line}")
         check(name not in values and value in ("on", "off"), f"bad line {line}")
         values[name] = value == "on"
     # The spam guard's numbers are written, at the release defaults, exactly when the guard is offered.
     check(spam == (SPAM_GUARD_DEFAULTS if "spam_guard" in values else {}), f"the [spam_guard] section: {spam}")
+    # The script watch's numbers likewise, exactly when the watch is offered.
+    check(watch == (SCRIPT_WATCH_DEFAULTS if "script_watch" in values else {}), f"the [script_watch] section: {watch}")
     return values
 
 
@@ -80,7 +93,7 @@ def main() -> int:
     offered = {n for n, f in m["features"].items() if f.get("state") in hook_overlaps.QUALIFIED}
     expected_named = offered - hook_overlaps.INJECTOR_ONLY
     expected_on = expected_named - hook_overlaps.OBSERVERS - hook_overlaps.EVIDENCE_GATED
-    written = subprocess.run([str(settings), RELEASE], capture_output=True)
+    written = subprocess.run([str(settings), RELEASE], capture_output=True, creationflags=NO_WINDOW)
     check(written.returncode == 0, f"smt_settings {RELEASE} exits 0, got {written.returncode}")
     values = parse_ini(written.stdout.decode("ascii"))
     check(set(values) == expected_named, f"named features differ: {sorted(set(values) ^ expected_named)}")
@@ -90,7 +103,7 @@ def main() -> int:
     words = [0, 0]
     for name in expected_on:
         words[m["features"][name].get("word", 1) - 1] |= m["features"][name]["bit"]
-    mask = subprocess.run([str(settings), RELEASE, "--mask"], capture_output=True, text=True)
+    mask = subprocess.run([str(settings), RELEASE, "--mask"], capture_output=True, text=True, creationflags=NO_WINDOW)
     check(mask.returncode == 0 and mask.stdout.strip() == f"{words[0]:#x},{words[1]:#x}",
           f"the release mask is the manifest's release set: {mask.stdout.strip()} vs {words[0]:#x},{words[1]:#x}")
     cases += 1
@@ -98,21 +111,21 @@ def main() -> int:
     cases += 4
     with tempfile.TemporaryDirectory() as scratch:
         target = Path(scratch) / "stellaris_mt.ini"
-        check(subprocess.run([str(settings), RELEASE, str(target)]).returncode == 0 and target.read_bytes() == written.stdout,
+        check(subprocess.run([str(settings), RELEASE, str(target)], creationflags=NO_WINDOW).returncode == 0 and target.read_bytes() == written.stdout,
               "smt_settings writes the same file to a path")
         check(subprocess.run([str(settings), RELEASE, str(Path(scratch) / "missing" / "x.ini")],
-                             capture_output=True).returncode == 4, "an unwritable path is exit 4")
-    check(subprocess.run([str(settings)], capture_output=True).returncode == 2, "no build id is a usage error")
-    check(subprocess.run([str(settings), "9_9_9_deadbeef"], capture_output=True).returncode == 3, "an unknown build is exit 3")
+                             capture_output=True, creationflags=NO_WINDOW).returncode == 4, "an unwritable path is exit 4")
+    check(subprocess.run([str(settings)], capture_output=True, creationflags=NO_WINDOW).returncode == 2, "no build id is a usage error")
+    check(subprocess.run([str(settings), "9_9_9_deadbeef"], capture_output=True, creationflags=NO_WINDOW).returncode == 3, "an unknown build is exit 3")
     cases += 4
 
     # smt_inject parses `defaults`; this process is not Stellaris, so a parsed request ends at "unsupported executable".
     me = str(os.getpid())
     dll = str(out / "stellaris_mt.dll")
-    check(subprocess.run([str(inject), me, dll, "defaults"], capture_output=True).returncode == 4, "`defaults` is parsed")
-    check(subprocess.run([str(inject), me, dll, "defaults", "0"], capture_output=True).returncode == 4, "`defaults` with chunk 0")
-    check(subprocess.run([str(inject), me, dll, "default"], capture_output=True).returncode == 2, "a misspelling is refused")
-    check(subprocess.run([str(inject), me, dll, "defaults", "0", "research"], capture_output=True).returncode == 2,
+    check(subprocess.run([str(inject), me, dll, "defaults"], capture_output=True, creationflags=NO_WINDOW).returncode == 4, "`defaults` is parsed")
+    check(subprocess.run([str(inject), me, dll, "defaults", "0"], capture_output=True, creationflags=NO_WINDOW).returncode == 4, "`defaults` with chunk 0")
+    check(subprocess.run([str(inject), me, dll, "default"], capture_output=True, creationflags=NO_WINDOW).returncode == 2, "a misspelling is refused")
+    check(subprocess.run([str(inject), me, dll, "defaults", "0", "research"], capture_output=True, creationflags=NO_WINDOW).returncode == 2,
           "`defaults` with a watch choice is refused (the write watch is not a default)")
     cases += 4
 

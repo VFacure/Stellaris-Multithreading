@@ -3,6 +3,7 @@
 The capture uses the real 4.6.0 manifest addresses, so a routine moved in the manifest or a broken attribution rule
 shows up here, but it never needs the game: unwind ranges are written by hand.
 """
+import ctypes
 import json
 from pathlib import Path
 import subprocess
@@ -13,6 +14,11 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from profile_report import build_report, read_samples  # noqa: E402
+
+# Child processes never open a console window: started from a parent without a console (a hidden shell), each
+# console program would get its own window on the screen. With a console, children share it as usual.
+NO_WINDOW = (subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' and not ctypes.windll.kernel32.GetConsoleWindow()
+             else 0)
 
 MANIFEST = json.loads((ROOT / 'research/builds/4_6_0_6b23d65a/manifest.json').read_text(encoding='utf-8'))
 GAME_BASE, SMT_BASE = 0x140000000, 0x7ff800000000
@@ -150,7 +156,7 @@ class ProfileReportTests(unittest.TestCase):
             trace, output = Path(folder) / 'tasks.json', Path(folder) / 'report.json'
             trace.write_text(json.dumps(synthetic_trace()), encoding='utf-8')
             result = subprocess.run([sys.executable, str(ROOT / 'tools/profile_report.py'), '--trace', str(trace),
-                                     '--output', str(output)], capture_output=True, text=True)
+                                     '--output', str(output)], capture_output=True, text=True, creationflags=NO_WINDOW)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn('pathfinding', result.stdout)
             self.assertEqual(json.loads(output.read_text(encoding='utf-8'))['trace']['modifier_flush']['calls'], 2)

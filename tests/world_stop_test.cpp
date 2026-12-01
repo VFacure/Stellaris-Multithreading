@@ -333,7 +333,7 @@ int main(int argc, char** argv) {
     STARTUPINFOA startup{};
     startup.cb = sizeof startup;
     PROCESS_INFORMATION child{};
-    check(CreateProcessA(self, command.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &startup, &child) != 0, "start the cases");
+    check(CreateProcessA(self, command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &child) != 0, "start the cases");
     // A hang is the failure this test exists to catch: the cases get 60 s.
     if (WaitForSingleObject(child.hProcess, 60000) != WAIT_OBJECT_0) {
         TerminateProcess(child.hProcess, 3);
