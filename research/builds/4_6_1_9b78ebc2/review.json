@@ -1,0 +1,206 @@
+{
+  "notes": {
+    "country_write_watch.thread_scratch.tls_slot_offset": "The thread scratch slot moved with the per-thread block: the initializer's `mov ebx, 0x348` and the acquire's `mov r14d, 0x348` both read 0x358 in 4.6.1 (routine_diffs.md).",
+    "routines.economic_container_pass.id_table_rva": "4.6.1 adds a live-id check to the economic pass before each compute: index < [0x2abcf2c] and [0x2abcf20][index] == the item's whole id (0x1844541..0x1844557). economic_batch replays it.",
+    "from_discovery": "Three facts the feature tools' discovery derived for 4.6.1 and the translation could not: the war-plan factory keeps its whole extent (the tool lists no references for it), the random call's source line moved 0x1738 -> 0x1739, and the war distance patch's replacement bytes re-encode its RIP displacement.",
+    "write_tools": "game_epoch and frame_day_batch write their own sections (their notes are fixed text).",
+    "path_cache.load_fixup": "4.6.1's load fixup ends in switch tables that do not decode; path_cache's discovery keeps the whole extent with no reference list (the same convention as game_epoch's load key handler). The DLL hooks its entry only. The record is path_cache.discover() on 4.6.1, saved as research/private/4_6_1_9b78ebc2/path_cache_load_fixup.json."
+  },
+  "set": {
+    "country_write_watch.thread_scratch.tls_slot_offset": "0x358",
+    "routines.economic_container_pass.id_table_rva": "0x2abcf20",
+    "routines.economic_container_pass.id_count_rva": "0x2abcf2c"
+  },
+  "from_discovery": [
+    [
+      "ai_mid_fixes",
+      "war_plan.factory",
+      "ai_mid_fixes.war_plan.factory"
+    ],
+    [
+      "pulse_spread",
+      "random_line",
+      "pulse_spread.random_line"
+    ],
+    [
+      "ai_code_patches",
+      "code_patches[name=ai_war_distance].patched",
+      "code_patches[name=ai_war_distance].patched"
+    ],
+    [
+      "path_cache_load_fixup.json",
+      "",
+      "path_cache.load_fixup"
+    ]
+  ],
+  "write_tools": [
+    "game_epoch",
+    "frame_day_batch"
+  ],
+  "features": {
+    "byte_compare": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Its own routines are unchanged in 4.6.1; its section holds routines that changed, each reviewed (routine_diffs.md)."
+    },
+    "string_equal": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Its own routines are unchanged in 4.6.1; its section holds routines that changed, each reviewed (routine_diffs.md)."
+    },
+    "resource_scale": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Its own routines are unchanged in 4.6.1; its section holds routines that changed, each reviewed (routine_diffs.md)."
+    },
+    "economic_batch": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: 4.6.1 adds a live-id check to the economic pass (index below [0x2abcf2c] and [0x2abcf20][index] equal to the item's id); economic_batch replays it from the adapter's economic_id_check."
+    },
+    "task_trace": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Observer of entries only; one traced body (the economic pass) gained the live-id check."
+    },
+    "task_context": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The per-thread context moved 0x10: flags 0x10668, pointer 0x10670, from the getter's own diff."
+    },
+    "modifier_scratch": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The per-thread scratch moved 0x10: flags 0x10414, entries 0x10420, from the getter's own diff."
+    },
+    "fleet_trace": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Observer of entries only; the ship upkeep kernel changed (registers, an id check); every kernel re-derived."
+    },
+    "fleet_parallel_grain": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Its patch is unchanged; the section also holds the war distance patch, reviewed."
+    },
+    "combat_no_copy": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Its patch is unchanged; the section also holds the war distance patch, reviewed."
+    },
+    "ai_war_distance": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The war score routine's per-thread offsets moved 0x10; the patched window is the same instructions and its replacement bytes were re-encoded by ai_code_patches' discovery."
+    },
+    "ai_survey_monthly": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Its patch is unchanged; the section also holds the war distance patch, reviewed."
+    },
+    "weekly_jobs": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Its evidence site sits in the daily update, which changed only in source lines."
+    },
+    "research_cadence": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Its evidence site sits in the country daily update, which changed only in one source line."
+    },
+    "save_fast_writer": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The lexer rebuild's table bound grew (0x2d4c80 to 0x2d4fe0); save_writer's check re-derives every fact."
+    },
+    "fleet_intel_cache": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The two path searches' scratch size moved 0x368 to 0x378; the cache keys on their call sites only; discovery matches every fact."
+    },
+    "mimalloc_heap": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The modifier link pass changed in one source line; heap_swap's discovery matches every fact."
+    },
+    "freed_block_guard": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Part of mimalloc_heap's section, reviewed (one source line in the link pass)."
+    },
+    "colony_monthly_batch": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The monthly pass changed one field offset it does not read (0x1b28 to 0x1b30) and one source line; it is hooked at its entry around the original."
+    },
+    "pop_jobs_node_batch": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Shares the colony batch's rebuild hook; the colony section is reviewed."
+    },
+    "modifier_coalesce": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Listens to the game epoch, whose load key handler changed (one more key token, tables); re-derived."
+    },
+    "path_day_cache": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Its evidence sites sit in path searches whose scratch size moved; path_cache's discovery matches."
+    },
+    "cursor_eta_throttle": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Shares the path request hook; path_cache's discovery matches."
+    },
+    "route_line_throttle": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Shares the path request hook; path_cache's discovery matches."
+    },
+    "path_keep_days": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The load fixup changed (frame layout, a new virtual check); it is hooked at its entry around the original; its record is path_cache's discovery."
+    },
+    "ai_colony_ships": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The ai_mid_fixes section's war plan routines changed; ai_mid_fixes' discovery matches every fact."
+    },
+    "ai_construction_ships": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The ai_mid_fixes section's war plan routines changed; ai_mid_fixes' discovery matches every fact."
+    },
+    "ai_boss_threat_floor": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The ai_mid_fixes section's war plan routines changed; ai_mid_fixes' discovery matches every fact."
+    },
+    "ai_opportunist_wars": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The ai_mid_fixes section's war plan routines changed; ai_mid_fixes' discovery matches every fact."
+    },
+    "ai_war_plan_check": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The war score's per-thread offsets moved 0x10 and the action factory switch gained one case; the declare-war action type and vtable re-derive unchanged."
+    },
+    "pulse_spread": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The routines it hooks or reads changed only in source line numbers passed to the engine's log, assert or random calls. The random call's line moved 0x1738 to 0x1739 (pulse_spread's discovery)."
+    },
+    "ai_threat_day_cache": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Two AI call sites' routine changed; threat_cache's discovery re-derives all nine sites and matches."
+    },
+    "save_split": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The gamestate writer changed in two source lines; all 71 sections re-derive."
+    },
+    "research_split": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The split enablers' generator moved its per-thread offsets 0x10 (the DLL reads none of them)."
+    },
+    "piece_research": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The split enablers' generator moved its per-thread offsets 0x10 (the DLL reads none of them)."
+    },
+    "piece_projects": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Its candidate changed in its switch tables only; the split enablers are reviewed."
+    },
+    "piece_diplomacy": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The split enablers are reviewed; its candidate is unchanged."
+    },
+    "piece_detection": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: Its candidate changed in source lines only; the split enablers are reviewed."
+    },
+    "ships_monthly": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The routines it hooks or reads changed only in source line numbers passed to the engine's log, assert or random calls."
+    },
+    "spam_guard": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The routines it hooks or reads changed only in source line numbers passed to the engine's log, assert or random calls. spam_guard's check re-derives every fact."
+    },
+    "country_write_watch": {
+      "state": "standalone passed",
+      "note": "4.6.1, reviewed: The thread scratch slot moved 0x348 to 0x358 (its initializer and acquire); every fact re-derived."
+    }
+  }
+}

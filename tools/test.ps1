@@ -9,6 +9,9 @@ param(
     [switch]$SkipInjectionTest
 )
 $ErrorActionPreference = 'Stop'
+# The fixture tests name engine addresses as 4.6.0 has them; on a later build tests/relocated_routine.hpp finds each one's
+# place through tests/ported_addresses.generated.hpp, keyed by this build id.
+$env:SMT_TEST_BUILD = $BuildId
 $projectRoot = (Resolve-Path -LiteralPath "$PSScriptRoot\..").Path
 $out = (Resolve-Path -LiteralPath $BuildDirectory).Path
 # The reviewed manifest decides which feature tests apply to this build.

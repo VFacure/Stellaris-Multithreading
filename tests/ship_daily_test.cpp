@@ -22,6 +22,7 @@
 #include <random>
 #include <thread>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* message) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(1); }
@@ -38,8 +39,8 @@ constexpr std::size_t ship_size = 0x1400, fleet_size = 0x900, country_size = 0x3
 // Fields the engine routines read outside the reviewed layout (evidence: the disassembly in research/Fleet Performance.md).
 constexpr std::size_t ship_alive_vtable = 0x40, ship_design_iface = 0x518, ship_component = 0xa44, ship_exp = 0xea8,
                       country_rules = 0x2ee8, rules_flags = 0x80, component_flags = 0x100;
-constexpr std::uint64_t rva_game_state = 0x3340908, rva_null_country = 0x333ee98;
-constexpr std::uint64_t rva_exp_veteran = 0x337d480, rva_exp_experienced = 0x337d488, rva_exp_elite = 0x337d490;
+const std::uint64_t rva_game_state = P(0x3340908), rva_null_country = P(0x333ee98);
+const std::uint64_t rva_exp_veteran = P(0x337d480), rva_exp_experienced = P(0x337d488), rva_exp_elite = P(0x337d490);
 
 struct World {
     std::vector<unsigned char> ships, fleets, countries, combat;
@@ -110,7 +111,7 @@ static void bind_world(int w) {
     World& W = worlds[w];
     put<void*>(image + L->fleet_registry_rva, W.fleet_registry);
     put<void*>(image + L->null_fleet_rva, W.null_fleet);
-    put<void*>(image + 0x3340f38, W.country_registry);  // checked against the weekly AI layout in main
+    put<void*>(image + P(0x3340f38), W.country_registry);  // checked against the weekly AI layout in main
     put<void*>(image + rva_null_country, W.null_country);
 }
 
@@ -253,7 +254,7 @@ int main(int argc, char** argv) {
           (build->features & smt::weekly_ai), "named build offers both ship daily features and weekly AI");
     L = &build->ship_daily;
     const smt::WeeklyAiLayout& wk = build->weekly_ai;
-    check(wk.country_registry_global_rva == 0x3340f38 && wk.game_state_global_rva == rva_game_state,
+    check(wk.country_registry_global_rva == P(0x3340f38) && wk.game_state_global_rva == rva_game_state,
           "the weekly AI globals the owner chain and the update read");
 
     FILE* input = std::fopen(argv[2], "rb");
@@ -284,7 +285,7 @@ int main(int argc, char** argv) {
     for (auto& c : code) std::memcpy(image + c.rva, c.bytes.data(), c.bytes.size());
     // The regen routine's second caller (0xdd0409 on 4.6.0, outside the update): a real call to it in the image, so a
     // return address after it is refused for lying outside the update, not for the bytes.
-    constexpr std::uint64_t other_regen_call = 0xdd0409;
+    const std::uint64_t other_regen_call = 0xdd0409;
     image[other_regen_call] = 0xe8;
     const auto other_rel = static_cast<std::int32_t>(static_cast<std::int64_t>(L->regen.rva) - static_cast<std::int64_t>(other_regen_call + 5));
     std::memcpy(image + other_regen_call + 1, &other_rel, 4);
@@ -318,10 +319,10 @@ int main(int argc, char** argv) {
 
     // Stubs at every callee the four routines reach outside themselves.
     std::map<std::uint64_t, const void*> stubs = {
-        {0xdcadb0, reinterpret_cast<const void*>(&stub_regen_rate)}, {0xe40d40, reinterpret_cast<const void*>(&stub_modifier)},
-        {0x2d3750, reinterpret_cast<const void*>(&stub_modifier_bonus)}, {0xa621c0, reinterpret_cast<const void*>(&stub_year)},
-        {0xa62140, reinterpret_cast<const void*>(&stub_day)}, {0x883050, reinterpret_cast<const void*>(&stub_zero)},
-        {0xdb2df0, reinterpret_cast<const void*>(&stub_zero)}, {0xdb33c0, reinterpret_cast<const void*>(&stub_zero)}};
+        {P(0xdcadb0), reinterpret_cast<const void*>(&stub_regen_rate)}, {P(0xe40d40), reinterpret_cast<const void*>(&stub_modifier)},
+        {P(0x2d3750), reinterpret_cast<const void*>(&stub_modifier_bonus)}, {P(0xa621c0), reinterpret_cast<const void*>(&stub_year)},
+        {P(0xa62140), reinterpret_cast<const void*>(&stub_day)}, {P(0x883050), reinterpret_cast<const void*>(&stub_zero)},
+        {P(0xdb2df0), reinterpret_cast<const void*>(&stub_zero)}, {P(0xdb33c0), reinterpret_cast<const void*>(&stub_zero)}};
     for (auto& c : code)
         for (std::uint64_t target : c.calls) {
             bool own = false;

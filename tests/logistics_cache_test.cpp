@@ -24,6 +24,7 @@
 #include <set>
 #include <thread>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* message) {
     // _Exit: a failure may come from a worker, or while the pool still runs; nothing is torn down.
@@ -34,8 +35,8 @@ template <class T> static void put(unsigned char* p, T v) { std::memcpy(p, &v, s
 struct Code { std::uint64_t rva; std::vector<unsigned char> bytes; std::vector<std::uint64_t> calls, globals; };
 
 // The routine's four results (rip externals of the routine; checked against the fixture in main) and its callees.
-constexpr std::uint64_t rva_hostile = 0x337e8b0, rva_friendly = 0x337e888, rva_own = 0x337e8a0;
-constexpr std::uint64_t rva_relation[3] = {0x7e5a40, 0x7cfbf0, 0x7fb540};
+const std::uint64_t rva_hostile = P(0x337e8b0), rva_friendly = P(0x337e888), rva_own = P(0x337e8a0);
+const std::uint64_t rva_relation[3] = {P(0x7e5a40), P(0x7cfbf0), P(0x7fb540)};
 constexpr std::uint64_t factor_docked = 0x1111, factor_hostile = 0x2222, factor_friendly = 0x3333, factor_own = 0x4444;
 
 constexpr int country_count = 24, system_count = 60, fleet_count = 400, workers = 4, runs = 40;
@@ -320,7 +321,7 @@ int main(int argc, char** argv) {
     place_stub(rva_relation[0], reinterpret_cast<const void*>(&stub_relation<0>));
     place_stub(rva_relation[1], reinterpret_cast<const void*>(&stub_relation<1>));
     place_stub(rva_relation[2], reinterpret_cast<const void*>(&stub_relation<2>));
-    constexpr std::uint64_t other_site = 0xdac01d;  // the record routine's call (the pass's serial path; discovery evidence)
+    const std::uint64_t other_site = P(0xdac01d);  // the record routine's call (the pass's serial path; discovery evidence)
     at_site = place_call(L->site - 5);
     at_other = place_call(other_site - 5);
     place_stub(L->driver.rva, reinterpret_cast<const void*>(&stand_in_driver));

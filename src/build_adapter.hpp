@@ -648,6 +648,9 @@ struct BuildAdapter {
     GameEpochLayout game_epoch;
     FrameDayBatchLayout frame_day_batch;
     SpamGuardLayout spam_guard;
+    // Since 4.6.1 the economic container pass skips an item whose id is not live in the engine's id table (a global
+    // array pointer and its count); 0 on builds without the check.
+    struct { std::uintptr_t id_table_rva=0, id_count_rva=0; } economic_id_check;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

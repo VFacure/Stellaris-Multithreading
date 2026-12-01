@@ -51,7 +51,9 @@ from capstone import x86
 ENABLER_ROUTINES = ('build', 'post', 'post_or_destroy', 'scratch_init', 'default_constructor', 'null_destructor',
                     'base_deleting_destructor', 'operator_new', 'generator', 'batch_generator', 'scoped_seed',
                     'kill_check', 'alive_check')
-SEED_WORD, COUNTER_WORD = 0x334de0c, 0x334de08
+# The main random generator's counter and seed words and the counter's copy: the manifest's write-watch globals
+# `random_state` (counter, then seed 4 bytes on) and `random_last`. Set from the manifest in main (4.6.0 values here).
+SEED_WORD, COUNTER_WORD, COUNTER_COPY = 0x334de0c, 0x334de08, 0x3381b78
 
 
 class Facts(Exception):
@@ -234,7 +236,7 @@ def closure(image, root, limit=200000):
 
 
 def check_random(image, e, manifest, report):
-    words = {SEED_WORD: 'seed', COUNTER_WORD: 'counter', 0x3381b78: 'counter copy'}
+    words = {SEED_WORD: 'seed', COUNTER_WORD: 'counter', COUNTER_COPY: 'counter copy'}
     touching = {}
     for word in words:
         for ins in image.rip_references(word):
@@ -309,6 +311,10 @@ def main():
     args = parser.parse_args()
     manifest = json.loads(Path(args.manifest).read_text(encoding='utf-8'))
     e = manifest['split_enablers']
+    global SEED_WORD, COUNTER_WORD, COUNTER_COPY
+    words = {g['name']: int(g['rva'], 16) for g in manifest['country_write_watch']['globals']}
+    COUNTER_WORD, COUNTER_COPY = words['random_state'], words['random_last']
+    SEED_WORD = COUNTER_WORD + 4
     report = {'build_id': manifest['build_id']}
     try:
         image = Image(args.exe, manifest['executable']['sha256'])

@@ -57,7 +57,10 @@ def find_in(image: "mto.Image", routine: int, needle: bytes) -> int:
 
 
 def main() -> int:
-    exe = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(mto.DEFAULT_EXE)
+    # The note is about 4.6.0: its own executable, wherever a copy is kept (the installed game may be a later build).
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+    from builds import executable_for
+    exe = Path(sys.argv[1]) if len(sys.argv) > 1 else (executable_for('4_6_0_6b23d65a') or Path(mto.DEFAULT_EXE))
     if not exe.exists():
         print("test_main_thread_offload: skipped, no Stellaris 4.6.0 on this machine")
         return 0

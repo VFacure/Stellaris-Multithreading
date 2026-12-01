@@ -7,7 +7,8 @@
     "file_size": 47317112,
     "machine": "0x8664",
     "image_size": 61132800,
-    "timestamp": 1794555372
+    "timestamp": 1794555372,
+    "steam_depots": "BuildID 26639410 (installed 2026-11-23, replaced by 4.6.1 on 2026-12-01): 281991 4115377393055625901, 281992 8098094127569220956"
   },
   "routines": {
     "byte_compare": {
@@ -35729,7 +35730,10 @@
     ],
     "writer_clone_size": "0x20",
     "file_clone_size": "0xa0",
-    "blob_clone_size": "0x18"
+    "blob_clone_size": "0x18",
+    "evidence": {
+      "token_registry": "0x185940"
+    }
   },
   "split_enablers": {
     "note": "A7 option 1. Checked by tools/split_enablers.py; see research/Country Daily Split.md, A7.",
@@ -35866,7 +35870,8 @@
     "null_country_global_rva": "0x333ee98",
     "country_type_offset": "0x2ee8",
     "type_flag_offset": "0x86",
-    "type_flag_mask": "0x1"
+    "type_flag_mask": "0x1",
+    "access_flag_rva": "0x3341108"
   },
   "game_epoch": {
     "load_key": {

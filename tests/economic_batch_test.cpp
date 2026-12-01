@@ -14,6 +14,19 @@
 #include <climits>
 
 static void check(bool v,const char* why) {if(!v){std::fprintf(stderr,"FAIL: %s\n",why);std::exit(1);}}
+// 4.6.1's pass checks each item's id against the engine's live-id table (a count and a table pointer it loads RIP-relative).
+// The test owns both: every item's id is live except those with index%5==3, which the native routine and the batch must
+// both skip. On a build without the check the table is not read and every item is live.
+static bool live_check=false;
+static std::uint32_t live_ids[1024];
+static const std::uint32_t* live_table=live_ids;
+static std::uint32_t live_count=1024;
+static bool live(int index){return !live_check || index%5!=3;}
+static smt::EconomicBatchPolicy policy(smt::EconomicCompute compute,std::int32_t cap) {
+    smt::EconomicBatchPolicy p{compute,cap};
+    if(live_check){p.id_table=&live_table;p.id_count=&live_count;}
+    return p;
+}
 template<class T> static void put(void* p,std::size_t off,T value){std::memcpy(static_cast<std::byte*>(p)+off,&value,sizeof(value));}
 template<class T> static T get(const void* p,std::size_t off){T value;std::memcpy(&value,static_cast<const std::byte*>(p)+off,sizeof(value));return value;}
 struct alignas(8) Block {std::byte bytes[64]{};};
@@ -43,7 +56,7 @@ struct Model {
         }
     }
     void verify() {
-        for(int i=0;i<total;++i)check(outputs[i].calls==(i%7==0?0:1),"missing, duplicate, or wrong output callback");
+        for(int i=0;i<total;++i)check(outputs[i].calls==((i%7==0 || !live(i))?0:1),"missing, duplicate, or wrong output callback");
         check(outputs.back().calls==0,"output bounds");
         check(call_errors==0,"fixed point scale argument");
     }
@@ -181,11 +194,30 @@ int main(int argc,char** argv) {
     const smt::BuildAdapter* build=smt::find_build_id(argv[1]);check(build,"named build is reviewed");
     FILE* f=std::fopen(argv[2],"rb");check(f,"open fixture");
     char magic[8];check(std::fread(magic,1,8,f)==8 && std::memcmp(magic,"SMTECO01",8)==0,"fixture magic");
-    auto* code=static_cast<unsigned char*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));check(code,"allocate fixture");
-    check(std::fread(code,1,0xc9,f)==0xc9,"read wrapper");std::fclose(f);
-    check(smt::routine_matches(build->economic_batch,code,0xc9),"economic fixture fingerprint matches the named build");
+    // The harness variant, by the reviewed routine's size: where the callback call is, and (4.6.1) where the live-id
+    // count and table are loaded (each instruction's displacement and end).
+    struct Variant {std::size_t size,call;int count_disp,count_end,table_disp,table_end;};
+    const Variant variants[]={{0xc9,0x94,0,0,0,0},{0xe8,0xaf,0x83,0x87,0x8f,0x93}};
+    const Variant* variant=nullptr;
+    for(const auto& v:variants)if(v.size==build->economic_batch.size)variant=&v;
+    check(variant,"a harness variant for the reviewed routine's size");
+    // One page of code, then one page of data the routine's RIP loads reach: the live count and the table pointer.
+    auto* code=static_cast<unsigned char*>(VirtualAlloc(nullptr,8192,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));check(code,"allocate fixture");
+    check(std::fread(code,1,variant->size,f)==variant->size,"read wrapper");std::fclose(f);
+    check(smt::routine_matches(build->economic_batch,code,variant->size),"economic fixture fingerprint matches the named build");
     std::printf("Fixture build: %s\n",build->id);
-    std::int32_t disp=512-(0x94+5);std::memcpy(code+0x95,&disp,4);
+    live_check=variant->count_disp!=0;
+    check(live_check==(build->economic_id_check.id_table_rva!=0),"the adapter names the live-id table exactly when the routine reads it");
+    for(int i=0;i<1024;++i)live_ids[i]=live(i)?(std::uint32_t(i==0||i%7==0?0xffffff:i)|0xa5000000u):0;
+    for(int i=0;i<8;++i)if(live(i))live_ids[i]=std::uint32_t(i)|0xa5000000u;  // the mutation model's ids
+    if(live_check) {
+        unsigned char* data=code+4096;
+        std::memcpy(data,&live_count,4);std::memcpy(data+8,&live_table,8);
+        const std::int32_t count_disp=static_cast<std::int32_t>(4096-variant->count_end);
+        const std::int32_t table_disp=static_cast<std::int32_t>(4096+8-variant->table_end);
+        std::memcpy(code+variant->count_disp,&count_disp,4);std::memcpy(code+variant->table_disp,&table_disp,4);
+    }
+    std::int32_t disp=static_cast<std::int32_t>(512-(variant->call+5));std::memcpy(code+variant->call+1,&disp,4);
     code[512]=0x48;code[513]=0xb8;
     auto pointer=reinterpret_cast<std::uintptr_t>(&compute);std::memcpy(code+514,&pointer,8);
     code[522]=0xff;code[523]=0xe0;
@@ -197,12 +229,12 @@ int main(int argc,char** argv) {
     for(int n : {0,1,7,31,32,33,127,513})for(int chunk:{1,7,32,128})for(int workers:{1,2,4}) {
         Model baseline(n,chunk),unchanged(n,chunk),bounded(n,chunk),entry(n,chunk),entry_bounded(n,chunk);
         auto run=[&](Model& m,int mode) {
-            smt::economic_policy={compute,mode==4?5:0};
+            smt::economic_policy=policy(compute,mode==4?5:0);
             std::vector<std::thread> pool;
             for(int i=0;i<workers;++i)pool.emplace_back([&m,mode,original]{
                 if(mode==0)original(m.callable.bytes);
                 else if(mode>=3)smt::economic_batch_entry(m.callable.bytes);
-                else smt::run_economic_container_batch(m.callable.bytes,{compute,mode==1?0:5});
+                else smt::run_economic_container_batch(m.callable.bytes,policy(compute,mode==1?0:5));
             });
             for(auto& t:pool)t.join();m.verify();
         };
@@ -213,7 +245,7 @@ int main(int argc,char** argv) {
         ++scenarios;
     }
     const auto selection_cases=check_entry_selection();
-    smt::economic_policy={compute,0};
+    smt::economic_policy=policy(compute,0);
     std::vector<Snapshot> baseline_mutations;
     for(int mode=1;mode<=8;++mode)for(int chunk:{1,2,3,8})baseline_mutations.push_back(run_mutation(original,mode,chunk));
     check(MH_Initialize()==MH_OK,"initialize economic fixture hook");
@@ -229,15 +261,17 @@ int main(int argc,char** argv) {
     // A callback that changes the ledger count exposes why chunk capping is
     // not generally equivalent without a recovered callback contract. Native
     // retains the initial count for all six items; a cap refreshes it sooner.
+    // (With the live-id check, an item whose id is not live is skipped either way: count only the live ones.)
+    const auto live_among=[](int n){std::size_t k=0;for(int i=0;i<n;++i)k+=live(i);return k;};
     const auto native_visibility=run_mutation(smt::original_economic,3,8);
-    check(native_visibility.events.size()==6,"native count is cached for the batch");
+    check(native_visibility.events.size()==live_among(6),"native count is cached for the batch");
     for(int cap:{1,5}) {
-        smt::economic_policy={compute,cap};
+        smt::economic_policy=policy(compute,cap);
         const auto capped_visibility=run_mutation(original,3,8);
-        check(capped_visibility.events.size()==std::size_t(cap) && capped_visibility!=native_visibility,
+        check(capped_visibility.events.size()==live_among(cap) && capped_visibility!=native_visibility,
               "synthetic witness: chunk cap changes callback-visible reload cadence");
     }
-    smt::economic_policy={compute,0};
+    smt::economic_policy=policy(compute,0);
     // These rejected bounds terminate in the native routine without touching
     // context. Exercise genuine fallback through the installed trampoline.
     for(int chunk:{0,-1,1<<21}) {

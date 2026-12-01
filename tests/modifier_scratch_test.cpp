@@ -37,11 +37,14 @@ constexpr Harness harnesses[]={
      0x15,0x4f,0x78,0x7f,0xb3,0xbd,{0,0,0},0xd7,0x117,0x160,0x19e,0x1f1,0,480},
     {"8d46b3f9e21412ad0c49305a53196c94e40a9931f1acc56ac8fd880d7d34c338",548,
      0x13,0x49,0x78,0x7f,0xb7,0,{0xc4,0x100,0x120},0xdc,0x13f,0x188,0x1c6,0x21f,0x10,0x1d0},
+    // 4.6.1: the 548-byte getter with its per-thread offsets moved 0x10 in place; every patch point is the same.
+    {"be8a3e339e6bd9191ef719778d0dbab690044236406c15537b40ec71a69288b1",548,
+     0x13,0x49,0x78,0x7f,0xb7,0,{0xc4,0x100,0x120},0xdc,0x13f,0x188,0x1c6,0x21f,0x10,0x1d0},
 };
 static smt::ModifierScratchLayout layout{};
 static const Harness* harness=nullptr;
 struct Model {
-    alignas(8) Bytes<0x10600> tls;
+    alignas(8) Bytes<0x10800> tls;   // 4.6.1's inline cache ends at 0x10608
     alignas(8) Bytes<24> descriptor;
     alignas(8) Bytes<80> owner;
     alignas(8) Bytes<16> allocator,callback;

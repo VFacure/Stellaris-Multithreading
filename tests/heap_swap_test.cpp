@@ -37,6 +37,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const std::string& message) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message.c_str()); std::exit(1); }
@@ -158,20 +159,20 @@ int main(int argc, char** argv) {
     // The engine's world: its heap handle and imports, its errno and new-handler helpers.
     HANDLE heap = HeapCreate(0, 0, 0);
     const std::map<std::uint64_t, const void*> imports = {
-        {0x23e8690, reinterpret_cast<const void*>(&counting_alloc)}, {0x23e8688, reinterpret_cast<const void*>(&counting_free)},
-        {0x23e8720, reinterpret_cast<const void*>(&counting_realloc)}, {0x23e8310, reinterpret_cast<const void*>(&counting_size)},
-        {0x23e8420, reinterpret_cast<const void*>(&GetLastError)}};
+        {P(0x23e8690), reinterpret_cast<const void*>(&counting_alloc)}, {P(0x23e8688), reinterpret_cast<const void*>(&counting_free)},
+        {P(0x23e8720), reinterpret_cast<const void*>(&counting_realloc)}, {P(0x23e8310), reinterpret_cast<const void*>(&counting_size)},
+        {P(0x23e8420), reinterpret_cast<const void*>(&GetLastError)}};
     std::unique_ptr<relocated::Routine> loaded[5];
     unsigned char* entries[5] = {};
     const int order[5] = {0, 1, 3, 4, 2};  // _realloc_base last: it calls _malloc_base and _free_base
     for (int r : order) {
         loaded[r] = std::make_unique<relocated::Routine>();
         auto& routine = *loaded[r];
-        routine.bind(0x220b618, reinterpret_cast<const void*>(&zero));
-        routine.bind(0x220b65c, reinterpret_cast<const void*>(&zero));
-        routine.bind(0x21fa17c, reinterpret_cast<const void*>(&errno_location));
-        routine.bind(0x21e8e3c, reinterpret_cast<const void*>(&invalid_parameter));
-        routine.bind(0x21fa0c4, reinterpret_cast<const void*>(&map_os_error));
+        routine.bind(P(0x220b618), reinterpret_cast<const void*>(&zero));
+        routine.bind(P(0x220b65c), reinterpret_cast<const void*>(&zero));
+        routine.bind(P(0x21fa17c), reinterpret_cast<const void*>(&errno_location));
+        routine.bind(P(0x21e8e3c), reinterpret_cast<const void*>(&invalid_parameter));
+        routine.bind(P(0x21fa0c4), reinterpret_cast<const void*>(&map_os_error));
         if (r == 2) {
             routine.bind(layout.malloc_base.rva, entries[0]);
             routine.bind(layout.free_base.rva, entries[3]);

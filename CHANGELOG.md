@@ -3,6 +3,29 @@
 Versions start at 0.01. Each build handed over for a live test bumps the version by 0.01, and 1.0 is the official
 public release.
 
+## 1.1 (2026-12-01)
+
+- **Stellaris 4.6.1 is supported**, beside 4.6.0, with every feature of 1.0.
+  - Steam updated the game to 4.6.1 (Corona Borealis, 419c) on 2026-12-01. 1.0 recognized the new executable as unknown
+    and switched itself off, as designed.
+  - 97% of the game's routines are the same code at new addresses.
+  - The changes that matter to the extension:
+    - the per-thread context grew 16 bytes, so three layout values moved;
+    - the economic pass now skips items whose id is no longer live, and `economic_batch` makes the same check on 4.6.1;
+    - a dozen routines changed only in the source line numbers they pass to the engine's logging and random calls.
+  - Every change was diffed and reviewed, and every feature tool re-derived its facts on 4.6.1.
+  - Details: `research/builds/4_6_1_9b78ebc2/RECOVERY.md`.
+- **Porting to the next game update is one command:** `tools/port_new_build.py`.
+  - It maps the previous build onto the new one, translates the reviewed manifest, and diffs every changed routine.
+  - It runs every feature tool against the result, and reports per feature what is unchanged, what needs review, and
+    what changed.
+  - Reviewed decisions live in `review.json` beside the manifest, so a re-run keeps them.
+  - `VERSION_MAINTENANCE.md` opens with the short checklist.
+- **The installer keeps a copy of each supported game build.** It goes in
+  `Documents\Paradox Interactive\Stellaris\stellaris_mt_exe_archive`, so the next update always has the previous
+  executable to port from. Today's 4.6.0 copy had to be recovered from Steam's download cache. Each build's manifest
+  also records its Steam depot manifests, for re-downloading.
+
 ## 1.0 (2026-12-01)
 
 The first stable public release. Every feature below and in the earlier entries is in it, on by default, for

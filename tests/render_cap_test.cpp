@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* message) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(1); }
@@ -41,8 +42,8 @@ static Routine read_routine(FILE* input) {
 // ---- the engine world RenderFrame touches ---------------------------------------------------------------------------
 // global 0x3341140 -> app object: +0x140 the renderer, +0x5d0 the "inside RenderFrame" byte it sets and restores.
 // renderer: vtable slot 14 (+0x70) returns an object whose +0x60 holds an object with vtable slot 7 (+0x38).
-constexpr std::uint64_t rva_app = 0x3341140, rva_once = 0x3382038, rva_iat_once = 0x23e84b8, rva_iat_counter = 0x23e84b0,
-                        rva_draw = 0x1bfe850;
+const std::uint64_t rva_app = P(0x3341140), rva_once = P(0x3382038), rva_iat_once = P(0x23e84b8), rva_iat_counter = P(0x23e84b0),
+                        rva_draw = P(0x1bfe850);
 static unsigned char app[0x600];
 static int draws = 0, presents = 0, flag_wrong = 0;
 static void stub_draw(void* renderer, int) {

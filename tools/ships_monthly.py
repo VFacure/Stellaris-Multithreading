@@ -81,7 +81,7 @@ def main():
              f'test byte ptr [rax + {h("type_flag_offset"):#x}], {h("type_flag_mask")}' in text, "the pair waits for the owner type's flag")
         flag_test = next(i for i in window if i.mnemonic == 'test' and i.op_str.startswith('byte ptr [rax + '))
         need(flag_test.address < navy and update < flag_test.address, 'the flag is tested between the update and the pair')
-        access = [i for i in window if image.rip(i) == 0x3341108 and i.mnemonic == 'mov' and i.op_str.startswith('byte ptr')]
+        access = [i for i in window if image.rip(i) == h('access_flag_rva') and i.mnemonic == 'mov' and i.op_str.startswith('byte ptr')]
         need(len(access) >= 2 and access[0].address < update and access[-1].address > growth,
              'the game state access byte is set before the update and restored after the pair')
         # The fleet class.

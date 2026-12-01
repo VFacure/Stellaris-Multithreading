@@ -32,7 +32,7 @@ def discovery(exe):
     from binary_query import Binary
     manifest = json.loads(MANIFEST.read_text(encoding='utf-8'))
     binary = Binary(exe, expected_sha256=manifest['executable']['sha256'])
-    facts, problems = save_sections.derive(binary)
+    facts, problems = save_sections.derive(binary, manifest)
     check(not problems and not save_sections.check_layout(manifest), f'discovery: the instructions give no problem ({problems})')
     held = manifest['save_sections']
     check(not save_sections.compare(facts, held), 'discovery: the manifest matches the instructions')
@@ -130,7 +130,9 @@ def verdicts():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--exe', default=r'D:\SteamLibrary\steamapps\common\Stellaris\stellaris.exe')
+    # The manifest is 4.6.0's: its own executable, wherever a copy is kept (the installed game may be newer).
+    from builds import executable_for
+    parser.add_argument('--exe', default=str(executable_for('4_6_0_6b23d65a') or 'missing.exe'))
     args = parser.parse_args()
     caught = discovery(args.exe) if Path(args.exe).exists() else None
     listed = verdicts()

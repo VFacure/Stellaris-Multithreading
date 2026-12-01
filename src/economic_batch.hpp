@@ -13,6 +13,10 @@ struct EconomicBatchPolicy {
     // 0 preserves vanilla chunk size. A positive cap also changes when the
     // batch reloads context/count; real callback compatibility is unqualified.
     std::int32_t maximum_chunk;
+    // The engine's live-id table (4.6.1 and later): an item is computed only when its index is below *id_count and
+    // (*id_table)[index] equals its whole id, read for each item as the engine does. Both null on earlier builds.
+    const std::uint32_t* const* id_table = nullptr;
+    const std::uint32_t* id_count = nullptr;
 };
 // Only reassigns work already admitted to this native parallel phase. Existing
 // engine workers execute it; no second worker pool or game-rule changes.

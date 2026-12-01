@@ -26,12 +26,17 @@ from binary_query import Binary
 from code_patches import rip_users, routine_of, string_rva, text_section
 from extract_test_kernels import externals
 
-WRITER = 0x2E0C80
-WRITER_SLOT = 0x2522C20
-LOAD_KEY_SLOT = WRITER_SLOT + 0x10
-WRITE_KEY = 0x1D61DE0
-TABLE_BUILDER_SITE = 0xA9ABC0
 MIN_SHARED_KEYS = 30
+
+
+def anchors(binary, manifest):
+    """The writer (the save sections' gamestate writer), its vtable slot (the one data word holding its address), the
+    routine it writes each section key with (its most frequent call right after `mov edx, <key>`), and the pathfinding
+    table builder's call site (the reviewed evidence). 4.6.0: 0x2e0c80, 0x2522c20, 0x1d61de0, 0xa9abc0."""
+    from save_sections import writer_anchors
+    writer = int(manifest['save_sections']['writer']['rva'], 16)
+    slot, write_key = writer_anchors(binary, writer)
+    return writer, slot, write_key, int(manifest['game_epoch']['evidence']['table_builder_site'], 16)
 
 
 def record(binary, start, size):
@@ -50,8 +55,10 @@ def decode(binary, start, size):
     return list(binary.cs.disasm(binary.read(start, size), start))
 
 
-def derive(binary):
+def derive(binary, manifest):
     problems = []
+    WRITER, WRITER_SLOT, WRITE_KEY, TABLE_BUILDER_SITE = anchors(binary, manifest)
+    LOAD_KEY_SLOT = WRITER_SLOT + 0x10
     text_rva, text = text_section(binary)
     slot = binary.read(LOAD_KEY_SLOT, 8)
     load_key = struct.unpack('<Q', slot)[0] - binary.pe.OPTIONAL_HEADER.ImageBase if slot else 0
@@ -98,7 +105,7 @@ def main():
     args = p.parse_args()
     manifest = json.loads(Path(args.manifest).read_text(encoding='utf-8'))
     binary = Binary(args.exe, expected_sha256=manifest['executable']['sha256'])
-    facts, problems = derive(binary)
+    facts, problems = derive(binary, manifest)
     if not problems and args.write:
         manifest['game_epoch'] = facts
         Path(args.manifest).write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8', newline='\n')

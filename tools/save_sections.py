@@ -41,10 +41,7 @@ from code_patches import routine_of
 from extract_test_kernels import externals
 
 ROOT = Path(__file__).resolve().parents[1]
-WRITER = 0x2E0C80
-WRITER_SLOT = 0x2522C20
-WRITE_KEY = 0x1D61DE0
-TOKEN_REGISTRY, TOKEN_REGISTER = 0x185940, 0x1D5FC00
+MIN_KEYS = 30
 REGISTERS = dict(rax=0, rcx=1, rdx=2, rbx=3, rsp=4, rbp=5, rsi=6, rdi=7, r8=8, r9=9, r10=10, r11=11, r12=12,
                  r13=13, r14=14, r15=15)
 # Op kinds, in save_split.hpp's SaveSectionOp order.
@@ -69,9 +66,50 @@ def rip_target(ins):
     return None
 
 
-def token_names(binary):
+def writer_anchors(binary, writer):
+    """The gamestate writer's vtable slot (the one aligned data word holding its address) and the routine it writes
+    each section key with (its most frequent direct call right after `mov edx, <key>`). On 4.6.0: 0x2522c20 and
+    0x1d61de0."""
+    from collections import Counter
+    word = struct.pack('<Q', binary.pe.OPTIONAL_HEADER.ImageBase + writer)
+    slots = []
+    for section in binary.pe.sections:
+        if section.Characteristics & 0x20000000:
+            continue
+        data = section.get_data()
+        at = data.find(word)
+        while at >= 0:
+            if at % 8 == 0:
+                slots.append(section.VirtualAddress + at)
+            at = data.find(word, at + 1)
+    if len(slots) != 1:
+        raise SystemExit(f'the writer {writer:#x} is held by {len(slots)} data words (expected 1)')
+    start, size = routine_of(binary, writer)
+    ins = list(binary.cs.disasm(binary.read(start, size), start))
+    calls = Counter()
+    for k, i in enumerate(ins):
+        if i.mnemonic == 'call' and i.op_str.startswith('0x') and any(
+                x.mnemonic == 'mov' and x.op_str.startswith('edx, 0x') for x in ins[max(0, k - 4):k]):
+            calls[int(i.op_str, 16)] += 1
+    write_key, uses = calls.most_common(1)[0]
+    if uses < MIN_KEYS:
+        raise SystemExit(f'the writer writes only {uses} keys through {write_key:#x}')
+    return slots[0], write_key
+
+
+def token_register_of(binary, registry):
+    """The routine the token registry registers each token with: its most frequent direct call."""
+    from collections import Counter
+    start, size = routine_of(binary, registry)
+    calls = Counter(i.operands[0].imm for i in binary.cs.disasm(binary.read(start, size), start)
+                    if i.mnemonic == 'call' and i.operands and i.operands[0].type == capstone.CS_OP_IMM)
+    return calls.most_common(1)[0][0]
+
+
+def token_names(binary, registry):
     """Token id -> name, from the registry's (lea r8, name; mov edx, id; ...; call register) runs."""
-    start, size = routine_of(binary, TOKEN_REGISTRY)
+    TOKEN_REGISTER = token_register_of(binary, registry)
+    start, size = routine_of(binary, registry)
     names, name, ident = {}, None, None
     for ins in decode(binary, start, start + size):
         if ins.mnemonic == 'lea' and ins.op_str.startswith('r8,'):
@@ -101,8 +139,12 @@ def op_of(ins):
     return None
 
 
-def derive(binary):
+def derive(binary, manifest):
     facts, problems = {}, []
+    held = manifest['save_sections']
+    WRITER = int(held['writer']['rva'], 16)
+    registry = int(held['evidence']['token_registry'], 16)
+    WRITER_SLOT, WRITE_KEY = writer_anchors(binary, WRITER)
     slot = binary.read(WRITER_SLOT, 8)
     if not slot or struct.unpack('<Q', slot)[0] - binary.pe.OPTIONAL_HEADER.ImageBase != WRITER:
         problems.append('the game state slot does not hold the gamestate writer')
@@ -122,7 +164,9 @@ def derive(binary):
                 targets.add(i.operands[0].imm)
         elif i.mnemonic.startswith('j'):
             problems.append(f'{i.address:#x}: an indirect jump, whose targets this check cannot see')
-    names = token_names(binary)
+    names = token_names(binary, registry)
+    if len(names) < 100:
+        problems.append(f'the token registry {registry:#x} names only {len(names)} tokens')
     sections, key = [], None
     for k, i in enumerate(ins):
         if i.mnemonic == 'call' and i.operands[0].type == capstone.CS_OP_IMM and i.operands[0].imm == WRITE_KEY:
@@ -156,6 +200,7 @@ def derive(binary):
     facts['writer_clone_size'] = hex(WRITER_CLONE)
     facts['file_clone_size'] = hex(FILE_CLONE)
     facts['blob_clone_size'] = hex(BLOB_CLONE)
+    facts['evidence'] = dict(token_registry=hex(registry), writer_slot=hex(WRITER_SLOT), write_key=hex(WRITE_KEY))
     return facts, problems
 
 
@@ -195,7 +240,7 @@ def check_layout(manifest):
 def run(exe, manifest_path, write=False):
     manifest = json.loads(Path(manifest_path).read_text(encoding='utf-8'))
     binary = Binary(exe, expected_sha256=manifest['executable']['sha256'])
-    facts, problems = derive(binary)
+    facts, problems = derive(binary, manifest)
     problems += check_layout(manifest)
     if write and not problems:
         kept = {s['site']: s.get('parallel', False) for s in manifest.get('save_sections', {}).get('sections', [])}

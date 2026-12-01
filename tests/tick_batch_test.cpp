@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* message) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(1); }
@@ -48,9 +49,9 @@ static Routine read_routine(FILE* input) {
 // 0x2588320, NUM_COMMANDS_PER_TURN 0x3341a9c and g_nTicksPerTurn 0x2a1c844. Calls: operator new 0x21da170 and the
 // command post 0x68d690(command, 0). The g_nTicksPerTurn > 1 path is left unbound: reaching it fails the test.
 // The idler: +0x180 multiplayer, +0x590 speed, +0x594 stopped, +0x5cc accumulated time, +0x5d0 busy, +0xac8 a view.
-constexpr std::uint64_t rva_state = 0x3340908, rva_app = 0x3341138, rva_min_players = 0x3337078, rva_network = 0x3457b18,
-                        rva_turn_times = 0x2588630, rva_ten = 0x2588320, rva_commands = 0x3341a9c, rva_per_turn = 0x2a1c844,
-                        rva_new = 0x21da170, rva_post = 0x68d690;
+const std::uint64_t rva_state = P(0x3340908), rva_app = P(0x3341138), rva_min_players = P(0x3337078), rva_network = P(0x3457b18),
+                        rva_turn_times = P(0x2588630), rva_ten = P(0x2588320), rva_commands = P(0x3341a9c), rva_per_turn = P(0x2a1c844),
+                        rva_new = P(0x21da170), rva_post = P(0x68d690);
 constexpr float turn_times[5] = {0.3f, 0.15f, 0.075f, 0.04f, 0.0f};
 
 static int posted = 0;

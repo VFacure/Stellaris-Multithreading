@@ -34,6 +34,7 @@ import capstone
 
 from binary_query import Binary
 from code_patches import external_records, rip_users, routine_of, text_section
+from builds import manifest_path as build_manifest_path
 from extract_test_kernels import externals
 from fleet_kernels import kernel_size
 from render_cap import micro_update
@@ -199,7 +200,7 @@ def main():
     first_count, tail = entry_layout(binary, tick)
     # The ship range body: the callable UpdateShipParallel hands the map to (the combat_no_copy routine).
     body = next((int(p['routine']['rva'], 16) for p in json.loads(
-        (Path(__file__).resolve().parents[1] / 'research' / 'builds' / f'4_6_0_{binary.sha256[:8]}' / 'manifest.json')
+        build_manifest_path(binary.sha256)
         .read_text(encoding='utf-8')).get('code_patches', []) if p['feature'] == 'combat_no_copy'), None)
     if body is None:
         raise SystemExit('the ship range body is taken from the reviewed combat_no_copy patch; none found')

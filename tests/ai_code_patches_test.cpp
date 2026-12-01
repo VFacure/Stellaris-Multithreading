@@ -26,6 +26,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* message) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(1); }
@@ -86,9 +87,9 @@ struct Image {
 // WAR_DECLARATION_MALUS_DISTANCE, _MALUS and _MINIMUM_SCORE, from the defines map). The routines' hashes are the
 // reviewed ones, checked above, so the windows are the reviewed bytes.
 struct WarProbe { std::uint64_t begin, end, distance, malus, minimum; };
-constexpr WarProbe war_probes[] = {{0xd52040, 0xd52074, 0x3341d18, 0x337ef98, 0x337efa0}};
+const WarProbe war_probes[] = {{P(0xd52040), P(0xd52074), P(0x3341d18), P(0x337ef98), P(0x337efa0)}};
 struct SurveyProbe { std::uint64_t begin, end; };
-constexpr SurveyProbe survey_probe{0xcc1c14, 0xcc1c3c};
+const SurveyProbe survey_probe{P(0xcc1c14), P(0xcc1c3c)};
 
 constexpr std::int64_t one = 100000;  // CFixedPoint 1.0
 

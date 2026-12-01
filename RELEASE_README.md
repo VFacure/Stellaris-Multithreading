@@ -6,7 +6,7 @@ other CPU cores, the AI empires think less often, and the engine stops doing wor
 It changes **no game file and no mod file**. It does not touch `common/`, events, defines, localisation or your mod
 folder, so every mod you use keeps working as it is. Everything happens inside the running game.
 
-**Works with:** Stellaris Corona Borealis **v4.6.0 (3d1a)**, the Steam Windows 64-bit build. With any other version it
+**Works with:** Stellaris Corona Borealis **v4.6.1 (419c)** and **v4.6.0 (3d1a)**, the Steam Windows 64-bit builds. With any other version it
 does nothing, and the game starts normally.
 
 **Single-player only.** In a multiplayer game it switches itself off, and that game is plain vanilla.

@@ -1,4 +1,4 @@
-# Testing the build on Stellaris 4.6.0
+# Testing the build on Stellaris 4.6.1 and 4.6.0
 
 This build has passed every offline check, but it has never run inside the game. The first live session is about
 whether it loads and stays stable, not about speed. Nothing is installed into the game folder: the DLL is loaded into a
@@ -6,12 +6,13 @@ running game from this project folder, and closing the game removes it.
 
 ## Before you start
 
-- The game must be the 4.6.0 executable this build was qualified for, SHA-256 `6b23d65a…ef0971c`. After any Stellaris
-  update, the injector refuses the new executable and loads nothing.
+- The game must be an executable this build was qualified for: 4.6.1, SHA-256 `9b78ebc2…948c8f`, or 4.6.0, SHA-256
+  `6b23d65a…ef0971c`. After any Stellaris update, the injector refuses the new executable and loads nothing.
 - Build and test first: `.\tools\build.ps1`, then
-  `.\tools\test.ps1 -BuildId 4_6_0_6b23d65a -FixtureDirectory research\private\4_6_0_6b23d65a -ReportPath research\private\4_6_0_6b23d65a\validation.json`.
+  `.\tools\test.ps1 -BuildId 4_6_1_9b78ebc2 -FixtureDirectory research\private\4_6_1_9b78ebc2 -ReportPath research\private\4_6_1_9b78ebc2\validation.json`
+  (`4_6_0_6b23d65a` for 4.6.0).
   The report must say `passed`.
-- Use a **copy** of a non-Ironman single-player save made on 4.6.0, ideally a developed mid- or late-game galaxy. Keep the
+- Use a **copy** of a non-Ironman single-player save made on that version, ideally a developed mid- or late-game galaxy. Keep the
   original untouched. No multiplayer, no Ironman, no achievements runs.
 
 ## How to load it

@@ -61,13 +61,13 @@ def string_rva(binary, text):
     raise SystemExit(f'string not found: {text!r}')
 
 
-def routine_of(binary, rva):
+def routine_of(binary, rva, trim_tables=False):
     span = binary.enclosing(rva)
     if not span:
         raise SystemExit(f'{rva:#x}: not inside an unwind-described routine')
     start = span[0]
     # A routine's unwind entries may chain; walk back to the first entry of the run.
-    return start, kernel_size(binary, start)
+    return start, kernel_size(binary, start, trim_tables)
 
 
 def grain_site(binary, text_rva, text):

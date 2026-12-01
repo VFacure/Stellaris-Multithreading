@@ -19,6 +19,7 @@
 
 #include <random>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* message) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(1); }
@@ -29,7 +30,7 @@ struct Span { std::uint64_t site, rva; std::vector<unsigned char> code; };
 // ---- the engine world CalcMilitaryPower touches -------------------------------------------------------------------
 // global 0x3340f50 -> ship registry: +0x18 entries (16 bytes, object at +8), +0x20 count; a ship's full id at +0x18.
 // global 0x333f4f8 -> the engine's null ship, used for a stale id. 0xdd0890 (ship, out, cached) -> out: one ship's power.
-constexpr std::uint64_t rva_registry = 0x3340f50, rva_null_ship = 0x333f4f8, rva_ship_power = 0xdd0890;
+const std::uint64_t rva_registry = P(0x3340f50), rva_null_ship = P(0x333f4f8), rva_ship_power = P(0xdd0890);
 constexpr int max_ships = 4096;
 struct Ship { unsigned char bytes[0x40]; };
 static Ship ships[max_ships], null_ship;

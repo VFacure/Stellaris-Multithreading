@@ -21,6 +21,7 @@
 #include <random>
 #include <string>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* message) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(1); }
@@ -81,7 +82,7 @@ tip_driver_idler_site:
     .att_syntax prefix
 )");
 
-constexpr std::uint64_t rva_memcpy = 0x21dcc30, rva_allocate = 0x1cdf750, rva_free = 0x1d1c5d0;
+const std::uint64_t rva_memcpy = P(0x21dcc30), rva_allocate = P(0x1cdf750), rva_free = P(0x1d1c5d0);
 
 // ---- the engine's string routines, relocated; the allocator is the test's ----------------------------------------------
 using Assign = void* (*)(void*, const char*, std::size_t);

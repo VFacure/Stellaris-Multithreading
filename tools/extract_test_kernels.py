@@ -26,7 +26,8 @@ from generate_build_adapters import NEEDS, QUALIFIED
 HARNESS = {
     'byte_compare': {0xc7: []},
     'string_equal': {0x44: [('call', 0x2d)]},
-    'economic_container_pass': {0xc9: [('call', 0x94)]},
+    # 4.6.1 adds the live-id check: its count and table are the two RIP loads before the callback.
+    'economic_container_pass': {0xc9: [('call', 0x94)], 0xe8: [('rip', 0x81), ('rip', 0x8c), ('call', 0xaf)]},
     'resource_scale': {297: []},
     'task_context_getter': {0xb6: [('gs', 0x0f), ('call', 0x4f), ('rip', 0x54), ('call', 0x9b)]},
     'modifier_scratch_getter': {
@@ -122,7 +123,7 @@ def main():
         write('kernels.bin', b'SMTFIX01' + struct.pack('<II', len(compare), len(equality)) + compare + equality)
     if 'economic_batch' in qualified:
         economic = routines['economic_container_pass']
-        if economic['externals'][0]['target'] != economic['callback_rva']:
+        if [e['target'] for e in economic['externals'] if e['kind'] == 'call'] != [economic['callback_rva']]:
             raise SystemExit('Economic wrapper does not call the reviewed callback')
         write('economic_kernel.bin', b'SMTECO01' + code['economic_container_pass'])
     if 'resource_scale' in qualified:

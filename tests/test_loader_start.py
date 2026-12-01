@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTENSION = ROOT / "src" / "extension.cpp"
-ADAPTER = ROOT / "src" / "adapters" / "4_6_0_6b23d65a" / "adapter.generated.hpp"
+BASE_WINMAIN = 0x221efa0  # 4.6.0's; a later build's place comes from tests/ported_addresses.json
 GUARD = "return smt::runtime_not_started;"
 
 
@@ -87,10 +87,13 @@ def main() -> None:
     if len(sys.argv) != 2:
         fail("usage: test_loader_start.py FIXTURE_DIRECTORY")
     fixture = json.loads((Path(sys.argv[1]) / "loader_start_fixture.json").read_text(encoding="utf-8"))
-    if fixture.get("winmain") != "0x221efa0" or fixture.get("game_launched") is not False:
-        fail("the fixture is not the statically derived 4.6.0 start")
+    build = fixture.get("build_id", "4_6_0_6b23d65a")
+    ported = json.loads((ROOT / "tests" / "ported_addresses.json").read_text(encoding="utf-8")).get(build, {})
+    winmain = int(ported.get(hex(BASE_WINMAIN), hex(BASE_WINMAIN)), 16)
+    if fixture.get("winmain") != hex(winmain) or fixture.get("game_launched") is not False:
+        fail(f"the fixture is not the statically derived start of {build}")
     source = EXTENSION.read_text(encoding="utf-8")
-    adapter = ADAPTER.read_text(encoding="utf-8")
+    adapter = (ROOT / "src" / "adapters" / build / "adapter.generated.hpp").read_text(encoding="utf-8")
     problem = guard_problem(source) or heap_problem(adapter, fixture)
     if problem:
         fail(problem)

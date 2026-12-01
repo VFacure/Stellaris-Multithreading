@@ -569,6 +569,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        MH_CreateHook(equality,reinterpret_cast<void*>(&smt::equal_strings),nullptr)!=MH_OK) return smt::hook_error;
     if(config.features&(smt::economic_batch|smt::task_trace)) {
         smt::economic_policy={reinterpret_cast<smt::EconomicCompute>(base+build->economic_callback_rva),static_cast<std::int32_t>(config.economic_maximum_chunk)};
+    if(build->economic_id_check.id_table_rva) {
+        smt::economic_policy.id_table=reinterpret_cast<const std::uint32_t* const*>(base+build->economic_id_check.id_table_rva);
+        smt::economic_policy.id_count=reinterpret_cast<const std::uint32_t*>(base+build->economic_id_check.id_count_rva);
+    }
         // With tracing off, the existing economic optimization gets no timing
         // branch or observer frame in its hot entry path.
         auto entry=trace_enabled?&traced_economic_entry:&smt::economic_batch_entry;

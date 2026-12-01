@@ -30,6 +30,7 @@
 #include <deque>
 #include <string>
 #include <vector>
+#include "ported.hpp"
 
 static std::string stage = "start";
 static void check(bool ok, const std::string& message) {
@@ -54,9 +55,9 @@ static Routine read_routine(FILE* input) {
 }
 
 // ---- the engine world CheckTick touches (4.6.0; as in tick_batch_test) ----------------------------------------------
-constexpr std::uint64_t rva_state = 0x3340908, rva_app = 0x3341138, rva_min_players = 0x3337078, rva_network = 0x3457b18,
-                        rva_turn_times = 0x2588630, rva_ten = 0x2588320, rva_commands = 0x3341a9c, rva_per_turn = 0x2a1c844,
-                        rva_new = 0x21da170, rva_post = 0x68d690;
+const std::uint64_t rva_state = P(0x3340908), rva_app = P(0x3341138), rva_min_players = P(0x3337078), rva_network = P(0x3457b18),
+                        rva_turn_times = P(0x2588630), rva_ten = P(0x2588320), rva_commands = P(0x3341a9c), rva_per_turn = P(0x2a1c844),
+                        rva_new = P(0x21da170), rva_post = P(0x68d690);
 constexpr float turn_times[5] = {0.3f, 0.15f, 0.075f, 0.04f, 0.0f};
 
 // The command queue: CheckTick posts tick commands ('T'); the AI posts its command ('A') on the AI tick. A run executes
@@ -213,8 +214,8 @@ int main(int argc, char** argv) {
           "the named build offers tick_batch and frame_day_batch");
     const auto& l = build->frame_day_batch;
     const auto& t = build->tick_batch;
-    check(l.tick_runner.rva == 0x1dc7a0 && l.idler_frame.rva == 0x3ce320 && l.per_frame.rva == 0xa321e0 &&
-          l.after_run.rva == 0xa31f10 && l.idler_global_rva == 0x3341140 && l.idler_vtable_rva == 0x2588648 &&
+    check(l.tick_runner.rva == P(0x1dc7a0) && l.idler_frame.rva == P(0x3ce320) && l.per_frame.rva == P(0xa321e0) &&
+          l.after_run.rva == P(0xa31f10) && l.idler_global_rva == P(0x3341140) && l.idler_vtable_rva == P(0x2588648) &&
           l.frame_slot == 0x58 && l.per_frame_slot == 0x110 && l.after_run_slot == 0x118 && l.session_offset == 0x140 &&
           l.state_day_offset == 0xc4 && l.budget_ms == 100, "reviewed layout");
     check(t.game_state_global_rva == rva_state && t.turn_times_rva == rva_turn_times && t.ticks_per_turn_rva == rva_per_turn &&

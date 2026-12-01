@@ -36,6 +36,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* why) { if (!ok) { std::fprintf(stderr, "FAIL: %s\n", why); std::exit(1); } }
 
@@ -99,7 +100,7 @@ std::int64_t query(std::uintptr_t site_rva, void* system, void* country, std::in
 // Fields the engine's threat sum reads, from its instructions (the routine is hash-checked against the manifest):
 constexpr std::size_t country_ai = 0x3888, ai_ratio = 0x250, system_fleets = 0x1268, system_fleets_count = 0x1274,
                       system_incoming = 0x12b0, system_incoming_count = 0x12bc, fleet_id_field = 0x30;
-constexpr std::uintptr_t fleet_registry_rva = 0x333e920, null_fleet_rva = 0x333eea0;
+const std::uintptr_t fleet_registry_rva = P(0x333e920), null_fleet_rva = P(0x333eea0);
 
 struct Fleet { unsigned char bytes[0x40]{}; };
 std::vector<Fleet> fleets;
@@ -316,8 +317,8 @@ int main(int argc, char** argv) {
 
     // 2. The engine's routine behind the production hook.
     build_world(w, l, 14, 6);
-    jump(fake.commit(0xbf99e0, 14), reinterpret_cast<const void*>(&lookup));
-    jump(fake.commit(0xcb0bc0, 14), reinterpret_cast<const void*>(&fleet_estimate));
+    jump(fake.commit(P(0xbf99e0), 14), reinterpret_cast<const void*>(&lookup));
+    jump(fake.commit(P(0xcb0bc0), 14), reinterpret_cast<const void*>(&fleet_estimate));
     // The trigger's site lies in a routine the fixture does not carry: give it the engine's call bytes.
     {
         unsigned char* t = fake.commit(l.trigger_site, 5);

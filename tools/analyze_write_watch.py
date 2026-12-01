@@ -37,6 +37,7 @@ least once (its trip line) and is counted as 1. A log that ends before its last 
 closed between two of them) undercounts by what happened since; the totals line used is printed.
 """
 import argparse
+import hashlib
 import json
 from collections import defaultdict
 from pathlib import Path
@@ -199,7 +200,15 @@ def main():
         manifest = json.loads(args.manifest.read_text(encoding='utf-8'))
         sections = manifest.get('save_sections', {}).get('sections', [])
         allocator = allocator_ranges(manifest)
-        binary = Binary(args.exe, expected_sha256=manifest['executable']['sha256']) if Path(args.exe).exists() else None
+        # The manifest's own executable: the one named, else a kept copy of that build (the installed game may be newer).
+        from builds import executable_for
+        exe = Path(args.exe)
+        if not exe.exists() or hashlib.sha256(exe.read_bytes()).hexdigest() != manifest['executable']['sha256']:
+            try:
+                exe = executable_for(manifest['build_id']) if 'build_id' in manifest else None
+            except (OSError, KeyError, ValueError):
+                exe = None
+        binary = Binary(str(exe), expected_sha256=manifest['executable']['sha256']) if exe else None
     runs = read_log(args.log)
     if not runs:
         raise SystemExit('the log holds no start line')

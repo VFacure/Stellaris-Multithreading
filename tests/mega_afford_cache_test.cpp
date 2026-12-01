@@ -22,6 +22,7 @@
 #include <cstring>
 #include <thread>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* message) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(1); }
@@ -50,8 +51,8 @@ static Routine read_routine(FILE* input) {
 // string the builder is 0x836950(ctx, table, why). ctx: +0 the country's id (from country+0x20), +8 country+0x3630,
 // +0x10 the type. table: +0 points at {int64* data, int count}. Then the country's resource object at +0x2f00: virtual
 // +0x88 (use it?) else the global 0x333fab8's object, and virtual +0xb8(object, table, why) gives the answer.
-constexpr std::uint64_t rva_resources = 0x333e858, rva_chkstk = 0x21dafd0, rva_cost = 0x79f560, rva_cost_why = 0x836950,
-                        rva_fallback = 0x333fab8;
+const std::uint64_t rva_resources = P(0x333e858), rva_chkstk = P(0x21dafd0), rva_cost = P(0x79f560), rva_cost_why = P(0x836950),
+                        rva_fallback = P(0x333fab8);
 constexpr int resource_count = 4;
 constexpr std::size_t country_id_offset = 0x20, country_resources_offset = 0x2f00;
 

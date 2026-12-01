@@ -20,13 +20,14 @@
 #include <random>
 #include <string>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* message) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(1); }
 }
 
 struct Span { std::uint64_t site, rva; std::vector<unsigned char> code; };
-constexpr std::uint64_t rva_memcpy = 0x21dcc30;
+const std::uint64_t rva_memcpy = P(0x21dcc30);
 
 // ---- an engine CString: an MSVC string at +0x10 (text or pointer, size at +0x20, capacity at +0x28) -------------------
 struct CString { unsigned char bytes[0x40]; };

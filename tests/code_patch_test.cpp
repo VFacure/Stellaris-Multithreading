@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* message) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(1); }
@@ -66,7 +67,8 @@ static std::vector<Fixture> read_fixture(const char* path) {
 // The chunk computation inside UpdateShipParallel, by routine hash: [begin, end) routine offsets. It reads the worker
 // pool pointer in rax (+0x6c8: worker threads), the item count in esi, and writes tasks to [rbp+3Ch], chunk to [rbp+40h].
 struct GrainProbe { const char* sha256; std::uint32_t begin, end; };
-constexpr GrainProbe grain_probes[] = {{"8032a169ff13427fdc42f7bb421e2e7374c8240fcbfbf88dd36affa65681930e", 0x1fa, 0x232}};
+constexpr GrainProbe grain_probes[] = {{"8032a169ff13427fdc42f7bb421e2e7374c8240fcbfbf88dd36affa65681930e", 0x1fa, 0x232},   // 4.6.0
+                                         {"e71aa74bc697711785047966b26cce320e90b163d7b39912178f0a44aca2ed44", 0x1fa, 0x232}};  // 4.6.1: the same code, moved
 
 struct GrainFrame { std::uint8_t pad[0x3c]; std::int32_t tasks; std::int32_t chunk; std::uint8_t tail[0x40]; };
 using GrainRun = std::int32_t (*)(GrainFrame* frame, const void* pool, std::int32_t items);
@@ -105,9 +107,9 @@ static int grain_check(const unsigned char* routine, const GrainProbe& probe, un
 
 // ---- combat_no_copy -------------------------------------------------------------------------------------------------
 
-constexpr std::uint64_t rva_tls_root = 0x1cfb4b0, rva_log_slot = 0x1cfa690, rva_fleet_db = 0x333e920,
-                        rva_default_fleet = 0x333eea0, rva_micro_update = 0xdb38f0, rva_free = 0x21da1ac;
-constexpr std::uint64_t rva_insert[] = {0x16aef0, 0x343950, 0x343ae0};
+const std::uint64_t rva_tls_root = P(0x1cfb4b0), rva_log_slot = P(0x1cfa690), rva_fleet_db = P(0x333e920),
+                        rva_default_fleet = P(0x333eea0), rva_micro_update = P(0xdb38f0), rva_free = P(0x21da1ac);
+const std::uint64_t rva_insert[] = {P(0x16aef0), P(0x343950), P(0x343ae0)};
 
 struct PdxArray { void* vtable; void* data; std::int32_t capacity; std::int32_t count; };
 static_assert(sizeof(PdxArray) == 0x18);

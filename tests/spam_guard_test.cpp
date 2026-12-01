@@ -11,6 +11,7 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include "ported.hpp"
 
 static std::string stage = "start";
 static void check(bool ok, const std::string& message) {
@@ -303,7 +304,7 @@ static std::uintptr_t counted_recount(std::uintptr_t a, std::uintptr_t b, std::u
 static void ethics_tests(const char* fixture_path) {
     stage = "ethics fixture";
     const auto routines = read_fixture(fixture_path);
-    check(routines[0].rva == 0x48b8f0 && routines[0].code.size() == 1443 && routines[1].rva == 0x48b8b0 &&
+    check(routines[0].rva == P(0x48b8f0) && routines[0].code.size() == 1443 && routines[1].rva == P(0x48b8b0) &&
           routines[1].code.size() == 51, "the fixture holds the repair and the recount");
     relocated::Routine recount_code;
     plain_recount = reinterpret_cast<smt::SpamRoutine>(recount_code.load(routines[1].code.data(), routines[1].code.size(),
@@ -311,14 +312,14 @@ static void ethics_tests(const char* fixture_path) {
     // Two copies of the repair: one whose recount call goes through the guard's pass detour, one plain (the engine).
     relocated::Routine guarded, plain;
     for (relocated::Routine* r : {&guarded, &plain}) {
-        r->bind(0x4918e0, reinterpret_cast<const void*>(&variant));
-        r->bind(0x491810, reinterpret_cast<const void*>(&downgrade));
-        r->bind(0x490230, reinterpret_cast<const void*>(&weight));
-        r->bind(0x48b5d0, reinterpret_cast<const void*>(&allowed));
-        r->bind(0x21f7a30, reinterpret_cast<const void*>(&compare_names));
-        r->bind(0x1c2df80, reinterpret_cast<const void*>(&random_number));
+        r->bind(P(0x4918e0), reinterpret_cast<const void*>(&variant));
+        r->bind(P(0x491810), reinterpret_cast<const void*>(&downgrade));
+        r->bind(P(0x490230), reinterpret_cast<const void*>(&weight));
+        r->bind(P(0x48b5d0), reinterpret_cast<const void*>(&allowed));
+        r->bind(P(0x21f7a30), reinterpret_cast<const void*>(&compare_names));
+        r->bind(P(0x1c2df80), reinterpret_cast<const void*>(&random_number));
     }
-    plain.bind(0x48b8b0, reinterpret_cast<const void*>(&counted_recount));
+    plain.bind(P(0x48b8b0), reinterpret_cast<const void*>(&counted_recount));
 
     // The guard: the ethics operation on the relocated copy. The pass detour checks its return address against the
     // relocated copy's resume point, the same check the game makes against 0x48be5a.
@@ -333,18 +334,18 @@ static void ethics_tests(const char* fixture_path) {
     layout.country_id_offset = 0x20;
     layout.pass_limit = 1000;
     // Bind the guarded copy's recount to the production pass detour of the slot it will get (the first free one).
-    guarded.bind(0x48b8b0, reinterpret_cast<const void*>(smt::spam_pass_detour(0)));
+    guarded.bind(P(0x48b8b0), reinterpret_cast<const void*>(smt::spam_pass_detour(0)));
     unsigned char* g = guarded.load(routines[0].code.data(), routines[0].code.size(), routines[0].rva, routines[0].externals);
     unsigned char* p = plain.load(routines[0].code.data(), routines[0].code.size(), routines[0].rva, routines[0].externals);
     // One set of globals for both copies: the cap, the ethics database and the sentinel.
     for (relocated::Routine* r : {&guarded, &plain}) {
-        put<std::int32_t>(r->data(0x3341948), 0, 5);
-        put<void*>(r->data(0x333e848), 0, &database);
-        put<void*>(r->data(0x333ecc0), 0, &sentinel);
+        put<std::int32_t>(r->data(P(0x3341948)), 0, 5);
+        put<void*>(r->data(P(0x333e848)), 0, &database);
+        put<void*>(r->data(P(0x333ecc0)), 0, &sentinel);
     }
-    cap_slot = reinterpret_cast<std::int32_t*>(guarded.data(0x3341948));
+    cap_slot = reinterpret_cast<std::int32_t*>(guarded.data(P(0x3341948)));
     const std::size_t index = smt::add_spam_operation(smt::ethics_repair_operation(layout, cap_slot), &stage,
-                                                      g + (0x48be5a - 0x48b8f0));
+                                                      g + (P(0x48be5a) - P(0x48b8f0)));
     check(index == 0, "the ethics operation takes slot 0");
     *smt::spam_entry_original(index) = reinterpret_cast<smt::SpamRoutine>(g);
     *smt::spam_pass_original(index) = &counted_recount;

@@ -39,6 +39,7 @@
 #include <random>
 #include <thread>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* why) { if (!ok) { std::fprintf(stderr, "FAIL: %s\n", why); std::exit(1); } }
 
@@ -324,7 +325,7 @@ int main(int argc, char** argv) {
           smt::routine_matches(l.boss.routine, image.base + l.boss.routine.rva, l.boss.routine.size), "the reviewed routines");
 
     // Globals: the game date, the fleet registry and null fleet, the two defines.
-    constexpr std::uintptr_t fleet_registry = 0x333e920, null_fleet = 0x333eea0;
+    const std::uintptr_t fleet_registry = P(0x333e920), null_fleet = P(0x333eea0);
     for (std::uintptr_t g : {w.game_state_global_rva, fleet_registry, null_fleet, l.penalty_rva, l.boss_define_rva, build->multiplayer.global_rva})
         image.commit(g, 8);
     std::vector<unsigned char> state(w.date_offset + 8, 0);

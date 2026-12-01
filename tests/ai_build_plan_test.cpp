@@ -34,6 +34,7 @@
 #include <random>
 #include <thread>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* why) { if (!ok) { std::fprintf(stderr, "FAIL: %s\n", why); std::exit(1); } }
 
@@ -360,7 +361,7 @@ int main(int argc, char** argv) {
     // The walk's callees become thunks (after the production checks, which saw the engine's bytes).
     engine_walk = reinterpret_cast<Walk>(fake.base + l.walk.rva);
     smt::original_plan_walk = engine_walk;
-    first_kind_key = reinterpret_cast<std::uintptr_t>(fake.base) + 0x2ad8b70;
+    first_kind_key = reinterpret_cast<std::uintptr_t>(fake.base) + P(0x2ad8b70);
     {
         // The first kind query's key: the walk's `lea rdx,[rip+key]` right before its `call r9`.
         const unsigned char* w = fake.base + l.walk.rva;
@@ -369,7 +370,7 @@ int main(int argc, char** argv) {
             if (w[i] == 0x48 && w[i + 1] == 0x8d && w[i + 2] == 0x15 && w[i + 7] == 0x41 && w[i + 8] == 0xff && w[i + 9] == 0xd1) {
                 std::int32_t rel;
                 std::memcpy(&rel, w + i + 3, 4);
-                found = l.walk.rva + i + 7 + static_cast<std::intptr_t>(rel) == 0x2ad8b70;
+                found = l.walk.rva + i + 7 + static_cast<std::intptr_t>(rel) == P(0x2ad8b70);
             }
         check(found, "the walk's first kind query uses the key the test answers");
     }
@@ -390,9 +391,9 @@ int main(int argc, char** argv) {
                 direct.push_back(l.walk.rva + i + 5 + static_cast<std::intptr_t>(rel));
             }
     }
-    const Callee callees[] = {{0xcb7fa0, reinterpret_cast<const void*>(&country_of)}, {0xde29c0, reinterpret_cast<const void*>(&planet_info)},
-                              {0xbd4690, reinterpret_cast<const void*>(&make_command)}, {0xcf7b00, reinterpret_cast<const void*>(&queue_command)},
-                              {0xbd48b0, reinterpret_cast<const void*>(&drop_command)}};
+    const Callee callees[] = {{P(0xcb7fa0), reinterpret_cast<const void*>(&country_of)}, {P(0xde29c0), reinterpret_cast<const void*>(&planet_info)},
+                              {P(0xbd4690), reinterpret_cast<const void*>(&make_command)}, {P(0xcf7b00), reinterpret_cast<const void*>(&queue_command)},
+                              {P(0xbd48b0), reinterpret_cast<const void*>(&drop_command)}};
     for (const Callee& c : callees) {
         check(std::find(direct.begin(), direct.end(), c.rva) != direct.end(), "the walk calls each ordering routine");
         thunk(c.rva, c.to);

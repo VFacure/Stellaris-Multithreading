@@ -13,9 +13,18 @@
 #include <utility>
 #include <vector>
 
+#include "ported_addresses.generated.hpp"
+
 namespace relocated {
 // kind: 0 call, 1 jump, 2 rip, 3 gs. disp is the offset of the 32-bit displacement inside the routine.
 struct External { std::uint32_t kind, offset, disp; std::uint64_t target; };
+
+// The tests name engine addresses as 4.6.0 has them. On a later build (tools/test.ps1 sets SMT_TEST_BUILD to the build
+// under test) each is the same routine or global at its place in that build (tests/ported_addresses.generated.hpp).
+inline std::uint64_t ported(std::uint64_t base) {
+    static const char* build = std::getenv("SMT_TEST_BUILD");
+    return ported::address(build, base);
+}
 
 [[noreturn]] inline void unexpected_call(std::uint64_t target) {
     std::fprintf(stderr, "FAIL: the routine called an engine function the test did not provide: %#llx\n",
@@ -36,9 +45,12 @@ public:
     Routine& operator=(const Routine&) = delete;
 
     // Calls and jumps to `target` go to `function` (same arguments, Windows x64 ABI).
-    void bind(std::uint64_t target, const void* function) { bound_[target] = function; }
+    void bind(std::uint64_t target, const void* function) { bound_[ported(target)] = function; }
     // The stand-in for the global at `target`.
-    unsigned char* data(std::uint64_t target) {
+    unsigned char* data(std::uint64_t target) { return slot(ported(target)); }
+
+private:
+    unsigned char* slot(std::uint64_t target) {
         auto found = data_.find(target);
         if (found != data_.end()) return found->second;
         if ((data_.size() + 1) * data_slot > data_space) { std::fprintf(stderr, "FAIL: data space\n"); std::exit(1); }
@@ -46,6 +58,8 @@ public:
         data_[target] = slot;
         return slot;
     }
+
+public:
     // Copies `code` (whose first byte was at `rva` in the game) and rewrites every external whose displacement does
     // not lie inside one of the `keep` ranges (routine offsets [first, second)). Returns the entry point.
     unsigned char* load(const unsigned char* code, std::size_t size, std::uint64_t rva, const std::vector<External>& externals,
@@ -61,7 +75,7 @@ public:
             std::int32_t old;
             std::memcpy(&old, region_ + e.disp, 4);
             const std::uint64_t end = e.target - static_cast<std::int64_t>(old) - rva;  // instruction end, as an offset
-            const unsigned char* destination = e.kind == 2 ? data(e.target) : thunk(e.target);
+            const unsigned char* destination = e.kind == 2 ? slot(e.target) : thunk(e.target);
             const std::int64_t displacement = destination - (region_ + end);
             if (displacement != static_cast<std::int32_t>(displacement)) { std::fprintf(stderr, "FAIL: reach\n"); std::exit(1); }
             const auto value = static_cast<std::int32_t>(displacement);

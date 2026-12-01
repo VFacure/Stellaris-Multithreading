@@ -1940,6 +1940,14 @@ def check_spam_guard(build, g, mask):
         raise SystemExit(f'{name}.pass_limit must be 1 to 1,000,000')
 
 
+def economic_id_check_literal(manifest, mask):
+    """{id_table_rva, id_count_rva}: the engine's live-id table the economic pass checks each item against (4.6.1+)."""
+    economic = manifest['routines'].get('economic_container_pass', {})
+    if not mask & FEATURES['economic_batch'] or 'id_table_rva' not in economic:
+        return '{0,0}'
+    return f"{{{economic['id_table_rva']},{economic['id_count_rva']}}}"
+
+
 def spam_guard_literal(manifest, mask):
     if not mask & FEATURES['spam_guard']:
         return '{}'
@@ -2041,7 +2049,14 @@ def load(path):
                 raise SystemExit(f'{build}.{feature}: qualified without routines {missing}')
             mask |= FEATURES[feature]
     if mask & FEATURES['economic_batch']:
-        hexnum(manifest['routines']['economic_container_pass']['callback_rva'], f'{build} callback_rva')
+        economic = manifest['routines']['economic_container_pass']
+        hexnum(economic['callback_rva'], f'{build} callback_rva')
+        # Since 4.6.1 the pass skips an item whose id is not live in the engine's id table: both globals or neither.
+        if ('id_table_rva' in economic) != ('id_count_rva' in economic):
+            raise SystemExit(f'{build}: economic_container_pass names one of id_table_rva and id_count_rva')
+        for key in ('id_table_rva', 'id_count_rva'):
+            if key in economic:
+                hexnum(economic[key], f'{build} {key}')
     if mask & FEATURES['task_context']:
         context = manifest['routines']['task_context_getter']
         if hexnum(context['pointer_offset'], 'pointer_offset') % 8 or hexnum(context['flags_offset'], 'flags_offset') % 4:
@@ -2407,7 +2422,8 @@ def adapter_header(manifest, mask):
               f'    {save_sections},',
               f'    {game_epoch_literal(manifest, mask)},',
               f'    {frame_day_batch_literal(manifest, mask)},',
-              f'    {spam_guard_literal(manifest, mask)}',
+              f'    {spam_guard_literal(manifest, mask)},',
+              f'    {economic_id_check_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

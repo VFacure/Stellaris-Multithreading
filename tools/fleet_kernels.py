@@ -27,6 +27,7 @@ from pathlib import Path
 import capstone
 
 from binary_query import Binary
+from builds import manifest_path
 from extract_test_kernels import externals
 
 # SFleetAuraUpdater (0xeae8b0) is not listed: its switch keeps a jump table inside the routine, so it does not decode
@@ -59,8 +60,10 @@ ARGUMENT_REGISTERS = {
 }
 
 
-def kernel_size(binary, rva):
-    """The routine is the run of unwind-table entries that starts at rva and continues without a gap."""
+def kernel_size(binary, rva, trim_tables=False):
+    """The routine is the run of unwind-table entries that starts at rva and continues without a gap. With trim_tables,
+    a run that does not decode whole is cut at the first switch table its instructions index (for tools that need
+    every external reference of the code)."""
     spans = sorted(f for f in binary.functions if f[0] >= rva)
     if not spans or spans[0][0] != rva:
         raise SystemExit(f'{rva:#x}: no unwind entry starts here')
@@ -69,7 +72,31 @@ def kernel_size(binary, rva):
         if start != end:
             break
         end = stop
-    return end - rva
+    size = end - rva
+    if not trim_tables:
+        return size
+    # A routine that ends in switch tables: when the whole run does not decode as instructions, the routine is its code,
+    # up to the first table its own instructions index (image-relative `[base + index*4 + table]`). A run that decodes
+    # whole is kept as it is, so earlier builds' sizes do not change.
+    decoded = sum(ins.size for ins in binary.cs.disasm(binary.read(rva, size), rva))
+    if decoded != size:
+        tables = sorted({t for t in switch_tables(binary, rva, size) if rva < t < end})
+        if tables:
+            size = tables[0] - rva
+    return size
+
+
+def switch_tables(binary, rva, size):
+    """Image-relative table addresses that the routine's instructions index (non-RIP 32-bit displacements inside it)."""
+    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
+    md.detail = True
+    md.skipdata = True
+    for ins in md.disasm(binary.read(rva, size), rva):
+        if ins.id == 0:
+            continue
+        for op in ins.operands:
+            if op.type == capstone.CS_OP_MEM and op.mem.base != capstone.x86.X86_REG_RIP and rva < op.mem.disp < rva + size:
+                yield op.mem.disp
 
 
 def argument_reads(binary, code, rva):
@@ -148,7 +175,15 @@ def main():
         fixture(binary, args.fixture, args.output)
         return
     targets, problems = [], []
-    for task, name, rva, abi, owner in KERNELS_4_6_0:
+    # The kernels of this executable: its reviewed manifest's list when one names it (a later build, whose addresses the
+    # port translated), else the 4.6.0 list above. Everything else is re-derived from the code.
+    kernels = KERNELS_4_6_0
+    try:
+        listed = json.loads(manifest_path(binary.sha256).read_text(encoding='utf-8'))['fleet_trace']['targets']
+        kernels = [(t['id'], t['name'], int(t['rva'], 16), t['abi'], t['owner']) for t in listed]
+    except (SystemExit, KeyError):
+        pass
+    for task, name, rva, abi, owner in kernels:
         size = kernel_size(binary, rva)
         code = binary.read(rva, size)
         found = externals(binary, code, rva)

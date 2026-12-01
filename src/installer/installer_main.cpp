@@ -13,6 +13,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <tlhelp32.h>
+#include <shlobj.h>
 #include "install.hpp"
 #include "build_guard.hpp"
 #include <cstdio>
@@ -201,7 +202,12 @@ int wmain(int argc, wchar_t** argv) {
     }
     wchar_t system[MAX_PATH];
     const UINT length=GetSystemDirectoryW(system,MAX_PATH);
-    const Environment environment{game,&smt::find_build,std::wstring(system,length<MAX_PATH?length:0),&running};
+    Environment environment{game,&smt::find_build,std::wstring(system,length<MAX_PATH?length:0),&running};
+    // Each supported game build is kept in the user's Stellaris folder, for porting to the next game update.
+    PWSTR documents=nullptr;
+    if(SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents,0,nullptr,&documents)) && documents)
+        environment.archive_folder=std::wstring(documents)+L"\\Paradox Interactive\\Stellaris\\stellaris_mt_exe_archive";
+    if(documents) CoTaskMemFree(documents);
     Result result;
     if(command==L"install") result=install(environment,payload,replace);
     else if(command==L"uninstall") result=uninstall(environment);

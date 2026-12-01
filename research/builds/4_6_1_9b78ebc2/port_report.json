@@ -1,0 +1,3708 @@
+{
+  "build_id": "4_6_1_9b78ebc2",
+  "executable_sha256": "9b78ebc26d2a11e08a9d19bd158cae23e3b01797eb96505c775311f375948c8f",
+  "previous_build": "4_6_0_6b23d65a",
+  "previous_sha256": "6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c",
+  "game_launched": false,
+  "map": {
+    "old_ranges": 142256,
+    "new_ranges": 142343,
+    "paired": 138312,
+    "reference_targets": 219531,
+    "conflicting_targets": 1022
+  },
+  "sections": {
+    "routines": {
+      "status": "changed",
+      "translated": {
+        "range": 17,
+        "reference": 8,
+        "aligned": 1,
+        "interpolated code": 1
+      },
+      "problems": [
+        {
+          "path": "routines.economic_container_pass",
+          "old": "0x1840ce0",
+          "new": "0x18444c0",
+          "reason": "the routine changed: 53 of 59 instructions unchanged, 4 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "routines.task_context_getter",
+          "old": "0x1cfa690",
+          "new": "0x1d01d90",
+          "reason": "the routine changed: 50 of 52 instructions unchanged, 2 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "routines.modifier_scratch_getter",
+          "old": "0x34ef50",
+          "new": "0x34f6f0",
+          "reason": "the routine changed: 144 of 146 instructions unchanged, 2 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "routines.multiplayer_flag.rva",
+          "old": "0x1b22c40",
+          "new": "0x1b298d0",
+          "reason": "interpolated code",
+          "severity": "note"
+        },
+        {
+          "path": "routines.task_context_getter.flags_offset",
+          "old": "0x10658",
+          "new": "0x10668",
+          "severity": "note",
+          "reason": "layout value moved in the routine's own diff"
+        },
+        {
+          "path": "routines.task_context_getter.pointer_offset",
+          "old": "0x10660",
+          "new": "0x10670",
+          "severity": "note",
+          "reason": "layout value moved in the routine's own diff"
+        },
+        {
+          "path": "routines.modifier_scratch_getter.flags_offset",
+          "old": "0x10404",
+          "new": "0x10414",
+          "severity": "note",
+          "reason": "layout value moved in the routine's own diff"
+        },
+        {
+          "path": "routines.modifier_scratch_getter.entries_offset",
+          "old": "0x10410",
+          "new": "0x10420",
+          "severity": "note",
+          "reason": "layout value moved in the routine's own diff"
+        }
+      ]
+    },
+    "trace": {
+      "status": "changed",
+      "translated": {
+        "range": 36,
+        "majority reference": 13,
+        "reference": 135,
+        "interpolated code": 2
+      },
+      "problems": [
+        {
+          "path": "trace.targets[0]",
+          "old": "0x1840ce0",
+          "new": "0x18444c0",
+          "reason": "the routine changed: 53 of 59 instructions unchanged, 4 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "trace.targets[1].externals[0].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "trace.targets[1].externals[2].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "trace.targets[1].externals[13].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "trace.targets[2].rva",
+          "old": "0x39c980",
+          "new": "0x39d300",
+          "reason": "interpolated code",
+          "severity": "note"
+        },
+        {
+          "path": "trace.targets[3].rva",
+          "old": "0xb4bb70",
+          "new": "0xb4d4b0",
+          "reason": "interpolated code",
+          "severity": "note"
+        },
+        {
+          "path": "trace.targets[4].externals[1].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "trace.targets[4].externals[2].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "trace.targets[4].externals[13].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "trace.dependencies[0].externals[0].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "trace.dependencies[0].externals[9].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "trace.dependencies[0].externals[16].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "trace.dependencies[0].externals[18].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "trace.dependencies[0].externals[22].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "trace.dependencies[0].externals[54].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "trace.dependencies[0].externals[58].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        }
+      ]
+    },
+    "country_write_watch": {
+      "status": "changed",
+      "translated": {
+        "aligned": 9,
+        "range": 8,
+        "reference": 9
+      },
+      "problems": [
+        {
+          "path": "country_write_watch.daily_update.rva",
+          "old": "0x7bdd90",
+          "new": "0x7bf460",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "country_write_watch.daily_update",
+          "old": "0x7bdd90",
+          "new": "0x7bf460",
+          "reason": "the routine changed: 994 of 995 instructions unchanged, 1 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "country_write_watch.candidates[0].call_site_rva",
+          "old": "0x7beb3e",
+          "new": "0x7c020e",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "country_write_watch.candidates[1].rva",
+          "old": "0x8e3250",
+          "new": "0x8e4840",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: code)"
+        },
+        {
+          "path": "country_write_watch.candidates[1].call_site_rva",
+          "old": "0x7be83c",
+          "new": "0x7bff0c",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "country_write_watch.candidates[1]",
+          "old": "0x8e3250",
+          "new": "0x8e4840",
+          "reason": "the routine changed: 609 of 616 instructions unchanged, 4 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "country_write_watch.candidates[2].call_site_rva",
+          "old": "0x7be852",
+          "new": "0x7bff22",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "country_write_watch.candidates[3].rva",
+          "old": "0x7bedb0",
+          "new": "0x7c0480",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "country_write_watch.candidates[3].call_site_rva",
+          "old": "0x7be9f1",
+          "new": "0x7c00c1",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "country_write_watch.candidates[3]",
+          "old": "0x7bedb0",
+          "new": "0x7c0480",
+          "reason": "the routine changed: 598 of 600 instructions unchanged, 2 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "country_write_watch.thread_scratch.initializer.rva",
+          "old": "0x12acb0",
+          "new": "0x12ae90",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: operands)"
+        },
+        {
+          "path": "country_write_watch.thread_scratch.initializer",
+          "old": "0x12acb0",
+          "new": "0x12ae90",
+          "reason": "the routine changed: 21 of 22 instructions unchanged, 1 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "country_write_watch.thread_scratch.acquire",
+          "old": "0x1aeb8b0",
+          "new": "0x1af2540",
+          "reason": "the routine changed: 50 of 51 instructions unchanged, 1 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "country_write_watch.thread_scratch.user.rva",
+          "old": "0x1a05050",
+          "new": "0x1a09530",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: unknown)"
+        },
+        {
+          "path": "country_write_watch.thread_scratch.user",
+          "old": "0x1a05050",
+          "new": "0x1a09530",
+          "reason": "the routine changed: 188 of 208 instructions unchanged, 3 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "country_write_watch.thread_scratch.tls_slot_offset",
+          "old": "0x348",
+          "reason": "a layout value the update moved (now 0x358?): re-derive it"
+        }
+      ]
+    },
+    "defines": {
+      "status": "unique",
+      "translated": {
+        "range": 2,
+        "interpolated code": 3,
+        "define": 3
+      },
+      "problems": [
+        {
+          "path": "defines.values[0].thunk.rva",
+          "old": "0x40f0d0",
+          "new": "0x40fa50",
+          "reason": "interpolated code",
+          "severity": "note"
+        },
+        {
+          "path": "defines.values[1].thunk.rva",
+          "old": "0x416270",
+          "new": "0x416bf0",
+          "reason": "interpolated code",
+          "severity": "note"
+        },
+        {
+          "path": "defines.values[2].thunk.rva",
+          "old": "0x41b1e0",
+          "new": "0x41bb60",
+          "reason": "interpolated code",
+          "severity": "note"
+        }
+      ]
+    },
+    "fleet_trace": {
+      "status": "changed",
+      "translated": {
+        "range": 83,
+        "majority reference": 45,
+        "reference": 439,
+        "define": 3,
+        "aligned": 1
+      },
+      "problems": [
+        {
+          "path": "fleet_trace.targets[0].externals[1].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[0].externals[2].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[0].externals[20].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[1].externals[2].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[1].externals[3].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[1].externals[22].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[3].externals[1].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[3].externals[2].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[3].externals[20].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[4].externals[1].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[4].externals[2].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[4].externals[19].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[5].externals[0].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[5].externals[2].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[5].externals[15].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[5].externals[26].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[6].externals[0].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[6].externals[2].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[6].externals[20].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[6].externals[21].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[6].externals[33].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[7].externals[1].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[7].externals[2].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[7].externals[20].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[8].externals[1].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[8].externals[2].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[8].externals[14].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[9].externals[1].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[9].externals[2].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[9].externals[16].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[10].externals[1].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[10].externals[2].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[10].externals[17].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[11].externals[1].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[11].externals[2].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[11].externals[14].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[12].rva",
+          "old": "0x1843c20",
+          "new": "0x18471e0",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: code)"
+        },
+        {
+          "path": "fleet_trace.targets[12]",
+          "old": "0x1843c20",
+          "new": "0x18471e0",
+          "reason": "the routine changed: 114 of 138 instructions unchanged, 21 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "fleet_trace.targets[13].externals[0].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[13].externals[1].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[13].externals[13].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[13].externals[15].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[13].externals[16].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "fleet_trace.targets[13].externals[28].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        }
+      ]
+    },
+    "weekly_ai": {
+      "status": "unique",
+      "translated": {
+        "range": 32,
+        "reference": 32,
+        "majority reference": 3
+      },
+      "problems": [
+        {
+          "path": "weekly_ai.country_ai_constructor.externals[3].target",
+          "old": "0x24d30f8",
+          "new": "0x24dd138",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "weekly_ai.country_ai_constructor.externals[12].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "weekly_ai.country_ai_constructor.externals[15].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        }
+      ]
+    },
+    "code_patches": {
+      "status": "changed",
+      "translated": {
+        "range": 85,
+        "reference": 92,
+        "window re-read": 2,
+        "aligned": 1,
+        "define": 4
+      },
+      "problems": [
+        {
+          "path": "code_patches[2].site",
+          "old": "0xd5204d",
+          "new": "0xd53a0d",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: operands)"
+        },
+        {
+          "path": "code_patches[2].routine",
+          "old": "0xd519f0",
+          "new": "0xd533b0",
+          "reason": "the routine changed: 453 of 456 instructions unchanged, 2 changed stretches (routine_diffs.md)"
+        }
+      ]
+    },
+    "render_cap": {
+      "status": "unique",
+      "translated": {
+        "range": 63,
+        "reference": 158
+      },
+      "problems": []
+    },
+    "weekly_jobs": {
+      "status": "changed",
+      "translated": {
+        "range": 22,
+        "reference": 41,
+        "aligned": 1
+      },
+      "problems": [
+        {
+          "path": "weekly_jobs.evidence.daily_call_rva",
+          "old": "0x2faa34",
+          "new": "0x2fb1d4",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: line number, operands)"
+        }
+      ]
+    },
+    "research_cadence": {
+      "status": "unique",
+      "translated": {
+        "range": 91,
+        "reference": 63,
+        "define": 2,
+        "aligned": 1
+      },
+      "problems": [
+        {
+          "path": "research_cadence.evidence.country_call_rva",
+          "old": "0x7beb3e",
+          "new": "0x7c020e",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        }
+      ]
+    },
+    "combat_skip_empty": {
+      "status": "unique",
+      "translated": {
+        "range": 90,
+        "reference": 157
+      },
+      "problems": []
+    },
+    "fleet_power_cache": {
+      "status": "unique",
+      "translated": {
+        "range": 40,
+        "reference": 2
+      },
+      "problems": []
+    },
+    "mega_afford_cache": {
+      "status": "unique",
+      "translated": {
+        "range": 23,
+        "reference": 25,
+        "majority reference": 1
+      },
+      "problems": [
+        {
+          "path": "mega_afford_cache.find_best.externals[26].target",
+          "old": "0x24d30f8",
+          "new": "0x24dd138",
+          "reason": "majority reference",
+          "severity": "note"
+        }
+      ]
+    },
+    "save_writer": {
+      "status": "changed",
+      "translated": {
+        "range": 82,
+        "reference": 71,
+        "interpolated code": 1
+      },
+      "problems": [
+        {
+          "path": "save_writer.write_text.rva",
+          "old": "0x1cfd1a0",
+          "new": "0x1d048a0",
+          "reason": "interpolated code",
+          "severity": "note"
+        },
+        {
+          "path": "save_writer.lexer_rebuild",
+          "old": "0x1d6a4a0",
+          "new": "0x1d71ba0",
+          "reason": "the routine changed: 294 of 295 instructions unchanged, 1 changed stretches (routine_diffs.md)"
+        }
+      ]
+    },
+    "tick_batch": {
+      "status": "unique",
+      "translated": {
+        "range": 106,
+        "reference": 105,
+        "define": 4,
+        "majority reference": 2
+      },
+      "problems": [
+        {
+          "path": "tick_batch.check_tick.externals[12].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "tick_batch.check_tick.externals[44].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        }
+      ]
+    },
+    "fleet_upgrade_cache": {
+      "status": "unique",
+      "translated": {
+        "range": 32,
+        "reference": 29
+      },
+      "problems": []
+    },
+    "pop_jobs_pass": {
+      "status": "unique",
+      "translated": {
+        "range": 39,
+        "reference": 54
+      },
+      "problems": []
+    },
+    "fleet_reinforce_throttle": {
+      "status": "unique",
+      "translated": {
+        "range": 16,
+        "reference": 9
+      },
+      "problems": []
+    },
+    "save_format": {
+      "status": "unique",
+      "translated": {
+        "range": 5,
+        "reference": 6,
+        "interpolated": 1
+      },
+      "problems": [
+        {
+          "path": "save_format.options_getter.externals[0].target",
+          "old": "0x3337090",
+          "new": "0x33431d0",
+          "reason": "interpolated data",
+          "severity": "note"
+        }
+      ]
+    },
+    "income_target_rounds": {
+      "status": "unique",
+      "translated": {
+        "range": 20,
+        "reference": 12
+      },
+      "problems": []
+    },
+    "tooltip_cache": {
+      "status": "unique",
+      "translated": {
+        "range": 9,
+        "reference": 4
+      },
+      "problems": []
+    },
+    "modifier_cascade_gate": {
+      "status": "unique",
+      "translated": {
+        "range": 32,
+        "reference": 25
+      },
+      "problems": []
+    },
+    "fleet_intel_cache": {
+      "status": "changed",
+      "translated": {
+        "range": 37,
+        "reference": 59,
+        "aligned": 4
+      },
+      "problems": [
+        {
+          "path": "fleet_intel_cache.searches[0]",
+          "old": "0xf7b000",
+          "new": "0xf7cb60",
+          "reason": "the routine changed: 730 of 732 instructions unchanged, 2 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "fleet_intel_cache.searches[1]",
+          "old": "0xf7bac0",
+          "new": "0xf7d620",
+          "reason": "the routine changed: 730 of 732 instructions unchanged, 2 changed stretches (routine_diffs.md)"
+        }
+      ]
+    },
+    "cursor_path_cache": {
+      "status": "unique",
+      "translated": {
+        "range": 17,
+        "reference": 31
+      },
+      "problems": []
+    },
+    "alloc_cache": {
+      "status": "unique",
+      "translated": {
+        "range": 13,
+        "reference": 11
+      },
+      "problems": []
+    },
+    "mimalloc_heap": {
+      "status": "changed",
+      "translated": {
+        "range": 169,
+        "reference": 127,
+        "aligned": 5,
+        "interpolated": 8,
+        "interpolated code": 2,
+        "window re-read": 1
+      },
+      "problems": [
+        {
+          "path": "mimalloc_heap.link_pass.routine.rva",
+          "old": "0x1db8e0",
+          "new": "0x1dc090",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "mimalloc_heap.link_pass.routine",
+          "old": "0x1db8e0",
+          "new": "0x1dc090",
+          "reason": "the routine changed: 857 of 858 instructions unchanged, 1 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "mimalloc_heap.link_pass.site",
+          "old": "0x1dc24a",
+          "new": "0x1dc9fa",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "mimalloc_heap.evidence.modifier_links.link_store",
+          "old": "0x1dc5c8",
+          "new": "0x1dcd78",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        }
+      ]
+    },
+    "colony_monthly_batch": {
+      "status": "changed",
+      "translated": {
+        "reference": 41,
+        "range": 82
+      },
+      "problems": [
+        {
+          "path": "colony_monthly_batch.monthly_pass",
+          "old": "0xee2a50",
+          "new": "0xee44c0",
+          "reason": "the routine changed: 159 of 161 instructions unchanged, 2 changed stretches (routine_diffs.md)"
+        }
+      ]
+    },
+    "ship_daily": {
+      "status": "unique",
+      "translated": {
+        "range": 16,
+        "reference": 22,
+        "define": 12
+      },
+      "problems": []
+    },
+    "pop_jobs_node_batch": {
+      "status": "unique",
+      "translated": {
+        "range": 22,
+        "reference": 27
+      },
+      "problems": []
+    },
+    "flag_scan": {
+      "status": "unique",
+      "translated": {
+        "range": 4
+      },
+      "problems": []
+    },
+    "ai_weight_cache": {
+      "status": "unique",
+      "translated": {
+        "range": 7,
+        "reference": 11
+      },
+      "problems": []
+    },
+    "logistics_class_cache": {
+      "status": "unique",
+      "translated": {
+        "range": 41,
+        "define": 9,
+        "reference": 50,
+        "majority reference": 6,
+        "interpolated code": 1
+      },
+      "problems": [
+        {
+          "path": "logistics_class_cache.kernel.externals[0].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "logistics_class_cache.kernel.externals[1].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "logistics_class_cache.kernel.externals[13].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "logistics_class_cache.kernel.externals[15].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "logistics_class_cache.kernel.externals[16].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "logistics_class_cache.kernel.externals[28].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "logistics_class_cache.evidence.invoke_thunk",
+          "old": "0x18404f0",
+          "new": "0x1843c10",
+          "reason": "interpolated code",
+          "severity": "note"
+        }
+      ]
+    },
+    "ai_update_caches": {
+      "status": "unique",
+      "translated": {
+        "range": 26,
+        "reference": 33,
+        "define": 1
+      },
+      "problems": []
+    },
+    "ai_mid_fixes": {
+      "status": "changed",
+      "translated": {
+        "range": 186,
+        "reference": 254,
+        "define": 25,
+        "window re-read": 2,
+        "majority reference": 2
+      },
+      "problems": [
+        {
+          "path": "ai_mid_fixes.war_plan.score",
+          "old": "0xd519f0",
+          "new": "0xd533b0",
+          "reason": "the routine changed: 453 of 456 instructions unchanged, 2 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "ai_mid_fixes.war_plan.factory",
+          "old": "0xacb620",
+          "new": "0xaccf60",
+          "severity": "note",
+          "reason": "trimmed to its code: jump tables from 0xacd9f9"
+        },
+        {
+          "path": "ai_mid_fixes.war_plan.factory",
+          "old": "0xacb620",
+          "new": "0xaccf60",
+          "reason": "the routine changed: 610 of 1117 instructions unchanged, 1 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "ai_mid_fixes.war_plan.possible.externals[26].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "ai_mid_fixes.war_plan.possible.externals[87].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        }
+      ]
+    },
+    "ai_build_plan": {
+      "status": "unique",
+      "translated": {
+        "range": 36,
+        "reference": 20,
+        "window re-read": 1
+      },
+      "problems": []
+    },
+    "path_cache": {
+      "status": "changed",
+      "translated": {
+        "range": 250,
+        "reference": 265,
+        "majority reference": 1,
+        "aligned": 8,
+        "define": 4
+      },
+      "problems": [
+        {
+          "path": "path_cache.builder.externals[17].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "path_cache.evidence.direct_sites[0]",
+          "old": "0x2e3edf",
+          "new": "0x2e468f",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: code, operands)"
+        },
+        {
+          "path": "path_cache.evidence.keep.expansions[0]",
+          "old": "0xf80890",
+          "new": "0xf823f0",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: operands)"
+        },
+        {
+          "path": "path_cache.evidence.keep.expansions[1]",
+          "old": "0xf80b00",
+          "new": "0xf82660",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: operands)"
+        },
+        {
+          "path": "path_cache.evidence.keep.expansions[2]",
+          "old": "0xf80cc0",
+          "new": "0xf82820",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: operands)"
+        },
+        {
+          "path": "path_cache.evidence.keep.tree[16]",
+          "old": "0xc015f0",
+          "new": "0xc02f30",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: operands)"
+        },
+        {
+          "path": "path_cache.evidence.keep.tree[23]",
+          "old": "0xf80890",
+          "new": "0xf823f0",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: operands)"
+        },
+        {
+          "path": "path_cache.evidence.keep.tree[25]",
+          "old": "0xf80b00",
+          "new": "0xf82660",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: operands)"
+        },
+        {
+          "path": "path_cache.evidence.keep.tree[26]",
+          "old": "0xf80cc0",
+          "new": "0xf82820",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: operands)"
+        },
+        {
+          "path": "path_cache.load_fixup",
+          "old": "0x2e7910",
+          "new": "0x2e80c0",
+          "severity": "note",
+          "reason": "trimmed to its code: jump tables from 0x2ea600"
+        },
+        {
+          "path": "path_cache.load_fixup",
+          "old": "0x2e7910",
+          "new": "0x2e80c0",
+          "reason": "the routine changed: 2089 of 2394 instructions unchanged, 129 changed stretches (routine_diffs.md)"
+        }
+      ]
+    },
+    "numeric_fixes": {
+      "status": "unique",
+      "translated": {
+        "range": 11,
+        "reference": 2
+      },
+      "problems": []
+    },
+    "pulse_spread": {
+      "status": "changed",
+      "translated": {
+        "aligned": 13,
+        "interpolated": 34,
+        "reference": 539,
+        "range": 433,
+        "majority reference": 9,
+        "define": 10,
+        "interpolated code": 25,
+        "window re-read": 3
+      },
+      "problems": [
+        {
+          "path": "pulse_spread.monthly_update.rva",
+          "old": "0x7c1f50",
+          "new": "0x7c3620",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "pulse_spread.monthly_update",
+          "old": "0x7c1f50",
+          "new": "0x7c3620",
+          "reason": "the routine changed: 882 of 884 instructions unchanged, 2 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "pulse_spread.yearly_update",
+          "old": "0x2fe900",
+          "new": "0x2ff0a0",
+          "reason": "the routine changed: 646 of 648 instructions unchanged, 2 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "pulse_spread.daily_update",
+          "old": "0x2f8660",
+          "new": "0x2f8e00",
+          "reason": "the routine changed: 3370 of 3402 instructions unchanged, 32 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "pulse_spread.monthly.site",
+          "old": "0x7c291c",
+          "new": "0x7c3fec",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "pulse_spread.monthly.resume",
+          "old": "0x7c2921",
+          "new": "0x7c3ff1",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "pulse_spread.yearly.site",
+          "old": "0x2fef7f",
+          "new": "0x2ff71f",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "pulse_spread.yearly.resume",
+          "old": "0x2fef84",
+          "new": "0x2ff724",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "pulse_spread.daily.site",
+          "old": "0x2fa6e5",
+          "new": "0x2fae85",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: line number, operands)"
+        },
+        {
+          "path": "pulse_spread.daily.resume",
+          "old": "0x2fa6ea",
+          "new": "0x2fae8a",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: line number, operands)"
+        },
+        {
+          "path": "pulse_spread.random_file",
+          "old": "0x2573a28",
+          "new": "0x257d818",
+          "reason": "interpolated data",
+          "severity": "note"
+        },
+        {
+          "path": "pulse_spread.country_daily_update",
+          "old": "0x7bdd90",
+          "new": "0x7bf460",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        }
+      ]
+    },
+    "ai_threat_day_cache": {
+      "status": "changed",
+      "translated": {
+        "range": 247,
+        "reference": 303,
+        "define": 54,
+        "majority reference": 4,
+        "window re-read": 8,
+        "aligned": 2
+      },
+      "problems": [
+        {
+          "path": "ai_threat_day_cache.sites[1].routine.externals[29].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "ai_threat_day_cache.sites[2].site",
+          "old": "0xd1b53c",
+          "new": "0xd1cefc",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: code)"
+        },
+        {
+          "path": "ai_threat_day_cache.sites[2].routine",
+          "old": "0xd1b080",
+          "new": "0xd1ca40",
+          "severity": "note",
+          "reason": "trimmed to its code: jump tables from 0xd1d3d0"
+        },
+        {
+          "path": "ai_threat_day_cache.sites[2].routine",
+          "old": "0xd1b080",
+          "new": "0xd1ca40",
+          "reason": "the routine changed: 598 of 1272 instructions unchanged, 1 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "ai_threat_day_cache.sites[3].site",
+          "old": "0xd1b8dd",
+          "new": "0xd1d29d",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: code)"
+        },
+        {
+          "path": "ai_threat_day_cache.sites[3].routine",
+          "old": "0xd1b080",
+          "new": "0xd1ca40",
+          "severity": "note",
+          "reason": "trimmed to its code: jump tables from 0xd1d3d0"
+        },
+        {
+          "path": "ai_threat_day_cache.sites[3].routine",
+          "old": "0xd1b080",
+          "new": "0xd1ca40",
+          "reason": "the routine changed: 598 of 1272 instructions unchanged, 1 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "ai_threat_day_cache.sites[4].routine.externals[44].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "ai_threat_day_cache.sites[5].routine.externals[44].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        },
+        {
+          "path": "ai_threat_day_cache.sites[6].routine.externals[44].target",
+          "old": "0x24d3228",
+          "new": "0x24dd268",
+          "reason": "majority reference",
+          "severity": "note"
+        }
+      ]
+    },
+    "galaxy_offscreen_skip": {
+      "status": "unique",
+      "translated": {
+        "range": 62,
+        "reference": 26
+      },
+      "problems": []
+    },
+    "scripted_trigger_cache": {
+      "status": "unique",
+      "translated": {
+        "range": 5,
+        "reference": 2,
+        "interpolated code": 1
+      },
+      "problems": [
+        {
+          "path": "scripted_trigger_cache.forwarders[0].own_work",
+          "old": "0x8ccf40",
+          "new": "0x8ce4e0",
+          "reason": "interpolated code",
+          "severity": "note"
+        }
+      ]
+    },
+    "save_sections": {
+      "status": "changed",
+      "translated": {
+        "aligned": 143,
+        "range": 355,
+        "reference": 112,
+        "majority reference": 2
+      },
+      "problems": [
+        {
+          "path": "save_sections.writer.rva",
+          "old": "0x2e0c80",
+          "new": "0x2e1430",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.writer",
+          "old": "0x2e0c80",
+          "new": "0x2e1430",
+          "reason": "the routine changed: 2594 of 2596 instructions unchanged, 2 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "save_sections.sections[0].site",
+          "old": "0x2e15d3",
+          "new": "0x2e1d83",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[0].call",
+          "old": "0x2e15dd",
+          "new": "0x2e1d8d",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[1].site",
+          "old": "0x2e1ad3",
+          "new": "0x2e2283",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[1].call",
+          "old": "0x2e1ad9",
+          "new": "0x2e2289",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[2].site",
+          "old": "0x2e1bf6",
+          "new": "0x2e23a6",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[2].call",
+          "old": "0x2e1c00",
+          "new": "0x2e23b0",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[3].site",
+          "old": "0x2e1c46",
+          "new": "0x2e23f6",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[3].call",
+          "old": "0x2e1c50",
+          "new": "0x2e2400",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[4].site",
+          "old": "0x2e1c6e",
+          "new": "0x2e241e",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[4].call",
+          "old": "0x2e1c78",
+          "new": "0x2e2428",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[5].site",
+          "old": "0x2e1c96",
+          "new": "0x2e2446",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[5].call",
+          "old": "0x2e1ca0",
+          "new": "0x2e2450",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[6].site",
+          "old": "0x2e1cbe",
+          "new": "0x2e246e",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[6].call",
+          "old": "0x2e1cc8",
+          "new": "0x2e2478",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[7].site",
+          "old": "0x2e1ce6",
+          "new": "0x2e2496",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[7].call",
+          "old": "0x2e1cf0",
+          "new": "0x2e24a0",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[8].site",
+          "old": "0x2e1d0e",
+          "new": "0x2e24be",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[8].call",
+          "old": "0x2e1d18",
+          "new": "0x2e24c8",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[9].site",
+          "old": "0x2e1d8b",
+          "new": "0x2e253b",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[9].call",
+          "old": "0x2e1d91",
+          "new": "0x2e2541",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[10].site",
+          "old": "0x2e1db7",
+          "new": "0x2e2567",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[10].call",
+          "old": "0x2e1dc1",
+          "new": "0x2e2571",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[11].site",
+          "old": "0x2e1ddf",
+          "new": "0x2e258f",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[11].call",
+          "old": "0x2e1de9",
+          "new": "0x2e2599",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[12].site",
+          "old": "0x2e1e07",
+          "new": "0x2e25b7",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[12].call",
+          "old": "0x2e1e11",
+          "new": "0x2e25c1",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[13].site",
+          "old": "0x2e1e8e",
+          "new": "0x2e263e",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[13].call",
+          "old": "0x2e1e98",
+          "new": "0x2e2648",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[14].site",
+          "old": "0x2e1ffa",
+          "new": "0x2e27aa",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[14].call",
+          "old": "0x2e2004",
+          "new": "0x2e27b4",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[15].site",
+          "old": "0x2e2022",
+          "new": "0x2e27d2",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[15].call",
+          "old": "0x2e202c",
+          "new": "0x2e27dc",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[16].site",
+          "old": "0x2e204a",
+          "new": "0x2e27fa",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[16].call",
+          "old": "0x2e2054",
+          "new": "0x2e2804",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[17].site",
+          "old": "0x2e2072",
+          "new": "0x2e2822",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[17].call",
+          "old": "0x2e207c",
+          "new": "0x2e282c",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[18].site",
+          "old": "0x2e209a",
+          "new": "0x2e284a",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[18].call",
+          "old": "0x2e20a4",
+          "new": "0x2e2854",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[19].site",
+          "old": "0x2e20c2",
+          "new": "0x2e2872",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[19].call",
+          "old": "0x2e20cc",
+          "new": "0x2e287c",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[20].site",
+          "old": "0x2e20ea",
+          "new": "0x2e289a",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[20].call",
+          "old": "0x2e20f4",
+          "new": "0x2e28a4",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[21].site",
+          "old": "0x2e2112",
+          "new": "0x2e28c2",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[21].call",
+          "old": "0x2e211c",
+          "new": "0x2e28cc",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[22].site",
+          "old": "0x2e213a",
+          "new": "0x2e28ea",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[22].call",
+          "old": "0x2e2144",
+          "new": "0x2e28f4",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[23].site",
+          "old": "0x2e2162",
+          "new": "0x2e2912",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[23].call",
+          "old": "0x2e216c",
+          "new": "0x2e291c",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[24].site",
+          "old": "0x2e218a",
+          "new": "0x2e293a",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[24].call",
+          "old": "0x2e2194",
+          "new": "0x2e2944",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[25].site",
+          "old": "0x2e21b2",
+          "new": "0x2e2962",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[25].call",
+          "old": "0x2e21bc",
+          "new": "0x2e296c",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[26].site",
+          "old": "0x2e21da",
+          "new": "0x2e298a",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[26].call",
+          "old": "0x2e21e4",
+          "new": "0x2e2994",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[27].site",
+          "old": "0x2e2253",
+          "new": "0x2e2a03",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[27].call",
+          "old": "0x2e225d",
+          "new": "0x2e2a0d",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[28].site",
+          "old": "0x2e227b",
+          "new": "0x2e2a2b",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[28].call",
+          "old": "0x2e2285",
+          "new": "0x2e2a35",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[29].site",
+          "old": "0x2e22a3",
+          "new": "0x2e2a53",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[29].call",
+          "old": "0x2e22ad",
+          "new": "0x2e2a5d",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[30].site",
+          "old": "0x2e231b",
+          "new": "0x2e2acb",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[30].call",
+          "old": "0x2e2325",
+          "new": "0x2e2ad5",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[31].site",
+          "old": "0x2e2344",
+          "new": "0x2e2af4",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[31].call",
+          "old": "0x2e234a",
+          "new": "0x2e2afa",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[32].site",
+          "old": "0x2e2472",
+          "new": "0x2e2c22",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[32].call",
+          "old": "0x2e247c",
+          "new": "0x2e2c2c",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[33].site",
+          "old": "0x2e249a",
+          "new": "0x2e2c4a",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[33].call",
+          "old": "0x2e24a4",
+          "new": "0x2e2c54",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[34].site",
+          "old": "0x2e24c2",
+          "new": "0x2e2c72",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[34].call",
+          "old": "0x2e24cc",
+          "new": "0x2e2c7c",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[35].site",
+          "old": "0x2e25df",
+          "new": "0x2e2d8f",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[35].call",
+          "old": "0x2e25e9",
+          "new": "0x2e2d99",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[36].site",
+          "old": "0x2e2607",
+          "new": "0x2e2db7",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[36].call",
+          "old": "0x2e2611",
+          "new": "0x2e2dc1",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[37].site",
+          "old": "0x2e262f",
+          "new": "0x2e2ddf",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[37].call",
+          "old": "0x2e2639",
+          "new": "0x2e2de9",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[38].site",
+          "old": "0x2e270f",
+          "new": "0x2e2ebf",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[38].call",
+          "old": "0x2e2719",
+          "new": "0x2e2ec9",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[39].site",
+          "old": "0x2e2737",
+          "new": "0x2e2ee7",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[39].call",
+          "old": "0x2e2741",
+          "new": "0x2e2ef1",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[40].site",
+          "old": "0x2e275f",
+          "new": "0x2e2f0f",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[40].call",
+          "old": "0x2e2769",
+          "new": "0x2e2f19",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[41].site",
+          "old": "0x2e2787",
+          "new": "0x2e2f37",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[41].call",
+          "old": "0x2e2791",
+          "new": "0x2e2f41",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[42].site",
+          "old": "0x2e27af",
+          "new": "0x2e2f5f",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[42].call",
+          "old": "0x2e27b9",
+          "new": "0x2e2f69",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[43].site",
+          "old": "0x2e27d7",
+          "new": "0x2e2f87",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[43].call",
+          "old": "0x2e27e1",
+          "new": "0x2e2f91",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[44].site",
+          "old": "0x2e28e3",
+          "new": "0x2e3093",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[44].call",
+          "old": "0x2e28e9",
+          "new": "0x2e3099",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[45].site",
+          "old": "0x2e29db",
+          "new": "0x2e318b",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[45].call",
+          "old": "0x2e29e1",
+          "new": "0x2e3191",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[46].site",
+          "old": "0x2e2a00",
+          "new": "0x2e31b0",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[46].call",
+          "old": "0x2e2a0a",
+          "new": "0x2e31ba",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[47].site",
+          "old": "0x2e2ab9",
+          "new": "0x2e3269",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[47].call",
+          "old": "0x2e2abf",
+          "new": "0x2e326f",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[48].site",
+          "old": "0x2e2ad9",
+          "new": "0x2e3289",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[48].call",
+          "old": "0x2e2adf",
+          "new": "0x2e328f",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[49].site",
+          "old": "0x2e2afe",
+          "new": "0x2e32ae",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[49].call",
+          "old": "0x2e2b04",
+          "new": "0x2e32b4",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[50].site",
+          "old": "0x2e2b2f",
+          "new": "0x2e32df",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[50].call",
+          "old": "0x2e2b39",
+          "new": "0x2e32e9",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[51].site",
+          "old": "0x2e2d13",
+          "new": "0x2e34c3",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[51].call",
+          "old": "0x2e2d19",
+          "new": "0x2e34c9",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[52].site",
+          "old": "0x2e2d6c",
+          "new": "0x2e351c",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[52].call",
+          "old": "0x2e2d76",
+          "new": "0x2e3526",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[53].site",
+          "old": "0x2e2d9d",
+          "new": "0x2e354d",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[53].call",
+          "old": "0x2e2da7",
+          "new": "0x2e3557",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[54].site",
+          "old": "0x2e2dff",
+          "new": "0x2e35af",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[54].call",
+          "old": "0x2e2e09",
+          "new": "0x2e35b9",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[55].site",
+          "old": "0x2e2e30",
+          "new": "0x2e35e0",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[55].call",
+          "old": "0x2e2e3a",
+          "new": "0x2e35ea",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[56].site",
+          "old": "0x2e2e61",
+          "new": "0x2e3611",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[56].call",
+          "old": "0x2e2e6b",
+          "new": "0x2e361b",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[57].site",
+          "old": "0x2e2e89",
+          "new": "0x2e3639",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[57].call",
+          "old": "0x2e2e93",
+          "new": "0x2e3643",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[58].site",
+          "old": "0x2e2eb1",
+          "new": "0x2e3661",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[58].call",
+          "old": "0x2e2ebb",
+          "new": "0x2e366b",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[59].site",
+          "old": "0x2e2ed9",
+          "new": "0x2e3689",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[59].call",
+          "old": "0x2e2ee3",
+          "new": "0x2e3693",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[60].site",
+          "old": "0x2e2f01",
+          "new": "0x2e36b1",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[60].call",
+          "old": "0x2e2f0b",
+          "new": "0x2e36bb",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[61].site",
+          "old": "0x2e2f29",
+          "new": "0x2e36d9",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[61].call",
+          "old": "0x2e2f33",
+          "new": "0x2e36e3",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[62].site",
+          "old": "0x2e2f5d",
+          "new": "0x2e370d",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[62].call",
+          "old": "0x2e2f63",
+          "new": "0x2e3713",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[63].site",
+          "old": "0x2e30a1",
+          "new": "0x2e3851",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[63].call",
+          "old": "0x2e30ab",
+          "new": "0x2e385b",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[64].site",
+          "old": "0x2e3237",
+          "new": "0x2e39e7",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[64].call",
+          "old": "0x2e323a",
+          "new": "0x2e39ea",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[65].site",
+          "old": "0x2e3487",
+          "new": "0x2e3c37",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[65].call",
+          "old": "0x2e348d",
+          "new": "0x2e3c3d",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[66].site",
+          "old": "0x2e34a7",
+          "new": "0x2e3c57",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[66].call",
+          "old": "0x2e34ad",
+          "new": "0x2e3c5d",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[67].site",
+          "old": "0x2e34c7",
+          "new": "0x2e3c77",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[67].call",
+          "old": "0x2e34cd",
+          "new": "0x2e3c7d",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[68].site",
+          "old": "0x2e3707",
+          "new": "0x2e3eb7",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[68].call",
+          "old": "0x2e3711",
+          "new": "0x2e3ec1",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[69].site",
+          "old": "0x2e372f",
+          "new": "0x2e3edf",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[69].call",
+          "old": "0x2e3739",
+          "new": "0x2e3ee9",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[70].site",
+          "old": "0x2e37a2",
+          "new": "0x2e3f52",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "save_sections.sections[70].call",
+          "old": "0x2e37ac",
+          "new": "0x2e3f5c",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        }
+      ]
+    },
+    "split_enablers": {
+      "status": "changed",
+      "translated": {
+        "range": 12,
+        "reference": 6
+      },
+      "problems": [
+        {
+          "path": "split_enablers.batch_generator",
+          "old": "0x1c2e1b0",
+          "new": "0x1c358b0",
+          "reason": "the routine changed: 129 of 131 instructions unchanged, 1 changed stretches (routine_diffs.md)"
+        }
+      ]
+    },
+    "ships_monthly": {
+      "status": "changed",
+      "translated": {
+        "reference": 5,
+        "range": 4
+      },
+      "problems": [
+        {
+          "path": "ships_monthly.monthly_update",
+          "old": "0x2fcfc0",
+          "new": "0x2fd760",
+          "reason": "the routine changed: 1339 of 1343 instructions unchanged, 4 changed stretches (routine_diffs.md)"
+        }
+      ]
+    },
+    "game_epoch": {
+      "status": "changed",
+      "translated": {
+        "aligned": 1,
+        "range": 25,
+        "reference": 12
+      },
+      "problems": [
+        {
+          "path": "game_epoch.load_key.rva",
+          "old": "0x2e3850",
+          "new": "0x2e4000",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: code, operands)"
+        },
+        {
+          "path": "game_epoch.load_key",
+          "old": "0x2e3850",
+          "new": "0x2e4000",
+          "severity": "note",
+          "reason": "trimmed to its code: jump tables from 0x2e6108"
+        },
+        {
+          "path": "game_epoch.load_key",
+          "old": "0x2e3850",
+          "new": "0x2e4000",
+          "reason": "the routine changed: 1826 of 2636 instructions unchanged, 2 changed stretches (routine_diffs.md)"
+        }
+      ]
+    },
+    "frame_day_batch": {
+      "status": "unique",
+      "translated": {
+        "range": 138,
+        "reference": 145,
+        "interpolated code": 1
+      },
+      "problems": [
+        {
+          "path": "frame_day_batch.evidence.activation_slot",
+          "old": "0xa3a790",
+          "new": "0xa3c0d0",
+          "reason": "interpolated code",
+          "severity": "note"
+        }
+      ]
+    },
+    "spam_guard": {
+      "status": "changed",
+      "translated": {
+        "aligned": 11,
+        "reference": 63,
+        "range": 95,
+        "interpolated": 6,
+        "define": 5,
+        "interpolated code": 1
+      },
+      "problems": [
+        {
+          "path": "spam_guard.ethics_repair.caller.rva",
+          "old": "0x7bdd90",
+          "new": "0x7bf460",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "spam_guard.ethics_repair.caller",
+          "old": "0x7bdd90",
+          "new": "0x7bf460",
+          "reason": "the routine changed: 994 of 995 instructions unchanged, 1 changed stretches (routine_diffs.md)"
+        },
+        {
+          "path": "spam_guard.ethics_repair.entry_site",
+          "old": "0x7bec8b",
+          "new": "0x7c035b",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "spam_guard.ethics_repair.entry_resume",
+          "old": "0x7bec90",
+          "new": "0x7c0360",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "spam_guard.ethics_repair.cap_thunk",
+          "old": "0x410f31",
+          "new": "0x4118b1",
+          "reason": "interpolated code",
+          "severity": "note"
+        },
+        {
+          "path": "spam_guard.ethics_repair.entry_callers[0]",
+          "old": "0x7bec8b",
+          "new": "0x7c035b",
+          "severity": "note",
+          "reason": "aligned in a routine whose only change is source line numbers"
+        },
+        {
+          "path": "spam_guard.ethics_repair.pass_callers[1]",
+          "old": "0x588f9d",
+          "new": "0x58a0ad",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: code)"
+        },
+        {
+          "path": "spam_guard.ethics_repair.pass_callers[2]",
+          "old": "0x58900b",
+          "new": "0x58a11b",
+          "reason": "inside a changed routine, mapped by instruction alignment (changes: code)"
+        }
+      ]
+    }
+  },
+  "features": {
+    "country_write_watch": {
+      "status": "changed",
+      "sections": [
+        "country_write_watch",
+        "weekly_ai",
+        "mimalloc_heap",
+        "save_sections"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "research_split": {
+      "status": "changed",
+      "sections": [
+        "research_cadence",
+        "weekly_ai",
+        "game_epoch",
+        "split_enablers",
+        "country_write_watch"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "byte_compare": {
+      "status": "changed",
+      "sections": [
+        "routines"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "string_equal": {
+      "status": "changed",
+      "sections": [
+        "routines"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "economic_batch": {
+      "status": "changed",
+      "sections": [
+        "routines"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "task_context": {
+      "status": "changed",
+      "sections": [
+        "routines"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "task_trace": {
+      "status": "changed",
+      "sections": [
+        "routines",
+        "trace"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "modifier_scratch": {
+      "status": "changed",
+      "sections": [
+        "routines"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "resource_scale": {
+      "status": "changed",
+      "sections": [
+        "routines"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "define_tuning": {
+      "status": "unique",
+      "sections": [
+        "defines"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "fleet_trace": {
+      "status": "changed",
+      "sections": [
+        "fleet_trace"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "weekly_ai": {
+      "status": "unique",
+      "sections": [
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "fleet_parallel_grain": {
+      "status": "changed",
+      "sections": [
+        "code_patches"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "combat_no_copy": {
+      "status": "changed",
+      "sections": [
+        "code_patches"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "render_cap": {
+      "status": "unique",
+      "sections": [
+        "render_cap"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "weekly_jobs": {
+      "status": "changed",
+      "sections": [
+        "weekly_jobs",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "research_cadence": {
+      "status": "changed",
+      "sections": [
+        "research_cadence",
+        "weekly_ai",
+        "game_epoch"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "combat_skip_empty": {
+      "status": "unique",
+      "sections": [
+        "combat_skip_empty"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "fleet_power_cache": {
+      "status": "unique",
+      "sections": [
+        "fleet_power_cache",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "mega_afford_cache": {
+      "status": "unique",
+      "sections": [
+        "mega_afford_cache"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "save_fast_writer": {
+      "status": "changed",
+      "sections": [
+        "save_writer"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "tick_batch": {
+      "status": "unique",
+      "sections": [
+        "tick_batch"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "fleet_upgrade_cache": {
+      "status": "unique",
+      "sections": [
+        "fleet_upgrade_cache",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "pop_jobs_single_pass": {
+      "status": "unique",
+      "sections": [
+        "pop_jobs_pass"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "fleet_reinforce_throttle": {
+      "status": "unique",
+      "sections": [
+        "fleet_reinforce_throttle",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "save_fast_format": {
+      "status": "unique",
+      "sections": [
+        "save_format"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "income_target_rounds": {
+      "status": "unique",
+      "sections": [
+        "income_target_rounds"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "tooltip_cache": {
+      "status": "unique",
+      "sections": [
+        "tooltip_cache",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "modifier_cascade_gate": {
+      "status": "unique",
+      "sections": [
+        "modifier_cascade_gate"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "fleet_intel_cache": {
+      "status": "changed",
+      "sections": [
+        "fleet_intel_cache"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "cursor_path_cache": {
+      "status": "unique",
+      "sections": [
+        "cursor_path_cache",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "alloc_cache": {
+      "status": "unique",
+      "sections": [
+        "alloc_cache"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "mimalloc_heap": {
+      "status": "changed",
+      "sections": [
+        "mimalloc_heap"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "colony_monthly_batch": {
+      "status": "changed",
+      "sections": [
+        "colony_monthly_batch"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "ai_war_distance": {
+      "status": "changed",
+      "sections": [
+        "code_patches"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "ai_survey_monthly": {
+      "status": "changed",
+      "sections": [
+        "code_patches"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "ship_exp_idle": {
+      "status": "unique",
+      "sections": [
+        "ship_daily",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "ai_ship_regen_weekly": {
+      "status": "unique",
+      "sections": [
+        "ship_daily",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "pop_jobs_node_batch": {
+      "status": "changed",
+      "sections": [
+        "pop_jobs_node_batch",
+        "colony_monthly_batch"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "modifier_coalesce": {
+      "status": "changed",
+      "sections": [
+        "modifier_cascade_gate",
+        "weekly_ai",
+        "game_epoch"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "flag_simd": {
+      "status": "unique",
+      "sections": [
+        "flag_scan"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "flag_expiry_skip": {
+      "status": "unique",
+      "sections": [
+        "flag_scan"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "ai_weight_cache": {
+      "status": "unique",
+      "sections": [
+        "ai_weight_cache",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "logistics_class_cache": {
+      "status": "unique",
+      "sections": [
+        "logistics_class_cache",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "path_day_cache": {
+      "status": "changed",
+      "sections": [
+        "path_cache",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "cursor_eta_throttle": {
+      "status": "changed",
+      "sections": [
+        "path_cache",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "ai_unmet_monthly": {
+      "status": "unique",
+      "sections": [
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "rule_cache": {
+      "status": "unique",
+      "sections": [
+        "ai_update_caches",
+        "ai_weight_cache",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "opinion_cache": {
+      "status": "unique",
+      "sections": [
+        "ai_update_caches",
+        "ai_weight_cache",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "ai_colony_ships": {
+      "status": "changed",
+      "sections": [
+        "ai_mid_fixes",
+        "weekly_ai",
+        "game_epoch"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "ai_construction_ships": {
+      "status": "changed",
+      "sections": [
+        "ai_mid_fixes",
+        "weekly_ai",
+        "game_epoch"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "ai_boss_threat_floor": {
+      "status": "changed",
+      "sections": [
+        "ai_mid_fixes",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "ai_opportunist_wars": {
+      "status": "changed",
+      "sections": [
+        "ai_mid_fixes",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "ai_war_plan_check": {
+      "status": "changed",
+      "sections": [
+        "ai_mid_fixes",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "ai_build_plan_keep": {
+      "status": "unique",
+      "sections": [
+        "ai_build_plan",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "ai_build_plan_skip": {
+      "status": "unique",
+      "sections": [
+        "ai_build_plan",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "numeric_resource_amount": {
+      "status": "unique",
+      "sections": [
+        "numeric_fixes"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "pulse_spread": {
+      "status": "changed",
+      "sections": [
+        "pulse_spread",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "ai_threat_day_cache": {
+      "status": "changed",
+      "sections": [
+        "ai_threat_day_cache",
+        "weekly_ai",
+        "game_epoch"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "galaxy_offscreen_skip": {
+      "status": "unique",
+      "sections": [
+        "galaxy_offscreen_skip"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "scripted_trigger_cache": {
+      "status": "unique",
+      "sections": [
+        "scripted_trigger_cache",
+        "ai_weight_cache",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "path_keep_days": {
+      "status": "changed",
+      "sections": [
+        "path_cache",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "save_split": {
+      "status": "changed",
+      "sections": [
+        "save_sections",
+        "save_writer"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "piece_research": {
+      "status": "changed",
+      "sections": [
+        "research_cadence",
+        "split_enablers",
+        "weekly_ai",
+        "game_epoch"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "piece_projects": {
+      "status": "changed",
+      "sections": [
+        "country_write_watch",
+        "split_enablers",
+        "weekly_ai",
+        "game_epoch"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "piece_diplomacy": {
+      "status": "changed",
+      "sections": [
+        "country_write_watch",
+        "split_enablers",
+        "weekly_ai",
+        "game_epoch"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "piece_detection": {
+      "status": "changed",
+      "sections": [
+        "country_write_watch",
+        "split_enablers",
+        "weekly_ai",
+        "game_epoch"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "route_line_throttle": {
+      "status": "changed",
+      "sections": [
+        "path_cache",
+        "weekly_ai"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "frame_day_batch": {
+      "status": "unique",
+      "sections": [
+        "frame_day_batch",
+        "tick_batch"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "ships_monthly": {
+      "status": "changed",
+      "sections": [
+        "ships_monthly",
+        "split_enablers",
+        "weekly_ai",
+        "game_epoch"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "freed_block_guard": {
+      "status": "changed",
+      "sections": [
+        "mimalloc_heap"
+      ],
+      "previous_state": "standalone passed"
+    },
+    "spam_guard": {
+      "status": "changed",
+      "sections": [
+        "spam_guard",
+        "weekly_ai",
+        "game_epoch",
+        "defines"
+      ],
+      "previous_state": "standalone passed"
+    }
+  },
+  "routine_diffs": [
+    {
+      "section": "routines",
+      "path": "routines.economic_container_pass",
+      "old": "0x1840ce0",
+      "new": "0x18444c0",
+      "old_size": 201,
+      "new_size": 232,
+      "old_count": 59,
+      "new_count": 66,
+      "equal": 53,
+      "kinds": [
+        "code",
+        "operands"
+      ],
+      "stretches": 4
+    },
+    {
+      "section": "routines",
+      "path": "routines.task_context_getter",
+      "old": "0x1cfa690",
+      "new": "0x1d01d90",
+      "old_size": 182,
+      "new_size": 182,
+      "old_count": 52,
+      "new_count": 52,
+      "equal": 50,
+      "kinds": [
+        "operands"
+      ],
+      "stretches": 2
+    },
+    {
+      "section": "routines",
+      "path": "routines.modifier_scratch_getter",
+      "old": "0x34ef50",
+      "new": "0x34f6f0",
+      "old_size": 548,
+      "new_size": 548,
+      "old_count": 146,
+      "new_count": 146,
+      "equal": 144,
+      "kinds": [
+        "operands"
+      ],
+      "stretches": 2
+    },
+    {
+      "section": "trace",
+      "path": "trace.targets[0]",
+      "old": "0x1840ce0",
+      "new": "0x18444c0",
+      "old_size": 201,
+      "new_size": 232,
+      "old_count": 59,
+      "new_count": 66,
+      "equal": 53,
+      "kinds": [
+        "code",
+        "operands"
+      ],
+      "stretches": 4
+    },
+    {
+      "section": "country_write_watch",
+      "path": "country_write_watch.daily_update",
+      "old": "0x7bdd90",
+      "new": "0x7bf460",
+      "old_size": 4123,
+      "new_size": 4123,
+      "old_count": 995,
+      "new_count": 995,
+      "equal": 994,
+      "kinds": [
+        "line number"
+      ],
+      "stretches": 1
+    },
+    {
+      "section": "country_write_watch",
+      "path": "country_write_watch.candidates[1]",
+      "old": "0x8e3250",
+      "new": "0x8e4840",
+      "old_size": 2336,
+      "new_size": 2336,
+      "old_count": 616,
+      "new_count": 618,
+      "equal": 609,
+      "kinds": [
+        "code"
+      ],
+      "stretches": 4
+    },
+    {
+      "section": "country_write_watch",
+      "path": "country_write_watch.candidates[3]",
+      "old": "0x7bedb0",
+      "new": "0x7c0480",
+      "old_size": 2463,
+      "new_size": 2463,
+      "old_count": 600,
+      "new_count": 600,
+      "equal": 598,
+      "kinds": [
+        "line number"
+      ],
+      "stretches": 2
+    },
+    {
+      "section": "country_write_watch",
+      "path": "country_write_watch.thread_scratch.initializer",
+      "old": "0x12acb0",
+      "new": "0x12ae90",
+      "old_size": 97,
+      "new_size": 97,
+      "old_count": 22,
+      "new_count": 22,
+      "equal": 21,
+      "kinds": [
+        "operands"
+      ],
+      "stretches": 1
+    },
+    {
+      "section": "country_write_watch",
+      "path": "country_write_watch.thread_scratch.acquire",
+      "old": "0x1aeb8b0",
+      "new": "0x1af2540",
+      "old_size": 195,
+      "new_size": 195,
+      "old_count": 51,
+      "new_count": 51,
+      "equal": 50,
+      "kinds": [
+        "operands"
+      ],
+      "stretches": 1
+    },
+    {
+      "section": "country_write_watch",
+      "path": "country_write_watch.thread_scratch.user",
+      "old": "0x1a05050",
+      "new": "0x1a09530",
+      "old_size": 842,
+      "new_size": 778,
+      "old_count": 208,
+      "new_count": 191,
+      "equal": 188,
+      "kinds": [
+        "code",
+        "operands"
+      ],
+      "stretches": 3
+    },
+    {
+      "section": "fleet_trace",
+      "path": "fleet_trace.targets[12]",
+      "old": "0x1843c20",
+      "new": "0x18471e0",
+      "old_size": 661,
+      "new_size": 693,
+      "old_count": 138,
+      "new_count": 145,
+      "equal": 114,
+      "kinds": [
+        "code",
+        "operands"
+      ],
+      "stretches": 21
+    },
+    {
+      "section": "code_patches",
+      "path": "code_patches[2].routine",
+      "old": "0xd519f0",
+      "new": "0xd533b0",
+      "old_size": 1819,
+      "new_size": 1819,
+      "old_count": 456,
+      "new_count": 456,
+      "equal": 453,
+      "kinds": [
+        "operands"
+      ],
+      "stretches": 2
+    },
+    {
+      "section": "save_writer",
+      "path": "save_writer.lexer_rebuild",
+      "old": "0x1d6a4a0",
+      "new": "0x1d71ba0",
+      "old_size": 1252,
+      "new_size": 1252,
+      "old_count": 295,
+      "new_count": 295,
+      "equal": 294,
+      "kinds": [
+        "operands"
+      ],
+      "stretches": 1
+    },
+    {
+      "section": "fleet_intel_cache",
+      "path": "fleet_intel_cache.searches[0]",
+      "old": "0xf7b000",
+      "new": "0xf7cb60",
+      "old_size": 2737,
+      "new_size": 2737,
+      "old_count": 732,
+      "new_count": 732,
+      "equal": 730,
+      "kinds": [
+        "operands"
+      ],
+      "stretches": 2
+    },
+    {
+      "section": "fleet_intel_cache",
+      "path": "fleet_intel_cache.searches[1]",
+      "old": "0xf7bac0",
+      "new": "0xf7d620",
+      "old_size": 2737,
+      "new_size": 2737,
+      "old_count": 732,
+      "new_count": 732,
+      "equal": 730,
+      "kinds": [
+        "operands"
+      ],
+      "stretches": 2
+    },
+    {
+      "section": "mimalloc_heap",
+      "path": "mimalloc_heap.link_pass.routine",
+      "old": "0x1db8e0",
+      "new": "0x1dc090",
+      "old_size": 3769,
+      "new_size": 3769,
+      "old_count": 858,
+      "new_count": 858,
+      "equal": 857,
+      "kinds": [
+        "line number"
+      ],
+      "stretches": 1
+    },
+    {
+      "section": "colony_monthly_batch",
+      "path": "colony_monthly_batch.monthly_pass",
+      "old": "0xee2a50",
+      "new": "0xee44c0",
+      "old_size": 592,
+      "new_size": 592,
+      "old_count": 161,
+      "new_count": 161,
+      "equal": 159,
+      "kinds": [
+        "line number",
+        "operands"
+      ],
+      "stretches": 2
+    },
+    {
+      "section": "ai_mid_fixes",
+      "path": "ai_mid_fixes.war_plan.score",
+      "old": "0xd519f0",
+      "new": "0xd533b0",
+      "old_size": 1819,
+      "new_size": 1819,
+      "old_count": 456,
+      "new_count": 456,
+      "equal": 453,
+      "kinds": [
+        "operands"
+      ],
+      "stretches": 2
+    },
+    {
+      "section": "ai_mid_fixes",
+      "path": "ai_mid_fixes.war_plan.factory",
+      "old": "0xacb620",
+      "new": "0xaccf60",
+      "old_size": 4610,
+      "new_size": 2713,
+      "old_count": 1117,
+      "new_count": 610,
+      "equal": 610,
+      "kinds": [
+        "code"
+      ],
+      "stretches": 1
+    },
+    {
+      "section": "path_cache",
+      "path": "path_cache.load_fixup",
+      "old": "0x2e7910",
+      "new": "0x2e80c0",
+      "old_size": 9848,
+      "new_size": 9536,
+      "old_count": 2394,
+      "new_count": 2327,
+      "equal": 2089,
+      "kinds": [
+        "code",
+        "operands"
+      ],
+      "stretches": 129
+    },
+    {
+      "section": "pulse_spread",
+      "path": "pulse_spread.monthly_update",
+      "old": "0x7c1f50",
+      "new": "0x7c3620",
+      "old_size": 3880,
+      "new_size": 3880,
+      "old_count": 884,
+      "new_count": 884,
+      "equal": 882,
+      "kinds": [
+        "line number"
+      ],
+      "stretches": 2
+    },
+    {
+      "section": "pulse_spread",
+      "path": "pulse_spread.yearly_update",
+      "old": "0x2fe900",
+      "new": "0x2ff0a0",
+      "old_size": 2808,
+      "new_size": 2808,
+      "old_count": 648,
+      "new_count": 648,
+      "equal": 646,
+      "kinds": [
+        "line number"
+      ],
+      "stretches": 2
+    },
+    {
+      "section": "pulse_spread",
+      "path": "pulse_spread.daily_update",
+      "old": "0x2f8660",
+      "new": "0x2f8e00",
+      "old_size": 15322,
+      "new_size": 15322,
+      "old_count": 3402,
+      "new_count": 3402,
+      "equal": 3370,
+      "kinds": [
+        "line number",
+        "operands"
+      ],
+      "stretches": 32
+    },
+    {
+      "section": "ai_threat_day_cache",
+      "path": "ai_threat_day_cache.sites[2].routine",
+      "old": "0xd1b080",
+      "new": "0xd1ca40",
+      "old_size": 5009,
+      "new_size": 2448,
+      "old_count": 1272,
+      "new_count": 598,
+      "equal": 598,
+      "kinds": [
+        "code"
+      ],
+      "stretches": 1
+    },
+    {
+      "section": "ai_threat_day_cache",
+      "path": "ai_threat_day_cache.sites[3].routine",
+      "old": "0xd1b080",
+      "new": "0xd1ca40",
+      "old_size": 5009,
+      "new_size": 2448,
+      "old_count": 1272,
+      "new_count": 598,
+      "equal": 598,
+      "kinds": [
+        "code"
+      ],
+      "stretches": 1
+    },
+    {
+      "section": "save_sections",
+      "path": "save_sections.writer",
+      "old": "0x2e0c80",
+      "new": "0x2e1430",
+      "old_size": 11210,
+      "new_size": 11210,
+      "old_count": 2596,
+      "new_count": 2596,
+      "equal": 2594,
+      "kinds": [
+        "line number"
+      ],
+      "stretches": 2
+    },
+    {
+      "section": "split_enablers",
+      "path": "split_enablers.batch_generator",
+      "old": "0x1c2e1b0",
+      "new": "0x1c358b0",
+      "old_size": 536,
+      "new_size": 536,
+      "old_count": 131,
+      "new_count": 131,
+      "equal": 129,
+      "kinds": [
+        "operands"
+      ],
+      "stretches": 1
+    },
+    {
+      "section": "ships_monthly",
+      "path": "ships_monthly.monthly_update",
+      "old": "0x2fcfc0",
+      "new": "0x2fd760",
+      "old_size": 6014,
+      "new_size": 6014,
+      "old_count": 1343,
+      "new_count": 1343,
+      "equal": 1339,
+      "kinds": [
+        "line number"
+      ],
+      "stretches": 4
+    },
+    {
+      "section": "game_epoch",
+      "path": "game_epoch.load_key",
+      "old": "0x2e3850",
+      "new": "0x2e4000",
+      "old_size": 10120,
+      "new_size": 8456,
+      "old_count": 2636,
+      "new_count": 1827,
+      "equal": 1826,
+      "kinds": [
+        "code",
+        "operands"
+      ],
+      "stretches": 2
+    },
+    {
+      "section": "spam_guard",
+      "path": "spam_guard.ethics_repair.caller",
+      "old": "0x7bdd90",
+      "new": "0x7bf460",
+      "old_size": 4123,
+      "new_size": 4123,
+      "old_count": 995,
+      "new_count": 995,
+      "equal": 994,
+      "kinds": [
+        "line number"
+      ],
+      "stretches": 1
+    }
+  ],
+  "moved_constants": {
+    "0xbf": [
+      "0xc1"
+    ],
+    "0x348": [
+      "0x358"
+    ],
+    "0x368": [
+      "0x378"
+    ],
+    "0x418": [
+      "0x3f8"
+    ],
+    "0x80c": [
+      "0x811"
+    ],
+    "0x15f9": [
+      "0x160a"
+    ],
+    "0x1b28": [
+      "0x1b30"
+    ],
+    "0x47ac": [
+      "0x47ad"
+    ],
+    "0x5979": [
+      "0x597c"
+    ],
+    "0x10404": [
+      "0x10414"
+    ],
+    "0x10410": [
+      "0x10420"
+    ],
+    "0x10610": [
+      "0x10620"
+    ],
+    "0x10614": [
+      "0x10624"
+    ],
+    "0x10618": [
+      "0x10628"
+    ],
+    "0x10620": [
+      "0x10630"
+    ],
+    "0x10628": [
+      "0x10638"
+    ],
+    "0x10658": [
+      "0x10668"
+    ],
+    "0x10660": [
+      "0x10670"
+    ],
+    "0x2d4c80": [
+      "0x2d4fe0"
+    ]
+  },
+  "test_addresses": 284,
+  "review": {
+    "set": 3,
+    "from_discovery": 4,
+    "features": 41,
+    "write_tools": {
+      "game_epoch": {
+        "ok": true,
+        "exit": 0,
+        "last": "game_epoch: every fact matches (load key handler 0x2e4000, 37 of 124 writer keys; galaxy generation 0xa9ae70)"
+      },
+      "frame_day_batch": {
+        "ok": true,
+        "exit": 0,
+        "last": "frame_day_batch: every fact matches (tick runner 0x1dcf50 called once from the idler frame 0x3ceca0, session +0x140, slot 0x118 after each batch, CheckTick in 0xa33b20, day counter +0xc4)"
+      }
+    }
+  }
+}

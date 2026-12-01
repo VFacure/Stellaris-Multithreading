@@ -32,6 +32,7 @@
 #include <set>
 #include <thread>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* message) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::fflush(stderr); std::_Exit(1); }
@@ -40,13 +41,13 @@ template <class T> static void put(unsigned char* p, T v) { std::memcpy(p, &v, s
 template <class T> static T get(const unsigned char* p) { T v; std::memcpy(&v, p, sizeof v); return v; }
 
 // The request's callees and globals (its externals; checked against the fixture in main), and the append's.
-constexpr std::uint64_t rva_search = 0xb6af10, rva_gateway = 0x96ac30, rva_step_a = 0xf479e0, rva_step_b = 0xf47e80,
-                        rva_same_system = 0xf48540, rva_free = 0x21da1ac;
-constexpr std::uint64_t rva_systems = 0x3341100, rva_null_system = 0x33408f0, rva_null_country = 0x333ee98,
-                        rva_fallback = 0x333fdc8;
-constexpr std::uint64_t rva_list_vtable = 0x251add0, rva_builder_vtable = 0x25bc800, rva_position_vtable = 0x251f230;
-constexpr std::uint64_t rva_alloc = 0x21da1b4, rva_move = 0x288bf0, rva_adopt = 0x265df0, rva_rotate = 0xf58ef0,
-                        rva_growth = 0x278c3e0;
+const std::uint64_t rva_search = P(0xb6af10), rva_gateway = P(0x96ac30), rva_step_a = P(0xf479e0), rva_step_b = P(0xf47e80),
+                        rva_same_system = P(0xf48540), rva_free = P(0x21da1ac);
+const std::uint64_t rva_systems = P(0x3341100), rva_null_system = P(0x33408f0), rva_null_country = P(0x333ee98),
+                        rva_fallback = P(0x333fdc8);
+const std::uint64_t rva_list_vtable = P(0x251add0), rva_builder_vtable = P(0x25bc800), rva_position_vtable = P(0x251f230);
+const std::uint64_t rva_alloc = P(0x21da1b4), rva_move = P(0x288bf0), rva_adopt = P(0x265df0), rva_rotate = P(0xf58ef0),
+                        rva_growth = P(0x278c3e0);
 constexpr std::uint64_t other_call = 0x2000;  // an unreviewed place for the reference call
 
 static const smt::PathCacheLayout* L = nullptr;
@@ -421,7 +422,7 @@ static Query random_query(int fleet_index = -1) {
 // A caller's path object: vtable, the waypoint vector {vtable, buffer, capacity, count}, the allocator tag.
 struct Out {
     alignas(16) unsigned char bytes[out_size];
-    Out() { std::memset(bytes, 0, sizeof bytes); put<const void*>(bytes, image + 0x25bc838); put<const void*>(bytes + 8, image + 0x251ebb0); put<std::uint32_t>(bytes + 0x20, 0x29c55c0); }
+    Out() { std::memset(bytes, 0, sizeof bytes); put<const void*>(bytes, image + P(0x25bc838)); put<const void*>(bytes + 8, image + P(0x251ebb0)); put<std::uint32_t>(bytes + 0x20, 0x29c55c0); }
     ~Out() { stub_free(get<void*>(bytes + L->vector_offset + L->vector_data_offset), 0); }
     Out(const Out&) = delete;
     std::int32_t count() const { return get<std::int32_t>(bytes + L->out_count_offset); }

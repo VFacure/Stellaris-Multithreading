@@ -196,13 +196,14 @@ std::wstring supported_labels() {
     return labels.empty()?std::wstring(L"none"):labels;
 }
 
-struct Game { std::wstring executable; const BuildAdapter* build=nullptr; };
+struct Game { std::wstring executable; std::string hash; const BuildAdapter* build=nullptr; };
 // The game must be there, be a build this version supports (exact hash, with the multiplayer guard) and not be running.
 bool check_game(const Environment& environment, Game& game, Result& result) {
     game.executable=join(environment.game,L"stellaris.exe");
     if(!is_file(game.executable)) { result=refused(game_not_found,L"No stellaris.exe in "+environment.game+L"."); return false; }
     const auto hash=file_hash(game.executable);
     if(hash.empty()) { result=refused(io_failure,L"Cannot read "+game.executable+L"."); return false; }
+    game.hash=hash;
     game.build=environment.identify(hash.c_str());
     if(!game.build || !offered_features(*game.build) || !game.build->multiplayer.routine.size) {
         result=refused(unsupported_build,L"This Stellaris build is not supported (stellaris.exe SHA-256 "+wide(hash.substr(0,16))+
@@ -218,6 +219,28 @@ bool check_game(const Environment& environment, Game& game, Result& result) {
 bool read_record(const std::wstring& path, Record& record) {
     std::string text;
     return read_file(path,text) && parse_record(text,record);
+}
+// The executable archive: a copy of each supported game build, kept outside the game folder. A game update overwrites
+// stellaris.exe, and porting the extension to the new build needs the old one, which Steam may no longer offer. Copied
+// once per build (through a temporary name, then a rename); never a reason for the install to fail.
+void archive_game(const Environment& environment, const Game& game, Result& result) {
+    if(environment.archive_folder.empty() || !game.build) return;
+    const auto target=join(environment.archive_folder,wide(game.build->id)+L".exe");
+    if(exists(target)) return;
+    const auto parent=environment.archive_folder.substr(0,environment.archive_folder.find_last_of(L"\\/"));
+    if(!exists(parent)) return;  // no Stellaris user folder: nothing to keep it beside
+    if(!exists(environment.archive_folder) && !CreateDirectoryW(environment.archive_folder.c_str(),nullptr)) {
+        result.lines.push_back(L"The game build could not be archived in "+environment.archive_folder+L" (the install is complete).");
+        return;
+    }
+    const auto partial=target+L".partial";
+    if(!CopyFileW(game.executable.c_str(),partial.c_str(),FALSE) || file_hash(partial)!=game.hash ||
+       !MoveFileExW(partial.c_str(),target.c_str(),0)) {
+        DeleteFileW(partial.c_str());
+        result.lines.push_back(L"The game build could not be archived as "+target+L" (the install is complete).");
+        return;
+    }
+    result.lines.push_back(L"Archived this game build as "+target+L" (kept for porting to the next game update).");
 }
 }
 
@@ -244,6 +267,7 @@ Result install(const Environment& environment, const Payload& payload, bool repl
        *current.hash_of(loader_name)==memory_hash(payload.loader.data,payload.loader.size) &&
        *current.hash_of(extension_name)==memory_hash(payload.extension.data,payload.extension.size)) {
         result.lines.push_back(L"Stellaris Multithreading "+wide(payload.version)+L" is already installed in "+folder+L". Nothing was changed.");
+        archive_game(environment,game,result);
         return result;
     }
     // Files that are not ours: anything at our names on a fresh install; on an upgrade, an installed file someone replaced.
@@ -307,6 +331,7 @@ Result install(const Environment& environment, const Payload& payload, bool repl
     if(upgrading) result.lines.push_back(L"Version "+wide(current.version)+L" is kept; the rollback command restores it.");
     for(const auto& name:foreign) result.lines.push_back(L"Moved aside: "+name+L" (uninstall puts it back).");
     result.lines.push_back(L"Start Stellaris as usual. Single-player only: a multiplayer session runs the unmodified game.");
+    archive_game(environment,game,result);
     return result;
 }
 

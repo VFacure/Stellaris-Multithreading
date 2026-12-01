@@ -33,6 +33,7 @@
 #include <random>
 #include <thread>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* why) { if (!ok) { std::fprintf(stderr, "FAIL: %s\n", why); std::exit(1); } }
 
@@ -127,10 +128,10 @@ int main(int argc, char** argv) {
     Image image(0x3400000);
     for (const auto& r : fixture) std::memcpy(image.commit(r.rva, r.size, PAGE_EXECUTE_READWRITE), r.code.data(), r.size);
     // The planner's stack probe (__chkstk): with no tasks it asks for nothing, so a plain return serves.
-    constexpr std::uintptr_t chkstk = 0x21dafd0;
+    const std::uintptr_t chkstk = P(0x21dafd0);
     *image.commit(chkstk, 1, PAGE_EXECUTE_READWRITE) = 0xc3;
     // The relation routine's and the lookup's globals: the default diplomacy store and the default relation.
-    constexpr std::uintptr_t default_store = 0x333f1b0, default_relation = 0x333f780;
+    const std::uintptr_t default_store = P(0x333f1b0), default_relation = P(0x333f780);
     image.commit(default_store, 8);
     image.commit(default_relation, 8);
     image.commit(w.game_state_global_rva, 8);

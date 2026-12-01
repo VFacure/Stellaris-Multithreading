@@ -23,6 +23,7 @@ static bool game_is_running=false;
 static bool running(const std::wstring&) { return game_is_running; }
 
 static std::wstring join(const std::wstring& a,const std::wstring& b) { return a+L"\\"+b; }
+static bool exists_path(const std::wstring& path) { return GetFileAttributesW(path.c_str())!=INVALID_FILE_ATTRIBUTES; }
 static void write(const std::wstring& path,const std::string& bytes) {
     HANDLE file=CreateFileW(path.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
     DWORD written=0;
@@ -106,7 +107,14 @@ int main() {
     char hex[65];
     smt::sha256_memory(executable.data(),executable.size(),hex);
     dummy_hash=hex;
-    const Environment environment{game,&identify,L"C:\\Windows\\System32",&running};
+    // The user's Stellaris folder, with the executable archive inside it (created by the first install).
+    const std::wstring user_folder=join(root,L"Documents\\Paradox Interactive\\Stellaris");
+    CreateDirectoryW(join(root,L"Documents").c_str(),nullptr);
+    CreateDirectoryW(join(root,L"Documents\\Paradox Interactive").c_str(),nullptr);
+    CreateDirectoryW(user_folder.c_str(),nullptr);
+    const std::wstring archive=join(user_folder,L"stellaris_mt_exe_archive");
+    Environment environment{game,&identify,L"C:\\Windows\\System32",&running};
+    environment.archive_folder=archive;
     const auto v1=payload("0.01",loader_v1,extension_v1),v2=payload("0.02",loader_v2,extension_v2);
 
     // Refusals change nothing.
@@ -138,7 +146,23 @@ int main() {
           "fresh install lists every offered feature the settings file can start, observers off and the rest on");
     check(after.count(L"stellaris_mt_install.txt")==1 && after.size()==before.size()+5,"fresh install adds the three files, the record and the backup folder only");
     for(const auto& [name,content]:before) check(after[name]==content,"fresh install leaves "+narrow(name)+" untouched");
-    check(install(environment,v1,false).exit==done && snapshot(game)==after,"installing the same version again changes nothing");
+    // The executable archive: the supported build's stellaris.exe, kept once, byte for byte, beside the game's user folder.
+    const auto archived=snapshot(archive);
+    const auto archived_name=std::wstring(L"4_6_0_6b23d65a.exe");
+    check(mentions(result,L"Archived") && archived.size()==1 && archived.count(archived_name) && archived.at(archived_name)==executable,
+          "fresh install archives the game build as <build id>.exe: "+describe(result));
+    {
+        const auto again=install(environment,v1,false);
+        check(again.exit==done && snapshot(game)==after,"installing the same version again changes nothing");
+        check(!mentions(again,L"Archived") && snapshot(archive)==archived,"an archived build is not copied again");
+    }
+    {
+        Environment elsewhere=environment;
+        elsewhere.archive_folder=join(root,L"No Documents\\Paradox Interactive\\Stellaris\\stellaris_mt_exe_archive");
+        const auto quiet=install(elsewhere,v1,false);
+        check(quiet.exit==done && !mentions(quiet,L"Archived") && !exists_path(join(root,L"No Documents")),
+              "without the Stellaris user folder nothing is archived and the install still succeeds");
+    }
 
     // Upgrade keeps the player's choices and the previous version; rollback restores it byte for byte.
     std::string edited=after[L"stellaris_mt.ini"];

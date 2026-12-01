@@ -46,6 +46,11 @@ RANDOM_ROUTINES = {
                    ('rip', 0x70, 0x334de0c), ('rip', 0x80, 0x334de08), ('rip', 0x87, 0x3381b78),
                    ('rip', 0xc2, 0x3381c53), ('rip', 0xd0, 0x262ccec), ('call', 0xdc, 0x1cfb6a0),
                    ('rip', 0xe1, 0x3381c52), ('call', 0xf5, 0x1c2d6b0)]),
+    # 4.6.1: the same routine (same shape) at its new place, every address through tools/build_map.py.
+    '4_6_1_9b78ebc2': dict(
+        rva=0x1c35680, size=263, sha256='6345c5db469d08b7f1dd83a14198d5830bd2e4d870a0552d0403ce974ecd4fd9',
+        globals=dict(thread_check_enabled=0x338e1b8, thread_check_off=0x338de21, forbidden_area=0x2a35688, counter=0x3359fb8, seed=0x3359fbc, counter_mirror=0x338dd50, log_draws=0x338de23, record_draws=0x338de22),
+        externals=[('rip', 0x1f, 0x338e1b8), ('call', 0x2a, 0x1ce6da0), ('rip', 0x35, 0x338de21), ('rip', 0x3e, 0x2765308), ('call', 0x4a, 0x1c35790), ('rip', 0x4f, 0x2a35688), ('rip', 0x58, 0x2765288), ('call', 0x64, 0x1c35790), ('rip', 0x69, 0x3359fb8), ('rip', 0x70, 0x3359fbc), ('rip', 0x80, 0x3359fb8), ('rip', 0x87, 0x338dd50), ('rip', 0xc2, 0x338de23), ('rip', 0xd0, 0x2637398), ('call', 0xdc, 0x1d02da0), ('rip', 0xe1, 0x338de22), ('call', 0xf5, 0x1c34db0)]),
 }
 
 

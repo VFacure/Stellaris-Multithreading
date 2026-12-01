@@ -20,6 +20,7 @@
 #include <map>
 #include <random>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* message) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(1); }
@@ -48,8 +49,8 @@ static Routine read_routine(FILE* input) {
 // +0 hash, +4 probe distance (0 empty, 0xff end), +8 fleet id, +0x10 the SCombatParticipants (0xb0 bytes).
 // Calls: 0x34e050 construct(dst, src), 0x34e260 assign(dst, src), 0x2ee000 destroy(p). The grow path (0x365b40,
 // 0x366b70, 0x359e20) is left unbound: reaching it fails the test, and the table is sized so it never is.
-constexpr std::uint64_t rva_slots = 0x372c988, rva_count = 0x372c990, rva_mask = 0x372c994, rva_probe = 0x372c998,
-                        rva_load = 0x372c99c, rva_construct = 0x34e050, rva_assign = 0x34e260, rva_destroy = 0x2ee000;
+const std::uint64_t rva_slots = P(0x372c988), rva_count = P(0x372c990), rva_mask = P(0x372c994), rva_probe = P(0x372c998),
+                        rva_load = P(0x372c99c), rva_construct = P(0x34e050), rva_assign = P(0x34e260), rva_destroy = P(0x2ee000);
 constexpr std::size_t slot_size = 0xc0, value_offset = 0x10, value_size = 0xb0;
 constexpr std::int32_t mask = 255;
 constexpr std::uint8_t longest_probe = 48;

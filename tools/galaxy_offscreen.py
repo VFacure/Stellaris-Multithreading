@@ -42,12 +42,14 @@ from capstone import x86
 
 from binary_query import Binary
 from code_patches import rip_users, text_section
+from builds import defines_map
 from extract_test_kernels import externals
 from fleet_kernels import kernel_size
 
 IMAGE_BASE = 0x140000000
 STARNAME_DEFINE = 'GALAXY_SHOW_STARNAME_ZOOM'
-DEFINES_MAP = Path(__file__).resolve().parents[1] / 'research' / 'private' / '4_6_0_6b23d65a' / 'defines_map.json'
+# The defines map of the executable being read (tools/defines_map.py writes one per build); set in main.
+ACTIVE_SHA = None
 RUN_LENGTH = 15
 
 
@@ -90,7 +92,7 @@ def describe(binary, rva, size):
 
 
 def define_global(name):
-    entries = [d for d in json.loads(DEFINES_MAP.read_text(encoding='utf-8')) if d['name'] == name]
+    entries = [d for d in defines_map(ACTIVE_SHA) if d['name'] == name]
     if len(entries) != 1:
         raise SystemExit(f'{name}: {len(entries)} entries in the defines map (expected 1)')
     return int(entries[0]['address'], 16)
@@ -356,6 +358,8 @@ def main():
         parser.error('supply --expected-sha256 or --fixture')
     try:
         binary = Binary(args.exe, expected_sha256=expected)
+        global ACTIVE_SHA
+        ACTIVE_SHA = binary.sha256
     except ValueError as error:
         raise SystemExit(str(error))
     if args.fixture:

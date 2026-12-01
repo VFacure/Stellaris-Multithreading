@@ -28,7 +28,7 @@ from extract_test_kernels import externals
 
 
 def routine_record(binary, rva):
-    start, size = routine_of(binary, rva)
+    start, size = routine_of(binary, rva, trim_tables=True)  # the fixture needs every reference decoded
     code = binary.read(start, size)
     return dict(rva=hex(start), size=size, sha256=hashlib.sha256(code).hexdigest(),
                 externals=[dict(kind=k, offset=hex(o), target=hex(t)) for k, o, t in externals(binary, code, start)])

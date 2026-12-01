@@ -48,6 +48,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const std::string& why) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", why.c_str()); std::exit(1); }
@@ -89,10 +90,10 @@ static void read_fixture(const char* path) {
 }
 
 // ---- what the routines call outside themselves (4.6.0 addresses, as in save_writer_test) ------------------------------
-constexpr std::uint64_t rva_memcpy = 0x21dcc30, rva_memchr = 0x21dd580, rva_allocate = 0x21da1b4, rva_release = 0x21da1ac,
-                        rva_release_string = 0x1d1c5d0, rva_string_assign = 0x173dd0, rva_string_replace = 0x1ce23e0,
-                        rva_growth_factor = 0x278c3e0, rva_array_vtable = 0x24d3be0, rva_quote = 0x24d2b70,
-                        rva_escaped_backslash = 0x2766f44, rva_escaped_quote = 0x25608d8;
+const std::uint64_t rva_memcpy = P(0x21dcc30), rva_memchr = P(0x21dd580), rva_allocate = P(0x21da1b4), rva_release = P(0x21da1ac),
+                        rva_release_string = P(0x1d1c5d0), rva_string_assign = P(0x173dd0), rva_string_replace = P(0x1ce23e0),
+                        rva_growth_factor = P(0x278c3e0), rva_array_vtable = P(0x24d3be0), rva_quote = P(0x24d2b70),
+                        rva_escaped_backslash = P(0x2766f44), rva_escaped_quote = P(0x25608d8);
 static void* engine_memcpy(void* to, const void* from, std::size_t count) { return std::memcpy(to, from, count); }
 static void* engine_memchr(const void* at, int value, std::size_t count) { return const_cast<void*>(std::memchr(at, value, count)); }
 static void* engine_allocate(std::uint32_t count) { return std::malloc(count); }

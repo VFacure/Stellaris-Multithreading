@@ -253,7 +253,7 @@ $versionParts = ($version.Split('.') + @('0','0')) | Select-Object -First 4
 ) | Set-Content -LiteralPath $installerPayload -Encoding ascii
 & (Join-Path $Toolchain 'bin\x86_64-w64-mingw32-windres.exe') $installerPayload -O coff -o "$out\installer_payload.res.o"
 if ($LASTEXITCODE -ne 0) { throw 'Installer payload build failed' }
-& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode $versionDefine -I "$projectRoot\src" "$projectRoot\src\installer\installer_main.cpp" "$projectRoot\src\installer\install.cpp" "$projectRoot\src\settings_file.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" "$out\installer_payload.res.o" -lbcrypt -o "$out\smt_install.exe"
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode $versionDefine -I "$projectRoot\src" "$projectRoot\src\installer\installer_main.cpp" "$projectRoot\src\installer\install.cpp" "$projectRoot\src\settings_file.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" "$out\installer_payload.res.o" -lbcrypt -lshell32 -lole32 -luuid -o "$out\smt_install.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\installer_test.cpp" "$projectRoot\src\installer\install.cpp" "$projectRoot\src\settings_file.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\installer_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Installer test build failed' }

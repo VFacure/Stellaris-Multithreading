@@ -40,8 +40,13 @@ void run_economic_container_batch(void* callable,const EconomicBatchPolicy& poli
             auto* items=field<void**>(array,8);
             void* unit=items[i];
             auto* identity=field<const std::byte*>(unit,0);
-            auto index=field<std::uint32_t>(identity,32)&0xffffffu;
-            if(index<output_count) {
+            const auto id=field<std::uint32_t>(identity,32);
+            auto index=id&0xffffffu;
+            // 4.6.1 and later: the item's id must be live in the engine's id table.
+            const bool live=!policy.id_count ||
+                (index<*static_cast<const volatile std::uint32_t*>(policy.id_count) &&
+                 (*static_cast<const std::uint32_t* const volatile*>(policy.id_table))[index]==id);
+            if(index<output_count && live) {
                 // The original reloads the ledger and output buffer here.
                 auto* current_ledger=field<const std::byte*>(context,8);
                 auto* outputs=field<std::byte*>(current_ledger,8);

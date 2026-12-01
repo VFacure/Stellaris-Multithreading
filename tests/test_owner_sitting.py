@@ -501,9 +501,19 @@ def real_game_refused(build):
     if not REAL_GAME.exists():
         print('real game refusal: skipped, no Stellaris on this machine')
         return
+    # The kit for the installed game's own build, so the refusal tested is the dry run's, not the build check's.
+    import hashlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    from builds import build_id_for
+    try:
+        real_build = build_id_for(hashlib.sha256(REAL_GAME.read_bytes()).hexdigest())
+    except SystemExit:
+        print('real game refusal: skipped, the installed Stellaris is not a reviewed build')
+        return
     with world_folder() as base:
         world = World(base, build)
         args = ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(KIT), '-Save', str(world.save),
+                '-BuildId', real_build,
                 '-BuildDirectory', str(world.build), '-GameExe', str(REAL_GAME), '-Documents', str(world.docs), '-DryRun',
                 '-ControlFile', str(world.control), '-Injector', str(FAKE_INJECT), '-ClockRva', world.clock_rva,
                 '-OutputDirectory', str(world.out)]

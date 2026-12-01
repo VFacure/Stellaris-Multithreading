@@ -7,7 +7,8 @@ It is a DLL that loads with the game and improves the engine from the inside: mo
 CPU cores, the AI empires stop recomputing what has not changed, the interface stops redrawing what nobody sees, and a
 handful of engine operations that repeat for nothing are cut short. It changes no game file, no mod file and no save.
 
-- **Stellaris 4.6.0 (Corona Borealis, 3d1a)**, the Steam Windows 64-bit build. The exact executable is checked.
+- **Stellaris 4.6.1 (Corona Borealis, 419c) and 4.6.0 (3d1a)**, the Steam Windows 64-bit builds. The exact executable is
+  checked.
 - **Single player.** In a multiplayer session it switches every feature off by itself.
 - **Every feature on by default.** Nothing to configure.
 
@@ -66,8 +67,8 @@ Nothing else was installed or changed. `RELEASE_README.md` is the player's page 
 
 - **Single player only.** Multiplayer needs every player to compute exactly the same game, which the AI and caching
   features deliberately do not.
-- **Stellaris 4.6.0 only.** A new game version needs its routines found and reviewed again
-  (`VERSION_MAINTENANCE.md`). Until then the extension stays off on it.
+- **Stellaris 4.6.1 and 4.6.0 only.** A new game version needs its routines found and reviewed again
+  (`VERSION_MAINTENANCE.md`, "When Stellaris updates"). Until then the extension stays off on it.
 - **The AI is not exactly vanilla's.** AI empires plan on their own weekday and keep some answers for a day, so their
   choices can differ slightly from vanilla. They are as capable; the player's empire is untouched.
 - **The map draws at most 10 frames a second while the game runs.** Paused, in menus and while loading it draws at full

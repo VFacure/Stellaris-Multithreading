@@ -24,6 +24,7 @@
 #include <random>
 #include <thread>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const char* message) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::fflush(stderr); std::_Exit(1); }
@@ -298,7 +299,7 @@ int main(int argc, char** argv) {
         return false;
     };
     std::vector<std::uint64_t> stubbed;
-    const std::uint64_t state_builder = 0x178d7c0, first_update_callee = 0x178b1a0, transform = 0x1c2ad40;
+    const std::uint64_t state_builder = P(0x178d7c0), first_update_callee = P(0x178b1a0), transform = P(0x1c2ad40);
     for (const int k : {prepare_code, update_code, direction_code, projection_code})
         for (const auto& e : code[k].externals) {
             if (e.kind > 1 || inside_code(e.target)) continue;
@@ -314,8 +315,8 @@ int main(int argc, char** argv) {
             place_stub(e.target, function);
         }
     // The update's globals: no system registry (the null system is shown), and a zero for the one it dereferences.
-    put<void*>(image + 0x33408f0, system_object);
-    put<void*>(image + 0x3381738, zero_int);
+    put<void*>(image + P(0x33408f0), system_object);
+    put<void*>(image + P(0x3381738), zero_int);
     build_world();
     FlushInstructionCache(GetCurrentProcess(), image, image_size);
     prepare_call = reinterpret_cast<EntryCall>(image + L->prepare.rva);

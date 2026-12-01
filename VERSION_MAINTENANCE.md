@@ -1,6 +1,55 @@
 # Maintaining compatibility with new Stellaris versions
 
-Last updated: 2026-11-25.
+Last updated: 2026-12-01.
+
+## When Stellaris updates
+
+The extension switches itself off on an executable it does not know, so the game always runs; it is only slower until
+the port is done. The port, in order:
+
+1. **Keep the old executable.** The installer copies every supported build to
+   `Documents\Paradox Interactive\Stellaris\stellaris_mt_exe_archive\<build id>.exe` when it installs. If it is missing,
+   download the previous build with Steam's `download_depot` and the depot manifests in its `manifest.json`
+   (`executable.steam_depots`). Steam's `logs\content_log.txt` lists every update's manifests ("finished update").
+2. **Port, in one command** (the game is never started):
+
+   ```powershell
+   .\.venv\Scripts\python.exe tools\port_new_build.py --new-exe 'D:\SteamLibrary\steamapps\common\Stellaris\stellaris.exe' `
+       --version 4.6.2 --label '<launcher label>' --old-build <previous build id> --depots '<BuildID: depot manifests>'
+   ```
+
+   It maps every routine of the previous build onto the new one and writes a draft manifest:
+   - every address translated;
+   - every changed routine diffed into `research\private\<new id>\routine_diffs.md` (private: it is the game's code);
+   - per section and per feature, `port_report.md`: `unique`, `review` or `changed`.
+
+   A feature that is not `unique` is off in the draft. The porter also writes:
+   - the build's defines map (`tools\defines_map.py`), which some feature tools read;
+   - `tests\ported_addresses.json` and its header. The fixture tests name engine addresses as 4.6.0 has them, and on the
+     new build each finds its place there (`P()` in `tests\ported.hpp`, and the fixture harness), keyed by the build
+     id `test.ps1` sets.
+
+   A test whose harness is bound to a routine hash, or whose model is sized to a layout, needs a variant for the new
+   build. The suite names it.
+3. **Review what changed.** Read the private `routine_diffs.md`. A changed stretch is one of:
+   - a source line number: harmless;
+   - an operand: a moved layout or constant, which the porter updates when the routine's own diff proves it and lists
+     otherwise;
+   - code: read it against what the feature does.
+
+   Run every feature tool's check, discovery and fixture mode against the draft (the commands are in each tool's
+   docstring; `port_new_build.py --fixtures` runs the fixture modes). Record each decision in
+   `research\builds\<new id>\review.json`: values (`set`), facts a tool derived (`from_discovery`), tools that write
+   their own section (`write_tools`), and each reviewed feature's state with the reason (`features`). Re-run step 2: the
+   porter applies the review on top of every draft.
+4. **Generate, build and test:** `tools\generate_build_adapters.py`, then `tools\build.ps1` into `build-merged`, then
+   `tools\test.ps1` for the new build and for the previous one. Both must pass in full.
+5. **Write the record** `research\builds\<new id>\RECOVERY.md`. Update the baseline table below, README's supported builds
+   and CHANGELOG, and bump `VERSION`.
+6. **Deploy** with the installer (it backs up the installed files and keeps the earlier version for rollback), commit
+   and push.
+7. **Smoke test in the game:** start a save, let a month pass at the fastest speed, save, and load. `stellaris_mt.log`
+   must show `status 0 (ok)` and the expected features.
 
 ## Purpose and rule
 
@@ -21,6 +70,7 @@ This guide describes the maintenance process and the build-adapter architecture.
 | Compatibility | The installed executable is outside the prototype allowlist |
 | Runtime qualification | No measured game speedup or completed in-game qualification |
 | Installation observed on 2026-11-25 | Corona Borealis v4.6.0 (3d1a), SHA-256 `6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c`; adapter `4_6_0_6b23d65a` recovered offline, all seven features standalone passed ([record](research/builds/4_6_0_6b23d65a/RECOVERY.md)) |
+| Update observed on 2026-12-01 | Corona Borealis v4.6.1 (419c), Steam BuildID 26940520, SHA-256 `9b78ebc26d2a11e08a9d19bd158cae23e3b01797eb96505c775311f375948c8f`; adapter `4_6_1_9b78ebc2` ported from 4.6.0 with `tools/port_new_build.py`, all 72 features reviewed and standalone passed ([record](research/builds/4_6_1_9b78ebc2/RECOVERY.md)) |
 
 The old pathfinding addresses decode to unrelated code in the current installation. This demonstrates why version strings, address proximity and previous test results cannot establish compatibility. Old private fixtures still describe 4.4.6.
 

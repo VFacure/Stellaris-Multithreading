@@ -26,6 +26,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "ported.hpp"
 
 static void check(bool ok, const std::string& message) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message.c_str()); std::exit(1); }
@@ -37,9 +38,9 @@ static void check(bool ok, const std::string& message) {
 // own income (plan+0x88 data, +0x94 count). The allocator global 0x2ac2f40 frees a table's data through its vtable
 // +0x10. A subplan list: {allocator +0, plan** data +8, int count +0x14, inline storage +0x18}; the four list builders
 // (mandatory 0xc5d3a0, scaling 0xc5ccb0, then 0xc5d150 and the optional 0xc5cf00) fill it and 0x21da1ac frees its data.
-constexpr std::uint64_t rva_calculate = 0xc5c090, rva_fill = 0x2d1060, rva_mandatory = 0xc5d3a0, rva_scaling = 0xc5ccb0,
-                        rva_after = 0xc5d150, rva_optional = 0xc5cf00, rva_free = 0x21da1ac, rva_allocator = 0x2ac2f40,
-                        rva_return_site = 0xc5c249;
+const std::uint64_t rva_calculate = P(0xc5c090), rva_fill = P(0x2d1060), rva_mandatory = P(0xc5d3a0), rva_scaling = P(0xc5ccb0),
+                        rva_after = P(0xc5d150), rva_optional = P(0xc5cf00), rva_free = P(0x21da1ac), rva_allocator = P(0x2ac2f40),
+                        rva_return_site = P(0xc5c249);
 
 struct Plan {
     alignas(16) unsigned char bytes[0x100] = {};

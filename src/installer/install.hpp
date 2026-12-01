@@ -32,6 +32,9 @@ struct Environment {
     const BuildAdapter* (*identify)(const char* sha256);      // find_build in the installer
     std::wstring system_folder;                               // GetSystemDirectoryW in the installer
     bool (*game_running)(const std::wstring& executable);     // true while that executable runs
+    // Where each supported game build's executable is kept (Documents\Paradox Interactive\Stellaris\
+    // stellaris_mt_exe_archive in the installer); empty: none is kept.
+    std::wstring archive_folder{};
 };
 
 // The loader forwards winmm to this folder by absolute path (tools/winmm_def.py).

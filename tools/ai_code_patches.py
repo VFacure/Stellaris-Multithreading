@@ -31,14 +31,16 @@ from pathlib import Path
 
 from binary_query import Binary
 from code_patches import external_records, find_all, routine_of, text_section
+from builds import defines_map
 from extract_test_kernels import externals
 
 FEATURE_BITS = dict(ai_war_distance=1 << 49, ai_survey_monthly=1 << 50)
-DEFINES_MAP = Path(__file__).resolve().parent.parent / 'research' / 'private' / '4_6_0_6b23d65a' / 'defines_map.json'
+# The defines map of the executable being read (tools/defines_map.py writes one per build); set in main.
+ACTIVE_SHA = None
 
 
 def defines_by_address():
-    rows = json.loads(DEFINES_MAP.read_text(encoding='utf-8'))
+    rows = defines_map(ACTIVE_SHA)
     return {int(r['address'], 16): f'{r["category"]}::{r["name"]}' for r in rows}
 
 
@@ -148,6 +150,8 @@ def main():
         parser.error('supply --expected-sha256 or --fixture')
     try:
         binary = Binary(args.exe, expected_sha256=expected)
+        global ACTIVE_SHA
+        ACTIVE_SHA = binary.sha256
     except ValueError as error:
         raise SystemExit(str(error))
     if args.fixture:
