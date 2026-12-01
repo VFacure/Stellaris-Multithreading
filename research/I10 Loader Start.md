@@ -79,6 +79,6 @@ stand-in dies with `0xC0000005`. Its log stops after the same three lines as the
 
 ## What still needs the game
 
-The Star's start-to-main-menu check with the three files beside `stellaris.exe`. The log must read `status 0 (ok)`
+The reviewer's start-to-main-menu check with the three files beside `stellaris.exe`. The log must read `status 0 (ok)`
 with the release defaults active, and then a save must load and run. The stand-in has the game's start-up shape and
 its heap behaviour, but not its static constructors, its threads or its loading.

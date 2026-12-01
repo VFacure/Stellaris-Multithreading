@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 
-// Crash evidence (C-107). The 2026-11-29 player-path crash left nothing to read: Windows Error Reporting kept no dump
+// Crash evidence. The 2026-11-29 player-path crash left nothing to read: Windows Error Reporting kept no dump
 // and the game's own crash reporter wrote an empty folder. This writes the evidence itself, without admin rights.
 //
 // - A fault in the game or in this DLL (an access violation, an illegal instruction, a stack overflow, a divide by
@@ -15,7 +15,7 @@
 // standard minidump (debuggers and tools read it) that this file writes itself, from reads of the process's own memory:
 // no dbghelp, no thread suspended, nothing allocated by this file. Its directory and stream records come first, so a
 // copy taken while it is written still reads. (With dbghelp's MiniDumpWriteDump, which is not meant to dump its own
-// process, the modded boot crash froze the game with the dump's directory never written; C-108 did not find which
+// process, the modded boot crash froze the game with the dump's directory never written; an earlier change did not find which
 // wait froze it.) The dump holds the faulting thread (its context and its stack), the
 // exception, the module list with each module's debug record, the memory around every register of the faulting thread
 // and around a reported block, and the writable data of the game and of this DLL (mimalloc's and the features' state).

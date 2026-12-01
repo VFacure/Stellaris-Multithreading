@@ -1,5 +1,5 @@
 """Check the colony monthly batch of one reviewed build against the executable, and extract the test fixture
-(Caspar, feature colony_monthly_batch; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs the game.
+(feature colony_monthly_batch; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs the game.
 
     python tools/colony_monthly_batch.py --exe <stellaris.exe> --manifest research/builds/<id>/manifest.json
                                          [--output research/private/<id>/colony_monthly_batch_verification.json]

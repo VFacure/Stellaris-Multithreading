@@ -1,5 +1,5 @@
 """Check the flag container routines of one reviewed build against the executable, and extract the test fixture
-(Caspar, features flag_simd and flag_expiry_skip; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs
+(features flag_simd and flag_expiry_skip; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs
 the game.
 
     python tools/flag_scan.py --exe <stellaris.exe> --manifest research/builds/<id>/manifest.json

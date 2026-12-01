@@ -1,4 +1,4 @@
-"""Check the country write watch's section of one reviewed build against the executable (Caspar, second-word feature
+"""Check the country write watch's section of one reviewed build against the executable (second-word feature
 country_write_watch). Static only; never runs the game.
 
     python tools/country_write_watch.py --manifest research/builds/<id>/manifest.json --exe <stellaris.exe>
@@ -29,14 +29,14 @@ country class
 globals
 - every watched global lies in a writable section.
 
-owned lists (C-104; src/country_owned.hpp), for each list
+owned lists (src/country_owned.hpp), for each list
 - the deleting destructor frees `object_size` bytes with the sized delete, and is the first slot of `vtable_rva`;
 - the candidate reads the list's pointer at `list_offset` and its int32 count at `count_offset` of its argument;
 - a list of ids: the candidate loads the registry global, masks the id with `index_mask`, compares the index with the
   registry's count, loads the entry array, takes the object at the entry's object offset (stride 16) and compares the
   object's id field with the id.
 
-thread scratch pool (C-104), the executable's thread_local
+thread scratch pool, the executable's thread_local
 - the initializer reads the TLS array (gs:[0x58]) at slot 0, adds `tls_slot_offset`, allocates `pool_size` bytes with
   operator new, stores a vector table at every 0x18 bytes of the pool, and stores the pool into the slot;
 - the acquire tests the on-demand guard byte at `tls_guard_offset`, reads the slot, takes the last buffer of the first

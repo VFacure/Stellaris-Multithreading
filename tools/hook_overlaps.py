@@ -1,4 +1,4 @@
-"""Hook-order and double-detour check for the merged build (I2, Caspar).
+"""Hook-order and double-detour check for the merged build (I2, the first agent).
 
 Every routine the DLL detours with MinHook and every byte range it writes in place (code patches, mid-routine runs, call
 redirects, live patches) is listed below as `extension.cpp` installs it, and resolved against a build's reviewed
@@ -121,17 +121,17 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("colony_monthly_batch",), "colony_monthly_batch.flush"),
     (("save_fast_format",), "save_format.sprintf_thunk"), (("save_fast_format",), "save_format.snprintf_thunk"),
     (("fleet_trace",), "fleet_trace.targets[*]"),
-    # Save sections (Melchior, M-65): the gamestate writer, hooked for the save split or the watch's `save` (one hook; the
+    # Save sections: the gamestate writer, hooked for the save split or the watch's `save` (one hook; the
     # DLL refuses the two together).
     (("save_split", "country_write_watch"), "save_sections.writer"),
-    # The game epoch (Melchior, M-66): the load's key handler and galaxy generation, detoured (one hook each) whenever a
+    # The game epoch: the load's key handler and galaxy generation, detoured (one hook each) whenever a
     # feature that listens to the epoch is on.
     (EPOCH_LISTENERS, "game_epoch.load_key"), (EPOCH_LISTENERS, "game_epoch.new_game"),
-    # Country pieces (Caspar, A7 option 1): the split enablers, hooked for any piece, and the other three pieces (the
+    # Country pieces (A7 option 1): the split enablers, hooked for any piece, and the other three pieces (the
     # write watch's candidates 1 to 3; the DLL refuses each piece beside the watch).
     *[(PIECES + ("ships_monthly",), f"split_enablers.{name}") for name in ("build", "post", "post_or_destroy", "generator",
                                                                            "batch_generator", "scoped_seed")],
-    # Ships monthly (Caspar, A6 target #4): the three per-fleet routines of the monthly loop.
+    # Ships monthly (A6 target #4): the three per-fleet routines of the monthly loop.
     (("ships_monthly",), "ships_monthly.fleet_update"), (("ships_monthly",), "ships_monthly.navy"),
     (("ships_monthly",), "ships_monthly.growth"),
     (("piece_projects",), "country_write_watch.candidates[1]"),
@@ -163,10 +163,10 @@ WRITES: list[tuple[str, str, int | None]] = [
     ("ai_build_plan_keep", "ai_build_plan.keep", None),
     ("ai_build_plan_skip", "ai_build_plan.skip", None),
     ("galaxy_offscreen_skip", "galaxy_offscreen_skip.run", None),
-    # The modifier links' run before the link pass's loop (B-41), part of mimalloc_heap.
+    # The modifier links' run before the link pass's loop, part of mimalloc_heap.
     ("mimalloc_heap", "mimalloc_heap.link_pass", None),
     ("numeric_resource_amount", "numeric_fixes.resource_amount.patches[*]", None),
-    # The save sections' mid-routine runs (Melchior, M-65), inside the gamestate writer. The watch's `save` writes the
+    # The save sections' mid-routine runs, inside the gamestate writer. The watch's `save` writes the
     # same runs; the DLL refuses it beside the split, so they are listed once.
     ("save_split", "save_sections.sections[*]", None),
     # Call redirects: `call [rax+disp32]` is six bytes.

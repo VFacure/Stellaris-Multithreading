@@ -20,8 +20,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Sampler build failed' }
 $cCompiler = Join-Path $Toolchain 'bin\clang.exe'
 $minhook = Join-Path $projectRoot 'third_party\minhook-1.3.4'
 $objects = @()
-# mimalloc (Microsoft, MIT), one translation unit, for feature mimalloc_heap (Melchior). Its build settings live in
-# src\mimalloc_build.c (encoded free lists, C-107).
+# mimalloc (Microsoft, MIT), one translation unit, for feature mimalloc_heap. Its build settings live in
+# src\mimalloc_build.c (encoded free lists).
 $mimalloc = Join-Path $projectRoot 'third_party\mimalloc-2.1.7'
 & (Join-Path $Toolchain 'bin\clang.exe') --target=x86_64-w64-mingw32 -O2 -DNDEBUG -I "$mimalloc\include" -c "$projectRoot\src\mimalloc_build.c" -o "$out\mimalloc.o"
 if ($LASTEXITCODE -ne 0) { throw 'mimalloc build failed' }
@@ -59,55 +59,55 @@ if ($LASTEXITCODE -ne 0) { throw 'Task trace test build failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Modifier scratch test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\define_tuning_test.cpp" "$projectRoot\src\define_tuning.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\define_tuning_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Define tuning test build failed' }
-# Weekly AI (Melchior): the planner gate against the engine's date helpers, and its ten-week behaviour.
+# Weekly AI: the planner gate against the engine's date helpers, and its ten-week behaviour.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\weekly_ai_test.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\weekly_ai_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Weekly AI test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\weekly_jobs_test.cpp" "$projectRoot\src\weekly_jobs.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\weekly_jobs_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Weekly jobs test build failed' }
-# Research cadence (Caspar): the research modifier hook over a model galaxy with the reviewed layout.
+# Research cadence: the research modifier hook over a model galaxy with the reviewed layout.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\research_cadence_test.cpp" "$projectRoot\src\research_cadence.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\game_epoch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\research_cadence_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Research cadence test build failed' }
-# Country write watch (Caspar): the production hooks and exception handler over model countries in a fake image.
+# Country write watch: the production hooks and exception handler over model countries in a fake image.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\country_write_watch_test.cpp" "$projectRoot\src\country_write_watch.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\country_write_watch_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Country write watch test build failed' }
-# Parallel line (Caspar): multiplayer guard against the engine's own evaluator, and the guarded worker pool.
+# Parallel line: multiplayer guard against the engine's own evaluator, and the guarded worker pool.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\parallel_guard_test.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\parallel_guard_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Parallel guard test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\parallel_pool_test.cpp" "$projectRoot\src\parallel_pool.cpp" "$projectRoot\src\parallel_guard.cpp" -o "$out\parallel_pool_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Parallel pool test build failed' }
-# Country split (Caspar): per-country random streams against the engine generator, and the split on model countries.
+# Country split: per-country random streams against the engine generator, and the split on model countries.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\country_rng_test.cpp" "$projectRoot\src\country_rng.cpp" -o "$out\country_rng_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Country random-stream test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\country_split_test.cpp" "$projectRoot\src\country_split.cpp" "$projectRoot\src\country_rng.cpp" "$projectRoot\src\parallel_pool.cpp" "$projectRoot\src\parallel_guard.cpp" -o "$out\country_split_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Country split test build failed' }
-# Safety net (Caspar, A6): the guarded country split on model countries; its engine is the test's own .engine section.
+# Safety net (A6): the guarded country split on model countries; its engine is the test's own .engine section.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\country_safety_net_test.cpp" "$projectRoot\src\country_safety_net.cpp" "$projectRoot\src\country_split.cpp" "$projectRoot\src\country_rng.cpp" "$projectRoot\src\parallel_pool.cpp" "$projectRoot\src\parallel_guard.cpp" -o "$out\country_safety_net_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Country safety net test build failed' }
-# What one safety-net pass costs (Melchior, M-63): a benchmark, not a test; research\Market and Armies.md has its numbers.
+# What one safety-net pass costs: a benchmark, not a test; research\Market and Armies.md has its numbers.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\safety_net_overhead_benchmark.cpp" "$projectRoot\src\country_safety_net.cpp" "$projectRoot\src\country_split.cpp" "$projectRoot\src\country_rng.cpp" "$projectRoot\src\parallel_pool.cpp" "$projectRoot\src\parallel_guard.cpp" -o "$out\safety_net_overhead_benchmark.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Safety net overhead benchmark build failed' }
-# Research split (Caspar, A6, Feature2::research_split): the modifier pass over a model galaxy with the reviewed layout.
+# Research split (A6, Feature2::research_split): the modifier pass over a model galaxy with the reviewed layout.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\research_split_test.cpp" "$projectRoot\src\research_split.cpp" "$projectRoot\src\research_cadence.cpp" "$projectRoot\src\country_pieces.cpp" "$projectRoot\src\split_enablers.cpp" "$projectRoot\src\country_safety_net.cpp" "$projectRoot\src\country_split.cpp" "$projectRoot\src\country_rng.cpp" "$projectRoot\src\parallel_pool.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\game_epoch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\research_split_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Research split test build failed' }
-# Country pieces and split enablers (Caspar, A7 option 1, Feature2::piece_*): a model galaxy with the reviewed layout.
+# Country pieces and split enablers (A7 option 1, Feature2::piece_*): a model galaxy with the reviewed layout.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\country_pieces_test.cpp" "$projectRoot\src\country_pieces.cpp" "$projectRoot\src\split_enablers.cpp" "$projectRoot\src\country_safety_net.cpp" "$projectRoot\src\country_split.cpp" "$projectRoot\src\country_rng.cpp" "$projectRoot\src\parallel_pool.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\game_epoch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\country_pieces_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Country pieces test build failed' }
-# The safety net's sub-page fence (Caspar, A7): objects smaller than a page, each one run's own.
+# The safety net's sub-page fence (A7): objects smaller than a page, each one run's own.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\safety_net_owner_test.cpp" "$projectRoot\src\country_safety_net.cpp" "$projectRoot\src\country_split.cpp" "$projectRoot\src\country_rng.cpp" "$projectRoot\src\parallel_pool.cpp" "$projectRoot\src\parallel_guard.cpp" -o "$out\safety_net_owner_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Safety net owner test build failed' }
-# Ships monthly (Caspar, A6 target #4, Feature2::ships_monthly): model fleets on the net's sub-page fence.
+# Ships monthly (A6 target #4, Feature2::ships_monthly): model fleets on the net's sub-page fence.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\ships_monthly_test.cpp" "$projectRoot\src\ships_monthly.cpp" "$projectRoot\src\split_enablers.cpp" "$projectRoot\src\country_safety_net.cpp" "$projectRoot\src\country_split.cpp" "$projectRoot\src\country_rng.cpp" "$projectRoot\src\parallel_pool.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\game_epoch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\ships_monthly_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Ships monthly test build failed' }
-# Fleet line (Balthazar): fleet and ship kernel observation (feature fleet_trace).
+# Fleet line: fleet and ship kernel observation (feature fleet_trace).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\fleet_trace_test.cpp" "$projectRoot\src\fleet_trace.cpp" "$projectRoot\src\task_trace.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\fleet_trace_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Fleet trace test build failed' }
-# Fleet line (Balthazar): reviewed in-place code patches (features fleet_parallel_grain and combat_no_copy).
+# Fleet line: reviewed in-place code patches (features fleet_parallel_grain and combat_no_copy).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\code_patch_test.cpp" "$projectRoot\src\code_patch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\code_patch_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Code patch test build failed' }
-# AI code patches (Melchior): ai_war_distance and ai_survey_monthly, from stellaris-engine-fixes (Anodarai, MIT).
+# AI code patches: ai_war_distance and ai_survey_monthly, from stellaris-engine-fixes (Anodarai, MIT).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\ai_code_patches_test.cpp" "$projectRoot\src\code_patch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\ai_code_patches_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'AI code patch test build failed' }
-# Mid-routine hooks (Melchior, M-58): the framework on a routine of its own, then the AI planner counters and C6, then
+# Mid-routine hooks: the framework on a routine of its own, then the AI planner counters and C6, then
 # the three AI fixes on the engine's own routines.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\mid_hook_test.cpp" "$projectRoot\src\mid_hook.cpp" "$projectRoot\src\call_redirect.cpp" "$projectRoot\src\code_patch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\mid_hook_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Mid-routine hook test build failed' }
@@ -119,123 +119,123 @@ if ($LASTEXITCODE -ne 0) { throw 'AI mid-routine fixes test build failed' }
 if ($LASTEXITCODE -ne 0) { throw 'AI build plan test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\numeric_fixes_test.cpp" "$projectRoot\src\numeric_fixes.cpp" "$projectRoot\src\code_patch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\numeric_fixes_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Numeric fixes test build failed' }
-# Pulse spread (Melchior, C7, second word): the hooks behind the engine's own call sites.
+# Pulse spread (C7, second word): the hooks behind the engine's own call sites.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\pulse_spread_test.cpp" "$projectRoot\src\pulse_spread.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\pulse_spread_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Pulse spread test build failed' }
-# AI threat day cache (Melchior, C8, second word): the engine's threat sum behind its own call sites.
+# AI threat day cache (C8, second word): the engine's threat sum behind its own call sites.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\threat_cache_test.cpp" "$projectRoot\src\threat_cache.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\game_epoch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\threat_cache_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Threat cache test build failed' }
-# Coalesced modifier recalculation (Melchior, C4): the production gate and coalescer on the engine's site routines.
+# Coalesced modifier recalculation (C4): the production gate and coalescer on the engine's site routines.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\modifier_coalesce_test.cpp" "$projectRoot\src\modifier_coalesce.cpp" "$projectRoot\src\modifier_cascade_gate.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\game_epoch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\modifier_coalesce_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Modifier coalesce test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\render_cap_test.cpp" "$projectRoot\src\render_cap.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\render_cap_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Render cap test build failed' }
-# Combat skip-empty (Melchior): the engine's combat map insert, relocated, behind the production hook.
+# Combat skip-empty: the engine's combat map insert, relocated, behind the production hook.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\combat_skip_empty_test.cpp" "$projectRoot\src\combat_skip_empty.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\combat_skip_empty_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Combat skip-empty test build failed' }
-# Megastructure affordability cache (Melchior): the engine's CanAfford, relocated, behind the production hooks.
+# Megastructure affordability cache: the engine's CanAfford, relocated, behind the production hooks.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\mega_afford_cache_test.cpp" "$projectRoot\src\mega_afford_cache.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\mega_afford_cache_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Megastructure affordability test build failed' }
-# Tick batching (Melchior): the engine's CheckTick, relocated, behind the production hook.
+# Tick batching: the engine's CheckTick, relocated, behind the production hook.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\tick_batch_test.cpp" "$projectRoot\src\tick_batch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\tick_batch_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Tick batching test build failed' }
-# Frame day batch (Balthazar, B-35): the engine's CheckTick, relocated, behind tick_batch's hook, driving the production hook on a stand-in tick runner.
+# Frame day batch: the engine's CheckTick, relocated, behind tick_batch's hook, driving the production hook on a stand-in tick runner.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\frame_day_batch_test.cpp" "$projectRoot\src\frame_day_batch.cpp" "$projectRoot\src\dll_files.cpp" "$projectRoot\src\tick_batch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\frame_day_batch_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Frame day batch test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\spam_guard_test.cpp" "$projectRoot\src\spam_guard.cpp" "$projectRoot\src\dll_files.cpp" "$projectRoot\src\game_epoch.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\spam_guard_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Spam guard test build failed' }
-# Income target rounds (Melchior): the engine's CalculateIncomeTarget, relocated, plain and behind the production hook.
+# Income target rounds: the engine's CalculateIncomeTarget, relocated, plain and behind the production hook.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\income_target_rounds_test.cpp" "$projectRoot\src\income_target_rounds.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\income_target_rounds_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Income target rounds test build failed' }
-# Fleet intel cache (Melchior): the engine's intel lookup, relocated, plain and behind the production hooks.
+# Fleet intel cache: the engine's intel lookup, relocated, plain and behind the production hooks.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\fleet_intel_cache_test.cpp" "$projectRoot\src\fleet_intel_cache.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\fleet_intel_cache_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Fleet intel cache test build failed' }
-# mimalloc heap (Melchior): the engine's five C runtime heap routines, relocated, behind the production hooks.
+# mimalloc heap: the engine's five C runtime heap routines, relocated, behind the production hooks.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" -I "$mimalloc\include" "$projectRoot\tests\heap_swap_test.cpp" "$projectRoot\src\heap_swap.cpp" "$projectRoot\src\block_guard.cpp" "$out\mimalloc.o" "$projectRoot\src\crash_dump.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\heap_swap_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'mimalloc heap test build failed' }
-# mimalloc heap (C-108): the engine's shared scripted trigger instances, a model of their load race, behind the lock.
+# mimalloc heap: the engine's shared scripted trigger instances, a model of their load race, behind the lock.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$mimalloc\include" "$projectRoot\tests\instance_lock_test.cpp" "$projectRoot\src\instance_lock.cpp" "$out\mimalloc.o" -lbcrypt -o "$out\instance_lock_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Instance lock test build failed' }
-# Crash evidence (C-108): a complete minidump, written without dbghelp beside a thread holding the loader and heap locks.
+# Crash evidence: a complete minidump, written without dbghelp beside a thread holding the loader and heap locks.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode -I "$projectRoot\src" "$projectRoot\tests\crash_dump_test.cpp" "$projectRoot\src\crash_dump.cpp" -o "$out\crash_dump_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Crash dump test build failed' }
-# Freed-block guard (B-38): stale and overflowing accesses to guarded blocks, caught through the production heap hooks.
+# Freed-block guard: stale and overflowing accesses to guarded blocks, caught through the production heap hooks.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" -I "$mimalloc\include" "$projectRoot\tests\block_guard_test.cpp" "$projectRoot\src\heap_swap.cpp" "$projectRoot\src\block_guard.cpp" "$out\mimalloc.o" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\block_guard_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Freed-block guard test build failed' }
-# The engine's deferred modifier links (B-41): the modded load crash's link pass replayed through the production heap
+# The engine's deferred modifier links: the modded load crash's link pass replayed through the production heap
 # hooks, the destructor entry and the run before the pass's loop, without and with the fix.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" -I "$mimalloc\include" "$projectRoot\tests\modifier_links_test.cpp" "$projectRoot\src\modifier_links.cpp" "$projectRoot\src\heap_swap.cpp" "$projectRoot\src\block_guard.cpp" "$out\mimalloc.o" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\modifier_links_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Modifier links test build failed' }
-# Fleet line (Balthazar): the GUI's fleet power answers kept per fleet (feature fleet_power_cache).
+# Fleet line: the GUI's fleet power answers kept per fleet (feature fleet_power_cache).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\fleet_power_cache_test.cpp" "$projectRoot\src\fleet_power_cache.cpp" "$projectRoot\src\gui_cache.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\fleet_power_cache_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Fleet power cache test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\fleet_upgrade_cache_test.cpp" "$projectRoot\src\fleet_upgrade_cache.cpp" "$projectRoot\src\gui_cache.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\fleet_upgrade_cache_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Fleet upgrade cache test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\fleet_reinforce_throttle_test.cpp" "$projectRoot\src\fleet_reinforce_throttle.cpp" "$projectRoot\src\gui_cache.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\fleet_reinforce_throttle_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Fleet reinforce throttle test build failed' }
-# Tooltip cache (Balthazar): the engine's CString assign and tooltip reset, relocated, behind the production call redirects.
+# Tooltip cache: the engine's CString assign and tooltip reset, relocated, behind the production call redirects.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\tooltip_cache_test.cpp" "$projectRoot\src\tooltip_cache.cpp" "$projectRoot\src\call_redirect.cpp" "$projectRoot\src\code_patch.cpp" "$projectRoot\src\gui_cache.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\tooltip_cache_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Tooltip cache test build failed' }
-# Cursor path cache (Balthazar): the production detour on a stand-in CalcCanMoveTo, called from the two GUI sites.
+# Cursor path cache: the production detour on a stand-in CalcCanMoveTo, called from the two GUI sites.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\cursor_path_cache_test.cpp" "$projectRoot\src\cursor_path_cache.cpp" "$projectRoot\src\gui_cache.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\cursor_path_cache_test.exe"
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\ship_daily_test.cpp" "$projectRoot\src\ship_daily.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\ship_daily_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Cursor path cache test build failed' }
-# Fast save writer (Caspar): the engine's writer routines, plain and behind the hooks (feature save_fast_writer).
+# Fast save writer: the engine's writer routines, plain and behind the hooks (feature save_fast_writer).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\save_writer_test.cpp" "$projectRoot\src\save_writer.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\save_writer_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Save writer test build failed' }
-# Save sections (Melchior, M-65): the splice, the section hooks' path, the save split and the save watch, over the
+# Save sections: the splice, the section hooks' path, the save split and the save watch, over the
 # engine's writer routines behind the fast writer's hooks (Feature2::save_split, the watch's `save`).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\save_sections_test.cpp" "$projectRoot\src\save_split.cpp" "$projectRoot\src\world_stop.cpp" "$projectRoot\src\save_writer.cpp" "$projectRoot\src\country_write_watch.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_pool.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\mid_hook.cpp" "$projectRoot\src\call_redirect.cpp" "$projectRoot\src\code_patch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\save_sections_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Save sections test build failed' }
-# The world stop (Melchior, M-67): the save watch suspends the rest of the process for each section window.
+# The world stop: the save watch suspends the rest of the process for each section window.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\world_stop_test.cpp" "$projectRoot\src\world_stop.cpp" -o "$out\world_stop_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'World stop test build failed' }
-# The game epoch (Melchior, M-66): the load and new-game signal every listening cache uses.
+# The game epoch: the load and new-game signal every listening cache uses.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\game_epoch_test.cpp" "$projectRoot\src\game_epoch.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\game_epoch_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Game epoch test build failed' }
-# Single pop-job pass (Caspar): the engine's daily caller around a stand-in job routine (feature pop_jobs_single_pass).
+# Single pop-job pass: the engine's daily caller around a stand-in job routine (feature pop_jobs_single_pass).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\pop_jobs_single_pass_test.cpp" "$projectRoot\src\pop_jobs_single_pass.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\pop_jobs_single_pass_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Single pop-job pass test build failed' }
-# Fast save formats (Caspar): the engine's printf thunks, plain and behind the hooks (feature save_fast_format).
+# Fast save formats: the engine's printf thunks, plain and behind the hooks (feature save_fast_format).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\save_format_test.cpp" "$projectRoot\src\save_format.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\save_format_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Save format test build failed' }
-# Modifier cascade gate (Caspar): the engine's rebuild and both site routines around the hook (feature modifier_cascade_gate).
+# Modifier cascade gate: the engine's rebuild and both site routines around the hook (feature modifier_cascade_gate).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$projectRoot\tests" -I "$minhook\include" "$projectRoot\tests\modifier_cascade_gate_test.cpp" "$projectRoot\src\modifier_cascade_gate.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\modifier_cascade_gate_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Modifier cascade gate test build failed' }
-# Allocation cache (Caspar): the engine's operator new, free and base allocator routines on a counted heap (feature alloc_cache).
+# Allocation cache: the engine's operator new, free and base allocator routines on a counted heap (feature alloc_cache).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\alloc_cache_test.cpp" "$projectRoot\src\alloc_cache.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\alloc_cache_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Allocation cache test build failed' }
-# Colony monthly batch (Caspar): the engine's rebuild, clear, invalidate and site routines around the hooks (feature colony_monthly_batch).
+# Colony monthly batch: the engine's rebuild, clear, invalidate and site routines around the hooks (feature colony_monthly_batch).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$projectRoot\tests" -I "$minhook\include" "$projectRoot\tests\colony_batch_test.cpp" "$projectRoot\src\colony_batch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\colony_batch_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Colony monthly batch test build failed' }
-# Pop-job node batch (Caspar): the engine's promotion code and rebuild routine around the hook (feature pop_jobs_node_batch).
+# Pop-job node batch: the engine's promotion code and rebuild routine around the hook (feature pop_jobs_node_batch).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$projectRoot\tests" -I "$minhook\include" "$projectRoot\tests\pop_jobs_node_batch_test.cpp" "$projectRoot\src\colony_batch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\pop_jobs_node_batch_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Pop-job node batch test build failed' }
-# Flag scan (Caspar): the engine's has-flag evaluator and daily flag update, plain and behind the hooks (features flag_simd, flag_expiry_skip).
+# Flag scan: the engine's has-flag evaluator and daily flag update, plain and behind the hooks (features flag_simd, flag_expiry_skip).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$projectRoot\tests" -I "$minhook\include" "$projectRoot\tests\flag_scan_test.cpp" "$projectRoot\src\flag_scan.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\flag_scan_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Flag scan test build failed' }
-# Logistics class cache (Balthazar): the engine's class routine at its RVA in a fake image, behind the hooks (feature logistics_class_cache).
+# Logistics class cache: the engine's class routine at its RVA in a fake image, behind the hooks (feature logistics_class_cache).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\logistics_cache_test.cpp" "$projectRoot\src\logistics_cache.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\logistics_cache_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Logistics cache test build failed' }
-# Path cache (Balthazar): the engine's path request and waypoint append at their RVAs in a fake image, behind the hooks (features path_day_cache, cursor_eta_throttle).
+# Path cache: the engine's path request and waypoint append at their RVAs in a fake image, behind the hooks (features path_day_cache, cursor_eta_throttle).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\path_cache_test.cpp" "$projectRoot\src\path_cache.cpp" "$projectRoot\src\gui_cache.cpp" "$projectRoot\src\weekly_ai.cpp" "$projectRoot\src\parallel_guard.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\path_cache_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Path cache test build failed' }
-# Galaxy map off-screen skip (Balthazar): the engine's system entry prepare and update, camera direction and projection at their RVAs in a fake image, behind the hooks (feature galaxy_offscreen_skip).
+# Galaxy map off-screen skip: the engine's system entry prepare and update, camera direction and projection at their RVAs in a fake image, behind the hooks (feature galaxy_offscreen_skip).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$minhook\include" "$projectRoot\tests\galaxy_offscreen_test.cpp" "$projectRoot\src\galaxy_offscreen.cpp" "$projectRoot\src\mid_hook.cpp" "$projectRoot\src\call_redirect.cpp" "$projectRoot\src\code_patch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\galaxy_offscreen_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Galaxy off-screen test build failed' }
-# AI weight cache (Caspar): the engine's weight routine, country AI update and scope constructor around the hooks (feature ai_weight_cache).
+# AI weight cache: the engine's weight routine, country AI update and scope constructor around the hooks (feature ai_weight_cache).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$projectRoot\tests" -I "$minhook\include" "$projectRoot\tests\ai_weight_cache_test.cpp" "$projectRoot\src\ai_weight_cache.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\ai_weight_cache_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'AI weight cache test build failed' }
-# Rule and opinion caches (Caspar): the engine's game rule evaluator inside its country AI update (features rule_cache, opinion_cache).
+# Rule and opinion caches: the engine's game rule evaluator inside its country AI update (features rule_cache, opinion_cache).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$projectRoot\tests" -I "$minhook\include" "$projectRoot\tests\ai_update_caches_test.cpp" "$projectRoot\src\ai_update_caches.cpp" "$projectRoot\src\ai_weight_cache.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\ai_update_caches_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Rule and opinion cache test build failed' }
-# Scripted trigger cache (Melchior, C7, second word): the engine's scripted trigger evaluation inside its country AI update.
+# Scripted trigger cache (C7, second word): the engine's scripted trigger evaluation inside its country AI update.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$projectRoot\tests" -I "$minhook\include" "$projectRoot\tests\scripted_trigger_cache_test.cpp" "$projectRoot\src\scripted_trigger_cache.cpp" "$projectRoot\src\ai_weight_cache.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\scripted_trigger_cache_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Scripted trigger cache test build failed' }
-# The owner's one-sitting kit (Melchior, I7): the stand-in game its dry run drives (tests\test_owner_sitting.py).
+# The owner's one-sitting kit (I7): the stand-in game its dry run drives (tests\test_owner_sitting.py).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -Wall -Wextra -static -municode "$projectRoot\tests\owner_sitting_fake_game.cpp" -lwinmm "-Wl,-e,fake_entry" -o "$out\owner_sitting_fake_game.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Owner sitting stand-in game build failed' }
-# Delivery (Melchior, I4): the loader (winmm.dll), the installer (smt_install.exe) that carries it and the DLL, and
+# Delivery (I4): the loader (winmm.dll), the installer (smt_install.exe) that carries it and the DLL, and
 # their tests. The loader and the installer embed VERSION; the loader starts only a DLL of the same version.
 $versionDefine = "-DSMT_VERSION=$version"
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -shared $versionDefine -I "$projectRoot\src" "$projectRoot\src\loader\winmm_proxy.cpp" "$projectRoot\src\settings_file.cpp" "$projectRoot\src\loader\winmm.def" -o "$out\winmm.dll"
@@ -265,7 +265,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Multiplayer latch test build failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Loader stand-in extension build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode "$projectRoot\tests\loader_host.cpp" -lwinmm -o "$out\loader_host.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Loader stand-in game build failed' }
-# The stand-in that starts like the game (C-106, I10): no C runtime, Microsoft's start-up shape, a heap only after its
+# The stand-in that starts like the game (I10): no C runtime, Microsoft's start-up shape, a heap only after its
 # runtime start. Then the start finder on the real game's start-up bytes.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -nostartfiles "-Wl,-e,msvc_entry" "$projectRoot\tests\loader_msvc_host.cpp" -lwinmm -lkernel32 -o "$out\loader_msvc_host.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Loader MSVC-shaped stand-in game build failed' }

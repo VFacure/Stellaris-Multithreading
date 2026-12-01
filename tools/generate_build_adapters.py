@@ -57,26 +57,26 @@ SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_em
                    'income_target_rounds', 'fleet_intel_cache', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce', 'logistics_class_cache', 'path_day_cache', 'cursor_eta_throttle', 'ai_build_plan_keep', 'ai_build_plan_skip')
 # The second word's features: none needs a routine of the shared list. Only research_split splits work.
 NEEDS.update({name: [] for name in SECOND_WORD_FEATURES})
-# Country pieces (Caspar, A7 option 1): each runs a whole piece of the country daily update on the worker pool.
+# Country pieces (A7 option 1): each runs a whole piece of the country daily update on the worker pool.
 PIECE_FEATURES = ('piece_research', 'piece_projects', 'piece_diplomacy', 'piece_detection')
-# Ships monthly (Caspar, A6 target #4): the monthly per-fleet work on the safety net.
+# Ships monthly (A6 target #4): the monthly per-fleet work on the safety net.
 SHIPS_FEATURES = ('ships_monthly',)
 SERIAL_FEATURES += tuple(name for name in SECOND_WORD_FEATURES if name != 'research_split' and name not in PIECE_FEATURES + SHIPS_FEATURES)
-# The save split (Melchior, M-65) writes save sections on worker threads, so it needs the multiplayer guard.
+# The save split writes save sections on worker threads, so it needs the multiplayer guard.
 SERIAL_FEATURES = tuple(name for name in SERIAL_FEATURES if name != 'save_split')
-# Code patches (Balthazar): features whose only effect is a reviewed in-place patch (src/code_patch.hpp).
+# Code patches: features whose only effect is a reviewed in-place patch (src/code_patch.hpp).
 CODE_PATCH_FEATURES = ('fleet_parallel_grain', 'combat_no_copy', 'ai_war_distance', 'ai_survey_monthly')
 CODE_PATCH_MAX_BYTES = 16
 DEFINE_KINDS = ('int32', 'fixed64')
-# mimalloc heap (Melchior): the static C runtime's heap routines, in HeapSwapLayout's order.
+# mimalloc heap: the static C runtime's heap routines, in HeapSwapLayout's order.
 HEAP_ROUTINES = ('malloc_base', 'calloc_base', 'realloc_base', 'free_base', 'msize_base')
-# The engine's shared scripted trigger instance builder and the cache's release (C-108), after crt_heap.
+# The engine's shared scripted trigger instance builder and the cache's release, after crt_heap.
 INSTANCE_ROUTINES = ('instance_build', 'instance_release')
-# Fleet intel cache (Melchior): the lookup's layout, in FleetIntelLayout's order (src/build_adapter.hpp).
+# Fleet intel cache: the lookup's layout, in FleetIntelLayout's order (src/build_adapter.hpp).
 FLEET_INTEL_FIELDS = ('self_object', 'self_id', 'self_relation', 'relations_data', 'relations_count', 'relation_object', 'default_relation', 'relation_check_slot', 'relation_flags', 'shared_bit', 'country_db', 'db_count', 'db_entries', 'country_id', 'null_country', 'owner_intel', 'hash_find', 'no_own_intel', 'own_intel_expired', 'systems_count', 'systems_data', 'system_key', 'subs_count', 'subs_data', 'sub_value')
 TRACE_IDS = (1, 2, 3, 4, 5, 6, 7)
 RANGE_TRACE_ID = 6
-# Fleet trace (Balthazar): ids 101.. in order, at most FLEET_TRACE_CAPACITY (src/fleet_trace.hpp), one-argument kernels.
+# Fleet trace: ids 101.. in order, at most FLEET_TRACE_CAPACITY (src/fleet_trace.hpp), one-argument kernels.
 FLEET_TRACE_FIRST_ID = 101
 FLEET_TRACE_CAPACITY = 16
 FLEET_TRACE_ABIS = ('state', 'callable')
@@ -131,7 +131,7 @@ def check_defines(build, defines):
         globals_.add(global_rva)
 
 
-# Weekly AI (Melchior): reviewed routines and the fields the gate reads; tools/extract_weekly_ai_fixtures.py checks
+# Weekly AI: reviewed routines and the fields the gate reads; tools/extract_weekly_ai_fixtures.py checks
 # the same fields against the instructions.
 WEEKLY_AI_ROUTINES = ('planner', 'country_update', 'date_helpers', 'is_ai_evaluator', 'country_ai_constructor',
                       'at_war_evaluator')
@@ -190,7 +190,7 @@ def weekly_ai_literal(manifest, mask):
                             str(w['unmet_cadence_days'])]) + '}')
 
 
-# Weekly jobs (Melchior): the daily job pass the DLL filters, the driver it calls, the host resolver, and the fields
+# Weekly jobs: the daily job pass the DLL filters, the driver it calls, the host resolver, and the fields
 # from a colony id to its owner; tools/extract_weekly_ai_fixtures.py checks them against the instructions.
 WEEKLY_JOBS_ROUTINES = ('daily_jobs', 'job_driver', 'host_resolver')
 WEEKLY_JOBS_OFFSETS = ('manager_ids_offset', 'manager_count_offset', 'colony_id_offset', 'colony_host_offset',
@@ -232,7 +232,7 @@ def weekly_jobs_literal(manifest, mask):
                             '{' + ','.join(host(h) for h in j['hosts']) + '}', j['owner_slot_offset']]) + '}')
 
 
-# Research cadence (Caspar): the modifier routine the DLL caches, its daily caller chain and the two offsets that tie
+# Research cadence: the modifier routine the DLL caches, its daily caller chain and the two offsets that tie
 # a research status to its country; tools/verify_research_cadence.py checks them against the instructions.
 RESEARCH_CADENCE_ROUTINES = ('modifier', 'gain', 'daily_update')
 
@@ -259,7 +259,7 @@ def check_research_cadence(build, research, manifest, mask):
         hexnum(research['evidence'][key], f'{build}.research_cadence.evidence.{key}')
 
 
-# Country write watch (Caspar; second-word feature country_write_watch): the candidates of the country daily update,
+# Country write watch (second-word feature country_write_watch): the candidates of the country daily update,
 # the country class and the watched globals; tools/country_write_watch.py checks them against the instructions.
 WATCH_CANDIDATE_CAPACITY = 8   # watch_candidate_capacity (src/build_adapter.hpp); StartConfig::write_watch has 8 bits
 WATCH_RESERVED_NAMES = ('reads',)  # the injector's own word beside the candidate names
@@ -512,7 +512,7 @@ def check_mimalloc_heap(build, heap):
         raise SystemExit(f'{build}.mimalloc_heap: _realloc_base must call _malloc_base and _free_base')
     if sorted(heap['evidence']['only_loads_of_crt_heap']) != sorted(heap[n]['rva'] for n in HEAP_ROUTINES):
         raise SystemExit(f'{build}.mimalloc_heap: other code loads the heap handle')
-    # The engine's shared scripted trigger instances, served under one lock (C-108): the builder calls the cache's
+    # The engine's shared scripted trigger instances, served under one lock: the builder calls the cache's
     # lookup and release, the release reads the cache's globals, and the builder publishes before it fills.
     for name in INSTANCE_ROUTINES:
         check_routine(f'{build}.mimalloc_heap.{name}', heap[name])
@@ -525,7 +525,7 @@ def check_mimalloc_heap(build, heap):
         raise SystemExit(f'{build}.mimalloc_heap: the instance release must read the cache globals')
     if not hexnum(cache['publish'], 'publish') < hexnum(cache['fill'], 'fill') or cache['lock_imports_called'] != 'none':
         raise SystemExit(f'{build}.mimalloc_heap: the instance cache is not the reviewed unlocked publish-then-fill shape')
-    # The engine's deferred modifier links (B-41): the value's destructor, the run before the link pass's loop (it loads
+    # The engine's deferred modifier links: the value's destructor, the run before the link pass's loop (it loads
     # the registry), and the registry's layout; tools/heap_swap.py proves the shape.
     check_routine(f'{build}.mimalloc_heap.value_release', heap['value_release'])
     link = heap['link_pass']
@@ -708,7 +708,7 @@ def render_cap_literal(manifest, mask):
             f'{c["running_window_ms"]}}}')
 
 
-# Fleet power cache (Balthazar): CalcMilitaryPower, the fleet's ship array (a CPdxArray: data pointer, count 12 bytes
+# Fleet power cache: CalcMilitaryPower, the fleet's ship array (a CPdxArray: data pointer, count 12 bytes
 # after it), and the reviewed GUI call sites. tools/fleet_power_cache.py --fixture checks each site is a call to it.
 FLEET_POWER_MAX_SITES = 64  # src/fleet_power_cache.cpp
 
@@ -869,7 +869,7 @@ def tooltip_cache_literal(manifest, mask):
             f'{t["max_age_ms"]},{t["settle_ms"]}}}')
 
 
-# Ship daily update (Balthazar; src/ship_daily.hpp): its routines, the update's return address after the regen call, and
+# Ship daily update (src/ship_daily.hpp): its routines, the update's return address after the regen call, and
 # the fields, in ShipDailyLayout's order. tools/ship_daily.py reads every one from the instructions.
 SHIP_DAILY_ROUTINES = ('update', 'experience', 'regen', 'owner')
 SHIP_DAILY_GLOBALS = ('fleet_registry_global', 'null_fleet_global')
@@ -952,7 +952,7 @@ def fleet_power_cache_literal(ident, manifest, mask, lines):
             f'{ident}_fleet_power_sites,{len(c["sites"])}}}')
 
 
-# Fast save writer (Caspar): the routines the DLL hooks, calls or relies on and the fields it reads, in the order of
+# Fast save writer: the routines the DLL hooks, calls or relies on and the fields it reads, in the order of
 # SaveWriterLayout; tools/save_writer.py checks them against the instructions.
 SAVE_WRITER_ROUTINES = ('write_data', 'get_size', 'write_text', 'blob_append', 'blob_grow', 'write_token',
                         'write_indent', 'write_key', 'write_string', 'write_token_value', 'write_many', 'write_raw',
@@ -992,7 +992,7 @@ def save_writer_literal(manifest, mask):
                            [w[key] for key in SAVE_WRITER_OFFSETS + SAVE_WRITER_TOKENS]) + '}')
 
 
-# Single pop-job pass (Caspar): the job routine, its two paired callers and the second call of each pair;
+# Single pop-job pass: the job routine, its two paired callers and the second call of each pair;
 # tools/pop_jobs_single_pass.py checks the pairs against the instructions.
 POP_JOBS_ROUTINES = ('job_routine', 'monthly_update', 'daily_update')
 POP_JOBS_CALL_LENGTH = 5  # a rel32 call
@@ -1023,7 +1023,7 @@ def pop_jobs_pass_literal(manifest, mask):
                            [j['monthly_second_call'], j['daily_second_call'], str(j['call_length'])]) + '}')
 
 
-# Fast save formats (Caspar): the two printf thunks, the routines they end in and their option bits;
+# Fast save formats: the two printf thunks, the routines they end in and their option bits;
 # tools/save_format.py checks them against the instructions.
 SAVE_FORMAT_ROUTINES = ('sprintf_thunk', 'snprintf_thunk', 'vsnprintf', 'options_getter', 'runtime')
 
@@ -1051,7 +1051,7 @@ def save_format_literal(manifest, mask):
                            [str(f['sprintf_option']), str(f['snprintf_option'])]) + '}')
 
 
-# Modifier cascade gate (Caspar): the five routines, the node and modifier fields and the held call sites;
+# Modifier cascade gate: the five routines, the node and modifier fields and the held call sites;
 # tools/modifier_cascade_gate.py checks them against the instructions. src/modifier_cascade_gate.hpp holds the limit.
 CASCADE_GATE_ROUTINES = ('cascade', 'rebuild', 'enqueue', 'merge', 'append_parent')
 CASCADE_GATE_FIELDS = ('node_lock', 'node_modifier', 'entries', 'entry_count', 'entry_size', 'entry_type', 'parents',
@@ -1109,7 +1109,7 @@ def cascade_gate_literal(ident, manifest, mask, lines):
                            [str(g['call_length']), sites]) + '}')
 
 
-# Colony monthly batch (Caspar): the pass, the rebuild, the cached-values routine and the flush, which the DLL hooks;
+# Colony monthly batch: the pass, the rebuild, the cached-values routine and the flush, which the DLL hooks;
 # the clear and invalidate routines it calls; the routine that holds the pass's one call; the colony fields; and the
 # reviewed call sites, each a call of the routine named beside its list. tools/colony_monthly_batch.py checks them
 # against the instructions. src/colony_batch.hpp holds the limit.
@@ -1169,7 +1169,7 @@ def colony_batch_literal(ident, manifest, mask, lines):
                            [str(b['clear_node_bit']), str(b['call_length']), cached, group]) + '}')
 
 
-# Pop-job node batch (Caspar): the node rebuild routine, hooked, and the promotion routine that holds the two rebuild
+# Pop-job node batch: the node rebuild routine, hooked, and the promotion routine that holds the two rebuild
 # calls the DLL skips. tools/pop_jobs_node_batch.py checks both sites against the instructions.
 POP_JOBS_NODE_ROUTINES = ('rebuild', 'promotions')
 POP_JOBS_NODE_SITES = ('source_site', 'created_site')
@@ -1208,7 +1208,7 @@ def pop_jobs_node_literal(manifest, mask):
                            [str(b['call_length'])]) + '}')
 
 
-# Flag scan (Caspar; features flag_simd and flag_expiry_skip): the has-flag trigger's evaluator and the flag
+# Flag scan (features flag_simd and flag_expiry_skip): the has-flag trigger's evaluator and the flag
 # container's daily update, each hooked by its own feature, and the trigger and container fields the hooks read, in
 # FlagScanLayout's order. tools/flag_scan.py reads every one from the instructions.
 FLAG_SCAN_ROUTINES = ('has_flag', 'update_flags')
@@ -1241,7 +1241,7 @@ def flag_scan_literal(manifest, mask):
     return '{' + ','.join([routine(s[name]) for name in FLAG_SCAN_ROUTINES] + [s[name] for name in FLAG_SCAN_FIELDS]) + '}'
 
 
-# AI weight cache (Caspar): the weight factor routine and the country AI update, which the DLL hooks, the scope
+# AI weight cache: the weight factor routine and the country AI update, which the DLL hooks, the scope
 # constructor its scope layout was read from, the scope table every plain scope starts with, and the scope fields, in
 # AiWeightLayout's order. tools/ai_weight_cache.py reads every one from the instructions. src/ai_weight_cache.hpp
 # holds the limit.
@@ -1282,7 +1282,7 @@ def ai_weight_literal(manifest, mask):
     return '{' + ','.join([routine(c[name]) for name in AI_WEIGHT_ROUTINES] + [c[name] for name in AI_WEIGHT_FIELDS]) + '}'
 
 
-# Logistics class cache (Balthazar; src/logistics_cache.hpp): its routines, the site, and the fields in
+# Logistics class cache (src/logistics_cache.hpp): its routines, the site, and the fields in
 # LogisticsCacheLayout's order. tools/logistics_cache.py reads every one from the instructions.
 LOGISTICS_ROUTINES = ('class_routine', 'kernel', 'driver')
 LOGISTICS_FIELDS = ('movement_offset', 'docked_test', 'dock_state', 'dock_state_value', 'modifier_container', 'modifier_id',
@@ -1328,7 +1328,7 @@ def logistics_literal(manifest, mask):
     return '{' + ','.join([routine(c[name]) for name in LOGISTICS_ROUTINES] + [c['site']] + values) + '}'
 
 
-# Path cache (Balthazar, B-29; src/path_cache.hpp): one detour on the general path request serves both features. Its
+# Path cache (src/path_cache.hpp): one detour on the general path request serves both features. Its
 # routines, the fields in PathCacheLayout's order and the two site lists; tools/path_cache.py reads every one from the
 # instructions.
 PATH_CACHE_FEATURES = ('path_day_cache', 'cursor_eta_throttle', 'route_line_throttle')
@@ -1337,7 +1337,7 @@ PATH_CACHE_FIELDS = ('out_count_offset', 'vector_offset', 'vector_count_offset',
                      'waypoint_size', 'position_offset', 'position_size', 'system_id_offset', 'fleet_id_offset', 'valid_slot',
                      'context_size', 'context_owner_offset')
 PATH_CACHE_MAX_SITES = 64  # src/gui_cache.hpp, GuiSites::capacity
-# path_keep_days (B-32): its routines, the live routines and the fields, in PathCacheLayout's order (tools/path_keep.py).
+# path_keep_days: its routines, the live routines and the fields, in PathCacheLayout's order (tools/path_keep.py).
 PATH_KEEP_ROUTINES = ('params', 'rebuild_nodes', 'rebuild_systems', 'rebuild_relations', 'storm_add', 'storm_remove', 'load_fixup')
 PATH_KEEP_FIELDS = ('params_size', 'fleet_valid_object', 'fleet_valid_slot', 'nodes_data', 'nodes_count', 'systems_data',
                     'systems_count', 'relations_data', 'relations_count', 'intel_data', 'intel_count', 'memory_data',
@@ -1398,7 +1398,7 @@ def check_path_keep(build, cache, mask):
     hooked = [cache[r]['rva'] for r in PATH_KEEP_ROUTINES[1:]] + [r['rva'] for r in cache['live']]
     named = [cache[r]['rva'] for r in PATH_CACHE_ROUTINES]
     if len(set(hooked)) != len(hooked) or set(hooked) & set(named) or cache['params']['rva'] in hooked:
-        raise SystemExit(f'{name}: every hooked routine is hooked once, and none is a B-29 routine or the parameter builder')
+        raise SystemExit(f'{name}: every hooked routine is hooked once, and none is a an earlier change routine or the parameter builder')
     v = {k: hexnum(cache[k], f'{name}.{k}') for k in PATH_KEEP_FIELDS + PATH_KEEP_GLOBALS}
     if not 0 < v['params_size'] <= 0x40 or v['fleet_valid_slot'] % 8 or not v['memory_entry_size']:
         raise SystemExit(f'{name}: parameters fit 0x40 bytes (src/path_cache.cpp); the validity slot is aligned; entries have a size')
@@ -1434,7 +1434,7 @@ def path_cache_literal(ident, manifest, mask, lines):
     return '{' + ','.join([routine(c[name]) for name in PATH_CACHE_ROUTINES] + values + [sites, eta] + keep) + '}'
 
 
-# Rule and opinion caches (Caspar; features rule_cache and opinion_cache): the game rule evaluator and the opinion
+# Rule and opinion caches (features rule_cache and opinion_cache): the game rule evaluator and the opinion
 # routine, each hooked by its own feature. Both live inside the AI weight cache's country AI update window, so they need
 # that feature's data. tools/ai_update_caches.py reads the facts from the instructions.
 AI_UPDATE_CACHE_ROUTINES = ('game_rule', 'country_opinion')
@@ -1460,7 +1460,7 @@ def check_ai_update_caches(build, caches, mask):
         raise SystemExit(f'{name}: needs the evidence of what the routines are')
 
 
-# AI fixes on mid-routine hooks (Melchior, M-58): each run's routine, site and reviewed bytes, and the fields the
+# AI fixes on mid-routine hooks: each run's routine, site and reviewed bytes, and the fields the
 # handlers read; tools/ai_mid_fixes.py proves every value from the instructions.
 AI_MID_FEATURES = ('ai_colony_ships', 'ai_construction_ships', 'ai_boss_threat_floor', 'ai_opportunist_wars',
                    'ai_war_plan_check')
@@ -1529,7 +1529,7 @@ def ai_mid_fixes_literal(manifest, mask):
                                                         'ai_flags', 'preparing', 'need_refresh')]) + '}')
 
 
-# AI build plan (Melchior, M-59): the walk, its two runs and the fields the handlers read; tools/ai_build_plan.py proves
+# AI build plan: the walk, its two runs and the fields the handlers read; tools/ai_build_plan.py proves
 # every value from the instructions.
 AI_BUILD_PLAN_FEATURES = ('ai_build_plan_keep', 'ai_build_plan_skip')
 AI_BUILD_PLAN_ROUTINES = ('walk', 'clear', 'check', 'resolve_colony', 'has_queued', 'create_plan')
@@ -1570,7 +1570,7 @@ def ai_build_plan_literal(manifest, mask):
                            [p[k] for k in AI_BUILD_PLAN_FIELDS]) + '}')
 
 
-# Numeric fixes (Melchior, M-59): AddResource and its two in-place patches; tools/numeric_fixes.py proves them.
+# Numeric fixes: AddResource and its two in-place patches; tools/numeric_fixes.py proves them.
 def check_numeric_fixes(build, fixes):
     name = f'{build}.numeric_fixes.resource_amount'
     r = fixes['resource_amount']
@@ -1596,7 +1596,7 @@ def numeric_fixes_literal(manifest, mask):
             byte_rows('patched') + '}')
 
 
-# Pulse spread (Melchior, M-60; backlog C7): the routines and call sites tools/pulse_spread.py proves.
+# Pulse spread (backlog C7): the routines and call sites tools/pulse_spread.py proves.
 PULSE_ROUTINES = ('monthly_update', 'yearly_update', 'daily_update', 'runner', 'scope_ctor', 'scope_reset',
                   'scope_deleting_dtor', 'scope_dtor', 'random', 'daily_callee')
 PULSE_FIELDS = ('on_action_db_global', 'monthly_slot', 'yearly_slot', 'country_type_offset', 'country_type_flags_offset',
@@ -1639,7 +1639,7 @@ def pulse_spread_literal(manifest, mask):
                            [p[k] for k in PULSE_FIELDS]) + '}')
 
 
-# AI threat day cache (Melchior, M-60; backlog C8): the threat sum and its AI call sites; tools/threat_cache.py proves them.
+# AI threat day cache (backlog C8): the threat sum and its AI call sites; tools/threat_cache.py proves them.
 THREAT_SITE_CAPACITY = 16
 
 
@@ -1676,7 +1676,7 @@ def threat_cache_literal(manifest, mask):
             ','.join(site(s) for s in t['sites']) + '},' + str(len(t['sites'])) + '}')
 
 
-# Galaxy map off-screen skip (Balthazar, C9): the system entry's prepare (hooked), its update's stagger run (a mid-routine
+# Galaxy map off-screen skip (C9): the system entry's prepare (hooked), its update's stagger run (a mid-routine
 # hook with two continuations), and the routines and fields the on-screen test uses; tools/galaxy_offscreen.py proves them.
 GALAXY_OFFSCREEN_ROUTINES = ('prepare', 'update', 'onscreen', 'direction', 'projection')
 GALAXY_OFFSCREEN_FIELDS = ('refresh_offset', 'frame_global', 'frame_object_offset', 'frame_counter_offset', 'system_id_offset',
@@ -1711,7 +1711,7 @@ def check_galaxy_offscreen(build, g):
         raise SystemExit(f'{name}.margin_px must be 1 to 2048')
 
 
-# Scripted trigger cache (Melchior, M-61; backlog C7): the scripted trigger evaluation, hooked inside the AI weight cache's
+# Scripted trigger cache (backlog C7): the scripted trigger evaluation, hooked inside the AI weight cache's
 # window; tools/scripted_trigger_cache.py proves it.
 def check_scripted_trigger(build, t, mask):
     name = f'{build}.scripted_trigger_cache'
@@ -1722,7 +1722,7 @@ def check_scripted_trigger(build, t, mask):
         hexnum(t[key], f'{name}.{key}')
 
 
-# Split enablers (Caspar, A7 option 1): the routines the four pieces need before they run on workers, and which watch
+# Split enablers (A7 option 1): the routines the four pieces need before they run on workers, and which watch
 # candidate each piece runs. tools/split_enablers.py checks them against the instructions.
 SPLIT_ROUTINES = ('build', 'post', 'post_or_destroy', 'scratch_init', 'default_constructor', 'null_destructor',
                   'base_deleting_destructor', 'operator_new', 'generator', 'batch_generator', 'scoped_seed',
@@ -1814,7 +1814,7 @@ def scripted_trigger_literal(manifest, mask):
     return f'{{{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}}}'
 
 
-# Save sections (Melchior, M-65; src/save_split.hpp): the gamestate writer and its section runs, for the save split and
+# Save sections (src/save_split.hpp): the gamestate writer and its section runs, for the save split and
 # the write watch's `save` choice; tools/save_sections.py proves them. Present when either feature is qualified.
 SAVE_SECTION_FEATURES = ('save_split', 'country_write_watch')
 SAVE_SECTION_OPS = 2
@@ -1860,7 +1860,7 @@ def save_sections_literal(ident, manifest, mask, lines):
             f'{s["writer_clone_size"]},{s["file_clone_size"]},{s["blob_clone_size"]}}}')
 
 
-# The game epoch (Melchior, M-66; src/game_epoch.hpp): two routines the DLL detours whenever the build offers them, so
+# The game epoch (src/game_epoch.hpp): two routines the DLL detours whenever the build offers them, so
 # every day- or id-keyed cache can tell one game state from the next. tools/game_epoch.py proves them. Present only
 # with weekly_ai qualified (every cache that listens reads the date through its layout).
 def check_game_epoch(build, g, mask):
@@ -1871,7 +1871,7 @@ def check_game_epoch(build, g, mask):
         check_routine(f'{name}.{key}', g[key])
 
 
-# The frame day batch (Balthazar, B-35; src/frame_day_batch.hpp): the tick runner it hooks, the idler frame, the in-game
+# The frame day batch (src/frame_day_batch.hpp): the tick runner it hooks, the idler frame, the in-game
 # idler's per-frame slot and its slot run after each batch (each hash-checked whole), the idler global and vtable, the
 # slots, the session and day offsets, and the time budget. It calls tick_batch's CheckTick and reads tick_batch's globals,
 # so it needs tick_batch qualified. tools/frame_day_batch.py proves every value.
@@ -1977,7 +1977,7 @@ def ai_update_caches_literal(manifest, mask):
     return '{' + ','.join(routine(c[name]) for name in AI_UPDATE_CACHE_ROUTINES) + '}'
 
 
-# Allocation cache (Caspar): the engine's operator new and free and the three base routines under them;
+# Allocation cache: the engine's operator new and free and the three base routines under them;
 # tools/alloc_cache.py checks them against the instructions.
 ALLOC_CACHE_ROUTINES = ('operator_new', 'free', 'malloc_base', 'free_base', 'size_base')
 
@@ -2104,11 +2104,11 @@ def load(path):
         check_country_write_watch(build, manifest['country_write_watch'], mask)
     elif 'country_write_watch' in manifest:
         raise SystemExit(f'{build}: country write watch data present while the feature is not qualified')
-    # Research split (Caspar, A6): the research cadence routines and offsets, and the country class and watched globals
+    # Research split (A6): the research cadence routines and offsets, and the country class and watched globals
     # of the write watch, which become its fence.
     if mask & FEATURES['research_split'] and not (mask & FEATURES['research_cadence'] and mask & FEATURES['country_write_watch']):
         raise SystemExit(f'{build}.research_split: needs research_cadence and country_write_watch qualified')
-    # Country pieces (Caspar, A7 option 1): the split enablers, the write watch's candidates and the registry.
+    # Country pieces (A7 option 1): the split enablers, the write watch's candidates and the registry.
     if any(mask & FEATURES[f] for f in PIECE_FEATURES):
         check_split_enablers(build, manifest['split_enablers'], manifest, mask)
     elif 'split_enablers' in manifest:
@@ -2233,7 +2233,7 @@ def load(path):
         check_spam_guard(build, manifest['spam_guard'], mask)
     elif 'spam_guard' in manifest:
         raise SystemExit(f'{build}: spam guard data present while the feature is not qualified')
-    # The freed-block guard (Balthazar, B-38) lives inside the mimalloc heap hooks and hooks nothing of its own.
+    # The freed-block guard lives inside the mimalloc heap hooks and hooks nothing of its own.
     if mask & FEATURES['freed_block_guard'] and not mask & FEATURES['mimalloc_heap']:
         raise SystemExit(f'{build}.freed_block_guard: needs mimalloc_heap qualified (it serves blocks inside its hooks)')
     if mask & FEATURES['save_split'] and 'save_sections' not in manifest:

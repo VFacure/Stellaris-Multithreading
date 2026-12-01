@@ -7,18 +7,18 @@ The build folder holds owner_sitting_fake_game.exe and smt_sample.exe (tools/bui
 real in PowerShell: it waits for the stand-in game, reads its date from the process, warms up, injects through the
 stand-in, times the game days, samples the process, restores the owner's files and checks them by hash.
 
-- The full sitting: the diagnostic first (the watch on all four candidates and the save, with the heap fence, C-101,
-  M-65; the owner saves once at its end), then the pause for the Star's go, then the modded session on the release
+- The full sitting: the diagnostic first (the watch on all four candidates and the save, with the heap fence, an earlier change,
+  an earlier change; the owner saves once at its end), then the pause for the reviewer's go, then the modded session on the release
   defaults plus the go's features, with the go's save sections beside the DLL for its length only, then the vanilla
   one, which injects nothing; every profile covers exactly the days asked, timed by the wall clock and by the game loop's
-  own CPU time per day (M-67); the game's own changes
+  own CPU time per day; the game's own changes
   to the settings and the save folder (a new autosave, a deleted one, a rewritten settings file) are undone and
   verified; the diagnostic's log lines are collected; the backups are deleted only after the restore is verified.
 - A refused injection fails that step only; the game is closed and the files are restored all the same.
 - A game day that never ends stops the diagnostic under the one-minute rule, as a finding.
 - The fallback: session C alone with -WithoutHeap injects the four candidates and the save without the heap fence.
-- The save watch's re-run (M-67): session C alone with -SaveOnly watches the save alone, and keeps the DLL's save_watch line.
-- No go from the Star in time: the modded session runs on the release defaults alone, and nothing is put beside the DLL.
+- The save watch's re-run: session C alone with -SaveOnly watches the save alone, and keeps the DLL's save_watch line.
+- No go from the reviewer in time: the modded session runs on the release defaults alone, and nothing is put beside the DLL.
 - A go that names an unknown feature is refused the same way.
 - The go made in the pause by tools/star_go.py from the kit's own analysis is taken, and the modded session injects it.
 - A game executable of the wrong build is refused before anything is touched.
@@ -189,7 +189,7 @@ def full_sitting(build):
         steps = summary['steps']
         check(list(steps) == ['C', 'B', 'A'] and all(s['status'] == 'passed' for s in steps.values()), 'full sitting: three passed steps, C first')
         check(summary['star_go']['status'] == 'accepted' and summary['star_go']['enable'] == ['save_split', 'piece_research'],
-              f'full sitting: the Star\'s go is read ({summary["star_go"]})')
+              f'full sitting: the reviewer\'s go is read ({summary["star_go"]})')
         check(steps['C']['save'] and steps['C']['save']['file'] == 'manual_save.sav', 'full sitting: the owner saves once in the diagnostic')
         check(not list_file.exists(), 'full sitting: the save sections list beside the DLL is gone afterwards')
         log_events = [json.loads(line) for line in (world.out / 'sitting_log.jsonl').read_text(encoding='utf-8-sig').splitlines()]
@@ -203,7 +203,7 @@ def full_sitting(build):
               'full sitting: day timing per step, over the days that passed')
         check(steps['A']['sampler']['exit_code'] == 0 and steps['B']['sampler']['exit_code'] == 0, 'full sitting: the sampler captured')
         check(summary['comparison'] and summary['comparison']['speedup'] > 0, 'full sitting: vanilla against modded seconds per day')
-        # M-67: the main thread's CPU time per game day, beside the wall time. The stand-in's game loop spins while it runs,
+        # an earlier change: the main thread's CPU time per game day, beside the wall time. The stand-in's game loop spins while it runs,
         # and its worker spins a quarter of the time, so the measure must find the loop's thread and see it busy.
         # One line per start of the stand-in, in the steps' order.
         main_threads = dict(zip('CBA', (int(line) for line in world.thread_file.read_text(encoding='ascii').split())))
@@ -292,7 +292,7 @@ def without_heap(build):
 
 
 def save_only(build):
-    """The save watch's re-run (M-67): step C alone with -SaveOnly watches the save and nothing else, the owner saves once,
+    """The save watch's re-run: step C alone with -SaveOnly watches the save and nothing else, the owner saves once,
     and the DLL's save_watch line is kept with the step."""
     with world_folder() as base:
         world = World(base, build)
@@ -326,7 +326,7 @@ def no_go(build):
 
 
 def star_go_in_the_pause(build):
-    """The Star's go as the sitting makes it (Caspar, C-103, I9): the kit analyses step C and waits; tools/star_go.py
+    """The reviewer's go as the sitting makes it (I9): the kit analyses step C and waits; tools/star_go.py
     reads the results folder and writes star_go.json; the kit takes it and the modded session injects exactly that."""
     with world_folder() as base:
         world = World(base, build)
@@ -340,7 +340,7 @@ def star_go_in_the_pause(build):
             while time.monotonic() < deadline and not waiting.is_set():
                 log = world.out / 'sitting_log.jsonl'
                 # The kit writes the analyser's summary, then logs nothing until the go: wait for both.
-                if summary.exists() and log.exists() and 'wait for the Star' in log.read_text(encoding='utf-8-sig', errors='replace'):
+                if summary.exists() and log.exists() and 'wait for the reviewer' in log.read_text(encoding='utf-8-sig', errors='replace'):
                     made['run'] = subprocess.run([sys.executable, str(ROOT / 'tools' / 'star_go.py'), str(world.out)],
                                                  capture_output=True, text=True)
                     return
@@ -368,7 +368,7 @@ def star_go_in_the_pause(build):
 
 
 def player_install(build):
-    """Step P (M-69, I10): the three player files beside the game, nothing injected, the real loader starts the stand-in
+    """Step P (I10): the three player files beside the game, nothing injected, the real loader starts the stand-in
     extension with the game; the step proves it from the loader's log and the module list, times the same days as B, never
     asks for a pause, and puts back what the files replaced."""
     with world_folder() as base:
@@ -376,7 +376,7 @@ def player_install(build):
         # The owner's game folder already holds a settings file and an old log under the mod's names.
         (world.game / 'stellaris_mt.ini').write_text('the owner\'s own settings', encoding='utf-8')
         (world.game / 'stellaris_mt.log').write_text('an old log', encoding='utf-8')
-        # ... and crash evidence from the owner's own play (C-107), which this start must not overwrite or take.
+        # ... and crash evidence from the owner's own play, which this start must not overwrite or take.
         (world.game / 'stellaris_mt_crash.log').write_text('an old crash note', encoding='utf-8')
         world.game_before = tree(world.game)
         player = world.player_files(build)
@@ -537,7 +537,7 @@ def main():
         real_game_refused(build)
     finally:
         stop_stand_ins(str(WORLDS))
-    print('test_owner_sitting: the full dry sitting (C with its save, the Star\'s go, then B on the release defaults and the '
+    print('test_owner_sitting: the full dry sitting (C with its save, the reviewer\'s go, then B on the release defaults and the '
           'go\'s features, then A; exact day windows, captures and logs kept, owner files restored and verified), a refused '
           'injection, a stalled day, the step C fallback without the heap fence, no go and a refused go, the go star_go.py made in '
           'the pause, the player install through the real loader (started, not started, the DLL gone, a start-up exit with its '

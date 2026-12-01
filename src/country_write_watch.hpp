@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// Feature2::country_write_watch (Caspar): the diagnostic the country split waits for. It answers, from a running game,
+// Feature2::country_write_watch: the diagnostic the country split waits for. It answers, from a running game,
 // the question static analysis cannot: while one subtree of a country's daily update runs for country X, what does it
 // touch that is not X's own?
 //
@@ -35,7 +35,7 @@
 //   run again without `heap`;
 // - each window walks the address space twice (fence and restore), which costs milliseconds; the totals line counts
 //   the regions fenced and the time spent.
-// What a country owns outside its object is named by the build (C-104, country_owned.hpp): before the run starts, the
+// What a country owns outside its object is named by the build (country_owned.hpp): before the run starts, the
 // window reads the objects the subject's lists name for this candidate (a project, a situation) and the watching
 // thread's own scratch pool of the executable (WatchThreadScratch: every script trigger borrows its buffers from the
 // calling thread's pool), and a write into them is counted as `owned`, keyed by the storing instruction. An object a
@@ -92,7 +92,7 @@ struct WatchTotals {
     std::uint64_t own_overflow=0;      // allocations of a window beyond the table; their blocks read as heap
     std::uint64_t fenced_regions=0;    // regions fenced over all windows
     std::uint64_t fence_microseconds=0;// time spent fencing and restoring them
-    std::uint64_t owned_trips=0;       // writes by the watched thread into memory its window found owned (C-104)
+    std::uint64_t owned_trips=0;       // writes by the watched thread into memory its window found owned
     std::uint64_t owned_objects=0;     // blocks found owned, over all windows
     std::uint64_t owned_contested=0;   // objects the subject's lists name that another country's lists name too
     std::uint64_t owned_unresolved=0;  // list entries that named no object: a day the projects piece would not split
@@ -119,7 +119,7 @@ void watch_free_entry(void* block);
 // Writes the counts and totals lines now (the hooks write them every few hundred windows).
 void flush_country_write_watch() noexcept;
 
-// The save watch (Melchior, M-65; the choice word `save`, save_split.hpp): a window around one section of the
+// The save watch (the choice word `save`, save_split.hpp): a window around one section of the
 // gamestate writer. It has no subject country: every country and watched global is protected, and with `heap` the rest
 // of the writable memory too, except `own`, the section's output (its writer, the memory file, the blob and its
 // storage), which stays open page by page. A trip is logged under the candidate "save", with the section's key and

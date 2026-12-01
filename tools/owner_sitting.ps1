@@ -1,22 +1,22 @@
 <#
-The owner's one test sitting (BACKLOG.md, "One test sitting"; task I7). OWNER_SITTING.md is the one-page checklist.
+The owner's one test sitting (task I7).
 
 One run of this script walks the owner through every in-game test that is left, in three game sessions, in this order:
 
   C  A3 diagnostic      the copied save, DiagnosticDays days at normal speed, with the country write watch on all four
-                        candidates and the save in one injection (research/A3 Diagnostic Run.md), plus Caspar's heap
-                        fence (C-101, `heap`). At the end the owner saves once, so the save watch sees every section of a
-                        save (M-65). -WithoutHeap reruns it without the heap fence, if the game shows a read or save error.
-  (pause)               the kit analyses the diagnostic at once, then waits for the Star's go: star_go.json in the results
-                        folder, {"enable": [feature names], "save_parallel": [save section keys]}. The Star writes it from
+                        candidates and the save in one injection (research/A3 Diagnostic Run.md), plus the heap
+                        fence (`heap`). At the end the owner saves once, so the save watch sees every section of a
+                        save. -WithoutHeap reruns it without the heap fence, if the game shows a read or save error.
+  (pause)               the kit analyses the diagnostic at once, then waits for the reviewer's go: star_go.json in the results
+                        folder, {"enable": [feature names], "save_parallel": [save section keys]}. The reviewer writes it from
                         the verdicts. No go within StarGoSeconds: B runs on the release defaults alone.
   B  modded profile     the same save, a warm-up, then ProfileDays days at the fastest speed, timed day by day, with a
-                        sampler capture: the release defaults plus the Star's features (`smt_inject.exe ...
-                        defaults+name+...`), and the Star's save sections in stellaris_mt_save_parallel.ini beside the DLL
+                        sampler capture: the release defaults plus the reviewer's features (`smt_inject.exe ...
+                        defaults+name+...`), and the reviewer's save sections in stellaris_mt_save_parallel.ini beside the DLL
                         (removed again afterwards). So the profile measures the final configuration. This is also the
                         load check of the merged build.
   A  vanilla profile    the same save, warm-up, days and speed as B. No DLL.
-  P  player install     the same save, warm-up, days and speed as B, the way a player runs the mod (M-69, I10): the three
+  P  player install     the same save, warm-up, days and speed as B, the way a player runs the mod (I10): the three
                         player files (winmm.dll, stellaris_mt.dll, stellaris_mt.ini from -PlayerFiles) beside
                         stellaris.exe, nothing injected, so the loader starts the mod with the game. The step fails unless
                         the loader's stellaris_mt.log says `status 0 (ok)` and stellaris_mt.dll is loaded from the game
@@ -33,7 +33,7 @@ research\private\<build>\owner_sitting_<date>\. Nothing has to be sent back.
 The in-game date is read from the running game (read-only), so each profile covers exactly the same number of game
 days: the result is seconds per game day, vanilla against modded. Each timed window also reads every game thread's
 processor cycles and CPU time at each date change (read-only), so each step has the main thread's CPU time per game day
-(`cpu`) and the comparison has it vanilla against modded (M-67): the simulation's cost, even where the wall clock would
+(`cpu`) and the comparison has it vanilla against modded: the simulation's cost, even where the wall clock would
 be paced. The first sitting's captures had the main thread about 95% busy at the fastest speed in both A and B, so the
 wall time per day was its work.
 
@@ -71,7 +71,7 @@ param(
     [int]$SampleIntervalMs = 20,
     # A game day slower than this ends the step (research/A3 Diagnostic Run.md, the one-minute rule).
     [int]$StallSeconds = 60,
-    # How long the pause after step C waits for the Star's go (star_go.json) before B runs on the release defaults alone.
+    # How long the pause after step C waits for the reviewer's go (star_go.json) before B runs on the release defaults alone.
     [int]$StarGoSeconds = 3600,
     [string]$OutputDirectory,
     # Add per-file Windows Defender exclusions for the three files the sitting runs, and remove them afterwards.
@@ -80,7 +80,7 @@ param(
     # Step C without the heap fence: the fallback when the game shows a read or save error in step C with it.
     [switch]$WithoutHeap,
     # Step C watches the save alone (`save,heap`, or `save` with -WithoutHeap), not the four country candidates: the
-    # save watch's re-run (M-67), `-Steps C -SaveOnly -DiagnosticDays 1`: load, one day, save once, close.
+    # save watch's re-run, `-Steps C -SaveOnly -DiagnosticDays 1`: load, one day, save once, close.
     [switch]$SaveOnly,
     # Dry run only.
     [switch]$DryRun,
@@ -183,7 +183,7 @@ public static class SittingClock {
         return BitConverter.ToInt32(date, 0);
     }
 }
-// The game's threads, read-only (M-67): per thread its processor cycles (QueryThreadCycleTime, exact) and its CPU time in
+// The game's threads, read-only: per thread its processor cycles (QueryThreadCycleTime, exact) and its CPU time in
 // 100 ns units (GetThreadTimes, kernel plus user, charged at the clock tick). Threads are listed once, when the timed
 // window starts; a thread that ends keeps its last values.
 public static class SittingThreads {
@@ -279,8 +279,8 @@ if (@(Game-Processes).Count) { throw 'Stellaris is running. Close it, then start
 # Step B starts the release defaults: the injector's `defaults` resolves them inside the running build, with the same
 # function the settings file uses (release_defaults.hpp). Step C is the combined A3 diagnostic as
 # research/A3 Diagnostic Run.md gives it: nothing from the first word, the write watch (bit 1) of the second. The watch
-# covers the four candidates, each section of the save the owner makes (`save`, M-65) and, unless -WithoutHeap, general
-# heap memory too (`heap`, Caspar's fence, C-101).
+# covers the four candidates, each section of the save the owner makes (`save`) and, unless -WithoutHeap, general
+# heap memory too (`heap`, the fence).
 $masks = [ordered]@{ release = 'defaults'; diagnostic = '0,1' }
 $watchChoice = $(if ($SaveOnly) { 'save' } else { 'research,projects,diplomacy,detection,save' })
 if (-not $WithoutHeap) { $watchChoice += ',heap' }
@@ -386,7 +386,7 @@ function Run-Days($Process, $Handle, [long]$Module, [int]$Days, [int]$FirstWaitS
                 seconds = $(if ($times.Count) { $times[$times.Count - 1] } else { 0 }); day_times = $times.ToArray(); day_dates = $dates.ToArray()
                 readings = $readings.ToArray() }
 }
-# The simulation's cost, whatever the wall clock does (M-67): the main thread's processor time per game day, over the same
+# The simulation's cost, whatever the wall clock does: the main thread's processor time per game day, over the same
 # window as Day-Stats (first date change to last). The main thread is the one with the most cycles in the window (the one
 # that runs the game loop; the sampler picks it the same way). Its cycles are exact; its CPU time is charged at the clock
 # tick (about 16 ms), so the per-day median is taken from the cycles, scaled by the window's cycles per CPU second.
@@ -606,7 +606,7 @@ function Wait-NewSave([string[]]$Known) {
     $null
 }
 
-# The diagnostic's summary (the Star reads it, in the pause or afterwards; a report that fails is recorded, not fatal).
+# The diagnostic's summary (the reviewer reads it, in the pause or afterwards; a report that fails is recorded, not fatal).
 function Analyze-A3 {
     if ($script:summary.reports.Contains('a3')) { return }
     $a3Log = Join-Path $script:out 'step_C\a3_combined.jsonl'
@@ -618,14 +618,14 @@ function Analyze-A3 {
     Save-Summary
 }
 
-# The pause after step C: the Star reads the diagnostic and writes star_go.json. Its features are added to B's release
+# The pause after step C: the reviewer reads the diagnostic and writes star_go.json. Its features are added to B's release
 # defaults, and its save sections go into the split's parallel list beside the DLL. Names are checked against the
 # manifest; a go that names something unknown is refused, and B runs on the release defaults alone.
 function Wait-StarGo {
     $go = [ordered]@{ status = 'waiting'; enable = @(); save_parallel = @(); seconds = 0 }
     $script:summary.star_go = $go
     Save-Summary
-    Tell-Owner "Step C is done, thank you. Now wait for the Star's go, about 10 minutes: the Star reads the diagnostic and switches on what it shows clean.`nLeave this window open; it carries on by itself."
+    Tell-Owner "Step C is done, thank you. Now wait for the reviewer's go, about 10 minutes: the reviewer reads the diagnostic and switches on what it shows clean.`nLeave this window open; it carries on by itself."
     $file = Join-Path $script:out 'star_go.json'
     $started = Get-Date
     $deadline = $started.AddSeconds($script:StarGoSeconds)
@@ -654,7 +654,7 @@ function Wait-StarGo {
                 $script:listBackup = Join-Path $script:out 'stellaris_mt_save_parallel.before.ini'
                 Copy-Item -LiteralPath $list -Destination $script:listBackup
             }
-            [IO.File]::WriteAllText($list, "# The owner's sitting: the save sections the Star found clean (star_go.json).`n" + ($sections -join "`n") + "`n",
+            [IO.File]::WriteAllText($list, "# The owner's sitting: the save sections the reviewer found clean (star_go.json).`n" + ($sections -join "`n") + "`n",
                                     (New-Object System.Text.UTF8Encoding($false)))
             $script:listWritten = $list
         }
@@ -731,7 +731,7 @@ function Invoke-Step([string]$Id) {
             if ($paused -ne 'paused') { throw $paused }
             $a3 = Join-Path $script:build 'stellaris_mt_a3.jsonl'
             $a3Start = $(if (Test-Path -LiteralPath $a3) { (Get-Item -LiteralPath $a3).Length } else { 0 })
-            # The save watch's own line (M-67): the DLL appends one per watched save, beside itself.
+            # The save watch's own line: the DLL appends one per watched save, beside itself.
             $saveWatch = Join-Path $script:build 'stellaris_mt_save_watch.jsonl'
             if ($watch) { $step.save_watch = @{ path = $saveWatch; start_byte = $(if (Test-Path -LiteralPath $saveWatch) { (Get-Item -LiteralPath $saveWatch).Length } else { 0 }) } }
             $arguments = @("$($process.Id)", $script:dll, $mask, '0')
@@ -828,7 +828,7 @@ try {
     Tell-Owner "The test sitting has $($stepList.Count) game sessions. Each one: start the game, load smt_sitting, and do what this window says.`nIt asks you to save once, at the end of the diagnostic. Keep this window visible."
     for ($i = 0; $i -lt $stepList.Count; ++$i) {
         Invoke-Step $stepList[$i]
-        # After the diagnostic, when the modded profile is still to come: analyse it now and wait for the Star's go.
+        # After the diagnostic, when the modded profile is still to come: analyse it now and wait for the reviewer's go.
         if ($stepList[$i] -eq 'C' -and @($stepList[($i + 1)..($stepList.Count)] | Where-Object { $_ -eq 'B' }).Count) {
             Analyze-A3
             Wait-StarGo
@@ -892,7 +892,7 @@ try {
     }
     Write-Log 'after' $after
 
-    # ---- Reports (the Star reads them; a report that fails is recorded, not fatal) ----
+    # ---- Reports (the reviewer reads them; a report that fails is recorded, not fatal) ----
     foreach ($id in @('A', 'B', 'P')) {
         $samples = Join-Path $out "step_$id\samples_$id.jsonl"
         if (Test-Path -LiteralPath $samples) {
@@ -903,7 +903,7 @@ try {
     }
     Analyze-A3
     # Vanilla (A) against the injected mod (B) and against the player install (P): seconds per game day, and the
-    # simulation's cost whatever the wall clock does (M-67), the main thread's CPU time and cycles per game day.
+    # simulation's cost whatever the wall clock does, the main thread's CPU time and cycles per game day.
     $a = $summary.steps['A']
     if ($a -and $a.stats) {
         $comparison = [ordered]@{ vanilla_seconds_per_day = $a.stats.mean_seconds_per_day
@@ -930,8 +930,8 @@ try {
     Save-Summary
     Write-Log 'finished' @{ status = $summary.status }
     if ($verified) {
-        Tell-Owner "Done, thank you! Your settings, saves and game are back as they were (checked by hash).`nNothing to send: the Star reads $out"
+        Tell-Owner "Done, thank you! Your settings, saves and game are back as they were (checked by hash).`nNothing to send: the reviewer reads $out"
     } else {
-        Tell-Owner "Done, but the restore could not be verified. Do not delete $out\backup: it holds your files.`nThe Star reads $out"
+        Tell-Owner "Done, but the restore could not be verified. Do not delete $out\backup: it holds your files.`nThe the reviewer reads $out"
     }
 }

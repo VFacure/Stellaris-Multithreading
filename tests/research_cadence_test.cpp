@@ -219,7 +219,7 @@ int main(int argc,char** argv) {
     if(!weekday(held_id,later+1,cadence))
         check(!ask(world,held,2).from_engine,"and the new value is reused the next held day");
 
-    // 6b. A load on the same day count (M-66): the same status object and country id, another game. The kept value is
+    // 6b. A load on the same day count: the same status object and country id, another game. The kept value is
     //     the old game's: once the game epoch has moved (the load's key handler ran), the held empire computes.
     {
         std::int32_t at=later+1;

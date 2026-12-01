@@ -8,7 +8,7 @@ What the engine does (4.6.0):
 
 - The system threat sum (here "threat"): (out, system, country, mode) -> out. It zeroes *out, reads the country's AI
   ratio (country+0x3888 -> +0x250), asks a per-(country, system) value (`mov edx,[system+ID] ; call Lookup`), then walks
-  the system's two fleet id lists and adds CalcMilitaryPowerOfHostileFleet (`call Fleet`, the M-58 threat estimate) of
+  the system's two fleet id lists and adds CalcMilitaryPowerOfHostileFleet (`call Fleet`, the earlier threat estimate) of
   each fleet into *out. Its answer depends on the system, the country, the mode and the fleets of that moment.
 - The script trigger `hostile_military_power` calls it once (mode -1). Every other direct caller is an AI routine
   (system hostility `SysHstl`, the military, colonisation and construction planners).

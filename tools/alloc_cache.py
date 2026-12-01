@@ -1,5 +1,5 @@
 """Check the allocation cache's routines of one reviewed build against the executable, and extract the test fixture
-(Caspar, feature alloc_cache; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs the game.
+(feature alloc_cache; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs the game.
 
     python tools/alloc_cache.py --exe <stellaris.exe> --manifest research/builds/<id>/manifest.json
                                 [--output research/private/<id>/alloc_cache_verification.json]

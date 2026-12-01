@@ -9,3 +9,10 @@ __pycache__/
 *.dmp
 
 release/
+
+# Internal working documents: kept on disk for the maintainers, not part of the public tree.
+OWNER_SITTING.md
+Project Conception.md
+DECISIONS.md
+BACKLOG.md
+SESSION_STATE.md

@@ -27,7 +27,7 @@ int main() {
               "a feature the build does not offer is unavailable, word by word");
         check(std::strlen(build->executable_sha256)==64 &&
               std::string(build->id).ends_with(std::string(build->executable_sha256,8)),"build id carries the hash prefix");
-        // Country write watch (Caspar, second mask word): its candidates, class and call sites exactly when offered.
+        // Country write watch (second mask word): its candidates, class and call sites exactly when offered.
         const auto& watch=build->country_write_watch;
         const bool watched=(build->features2&smt::bit(smt::Feature2::country_write_watch))!=0;
         check((watch.candidate_count!=0)==watched && (watch.daily_update.size!=0)==watched && (watch.country_size!=0)==watched,
@@ -55,7 +55,7 @@ int main() {
         check((build->trace_flush.busy!=0)==((build->features&smt::task_trace)!=0),"flush gate layout present iff tracing offered");
         check((build->resource_scale.size!=0)==((build->features&smt::resource_scale)!=0),"resource scaling present iff used");
         check((build->trace_target_count==7)==((build->features&smt::task_trace)!=0),"seven trace targets iff tracing offered");
-        // Fleet line (Balthazar): fleet kernels listed iff fleet tracing is offered, ids 101.. in order, one per address.
+        // Fleet line: fleet kernels listed iff fleet tracing is offered, ids 101.. in order, one per address.
         check((build->fleet_trace_count!=0)==((build->features&smt::fleet_trace)!=0),"fleet kernels iff fleet tracing offered");
         for(std::size_t i=0;i<build->fleet_trace_count;++i) {
             const auto& kernel=build->fleet_traces[i];
@@ -136,11 +136,11 @@ int main() {
           "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI and jobs, the code patches, the render cap and research cadence");
     check(prototype->fleet_trace_count==0 && prototype->fleet_traces==nullptr,"4.4.6 lists no fleet kernels");
     check(prototype->features2==0 && prototype->country_write_watch.candidate_count==0,"4.4.6 offers nothing of the second mask word");
-    // Weekly AI (Melchior): 4.6.0 gates the base AI planner, which the country-AI update tail-calls; 4.4.6 has none.
+    // Weekly AI: 4.6.0 gates the base AI planner, which the country-AI update tail-calls; 4.4.6 has none.
     check(current->weekly_ai.planner.rva==0x1cb0f70 && current->weekly_ai.country_update.rva==0xc79860 &&
           current->weekly_ai.human_players_offset==0x35dc && current->weekly_ai.cadence_days==7,"4.6.0 weekly AI planner and fields");
     check(prototype->weekly_ai.planner.size==0,"4.4.6 has no weekly AI");
-    // Weekly jobs (Melchior): 4.6.0 filters the daily job pass; the war count gates both; 4.4.6 has none.
+    // Weekly jobs: 4.6.0 filters the daily job pass; the war count gates both; 4.4.6 has none.
     check(current->weekly_ai.at_war_evaluator.rva==0x1b03010 && current->weekly_ai.at_war_offset==0x303c,"4.6.0 is_at_war war count");
     check(current->weekly_jobs.daily_jobs.rva==0xf66ae0 && current->weekly_jobs.job_driver.rva==0xc2f8a0 &&
           current->weekly_jobs.host_resolver.rva==0xde29c0 && current->weekly_jobs.manager_ids_offset==0x8 &&
@@ -148,13 +148,13 @@ int main() {
           current->weekly_jobs.hosts[0].registry_global_rva==0x33410d0 && current->weekly_jobs.hosts[1].interface_offset==0x40 &&
           current->weekly_jobs.owner_slot_offset==0x58,"4.6.0 weekly jobs pass, colony fields and host registries");
     check(prototype->weekly_jobs.daily_jobs.size==0,"4.4.6 has no weekly jobs");
-    // Research cadence (Caspar): 4.6.0 caches the research speed modifier of held AI countries; 4.4.6 has none.
+    // Research cadence: 4.6.0 caches the research speed modifier of held AI countries; 4.4.6 has none.
     check(current->research_cadence.modifier.rva==0x8f6f40 && current->research_cadence.gain.rva==0x8f7f60 &&
           current->research_cadence.daily_update.rva==0x8f8480 && current->research_cadence.owner_offset==0x10 &&
           current->research_cadence.status_offset==0x1aa0 && current->research_cadence.categories==3,
           "4.6.0 research modifier, its daily callers and the status embedding");
     check(prototype->research_cadence.modifier.size==0,"4.4.6 has no research cadence");
-    // Fast save writer (Caspar): 4.6.0 hooks the memory file's data write and four writer entries; 4.4.6 has none.
+    // Fast save writer: 4.6.0 hooks the memory file's data write and four writer entries; 4.4.6 has none.
     check(current->save_writer.write_data.rva==0x1cfd200 && current->save_writer.write_token.rva==0x182c10 &&
           current->save_writer.write_indent.rva==0x1d61010 && current->save_writer.write_key.rva==0x1d62300 &&
           current->save_writer.write_string.rva==0x1d60af0 && current->save_writer.file_blob==0x80 &&
@@ -162,13 +162,13 @@ int main() {
           current->save_writer.token_indent==0x11 && current->save_writer.token_fixed_point==0x167,
           "4.6.0 save writer entries, memory-file fields and token ids");
     check(prototype->save_writer.write_data.size==0,"4.4.6 has no fast save writer");
-    // Single pop-job pass (Caspar): 4.6.0 skips the second job pass of the monthly colony update and its daily variant.
+    // Single pop-job pass: 4.6.0 skips the second job pass of the monthly colony update and its daily variant.
     check(current->pop_jobs_pass.job_routine.rva==0xc2f8a0 && current->pop_jobs_pass.monthly_update.rva==0xf66b60 &&
           current->pop_jobs_pass.daily_update.rva==0xf66ae0 && current->pop_jobs_pass.monthly_second_call==0xf66d6e &&
           current->pop_jobs_pass.daily_second_call==0xf66b46 && current->pop_jobs_pass.call_length==5,
           "4.6.0 pop-job routine, its two paired callers and their second calls");
     check(prototype->pop_jobs_pass.job_routine.size==0,"4.4.6 has no single pop-job pass");
-    // Fast save formats (Caspar): 4.6.0 hooks the sprintf and snprintf thunks the save's numbers go through.
+    // Fast save formats: 4.6.0 hooks the sprintf and snprintf thunks the save's numbers go through.
     check(current->save_format.sprintf_thunk.rva==0xe50500 && current->save_format.snprintf_thunk.rva==0x1cfb990 &&
           current->save_format.vsnprintf.rva==0x1cfb920 && current->save_format.options_getter.rva==0x173720 &&
           current->save_format.runtime.rva==0x21ed494 && current->save_format.sprintf_option==1 &&
@@ -217,7 +217,7 @@ int main() {
     check(current->ai_update_caches.game_rule.rva==0x626b20 && current->ai_update_caches.country_opinion.rva==0x7d2d30,
           "4.6.0 game rule evaluator and opinion routine");
     check(prototype->ai_update_caches.game_rule.size==0,"4.4.6 has no rule or opinion cache");
-    // Code patches (Balthazar): a patch table iff a patch feature is offered; 4.6.0's two sites, each inside its routine.
+    // Code patches: a patch table iff a patch feature is offered; 4.6.0's two sites, each inside its routine.
     check((build_has_patches(*current)) && current->code_patch_count==4 && current->code_patches[2].site==0xd5204d &&
           current->code_patches[2].routine.rva==0xd519f0 && current->code_patches[3].site==0xcc1c36 &&
           current->code_patches[3].routine.rva==0xcc1b90 && current->code_patches[0].site==0x2ee32a &&
@@ -228,19 +228,19 @@ int main() {
           current->render_cap.call_sites==35 && current->render_cap.max_fps==10 && current->render_cap.running_window_ms==250,
           "4.6.0 caps RenderFrame (35 call sites) at 10 frames a second within 250 ms of a micro update");
     check(prototype->render_cap.render_frame.size==0,"4.4.6 has no render cap");
-    // Combat skip-empty (Melchior): the combat map insert and its layout on 4.6.0; 4.4.6 has none.
+    // Combat skip-empty: the combat map insert and its layout on 4.6.0; 4.4.6 has none.
     check(current->combat_skip_empty.insert.rva==0x362ed0 && current->combat_skip_empty.micro_update.rva==0x2ee400 &&
           current->combat_skip_empty.count_rva==0x372c990 && current->combat_skip_empty.first_count_offset==0x14 &&
           current->combat_skip_empty.array_stride==0x18 && current->combat_skip_empty.array_count==7 &&
           current->combat_skip_empty.tail_offset==0xa8 && current->combat_skip_empty.inserted_offset==8,
           "4.6.0 combat map insert, entry count and SCombatParticipants layout");
     check(prototype->combat_skip_empty.insert.size==0,"4.4.6 has no combat skip-empty");
-    // Megastructure affordability cache (Melchior): CanAfford and the placement search on 4.6.0; 4.4.6 has none.
+    // Megastructure affordability cache: CanAfford and the placement search on 4.6.0; 4.4.6 has none.
     check(current->mega_afford_cache.can_afford.rva==0xe69400 && current->mega_afford_cache.can_afford.size==299 &&
           current->mega_afford_cache.find_best.rva==0xce6400 && current->mega_afford_cache.find_best.size==1047,
           "4.6.0 CanAfford and FindBestPositionForMegaStructure");
     check(prototype->mega_afford_cache.can_afford.size==0,"4.4.6 has no megastructure affordability cache");
-    // Tick batching (Melchior): CheckTick, HandleTurnTick and the fields on 4.6.0; 4.4.6 has none.
+    // Tick batching: CheckTick, HandleTurnTick and the fields on 4.6.0; 4.4.6 has none.
     check(current->tick_batch.check_tick.rva==0xa3e2d0 && current->tick_batch.turn_tick.rva==0x2ecf40 &&
           current->tick_batch.game_state_global_rva==0x3340908 && current->tick_batch.state_tick_offset==8 &&
           current->tick_batch.idler_speed_offset==0x590 && current->tick_batch.idler_multiplayer_offset==0x180 &&
@@ -263,26 +263,26 @@ int main() {
           current->mimalloc_heap.msize_base.rva==0x2204900 && current->mimalloc_heap.crt_heap_rva==0x3336fd0,
           "4.6.0 mimalloc heap: the five C runtime heap routines and the heap handle");
     check(prototype->mimalloc_heap.malloc_base.size==0,"4.4.6 has no mimalloc heap");
-    // Fleet power cache (Balthazar): 4.6.0 answers 19 GUI call sites of CalcMilitaryPower from the cache; 4.4.6 has none.
+    // Fleet power cache: 4.6.0 answers 19 GUI call sites of CalcMilitaryPower from the cache; 4.4.6 has none.
     check(current->fleet_power_cache.power.rva==0xd947d0 && current->fleet_power_cache.power.size==244 &&
           current->fleet_power_cache.ships_offset==0x320 && current->fleet_power_cache.ship_count_offset==0x32c &&
           current->fleet_power_cache.max_age_ms==1000 && current->fleet_power_cache.site_count==19 &&
           current->fleet_power_cache.sites[0].site==0xd87055 && current->fleet_power_cache.sites[18].site==0x17b6180,
           "4.6.0 CalcMilitaryPower, the ship array and 19 GUI call sites, fleet tooltip first, hover fleet list last");
     check(prototype->fleet_power_cache.site_count==0,"4.4.6 has no fleet power cache");
-    // Fleet upgrade cache (Balthazar): 4.6.0 answers the upgrade button's CanAffordUpgrade call; 4.4.6 has none.
+    // Fleet upgrade cache: 4.6.0 answers the upgrade button's CanAffordUpgrade call; 4.4.6 has none.
     check(current->fleet_upgrade_cache.afford.rva==0xf92820 && current->fleet_upgrade_cache.append.rva==0x1ce2220 &&
           current->fleet_upgrade_cache.reason_text_offset==0x10 && current->fleet_upgrade_cache.max_age_ms==1000 &&
           current->fleet_upgrade_cache.settle_ms==100 && current->fleet_upgrade_cache.site_count==1 &&
           current->fleet_upgrade_cache.sites[0].site==0x16cc911,"4.6.0 CanAffordUpgrade, its CString append and the upgrade button site");
     check(prototype->fleet_upgrade_cache.site_count==0,"4.4.6 has no fleet upgrade cache");
-    // Fleet reinforce throttle (Balthazar): 4.6.0 throttles the fleet manager's expensive pass; 4.4.6 has none.
+    // Fleet reinforce throttle: 4.6.0 throttles the fleet manager's expensive pass; 4.4.6 has none.
     check(current->fleet_reinforce_throttle.grid_update.rva==0x15f85d0 && current->fleet_reinforce_throttle.controller_offset==0x690 &&
           current->fleet_reinforce_throttle.flag_offset==0x32f0 && current->fleet_reinforce_throttle.interval_ms==1000 &&
           current->fleet_reinforce_throttle.site_count==1 && current->fleet_reinforce_throttle.sites[0].site==0x125b837,
           "4.6.0 fleet manager grid update, its controller and flag in the view, and the view update's call");
     check(prototype->fleet_reinforce_throttle.site_count==0,"4.4.6 has no reinforce throttle");
-    // Tooltip cache (Balthazar): 4.6.0 redirects CTooltipManager::Update's two provider calls; 4.4.6 has none.
+    // Tooltip cache: 4.6.0 redirects CTooltipManager::Update's two provider calls; 4.4.6 has none.
     check(current->tooltip_cache.update.rva==0x11432b0 && current->tooltip_cache.update.size==4970 &&
           current->tooltip_cache.assign.rva==0x173dd0 && current->tooltip_cache.reset.rva==0x2d9590 &&
           current->tooltip_cache.handler_site==0x1143536 && current->tooltip_cache.idler_site==0x11435a6 &&
@@ -292,7 +292,7 @@ int main() {
           current->tooltip_cache.strings==4 && current->tooltip_cache.state_offset==0xc0 && current->tooltip_cache.max_age_ms==250,
           "4.6.0 tooltip manager update, its two provider sites, the mouse read, the assign and the tooltip layout");
     check(prototype->tooltip_cache.update.size==0,"4.4.6 has no tooltip cache");
-    // Cursor path cache (Balthazar): 4.6.0 answers the cursor and hover indicator calls of CalcCanMoveTo; 4.4.6 has none.
+    // Cursor path cache: 4.6.0 answers the cursor and hover indicator calls of CalcCanMoveTo; 4.4.6 has none.
     check(current->cursor_path_cache.can_move.rva==0xf53010 && current->cursor_path_cache.max_age_ms==500 &&
           current->cursor_path_cache.site_count==2 && current->cursor_path_cache.sites[0].site==0xa31203 &&
           current->cursor_path_cache.sites[1].site==0x178d193,"4.6.0 CalcCanMoveTo, the cursor site and the hover site");

@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature research_cadence (Caspar, task A3's serial layer): an AI empire's research speed modifier settles on the
+// Feature research_cadence (task A3's serial layer): an AI empire's research speed modifier settles on the
 // empire's own weekday; the player's empire, and any empire a human controls or that is at war, computes it every day.
 //
 // The research daily update (inside CCountry::DailyUpdate) asks for the research gain of each of the three research

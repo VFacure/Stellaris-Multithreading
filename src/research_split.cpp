@@ -44,7 +44,7 @@ template<class T> struct PageArray {
 // Main thread only: the daily update is called from CCountry::DailyUpdate.
 PageArray<Ahead> ahead;
 PageArray<FenceRange> fence;
-// The day key of the last pass (game_epoch.hpp, M-66: the day and the game state); 0 before the first.
+// The day key of the last pass (game_epoch.hpp, an earlier change: the day and the game state); 0 before the first.
 std::int64_t pass_day=0;
 
 struct Entry { std::uint32_t id; std::int64_t values[categories]; };

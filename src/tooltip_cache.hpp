@@ -4,7 +4,7 @@
 #include "gui_cache.hpp"
 #include <cstdint>
 
-// Feature tooltip_cache (bit 2^26, Balthazar; adopted from stellaris-perf by Yidhar, MIT: tooltip_cache).
+// Feature tooltip_cache (bit 2^26, the second agent; adopted from stellaris-perf by Yidhar, MIT: tooltip_cache).
 // CTooltipManager::Update runs once a frame. It resets its static tooltip and asks for the content again: first the
 // hovered GUI object's tooltip handler (GetToolTip, the handler's slot 0), then, when there is no handler or it has no
 // tooltip, the idler's BuildToolTip (the map and what lies on it). The content is built from scratch every frame,

@@ -1,8 +1,8 @@
-// Feature2::freed_block_guard (Balthazar, B-38, B-39): the diagnostic for the modded load crash, through the production
+// Feature2::freed_block_guard: the diagnostic for the modded load crash, through the production
 // heap hook entries (src/heap_swap.cpp) on mimalloc, with this executable standing in for the game's image.
 //
 // Checked, for the pages: before the guard starts, every size is mimalloc's. Once it starts, 1,793 to 2,048 bytes (the
-// class of the B-40 stamps) and 3,585 bytes up to 1 GiB get pages of their own and other sizes stay mimalloc's; a guarded
+// class of the earlier stamps) and 3,585 bytes up to 1 GiB get pages of their own and other sizes stay mimalloc's; a guarded
 // block is 16-aligned, zeroed, sized as asked and writable to its end; calloc of a guarded total is guarded; no freed
 // address is ever handed out again. The crash, modelled on pages: a 32-bit store of 0x1e87a at +0x80 of a freed 4,000-byte block must not reach any live block, and the
 // log must name the storing instruction, the offset, the size, the value, and where the block was allocated and freed. A
@@ -10,7 +10,7 @@
 // stores past a block's end are overflows, a second free is logged and ignored, repeats are counted. realloc out of the
 // pages, inside them and to zero keeps the contents and frees the old block.
 //
-// Checked, for the quarantine (every smaller block, B-39: the guard's 3 GiB of one-page blocks ran out mid-load and it
+// Checked, for the quarantine (every smaller block, an earlier change: the guard's 3 GiB of one-page blocks ran out mid-load and it
 // went blind): a freed 512-byte block is zeroed and its address is not handed out again while it is held. The crash,
 // modelled: a 32-bit store of 0x1e873 at +0x80 of it is reported when the block is released, with the offset, the value,
 // the size, its first word at the free (the class) and where it was freed, and a block nobody wrote is released without
@@ -329,7 +329,7 @@ int main() {
           "every stale store of eight threads into held blocks is found");
     check(counts.live == 0 && counts.live_pages == 0 && counts.quarantined == counts.released && counts.held_bytes == 0,
           "the counts add up: nothing is left live or held");
-    // The log went blind in the Star's boots when only page allocations counted toward the totals: every 2^16 guarded
+    // The log went blind in the reviewer's boots when only page allocations counted toward the totals: every 2^16 guarded
     // events must write one, so the quarantine's frees alone write more than this test's flushes do.
     log = read_log();
     std::size_t totals_lines = 0;

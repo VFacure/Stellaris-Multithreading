@@ -72,7 +72,7 @@ Both are inexact AI decisions at worst, inside one update.
     differ only at the end of the key, the next update, two threads, the counters and the restore behave as described.
   - Random updates agree with the engine's answers.
 - The deliberate mutations of the source and the wrong manifest values, with their results, are in
-  `SESSION_STATE.md`, in the entry of the item that built the features.
+  the project's history, with the item that built the features.
 
 stellaris-perf gives no measurement for the opinion cache, and judges the rule cache per rule while the game runs.
 The saving here is not measured.

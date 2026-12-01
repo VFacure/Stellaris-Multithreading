@@ -1,5 +1,5 @@
 """Check the modifier cascade gate of one reviewed build against the executable, and extract the test fixture
-(Caspar, feature modifier_cascade_gate; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs the game.
+(feature modifier_cascade_gate; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs the game.
 
     python tools/modifier_cascade_gate.py --exe <stellaris.exe> --manifest research/builds/<id>/manifest.json
                                           [--output research/private/<id>/modifier_cascade_gate_verification.json]

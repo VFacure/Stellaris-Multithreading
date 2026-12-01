@@ -81,7 +81,7 @@ they can only take effect once the I4 loader starts the DLL with the game. They 
 These are not speed-ups. They make the AI play as its own defines say, which the owner wants ("a challenging AI").
 They change how the AI plays, never a save, and multiplayer is already refused. The owner's rule is "adopt by
 default", but these change AI behaviour rather than speed, so each is mapped to a task, and one owner question is
-recorded in `DECISIONS.md` only if a port reaches them.
+recorded as a project decision only if a port reaches them.
 
 | Theirs | What it fixes | 4.6.0 | Our task |
 |---|---|---|---|

@@ -3,7 +3,7 @@
 #include "country_rng.hpp"
 #include <cstdint>
 
-// The split enablers (Caspar, A7 option 1): what engine code needs before a whole piece of the country daily update can
+// The split enablers (A7 option 1): what engine code needs before a whole piece of the country daily update can
 // run on a worker. Each hook behaves exactly as the engine's routine on a thread outside a split. Inside a split (a
 // thread running a country of country_split.hpp or country_safety_net.hpp) it does this:
 //

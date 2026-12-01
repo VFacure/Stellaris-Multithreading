@@ -72,7 +72,7 @@ Only a live game can measure these. The DLL counts what it did (`smt::ai_weight_
 2. **A weight whose triggers read what the AI changed earlier in the same update.** The AI queues its actions, so the
    game state is fixed; the AI's own plans are not game state, and triggers do not read them.
 
-Both are inexact AI scoring at worst, which the owner accepts (`BACKLOG.md`, testing policy).
+Both are inexact AI scoring at worst, which the owner accepts (the project's testing policy).
 
 ## Proof
 
@@ -89,6 +89,6 @@ Both are inexact AI scoring at worst, which the owner accepts (`BACKLOG.md`, tes
     the restore behave as described above.
   - Random updates agree with the engine's answers.
 - The deliberate mutations of the source and the wrong manifest values, with their results, are in
-  `SESSION_STATE.md`, in the entry of the item that built the feature.
+  the project's history, with the item that built the feature.
 
 Their measurement was the AI phase of a day at 15.54 → 15.35 ms; the saving here is not measured.

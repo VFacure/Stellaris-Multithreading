@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// What a country owns outside its object, for one write watch candidate (C-104; WatchOwnedList): the objects its lists
+// What a country owns outside its object, for one write watch candidate (WatchOwnedList): the objects its lists
 // name. The write watch counts a write into one of them as the country's own (`owned`), and the country pieces refuse
 // a day's split when two empires name the same object, so each owned object is written by one worker only.
 //

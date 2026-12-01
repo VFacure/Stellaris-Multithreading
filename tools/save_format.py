@@ -1,4 +1,4 @@
-"""Check the printf thunks of one reviewed build against the executable, and extract their test fixture (Caspar,
+"""Check the printf thunks of one reviewed build against the executable, and extract their test fixture (
 feature save_fast_format; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs the game.
 
     python tools/save_format.py --exe <stellaris.exe> --manifest research/builds/<id>/manifest.json

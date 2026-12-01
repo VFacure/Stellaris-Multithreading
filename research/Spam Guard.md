@@ -20,7 +20,7 @@ was not run. **[E]** marks evidence (code, captures or tests), **[I]** inference
   spam rates. Outside it, the 61-mod game and the game without Ethics and Civics Classic cost the same within 1.1% on the
   main thread. The static scan finds six other re-selection loops (species, names, deposits). None of them ran in any
   sitting step; section 4 lists them with the evidence each would need.
-- **Expected gain on `modded_2260.sav` with the unpatched mod files:** the repair's 3,041 Mcycles a day (64% of the main
+- **Expected gain on `modded_2260.sav` with the mod's ethics as they ship:** the repair's 3,041 Mcycles a day (64% of the main
   thread) fall to about 6, and the day falls from 1.403 s to about 0.50 s. That is the time the same game measures without
   the faulty mod (0.499 s).
 
@@ -32,7 +32,7 @@ no loop. Its goal is the state it drives toward (for the ethics repair: the coun
 
 **Why 64.**
 - **[E] A valid ethics repair lowers the points by exactly one per pass.** It removes a regular ethic, or downgrades a
-  fanatic or an absolute one (`Ethics Mod-Side Fix.md`, section 2). Otherwise the pick is the engine's null ethic and the
+  fanatic or an absolute one. Otherwise the pick is the engine's null ethic and the
   loop exits.
 - **[I] So a valid repair needs at most (points − cap) passes.** A country's points are at most 3 per axis. The base game
   has 8 axes, so at most 24 points; Ethics and Civics Classic has 12, so at most 36. Every valid repair therefore finishes
@@ -168,8 +168,8 @@ hash to their reviewed bytes and both sites hold their direct calls (`ethics_rep
 - **What lifts a cut.** Anything else that changes the country's ethics or the cap lifts its cut through the inputs:
   events, effects, the player, the second caller, or an ascension perk. The country then gets the full threshold again.
 - **What the guard does not do.** It does not fix the mod: a cut country stays over the cap, exactly as the engine leaves
-  it after 1,000 passes. The mod-side fix (`Ethics Mod-Side Fix.md`) brings it to the cap; the guard bounds the cost for
-  any mod with the same fault.
+  it after 1,000 passes. The guard bounds the cost for any mod whose ethics make the engine's
+  ethos repair spin.
 
 **[E] The test on the engine's bytes** (`tests/spam_guard_test.cpp`, part B). The fixture's routines are relocated and
 run against stand-in ethics.
@@ -265,7 +265,7 @@ repeats at spam rates.
 
 On `modded_2260.sav` with the 61-mod playset, step P (with the DLL):
 
-- **With Ethics and Civics Classic's original ethics files** (the fault present):
+- **With the mod's ethics as they ship** (the fault present):
   - On the first day: `spam_guard ethics_repair … scope 16777225 tripped after 64 passes without reaching its goal; cut to
     2 passes a day`.
   - From then on, the call at `0x7bec8b` (return `0x7bec90`) costs about 3,041 × 2 / 1,000 ≈ 6 Mcycles a day instead of
@@ -273,8 +273,4 @@ On `modded_2260.sav` with the 61-mod playset, step P (with the DLL):
   - The main thread falls from 4,730 to about 1,700 Mcycles a day, and the day from 1.403 s to about 0.50 s.
   - The first 30-day line shows the country under `cut:`: 30 calls, 64 + 29 × 2 = 122 passes, 1 trip, 29 cut calls, and
     up to 936 + 29 × 998 = 29,878 passes held back. Each later window shows 30 cut calls and 60 passes.
-- **With the patched files** (the owner's Workshop copy since 2026-12-01):
-  - The repair converges on the first day (6 to 5 points), then is no longer called.
-  - The line shows one call with its goal reached in a few passes, no trip, and `cut: none`. The time falls by the same
-    amount through the mod fix instead.
 - **Step A** (without the DLL) is unchanged in both cases.

@@ -14,7 +14,7 @@ this project's own, checked on the executable:
   HeapFree, `_msize_base` jumps to HeapSize.
 - No other routine in .text loads the handle, so no other code reaches the CRT heap behind the hooks' back.
 
-The engine's shared scripted trigger instances (C-108) are served under one lock with this feature, because mimalloc
+The engine's shared scripted trigger instances are served under one lock with this feature, because mimalloc
 reuses a freed block at once and so turns the engine's load-time race on them into a crash. The rules, checked here:
 
 - The instance builder is the one routine that formats "Scripted Trigger %s is invalid at %s".
@@ -26,7 +26,7 @@ reuses a freed block at once and so turns the engine's load-time race on them in
   (`call [rax+0x28]`), and counts a shared use with a plain `inc qword [reg+0x28]`, not an atomic.
 - None of the three calls a lock or wait import, so the engine serializes nothing around them itself.
 
-The engine's deferred modifier links (B-41) are kept exact with this feature, because mimalloc hands a destroyed
+The engine's deferred modifier links are kept exact with this feature, because mimalloc hands a destroyed
 object's memory out again at once and so turns the engine's stale link store into a crash. The rules, checked here:
 
 - The link pass is the one routine that formats "Invalid modifier %s at %s". In it, one store writes a found modifier's
@@ -136,7 +136,7 @@ def writable_rva(binary, rva):
 
 def instance_cache(binary, text_rva, text):
     """The engine's shared scripted trigger instances: the builder, the cache's lookup and release, and the evidence
-    that the builder publishes before it fills and that nothing serializes them (C-108)."""
+    that the builder publishes before it fills and that nothing serializes them."""
     message = string_rva(binary, INVALID_TRIGGER)
     builders = {routine_of(binary, r) for r, _, _ in rip_users(binary, text_rva, text, message)}
     if len(builders) != 1:
@@ -231,7 +231,7 @@ def rip_operand_users(binary, text_rva, text, target):
 
 def modifier_links(binary, text_rva, text):
     """The engine's deferred modifier links: the pass, its registry, the run before its loop, the registration and the
-    script value's destructor (B-41)."""
+    script value's destructor."""
     message = string_rva(binary, INVALID_MODIFIER)
 
     def link_stores(code):

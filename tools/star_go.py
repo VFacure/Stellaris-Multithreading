@@ -1,4 +1,4 @@
-"""The Star's go for the owner's sitting (BACKLOG.md I9): step C's verdicts as `star_go.json`.
+"""The reviewer's go for the owner's sitting (task I9): step C's verdicts as `star_go.json`.
 
     python tools/star_go.py RESULTS [--manifest research/builds/<id>/manifest.json] [--allow-unfenced]
                                     [--min-windows N] [--max-unfenced N] [--print-only]
@@ -24,8 +24,8 @@ What goes in, and nothing else:
 
 Every run of the log has to pass for a switch to go in. A run with no totals line, dropped trips or protection failures
 is not the whole picture, and while the log holds one, nothing is switched on at all. A run without the heap fence (`-WithoutHeap`) saw only
-the countries and the named globals, so it switches nothing on unless --allow-unfenced says the Star accepts that.
-A region the system would not let the fence protect (an `unfenced` line, C-104) is a hole the log names, not a failure:
+the countries and the named globals, so it switches nothing on unless --allow-unfenced says the reviewer accepts that.
+A region the system would not let the fence protect (an `unfenced` line) is a hole the log names, not a failure:
 up to --max-unfenced of them per run are accepted and listed among the warnings with their sizes. More than that, or
 a totals line that counts more holes than the log names, switches nothing on.
 Every name is checked against the manifest before anything is written.
@@ -123,7 +123,7 @@ def decide(runs, summaries, manifest, allow_unfenced=False, min_windows=1, max_u
     """(go, reasons). `runs` are read_log's runs, `summaries` the analyser's, one per run (None: read from the log alone)."""
     features = set(manifest['features'])
     keys = [s['key'] for s in manifest.get('save_sections', {}).get('sections', [])]
-    # The allocator's own bookkeeping in a save section is told apart as the kit's analysis tells it (M-67).
+    # The allocator's own bookkeeping in a save section is told apart as the kit's analysis tells it.
     fresh = [summarise(run, None, manifest.get('save_sections', {}).get('sections', []), allocator_ranges(manifest)) for run in runs]
     if summaries is None:
         summaries = fresh

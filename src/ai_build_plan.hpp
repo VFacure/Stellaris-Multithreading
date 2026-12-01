@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// The AI build plan pair (Melchior, M-59; backlog P4). Adopted from stellaris-engine-fixes by Anodarai (MIT,
+// The AI build plan pair (backlog P4). Adopted from stellaris-engine-fixes by Anodarai (MIT,
 // https://github.com/Anodarai/stellaris-engine-fixes: build_plan_keep, build_plan_skip_unaffordable) and re-implemented
 // on the reviewed 4.6.0 sites (tools/ai_build_plan.py). They change how the AI builds, never a save.
 //

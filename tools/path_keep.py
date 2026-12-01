@@ -1,8 +1,8 @@
-"""Discovery for path_keep_days (second word, bit 22; B-32, Balthazar): what the galaxy search reads, who writes it, and
+"""Discovery for path_keep_days (second word, bit 22; an earlier change, the second agent): what the galaxy search reads, who writes it, and
 which of its callees read live state. Static only; the game is never launched. tools/path_cache.py calls keep_discover()
 and checks the result against the reviewed manifest's path_cache section.
 
-Rules, checked on the executable (research/Fleet Performance.md, B-32):
+Rules, checked on the executable (research/Fleet Performance.md):
 
 - The search parameters: the search's one callee it calls twice (once from the fleet, once from the context's fleet).
   The fleet's validity test before it: `mov rcx, [rbx]; add rcx, OBJECT; mov rax, [rcx]; call [rax + SLOT]`. The

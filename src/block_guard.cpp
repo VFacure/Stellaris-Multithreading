@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
-// Feature2::freed_block_guard (Balthazar, B-38, B-39). See block_guard.hpp for what it watches and what it cannot see.
+// Feature2::freed_block_guard. See block_guard.hpp for what it watches and what it cannot see.
 namespace smt {
 bool block_guard_active=false;
 

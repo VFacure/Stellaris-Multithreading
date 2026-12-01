@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature save_fast_format (Caspar; adopted from stellaris-perf by Yidhar, MIT: save_fast_format). Every number of a
+// Feature save_fast_format (adopted from stellaris-perf by Yidhar, MIT: save_fast_format). Every number of a
 // save file is formatted by the C runtime's printf machinery, reached through two small engine thunks: one sprintf
 // and one snprintf. This feature hooks both thunks and writes the few number formats the save uses with plain
 // integer-to-decimal code. Every other format, and every case the plain code does not cover, goes to the runtime

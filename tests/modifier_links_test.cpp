@@ -1,6 +1,6 @@
-// B-41 (Balthazar): the engine's deferred modifier links (src/modifier_links.hpp), kept exact, through the production
+// an earlier change: the engine's deferred modifier links (src/modifier_links.hpp), kept exact, through the production
 // heap hook entries (src/heap_swap.cpp) on mimalloc, the production destructor entry and the production run before the
-// link pass's loop. research/B-41 Modifier Links.md has the evidence.
+// link pass's loop. research/an earlier change Modifier Links.md has the evidence.
 //
 // The engine, modelled from 4.6.0's instructions: a script value lives at +0xd8 of a 1,968-byte owner (the database
 // object of the guarded boots); an unresolved value stores 0x7fffffff at +0x1a8 and appends a 0x68-byte link {target}

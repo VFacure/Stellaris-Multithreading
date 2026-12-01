@@ -1,12 +1,12 @@
 # The save watch's crash, and the measurement ceiling
 
 The third agent, 2026-11-27, from the first in-game sitting (`research/Sitting 2026-11-27.md`). Nothing here was run in the game.
-The Star re-runs it with the line at the end.
+The reviewer re-runs it with the line at the end.
 
 ## 1. The crash: Windows' message plumbing, failing a system call into a fenced page
 
 **What happened.** In step C, with the watch `research,projects,diplomacy,detection,save,heap`, the game died while the
-Star saved. The log has 14 `save_section` lines, the last one `galactic_object`. A `save_section` line is written when
+The reviewer saved. The log has 14 `save_section` lines, the last one `galactic_object`. A `save_section` line is written when
 a section's window closes, so `galactic_object`'s window closed cleanly and the crash came in the 15th section's window,
 or while it opened.
 
@@ -172,7 +172,7 @@ The dry run (`tests/test_owner_sitting.py`) checks:
 - the comparison holds both speed-ups;
 - no raw readings are left in the results.
 
-## 5. The re-run (for the Star)
+## 5. The re-run (for the reviewer)
 
 Load, one day, save once, close. From the project folder, with Stellaris closed:
 

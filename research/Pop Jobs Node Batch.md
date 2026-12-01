@@ -67,6 +67,6 @@ no case. Only a live game can measure it; the DLL counts the skipped calls (`smt
   - Hooked, neither node is rebuilt, both stay dirty, and a later reader rebuilds each one once.
   - Random promotions, with the hook switched on and off, each follow that rule.
 - The deliberate mutations of the source and the wrong manifest values, with their results, are in
-  `SESSION_STATE.md`, in the entry of the item that built the feature.
+  the project's history, with the item that built the feature.
 
 Their measurement was the first pop-job pass at 49.8 → 41.4 ms; the saving here is not measured.

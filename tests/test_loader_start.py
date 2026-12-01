@@ -1,4 +1,4 @@
-"""The DLL's own guard against a start before the game's C runtime (Caspar, C-106, backlog I10).
+"""The DLL's own guard against a start before the game's C runtime (backlog I10).
 
 Usage: test_loader_start.py FIXTURE_DIRECTORY
 
@@ -65,7 +65,7 @@ def guard_problem(source: str) -> str | None:
 
 def adapter_heap(adapter: str) -> int | None:
     # The mimalloc heap layout: five routines, then the runtime heap global, then the two trigger instance routines
-    # (instance_lock.hpp, C-108), then the modifier links (modifier_links.hpp, B-41).
+    # (instance_lock.hpp), then the modifier links (modifier_links.hpp).
     routine = r'\{0x[0-9a-f]+,\d+,"[0-9a-f]{64}"\}'
     match = re.search(r'\{(' + routine + r',){5}(0x[0-9a-f]+),' + routine + ',' + routine + ',' + routine, adapter)
     return int(match.group(2), 16) if match else None

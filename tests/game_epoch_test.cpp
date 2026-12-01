@@ -1,4 +1,4 @@
-// The game epoch (Melchior, M-66; game_epoch.hpp): the signal every listening cache uses to tell one game state from
+// The game epoch (game_epoch.hpp): the signal every listening cache uses to tell one game state from
 // the next.
 //
 //   game_epoch_test <build-id>

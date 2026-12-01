@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature2::scripted_trigger_cache (Melchior, backlog C7: cache repeated trigger results within a day, engine side
+// Feature2::scripted_trigger_cache (backlog C7: cache repeated trigger results within a day, engine side
 // only). A scripted trigger (`my_trigger = yes` in script) is one trigger object per call site, holding its own
 // instance of the template's triggers. The AI asks the same call site for the same scope many times while it plans:
 // a building's or job's potential and allow per slot, decisions and edicts per planet.

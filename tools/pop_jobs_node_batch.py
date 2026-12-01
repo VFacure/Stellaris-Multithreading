@@ -1,4 +1,4 @@
-"""Check the pop-job node batch of one reviewed build against the executable, and extract the test fixture (Caspar,
+"""Check the pop-job node batch of one reviewed build against the executable, and extract the test fixture (
 feature pop_jobs_node_batch; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs the game.
 
     python tools/pop_jobs_node_batch.py --exe <stellaris.exe> --manifest research/builds/<id>/manifest.json

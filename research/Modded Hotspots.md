@@ -88,7 +88,7 @@ hook passes it through. The sitting's samples show that single player runs `0xa3
 removes about 95 million of the 367 million cycles per game day, about 1.35× on this save. The pass may cost more after
 a whole day than after half of one; vanilla's five frames a day cost 247 million against `tick_batch`'s two at 190, so
 a pass does not cost the same at every rate. The gain is therefore expected between 1.1× and 1.35× on this save, and
-less on a large late-game save, where the tick is the larger share. The Star's next B and A runs measure it.
+less on a large late-game save, where the tick is the larger share. The reviewer's next B and A runs measure it.
 
 **What the player sees.** At the fastest speed the screen updates once a game day, which is more than 9 times a second
 on this save. When a day takes longer than 100 ms, the budget keeps two updates a day, as without the feature. Other speeds and the paused game are unchanged.
@@ -130,7 +130,7 @@ By modded main-thread cycles per game day (millions) and the share of the modded
 
 ## Not done
 
-- Nothing ran in the game. The gain of `frame_day_batch` is an estimate until the Star's next B and A runs.
+- Nothing ran in the game. The gain of `frame_day_batch` is an estimate until the reviewer's next B and A runs.
 - Rows 4 and 6 are not recovered. Row 4 is the next item to consider.
 - The saves in the sitting are small. On a large late-game save the tick's share is larger, and this ranking should be
   re-run there with `tools/hotspot_compare.py`.

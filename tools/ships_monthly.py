@@ -1,4 +1,4 @@
-"""Check ships monthly (Caspar, A6 target #4, Feature2::ships_monthly) of one reviewed build against the executable.
+"""Check ships monthly (A6 target #4, Feature2::ships_monthly) of one reviewed build against the executable.
 Static only; never runs the game.
 
     python tools/ships_monthly.py --manifest research/builds/<id>/manifest.json --exe <stellaris.exe>

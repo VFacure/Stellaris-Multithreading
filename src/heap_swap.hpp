@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// Feature mimalloc_heap (bit 2^48, Melchior). Adopted from stellaris-engine-fixes by Anodarai (MIT, `mimalloc`);
+// Feature mimalloc_heap (bit 2^48, the third agent). Adopted from stellaris-engine-fixes by Anodarai (MIT, `mimalloc`);
 // re-implemented here. mimalloc itself is Microsoft's (MIT, third_party/mimalloc-2.1.7).
 //
 // The executable's static C runtime allocates through five routines (_malloc_base, _calloc_base, _realloc_base,
@@ -15,13 +15,13 @@
 // The hooks stay for the life of the process. Turning them off would hand mimalloc blocks to the Win32 heap, so the
 // multiplayer latch keeps them (an allocator changes no game result).
 //
-// Corruption (C-107). mimalloc keeps each free block's link to the next one in the block's first word. A write into a
+// Corruption. mimalloc keeps each free block's link to the next one in the block's first word. A write into a
 // block after the engine freed it replaces that link, and a release mimalloc that trusts it faults on the next
 // allocation of that size (the 2026-11-29 player-path crash, `mi_malloc`+0x3f). The build compiles mimalloc with
 // encoded free lists (MI_ENCODE_FREELIST, tools/build.ps1): a link that does not decode to a block of its own page is
 // reported and dropped, and the allocation goes on with the page's other lists. The few blocks behind the broken link
 // are lost to that page; the block that was written into is still handed out. The report also names where the block
-// was freed (heap_swap_trace_frees, B-37).
+// was freed (heap_swap_trace_frees).
 //
 // Known difference: _msize of a mimalloc block is its usable size, which can exceed the size asked for (the Win32 heap
 // reports the size asked for). _recalloc, which zeroes from the old _msize, then leaves those extra bytes as they were.
@@ -60,7 +60,7 @@ std::uint64_t heap_swap_corruptions() noexcept;
 // True when this mimalloc checks its free lists (MI_ENCODE_FREELIST).
 bool heap_swap_checks_free_lists() noexcept;
 
-// Free sites (B-37). A corruption report names the block that was written into, but not who freed it. With this on,
+// Free sites. A corruption report names the block that was written into, but not who freed it. With this on,
 // each thread remembers its last 1,024 frees of mimalloc blocks (realloc's moves included): the block, and the first
 // return address on the stack that lies in the game's code, which is the engine routine that freed it (the `free` stub
 // and this DLL's own frames sit between). When mimalloc reports a corrupted block, one more line names where that

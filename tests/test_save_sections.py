@@ -62,7 +62,7 @@ def discovery(exe):
 def verdicts():
     sections = [dict(key=k, site=hex(0x2e1000 + i * 0x10))
                 for i, k in enumerate(('species_db', 'country', 'ships', 'fleet', 'leaders', 'armies', 'wars', 'sectors'))]
-    # The C runtime's allocation routines (M-67): the 4.6.0 RVAs and sizes.
+    # The C runtime's allocation routines: the 4.6.0 RVAs and sizes.
     heap = dict(malloc_base=dict(rva='0x220e1cc', size=94), free_base=dict(rva='0x220e0ac', size=61))
     manifest = dict(executable=dict(sha256='0' * 64), save_sections=dict(sections=sections), mimalloc_heap=heap)
 
@@ -75,7 +75,7 @@ def verdicts():
                                                        stack=[], section=section, site=sections[[s['key'] for s in sections].index(section)]['site'],
                                                        **extra)
     watched = lambda section: line(type='save_section', section=section, site='0x0')
-    # Heap writes by ntdll's heap code (M-67). From the C runtime's malloc (through the watch's hook) and its free, the
+    # Heap writes by ntdll's heap code. From the C runtime's malloc (through the watch's hook) and its free, the
     # allocator's own bookkeeping; reached from engine code directly, or with an engine frame between ntdll and the
     # allocator, they are not; nor is an engine store whose chain passes the allocator.
     heap_trip = lambda key, section, code, stack: line(type='trip', key=key, candidate='save', access='write', target='heap', offset='0x0',

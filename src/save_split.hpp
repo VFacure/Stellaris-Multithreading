@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// The save's sections (Melchior, M-65; backlog A8). The gamestate writer (SaveSectionsLayout::writer) writes the
+// The save's sections (backlog A8). The gamestate writer (SaveSectionsLayout::writer) writes the
 // header itself, then each section as a key token followed by a slot-1 Write of one object, with the writer in rdx.
 // Every section call site is a mid-routine hook (mid_hook.hpp): its handler replays the run's register moves
 // (SaveSection::ops) and makes the call itself, so the call can be watched, or moved. One mechanism, two uses:

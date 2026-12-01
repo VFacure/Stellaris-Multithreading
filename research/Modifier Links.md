@@ -1,7 +1,7 @@
 # The stale stamp's writer, and its root fix (I12, the modded load crash)
 
-The second agent, 2026-11-29. Static work, our own dumps and the Star's logs only: no game was launched. The evidence is the
-Star's six boots of `build-merged` `c2b851c3…` (the earlier shield) with the 61 mods, 5 of which passed, and boot 6's crash
+The second agent, 2026-11-29. Static work, our own dumps and the reviewer's logs only: no game was launched. The evidence is the
+The reviewer's six boots of `build-merged` `c2b851c3…` (the earlier shield) with the 61 mods, 5 of which passed, and boot 6's crash
 and minidump (`research/private/4_6_0_6b23d65a/shield_boots_2026-11-29/`).
 
 ## What the shield logged
@@ -50,7 +50,7 @@ the registry, so the link outlives its value and the pass stores into freed memo
 mostly leaves the memory unused until then (the earlier model: still 19 of 20 hits). With mods that replace definitions,
 there are hundreds of such links.
 
-## The Star's three questions
+## The reviewer's three questions
 
 1. **Is our free hook in the writer's chain?** No. The trip's `stack` is a scan of every code-looking word from the
    stack pointer up, not an unwind, so it lists stale return addresses left in frames. `smt+0x38337` is the return from
@@ -119,7 +119,7 @@ saw, and boot 6 shows there are others.
 - Suites 87 of 87 on `build-balthazar` and `build-merged`. One full run on `build-balthazar` stopped at the path cache
   test (timing under load); it passed 3 of 3 alone and in the rerun. It is in BACKLOG I15.
 
-## For the Star
+## For the reviewer
 
 Boot `build-merged` with the 61 mods 6 times (`mimalloc_heap = on`, `freed_block_guard = off`, the release INI) and
 send each boot's `stellaris_mt_modifier_links.jsonl` and any crash log or dump. Expected: `skipped` in the hundreds

@@ -1,4 +1,4 @@
-"""Writes FEATURES.md: every feature bit with its word, default, owner, state and recorded test group (I2, Caspar).
+"""Writes FEATURES.md: every feature bit with its word, default, owner, state and recorded test group (I2).
 
 Usage: features_table.py [--check]
   default: write FEATURES.md at the project root
@@ -8,7 +8,7 @@ Sources, so the table cannot drift from the code:
 - bits, words and states: the reviewed manifests in research/builds/;
 - the one-line summary: the comment above each enumerator in src/smt_api.hpp (else the manifest note);
 - defaults: release_defaults.hpp's rule, which tools/hook_overlaps.py mirrors (observers and the write watch off);
-- owners: the bit ranges in BACKLOG.md (features 1-64 are the original work, reviewed in V1);
+- owners: the work lane that built each bit range (features 1-64 are the original work, reviewed in V1);
 - test groups: the recorded tests of tools/test.ps1 that name the feature, or SIBLING_TESTS for a feature that shares
   its group with another. A feature with no group fails the script.
 """
@@ -55,14 +55,14 @@ EXTRA_TESTS = {"research_split": ["country_safety_net_test"], "ai_war_plan_check
 def owner(word: int, value: int) -> str:
     bit = value.bit_length() - 1
     if word == 2:
-        return "Caspar" if bit <= 20 else "Balthazar" if bit <= 41 else "Melchior"
+        return "lane 1" if bit <= 20 else "lane 2" if bit <= 41 else "lane 3"
     if value <= 64:
-        return "original (V1: Caspar)"
+        return "original (V1 review)"
     if 128 <= value <= 1024 or 19 <= bit <= 22 or 32 <= bit <= 39:
-        return "Caspar"
+        return "lane 1"
     if 2048 <= value <= 16384 or 23 <= bit <= 26 or 40 <= bit <= 47:
-        return "Balthazar"
-    return "Melchior"
+        return "lane 2"
+    return "lane 3"
 
 
 def summaries() -> dict[str, str]:
@@ -77,7 +77,7 @@ def summaries() -> dict[str, str]:
         names = re.findall(r"\b([a-z][a-z0-9_]*)\s*=\s*(?:1ull\s*<<|\d)", stripped)
         for name in names:
             sentence = " ".join(block)
-            sentence = re.sub(r"^(Caspar|Balthazar|Melchior|Astra)[^.]*?(\([^)]*\))?\.\s*", "", sentence)
+            sentence = re.sub(r"^((?:[Tt]he (?:first|second|third) agent)|Astra)[^.]*?(\([^)]*\))?\.\s*", "", sentence)
             found.setdefault(name, sentence)
         block = []
     return found
@@ -142,7 +142,7 @@ def render() -> str:
         "feature at once, install without a double detour or an overlapping write.",
         "",
         f"On 4.6.0 ({BUILDS[0]}) {on} features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the",
-        "bit is the power of two inside its word. Owners follow `BACKLOG.md`'s ranges. The test group is the recorded test of",
+        "bit is the power of two inside its word. The owner column names the work lane that built the feature. The test group is the recorded test of",
         "`tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.",
         "",
         "| Feature | Word | Bit | Default | Owner | 4.6.0 | 4.4.6 | Test group | What it does |",

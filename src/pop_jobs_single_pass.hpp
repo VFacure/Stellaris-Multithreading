@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature pop_jobs_single_pass (Caspar; adopted from stellaris-perf by Yidhar, MIT: pop_jobs_single_pass). The
+// Feature pop_jobs_single_pass (adopted from stellaris-perf by Yidhar, MIT: pop_jobs_single_pass). The
 // monthly colony update assigns pop jobs for every colony twice in a row: two identical calls of the job routine,
 // the second one more iteration over what the first changed. The daily variant of the same update does the same.
 // This feature skips the second call of each pair, so the month's assignment is the first pass's and the next

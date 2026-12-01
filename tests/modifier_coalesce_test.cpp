@@ -1,5 +1,5 @@
-// Coalesced modifier recalculation (feature modifier_coalesce 2^51, Melchior, C4), on top of the cascade gate (2^22,
-// Caspar). The gate's production entry and the coalescer run against test countries laid out with the build's own
+// Coalesced modifier recalculation (feature modifier_coalesce 2^51, the third agent, C4), on top of the cascade gate (2^22,
+// the first agent). The gate's production entry and the coalescer run against test countries laid out with the build's own
 // offsets (weekly AI layout: registry, date, human players; gate layout: node lock, modifier entries). The two held
 // sites' routines come from the gate's private fixture, at their own RVAs in a reserved fake image: the coalescer
 // reads each site's node offset from those engine bytes, and each invalidation enters the gate through the site's
@@ -283,7 +283,7 @@ int main(int argc, char** argv) {
     rebuilds = 0;
     invalidate(ai, 0);
     check(rebuilds == 0 && smt::coalesce_counts().deferred > 0, "settled today: deferred without reading the node");
-    // M-66: another save loads on the same day count, and its node sits at the same address. The settlement belongs to
+    // an earlier change: another save loads on the same day count, and its node sits at the same address. The settlement belongs to
     // the old game: once the game epoch has moved the invalidation is not deferred.
     smt::note_game_replaced();
     put<std::int32_t>(ai->node(0) + gate.node_modifier + gate.entry_count, 0);

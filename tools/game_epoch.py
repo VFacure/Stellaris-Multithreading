@@ -1,4 +1,4 @@
-"""The game epoch's two routines (src/game_epoch.hpp; M-66, backlog I8). Static only; the game is never launched.
+"""The game epoch's two routines (src/game_epoch.hpp; an earlier change, backlog I8). Static only; the game is never launched.
 
     python tools/game_epoch.py --exe <stellaris.exe> --manifest research/builds/<id>/manifest.json [--write]
 

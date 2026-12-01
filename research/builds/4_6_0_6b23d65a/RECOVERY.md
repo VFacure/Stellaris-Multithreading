@@ -9,7 +9,7 @@ Offline recovery, 2026-11-25. Stellaris was not launched, injected into or bench
 | Executable SHA-256 | `6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c` |
 | PE | AMD64, image size 61,132,800, timestamp 1794555372, file size 47,317,112 |
 | Previous supported build | 4.4.6 (fdde), `4_4_6_bc451c72`, kept as the prototype adapter |
-| Source | Working folder (no version control yet; see the project's `DECISIONS.md`) |
+| Source | Working folder (no version control yet) |
 | Toolchain | `.tools/llvm-mingw-20260826-ucrt-x86_64`, MinHook 1.3.4, Python `.venv` with capstone 5.0.7 and pefile |
 | Standalone report / tested DLL | Features 1, 2, 4, 8, 64: `research/private/4_6_0_6b23d65a/validation.json` (the `build\` DLL). All seven features: `validation_build-m51.json` in the same folder (the `build-m51\` DLL). Each report names its DLL SHA-256 |
 | Runtime, RNG, save/reload, long-run evidence | None yet: execution is not permitted. See [TESTING.md](../../../TESTING.md) |

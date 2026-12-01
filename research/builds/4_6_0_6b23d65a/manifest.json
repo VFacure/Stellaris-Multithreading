@@ -1317,13 +1317,13 @@
       "bit": 1,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 0 (Caspar). Diagnostic for the country split, started by the injector only; see research/A3 Diagnostic Run.md."
+      "note": "Second mask word, bit 0. Diagnostic for the country split, started by the injector only; see research/A3 Diagnostic Run.md."
     },
     "research_split": {
       "bit": 2,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 1 (Caspar, A6). At the start of each game day the research speed modifier 0x8f6f40 runs for every AI empire that computes it today, in parallel on the safety net: every country object (country_write_watch.country_vtable_rva, country_size) and the watched globals are read-only for the pass, and a run whose engine code tries to write one is abandoned and computed serially afterwards. The modifier hook of research_cadence hands the values back that day. Humans and tooltips keep the engine's path. See research/Country Daily Split.md, The safety net."
+      "note": "Second mask word, bit 1 (A6). At the start of each game day the research speed modifier 0x8f6f40 runs for every AI empire that computes it today, in parallel on the safety net: every country object (country_write_watch.country_vtable_rva, country_size) and the watched globals are read-only for the pass, and a run whose engine code tries to write one is abandoned and computed serially afterwards. The modifier hook of research_cadence hands the values back that day. Humans and tooltips keep the engine's path. See research/Country Daily Split.md, The safety net."
     },
     "byte_compare": {
       "bit": 1,
@@ -1478,7 +1478,7 @@
     "mimalloc_heap": {
       "bit": 281474976710656,
       "state": "standalone passed",
-      "note": "Adopted from stellaris-engine-fixes (Anodarai, MIT, mimalloc); mimalloc 2.1.7 by Microsoft (MIT). New C runtime blocks come from mimalloc; blocks of the old heap stay on it. Discovery: tools/heap_swap.py; proof: tests/heap_swap_test.cpp runs the engine's five heap routines behind the hooks. C-108: the engine's shared scripted trigger instances (builder 0x1af29e0, which publishes a new instance in its cache entry before it reads the template into it, and the cache's release 0x1b9a7d0) are served under one lock, because the engine builds them on several threads at load with no lock and mimalloc reuses a freed block at once; tools/heap_swap.py checks the shape. B-41: the engine's deferred modifier links are kept exact (src/modifier_links.hpp): a script value that names a modifier not yet defined at parse time leaves a link {target, location, name} in a registry (0x3341190) that Init Game's pass resolves by storing the modifier's index at target+0x1a8, and the engine never removes a link when its value is destroyed (a definition a mod replaces, say), so with the 61 mods the pass stored about 0x1e8xx into freed objects and mimalloc's next tenants (the modded load crash). The value's destructor (0x3e1180) is hooked to record the death, and a mid-routine run before the pass's loop clears the target of each link whose value died after it was made; the pass already skips such links. tools/heap_swap.py proves the shape. Proof: tests/modifier_links_test.cpp. See research/B-41 Modifier Links.md."
+      "note": "Adopted from stellaris-engine-fixes (Anodarai, MIT, mimalloc); mimalloc 2.1.7 by Microsoft (MIT). New C runtime blocks come from mimalloc; blocks of the old heap stay on it. Discovery: tools/heap_swap.py; proof: tests/heap_swap_test.cpp runs the engine's five heap routines behind the hooks. The engine's shared scripted trigger instances (builder 0x1af29e0, which publishes a new instance in its cache entry before it reads the template into it, and the cache's release 0x1b9a7d0) are served under one lock, because the engine builds them on several threads at load with no lock and mimalloc reuses a freed block at once; tools/heap_swap.py checks the shape. The engine's deferred modifier links are kept exact (src/modifier_links.hpp): a script value that names a modifier not yet defined at parse time leaves a link {target, location, name} in a registry (0x3341190) that Init Game's pass resolves by storing the modifier's index at target+0x1a8, and the engine never removes a link when its value is destroyed (a definition a mod replaces, say), so with the 61 mods the pass stored about 0x1e8xx into freed objects and mimalloc's next tenants (the modded load crash). The value's destructor (0x3e1180) is hooked to record the death, and a mid-routine run before the pass's loop clears the target of each link whose value died after it was made; the pass already skips such links. tools/heap_swap.py proves the shape. Proof: tests/modifier_links_test.cpp. See research/an earlier change Modifier Links.md."
     },
     "colony_monthly_batch": {
       "bit": 8589934592,
@@ -1513,7 +1513,7 @@
     "modifier_coalesce": {
       "bit": 2251799813685248,
       "state": "standalone passed",
-      "note": "Melchior, backlog C4, on top of modifier_cascade_gate (2^22). An AI country's modifier node (the gate's two held sites) is rebuilt by the gate at its first held invalidation of a game day; later held invalidations that day are left to the engine, which rebuilds the dirty node once. The next day's first one also compares with the content the children were left with, so they are at most a day behind. Human countries keep the gate. The node's offset in its country is read from the reviewed site routines (0x35e0, 0xa00). Proof: tests/modifier_coalesce_test.cpp; discovery: tools/modifier_coalesce.py."
+      "note": "The third agent, backlog C4, on top of modifier_cascade_gate (2^22). An AI country's modifier node (the gate's two held sites) is rebuilt by the gate at its first held invalidation of a game day; later held invalidations that day are left to the engine, which rebuilds the dirty node once. The next day's first one also compares with the content the children were left with, so they are at most a day behind. Human countries keep the gate. The node's offset in its country is read from the reviewed site routines (0x35e0, 0xa00). Proof: tests/modifier_coalesce_test.cpp; discovery: tools/modifier_coalesce.py."
     },
     "flag_simd": {
       "bit": 68719476736,
@@ -1538,17 +1538,17 @@
     "path_day_cache": {
       "bit": 17592186044416,
       "state": "standalone passed",
-      "note": "Balthazar, B5. One detour on the general path request 0xf49110 (12 callers) serves both bits by return site. Calls from the eleven fleet sites for a fleet no human plays are answered per thread from a cache keyed by both positions' fields, the search context the engine's own builder 0xb6b120 makes from the fleet, the fourth argument and its validity, the fleet id, the mode, the game day and a path epoch that the naked entries of the table builder 0xb49640 (hyperlane edits) and of the owner-change handler 0x96afd0 (border changes) move. A human's fleets always compute. Kept paths are written back with the engine's waypoint append 0xf58060. Wars and storms: the day in the key. Discovery: tools/path_cache.py; proof: tests/path_cache_test.cpp runs the engine's request and append behind the production hooks."
+      "note": "The second agent, B5. One detour on the general path request 0xf49110 (12 callers) serves both bits by return site. Calls from the eleven fleet sites for a fleet no human plays are answered per thread from a cache keyed by both positions' fields, the search context the engine's own builder 0xb6b120 makes from the fleet, the fourth argument and its validity, the fleet id, the mode, the game day and a path epoch that the naked entries of the table builder 0xb49640 (hyperlane edits) and of the owner-change handler 0x96afd0 (border changes) move. A human's fleets always compute. Kept paths are written back with the engine's waypoint append 0xf58060. Wars and storms: the day in the key. Discovery: tools/path_cache.py; proof: tests/path_cache_test.cpp runs the engine's request and append behind the production hooks."
     },
     "cursor_eta_throttle": {
       "bit": 35184372088832,
       "state": "standalone passed",
-      "note": "Balthazar, C9. The cursor ETA routine 0xa284f0 asks the path request for the selected fleet's path to the hovered system every frame (site 0xa28739). On the GUI thread the path is kept per fleet, its id, target system, mode and fourth argument for at most 250 ms and written back with the engine's append, so the text is drawn again and never flickers. Proof: tests/path_cache_test.cpp."
+      "note": "The second agent, C9. The cursor ETA routine 0xa284f0 asks the path request for the selected fleet's path to the hovered system every frame (site 0xa28739). On the GUI thread the path is kept per fleet, its id, target system, mode and fourth argument for at most 250 ms and written back with the engine's append, so the text is drawn again and never flickers. Proof: tests/path_cache_test.cpp."
     },
     "ai_unmet_monthly": {
       "bit": 36028797018963968,
       "state": "standalone passed",
-      "note": "Melchior, backlog C6, on top of weekly_ai. An AI empire with no communications with any human-controlled country (the engine's has_communications test, relation_flags bit 3, either direction, taken once per game day) plans on one day of every 30 (country index mod 30) instead of one of every 7; an AI at war still plans daily. With no human country in the game, every AI keeps the weekly cadence. The AI's weekly, monthly and yearly updates keep their own days (weekly_ai's counters). Discovery: tools/ai_cadence.py; proof: tests/ai_cadence_test.cpp."
+      "note": "The third agent, backlog C6, on top of weekly_ai. An AI empire with no communications with any human-controlled country (the engine's has_communications test, relation_flags bit 3, either direction, taken once per game day) plans on one day of every 30 (country index mod 30) instead of one of every 7; an AI at war still plans daily. With no human country in the game, every AI keeps the weekly cadence. The AI's weekly, monthly and yearly updates keep their own days (weekly_ai's counters). Discovery: tools/ai_cadence.py; proof: tests/ai_cadence_test.cpp."
     },
     "rule_cache": {
       "bit": 17179869184,
@@ -1599,91 +1599,91 @@
       "bit": 4398046511104,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 42 (Melchior). Adopted from stellaris-engine-fixes (Anodarai, MIT, resource_amount_rounding). CEconomyCountryModule::AddResource (0x8dcd60) narrows its whole-unit amount to int32 on both branches; the `cdqe` at 0x8dce72 becomes a two-byte NOP and the `movsxd rax,edx` at 0x8dcebb becomes `mov rax,rdx`, so amounts above 2,147,483,647 units no longer wrap. Same-length in-place patches: no cost. Discovery: tools/numeric_fixes.py; proof: tests/numeric_fixes_test.cpp runs both engine windows plain and patched."
+      "note": "Second mask word, bit 42. Adopted from stellaris-engine-fixes (Anodarai, MIT, resource_amount_rounding). CEconomyCountryModule::AddResource (0x8dcd60) narrows its whole-unit amount to int32 on both branches; the `cdqe` at 0x8dce72 becomes a two-byte NOP and the `movsxd rax,edx` at 0x8dcebb becomes `mov rax,rdx`, so amounts above 2,147,483,647 units no longer wrap. Same-length in-place patches: no cost. Discovery: tools/numeric_fixes.py; proof: tests/numeric_fixes_test.cpp runs both engine windows plain and patched."
     },
     "pulse_spread": {
       "bit": 8796093022208,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 43 (Melchior, C7). An AI country's on_monthly_pulse_country (fired by CCountry::MonthlyUpdateSerial 0x7c1f50 at 0x7c291c) and on_yearly_pulse_country (yearly update 0x2fe900 at 0x2fef7f) are held by a hook on the on_action runner 0x5429c0 when its scope's country is not on its own day, and fired on that day from a hook on the routine CGameState::DailyUpdate calls after each CCountry::DailyUpdate (0xa75e30 at 0x2fa6e5), with the engine's own random draw, scope constructor 0x428040, runner and destructor 0x2cec40. Stateless (id and date). Discovery: tools/pulse_spread.py; proof: tests/pulse_spread_test.cpp."
+      "note": "Second mask word, bit 43 (C7). An AI country's on_monthly_pulse_country (fired by CCountry::MonthlyUpdateSerial 0x7c1f50 at 0x7c291c) and on_yearly_pulse_country (yearly update 0x2fe900 at 0x2fef7f) are held by a hook on the on_action runner 0x5429c0 when its scope's country is not on its own day, and fired on that day from a hook on the routine CGameState::DailyUpdate calls after each CCountry::DailyUpdate (0xa75e30 at 0x2fa6e5), with the engine's own random draw, scope constructor 0x428040, runner and destructor 0x2cec40. Stateless (id and date). Discovery: tools/pulse_spread.py; proof: tests/pulse_spread_test.cpp."
     },
     "ai_threat_day_cache": {
       "bit": 17592186044416,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 44 (Melchior, C8). The system threat sum 0xcb0e90 (every fleet of a system through CalcMilitaryPowerOfHostileFleet 0xcb0bc0) is hooked; called from one of its nine AI call sites for an AI country in single player, its answer is kept per thread for the game day, keyed by system id, country id and mode. The hostile_military_power trigger (0x1b17160), other callers and human countries compute. Discovery: tools/threat_cache.py; proof: tests/threat_cache_test.cpp."
+      "note": "Second mask word, bit 44 (C8). The system threat sum 0xcb0e90 (every fleet of a system through CalcMilitaryPowerOfHostileFleet 0xcb0bc0) is hooked; called from one of its nine AI call sites for an AI country in single player, its answer is kept per thread for the game day, keyed by system id, country id and mode. The hostile_military_power trigger (0x1b17160), other callers and human countries compute. Discovery: tools/threat_cache.py; proof: tests/threat_cache_test.cpp."
     },
     "galaxy_offscreen_skip": {
       "bit": 2097152,
       "word": 2,
       "state": "standalone passed",
-      "note": "Balthazar, C9. The galaxy map system entry (vtable 0x2657b80) is prepared (slot 2, 0x178dc40, builds the icon state) and updated (slot 3, 0x178dcc0) every frame from parallel-for bodies when due: refresh byte +0x93b, or system id + GUI frame counter a multiple of four. The engine tests only that a system is in front of the camera. A due entry that projects outside the viewport plus 256 px (the engine camera getter, direction 0xfca9a0 and projection 0x1c2ae10) is not prepared and is marked stale; its update is skipped at its stagger run 0x178dd61 (mid-routine hook) while stale; on coming back it gets the refresh byte and is prepared and updated that frame. Refreshed entries are always prepared. Proof: tests/galaxy_offscreen_test.cpp, discovery: tools/galaxy_offscreen.py."
+      "note": "The second agent, C9. The galaxy map system entry (vtable 0x2657b80) is prepared (slot 2, 0x178dc40, builds the icon state) and updated (slot 3, 0x178dcc0) every frame from parallel-for bodies when due: refresh byte +0x93b, or system id + GUI frame counter a multiple of four. The engine tests only that a system is in front of the camera. A due entry that projects outside the viewport plus 256 px (the engine camera getter, direction 0xfca9a0 and projection 0x1c2ae10) is not prepared and is marked stale; its update is skipped at its stagger run 0x178dd61 (mid-routine hook) while stale; on coming back it gets the refresh byte and is prepared and updated that frame. Refreshed entries are always prepared. Proof: tests/galaxy_offscreen_test.cpp, discovery: tools/galaxy_offscreen.py."
     },
     "scripted_trigger_cache": {
       "bit": 35184372088832,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 45 (Melchior, C7). The scripted trigger class (vtable 0x27514a0, one object per script call site, its own instance of the template at +0xd0) evaluates through trigger slot 3, 0x1af2f60 (this, scope) -> bool: it writes only its stack, reads no global and calls only the instance's virtuals. Hooked; inside one country's AI update on a thread (the AI weight cache window and scope key) a repeat of (call site, scope key) is answered with the answer of that update; outside an update, and for scopes without a key, the engine evaluates. The forwarder class 0x257a768 calls the instance's own work directly and is not cached. Discovery: tools/scripted_trigger_cache.py; proof: tests/scripted_trigger_cache_test.cpp."
+      "note": "Second mask word, bit 45 (C7). The scripted trigger class (vtable 0x27514a0, one object per script call site, its own instance of the template at +0xd0) evaluates through trigger slot 3, 0x1af2f60 (this, scope) -> bool: it writes only its stack, reads no global and calls only the instance's virtuals. Hooked; inside one country's AI update on a thread (the AI weight cache window and scope key) a repeat of (call site, scope key) is answered with the answer of that update; outside an update, and for scopes without a key, the engine evaluates. The forwarder class 0x257a768 calls the instance's own work directly and is not cached. Discovery: tools/scripted_trigger_cache.py; proof: tests/scripted_trigger_cache_test.cpp."
     },
     "path_keep_days": {
       "bit": 4194304,
       "word": 2,
       "state": "standalone passed",
-      "note": "Balthazar, B-32. With path_day_cache on, a kept AI fleet path lasts across days until something the search reads changes: the day leaves the key, which gains the engine's search parameters (0xf78e20) and a world stamp (the owner's lane, systems and relations tables, memoised on a sequence the rebuilders 0x81e8a0/0x81ea40/0x81f360 move; every country's relations table; the owner's intel table and remembered systems and the storm table, hashed per request; the owner's flags, the intel debug byte 0x2a2a19c and the rule global 0x3341a48). The storm writers 0x19420b0/0x1942b70 and the load fixup 0x2e7910 move the path epoch. A computation that reaches a live routine (9: the tables' out-of-range fallbacks, the system fleet-list scans and the scan wrapper 0xcb1080, the gateway check) keeps the day, as without this bit. Discovery: tools/path_keep.py via tools/path_cache.py; proof: tests/path_cache_test.cpp."
+      "note": "The second agent. With path_day_cache on, a kept AI fleet path lasts across days until something the search reads changes: the day leaves the key, which gains the engine's search parameters (0xf78e20) and a world stamp (the owner's lane, systems and relations tables, memoised on a sequence the rebuilders 0x81e8a0/0x81ea40/0x81f360 move; every country's relations table; the owner's intel table and remembered systems and the storm table, hashed per request; the owner's flags, the intel debug byte 0x2a2a19c and the rule global 0x3341a48). The storm writers 0x19420b0/0x1942b70 and the load fixup 0x2e7910 move the path epoch. A computation that reaches a live routine (9: the tables' out-of-range fallbacks, the system fleet-list scans and the scan wrapper 0xcb1080, the gateway check) keeps the day, as without this bit. Discovery: tools/path_keep.py via tools/path_cache.py; proof: tests/path_cache_test.cpp."
     },
     "save_split": {
       "bit": 70368744177664,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 46 (Melchior, A8, M-65). The gamestate writer 0x2e0c80 writes 71 sections, each a slot-1 Write on one object with the writer in rdx. Each section call site is a mid-routine hook whose handler makes the call itself. A section the manifest marks parallel is written on a worker into a private memory file over a private blob (clones of the writer, the file and the blob, the blob storage from the engine allocator), and the private texts are spliced into the real blob in section order when the writer returns, so the save is byte for byte the serial one. The first save of a session writes every parallel section both ways and compares them; any difference turns the split off for the session. Default off, and no section is marked parallel until the sitting's save watch shows it clean. Discovery: tools/save_sections.py; proof: tests/save_sections_test.cpp."
+      "note": "Second mask word, bit 46 (A8). The gamestate writer 0x2e0c80 writes 71 sections, each a slot-1 Write on one object with the writer in rdx. Each section call site is a mid-routine hook whose handler makes the call itself. A section the manifest marks parallel is written on a worker into a private memory file over a private blob (clones of the writer, the file and the blob, the blob storage from the engine allocator), and the private texts are spliced into the real blob in section order when the writer returns, so the save is byte for byte the serial one. The first save of a session writes every parallel section both ways and compares them; any difference turns the split off for the session. Default off, and no section is marked parallel until the sitting's save watch shows it clean. Discovery: tools/save_sections.py; proof: tests/save_sections_test.cpp."
     },
     "piece_research": {
       "bit": 4,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 2 (Caspar, A7 option 1, C-102). The research piece of CCountry::DailyUpdate runs for every AI empire on the worker pool at the start of the day, on the split enablers (own null messages, deferred posts, streams). Evidence-gated: off by default until the owner's A3 sitting reads clean for it. Discovery: tools/split_enablers.py; proof: tests/country_pieces_test.cpp."
+      "note": "Second mask word, bit 2 (A7 option 1). The research piece of CCountry::DailyUpdate runs for every AI empire on the worker pool at the start of the day, on the split enablers (own null messages, deferred posts, streams). Evidence-gated: off by default until the owner's A3 sitting reads clean for it. Discovery: tools/split_enablers.py; proof: tests/country_pieces_test.cpp."
     },
     "piece_projects": {
       "bit": 8,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 3 (Caspar, A7 option 1, C-102). The special projects piece of CCountry::DailyUpdate runs for every AI empire on the worker pool at the start of the day, on the split enablers (own null messages, deferred posts, streams). Evidence-gated: off by default until the owner's A3 sitting reads clean for it. Discovery: tools/split_enablers.py; proof: tests/country_pieces_test.cpp."
+      "note": "Second mask word, bit 3 (A7 option 1). The special projects piece of CCountry::DailyUpdate runs for every AI empire on the worker pool at the start of the day, on the split enablers (own null messages, deferred posts, streams). Evidence-gated: off by default until the owner's A3 sitting reads clean for it. Discovery: tools/split_enablers.py; proof: tests/country_pieces_test.cpp."
     },
     "piece_diplomacy": {
       "bit": 16,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 4 (Caspar, A7 option 1, C-102). The diplomacy piece of CCountry::DailyUpdate runs for every AI empire on the worker pool at the start of the day, on the split enablers (own null messages, deferred posts, streams). Evidence-gated: off by default until the owner's A3 sitting reads clean for it. Discovery: tools/split_enablers.py; proof: tests/country_pieces_test.cpp."
+      "note": "Second mask word, bit 4 (A7 option 1). The diplomacy piece of CCountry::DailyUpdate runs for every AI empire on the worker pool at the start of the day, on the split enablers (own null messages, deferred posts, streams). Evidence-gated: off by default until the owner's A3 sitting reads clean for it. Discovery: tools/split_enablers.py; proof: tests/country_pieces_test.cpp."
     },
     "piece_detection": {
       "bit": 32,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 5 (Caspar, A7 option 1, C-102). The detection piece of CCountry::DailyUpdate runs for every AI empire on the worker pool at the start of the day, on the split enablers (own null messages, deferred posts, streams). Evidence-gated: off by default until the owner's A3 sitting reads clean for it. Discovery: tools/split_enablers.py; proof: tests/country_pieces_test.cpp."
+      "note": "Second mask word, bit 5 (A7 option 1). The detection piece of CCountry::DailyUpdate runs for every AI empire on the worker pool at the start of the day, on the split enablers (own null messages, deferred posts, streams). Evidence-gated: off by default until the owner's A3 sitting reads clean for it. Discovery: tools/split_enablers.py; proof: tests/country_pieces_test.cpp."
     },
     "route_line_throttle": {
       "bit": 8388608,
       "word": 2,
       "state": "standalone passed",
-      "note": "Balthazar, B-33. Every drawn frame, the map's route renderer walks the in-game idler's selection (0x14ecfb0, list +0xb10, count +0xb1c) and asks the general path request for each of the player's selected fleets' route (sites 0x14eec77 and 0x14efbe3, reached from the idler's per-frame slot +0x110 via 0x1077050 and 0x14f0250), only to draw its line. On the GUI thread a human's fleet's route is kept per (fleet, id, goal position, fourth argument and its validity, mode) for 250 ms and drawn again; AI fleets at those sites keep the day cache, and any other thread computes. Discovery: tools/path_cache.py (find_route_sites); proof: tests/path_cache_test.cpp."
+      "note": "The second agent. Every drawn frame, the map's route renderer walks the in-game idler's selection (0x14ecfb0, list +0xb10, count +0xb1c) and asks the general path request for each of the player's selected fleets' route (sites 0x14eec77 and 0x14efbe3, reached from the idler's per-frame slot +0x110 via 0x1077050 and 0x14f0250), only to draw its line. On the GUI thread a human's fleet's route is kept per (fleet, id, goal position, fourth argument and its validity, mode) for 250 ms and drawn again; AI fleets at those sites keep the day cache, and any other thread computes. Discovery: tools/path_cache.py (find_route_sites); proof: tests/path_cache_test.cpp."
     },
     "frame_day_batch": {
       "bit": 16777216,
       "word": 2,
       "state": "standalone passed",
-      "note": "Balthazar, B-35. The idler frame 0x3ce320 runs the queued tick commands first (the tick runner 0x1dc7a0, its one call site 0x3ce360), then the idler's slot +0x118 0xa31f10, then the GUI pass and the draw; CheckTick 0xa3e2d0 runs inside the GUI pass, in the in-game idler's per-frame slot +0x110 0xa321e0 (vtable 0x2588648). At the fastest speed in single player, after a batch that did not reach the day boundary, the hook on the tick runner runs what the next frame would run first, in its order (slot +0x118, CheckTick with no frame time, the tick runner), until the day boundary, a round with no progress, or 100 ms: a day reaches the GUI once instead of twice. Discovery: tools/frame_day_batch.py; proof: tests/frame_day_batch_test.cpp runs the engine CheckTick behind tick_batch's hook."
+      "note": "The second agent. The idler frame 0x3ce320 runs the queued tick commands first (the tick runner 0x1dc7a0, its one call site 0x3ce360), then the idler's slot +0x118 0xa31f10, then the GUI pass and the draw; CheckTick 0xa3e2d0 runs inside the GUI pass, in the in-game idler's per-frame slot +0x110 0xa321e0 (vtable 0x2588648). At the fastest speed in single player, after a batch that did not reach the day boundary, the hook on the tick runner runs what the next frame would run first, in its order (slot +0x118, CheckTick with no frame time, the tick runner), until the day boundary, a round with no progress, or 100 ms: a day reaches the GUI once instead of twice. Discovery: tools/frame_day_batch.py; proof: tests/frame_day_batch_test.cpp runs the engine CheckTick behind tick_batch's hook."
     },
     "ships_monthly": {
       "bit": 64,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 6 (Caspar, A6 target #4, C-102). The monthly per-fleet work (the fleet update, then the navy and growth pair) runs on the safety net, one run per fleet, each fleet its run's own range on the sub-page fence. Evidence-gated: off by default, since a fleet's ships are not fenced and each own write is stepped. Discovery: tools/ships_monthly.py; proof: tests/ships_monthly_test.cpp."
+      "note": "Second mask word, bit 6 (A6 target #4). The monthly per-fleet work (the fleet update, then the navy and growth pair) runs on the safety net, one run per fleet, each fleet its run's own range on the sub-page fence. Evidence-gated: off by default, since a fleet's ships are not fenced and each own write is stepped. Discovery: tools/ships_monthly.py; proof: tests/ships_monthly_test.cpp."
     },
     "freed_block_guard": {
       "bit": 33554432,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 25 (Balthazar, B-38, B-39). Diagnostic for the modded load crash, off in a fresh install, inside the mimalloc_heap hooks: every freed mimalloc block is watched. Blocks of 1,793 to 2,048 bytes (the shield's class, B-40) and of 3,585 bytes up to 1 GiB get pages of their own, a freed block's pages are decommitted and never reused, and a stale or overflowing access is logged with its instruction, stack, allocation and free sites, then let through into a scratch page. Smaller blocks are zeroed at the free and held in a first-in first-out quarantine; a byte written while held is logged at release with its offset, value, size, first word (class) and free site. All to stellaris_mt_guard.log. Hooks nothing of its own; proof: tests/block_guard_test.cpp. See research/B-39 Guard Blind Spot.md and research/B-40 Stale Stamp.md."
+      "note": "Second mask word, bit 25. Diagnostic for the modded load crash, off in a fresh install, inside the mimalloc_heap hooks: every freed mimalloc block is watched. Blocks of 1,793 to 2,048 bytes (the shield's class) and of 3,585 bytes up to 1 GiB get pages of their own, a freed block's pages are decommitted and never reused, and a stale or overflowing access is logged with its instruction, stack, allocation and free sites, then let through into a scratch page. Smaller blocks are zeroed at the free and held in a first-in first-out quarantine; a byte written while held is logged at release with its offset, value, size, first word (class) and free site. All to stellaris_mt_guard.log. Hooks nothing of its own; proof: tests/block_guard_test.cpp. See research/an earlier change Guard Blind Spot.md and research/an earlier change Stale Stamp.md."
     },
     "spam_guard": {
       "bit": 67108864,
@@ -9488,7 +9488,7 @@
           "target": "0x21d6a5c"
         }
       ],
-      "note": "CGameState micro update (render_cap's micro_update): empties the map each tick (count 0x372c990 to 0), inserts every fleet's participants, then reads them back in its second fleet loop; a missing entry builds an empty SCombatParticipants at 0x2ef0a0. The ship range body 0x2edab0 (Balthazar's combat_no_copy routine) builds one at 0x2edd2f. Hash-checked only."
+      "note": "CGameState micro update (render_cap's micro_update): empties the map each tick (count 0x372c990 to 0), inserts every fleet's participants, then reads them back in its second fleet loop; a missing entry builds an empty SCombatParticipants at 0x2ef0a0. The ship range body 0x2edab0 (the combat_no_copy routine) builds one at 0x2edd2f. Hash-checked only."
     },
     "count_rva": "0x372c990",
     "first_count_offset": "0x14",
@@ -21763,7 +21763,7 @@
         "selection_walk": "0x14ecfb0"
       }
     },
-    "note": "tools/path_cache.py reads every value from the instructions and checks this section against itself. Sites: movement manager routines (0xf484a0, 0xf490a0, 0xf4d392, 0xf4f100), fleet routines (0xd7f6e0, 0xd8f620), AI and other callers (0xc0cba0, 0xe228d0) and the fleet views (0x14eebf0, 0x14eeff0); the ETA site is 0xa28739 in 0xa284f0. Without path_keep_days the game day in the key bounds war and storm staleness. path_keep_days (B-32, tools/path_keep.py): the search 0xb6af10 reads its parameters from the builder 0xf78e20 (keyed; the owner's war count +0x303c and the order state are in them), the owner's lane table (+0x1d0/+0x1dc, reader 0x81e830), systems table (+0x200/+0x20c, two bytes, readers 0x81f080/0x81f0f0/0x81f180/0x81f2c0) and relations table (+0x218/+0x224, readers 0x81f4c0/0x81f550, also of other countries); only the rebuilders 0x81e8a0, 0x81ea40 and 0x81f360 write them (daily in DailyUpdate at 0x2fa40c, and on set_hostile, relation and country creation), each the one routine that takes its vector's address; their naked entries move a table sequence. The intel table (+0x60/+0x6c, reader 0x7e2c10) and remembered systems (+0xf8/+0x104, 0x28-byte entries, walk 0x7e3190) have no writer found: hashed per request. The storm field +0x12f8 is written by the storm add/remove virtuals 0x19420b0/0x1942b70 and the load fixup 0x2e7910 (naked entries move the epoch; the constructor 0x95bad0 initialises it); the storm table 0x33410a8 is hashed per request. The live routines (the readers' out-of-range fallbacks, the system fleet-list scans or the wrapper 0xcb1080 that reaches three of them first, and the gateway check 0xf78c70) mark a computation, which then keeps the day. Owners with flag bit 21 of [+0x2ee8]+0x80 (intel override) keep the day.",
+    "note": "tools/path_cache.py reads every value from the instructions and checks this section against itself. Sites: movement manager routines (0xf484a0, 0xf490a0, 0xf4d392, 0xf4f100), fleet routines (0xd7f6e0, 0xd8f620), AI and other callers (0xc0cba0, 0xe228d0) and the fleet views (0x14eebf0, 0x14eeff0); the ETA site is 0xa28739 in 0xa284f0. Without path_keep_days the game day in the key bounds war and storm staleness. path_keep_days (tools/path_keep.py): the search 0xb6af10 reads its parameters from the builder 0xf78e20 (keyed; the owner's war count +0x303c and the order state are in them), the owner's lane table (+0x1d0/+0x1dc, reader 0x81e830), systems table (+0x200/+0x20c, two bytes, readers 0x81f080/0x81f0f0/0x81f180/0x81f2c0) and relations table (+0x218/+0x224, readers 0x81f4c0/0x81f550, also of other countries); only the rebuilders 0x81e8a0, 0x81ea40 and 0x81f360 write them (daily in DailyUpdate at 0x2fa40c, and on set_hostile, relation and country creation), each the one routine that takes its vector's address; their naked entries move a table sequence. The intel table (+0x60/+0x6c, reader 0x7e2c10) and remembered systems (+0xf8/+0x104, 0x28-byte entries, walk 0x7e3190) have no writer found: hashed per request. The storm field +0x12f8 is written by the storm add/remove virtuals 0x19420b0/0x1942b70 and the load fixup 0x2e7910 (naked entries move the epoch; the constructor 0x95bad0 initialises it); the storm table 0x33410a8 is hashed per request. The live routines (the readers' out-of-range fallbacks, the system fleet-list scans or the wrapper 0xcb1080 that reaches three of them first, and the gateway check 0xf78c70) mark a computation, which then keeps the day. Owners with flag bit 21 of [+0x2ee8]+0x80 (intel override) keep the day.",
     "params": {
       "rva": "0xf78e20",
       "size": 474,
@@ -22955,7 +22955,7 @@
     }
   },
   "pulse_spread": {
-    "note": "Backlog C7 (Melchior, M-60). Checked by tools/pulse_spread.py; see research/Event Pulses and AI Maths.md.",
+    "note": "Backlog C7. Checked by tools/pulse_spread.py; see research/Event Pulses and AI Maths.md.",
     "monthly_update": {
       "rva": "0x7c1f50",
       "size": 3880,
@@ -28293,7 +28293,7 @@
     "country_daily_update": "0x7bdd90"
   },
   "ai_threat_day_cache": {
-    "note": "Backlog C8 (Melchior, M-60). Checked by tools/threat_cache.py; see research/Event Pulses and AI Maths.md.",
+    "note": "Backlog C8. Checked by tools/threat_cache.py; see research/Event Pulses and AI Maths.md.",
     "threat": {
       "rva": "0xcb0e90",
       "size": 485,
@@ -31742,7 +31742,7 @@
     "margin_px": 256
   },
   "scripted_trigger_cache": {
-    "note": "Backlog C7 (Melchior, M-61). Checked by tools/scripted_trigger_cache.py; see research/Event Pulses and AI Maths.md.",
+    "note": "Backlog C7. Checked by tools/scripted_trigger_cache.py; see research/Event Pulses and AI Maths.md.",
     "evaluate": {
       "rva": "0x1af2f60",
       "size": 289,
@@ -35732,7 +35732,7 @@
     "blob_clone_size": "0x18"
   },
   "split_enablers": {
-    "note": "A7 option 1 (Caspar, C-102). Checked by tools/split_enablers.py; see research/Country Daily Split.md, A7.",
+    "note": "A7 option 1. Checked by tools/split_enablers.py; see research/Country Daily Split.md, A7.",
     "build": {
       "rva": "0x3c2510",
       "size": 264,
@@ -35830,7 +35830,7 @@
     ]
   },
   "ships_monthly": {
-    "note": "A6 target #4 (Caspar, C-102). CGameState::MonthlyUpdate's fleet loop 0x2fde70..0x2fdf63. Checked by tools/ships_monthly.py; see research/Serial Targets.md, target 4.",
+    "note": "A6 target #4. CGameState::MonthlyUpdate's fleet loop 0x2fde70..0x2fdf63. Checked by tools/ships_monthly.py; see research/Serial Targets.md, target 4.",
     "monthly_update": {
       "rva": "0x2fcfc0",
       "size": 6014,

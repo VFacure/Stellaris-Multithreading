@@ -42,7 +42,7 @@ template<class T> struct PageArray {
 // Main thread only: the monthly loop calls the hooks from CGameState::MonthlyUpdate.
 PageArray<Fleet> fleets;
 PageArray<FenceRange> fence;
-std::int64_t pass_day=0;   // the day key of the last pass (game_epoch.hpp, M-66); 0 before the first
+std::int64_t pass_day=0; // the day key of the last pass (game_epoch.hpp); 0 before the first
 std::unordered_set<const void*> updated, paired;
 
 std::mutex counts_guard;

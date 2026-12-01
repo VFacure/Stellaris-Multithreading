@@ -2,7 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// Redirected virtual calls (Balthazar; tooltip_cache.hpp is the first user). A reviewed six-byte indirect call
+// Redirected virtual calls (tooltip_cache.hpp is the first user). A reviewed six-byte indirect call
 // `call qword ptr [rax + disp32]` (FF 90 disp32) inside an engine routine becomes `call rel32 ; nop`, a direct call to
 // a relay `jmp qword ptr [rip] ; dq function` that this DLL places within 2 GB of the site. The engine still makes a
 // real call: the return address it pushes is site + 5, inside its own routine, so the routine's unwind data and a

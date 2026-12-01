@@ -76,7 +76,7 @@ the engine's call for it. Its failure mode is the one the dump shows.
 **What is not proven.** The minidump holds the victim, not the write. Whether a monthly pass frees a group it created
 or emptied before it returns was not traced through the pass's 22 callees. The engine's own vanilla runs that day went
 about 150 game years without this crash (the 50-year step A, and the roughly 100-year unmodded first attempt at step B).
-The modded runs had one crash in about 20 game years. The Star's 50-year run from the 2352 save is the check.
+The modded runs had one crash in about 20 game years. The reviewer's 50-year run from the 2352 save is the check.
 
 ## The fix
 

@@ -4,7 +4,7 @@ param(
     [string]$ReportPath = "$PSScriptRoot\..\research\validation.json",
     # The folder tools\build.ps1 -OutputDirectory wrote; its DLL is the one the report names.
     [string]$BuildDirectory = "$PSScriptRoot\..\build",
-    # Owner's order (BACKLOG.md testing policy): skip the owned-process injection test while Defender quarantines its
+    # Owner's order (the project's testing policy): skip the owned-process injection test while Defender quarantines its
     # test payload. The report records the test as skipped, not passed.
     [switch]$SkipInjectionTest
 )
@@ -87,7 +87,7 @@ try {
     Invoke-RecordedTest 'DLL build guards' "$out\guard_test.exe" @("$out\stellaris_mt.dll")
     if ($SkipInjectionTest) {
         $script:results += [ordered]@{name='owned-process injection'; feature=''; status='skipped'; exit_code=$null; executable=$null; inputs=@();
-                                      output="Skipped by the owner's order (BACKLOG.md testing policy): Defender quarantines the test payload."}
+                                      output="Skipped by the owner's order (the project's testing policy): Defender quarantines the test payload."}
         Save-Report
     } else {
         Invoke-RecordedTest 'owned-process injection' "$out\injection_test.exe" @("$out\smt_injection_fixture.exe", "$out\smt_injection_payload.dll")
@@ -98,18 +98,18 @@ try {
     Invoke-RecordedTest 'modifier scratch cache and original miss-path model' "$out\modifier_scratch_test.exe" @($BuildId, "$FixtureDirectory\modifier_scratch_kernel.bin") 'modifier_scratch'
     Invoke-RecordedTest 'native task observation' "$out\task_trace_test.exe" @($BuildId, "$FixtureDirectory\trace_entries.bin") 'task_trace'
     Invoke-RecordedTest 'define tuning: vanilla-only writes, reviewed thunks and readers, reader hooks' "$out\define_tuning_test.exe" @($BuildId, "$FixtureDirectory\define_tuning.bin") 'define_tuning'
-    # Weekly AI (Melchior): fixture from tools\extract_weekly_ai_fixtures.py.
+    # Weekly AI: fixture from tools\extract_weekly_ai_fixtures.py.
     Invoke-RecordedTest 'weekly AI: engine date helpers and is_at_war, human and at-war daily, AI on its weekday, refusal paths' "$out\weekly_ai_test.exe" @($BuildId, "$FixtureDirectory\weekly_ai_dates.bin", "$FixtureDirectory\weekly_ai_at_war.bin") 'weekly_ai'
     Invoke-RecordedTest 'weekly jobs: engine job pass and host resolver, AI colonies on their weekday, refusal paths' "$out\weekly_jobs_test.exe" @($BuildId, "$FixtureDirectory\weekly_jobs.bin") 'weekly_jobs'
-    # Research cadence (Caspar): no fixture; the engine routine's contract is checked by tools\verify_research_cadence.py.
+    # Research cadence: no fixture; the engine routine's contract is checked by tools\verify_research_cadence.py.
     Invoke-RecordedTest 'research cadence: human and at-war daily, AI on its weekday from kept values, refusal paths' "$out\research_cadence_test.exe" @($BuildId) 'research_cadence'
-    # Country write watch (Caspar): no fixture; the engine's candidates are checked by tools\country_write_watch.py. The test
+    # Country write watch: no fixture; the engine's candidates are checked by tools\country_write_watch.py. The test
     # runs the write-only mode itself and the mode with reads in a child process, because a process binds the watch once.
     Invoke-RecordedTest 'country write watch: accesses to other countries and watched globals logged and let through, pages restored, with and without reads' "$out\country_write_watch_test.exe" @($BuildId) 'country_write_watch'
-    # Safety net and research split (Caspar, A6): model countries and a model galaxy; no fixture.
+    # Safety net and research split (A6): model countries and a model galaxy; no fixture.
     Invoke-RecordedTest 'safety net: fenced runs kept or discarded and run serially, results equal the serial run, threads beside the pass wait' "$out\country_safety_net_test.exe" @() 'research_split'
     Invoke-RecordedTest 'research split: AI modifiers computed ahead on the net, lazy writers serial, humans and tooltips on the engine path, no pass in multiplayer' "$out\research_split_test.exe" @($BuildId) 'research_split'
-    # The net's sub-page fence and the country pieces on the split enablers (Caspar, A7 option 1): models; no fixture.
+    # The net's sub-page fence and the country pieces on the split enablers (A7 option 1): models; no fixture.
     Invoke-RecordedTest 'safety net owners: objects smaller than a page, each owned by one run, discarded own writes put back, results equal the serial run' "$out\safety_net_owner_test.exe" @() 'research_split'
     Invoke-RecordedTest 'country pieces: each AI empire piece runs ahead once a day with its own null messages, posts replayed in country order, streams, no pass in multiplayer' "$out\country_pieces_test.exe" @($BuildId) 'piece_diplomacy'
     Invoke-RecordedTest 'ships monthly: each fleet on the net as its run own range, cross-fleet writers serial, each call once a month, no pass in multiplayer' "$out\ships_monthly_test.exe" @($BuildId) 'ships_monthly'
@@ -119,124 +119,124 @@ try {
         # Country split: the engine's random entry, from the same extractor.
         Invoke-RecordedTest 'per-country random streams against the engine generator' "$out\country_rng_test.exe" @("$FixtureDirectory\country_random.bin")
     }
-    # Fleet line (Balthazar): fixture from tools\fleet_kernels.py --fixture.
+    # Fleet line: fixture from tools\fleet_kernels.py --fixture.
     Invoke-RecordedTest 'fleet and ship kernel observation' "$out\fleet_trace_test.exe" @($BuildId, "$FixtureDirectory\fleet_kernels.bin") 'fleet_trace'
-    # Code patches (Balthazar): fixture from tools\code_patches.py --fixture; one test covers both patch features.
+    # Code patches: fixture from tools\code_patches.py --fixture; one test covers both patch features.
     Invoke-RecordedTest 'code patches: fleet chunk clamp and combat participants copy, on the engine routines' "$out\code_patch_test.exe" @($BuildId, "$FixtureDirectory\code_patches.bin") 'combat_no_copy'
-    # AI code patches (Melchior): fixture from tools\ai_code_patches.py --fixture.
+    # AI code patches: fixture from tools\ai_code_patches.py --fixture.
     Invoke-RecordedTest 'AI code patches: war distance malus and monthly survey blacklist, on the engine windows' "$out\ai_code_patches_test.exe" @($BuildId, "$FixtureDirectory\ai_code_patches.bin") 'ai_war_distance'
-    # Mid-routine hooks (Melchior, M-58): no fixture; the framework runs on a routine of its own.
+    # Mid-routine hooks: no fixture; the framework runs on a routine of its own.
     Invoke-RecordedTest 'mid-routine hooks: registers, flags, xmm and rsp at the site, continuations, unwind, concurrent writes' "$out\mid_hook_test.exe" @()
-    # AI planner counters and C6 (Melchior): fixture from tools\ai_cadence.py --fixture.
+    # AI planner counters and C6: fixture from tools\ai_cadence.py --fixture.
     Invoke-RecordedTest 'AI cadence: the engine planner counters keep their days under the weekly gate; unmet empires plan monthly' "$out\ai_cadence_test.exe" @($BuildId, "$FixtureDirectory\ai_cadence.bin") 'ai_unmet_monthly'
-    # AI fixes on mid-routine hooks (Melchior): fixture from tools\ai_mid_fixes.py --fixture.
+    # AI fixes on mid-routine hooks: fixture from tools\ai_mid_fixes.py --fixture.
     Invoke-RecordedTest 'AI mid-routine fixes: idle colony ships, idle construction ships, boss threat floor, on the engine routines' "$out\ai_mid_fixes_test.exe" @($BuildId, "$FixtureDirectory\ai_mid_fixes.bin") 'ai_colony_ships'
-    # The AI build plan pair (Melchior): fixture from tools\ai_build_plan.py --fixture.
+    # The AI build plan pair: fixture from tools\ai_build_plan.py --fixture.
     Invoke-RecordedTest 'AI build plan: keep the plan through the month, pass over items the walk cannot order, on the engine walk' "$out\ai_build_plan_test.exe" @($BuildId, "$FixtureDirectory\ai_build_plan.bin") 'ai_build_plan_keep'
-    # The numeric fixes (Melchior, second word): fixture from tools\numeric_fixes.py --fixture.
+    # The numeric fixes (second word): fixture from tools\numeric_fixes.py --fixture.
     Invoke-RecordedTest 'Numeric fixes: AddResource keeps whole units in 64 bits, on the engine windows' "$out\numeric_fixes_test.exe" @($BuildId, "$FixtureDirectory\numeric_fixes.bin") 'numeric_resource_amount'
-    # The pulse spread (Melchior, C7, second word): fixture from tools\pulse_spread.py --fixture.
+    # The pulse spread (C7, second word): fixture from tools\pulse_spread.py --fixture.
     Invoke-RecordedTest 'Pulse spread: AI monthly and yearly country pulses on their own day, behind the engine call sites' "$out\pulse_spread_test.exe" @($BuildId, "$FixtureDirectory\pulse_spread.bin") 'pulse_spread'
-    # The AI threat day cache (Melchior, C8, second word): fixture from tools\threat_cache.py --fixture.
+    # The AI threat day cache (C8, second word): fixture from tools\threat_cache.py --fixture.
     Invoke-RecordedTest 'AI threat day cache: the threat sum kept per day for AI call sites, on the engine routine' "$out\threat_cache_test.exe" @($BuildId, "$FixtureDirectory\threat_cache.bin") 'ai_threat_day_cache'
-    # Coalesced modifier recalculation (Melchior, C4): the cascade gate's fixture, from tools\modifier_cascade_gate.py.
+    # Coalesced modifier recalculation (C4): the cascade gate's fixture, from tools\modifier_cascade_gate.py.
     Invoke-RecordedTest 'modifier coalesce: AI country nodes rebuilt once a day by the gate, children at most a day behind' "$out\modifier_coalesce_test.exe" @($BuildId, "$FixtureDirectory\modifier_cascade_gate.bin") 'modifier_coalesce'
-    # Render cap (Balthazar): fixture from tools\render_cap.py --fixture.
+    # Render cap: fixture from tools\render_cap.py --fixture.
     Invoke-RecordedTest 'render cap: the engine RenderFrame behind the cap, paused, running and resumed' "$out\render_cap_test.exe" @($BuildId, "$FixtureDirectory\render_cap.bin") 'render_cap'
-    # Combat skip-empty (Melchior): fixture from tools\combat_skip_empty.py --fixture.
+    # Combat skip-empty: fixture from tools\combat_skip_empty.py --fixture.
     Invoke-RecordedTest 'combat skip-empty: the engine combat map insert, plain and hooked, over random ticks' "$out\combat_skip_empty_test.exe" @($BuildId, "$FixtureDirectory\combat_skip_empty.bin") 'combat_skip_empty'
-    # Megastructure affordability cache (Melchior): fixture from tools\mega_afford_cache.py --fixture.
+    # Megastructure affordability cache: fixture from tools\mega_afford_cache.py --fixture.
     Invoke-RecordedTest 'megastructure affordability: the engine CanAfford behind the per-search cache, two threads' "$out\mega_afford_cache_test.exe" @($BuildId, "$FixtureDirectory\mega_afford_cache.bin") 'mega_afford_cache'
-    # Tick batching (Melchior): fixture from tools\tick_batch.py --fixture.
+    # Tick batching: fixture from tools\tick_batch.py --fixture.
     Invoke-RecordedTest 'tick batching: the engine CheckTick, plain and hooked, at every speed' "$out\tick_batch_test.exe" @($BuildId, "$FixtureDirectory\tick_batch.bin") 'tick_batch'
-    # Frame day batch (Balthazar, B-35): tick_batch's fixture (the engine CheckTick); tools\frame_day_batch.py checks the routines.
+    # Frame day batch: tick_batch's fixture (the engine CheckTick); tools\frame_day_batch.py checks the routines.
     Invoke-RecordedTest 'frame day batch: one GUI pass a day at the fastest speed, the engine CheckTick behind tick_batch, order and AI commands kept, budget and refusals' "$out\frame_day_batch_test.exe" @($BuildId, "$FixtureDirectory\tick_batch.bin") 'frame_day_batch'
     # Spam guard: fixture from tools\spam_guard.py --fixture (the engine ethics repair and its recount).
     Invoke-RecordedTest 'spam guard: heavy valid use never trips, spam is cut to its budget then lifted by an input change, a goal or a load; the engine ethics repair unchanged when it converges, cut after 64 passes when it spins' "$out\spam_guard_test.exe" @($BuildId, "$FixtureDirectory\spam_guard.bin") 'spam_guard'
-    # Income target rounds (Melchior): fixture from tools\income_target_rounds.py --fixture.
+    # Income target rounds: fixture from tools\income_target_rounds.py --fixture.
     Invoke-RecordedTest 'income target rounds: the engine CalculateIncomeTarget, plain and hooked, flat, nested and threaded' "$out\income_target_rounds_test.exe" @($BuildId, "$FixtureDirectory\income_target_rounds.bin") 'income_target_rounds'
-    # Fleet intel cache (Melchior): fixture from tools\fleet_intel_cache.py --fixture.
+    # Fleet intel cache: fixture from tools\fleet_intel_cache.py --fixture.
     Invoke-RecordedTest 'fleet intel cache: the engine intel lookup, plain and behind the search-scoped cache, two threads' "$out\fleet_intel_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_intel_cache.bin") 'fleet_intel_cache'
-    # mimalloc heap (Melchior): fixture from tools\heap_swap.py --fixture.
+    # mimalloc heap: fixture from tools\heap_swap.py --fixture.
     Invoke-RecordedTest 'mimalloc heap: the engine C runtime heap routines behind the hooks, old and new blocks, threads' "$out\heap_swap_test.exe" @($BuildId, "$FixtureDirectory\heap_swap.bin") 'mimalloc_heap'
-    # The engine's shared scripted trigger instances under one lock (C-108): a model of the load race, both ways.
+    # The engine's shared scripted trigger instances under one lock: a model of the load race, both ways.
     Invoke-RecordedTest 'mimalloc heap: shared trigger instances built on several threads wait for each other' "$out\instance_lock_test.exe" @() 'mimalloc_heap'
-    # Crash evidence (C-108): the dump is a complete minidump, and a held lock cannot freeze the process while it writes.
+    # Crash evidence: the dump is a complete minidump, and a held lock cannot freeze the process while it writes.
     Invoke-RecordedTest 'crash evidence: a complete minidump, written without freezing the process' "$out\crash_dump_test.exe" @()
-    # Freed-block guard (B-38): the diagnostic for the modded load crash, through the production heap hooks.
+    # Freed-block guard: the diagnostic for the modded load crash, through the production heap hooks.
     Invoke-RecordedTest 'freed-block guard: stores into freed blocks and past block ends caught and logged, threads' "$out\block_guard_test.exe" @() 'freed_block_guard'
-    # The engine's deferred modifier links (B-41): the link pass stores into live objects without the fix, into none with it.
+    # The engine's deferred modifier links: the link pass stores into live objects without the fix, into none with it.
     Invoke-RecordedTest 'mimalloc heap: the link pass stores through no link of a destroyed value, threads' "$out\modifier_links_test.exe" @() 'mimalloc_heap'
-    # Fleet power cache (Balthazar): fixture from tools\fleet_power_cache.py --fixture.
+    # Fleet power cache: fixture from tools\fleet_power_cache.py --fixture.
     Invoke-RecordedTest 'fleet power cache: the engine CalcMilitaryPower behind the GUI-site cache, differential' "$out\fleet_power_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_power_cache.bin") 'fleet_power_cache'
     Invoke-RecordedTest 'fleet upgrade cache: the upgrade button answer with the engine CString append, differential' "$out\fleet_upgrade_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_upgrade_cache.bin") 'fleet_upgrade_cache'
     Invoke-RecordedTest 'fleet reinforce throttle: the fleet manager expensive pass at most once a second' "$out\fleet_reinforce_throttle_test.exe" @($BuildId, "$FixtureDirectory\fleet_reinforce_throttle.bin") 'fleet_reinforce_throttle'
     Invoke-RecordedTest 'tooltip cache: the engine CString assign and reset behind the redirected provider calls, differential' "$out\tooltip_cache_test.exe" @($BuildId, "$FixtureDirectory\tooltip_cache.bin") 'tooltip_cache'
     Invoke-RecordedTest 'cursor path cache: the cursor and hover indicator CalcCanMoveTo answers, differential' "$out\cursor_path_cache_test.exe" @($BuildId, "$FixtureDirectory\cursor_path_cache.bin") 'cursor_path_cache'
     Invoke-RecordedTest 'ship daily: the engine per-ship update, experience and regen, plain and hooked, differential' "$out\ship_daily_test.exe" @($BuildId, "$FixtureDirectory\ship_daily.bin") 'ship_exp_idle'
-    # Fast save writer (Caspar): fixture from tools\save_writer.py --fixture.
+    # Fast save writer: fixture from tools\save_writer.py --fixture.
     Invoke-RecordedTest 'fast save writer: the engine writer routines, plain and hooked, over random save text' "$out\save_writer_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_fast_writer'
-    # Save sections (Melchior, M-65): the save split and the save watch, over the same fixture (the engine's writer routines).
+    # Save sections: the save split and the save watch, over the same fixture (the engine's writer routines).
     Invoke-RecordedTest 'save split and save watch: splice, section hook path, split saves equal the serial save after a verifying save, refusals; each save section in its own window' "$out\save_sections_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_split'
-    # The world stop (Melchior, M-67): no fixture; its cases run in a child process with a 60 s limit.
+    # The world stop: no fixture; its cases run in a child process with a 60 s limit.
     Invoke-RecordedTest 'world stop: a read into a read-only page fails, and never while the world is stopped; heap and loader lock holders, the watchdog, threads started meanwhile, a thread inside a long read' "$out\world_stop_test.exe" @()
-    # The game epoch (Melchior, M-66): no fixture; tools\game_epoch.py checks its two routines against the executable.
+    # The game epoch: no fixture; tools\game_epoch.py checks its two routines against the executable.
     Invoke-RecordedTest 'game epoch: the load and new-game entries move it with every argument kept; a backwards day and another game state move it once' "$out\game_epoch_test.exe" @($BuildId)
     Invoke-RecordedTest 'save sections: the 71 section runs match the executable, wrong manifests caught, the save verdicts need a watched window' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_save_sections.py")
-    Invoke-RecordedTest "I9 Star's go: step C's verdicts as star_go.json, only clean pieces with a window and clean save sections, untrustworthy runs switch nothing on" "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_star_go.py")
-    # Single pop-job pass (Caspar): fixture from tools\pop_jobs_single_pass.py --fixture.
+    Invoke-RecordedTest "I9 the reviewer's go: step C's verdicts as star_go.json, only clean pieces with a window and clean save sections, untrustworthy runs switch nothing on" "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_star_go.py")
+    # Single pop-job pass: fixture from tools\pop_jobs_single_pass.py --fixture.
     Invoke-RecordedTest 'single pop-job pass: the engine daily caller, two passes plain and one hooked' "$out\pop_jobs_single_pass_test.exe" @($BuildId, "$FixtureDirectory\pop_jobs_single_pass.bin") 'pop_jobs_single_pass'
-    # Fast save formats (Caspar): fixture from tools\save_format.py --fixture.
+    # Fast save formats: fixture from tools\save_format.py --fixture.
     Invoke-RecordedTest 'fast save formats: the engine printf thunks, plain and hooked, against the C runtime' "$out\save_format_test.exe" @($BuildId, "$FixtureDirectory\save_format.bin") 'save_fast_format'
-    # Modifier cascade gate (Caspar): fixture from tools\modifier_cascade_gate.py --fixture.
+    # Modifier cascade gate: fixture from tools\modifier_cascade_gate.py --fixture.
     Invoke-RecordedTest 'modifier cascade gate: the engine rebuild and site routines, cascades only on changed content' "$out\modifier_cascade_gate_test.exe" @($BuildId, "$FixtureDirectory\modifier_cascade_gate.bin") 'modifier_cascade_gate'
-    # Allocation cache (Caspar): fixture from tools\alloc_cache.py --fixture.
+    # Allocation cache: fixture from tools\alloc_cache.py --fixture.
     Invoke-RecordedTest 'allocation cache: the engine operator new and free on a counted heap, reuse on one thread and on eight' "$out\alloc_cache_test.exe" @($BuildId, "$FixtureDirectory\alloc_cache.bin") 'alloc_cache'
-    # Colony monthly batch (Caspar): fixture from tools\colony_monthly_batch.py --fixture.
+    # Colony monthly batch: fixture from tools\colony_monthly_batch.py --fixture.
     Invoke-RecordedTest 'colony monthly batch: the engine rebuild, clear, invalidate and site routines, passes plain and hooked against a model' "$out\colony_batch_test.exe" @($BuildId, "$FixtureDirectory\colony_monthly_batch.bin") 'colony_monthly_batch'
-    # Pop-job node batch (Caspar): fixture from tools\pop_jobs_node_batch.py --fixture.
+    # Pop-job node batch: fixture from tools\pop_jobs_node_batch.py --fixture.
     Invoke-RecordedTest 'pop-job node batch: the engine promotion code, two forced rebuilds plain and none hooked' "$out\pop_jobs_node_batch_test.exe" @($BuildId, "$FixtureDirectory\pop_jobs_node_batch.bin") 'pop_jobs_node_batch'
-    # Flag scan (Caspar): fixture from tools\flag_scan.py --fixture.
+    # Flag scan: fixture from tools\flag_scan.py --fixture.
     Invoke-RecordedTest 'flag scan: the engine has-flag evaluator and daily flag update, plain and hooked, differential' "$out\flag_scan_test.exe" @($BuildId, "$FixtureDirectory\flag_scan.bin") 'flag_simd'
-    # Logistics class cache (Balthazar): fixture from tools\logistics_cache.py --fixture.
+    # Logistics class cache: fixture from tools\logistics_cache.py --fixture.
     Invoke-RecordedTest 'logistics class cache: the engine class routine at the pass site and elsewhere, per run, differential' "$out\logistics_cache_test.exe" @($BuildId, "$FixtureDirectory\logistics_cache.bin") 'logistics_class_cache'
-    # Path cache (Balthazar): fixture from tools\path_cache.py --fixture.
+    # Path cache: fixture from tools\path_cache.py --fixture.
     Invoke-RecordedTest 'path cache: the engine path request at every fleet and ETA site behind the day cache, the ETA throttle and paths kept across days (writers, live marker), differential' "$out\path_cache_test.exe" @($BuildId, "$FixtureDirectory\path_cache.bin") 'path_day_cache'
-    # Galaxy map off-screen skip (Balthazar): fixture from tools\galaxy_offscreen.py --fixture.
+    # Galaxy map off-screen skip: fixture from tools\galaxy_offscreen.py --fixture.
     Invoke-RecordedTest 'galaxy off-screen skip: the engine system entry prepare and update over panning frames, off-screen work skipped, returns refreshed' "$out\galaxy_offscreen_test.exe" @($BuildId, "$FixtureDirectory\galaxy_offscreen.bin") 'galaxy_offscreen_skip'
-    # AI weight cache (Caspar): fixture from tools\ai_weight_cache.py --fixture.
+    # AI weight cache: fixture from tools\ai_weight_cache.py --fixture.
     Invoke-RecordedTest 'AI weight cache: the engine weight routine inside its country AI update, repeats remembered, differential' "$out\ai_weight_cache_test.exe" @($BuildId, "$FixtureDirectory\ai_weight_cache.bin") 'ai_weight_cache'
-    # Rule and opinion caches (Caspar): fixture from tools\ai_update_caches.py --fixture.
+    # Rule and opinion caches: fixture from tools\ai_update_caches.py --fixture.
     Invoke-RecordedTest 'rule and opinion caches: game rules and opinions inside the engine country AI update, repeats remembered, differential' "$out\ai_update_caches_test.exe" @($BuildId, "$FixtureDirectory\ai_update_caches.bin") 'rule_cache'
-    # Scripted trigger cache (Melchior, C7, second word): fixture from tools\scripted_trigger_cache.py --fixture.
+    # Scripted trigger cache (C7, second word): fixture from tools\scripted_trigger_cache.py --fixture.
     Invoke-RecordedTest 'scripted trigger cache: the engine scripted trigger evaluation inside its country AI update, repeats remembered, differential' "$out\scripted_trigger_cache_test.exe" @($BuildId, "$FixtureDirectory\scripted_trigger_cache.bin") 'scripted_trigger_cache'
     Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard' "$out\parallel_pool_test.exe" @()
     Invoke-RecordedTest 'country split: one pass per country, serial replay in order, streams, failure' "$out\country_split_test.exe" @()
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.
     Invoke-RecordedTest 'trace protocol, overlap analysis and owned-process capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_task_trace.py", "$out\task_trace_test.exe")
-    # The owner's one-sitting kit (Melchior, I7): a dry run against a stand-in game and injector; never the real game.
+    # The owner's one-sitting kit (I7): a dry run against a stand-in game and injector; never the real game.
     Invoke-RecordedTest 'owner sitting kit: dry sitting on a stand-in game, exact day windows, injections, the player install through the loader, restore verified by hash' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_owner_sitting.py", $out)
-    # The release folder (Melchior, I4, M-69): the three player files, SHA256SUMS and the readme from a tested build.
+    # The release folder (I4): the three player files, SHA256SUMS and the readme from a tested build.
     Invoke-RecordedTest 'release folder: the build''s three player files, SHA256SUMS and the readme, only from a build with a passing suite record' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_package_release.py")
     Invoke-RecordedTest 'profiling report on a synthetic capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_profile_report.py")
-    # B-35 (Balthazar): the modded-against-vanilla main thread per game day, by function and call site (tools\hotspot_compare.py).
+    # an earlier change: the modded-against-vanilla main thread per game day, by function and call site (tools\hotspot_compare.py).
     Invoke-RecordedTest 'hotspot comparison: main-thread cycles per game day, two synthetic sitting steps' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_hotspot_compare.py")
-    # The merged build (Caspar, I2): the release defaults the loader and the injector start, and every feature together
+    # The merged build (I2): the release defaults the loader and the injector start, and every feature together
     # on both reviewed builds with no double detour and no overlapping write (tools\hook_overlaps.py).
     Invoke-RecordedTest 'merged build: release defaults written and read, every feature together without a double detour or an overlapping write' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_merged_build.py", $out)
-    # I8 (Balthazar, B-34): the lifecycle audit of the DLL's sources (tools\lifecycle_audit.py): threads, unloading, the latch's undo, the detour queue.
+    # I8: the lifecycle audit of the DLL's sources (tools\lifecycle_audit.py): threads, unloading, the latch's undo, the detour queue.
     Invoke-RecordedTest 'I8 lifecycle audit: threads, no unloading, the latch undoes every change kind, detours queued and applied together' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_lifecycle_audit.py", $out)
-    # I3 (Melchior): the shipped DLL and loader touch no script, defines, localisation or mod file (tools\i3_audit.py).
+    # I3: the shipped DLL and loader touch no script, defines, localisation or mod file (tools\i3_audit.py).
     Invoke-RecordedTest 'I3 audit: the shipped binaries read and write only their own files and name no script path' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_i3_audit.py", $out)
-    # A8, first half (Melchior, M-64): the AI, message and save facts research\Main Thread Offload.md rests on (tools\main_thread_offload.py).
+    # A8, first half: the AI, message and save facts research\Main Thread Offload.md rests on (tools\main_thread_offload.py).
     Invoke-RecordedTest 'A8 main-thread map: AI updates on the job system, AI messages discarded, the save sections listed' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_main_thread_offload.py")
-    # Delivery (Melchior, I4): the settings file, the multiplayer latch, the installer on fake game folders, the loader in a
+    # Delivery (I4): the settings file, the multiplayer latch, the installer on fake game folders, the loader in a
     # stand-in game, and the installer's command line. Never the real game folder.
     Invoke-RecordedTest 'settings file: one name per feature bit, fail-closed reader, round trips, upgrades' "$out\settings_file_test.exe" @()
     Invoke-RecordedTest 'multiplayer latch: single-player idle, multiplayer or unknown shuts every feature off once' "$out\multiplayer_latch_test.exe" @()
     Invoke-RecordedTest 'installer: refusals, install, upgrade, rollback, uninstall, foreign files, undone failures (fake game folder)' "$out\installer_test.exe" @()
     Invoke-RecordedTest 'loader: forwards every winmm export, starts the chosen features at WinMain after the C runtime (a stand-in that starts like the game), refusals and unknown starts start nothing' "$out\loader_test.exe" @("$out\winmm.dll")
-    # The loader's start (Caspar, C-106, I10): the finder on the real game's start-up bytes, from tools\loader_start.py --fixture.
+    # The loader's start (I10): the finder on the real game's start-up bytes, from tools\loader_start.py --fixture.
     if (Test-Path -LiteralPath "$FixtureDirectory\loader_start.bin") {
         Invoke-RecordedTest 'loader start: the finder answers the game''s WinMain from its entry point, and 0 for every broken rule' "$out\game_start_test.exe" @($BuildId, "$FixtureDirectory\loader_start.bin")
         Invoke-RecordedTest 'loader start: SMT_Initialize refuses before the game''s C runtime (runtime_not_started), on the proved heap global' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_loader_start.py", $FixtureDirectory)

@@ -217,7 +217,7 @@ int main(int argc,char** argv) {
         at<std::uint64_t>(fleet(0),f_update)=at<std::uint64_t>(fleet(0),f_update)-1;
         at<std::uint64_t>(fleet(0),f_far)=at<std::uint64_t>(fleet(0),f_far)-1;
     }
-    // M-66: a load in the middle of a month's day. The old game's pass ran every fleet ahead, but only three called in
+    // an earlier change: a load in the middle of a month's day. The old game's pass ran every fleet ahead, but only three called in
     // before the load. The new game, on the same day count with its fleets at the same addresses, must update each fleet
     // once, and not take the old game's pass as its own.
     {

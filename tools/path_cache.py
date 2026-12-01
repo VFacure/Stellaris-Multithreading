@@ -167,7 +167,7 @@ def walks_selection(binary, rva, idler):
 
 
 def find_route_sites(binary, sites, eta):
-    """route_line_throttle (B-33): the fleet sites whose routine is called by a routine that walks the idler's selection,
+    """route_line_throttle: the fleet sites whose routine is called by a routine that walks the idler's selection,
     directly or through one routine between. The idler global is the one the ETA routine reads its selection from."""
     code = body(binary, eta, routine_size(binary, eta))
     # The idler: the global loaded into a register that the next instructions read the selection count through.
@@ -345,7 +345,7 @@ def discover(binary, manifest):
              (('request', request), ('context', context), ('insert', insert), ('builder', builder), ('owner_changed', handler))}
     found.update(fields)
     found.update(eta_max_age_ms=ETA_MAX_AGE_MS, max_waypoints=MAX_WAYPOINTS, sites=sites, eta_sites=eta_sites)
-    # path_keep_days (B-32): what the search reads, its writers and its live routines (tools/path_keep.py).
+    # path_keep_days: what the search reads, its writers and its live routines (tools/path_keep.py).
     keep, keep_evidence = keep_discover(binary, search, manifest['weekly_ai'])
     found.update(keep)
     found['route_sites'] = route_sites

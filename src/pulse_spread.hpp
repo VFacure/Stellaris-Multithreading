@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature2::pulse_spread (Melchior, M-60; backlog C7). Engine side only: no event, on_action or script file changes.
+// Feature2::pulse_spread (backlog C7). Engine side only: no event, on_action or script file changes.
 //
 // The engine fires `on_monthly_pulse_country` for every country on the first day of each month (CCountry::
 // MonthlyUpdateSerial) and `on_yearly_pulse_country` for every country on the first day of each year (the yearly

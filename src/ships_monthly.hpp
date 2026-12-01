@@ -3,7 +3,7 @@
 #include "country_safety_net.hpp"
 #include <cstdint>
 
-// Ships monthly (Feature2::ships_monthly, Caspar, A6 target #4): CGameState::MonthlyUpdate's per-fleet work runs on the
+// Ships monthly (Feature2::ships_monthly, the first agent, A6 target #4): CGameState::MonthlyUpdate's per-fleet work runs on the
 // safety net, one run per fleet, at the first fleet's turn in the monthly loop.
 //
 // The loop walks the game state's fleet ids and, for every live fleet, calls the fleet update, then (when the owner's

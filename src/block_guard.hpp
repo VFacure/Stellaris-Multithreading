@@ -2,12 +2,12 @@
 #include <cstddef>
 #include <cstdint>
 
-// Feature2::freed_block_guard (Balthazar, B-38, B-39): a diagnostic for the modded load crash (research/B-38 Trigger Node
-// Writer.md, research/B-39 Guard Blind Spot.md). With the 61-mod playset, something stores a 32-bit running count
+// Feature2::freed_block_guard: a diagnostic for the modded load crash (research/an earlier change Trigger Node
+// Writer.md, research/an earlier change Guard Blind Spot.md). With the 61-mod playset, something stores a 32-bit running count
 // (about 0x1e8xx) into a live object: the low half of a node's children pointer, or of another object's vtable. Every
 // field hit lies at an address that is 0x80 past a multiple of 0x200. mimalloc hands a freed block out again at once,
 // so a store through a pointer the engine (or this DLL) kept after a free lands in whatever lives there next. The
-// writer was named with this guard (B-40, B-41): Init Game's modifier link pass, now kept exact by modifier_links.hpp.
+// writer was named with this guard: Init Game's modifier link pass, now kept exact by modifier_links.hpp.
 //
 // With this bit on, every block that mimalloc_heap serves is watched after its free, in one of two ways:
 //

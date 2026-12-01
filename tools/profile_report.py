@@ -43,7 +43,7 @@ PHASE_OF = {
 }
 UNATTRIBUTED = 'unattributed'
 
-# Which backlog tasks (BACKLOG.md) work on each phase, and which feature bits replace each named routine.
+# Which backlog tasks work on each phase, and which feature bits replace each named routine.
 BACKLOG_FOR_PHASE = {
     'modifier update': ['C4', 'A3'],
     'economy': ['C3', 'A3'],

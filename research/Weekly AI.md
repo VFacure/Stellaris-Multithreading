@@ -84,7 +84,7 @@ country-AI vtable.
 tick, so the answer is the same all day, from any thread. The predicate takes no lock, allocates nothing and writes
 nothing.
 
-**Seam with the first agent.** Agreed by message, recorded in `SESSION_STATE.md`. This feature never hooks the
+**Seam with the first agent.** Agreed by message, recorded in the project's history. This feature never hooks the
 per-country daily loop `0x2fa590..0x2fa708`, its call `0x2fa6d9` or `CCountry::DailyUpdate` `0x7bdd90`; those are
 The first agent's. His parallel pre-pass may call `ai_cadence_skip(country)` read-only. An earlier change
 row 4 will call it the same way.
@@ -137,7 +137,7 @@ row 4 will call it the same way.
   - cadence 6.
 - **Suite** on `build-melchior\` (DLL `cd8cfa50…6b6a5e`): every group passed except two. The adapter table fails on
   the 4.4.6 pin, waiting for the in-flight bits 4096/8192 (his edit, he was told). The owned-process injection
-  test was skipped (Star's order). Report: `research/private/4_6_0_6b23d65a/validation_build-melchior.json`.
+  test was skipped (The reviewer's order). Report: `research/private/4_6_0_6b23d65a/validation_build-melchior.json`.
 
 ## Risks
 

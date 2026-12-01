@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature income_target_rounds (bit 2^30, Melchior). Adopted from stellaris-engine-fixes by Anodarai (MIT,
+// Feature income_target_rounds (bit 2^30, the third agent). Adopted from stellaris-engine-fixes by Anodarai (MIT,
 // `fast_income_target`); re-implemented here.
 //
 // CAIEconomicPlan::CalculateIncomeTarget adds the income of the plan's scaling subplans to the total, round after round,

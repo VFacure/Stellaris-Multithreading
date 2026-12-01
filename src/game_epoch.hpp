@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// The game epoch (Melchior, M-66; backlog I8): how many game states this process has seen. Loading another save or
+// The game epoch (backlog I8): how many game states this process has seen. Loading another save or
 // starting a new game in the same process can reuse the old game's addresses and ids for other objects, and can repeat
 // its day count. A cache that keeps an answer past one call stamps it with the epoch (game_day_key, or game_epoch), so an
 // answer made in an earlier game state is never served, whatever the new one reuses.

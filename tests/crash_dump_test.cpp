@@ -1,4 +1,4 @@
-// Crash evidence (crash_dump.hpp): the dump is complete, and a lock another thread holds only delays it (C-108).
+// Crash evidence (crash_dump.hpp): the dump is complete, and a lock another thread holds only delays it.
 //
 // The modded boot crash left a 10.6 MB stellaris_mt_crash.dmp whose stream directory was never written (dbghelp's
 // MiniDumpWriteDump, run inside the game), and the game froze. That freeze is not reproduced here: dbghelp completes
@@ -8,7 +8,7 @@
 // read as a minidump: every stream in the directory, the exception and its address, the
 // faulting thread's context, its stack from the stack pointer (holding the faulting routine's return address), and the
 // module list with the child itself. It must also keep the last page of a writable section that VirtualQuery sees as
-// more regions than the dump has records (B-39: the modded crash dumps lost the game's data that way). A heap report's
+// more regions than the dump has records (the modded crash dumps lost the game's data that way). A heap report's
 // dump, written while the process goes on, must read the same way, without an exception and with the reported block's
 // memory.
 // Usage: crash_dump_test.exe                 (the test)
@@ -218,10 +218,10 @@ int wmain(int argc, wchar_t** argv) {
         CloseHandle(process.hProcess);
         check(waited == WAIT_OBJECT_0 && ms < 30000,
               "a fault while another thread holds the loader's and the process heap's locks must end the process within "
-              "seconds (C-108)");
+              "seconds");
         check(code == 0xC0000005u, "the child dies of its own access violation");
         const Dump d = parse(read_file(folder + L"stellaris_mt_crash.dmp"));
-        check(d.ok, "the crash dump reads as a minidump: its directory, system, thread, modules and memory (C-108)");
+        check(d.ok, "the crash dump reads as a minidump: its directory, system, thread, modules and memory");
         if (d.ok) {
             const auto* exe = module_named(d, L"crash_dump_test.exe");
             check(exe != nullptr, "the module list names the child");
@@ -249,7 +249,7 @@ int wmain(int argc, wchar_t** argv) {
                   "the system stream names x64 Windows");
             const std::uint64_t mark[2] = {tail_mark(child_id, 0), tail_mark(child_id, 1)};
             check(d.bytes.find(std::string(reinterpret_cast<const char*>(mark), sizeof(mark))) != std::string::npos,
-                  "the dump keeps the last page of a writable section split into more regions than it has records (B-39: "
+                  "the dump keeps the last page of a writable section split into more regions than it has records ("
                   "the modded crash dumps lost the game's data and most of the DLL's)");
         }
         check(read_file(folder + L"stellaris_mt_crash.log").find("crash: exception 0xc0000005") != std::string::npos,

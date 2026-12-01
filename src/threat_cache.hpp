@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature2::ai_threat_day_cache (Melchior, M-60; backlog C8: cheaper approximate AI maths).
+// Feature2::ai_threat_day_cache (backlog C8: cheaper approximate AI maths).
 //
 // The engine's system threat sum (out, system, country, mode) walks every fleet in a system and adds the hostile
 // military power estimate of each for that country. The AI asks it from nine call sites (system hostility, which 22 AI
@@ -13,7 +13,7 @@
 // table only when the country is an AI, the session is single player, and the call comes from one of the reviewed AI
 // call sites (its return address). The script trigger `hostile_military_power`, every other caller and every human
 // country get the engine's routine. Within a day a cached answer can be older than the fleets' last move: inexact AI
-// maths, which the owner accepts (BACKLOG.md). Nothing is kept across days, and no state is written to a save.
+// maths, which the owner accepts. Nothing is kept across days, and no state is written to a save.
 namespace smt {
 // True when the routine and every call site hold their reviewed bytes (feature requested), or the feature is not
 // requested.

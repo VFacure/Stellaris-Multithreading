@@ -1,4 +1,4 @@
-"""Extract the private fixtures of the parallel line (Caspar, bits 128 and up) for one reviewed build. Static only.
+"""Extract the private fixtures of the parallel line (bits 128 and up) for one reviewed build. Static only.
 
     python tools/extract_parallel_fixtures.py --manifest research/builds/<id>/manifest.json --exe <stellaris.exe>
                                               --output research/private/<id>

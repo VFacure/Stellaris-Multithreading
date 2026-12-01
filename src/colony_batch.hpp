@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature colony_monthly_batch (Caspar; adopted from stellaris-perf by Yidhar, MIT: colony_monthly_batch, their
+// Feature colony_monthly_batch (adopted from stellaris-perf by Yidhar, MIT: colony_monthly_batch, their
 // default mode). A colony's monthly pass applies growth, migration, assembly and decline one pop group at a time. The
 // amounts were computed before the pass. Every change invalidates the colony's modifier node, and the next reader
 // rebuilds it: the triggers of the events the change fires, the refresh the engine forces after each change, a new pop
@@ -54,7 +54,7 @@ std::uint64_t colony_cached_values_entry(void* colony, void* modifier);
 std::uint64_t colony_monthly_pass_entry(void* colony, void* demography, void* randoms, void* unused);
 void modifier_flush_entry(void* manager);
 
-// Feature pop_jobs_node_batch (Caspar; adopted from stellaris-perf by Yidhar, MIT: pop_jobs_node_batch, their default
+// Feature pop_jobs_node_batch (adopted from stellaris-perf by Yidhar, MIT: pop_jobs_node_batch, their default
 // mode). When the pop-job assignment promotes pops into a pop group it had to create, the engine rebuilds the source
 // group's node and the new group's node at once. Each of those rebuilds the colony's and the planet's node first.
 // With this feature the two rebuild calls at the reviewed sites are skipped. The nodes stay dirty, and their next

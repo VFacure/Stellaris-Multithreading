@@ -204,7 +204,7 @@ int main(int argc,char** argv) {
         check(smt::research_split_value(status(2),field<std::uint32_t>(2,w.country_id_offset),120,0,&out) && out==truth(2,0,120),"an empire at war was computed ahead yesterday");
         check(!smt::research_split_value(status(2),field<std::uint32_t>(2,w.country_id_offset),121,0,&out),"yesterday's values are not today's");
     }
-    // M-66: another save loads on day count 120, its research status objects at the same addresses and its empires under
+    // an earlier change: another save loads on day count 120, its research status objects at the same addresses and its empires under
     // the same ids. The values computed ahead for the old game are never served once the game epoch has moved.
     {
         std::int64_t out=0;

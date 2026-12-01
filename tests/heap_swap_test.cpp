@@ -9,12 +9,12 @@
 // and shrinking; free(NULL) does nothing; msize(NULL) takes the engine's invalid-parameter path; _realloc_base's own
 // calls to _malloc_base and _free_base reach the hooks; four threads allocating and freeing each other's blocks.
 //
-// The player path (C-107): the loader starts the swap at WinMain, before the game makes its threads. 512 threads made
+// The player path: the loader starts the swap at WinMain, before the game makes its threads. 512 threads made
 // after the swap, eight at a time, free, size and reallocate blocks of the old heap and each other's, and exit with a
 // fiber-local callback that frees and allocates after mimalloc's own thread exit, as the C runtime's per-thread data
 // does. mimalloc's free list checks must report nothing. Then a write into a freed block (the 2026-11-29 crash): the
 // allocations that follow must go on, the corruption must be reported with the block's address, where that block was
-// freed (B-37: the engine routine's return address, and the bytes written), and a heap dump must be written. A block
+// freed (the engine routine's return address, and the bytes written), and a heap dump must be written. A block
 // realloc moves must be remembered as freed by the routine that grew it. A child process that faults must leave
 // stellaris_mt_crash.dmp and a line naming the fault.
 // Usage: heap_swap_test.exe <build-id> <heap_swap.bin>
@@ -56,7 +56,7 @@ static void map_os_error(unsigned long) {}
 static std::atomic<long> reports{0}, faults{0};
 static std::atomic<std::uintptr_t> faulted_block{0};
 static char last_report[640];
-static char site_report[640];  // the free site line (B-37), which follows mimalloc's own
+static char site_report[640]; // the free site line, which follows mimalloc's own
 static void count_report(const char* line) {
     ++reports;
     if (std::strncmp(line, "mimalloc: error:", 16) == 0 || !std::strstr(line, "the block at"))
@@ -65,7 +65,7 @@ static void count_report(const char* line) {
     smt::crash_note(line);
 }
 
-// The engine routine that frees and reallocates in the free site case (B-37): its return addresses are the sites the
+// The engine routine that frees and reallocates in the free site case: its return addresses are the sites the
 // report must name. Not inlined, so they lie inside these functions.
 using FreeRoutine = void (*)(void*);
 using ReallocRoutine = void* (*)(void*, std::size_t);
@@ -91,7 +91,7 @@ static void count_fault(std::uintptr_t block) {
 // Without the free list checks, mi_malloc follows the overwritten link and faults; this names that failure.
 static LONG CALLBACK fail_on_fault(EXCEPTION_POINTERS* pointers) {
     if (pointers->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION) return EXCEPTION_CONTINUE_SEARCH;
-    std::fprintf(stderr, "FAIL: an allocation after a write into a freed block faulted (C-107, exception at %p)\n",
+    std::fprintf(stderr, "FAIL: an allocation after a write into a freed block faulted (exception at %p)\n",
                  pointers->ExceptionRecord->ExceptionAddress);
     std::fflush(stderr);
     TerminateProcess(GetCurrentProcess(), 1);
@@ -414,7 +414,7 @@ int main(int argc, char** argv) {
     check(reports == 0 && faults == 0 && smt::heap_swap_corruptions() == 0,
           std::string("mimalloc's free list checks found nothing on the player path: ") + last_report);
 
-    // A write into a freed block (C-107). On a thread of its own, so the page is that thread's alone.
+    // A write into a freed block. On a thread of its own, so the page is that thread's alone.
     AddVectoredExceptionHandler(1, &fail_on_fault);
     std::uintptr_t written_block = 0;
     std::atomic<int> after{0};
@@ -438,7 +438,7 @@ int main(int argc, char** argv) {
     check(faults == 1 && smt::heap_swap_corruptions() == 1, "the corrupted free list entry is reported once");
     check(faulted_block == written_block, "the report names the block that was written into");
     check(std::strstr(last_report, "corrupted free list entry") != nullptr, std::string("the report says what it found: ") + last_report);
-    // B-37: the report names where the written block was freed, and what the writer left in it.
+    // an earlier change: the report names where the written block was freed, and what the writer left in it.
     std::uintptr_t site = 0;
     check(smt::heap_swap_free_site(written_block, site) && site_inside(site, reinterpret_cast<const void*>(&engine_routine_frees)),
           "a thread remembers the engine routine that freed the written block");

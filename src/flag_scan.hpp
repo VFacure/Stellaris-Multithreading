@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Two features on the engine's flag container (Caspar; adopted from stellaris-perf by Yidhar, MIT: flag_simd and
+// Two features on the engine's flag container (adopted from stellaris-perf by Yidhar, MIT: flag_simd and
 // flag_expiry_skip). A flag container keeps its flag ids, 16 bits each, in an unordered array, with one entry of days
 // left per flag: a number above -1 for a timed flag.
 //

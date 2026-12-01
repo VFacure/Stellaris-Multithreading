@@ -1,9 +1,9 @@
-// The save's sections (Melchior, M-65; save_split.hpp): the save split and the write watch's `save` windows.
+// The save's sections (save_split.hpp): the save split and the write watch's `save` windows.
 //
 //   save_sections_test <build-id> <save_writer.bin>           splice, mid-routine path, split, then itself with `watch`
 //   save_sections_test <build-id> <save_writer.bin> watch     the save watch alone (a process binds the watch once)
 //
-// The engine's own memory-file and writer routines run here, relocated out of the executable (Caspar's save writer
+// The engine's own memory-file and writer routines run here, relocated out of the executable (the save writer
 // fixture), behind the fast save writer's production hooks, as in the game. A model gamestate writer writes a header
 // and model sections through them: each section is an object whose slot-1 Write writes its own entries (keys, tokens,
 // quoted and escaped strings, long texts that make the blob grow, nested depth). Checked:
@@ -20,7 +20,7 @@
 //   4. `watch`: each section runs in its own window; a section's store into a watched global is logged under the
 //      candidate "save" with the section's key and site, and lands; the section's own output is not logged; the start
 //      line says `save`; the injector's word `save` alone is a valid choice. The rest of the process is stopped for each
-//      window (world_stop.hpp, M-67): another thread stands still inside a section and runs again after the save, and
+// window (world_stop.hpp): another thread stands still inside a section and runs again after the save, and
 //      the save's line in stellaris_mt_save_watch.jsonl counts four watched sections, four stops, none refused or
 //      resumed early.
 #define WIN32_LEAN_AND_MEAN
@@ -499,7 +499,7 @@ int main(int argc, char** argv) {
         const std::string plain = run_save(save, false);
         save.sections[2].vtable = storing_vtable;
         *reinterpret_cast<std::uint32_t*>(image + 0x2008) = 0;
-        // Section 3 ("fleet") samples another thread inside its window: with the world stopped it stands still (M-67).
+        // Section 3 ("fleet") samples another thread inside its window: with the world stopped it stands still.
         static std::atomic<long long> ticks{0};
         static std::atomic<bool> ticking{true};
         static bool stopped_inside = false, still_inside = false;

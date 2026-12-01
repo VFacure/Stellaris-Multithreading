@@ -136,7 +136,7 @@ void run_job(void*, std::size_t index) {
 }
 
 // The watch's own ranges for a section: what it writes as its output. The rest of the process is stopped for the window
-// (world_stop.hpp, M-67): with the heap fence, a system call another thread makes into a fenced page fails, which is what
+// (world_stop.hpp): with the heap fence, a system call another thread makes into a fenced page fails, which is what
 // killed the game in the owner's sitting. A stop that is refused runs the section without a window: it is then never
 // listed as watched.
 std::uintptr_t watched_call(std::size_t section, void* object, void* writer, SectionWrite write) noexcept {

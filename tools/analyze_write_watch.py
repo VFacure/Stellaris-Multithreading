@@ -9,7 +9,7 @@ the game is given the start of its routine (from the executable's unwind table);
 
 With the heap fence (choice `heap`, A7) the log also holds writes into the game's own data (`image`, by RVA), into
 heap memory the run did not allocate (`heap`) and into blocks it allocated itself (`own`). Own blocks are the run's:
-they are reported apart and do not count against it. So is `owned` memory (C-104): the objects the subject's lists
+they are reported apart and do not count against it. So is `owned` memory: the objects the subject's lists
 name (a project, a situation) and the watching thread's own scratch pool, which the window found before the run
 started (src/country_owned.hpp); an object another country's list names too stays `heap`. A region the system would not
 let the fence protect is an `unfenced` line: the summary lists them under `unfenced`, a hole in the picture, not a write. Accesses by other threads during a window are reported apart
@@ -23,7 +23,7 @@ writes nothing else reads `clean`. Only `clean` lets a section be written on a w
 save. The summary lists those sections under `save_parallel`, with their sites, for the manifest's `parallel` flags. With
 --manifest, a section that was never trapped is listed too, but only when a `save_section` line shows its window ran.
 A section's heap write made inside ntdll, on a call chain that climbs through ntdll alone to one of the executable's C
-runtime allocation routines (the manifest's `mimalloc_heap` routines), is the allocator's own bookkeeping (M-67): the
+runtime allocation routines (the manifest's `mimalloc_heap` routines), is the allocator's own bookkeeping: the
 process heap serialises it, so sections on several workers may allocate at once. It is reported apart, as `allocator`,
 and does not count against the section. The sitting's first save watch found every heap write of the saving thread to
 be of that kind.
@@ -102,7 +102,7 @@ def candidate_of(trip):
     return f'save:{trip["section"]}' if trip['candidate'] == 'save' else trip['candidate']
 
 
-# The executable's C runtime allocation routines (M-67), from the manifest: (begin, end) RVAs.
+# The executable's C runtime allocation routines, from the manifest: (begin, end) RVAs.
 ALLOCATOR_ROUTINES = ('malloc_base', 'calloc_base', 'realloc_base', 'free_base', 'msize_base')
 
 

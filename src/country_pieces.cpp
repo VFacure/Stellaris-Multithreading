@@ -26,7 +26,7 @@ struct Piece {
     std::size_t country_offset=0;
     PieceArgument second=PieceArgument::none;
     // Main thread only: the country loop calls the piece from CCountry::DailyUpdate.
-    std::int64_t day=0;   // the day key of the last pass (game_epoch.hpp, M-66); 0 before the first
+    std::int64_t day=0;   // the day key of the last pass (game_epoch.hpp); 0 before the first
     std::vector<unsigned char*> ahead;
     std::unordered_set<const unsigned char*> done;
     void* second_value=nullptr;

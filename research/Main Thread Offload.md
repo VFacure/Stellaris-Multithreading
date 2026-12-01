@@ -119,7 +119,7 @@ watched. `tools/analyze_write_watch.py` gives each section a verdict as `save:<k
 that wrote nothing else under `save_parallel`. Only `clean` counts there: no per-country stream covers a random draw in
 a save.
 
-Step C of the sitting now asks the owner to save once at its end (`OWNER_SITTING.md`), with the choice
+Step C of the sitting now asks the owner to save once at its end, with the choice
 `research,projects,diplomacy,detection,save,heap`.
 
 ### The split (Feature2 bit 46, `save_split`, default off)
@@ -149,8 +149,8 @@ A session also refuses, and the save runs exactly as without the feature, when:
 
 **Which sections are parallel.** Each manifest section has a `parallel` flag, false until the sitting. For the
 sitting itself, a file beside the DLL, `stellaris_mt_save_parallel.ini` (one key per line), replaces the flags, so the
-Star can turn on the clean sections in the pause after step C without a rebuild. The kit writes it from the Star's go
-and removes it afterwards. For release, the Star copies the verdicts into the manifest's flags.
+The reviewer can turn on the clean sections in the pause after step C without a rebuild. The kit writes it from the reviewer's go
+and removes it afterwards. For release, the reviewer copies the verdicts into the manifest's flags.
 
 **Proof (standalone).** `tests/save_sections_test.cpp` runs the engine's own writer routines (the save writer
 fixture) behind the fast writer's hooks. Across random model saves and random parallel sets:

@@ -1,4 +1,4 @@
-// The loader's start finder (src/loader/game_start.hpp; C-106, backlog I10) on the real game's start-up bytes.
+// The loader's start finder (src/loader/game_start.hpp; an earlier change, backlog I10) on the real game's start-up bytes.
 //
 // Usage: game_start_test.exe <build-id> <loader_start.bin>
 // The fixture (tools/loader_start.py --fixture) holds the executable's headers, its entry stub, the common main's window

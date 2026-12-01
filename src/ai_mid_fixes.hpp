@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// AI fixes on mid-routine hooks (Melchior, M-58; backlog P4). Adopted from stellaris-engine-fixes by Anodarai (MIT,
+// AI fixes on mid-routine hooks (backlog P4). Adopted from stellaris-engine-fixes by Anodarai (MIT,
 // https://github.com/Anodarai/stellaris-engine-fixes: colonizer_idle_days, constructor_idle_days, boss_threat_floor)
 // and re-implemented on the reviewed 4.6.0 sites (tools/ai_mid_fixes.py). They change how the AI plays, never a save.
 //

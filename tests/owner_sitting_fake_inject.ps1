@@ -21,12 +21,12 @@ if ($Watch) {
     # Plain UTF-8 lines without a byte order mark, as the DLL writes them.
     $lines = "{`"type`":`"start`",`"reads`":false,`"heap`":$heap,`"save`":$save,`"country_size`":15432,`"candidates`":[$candidates],`"globals`":[`"random_state`",`"random_last`",`"scratch_message`"]}`n" +
              "{`"type`":`"totals`",`"calls`":256,`"windows`":256,`"unknown_callers`":0,`"nested`":0,`"trips`":0,`"bystander_trips`":0,`"neighbour_trips`":0,`"distinct`":0,`"dropped`":0,`"protect_failures`":0,`"unwatched_objects`":0,`"candidate_windows`":{$windows}}`n"
-    # $env:SMT_FAKE_A3_SECTIONS (Caspar, C-103): save sections whose window ran, comma-separated, one save_section line each.
+    # $env:SMT_FAKE_A3_SECTIONS: save sections whose window ran, comma-separated, one save_section line each.
     foreach ($section in @($env:SMT_FAKE_A3_SECTIONS -split ',' | Where-Object { $_ })) {
         $lines += "{`"type`":`"save_section`",`"section`":`"$section`",`"site`":`"0x2e1000`"}`n"
     }
     [IO.File]::AppendAllText($log, $lines, (New-Object System.Text.UTF8Encoding($false)))
-    # With `save` (M-67): the line the DLL appends to stellaris_mt_save_watch.jsonl after a watched save (here at once).
+    # With `save`: the line the DLL appends to stellaris_mt_save_watch.jsonl after a watched save (here at once).
     if ($save -eq 'true') {
         $watchLine = "{`"type`":`"save_watch`",`"saves`":1,`"watched`":71,`"serial`":0,`"stops`":71,`"refused`":0,`"settle_retries`":0,`"heap_retries`":0,`"loader_retries`":0,`"resumed_early`":0,`"suspended`":2556,`"most_threads`":36}`n"
         [IO.File]::AppendAllText((Join-Path (Split-Path -Parent $Dll) 'stellaris_mt_save_watch.jsonl'), $watchLine, (New-Object System.Text.UTF8Encoding($false)))

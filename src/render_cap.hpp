@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature render_cap (bit 16384, Balthazar; adopted from stellaris-perf by Yidhar, MIT: tick_render_fps and
+// Feature render_cap (bit 16384, the second agent; adopted from stellaris-perf by Yidhar, MIT: tick_render_fps and
 // render_cap_between_ticks). While the simulation runs, the engine draws frames from inside its ticks and from its main
 // loop between ticks, each one walking and drawing the whole GUI on the simulation thread. This feature lets at most
 // `max_fps` of those frames through per second, and only while the simulation is running: a tick (the engine's micro

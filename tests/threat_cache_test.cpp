@@ -414,7 +414,7 @@ int main(int argc, char** argv) {
         check(bad == 0, "four threads at once get the engine's answers");
     }
 
-    // 3b. A load in the same process (M-66): the same day count, the same system and country objects and ids, another
+    // 3b. A load in the same process: the same day count, the same system and country objects and ids, another
     // world. Within one game the table answers what it kept for the day, as designed; once the game epoch has moved
     // (the load's key handler ran), the same question asks the engine.
     {

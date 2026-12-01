@@ -65,7 +65,7 @@ so it is the one open point:
 - The alternative is to write it under `%LOCALAPPDATA%\Stellaris Multithreading\`. That keeps the game folder to the
   three files, but a player has a harder time finding it, and uninstalling then means two places.
 
-The loader is parked (I4), so it was not changed. The decision goes to the Star.
+The loader is parked (I4), so it was not changed. The decision goes to the reviewer.
 
 ## Every place the DLL touches the game
 

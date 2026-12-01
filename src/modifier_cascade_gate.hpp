@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature modifier_cascade_gate (Caspar; adopted from stellaris-perf by Yidhar, MIT: modifier_cascade_gate). When a
+// Feature modifier_cascade_gate (adopted from stellaris-perf by Yidhar, MIT: modifier_cascade_gate). When a
 // country's modifier node is invalidated, the engine marks every node built from it dirty at once: the country's
 // planets, pop groups, fleets, ships, armies, starbases and leaders, all rebuilt by the next flush. Most of the time
 // the country's rebuilt modifier is the same as before, so those rebuilds change nothing.
@@ -46,7 +46,7 @@ struct CascadeGateCounts {
 };
 CascadeGateCounts cascade_gate_counts() noexcept;
 
-// Feature modifier_coalesce (Melchior, C4; modifier_coalesce.hpp) plugs in here. Null: the gate exactly as
+// Feature modifier_coalesce (C4; modifier_coalesce.hpp) plugs in here. Null: the gate exactly as
 // described above. Set: `defer` is asked at every held invalidation before anything is read (true: return and
 // leave the node to the engine), and `settle` turns the gate's verdict after its rebuild into the one acted on.
 struct CascadeCoalescer {

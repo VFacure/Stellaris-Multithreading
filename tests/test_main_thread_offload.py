@@ -1,4 +1,4 @@
-"""A8, first half (Melchior, M-64): tools/main_thread_offload.py derives the note's facts from 4.6.0 and refuses wrong ones.
+"""A8, first half: tools/main_thread_offload.py derives the note's facts from 4.6.0 and refuses wrong ones.
 
 Usage: test_main_thread_offload.py [STELLARIS_EXE]
 

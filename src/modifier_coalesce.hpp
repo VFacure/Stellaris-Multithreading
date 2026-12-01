@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// Feature modifier_coalesce (Melchior, backlog task C4), built on Caspar's modifier_cascade_gate (2^22). An AI
+// Feature modifier_coalesce (backlog task C4), built on the modifier_cascade_gate (2^22). An AI
 // country's modifier node is invalidated many times a day at the gate's held sites, and the gate rebuilds it at
 // every one of them. With this feature, the first held invalidation of an AI country's node on a game day goes
 // through the gate as before. Every later one that day is left to the engine as it stands at that moment: the site

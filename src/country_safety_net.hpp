@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// The safety net (task A6, Caspar): the country split for engine code that has not been proven to write only its own
+// The safety net (task A6, the first agent): the country split for engine code that has not been proven to write only its own
 // country. A candidate runs speculatively for every country in parallel, behind a write fence, and a country whose run
 // would write past the fence is discarded and run again serially. Under the owner's bar (single-player; no race, no
 // corruption, no crash) the fence is what makes this safe; the A3 write watch only says how often it fires.

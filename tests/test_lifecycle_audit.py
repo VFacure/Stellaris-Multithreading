@@ -1,4 +1,4 @@
-"""I8, the lifecycle audit (Balthazar, B-34): tools/lifecycle_audit.py passes on the DLL's sources and catches what it must.
+"""I8, the lifecycle audit: tools/lifecycle_audit.py passes on the DLL's sources and catches what it must.
 
 Usage: test_lifecycle_audit.py [BUILD_DIRECTORY]   (the argument is accepted for test.ps1 and unused: the audit reads sources)
 

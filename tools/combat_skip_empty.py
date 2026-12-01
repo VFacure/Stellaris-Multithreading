@@ -197,7 +197,7 @@ def main():
     insert, sites = find_insert(binary, tick)
     count, mask = map_globals(binary, insert)
     first_count, tail = entry_layout(binary, tick)
-    # The ship range body: the callable UpdateShipParallel hands the map to (Balthazar's combat_no_copy routine).
+    # The ship range body: the callable UpdateShipParallel hands the map to (the combat_no_copy routine).
     body = next((int(p['routine']['rva'], 16) for p in json.loads(
         (Path(__file__).resolve().parents[1] / 'research' / 'builds' / f'4_6_0_{binary.sha256[:8]}' / 'manifest.json')
         .read_text(encoding='utf-8')).get('code_patches', []) if p['feature'] == 'combat_no_copy'), None)

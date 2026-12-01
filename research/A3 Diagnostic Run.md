@@ -5,7 +5,7 @@ for country X, what does it touch that is not X's own? The country write watch a
 note says how to run it and how to read the result. `research/Country Daily Split.md` explains why the answer is
 needed, and `src/country_write_watch.hpp` explains how the watch works.
 
-The Star runs the game. Workers do not.
+The reviewer runs the game. Workers do not.
 
 ## What the watch does to the game
 
@@ -21,7 +21,7 @@ loaded. Closing the game removes it; nothing is written into the game folder.
   original untouched, and never load a save made in a watch session into a real campaign.
 - A build folder that holds `smt_inject.exe` and `stellaris_mt.dll` with the watch in it. The commands below call it
   `$b`.
-- The Star's usual preparation for a game session: the backups, and a Defender exclusion for the build folder.
+- The reviewer's usual preparation for a game session: the backups, and a Defender exclusion for the build folder.
 
 ## The candidates
 
@@ -74,7 +74,7 @@ nothing outside their country but the main random generator (`random_state` and 
 `0x1c2df80` via `0x8f6350` < `0x8f9450`, the finish path). The log is
 `research/private/4_6_0_6b23d65a/a3_run1_research_2245.jsonl`, with its summary beside it.
 
-The combined run (`research,projects,diplomacy,detection,save,heap`, 31 days and one save) is done too: the Star ran
+The combined run (`research,projects,diplomacy,detection,save,heap`, 31 days and one save) is done too: the reviewer ran
 it in the sitting of 2026-11-27 (`research/Sitting 2026-11-27.md`). No piece read clean, and the run's 50,060
 protection failures (exactly ten a window) kept `star_go.py` from switching anything on.
 
@@ -216,7 +216,7 @@ verdict of `clean` or `clean apart from the random generator` lets that bit leav
 of `touches shared state` keeps the bit off; the named routine is the next thing to defer. `ships_monthly` has no
 candidate here yet: a fleet's ships would need a watch of their own.
 
-**The Star's go (I9).** In the sitting's pause, `tools/star_go.py <results folder>` applies the rules above and
+**The reviewer's go (I9).** In the sitting's pause, `tools/star_go.py <results folder>` applies the rules above and
 writes `star_go.json`. It needs a window for every switch: the totals line now carries `candidate_windows`, each
 candidate's windows by name, because a candidate whose hook never ran reads `clean` with nothing to show for it. It also
 keeps out a candidate touched by another thread during its windows, takes a save section only when it reads strictly

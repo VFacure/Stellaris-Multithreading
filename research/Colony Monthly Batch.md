@@ -125,7 +125,7 @@ Only a live game can measure these. The DLL counts what it did (`smt::colony_bat
     pass inside a pass, the clear-node flag and another thread.
   - Seventy new pop groups in one pass, the clear-node flag, a pass that drops nothing, and the restore behave as
     described above. The hooks' counters equal the model's.
-- The deliberate mutations of the source and their result are in `SESSION_STATE.md`, in the entry of the item that
+- The deliberate mutations of the source and their result are in the project's history, with the item that
   built the feature.
 
 The colonies, pop groups and nodes in the test are test objects laid out as the manifest says. Their measurement was

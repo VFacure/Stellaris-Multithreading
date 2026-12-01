@@ -1,4 +1,4 @@
-"""Where the loader starts the extension (src/loader/game_start.hpp; C-106, backlog I10). Static only; the game is never
+"""Where the loader starts the extension (src/loader/game_start.hpp; an earlier change, backlog I10). Static only; the game is never
 launched.
 
     python tools/loader_start.py --exe <stellaris.exe> --manifest research/builds/<id>/manifest.json [--fixture <dir>]

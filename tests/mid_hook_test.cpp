@@ -1,4 +1,4 @@
-// Mid-routine hooks (src/mid_hook.cpp, M-58). A routine written here in assembly loads chosen values into every
+// Mid-routine hooks (src/mid_hook.cpp). A routine written here in assembly loads chosen values into every
 // general register, the flags and xmm0-xmm5, runs an 8-byte site (`mov eax, imm32 ; nop dword [rax]`), and at either
 // of two continuations writes every register back out. The production code builds the stub and writes the site; then:
 //

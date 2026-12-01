@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature mega_afford_cache (bit 2^27, Melchior; adopted from stellaris-engine-fixes by Anodarai, MIT:
+// Feature mega_afford_cache (bit 2^27, the third agent; adopted from stellaris-engine-fixes by Anodarai, MIT:
 // mega_afford_cache). When an AI empire looks for a place to build a megastructure,
 // CAIInteriorMinister::FindBestPositionForMegaStructure scores every system its construction ship can reach, and each
 // score ends in CMegaStructureType::CanAfford(type, country): the type's cost for the country, checked against the

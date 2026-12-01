@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Features rule_cache and opinion_cache (Caspar; adopted from stellaris-perf by Yidhar, MIT: rule_cache and
+// Features rule_cache and opinion_cache (adopted from stellaris-perf by Yidhar, MIT: rule_cache and
 // opinion_cache). The AI asks the same scripted game rule for the same scope, and one country's opinion of another,
 // many times while it plans. stellaris-perf keeps both answers for a whole game day, which can hand out a stale one
 // when the game state changes during the day, to the player as well as to the AI.

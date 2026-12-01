@@ -2,7 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// Mid-routine hooks (Melchior, M-58). A reviewed run of whole instructions in the middle of an engine routine becomes
+// Mid-routine hooks. A reviewed run of whole instructions in the middle of an engine routine becomes
 // `jmp rel32` to a stub this DLL places within 2 GB of it (the rest of the run is int3). The stub saves every general
 // register, the flags and xmm0-xmm5 into a MidContext, calls a C++ handler with it, writes the context back and
 // continues at one of up to four reviewed addresses, the one the handler chose. The replaced instructions are not

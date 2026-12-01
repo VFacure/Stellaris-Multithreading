@@ -1,4 +1,4 @@
-// The modded boot crash (C-108): the engine's shared scripted trigger instances, built on several threads at load.
+// The modded boot crash: the engine's shared scripted trigger instances, built on several threads at load.
 //
 // The engine's builder (0x1af29e0, checked by tools/heap_swap.py) publishes a new instance in its global cache before
 // it reads the template into it, and a second call site of the same template and parameters takes that instance at
@@ -189,14 +189,14 @@ int main() {
     check(freed_list_came_back, "mimalloc gave the freed child list back to the next allocation of its size");
     check(unlocked.saw_reused,
           "the engine's order (publish, then fill) on mimalloc must let a second call site walk a freed, reused child "
-          "list; the model no longer shows the crash (C-108)");
+          "list; the model no longer shows the crash");
 
     // 2. Through the hook: the second call site waits and sees the built instance.
     const auto before = smt::instance_lock_counts();
     const Walk locked = race(&smt::instance_build_entry);
     const auto after = smt::instance_lock_counts();
     check(!locked.saw_reused && locked.saw_all,
-          "through the instance lock a call site sharing an instance being built must walk it whole (C-108)");
+          "through the instance lock a call site sharing an instance being built must walk it whole");
     check(after.contended > before.contended, "the second call site waited for the first");
     check(after.timeouts == before.timeouts, "no wait passed its bound");
 

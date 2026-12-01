@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature fleet_reinforce_throttle (bit 33554432, Balthazar; adopted from stellaris-perf by Yidhar, MIT:
+// Feature fleet_reinforce_throttle (bit 33554432, the second agent; adopted from stellaris-perf by Yidhar, MIT:
 // fleet_manager_reinforce_ms). While the fleet manager window is open, its update marks one frame in eight as
 // "expensive" (a byte flag in the view) and on that frame recomputes every ship the empire could reinforce, its cost
 // text and the navy usage text. Between setting the flag and reading it, the update calls the template grid's update

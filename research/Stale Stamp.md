@@ -3,7 +3,7 @@
 **Superseded by `research/Modifier Links.md`:** the writer is Init Game's modifier link pass, the root cause is fixed
 there, and the shield below is removed.
 
-The second agent, 2026-11-29. Static work and dumps only: no game was launched. The evidence is the Star's three guarded boots
+The second agent, 2026-11-29. Static work and dumps only: no game was launched. The evidence is the reviewer's three guarded boots
 of `build-merged` `4d451bd1…` with the 61 mods (`research/private/4_6_0_6b23d65a/guard_v2_boots_2026-11-29/`: three
 `*_guard.log`, the crash logs and our own minidumps).
 
@@ -79,7 +79,7 @@ mimalloc's, as before. realloc stays `mi_realloc` unless the new size is the shi
 - Past its 8 GiB live budget or its region, a block of the class goes back to mimalloc. The first decline is logged.
 - **Cost.** One allocation and its free of the class cost about 2.4 µs instead of about 40 ns (`stale_stamp_test`).
   Every other size costs what it did. The live memory of the class doubles (a 4 KiB page per block). How often the
-  game allocates this class in play is not measured here: the Star's 10-year step P measures it (vanilla 706.5 s;
+  game allocates this class in play is not measured here: the reviewer's 10-year step P measures it (vanilla 706.5 s;
   the full build ran 545 to 620 s).
 
 ## Proof
@@ -97,7 +97,7 @@ mimalloc's, as before. realloc stays `mi_realloc` unless the new size is the shi
 
 `tests/block_guard_test.cpp` now expects the diagnostic's two paged ranges.
 
-## For the Star
+## For the reviewer
 
 Boot `build-merged` with the 61 mods 6 times, `mimalloc_heap = on`, `freed_block_guard = off`, every other feature
 as released. Then:

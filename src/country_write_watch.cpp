@@ -20,7 +20,7 @@ constexpr std::uintptr_t page_size=0x1000;
 constexpr std::size_t maximum_ranges=4096;    // watched objects in one window
 constexpr std::size_t maximum_spans=32768;    // protected page runs in one window (watch_heap fences every region)
 constexpr std::size_t maximum_own=8192;       // blocks one window's run allocates (watch_heap)
-constexpr std::size_t maximum_owned=512;      // blocks a window finds owned before the run starts (watch_heap, C-104)
+constexpr std::size_t maximum_owned=512; // blocks a window finds owned before the run starts (watch_heap)
 constexpr std::size_t maximum_contested=1024; // objects the other countries' lists name, for one window
 constexpr std::size_t pointer_vector_size=0x18;      // a scratch pool vector: vtable, data, int32 capacity, int32 count
 constexpr std::uint32_t scratch_element_limit=1u<<20; // elements one scratch buffer may hold; more is not a buffer of ours
@@ -112,7 +112,7 @@ std::size_t previous_count=0;
 Step steps[maximum_steps];
 Block own_blocks[maximum_own];
 std::size_t own_count=0;
-// Allocations the system would not protect (a refused VirtualProtect at fence time, C-104): each is logged once with
+// Allocations the system would not protect (a refused VirtualProtect at fence time): each is logged once with
 // its error and skipped from then on. Nothing was changed there, so nothing needs restoring; the log names the hole.
 struct Unfenceable { std::uintptr_t allocation,begin; std::size_t size; DWORD protect,type,error; bool reported; };
 Unfenceable unfenceable[maximum_unfenceable];
@@ -653,7 +653,7 @@ void write_log(bool with_counts) noexcept {
     write_line(line,n);
 }
 
-// The memory a window finds owned before its run starts (C-104), read before anything is fenced: the watching thread's
+// The memory a window finds owned before its run starts, read before anything is fenced: the watching thread's
 // scratch pool (WatchThreadScratch) and the objects the subject's lists name (country_owned.hpp), less any object a list
 // of another country names too, which stays heap and is counted in `owned_contested`.
 struct OwnedFound { Block blocks[maximum_owned]; std::size_t count=0; std::uint64_t contested=0,overflow=0,unresolved=0; };
@@ -810,7 +810,7 @@ bool country_write_watch_routines_match(const unsigned char* base,const CountryW
     const auto holds=[base](const Routine& routine) { return routine.size && expected_code(base+routine.rva,routine.size,routine.sha256); };
     if(!holds(layout.daily_update) || !holds(layout.deleting_destructor) || !layout.candidate_count) return false;
     for(std::size_t i=0;i<layout.candidate_count;++i) if(!holds(layout.candidates[i].routine)) return false;
-    // What the owned memory was read from (C-104): each list's object size, and the scratch pool's slot and size.
+    // What the owned memory was read from: each list's object size, and the scratch pool's slot and size.
     for(std::size_t i=0;i<layout.owned_count;++i) if(!holds(layout.owned[i].deleting_destructor)) return false;
     if(layout.thread_scratch.initializer.size && !holds(layout.thread_scratch.initializer)) return false;
     return true;

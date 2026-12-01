@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// The country pieces (Caspar, A7 option 1; Feature2::piece_research, piece_projects, piece_diplomacy, piece_detection):
+// The country pieces (A7 option 1; Feature2::piece_research, piece_projects, piece_diplomacy, piece_detection):
 // one whole piece of CCountry::DailyUpdate (a write watch candidate, CountryWriteWatchLayout) runs for every AI empire
 // on the worker pool at the start of the day, instead of once per empire at its turn in the country loop.
 //
@@ -21,7 +21,7 @@
 // it (research/A3 Diagnostic Run.md). That is why each bit is evidence-gated (feature_names.hpp) until its own verdict
 // reads clean, and then starts on in a fresh install.
 //
-// What a piece writes beyond its country's object, it writes into objects its country's lists name (C-104,
+// What a piece writes beyond its country's object, it writes into objects its country's lists name (
 // country_owned.hpp: the projects piece's special projects and situations) and into the calling thread's own scratch pool
 // (every script trigger borrows from it). The pass checks the first each day: it runs only when every entry names an
 // object and no object is named by two empires. The second holds by construction (a thread_local of the executable).

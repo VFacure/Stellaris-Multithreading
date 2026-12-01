@@ -1,4 +1,4 @@
-"""The Star's go (tools/star_go.py, BACKLOG.md I9) on synthetic step C logs.
+"""The reviewer's go (tools/star_go.py, task I9) on synthetic step C logs.
 
     python tests/test_star_go.py [--tool tools/star_go.py] [--mutations]
 
@@ -83,7 +83,7 @@ class Log:
         return self
 
     def unfenced(self, count):
-        """Regions the system would not let the fence protect, each named once, as the DLL writes them (C-104)."""
+        """Regions the system would not let the fence protect, each named once, as the DLL writes them."""
         for n in range(count):
             self.lines.append(dict(type='unfenced', allocation=hex(0x7ff000000000 + n * 0x100000), address=hex(0x7ff000000000 + n * 0x100000),
                                    size=0x10000, protect='0x4', memory_type='0x20000', error=87))
@@ -181,17 +181,17 @@ def cases(world):
     unfenced = base_log()
     unfenced.lines[0]['heap'] = False
     expect(unfenced, [], [], 'no heap fence')
-    expect(unfenced, base_enable, ['country'], 'no heap fence, accepted by the Star', args=['--allow-unfenced'])
+    expect(unfenced, base_enable, ['country'], 'no heap fence, accepted by the reviewer', args=['--allow-unfenced'])
     truncated = base_log().text() + '{"type":"trip","key":99,"cand'
     expect(truncated, base_enable, ['country'], 'a last line cut short when the game closed')
     noted, _ = expect(base_log(unknown_callers=4, nested=2), base_enable, ['country'], 'unknown callers and nested calls')
-    check('not watched' in noted.stdout, 'unknown callers and nested calls are noted for the Star')
-    # Holes in the fence (C-104): named ones up to the cap are accepted and noted; an unnamed one or too many refuse.
+    check('not watched' in noted.stdout, 'unknown callers and nested calls are noted for the reviewer')
+    # Holes in the fence: named ones up to the cap are accepted and noted; an unnamed one or too many refuse.
     holes = base_log(unfenced_regions=2)
     holes.unfenced(2)
     noted, _ = expect(holes, base_enable, ['country'], 'two regions the system would not protect, both named')
-    check(noted.stdout.count('not fenced') == 2, 'each hole in the fence is noted for the Star with its size')
-    expect(holes, [], [], 'two named holes beyond the Star\'s cap of one', args=['--max-unfenced', '1'])
+    check(noted.stdout.count('not fenced') == 2, 'each hole in the fence is noted for the reviewer with its size')
+    expect(holes, [], [], 'two named holes beyond the reviewer\'s cap of one', args=['--max-unfenced', '1'])
     unnamed = base_log(unfenced_regions=3)
     unnamed.unfenced(2)
     expect(unnamed, [], [], 'a totals line that counts a hole the log does not name')
@@ -214,7 +214,7 @@ def cases(world):
     expect(log, ['piece_research', 'save_split'], ['country'], 'projects writes the heap beside the generator')
     expect(Log().start().totals(windows=dict(research=0, projects=120, diplomacy=0, detection=0)).section('country'),
            ['piece_projects', 'save_split'], ['country'], 'research with no window')
-    expect(base_log(), ['save_split'], ['country'], 'too few windows for the Star', args=['--min-windows', '121'])
+    expect(base_log(), ['save_split'], ['country'], 'too few windows for the reviewer', args=['--min-windows', '121'])
     old = Log().start().totals(windows=False).section('country')
     expect(old, ['save_split'], ['country'], 'a log from a build before window counts')
     two = base_log()

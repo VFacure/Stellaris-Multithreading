@@ -1,4 +1,4 @@
-"""A8, first half (Melchior, M-64): what of the AI, the messages and the save runs on the main thread of 4.6.0.
+"""A8, first half: what of the AI, the messages and the save runs on the main thread of 4.6.0.
 
 Re-derives, from the installed executable's instructions, every fact research/Main Thread Offload.md rests on, and
 compares each with the value the note states (EXPECTED). Static analysis only: nothing is launched or injected.

@@ -1,4 +1,4 @@
-"""Discovery report for feature modifier_coalesce (Melchior, C4): where each of the cascade gate's held sites finds its
+"""Discovery report for feature modifier_coalesce (C4): where each of the cascade gate's held sites finds its
 node inside its country. Static only; the game is never launched.
 
     python tools/modifier_coalesce.py --exe <stellaris.exe> --manifest research/builds/<id>/manifest.json

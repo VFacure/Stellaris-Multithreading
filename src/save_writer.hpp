@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature save_fast_writer (Caspar; adopted from stellaris-perf by Yidhar, MIT: save_fast_writer). A save is written
+// Feature save_fast_writer (adopted from stellaris-perf by Yidhar, MIT: save_fast_writer). A save is written
 // as text by one thread while the game waits. Every piece of it (indentation, key, "=", value, newline) is copied
 // into a temporary token, measured with strlen, sent through two virtual calls and a size query, and lands in the
 // blob append routine, usually for one to a few bytes. This feature writes the same bytes straight into the memory

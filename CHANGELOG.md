@@ -1,9 +1,14 @@
 # Changelog
 
 Versions start at 0.01. Each build handed to the owner for a live test bumps the version by 0.01, and 1.0 is the official
-public release. See `BACKLOG.md` for the plan and who works on what.
+public release.
 
-## Unreleased
+## 1.0 (2026-12-01)
+
+The first stable public release. Every feature below and in the earlier entries is in it, on by default, for
+Stellaris 4.6.0 (3d1a). Measured from about 1.2x faster in a vanilla late game to about 3.4x faster in a heavily modded
+one (README.md, *Speed*). The repository's text no longer carries internal work names, and the internal planning notes
+left the public tree.
 
 - **A general guard against engine work that repeats without getting anywhere: `spam_guard`**, on by default.
   - When a guarded operation runs more than 64 passes in a game day for one empire (or planet, or fleet) without
@@ -11,9 +16,9 @@ public release. See `BACKLOG.md` for the plan and who works on what.
     in the engine's order, so it keeps moving toward its goal, only slower. The cut lifts when the goal is reached,
     when something else changes what the operation reads, or when a save is loaded or a game started. Multiplayer runs
     the engine alone.
-  - The first guarded operation is the engine's ethics repair. A mod whose ethics lack a variant link (Ethics and
-    Civics Classic, before the fix applied to it) makes it spin its full 1,000 passes every day, which was 64% of the
-    main thread in the owner's 61-mod game. A repair that converges, as every valid one does well under 64 passes, is
+  - The first guarded operation is the engine's ethics repair. A mod whose ethics make the engine's ethos repair spin
+    runs its full 1,000 passes every day, which was 64% of the main thread in a 61-mod game.
+    A repair that converges, as every valid one does well under 64 passes, is
     untouched.
   - `stellaris_mt.ini` has a `[spam_guard]` section with the three numbers (`threshold`, `budget`, `every_days`).
     `stellaris_mt.log` gets one line per guarded operation every 30 game days, plus a line for each trip and each lift.
@@ -40,7 +45,7 @@ public release. See `BACKLOG.md` for the plan and who works on what.
   - smaller blocks are cleared and held back from reuse for millions of frees, and a write into one while it is held is
     logged with where in the block it landed, the value, the block's size and kind of object, and where it was freed.
   - The game goes on either way. The first version gave each 216-byte block a whole page, ran out of its 3 GiB
-    partway through the modded load, and then watched nothing, which is why the Star's four guarded boots logged no
+    partway through the modded load, and then watched nothing, which is why the reviewer's four guarded boots logged no
     writer. Details: `research/Guard Blind Spot.md`.
 - **The crash dump keeps the game's data again** (I12, the second agent). A module's data counted as hundreds of small
   pieces, so the dump ran out of room partway through the extension's data and left out the game's entirely. Pieces
@@ -65,7 +70,7 @@ public release. See `BACKLOG.md` for the plan and who works on what.
     years with no corruption reported. No default-on feature was found writing through a freed address. Details:
     `research/I13 Writer.md`.
 
-- **A write into freed memory no longer crashes the game inside mimalloc, and every crash now leaves evidence** (I13, the first agent). The Star's player-install run died after 1,539 days in `mi_malloc`: a freed block's first word, mimalloc's link to the next free block, had been overwritten, and mimalloc followed it.
+- **A write into freed memory no longer crashes the game inside mimalloc, and every crash now leaves evidence** (I13, the first agent). The reviewer's player-install run died after 1,539 days in `mi_malloc`: a freed block's first word, mimalloc's link to the next free block, had been overwritten, and mimalloc followed it.
   - mimalloc is built with checked free lists (`src/mimalloc_build.c`). A broken link is reported and dropped, and the game goes on. It costs about 30 ns per allocation and free in a pure allocator loop.
   - New files beside `stellaris_mt.dll` when something goes wrong: `stellaris_mt_crash.log` (one line per event), `stellaris_mt_heap.dmp` (the first heap corruption) and `stellaris_mt_crash.dmp` (the first fault in the game or the DLL). The handler never changes how the game handles a fault.
   - Step P of the sitting kit keeps those files with the step and puts back any older ones.
@@ -103,14 +108,14 @@ public release. See `BACKLOG.md` for the plan and who works on what.
   memory. Pop group nodes are now rebuilt where the engine asks for them. The batch keeps its frozen colony node, its
   cached values left to the end of the pass, and its held flush (`research/I11 Crash.md`).
 
-- **The save split is on by default** (A8, the third agent; the Star's go from the sitting of 2026-11-27). Second word,
+- **The save split is on by default** (A8, the third agent; the reviewer's go from the sitting of 2026-11-27). Second word,
   bit 46 `save_split`, now starts on in a fresh install. The sitting's save watch, with the world stop, saw 134 section
   windows and refused none, and read 62 of the 71 save sections clean; the 4.6.0 manifest now marks those 62 parallel
   and keeps `country`, `ships`, `fleet`, `message`, `player_event`, `ship_design`, `natural_wormholes`, `sectors` and
   `lawsuit` serial. The first save of each game session still writes every split section both ways and compares them;
   any difference turns the split off for that session. Roll back by setting `save_split` to `off` in `stellaris_mt.ini`.
 
-- **Projects and diplomacy run on worker threads by default** (A7, the first agent; the Star's go from the sitting of
+- **Projects and diplomacy run on worker threads by default** (A7, the first agent; the reviewer's go from the sitting of
   2026-11-27). Second word, bits 3 `piece_projects` and 4 `piece_diplomacy`, now start on in a fresh install. In the
   narrow re-verify, diplomacy wrote nothing outside its own empire and projects nothing but its own random stream, and
   two game years with both on ran without a crash, with flat memory (`research/Sitting 2026-11-27.md`). Research,
@@ -148,7 +153,7 @@ public release. See `BACKLOG.md` for the plan and who works on what.
   country pieces and ships monthly. They now all forget the old game. The DLL notices a load (the save reader's key
   handler), a new game (galaxy generation), and a date going backwards. `research/Cache Invalidation.md` has a verdict
   for every feature.
-- **The Star's go in minutes** (I9, the first agent). `tools/star_go.py` turns the sitting's diagnostic into
+- **The reviewer's go in minutes** (I9, the first agent). `tools/star_go.py` turns the sitting's diagnostic into
   `star_go.json`: the country pieces and save sections it shows clean, and nothing else. The write watch's totals line
   now counts each candidate's windows, so a piece whose hook never ran cannot pass for clean.
 - **Whole country pieces on worker threads, waiting for the sitting** (A7 option 1, the first agent). Second word, bits
@@ -169,7 +174,7 @@ public release. See `BACKLOG.md` for the plan and who works on what.
   so the file is byte for byte the serial one. The first save of a session writes them both ways and compares; any
   difference turns the split off. No section is switched on yet.
 - **The sitting, reordered** (I7, the third agent): the diagnostic runs first and ends with one save, then the kit waits
-  about ten minutes for the Star's go, then the modded profile runs on the release defaults plus what the diagnostic
+  about ten minutes for the reviewer's go, then the modded profile runs on the release defaults plus what the diagnostic
   showed clean (`smt_inject.exe ... defaults+name+...`), then the vanilla profile. So the profile measures the final
   configuration.
 - **The write watch sees the heap** (A7, the first agent): the injector word `heap` widens the country write watch. While a
@@ -193,7 +198,7 @@ public release. See `BACKLOG.md` for the plan and who works on what.
 - Second word, bit 45 `scripted_trigger_cache`: inside one country's AI update on a thread, a scripted trigger call
   site asked again for the same scope gets the answer it gave in that update; outside an update every evaluation is the
   engine's. Exact, on the AI weight cache's window and scope key (C7, the third agent).
-- **The owner's one test sitting** (I7, the third agent): `OWNER_SITTING.md` and `tools/owner_sitting.ps1` walk the owner
+- **The owner's one test sitting** (I7): `tools/owner_sitting.ps1` walks the owner
   through the vanilla profile, the modded profile with the release defaults and the combined A3 diagnostic, three game
   sessions on copies of one save, with backups, hash checks and a restore; it times the same game days in both
   profiles from the game's own date. A dry run on a stand-in game tests it.
@@ -369,5 +374,4 @@ The starting point, imported into git.
 - **Qualification:** 16 and 32 were qualified offline on 4.6.0 and live in `build-m51\`. The owner is
   live-testing 1, 2, 4, 8 and 64 from `build\`.
 - **Not yet tested in game:** nothing has run inside Stellaris yet.
-- **Direction set by the owner:** single-player only, engine-only changes, and delivery through one installer. The
-  optimization plan is in `BACKLOG.md`.
+- **Direction set by the owner:** single-player only, engine-only changes, and delivery through one installer.

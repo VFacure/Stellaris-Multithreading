@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature fleet_intel_cache (bit 2^29, Melchior). Adopted from stellaris-engine-fixes by Anodarai (MIT,
+// Feature fleet_intel_cache (bit 2^29, the third agent). Adopted from stellaris-engine-fixes by Anodarai (MIT,
 // `fast_intel_lookup`); re-implemented here.
 //
 // Fleet automation's shortest-path search asks, for each fleet in each system it expands, the searching country's

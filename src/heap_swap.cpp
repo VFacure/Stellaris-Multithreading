@@ -64,7 +64,7 @@ void heap_output(const char* message, void*) {
     if(const HeapReport report=reporter.load(std::memory_order_acquire)) report(line);
 }
 
-// ---- Free sites (B-37) ----
+// ---- Free sites ----
 // One thread's last frees. Only the thread that claimed a ring writes it; the report reads every ring without a lock,
 // and a torn entry there costs one wrong line in a diagnostic, never a wrong free.
 constexpr std::size_t ring_size=1024;     // a power of two
@@ -165,7 +165,7 @@ bool heap_swap_owns(const void* block) noexcept { return block && mi_is_in_heap_
 
 // The hooks are entered by MinHook's jump with the engine's return address at [rsp]. Their entries are two
 // instructions that pass that slot on (record_free and the freed-block guard read the caller's stack from it), then the
-// bodies below. A size the freed-block guard watches (B-38, block_guard.hpp) goes to it first while it is on.
+// bodies below. A size the freed-block guard watches (block_guard.hpp) goes to it first while it is on.
 extern "C" void* smt_malloc_base_hook(std::size_t size, const std::uintptr_t* slot) {
     if(block_guard_wants(size))
         if(void* block=guard_allocate(size,slot)) return block;

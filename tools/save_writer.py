@@ -1,5 +1,5 @@
 """Check the save-writer routines of one reviewed build against the executable, and extract their test fixture
-(Caspar, feature save_fast_writer; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs the game.
+(feature save_fast_writer; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs the game.
 
     python tools/save_writer.py --exe <stellaris.exe> --describe <rva>:<size> ...
     python tools/save_writer.py --exe <stellaris.exe> --manifest research/builds/<id>/manifest.json

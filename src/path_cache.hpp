@@ -4,7 +4,7 @@
 #include <cstdint>
 
 // Features path_day_cache (bit 2^44), cursor_eta_throttle (bit 2^45), path_keep_days (second word, bit 22) and
-// route_line_throttle (second word, bit 23), Balthazar, B5, C9, B-32 and B-33 (research/Fleet Performance.md,
+// route_line_throttle (second word, bit 23), the second agent, B5, C9, earlier changes (research/Fleet Performance.md,
 // research/Main Thread GUI.md).
 //
 // The engine's general path request (build `request`, 1,336 bytes, 12 callers) computes a fleet's path from one
@@ -26,7 +26,7 @@
 // Without path_keep_days the day in the key covers wars and cosmic storms: an AI fleet's path can be up to one day
 // behind a war declared or a storm moved that day.
 //
-// path_keep_days (B-32): the day leaves the key, so a kept path lasts until something the search reads changes. What
+// path_keep_days: the day leaves the key, so a kept path lasts until something the search reads changes. What
 // the search reads, and what keeps the key true to it:
 //   - the search parameters the engine builds from the fleet (build `params`; the owner's war count is in them, and
 //     the fleet's order state): the engine's own builder is called and its bytes are keyed;
@@ -47,7 +47,7 @@
 // reached one keeps the day in its key, exactly as without path_keep_days. So does a path for an owner whose flags
 // switch the intel rules (`intel_override_bit`), and one whose tables were rebuilt while they were being hashed.
 //
-// route_line_throttle (B-33): every drawn frame, the map's route renderer walks the player's selection and asks for each
+// route_line_throttle: every drawn frame, the map's route renderer walks the player's selection and asks for each
 // of the player's selected fleets' route (`route_sites`, two of the fleet sites), only to draw its line. On the GUI
 // thread, a human's fleet's route is kept per (fleet, its id, goal position, fourth argument and its validity, mode)
 // for at most `eta_max_age_ms` and drawn again; the line can lag the fleet's own movement by that long. AI fleets at

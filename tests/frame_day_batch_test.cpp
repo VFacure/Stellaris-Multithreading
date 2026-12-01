@@ -1,4 +1,4 @@
-// Feature frame_day_batch (second word, bit 24; B-35): the production hook on the tick runner, driven by the engine's
+// Feature frame_day_batch (second word, bit 24): the production hook on the tick runner, driven by the engine's
 // own CInGameIdler::CheckTick (extracted from the installed executable, the tick_batch fixture), with and without
 // tick_batch's production hook in front of it. A stand-in tick runner runs the posted commands in order: each tick
 // command advances the tick of the day, the day turns over at tick 10, and on the AI tick (4) the AI posts a command,

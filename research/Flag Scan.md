@@ -64,4 +64,4 @@ is not measured.
   - the two scans alone, at every count up to 70 and every position, with the arrays ending at the unreadable page;
   - a trigger without a container, four threads at once, the counters, and the restore.
 - The deliberate mutations of the source and the wrong manifest values, with their results, are in
-  `SESSION_STATE.md`, in the entry of the item that built the features.
+  the project's history, with the item that built the features.

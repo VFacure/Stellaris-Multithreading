@@ -11,7 +11,7 @@
 // and loses autosave_old.sav (the game's rotation), SMT_FAKE_SETTINGS is rewritten. SMT_FAKE_STALL_AFTER=<days> stops
 // the date after that many days even while running (a game day that never ends).
 // While running, the main thread works as the game loop does (it spins rather than sleeps) and a second thread works a
-// quarter of the time, as a worker would, so the kit's CPU measure (M-67) has a busiest thread to find. SMT_FAKE_THREAD_FILE
+// quarter of the time, as a worker would, so the kit's CPU measure has a busiest thread to find. SMT_FAKE_THREAD_FILE
 // names a file that gets a line with the main thread's id at each start.
 // Like the game it imports WINMM.dll, so a winmm.dll in its folder (the loader, step P of the kit) is loaded in place of the
 // system copy and starts what sits beside it. SMT_FAKE_EXIT_AT_START=<code>[:<ms>] makes it exit with that code as it

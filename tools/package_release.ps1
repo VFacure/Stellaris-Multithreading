@@ -1,5 +1,5 @@
 <#
-The release folder (I4, M-69): the three files a player puts beside stellaris.exe, from one build folder, with
+The release folder (I4): the three files a player puts beside stellaris.exe, from one build folder, with
 SHA256SUMS and the player's RELEASE_README.md. It does not zip and does not publish: the release waits for the owner.
 
     powershell -NoProfile -ExecutionPolicy Bypass -File tools\package_release.ps1 -BuildDirectory build-merged
@@ -18,7 +18,8 @@ tests\test_package_release.py runs it against a stand-in build folder.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$BuildDirectory,
-    [string]$OutputDirectory = "$PSScriptRoot\..\release",
+    # The release folder; the default is release\ at the project root.
+    [string]$OutputDirectory,
     [string]$BuildId = '4_6_0_6b23d65a',
     # The suite's record for this build folder; the default is where tools\test.ps1 writes it.
     [string]$ValidationRecord
@@ -48,6 +49,8 @@ if ($record.status -ne 'passed') { throw "The suite record $ValidationRecord rea
 if ($record.dll_sha256 -ne $dllSha) { throw "The suite record $ValidationRecord tested DLL $($record.dll_sha256), not this build's $dllSha." }
 if ($record.build_id -ne $BuildId) { throw "The suite record $ValidationRecord is for $($record.build_id), not $BuildId." }
 
+# Windows PowerShell leaves $PSScriptRoot empty in a parameter's default, so the default is resolved here.
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path $projectRoot 'release' }
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $out = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $foreign = @(Get-ChildItem -LiteralPath $out -Force | Where-Object { $_.PSIsContainer -or $releaseFiles -notcontains $_.Name })

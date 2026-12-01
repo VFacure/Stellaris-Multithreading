@@ -1,4 +1,4 @@
-// The world stop for the save watch (Melchior, M-67; world_stop.hpp).
+// The world stop for the save watch (world_stop.hpp).
 //
 //   world_stop_test            runs the cases in a child process, and fails the child if it does not end in 60 s
 //   world_stop_test cases      the cases themselves

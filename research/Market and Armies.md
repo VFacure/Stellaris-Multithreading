@@ -114,7 +114,7 @@ The routine writes only its own army (`+0x140`, `+0x158`, `+0xd8`), apart from t
 
 ### Why the getter split was not built
 
-The Star's shape for this kind of routine is a pure getter on the net, with the routine's own writes kept serial. The
+The reviewer's shape for this kind of routine is a pure getter on the net, with the routine's own writes kept serial. The
 only pure getter here is the maximum morale, `0x466df0`. It is a few dozen instructions, so about 20 to 50 ns per army:
 some 60 to 150 µs a day for 3,000 armies. A pass over 128 to 256 fenced countries costs 105 to 300 µs, which is more
 than the getter's whole daily work. **The game would be slower.** The rest of the routine cannot go on the net as it is.

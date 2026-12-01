@@ -1,4 +1,4 @@
-"""I3, the final audit (Melchior, M-63): the shipped product touches no game script and drops no file it should not.
+"""I3, the final audit: the shipped product touches no game script and drops no file it should not.
 
 The shipped product is the three release files: the `winmm.dll` loader, `stellaris_mt.dll` and `stellaris_mt.ini`. The
 audit proves, from the source that builds them and from the built binaries:
@@ -45,22 +45,22 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
     ("src/extension.cpp", "GetModuleFileNameW"): (4, "puts the diagnostic log, the save split's parallel list, the crash "
                                                       "evidence and the freed-block guard's log beside the DLL"),
     ("src/block_guard.cpp", "CreateFileW"): (1, "opens stellaris_mt_guard.log beside the DLL: the freed_block_guard "
-                                                "diagnostic only, off in a fresh install (B-38)"),
+                                                "diagnostic only, off in a fresh install"),
     ("src/block_guard.cpp", "WriteFile"): (1, "appends to stellaris_mt_guard.log (diagnostic only)"),
     ("src/crash_dump.cpp", "CreateFileW"): (2, "writes stellaris_mt_crash.dmp or stellaris_mt_heap.dmp beside the DLL when the "
                                                "game faults or mimalloc reports a corruption, and stellaris_mt_crash.log, one "
-                                               "line per such event (C-107)"),
+                                               "line per such event"),
     ("src/crash_dump.cpp", "WriteFile"): (2, "writes those lines to stellaris_mt_crash.log, and the dump's bytes (the "
-                                             "minidump is written by this file, without dbghelp: C-108)"),
+                                             "minidump is written by this file, without dbghelp)"),
     ("src/save_split.cpp", "CreateFileW"): (2, "opens stellaris_mt_save_parallel.ini read-only when it exists: the "
                                                "sitting's list of save sections to split (save_split, off by default); and "
                                                "stellaris_mt_save_watch.jsonl beside the DLL, for appending, after a "
-                                               "watched save (the save watch, diagnostic only; M-67)"),
+                                               "watched save (the save watch, diagnostic only)"),
     ("src/save_split.cpp", "ReadFile"): (1, "reads that list"),
     ("src/save_split.cpp", "WriteFile"): (1, "appends one line to stellaris_mt_save_watch.jsonl (diagnostic only)"),
     ("src/save_split.cpp", "GetModuleFileNameW"): (1, "finds the DLL's own folder for stellaris_mt_save_watch.jsonl"),
     ("src/modifier_links.cpp", "CreateFileW"): (1, "writes stellaris_mt_modifier_links.jsonl beside the DLL: one line per "
-                                                  "Init Game link pass, replaced at each game start (mimalloc_heap, B-41)"),
+                                                  "Init Game link pass, replaced at each game start (mimalloc_heap)"),
     ("src/modifier_links.cpp", "WriteFile"): (1, "writes that line: the links, those skipped, the destroyed values"),
     ("src/modifier_links.cpp", "GetModuleFileNameW"): (1, "finds the DLL's own folder for stellaris_mt_modifier_links.jsonl"),
     ("src/dll_files.cpp", "CreateFileW"): (2, "appends to stellaris_mt.log beside the DLL (the GUI pass counts and the "

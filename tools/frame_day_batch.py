@@ -1,4 +1,4 @@
-"""The frame day batch's routines and fields (src/frame_day_batch.hpp; B-35). Static only; the game is never launched.
+"""The frame day batch's routines and fields (src/frame_day_batch.hpp). Static only; the game is never launched.
 
     python tools/frame_day_batch.py --exe <stellaris.exe> --manifest research/builds/<id>/manifest.json [--write]
 
@@ -8,7 +8,7 @@ difference; with --write it puts the derived section into the manifest. It needs
 
 What the engine does (4.6.0), each checked here by decoding instructions:
 
-- The in-game idler's vtable (the reviewed `idler_vtable_rva`; B-33 found it, and the owner's sitting of 2026-11-27
+- The in-game idler's vtable (the reviewed `idler_vtable_rva`; an earlier change found it, and the owner's sitting of 2026-11-27
   sampled its per-frame slot on the main thread) holds at +0x110 the per-frame routine, which calls CheckTick directly
   exactly once, and at +0x58 the idler frame.
 - The idler frame calls the tick runner once, as its first call, with `mov rcx, [rcx+S]` (S: the session pointer)

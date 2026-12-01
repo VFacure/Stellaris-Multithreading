@@ -1,4 +1,4 @@
-"""Check the AI weight cache of one reviewed build against the executable, and extract the test fixture (Caspar,
+"""Check the AI weight cache of one reviewed build against the executable, and extract the test fixture (
 feature ai_weight_cache; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs the game.
 
     python tools/ai_weight_cache.py --exe <stellaris.exe> --manifest research/builds/<id>/manifest.json

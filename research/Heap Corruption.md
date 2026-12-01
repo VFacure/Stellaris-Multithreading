@@ -1,10 +1,10 @@
 # The player-path crash in `mi_malloc`
 
-The first agent, 2026-11-29. Nothing here ran in the game. The Star boots the game; this note says what to look for.
+The first agent, 2026-11-29. Nothing here ran in the game. The reviewer boots the game; this note says what to look for.
 
 ## What crashed
 
-The Star ran step P (the player install) with `build-merged` (`winmm.dll` `8d6b6672…`,
+The reviewer ran step P (the player install) with `build-merged` (`winmm.dll` `8d6b6672…`,
 `stellaris_mt.dll` `949c8a14…`) from `2352.02.08.sav`. The loader said `status 0 (ok)`. The game ran 1,539 days at the
 fastest speed and then died at 01:19:27: an access violation in `stellaris_mt.dll` at `+0x3875f`.
 
@@ -99,7 +99,7 @@ evidence that would name the writer was never written. The fix below makes sure 
   handler changes nothing), leaving `stellaris_mt_crash.dmp` (about 400 KB) and
   `crash: exception 0xc0000005 at …+0x…, write address 0x10, thread …; rax … r15 …`.
 - **Mutation:** the same test linked with mimalloc as it was built before (`static.c`, no checks) fails with
-  `FAIL: an allocation after a write into a freed block faulted (C-107, …)`: the player path's failure, reproduced.
+  `FAIL: an allocation after a write into a freed block faulted (exception at …)`: the player path's failure, reproduced.
 - `tests/test_owner_sitting.py`'s player install now also plants an old `stellaris_mt_crash.log` and checks it is
   backed up, not taken as this start's, and put back.
 
@@ -108,10 +108,10 @@ evidence that would name the writer was never written. The fix below makes sure 
 A scratch benchmark (eight threads, 4 M malloc and free pairs each, sizes 8 B to 4 KB, a 4,096-block window, best of
 five): 66 to 69 ns per pair before, 94 to 102 ns with the checks. The check (decode, and "is the next block in this
 page") is on every allocation from a free list. stellaris-engine-fixes measured mimalloc at −4.4 % ms per day against
-the Win32 heap; the checks give back some of that. The Star's 50-year step P measures what is left: compare main-thread
+the Win32 heap; the checks give back some of that. The reviewer's 50-year step P measures what is left: compare main-thread
 CPU per day with this run's 0.146 s (vanilla 0.189 s).
 
-## For the Star
+## For the reviewer
 
 - **Rerun step P** with the rebuilt `build-merged`, 50 years from `2352.02.08`. Afterwards look in `step_P\` for
   `stellaris_mt_crash.log` and the dumps (`player.crash_evidence` lists them):

@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature ai_weight_cache (Caspar; adopted from stellaris-perf by Yidhar, MIT: ai_weight_cache). The AI scores its
+// Feature ai_weight_cache (adopted from stellaris-perf by Yidhar, MIT: ai_weight_cache). The AI scores its
 // choices (ship components, buildings, technologies, resolutions) with scripted weights: a base factor and a list of
 // modifiers, each behind script triggers. One routine evaluates them all. Inside one country's AI update the same
 // weight is asked for the same scope many times, and the game state does not change during that update: the AI only

@@ -31,7 +31,7 @@
 //     (malloc, calloc, realloc) as `own`; the run's own stack stays open; another thread's heap store is counted; every
 //     value lands, and every fenced region has its protection back after the call;
 //   - a block a run allocated is its own in that window only: written in a later window, it is heap;
-//   - with `heap` (C-104): a store into an object the subject's lists name, or into the watching thread's scratch pool
+// - with `heap`: a store into an object the subject's lists name, or into the watching thread's scratch pool
 //     (found through slot 0 of the thread's TLS array), is `owned`; an object another country's list names too is heap
 //     and counted as contested;
 //   - a region whose protection the system refuses is logged once as `unfenced`, not tried again, and is no protection
@@ -336,7 +336,7 @@ int main(int argc,char** argv) {
     }
 
     // A choice that names no candidate, one beyond the build's list, or an unknown bit binds nothing. (0x800: 0x400 is
-    // `save`, M-65.)
+    // `save`.)
     static_assert(!(0x800u&smt::watch_choice_bits));
     for(const std::uint32_t bad:{0u,smt::watch_reads,smt::watch_heap,1u<<layout.candidate_count,1u|0x800u})
         check(!smt::configure_country_write_watch(world.image,world.build->image_size,w,layout,bad,log_path.c_str()),"a bad choice is refused");
@@ -725,7 +725,7 @@ int heap_mode() {
               std::to_string(now.windows-earlier.windows)+" windows)");
     }
 
-    // C-104: memory a window finds owned before the run starts. The projects candidate (1) owns the objects its lists
+    // an earlier change: memory a window finds owned before the run starts. The projects candidate (1) owns the objects its lists
     // name, unless another country's list names one too; every candidate owns the watching thread's scratch pool.
     {
         check(layout.owned_count==2 && layout.thread_scratch.initializer.size,"the reviewed layout names two owned lists and the scratch pool");

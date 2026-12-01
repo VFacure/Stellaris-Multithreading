@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature weekly_ai (Melchior, task C3, with C5 folded in): every AI empire's planner runs on one day of each week,
+// Feature weekly_ai (task C3, with C5 folded in): every AI empire's planner runs on one day of each week,
 // on its own weekday; the player's empire, and any empire a human controls, runs every day.
 //
 // The engine's AI planner is CCountryAI's daily update (build `country_update`), which tail-calls the base planner
@@ -13,7 +13,7 @@
 //
 // The decision reads only the engine's date and the country's own two fields: no lock, no allocation, no write.
 // It is fixed for a whole day, because the engine moves the date once, before the daily tick, so any thread asking
-// at any time of that day gets the same answer (Caspar's per-country split depends on this; SESSION_STATE.md).
+// at any time of that day gets the same answer (the per-country split depends on this).
 namespace smt {
 // The engine's AI test, exactly as the `is_ai` trigger evaluates it: no human player controls the country.
 inline bool country_is_ai(const unsigned char* country, const WeeklyAiLayout& layout) noexcept {
@@ -38,7 +38,7 @@ const unsigned char* country_by_id(const unsigned char* base, const WeeklyAiLayo
 // The pure decision: true when `country` is AI-controlled, at peace, and today is not its weekday. Answers false for a
 // human country, an AI at war (it keeps its daily response), an unknown day, a null country, an unarmed feature, or a
 // session that reads as multiplayer. Every weekly gate (the planner here, the job pass in weekly_jobs.hpp) asks this.
-// The seam with Caspar's per-country split (C-92): his parallel pre-pass may call this, read-only, from any thread.
+// The seam with the per-country split: his parallel pre-pass may call this, read-only, from any thread.
 // The date part is fixed for the whole day. The war part changes when a war starts or ends during the day, so a caller
 // that needs one decision for the whole day takes it once and keeps it.
 bool ai_cadence_skip(const void* country) noexcept;

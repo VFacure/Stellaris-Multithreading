@@ -1,4 +1,4 @@
-"""Check the research-cadence routines of one reviewed build against the executable (Caspar, feature
+"""Check the research-cadence routines of one reviewed build against the executable (feature
 research_cadence). Static only; never runs the game.
 
     python tools/verify_research_cadence.py --manifest research/builds/<id>/manifest.json --exe <stellaris.exe>

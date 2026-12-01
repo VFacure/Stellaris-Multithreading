@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// Feature alloc_cache (Caspar; adopted from stellaris-perf by Yidhar, MIT: alloc_cache). The engine allocates and
+// Feature alloc_cache (adopted from stellaris-perf by Yidhar, MIT: alloc_cache). The engine allocates and
 // frees its big temporary arrays (hundreds of kilobytes, rebuilt on every combat tick) with a plain new and free, so
 // each tick takes a cold block from the heap and gives it back. This feature keeps the last few big blocks each
 // thread freed and hands the same block out again, still warm in that core's cache.

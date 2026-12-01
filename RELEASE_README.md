@@ -1,6 +1,3 @@
-<!-- DRAFT. Not released. The packaging script (I4, parked) puts this text in the release zip; the
-     version, the zip's file list and the SHA256SUMS line are filled in when a release is built. -->
-
 # Stellaris Multithreading
 
 A speed-up for **single-player Stellaris**. It makes the late game lag less: more of the engine's work runs on your
@@ -88,6 +85,9 @@ All of it is on by default.
 - Full-strength AI ships out of combat refresh their repair rates weekly.
 
 **The engine stops doing work twice**
+- The spam guard: an engine operation that runs far beyond its normal rate without getting anywhere is cut to a few
+  passes a day. Some mods make the engine's ethics repair loop 1,000 times a day for nothing; the guard stops that, which
+  is the largest gain in a heavily modded game.
 - A faster memory allocator (mimalloc), and recycled memory blocks.
 - Modifiers that are marked for recalculation many times in one day are recalculated once.
 - Colonies' monthly updates batch their modifier refreshes, and the pop-job assignment that ran twice in a row runs once.
@@ -104,7 +104,7 @@ All of it is on by default.
   simulation. Paused, in menus and while loading, it draws at full speed.
 - Tooltips, the cursor's "can move there" check and fleet ETAs are refreshed a few times a second instead of every
   frame. Fleet power in the interface, and the fleet window's upgrade and reinforcement panels, refresh once a second.
-- Star systems off the edge of the galaxy map are not prepared until you scroll to them.
+- The reviewer systems off the edge of the galaxy map are not prepared until you scroll to them.
 
 **AI fixes** (adopted from stellaris-engine-fixes)
 - Idle colony ships and construction ships no longer block the AI from building or searching for more.

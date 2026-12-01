@@ -35,7 +35,7 @@ std::atomic<std::uint64_t> reused{0},computed{0};
 template<class T> T load(const unsigned char* at) noexcept { return *reinterpret_cast<const volatile T*>(at); }
 
 // A date before the latest one seen means another save was loaded: nothing kept describes it. Neither does anything
-// kept in another game epoch (game_epoch.hpp, M-66): a load or a new game may reuse a status object's address.
+// kept in another game epoch (game_epoch.hpp): a load or a new game may reuse a status object's address.
 std::uint64_t kept_epoch=0;
 void forget_if_rewound(std::int32_t today) {
     game_day_key_of(today);

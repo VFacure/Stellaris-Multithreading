@@ -116,7 +116,7 @@ six instructions. There is nothing to shorten there, so the feature was not wide
 
 An observer: it changes no calculation and is off by default. Its targets are the parallel-for kernels (each reached
 through one pointer), the modifier range pass and the modifier flush (13 call sites). The colony batch shares the
-flush hook with it; that chain is described in `SESSION_STATE.md`. Nothing to change.
+flush hook with it; that chain is described in the project's history. Nothing to change.
 
 ## 32: modifier scratch
 

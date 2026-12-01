@@ -1,4 +1,4 @@
-"""The release folder (tools/package_release.ps1, I4, M-69) against a stand-in build folder and suite record.
+"""The release folder (tools/package_release.ps1, I4) against a stand-in build folder and suite record.
 
     python tests/test_package_release.py
 

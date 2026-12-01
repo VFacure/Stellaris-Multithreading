@@ -1,4 +1,4 @@
-// What one pass of the safety net costs (M-63, Melchior): the number that decides whether a small serial stretch is
+// What one pass of the safety net costs: the number that decides whether a small serial stretch is
 // worth putting on the net (research/Market Split.md).
 //
 // The model is the game's: `countries` country objects of the 4.6.0 size (0x3c48 bytes), each its own heap block, plus

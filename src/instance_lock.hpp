@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 
-// The engine's shared scripted trigger instances, served under one lock (part of mimalloc_heap, C-108).
+// The engine's shared scripted trigger instances, served under one lock (part of mimalloc_heap).
 //
 // A scripted trigger call site with parameters shares its instance with every call site of the same template and
 // parameter text, through a global cache with a use count. The engine builds those instances on several threads while

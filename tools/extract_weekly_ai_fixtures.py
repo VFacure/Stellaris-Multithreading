@@ -1,4 +1,4 @@
-"""Check the weekly-AI and weekly-jobs routines of one reviewed build and extract their fixtures (Melchior, features
+"""Check the weekly-AI and weekly-jobs routines of one reviewed build and extract their fixtures (features
 weekly_ai and weekly_jobs). Static.
 
     python tools/extract_weekly_ai_fixtures.py --manifest research/builds/<id>/manifest.json --exe <stellaris.exe>

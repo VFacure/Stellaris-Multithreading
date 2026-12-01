@@ -1,4 +1,4 @@
-"""I3, the final audit (Melchior, M-63): tools/i3_audit.py passes on the built product and catches what it must.
+"""I3, the final audit: tools/i3_audit.py passes on the built product and catches what it must.
 
 Usage: test_i3_audit.py BUILD_DIRECTORY
 

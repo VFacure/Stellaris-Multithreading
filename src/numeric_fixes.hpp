@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// Numeric fixes (Melchior, M-59; backlog P4, the numeric group). Adopted from stellaris-engine-fixes by Anodarai (MIT,
+// Numeric fixes (backlog P4, the numeric group). Adopted from stellaris-engine-fixes by Anodarai (MIT,
 // https://github.com/Anodarai/stellaris-engine-fixes: resource_amount_rounding) and re-implemented on the reviewed
 // 4.6.0 sites (tools/numeric_fixes.py). They are correctness fixes at extreme values, not speed-ups, and are adopted
 // only where they cost nothing.

@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 
-// The world stop for the save watch (Melchior, M-67; save_split.hpp).
+// The world stop for the save watch (save_split.hpp).
 //
 // A save watch window with the heap fence (country_write_watch.hpp, `save,heap`) makes almost every writable page of the
 // process read-only for the length of one save section. A thread that stores into such a page trips the watch's

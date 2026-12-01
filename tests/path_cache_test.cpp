@@ -9,7 +9,7 @@
 // place gives the engine's own answer, which no cache ever serves. The table builder and the owner-change handler are
 // stand-ins at their RVAs behind the production naked entries. The production hooks are installed with MinHook.
 // Every path is compared, waypoint by waypoint, with the engine's path for the same world.
-// path_keep_days (B-32): the search stand-in also reads what the lasting key covers, as the engine's search does: the
+// path_keep_days: the search stand-in also reads what the lasting key covers, as the engine's search does: the
 // parameters (through the engine's builder at its RVA, a stub), the owner's lane, systems and relations tables, every
 // country's relations table, the owner's intel table and remembered systems, the storm table, the war count, the
 // flags, the intel debug byte and the rule global. One computation in three also calls one of the live routines at its
@@ -838,7 +838,7 @@ int main(int argc, char** argv) {
                     static_cast<unsigned long long>(smt::eta_paths_kept() - kept0), static_cast<unsigned long long>(smt::eta_paths_computed() - computed0));
     }
 
-    // ---- the route lines (route_line_throttle, B-33) --------------------------------------------------------------
+    // ---- the route lines (route_line_throttle) --------------------------------------------------------------
     int route_cases = 0;
     {
         Request routes[2] = {nullptr, nullptr};
@@ -1162,7 +1162,7 @@ int main(int argc, char** argv) {
         check(smt::path_cache_thread_counts().carried == 0, "without path_keep_days no path outlasts its day");
     }
 
-    // ==== lifecycle (B-34): the main menu, a new game, and the hooks switched off =====================================
+    // ==== lifecycle: the main menu, a new game, and the hooks switched off =====================================
     int lifecycle_cases = 0;
     {
         check(smt::configure_path_cache(image, *W, *L, true, true, &test_clock, true, true), "all path features configure for the lifecycle");

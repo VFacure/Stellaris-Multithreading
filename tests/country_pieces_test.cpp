@@ -24,7 +24,7 @@
 //   - over three weeks: the first call of a day runs one pass of every AI empire not killed today; each such empire's
 //     piece runs once that day, ahead, and its own call returns at once; human and killed empires run in their own call
 //     on the main thread; some pieces ran on workers; the date argument is the game state's date;
-//   - the projects piece (C-104) runs its pass only on a day when the objects its empires' lists name are apart: a day
+// - the projects piece runs its pass only on a day when the objects its empires' lists name are apart: a day
 //     where two empires name one project, or a situation id the registry does not hold, runs no pass, and every
 //     empire's piece runs in its own call on the main thread;
 //   - a multiplayer session runs no pass.
@@ -194,7 +194,7 @@ void model_piece(void* first,void* second) {
     at<std::uint64_t>(c,progress_offset)+=1;
 }
 
-// The projects piece's model (C-104): it only records where it ran.
+// The projects piece's model: it only records where it ran.
 std::size_t projects_offset=0;
 std::atomic<long> projects_ran[countries], projects_on_main[countries];
 void model_projects(void* first,void*) {
@@ -368,7 +368,7 @@ int main(int argc,char** argv) {
     check(counts.own_null_messages>0 && counts.deferred_posts>0 && counts.refused_replays>0 && counts.scoped_seeds>0,
           "every enabler path ran");
 
-    // M-66: a load in the middle of a day. The old game's pass ran every empire ahead, but only the first three called
+    // an earlier change: a load in the middle of a day. The old game's pass ran every empire ahead, but only the first three called
     // in before the load. The new game, on the same day count with its countries at the same addresses, must run each
     // empire's piece once, and not take the old game's pass as its own.
     {
@@ -383,7 +383,7 @@ int main(int argc,char** argv) {
         posted.clear();
     }
 
-    // C-104: the projects piece's pass runs only when the objects its empires' lists name are apart.
+    // an earlier change: the projects piece's pass runs only when the objects its empires' lists name are apart.
     {
         const std::size_t projects=smt::piece_index(e,smt::bit(smt::Feature2::piece_projects));
         check(projects<e.piece_count,"the build offers the projects piece");

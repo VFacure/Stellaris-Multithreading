@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature fleet_power_cache (bit 8388608, Balthazar; adopted from stellaris-perf by Yidhar, MIT: ui_power_cache and
+// Feature fleet_power_cache (bit 8388608, the second agent; adopted from stellaris-perf by Yidhar, MIT: ui_power_cache and
 // fleet_manager_cache). The in-game GUI asks CFleet::CalcMilitaryPower for the same fleets every frame: the fleet
 // window, the fleet manager's rows and templates, the outliner's fleet rows, the military power widget and the fleet
 // tooltips. Each call sums every ship's power again, most of them "from scratch" (every ship's stats recomputed), and

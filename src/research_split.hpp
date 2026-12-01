@@ -3,7 +3,7 @@
 #include "country_safety_net.hpp"
 #include <cstdint>
 
-// Feature2::research_split (Caspar, task A6): the research speed modifiers of a day are computed for the AI empires in
+// Feature2::research_split (task A6): the research speed modifiers of a day are computed for the AI empires in
 // parallel, on the safety net (country_safety_net.hpp), before the country loop reaches them.
 //
 // The research daily update (`ResearchCadenceLayout::daily_update`, called once per country by CCountry::DailyUpdate)

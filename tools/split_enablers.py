@@ -1,4 +1,4 @@
-"""Check the split enablers and the country pieces of one reviewed build against the executable (Caspar, A7 option 1,
+"""Check the split enablers and the country pieces of one reviewed build against the executable (A7 option 1,
 Feature2::piece_*). Static only; never runs the game.
 
     python tools/split_enablers.py --manifest research/builds/<id>/manifest.json --exe <stellaris.exe>

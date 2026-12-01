@@ -268,9 +268,8 @@ the day.
 4. **One GUI pass per day** (old item 1): about 0.04 s at most. A setting at most, as section 6 says.
 5. **AI weights per update** (old item 9).
 
-**For the later, mod-side phase.** The loop runs because a country's ethic points exceed Ethics and Civics Classic's
-`ETHOS_MAX_POINTS = 5` and the repair cannot settle. Telling the mod's authors (with this measurement) may fix it at
-the source.
+**Why the loop runs.** A country's ethic points exceed the mod's `ETHOS_MAX_POINTS = 5` and the repair cannot
+settle: a mod whose ethics make the engine's ethos repair spin. The spam guard bounds that cost in the engine.
 
 ## 6. What the sample must settle
 

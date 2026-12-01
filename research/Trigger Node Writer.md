@@ -1,7 +1,7 @@
 # The writer behind the modded load crash, narrowed, and the diagnostic that catches it
 
 The second agent. Follows `research/Modded Boot Crash.md`. Nothing in this note ran in the game: the crashes are the
-Star's boots (61 mods, every release feature on), and their logs and dumps are the evidence.
+The reviewer's boots (61 mods, every release feature on), and their logs and dumps are the evidence.
 
 **Result.** The writer is **not named yet**, but the evidence now says what kind of writer it is, and the build carries a
 diagnostic made to catch exactly that kind.
@@ -128,7 +128,7 @@ The bit is offered wherever `mimalloc_heap` is (the generator refuses it otherwi
 install writes `freed_block_guard = off`. The settings test, `tools/hook_overlaps.py`, `tools/features_table.py`
 (FEATURES.md) and the I3 audit (the log file) know it.
 
-## For the Star: the diagnostic boots
+## For the reviewer: the diagnostic boots
 
 In `stellaris_mt.ini`, keep every release feature as it is and set:
 
@@ -148,5 +148,5 @@ Boot the 61-mod playset to the main menu 3 to 6 times. Then send `stellaris_mt_g
    2 KiB class, whose blocks sit at two page offsets). That is evidence too: widening the range is a one-line change in
    `block_guard.hpp`.
 
-The mimalloc-off boots the Star is running now are worth finishing. The guard needs `mimalloc_heap` on, and a clean run
+The mimalloc-off boots the reviewer is running now are worth finishing. The guard needs `mimalloc_heap` on, and a clean run
 with it off confirms the allocator dependence.

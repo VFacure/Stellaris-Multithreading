@@ -1,4 +1,4 @@
-"""Compare the main thread of two sampler captures of the same save, per game day (B-35).
+"""Compare the main thread of two sampler captures of the same save, per game day.
 
     python tools/hotspot_compare.py --modded <step_B folder> --vanilla <step_A folder> --output <report.json>
                                     [--sites 0x3ce320,0x2ecf40,...] [--top 40]

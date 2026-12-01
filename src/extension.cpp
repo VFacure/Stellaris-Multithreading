@@ -98,7 +98,7 @@ static bool expected_routine(unsigned char* base,const smt::Routine& routine) no
 }
 // The research piece's original when research_split's hook serves it: that hook's trampoline, with the piece's arguments.
 static void research_piece_original(void* status,void* second) { smt::original_research_daily(status,second,nullptr,nullptr); }
-// The split enablers' routines (Caspar, A7 option 1): the hooked ones and those whose bytes their contract was read from.
+// The split enablers' routines (A7 option 1): the hooked ones and those whose bytes their contract was read from.
 static bool split_enablers_match(unsigned char* base,const smt::SplitEnablersLayout& e) noexcept {
     for(const smt::Routine* r:{&e.build,&e.post,&e.post_or_destroy,&e.scratch_init,&e.default_constructor,&e.null_destructor,
                                &e.base_deleting_destructor,&e.operator_new,&e.generator,&e.batch_generator,&e.scoped_seed,
@@ -112,30 +112,30 @@ static bool expected_targets(unsigned char* base,const smt::TraceTarget* targets
     return true;
 }
 
-// Multiplayer latch (Melchior, multiplayer_latch.hpp): bound once by a successful SMT_Initialize.
+// Multiplayer latch (multiplayer_latch.hpp): bound once by a successful SMT_Initialize.
 static unsigned char* latch_base=nullptr;
 static const smt::BuildAdapter* latch_build=nullptr;
 static smt::MultiplayerState latch_read(void*) { return smt::armed_multiplayer_state(); }
 // Every hook off, every tuned define back to vanilla, every code patch reverted, in that order. Disabling the hooks
 // first stops the define reader hooks from tuning again. A patch revert that meets a thread inside its range is
 // retried at the next poll; the steps already done are not repeated.
-// The tooltip cache's two redirected provider calls (Balthazar; tooltip_cache.hpp), once written.
+// The tooltip cache's two redirected provider calls (tooltip_cache.hpp), once written.
 static smt::CallRedirect tooltip_redirects[2];
 static bool tooltip_redirected=false;
-// The mid-routine AI fixes (Melchior, ai_mid_fixes.hpp, then ai_build_plan.hpp's two runs after them), then the galaxy
-// map update's run (Balthazar, galaxy_offscreen.hpp): their prepared runs, and whether they are written.
+// The mid-routine AI fixes (ai_mid_fixes.hpp, then ai_build_plan.hpp's two runs after them), then the galaxy
+// map update's run (galaxy_offscreen.hpp): their prepared runs, and whether they are written.
 static smt::MidHook ai_mid_hooks[9];
 static std::size_t ai_mid_count=0;
 static bool ai_mid_written=false;
 constexpr std::uint64_t ai_mid_features=smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars|smt::ai_war_plan_check;
 constexpr std::uint64_t ai_plan_features=smt::ai_build_plan_keep|smt::ai_build_plan_skip;
-// The numeric fixes' in-place patches (Melchior, numeric_fixes.hpp; second mask word), and whether they are written.
+// The numeric fixes' in-place patches (numeric_fixes.hpp; second mask word), and whether they are written.
 static smt::LivePatch numeric_patches[2];
 static std::size_t numeric_count=0;
 static bool numeric_written=false;
-// The save sections' mid-routine hooks (Melchior, save_split.hpp; the save split or the watch's `save`), once written.
+// The save sections' mid-routine hooks (save_split.hpp; the save split or the watch's `save`), once written.
 static bool save_sections_written=false;
-// The modifier links' run before the link pass's loop (Balthazar, modifier_links.hpp; part of mimalloc_heap), once
+// The modifier links' run before the link pass's loop (modifier_links.hpp; part of mimalloc_heap), once
 // written. Like the heap hooks it stays for the rest of the process.
 static smt::MidHook link_hook;
 static bool link_written=false;
@@ -237,62 +237,62 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features&smt::modifier_scratch) && !expected_routine(base,build->modifier_scratch)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Code patches (Balthazar): every requested patch's routine must hold its reviewed bytes before anything is written.
+    // Code patches: every requested patch's routine must hold its reviewed bytes before anything is written.
     constexpr std::uint64_t patch_features=smt::fleet_parallel_grain|smt::combat_no_copy|smt::ai_war_distance|smt::ai_survey_monthly;
     if((config.features&patch_features) && !smt::code_patches_match(base,*build,config.features&patch_features)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Mid-routine AI fixes (Melchior): every routine holding a run, BuildStation and the power getter hold their
+    // Mid-routine AI fixes: every routine holding a run, BuildStation and the power getter hold their
     // reviewed bytes, each run its original bytes; the game date comes from the weekly AI layout.
     if((config.features&ai_mid_features) && (!build->weekly_ai.game_state_global_rva ||
        !smt::ai_mid_fixes_match(base,build->ai_mid_fixes,config.features&ai_mid_features))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // The AI build plan (Melchior): the walk, its runs, the Clear, the item check and the routines keep calls.
+    // The AI build plan: the walk, its runs, the Clear, the item check and the routines keep calls.
     if((config.features&ai_plan_features) && !smt::ai_build_plan_match(base,build->ai_build_plan,config.features&ai_plan_features)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Numeric fixes (Melchior, second word): AddResource holds its reviewed bytes and each patch site its original.
+    // Numeric fixes (second word): AddResource holds its reviewed bytes and each patch site its original.
     if(!smt::numeric_fixes_match(base,build->numeric_fixes,config.features2)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Pulse spread (Melchior, C7, second word): the three routines holding the call sites, the runner, the daily callee
+    // Pulse spread (C7, second word): the three routines holding the call sites, the runner, the daily callee
     // and the scope routines the fire calls hold their reviewed bytes; the date and registry come from the weekly AI layout.
     if((config.features2&smt::bit(smt::Feature2::pulse_spread)) && (!build->weekly_ai.game_state_global_rva ||
        !smt::pulse_spread_match(base,build->pulse_spread,config.features2))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // AI threat day cache (Melchior, C8, second word): the threat sum and every AI call site hold their reviewed bytes.
+    // AI threat day cache (C8, second word): the threat sum and every AI call site hold their reviewed bytes.
     if((config.features2&smt::bit(smt::Feature2::ai_threat_day_cache)) && (!build->weekly_ai.game_state_global_rva ||
        !smt::threat_cache_match(base,build->ai_threat_day_cache,config.features2))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Combat skip-empty (Melchior): the map insert it hooks and the micro update that empties and reads the map.
+    // Combat skip-empty: the map insert it hooks and the micro update that empties and reads the map.
     if((config.features&smt::combat_skip_empty) && !smt::combat_skip_empty_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Megastructure affordability cache (Melchior): CanAfford and the placement search it scopes.
+    // Megastructure affordability cache: CanAfford and the placement search it scopes.
     if((config.features&smt::mega_afford_cache) && !smt::mega_afford_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // mimalloc heap (Melchior): the static C runtime's five heap routines, all hooked, and the routines of the trigger
+    // mimalloc heap: the static C runtime's five heap routines, all hooked, and the routines of the trigger
     // instance lock and the modifier links.
     if((config.features&smt::mimalloc_heap) && !smt::heap_swap_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Fleet intel cache (Melchior): the intel lookup and the fleet automation searches, all hooked.
+    // Fleet intel cache: the intel lookup and the fleet automation searches, all hooked.
     if((config.features&smt::fleet_intel_cache) && !smt::fleet_intel_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Income target rounds (Melchior): CalculateIncomeTarget, whose loop it shortens, and CalcScalingSubplans, hooked.
+    // Income target rounds: CalculateIncomeTarget, whose loop it shortens, and CalcScalingSubplans, hooked.
     if((config.features&smt::income_target_rounds) && !smt::income_target_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Tick batching (Melchior): CheckTick, which it hooks, and HandleTurnTick, whose AI and day ticks it respects.
+    // Tick batching: CheckTick, which it hooks, and HandleTurnTick, whose AI and day ticks it respects.
     if((config.features&smt::tick_batch) && !smt::tick_batch_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Frame day batch (Balthazar, B-35): the tick runner it hooks, the idler frame, the per-frame slot and the slot run
+    // Frame day batch: the tick runner it hooks, the idler frame, the per-frame slot and the slot run
     // after each batch, the in-game idler's vtable, and tick_batch's CheckTick and globals.
     if((config.features2&smt::bit(smt::Feature2::frame_day_batch)) &&
        (!smt::tick_batch_routines_match(base,*build) || !smt::frame_day_batch_routines_match(base,*build))) {
@@ -307,51 +307,51 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        (!build->weekly_ai.game_state_global_rva || !smt::ethics_repair_routines_match(base,build->spam_guard.ethics))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Fleet power cache (Balthazar): CalcMilitaryPower and every reviewed GUI call site's routine.
+    // Fleet power cache: CalcMilitaryPower and every reviewed GUI call site's routine.
     if((config.features&smt::fleet_power_cache) && !smt::fleet_power_cache_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Fleet upgrade cache (Balthazar): CanAffordUpgrade, the CString append it is answered with, the button's routine.
+    // Fleet upgrade cache: CanAffordUpgrade, the CString append it is answered with, the button's routine.
     if((config.features&smt::fleet_upgrade_cache) && !smt::fleet_upgrade_cache_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Fleet reinforce throttle (Balthazar): the grid update and the view update that holds the reviewed call.
+    // Fleet reinforce throttle: the grid update and the view update that holds the reviewed call.
     if((config.features&smt::fleet_reinforce_throttle) && !smt::fleet_reinforce_throttle_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Tooltip cache (Balthazar): CTooltipManager::Update and its two provider calls, the CString assign, the reset.
+    // Tooltip cache: CTooltipManager::Update and its two provider calls, the CString assign, the reset.
     if((config.features&smt::tooltip_cache) && !smt::tooltip_cache_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Cursor path cache (Balthazar): CalcCanMoveTo and the cursor and hover routines that hold the reviewed calls.
+    // Cursor path cache: CalcCanMoveTo and the cursor and hover routines that hold the reviewed calls.
     if((config.features&smt::cursor_path_cache) && !smt::cursor_path_cache_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Ship daily update (Balthazar): task 101's per-ship update, the experience and regen routines it reaches, the owner chain.
+    // Ship daily update: task 101's per-ship update, the experience and regen routines it reaches, the owner chain.
     if((config.features&(smt::ship_exp_idle|smt::ai_ship_regen_weekly)) && !smt::ship_daily_routines_match(base,build->ship_daily)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Logistics class cache (Balthazar): the class routine and the pass's driver, both hooked, and the kernel that holds the site.
+    // Logistics class cache: the class routine and the pass's driver, both hooked, and the kernel that holds the site.
     if((config.features&smt::logistics_class_cache) && !smt::logistics_cache_routines_match(base,build->logistics_class_cache)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Path cache (Balthazar): the path request (hooked), the context builder and append it calls, the table builder and
+    // Path cache: the path request (hooked), the context builder and append it calls, the table builder and
     // the owner-change handler (both hooked), and every fleet and ETA site's routine.
     const bool route_lines=(config.features2&smt::bit(smt::Feature2::route_line_throttle))!=0;
     if(((config.features&(smt::path_day_cache|smt::cursor_eta_throttle)) || route_lines) && !smt::path_cache_routines_match(base,build->path_cache)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Route lines (Balthazar, B-33): the two fleet sites under the selection walk, each a call to the request.
+    // Route lines: the two fleet sites under the selection walk, each a call to the request.
     if(route_lines && !smt::path_route_sites_match(base,build->path_cache)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Paths kept across days (Balthazar, B-32): the parameter builder (called), the three table rebuilders, the storm
+    // Paths kept across days: the parameter builder (called), the three table rebuilders, the storm
     // writers and the load fixup, and the live routines (all hooked). Only with the day cache, which it extends.
     if((config.features&smt::path_day_cache) && (config.features2&smt::bit(smt::Feature2::path_keep_days)) &&
        !smt::path_keep_routines_match(base,build->path_cache)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Galaxy map off-screen skip (Balthazar): the system entry's prepare (hooked) and update (its stagger run), the
+    // Galaxy map off-screen skip: the system entry's prepare (hooked) and update (its stagger run), the
     // engine's on-screen routine the camera fields come from, and the direction and projection the hook calls.
     if((config.features2&smt::bit(smt::Feature2::galaxy_offscreen_skip)) && !smt::galaxy_offscreen_routines_match(base,build->galaxy_offscreen)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
@@ -365,7 +365,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Weekly AI and weekly jobs share one predicate: the country update holds the field reads it relies on, the
     // is_at_war evaluator the war count. Weekly AI also checks the planner it hooks; weekly jobs the job pass it hooks,
     // the driver that pass calls, and the host resolver it re-implements.
-    // Research cadence (Caspar) and the AI ship regen cadence (Balthazar) ask the same predicate, so they share these
+    // Research cadence and the AI ship regen cadence ask the same predicate, so they share these
     // checks and the binding below.
     constexpr std::uint64_t cadence_features=smt::weekly_ai|smt::weekly_jobs|smt::research_cadence|smt::ai_ship_regen_weekly;
     if((config.features&cadence_features) && (!build->multiplayer.routine.size ||
@@ -375,7 +375,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features&smt::weekly_ai) && !expected_routine(base,build->weekly_ai.planner)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // C6 (Melchior) asks the engine's relation routine, the one has_communications calls, once a day; both are
+    // C6 asks the engine's relation routine, the one has_communications calls, once a day; both are
     // hash-checked. It only lengthens the cadence the gates above ask for.
     if((config.features&smt::ai_unmet_monthly) && (!(config.features&cadence_features) ||
        !expected_routine(base,build->weekly_ai.relation_flags) || !expected_routine(base,build->weekly_ai.has_communications))) {
@@ -390,7 +390,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        !expected_routine(base,build->research_cadence.gain) || !expected_routine(base,build->research_cadence.daily_update))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Research split (Caspar, A6, second word): the research cadence routines (the modifier it computes ahead, the daily
+    // Research split (A6, second word): the research cadence routines (the modifier it computes ahead, the daily
     // update it hooks), and the write watch's routines, whose country class and globals are its fence. The watch hooks
     // the same daily update, and must see the unmodified game, so the two never run together.
     const bool splitting=(config.features2&smt::bit(smt::Feature2::research_split))!=0;
@@ -401,12 +401,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        !smt::country_write_watch_routines_match(base,build->country_write_watch))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Country pieces (Caspar, A7 option 1, second word): the split enablers, the write watch's candidates (the pieces
+    // Country pieces (A7 option 1, second word): the split enablers, the write watch's candidates (the pieces
     // themselves) and the registry. The watch hooks the same candidates, so the two never run together.
     constexpr std::uint64_t piece_bits=smt::bit(smt::Feature2::piece_research)|smt::bit(smt::Feature2::piece_projects)|
                                        smt::bit(smt::Feature2::piece_diplomacy)|smt::bit(smt::Feature2::piece_detection);
     const std::uint64_t pieces=config.features2&piece_bits;
-    // Ships monthly (Caspar, A6 target #4): its three routines and the loop that calls them, the split enablers (its
+    // Ships monthly (A6 target #4): its three routines and the loop that calls them, the split enablers (its
     // streams) and the write watch's country class and globals (its fence).
     const bool ships=(config.features2&smt::bit(smt::Feature2::ships_monthly))!=0;
     const auto& ships_layout=build->ships_monthly;
@@ -422,7 +422,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        !smt::country_write_watch_routines_match(base,build->country_write_watch))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Country write watch (Caspar): the daily update that holds the candidates' call sites, the deleting destructor the
+    // Country write watch: the daily update that holds the candidates' call sites, the deleting destructor the
     // country size was read from, and every candidate; the countries come from the weekly AI layout's registry.
     if(watching && (!build->weekly_ai.country_registry_global_rva ||
        !smt::country_write_watch_routines_match(base,build->country_write_watch))) {
@@ -434,7 +434,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        !expected_routine(base,build->mimalloc_heap.realloc_base) || !expected_routine(base,build->mimalloc_heap.free_base))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Save sections (Melchior, M-65): the save split, or the write watch's `save` choice. Both mid-hook the gamestate
+    // Save sections: the save split, or the write watch's `save` choice. Both mid-hook the gamestate
     // writer's section sites and hook the writer itself, so the two never run together, and both read the memory file,
     // blob and writer through the fast save writer's reviewed layout.
     const bool save_splitting=(config.features2&smt::bit(smt::Feature2::save_split))!=0;
@@ -447,7 +447,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((save_splitting || save_watching) && (!smt::save_sections_routines_match(base,*build) || !smt::save_writer_routines_match(base,*build))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // The game epoch (Melchior, M-66; game_epoch.hpp): every feature that keeps an answer across calls under a day, id or
+    // The game epoch (game_epoch.hpp): every feature that keeps an answer across calls under a day, id or
     // address listens to it. Its two routines are detoured whenever one of them is on and the build offers them.
     const bool epoch_listeners=(config.features&(smt::modifier_coalesce|smt::ai_colony_ships|smt::ai_construction_ships|
                                                  smt::research_cadence))!=0 ||
@@ -459,39 +459,39 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(epoch_hooks && !smt::game_epoch_routines_match(base,build->game_epoch)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Fast save writer (Caspar): the five entries it hooks and the nine routines their engine paths rely on.
+    // Fast save writer: the five entries it hooks and the nine routines their engine paths rely on.
     if((config.features&smt::save_fast_writer) && !smt::save_writer_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Single pop-job pass (Caspar): the job routine it hooks and the two callers whose second call it skips.
+    // Single pop-job pass: the job routine it hooks and the two callers whose second call it skips.
     if((config.features&smt::pop_jobs_single_pass) && !smt::pop_jobs_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Modifier cascade gate (Caspar): the cascade routine it hooks, the rebuild routine it calls, the routines its
+    // Modifier cascade gate: the cascade routine it hooks, the rebuild routine it calls, the routines its
     // content layout was read from, and every routine that holds a site it acts on.
     if((config.features&smt::modifier_cascade_gate) && !smt::cascade_gate_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Allocation cache (Caspar): the engine's operator new and free, which it hooks, and the three allocator routines
+    // Allocation cache: the engine's operator new and free, which it hooks, and the three allocator routines
     // under them, one of which it calls.
     if((config.features&smt::alloc_cache) && !smt::alloc_cache_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Colony monthly batch (Caspar): the pass, the rebuild, the cached-values routine and the flush, which it hooks, the
+    // Colony monthly batch: the pass, the rebuild, the cached-values routine and the flush, which it hooks, the
     // clear and invalidate routines it calls, and every routine that holds a site it acts on.
     if((config.features&smt::colony_monthly_batch) && !smt::colony_batch_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Pop-job node batch (Caspar): the rebuild routine it hooks and the promotion routine that holds its two sites.
+    // Pop-job node batch: the rebuild routine it hooks and the promotion routine that holds its two sites.
     if((config.features&smt::pop_jobs_node_batch) && !smt::pop_jobs_node_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // AI weight cache (Caspar): the weight factor routine and the country AI update, which it hooks, and the scope
+    // AI weight cache: the weight factor routine and the country AI update, which it hooks, and the scope
     // constructor its scope layout was read from.
-    // The country AI update window (Caspar) serves the AI weight cache, the rule cache and the opinion cache: the
+    // The country AI update window serves the AI weight cache, the rule cache and the opinion cache: the
     // country AI update it hooks and the scope constructor the scope key was read from, then each feature's own routine.
     constexpr std::uint64_t ai_update_features=smt::ai_weight_cache|smt::rule_cache|smt::opinion_cache;
-    // The scripted trigger cache (Melchior, C7, second word) uses the same window.
+    // The scripted trigger cache (C7, second word) uses the same window.
     const bool scripted_triggers=(config.features2&smt::bit(smt::Feature2::scripted_trigger_cache))!=0;
     const bool ai_update_window=(config.features&ai_update_features) || scripted_triggers;
     if((ai_update_window && !smt::ai_weight_routines_match(base,*build)) ||
@@ -500,12 +500,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        ((config.features&smt::opinion_cache) && !smt::opinion_cache_routine_matches(base,*build))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Flag scan (Caspar): the has-flag evaluator and the flag container's daily update, each hooked by its own feature.
+    // Flag scan: the has-flag evaluator and the flag container's daily update, each hooked by its own feature.
     if(((config.features&smt::flag_simd) && !smt::flag_simd_routine_matches(base,*build)) ||
        ((config.features&smt::flag_expiry_skip) && !smt::flag_expiry_routine_matches(base,*build))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Fast save formats (Caspar): the two printf thunks it hooks, and the runtime routines it calls in their place.
+    // Fast save formats: the two printf thunks it hooks, and the runtime routines it calls in their place.
     if((config.features&smt::save_fast_format) && !smt::save_format_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
@@ -540,9 +540,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(config.features&smt::mimalloc_heap) {
         smt::heap_swap_watch([](const char* line) { smt::crash_note(line); },
                              [](std::uintptr_t block) { smt::crash_dump_now("heap",block); });
-        // Where a reported block was freed (B-37). Without it the report still names the block.
+        // Where a reported block was freed. Without it the report still names the block.
         smt::heap_swap_trace_frees(base);
-        // The freed-block guard (B-38, block_guard.hpp): a diagnostic inside these hooks, off in a fresh install. Its
+        // The freed-block guard (block_guard.hpp): a diagnostic inside these hooks, off in a fresh install. Its
         // log sits beside the DLL. A guard that cannot start leaves the heap as it is, and says so in the crash log.
         if(config.features2&smt::bit(smt::Feature2::freed_block_guard)) {
             wchar_t guard_log[1024];
@@ -679,7 +679,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         for(const auto& hook:heap_hooks)
             if(MH_CreateHook(base+hook.routine->rva,hook.entry,hook.original)!=MH_OK || MH_QueueEnableHook(base+hook.routine->rva)!=MH_OK)
                 return smt::hook_error;
-        // The engine's shared scripted trigger instances, built on several threads at load, under one lock (C-108).
+        // The engine's shared scripted trigger instances, built on several threads at load, under one lock.
         if(!smt::instance_lock_start([](const char* line) { smt::crash_note(line); })) return smt::system_error;
         const struct { const smt::Routine* routine; void* entry; void** original; } instance_hooks[]={
             {&heap.instance_build,reinterpret_cast<void*>(&smt::instance_build_entry),reinterpret_cast<void**>(&smt::original_instance_build)},
@@ -687,7 +687,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         for(const auto& hook:instance_hooks)
             if(MH_CreateHook(base+hook.routine->rva,hook.entry,hook.original)!=MH_OK || MH_QueueEnableHook(base+hook.routine->rva)!=MH_OK)
                 return smt::hook_error;
-        // The engine's deferred modifier links (B-41): the value's destructor records the values destroyed while links
+        // The engine's deferred modifier links: the value's destructor records the values destroyed while links
         // name them, and the run before the link pass's loop clears those links. The run is written with the other runs.
         smt::modifier_links_start(base,heap);
         void* release=base+heap.value_release.rva;
@@ -757,7 +757,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_research_daily))!=MH_OK || MH_QueueEnableHook(daily)!=MH_OK)
             return smt::hook_error;
     }
-    // The country pieces (Caspar, A7 option 1): the split enablers' hooks, then one hook per switched-on piece. The
+    // The country pieces (A7 option 1): the split enablers' hooks, then one hook per switched-on piece. The
     // research piece shares research_split's hook on the research daily update when that is on.
     if(need_enablers) {
         const auto& enablers=build->split_enablers;

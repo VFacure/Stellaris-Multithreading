@@ -1,5 +1,5 @@
 """Check the game rule and opinion caches of one reviewed build against the executable, and extract the test fixture
-(Caspar, features rule_cache and opinion_cache; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs
+(features rule_cache and opinion_cache; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs
 the game.
 
     python tools/ai_update_caches.py --exe <stellaris.exe> --manifest research/builds/<id>/manifest.json
