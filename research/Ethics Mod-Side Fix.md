@@ -8,8 +8,9 @@ files read), **[I]** inference.
 
 **The endless retries come from the mod's data, so this is the mod case.** The engine's over-cap repair relies on each ethic's
 three variant links. Ethics and Civics Classic's ethics have two, so the repair's downgrade re-adds the ethic it removed and never
-lowers the points. A patch mod that adds the missing link to each of the mod's 24 ethics, and changes nothing else, is in
-`Projects\ECC Performance Patch` (private repository `VFacure/ECC-Performance-Patch`), installed but not enabled.
+lowers the points. The fix adds the missing link to each of the mod's 24 ethics and changes nothing else. By the owner's decision it is applied
+directly to the owner's Workshop copy of the mod (2026-12-01; patched files `0bcab129…` and `a758fc87…`), and the mod's author
+is being sent the details; there is no separate patch mod.
 
 The weighing per pass (the script cost) is ordinary: the mod's attraction blocks are as heavy as the base game's. What remains
 for the engine is only the general bound on the loop (section 5 of `Modded Engine Plan.md`), which still protects against any
@@ -87,7 +88,7 @@ unusual and needs no change.
 
 ## 4. The patch
 
-`Projects\ECC Performance Patch` (private repository `VFacure/ECC-Performance-Patch`, commit 1.0.0):
+Applied in place to the Workshop copy (`steamapps/workshop/content/281990/1100284147`); originals `69dfd887…` and `3d45647f…`:
 
 - `common/ethics/EaC_ethics.txt` and `common/ethics/ethic_rebuild_ethics.txt`: the mod's files with one added line per
   ethic, `absolute_variant = ethic_absolute_<axis>`, right after its existing variant line: **24 lines (12 regular, 12 fanatic
