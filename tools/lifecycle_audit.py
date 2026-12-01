@@ -1,4 +1,4 @@
-"""Lifecycle audit of the DLL's sources (I8, an earlier change, the second agent): the process-level facts the game's whole lifecycle depends
+"""Lifecycle audit of the DLL's sources (I8, an earlier change): the process-level facts the game's whole lifecycle depends
 on, checked on the source text, so a later change cannot break them unseen.
 
     python tools/lifecycle_audit.py [--json]
@@ -8,8 +8,8 @@ process; a multiplayer session may close the latch; the process exits with every
 
 1. Threads. The DLL starts exactly four kinds: the multiplayer latch's watcher (`CreateThread`), the parallel pool's
    workers (`std::thread(...).detach()`), the save watch's world-stop watchdog (`CreateThread` in world_stop.cpp,
-   the third agent, an earlier change: started at the first watched save section, it waits in finite steps), and the crash evidence's dump
-   thread (`CreateThread` in crash_dump.cpp, the first agent, an earlier change: started with the DLL, it waits in finite steps for a dump to
+   an earlier change: started at the first watched save section, it waits in finite steps), and the crash evidence's dump
+   thread (`CreateThread` in crash_dump.cpp, an earlier change: started with the DLL, it waits in finite steps for a dump to
    write). A worker never joins at exit:
    the process ends them. No other thread starts, and nothing is joined (a join at exit would wait on a thread that waits
    on the game).

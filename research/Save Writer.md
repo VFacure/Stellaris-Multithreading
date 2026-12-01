@@ -1,6 +1,6 @@
 # The fast save writer (feature `save_fast_writer`)
 
-The first agent, backlog task P2 (non-fleet ports, first in the survey's order). Build `4_6_0_6b23d65a`. Static analysis and
+backlog task P2 (non-fleet ports, first in the survey's order). Build `4_6_0_6b23d65a`. Static analysis and
 standalone tests only: Stellaris was not launched, injected into or profiled. Addresses are RVAs of that executable.
 
 Adopted from **stellaris-perf** by Yidhar (MIT), their `save_fast_writer`, read at commit `a374d19`. The idea is
@@ -84,7 +84,7 @@ test fixture. The manifest section is `save_writer`.
 The test's printed line and the validation report carry the counts.
 
 What is not proven: the gain in the game, and that a real save takes the fast paths as often as theirs did. The
-owner's end-of-project profile measures both (the save phase).
+end-of-project profile measures both (the save phase).
 
 ## The fast number formats (feature `save_fast_format`)
 

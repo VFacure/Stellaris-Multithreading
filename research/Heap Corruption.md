@@ -1,10 +1,10 @@
 # The player-path crash in `mi_malloc`
 
-The first agent, 2026-11-29. Nothing here ran in the game. The reviewer boots the game; this note says what to look for.
+2026-11-29. Nothing here ran in the game. The tester boots the game; this note says what to look for.
 
 ## What crashed
 
-The reviewer ran step P (the player install) with `build-merged` (`winmm.dll` `8d6b6672…`,
+The tester ran step P (the player install) with `build-merged` (`winmm.dll` `8d6b6672…`,
 `stellaris_mt.dll` `949c8a14…`) from `2352.02.08.sav`. The loader said `status 0 (ok)`. The game ran 1,539 days at the
 fastest speed and then died at 01:19:27: an access violation in `stellaris_mt.dll` at `+0x3875f`.
 
@@ -81,8 +81,8 @@ evidence that would name the writer was never written. The fix below makes sure 
      register of the faulting thread and around the reported block. No admin rights; nothing is allocated on the
      engine's heap. `dbghelp.dll` is loaded from the system folder by full path.
 4. **Step P collects it** (`tools/owner_sitting.ps1`). The mod's start-up writes (`stellaris_mt.log` and the three
-   evidence files) are backed up if the owner's folder already holds them, cleared before the start, copied into
-   `step_P\` afterwards and listed as `player.crash_evidence`, and the owner's old copies are put back by hash.
+   evidence files) are backed up if the folder already holds them, cleared before the start, copied into
+   `step_P\` afterwards and listed as `player.crash_evidence`, and the player's old copies are put back by hash.
 
 ## Proof
 
@@ -108,10 +108,10 @@ evidence that would name the writer was never written. The fix below makes sure 
 A scratch benchmark (eight threads, 4 M malloc and free pairs each, sizes 8 B to 4 KB, a 4,096-block window, best of
 five): 66 to 69 ns per pair before, 94 to 102 ns with the checks. The check (decode, and "is the next block in this
 page") is on every allocation from a free list. stellaris-engine-fixes measured mimalloc at −4.4 % ms per day against
-the Win32 heap; the checks give back some of that. The reviewer's 50-year step P measures what is left: compare main-thread
+the Win32 heap; the checks give back some of that. The tester's 50-year step P measures what is left: compare main-thread
 CPU per day with this run's 0.146 s (vanilla 0.189 s).
 
-## For the reviewer
+## For the tester
 
 - **Rerun step P** with the rebuilt `build-merged`, 50 years from `2352.02.08`. Afterwards look in `step_P\` for
   `stellaris_mt_crash.log` and the dumps (`player.crash_evidence` lists them):
@@ -119,7 +119,7 @@ CPU per day with this run's 0.146 s (vanilla 0.189 s).
     heap dump's memory around the block show what was written; send them to a worker;
   - `stellaris_mt_crash.dmp` means a fault mimalloc could not absorb (a write into a block in use, or a fault
     elsewhere); its stack names the code.
-- **INI-only candidates on today's `build-merged`, for diagnosis only** (the owner's rule: no build ships with a
+- **INI-only candidates on today's `build-merged`, for diagnosis only** (the project\'s rule: no build ships with a
   feature off). They are independent of each other; `alloc_cache` runs above whichever allocator is underneath.
   - `mimalloc_heap = off`: the writer then lands in Win32 heap blocks. A Windows heap fail-fast (`0xC0000374`,
     `ntdll`) or a fault in game code would confirm a writer independent of mimalloc; a clean run would not clear it,

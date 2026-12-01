@@ -45,7 +45,7 @@ bool save_sections_routines_match(const unsigned char* base, const BuildAdapter&
 // yet). False when the layout is empty or malformed, a hook cannot be prepared, or the parallel list is malformed.
 // `parallel_list` (split only; may be null or name no file): a text file whose lines are the keys of the sections to
 // write on the workers, `#` starting a comment. When it exists it replaces the manifest's `parallel` flags, so the
-// owner's sitting can turn on the sections its save watch shows clean without a rebuild (tools/owner_sitting.ps1).
+// test sitting can turn on the sections its save watch shows clean without a rebuild (tools/owner_sitting.ps1).
 bool configure_save_sections(unsigned char* base, const BuildAdapter& build, SaveSectionsMode mode,
                              const wchar_t* parallel_list = nullptr) noexcept;
 // The file name of the parallel list, beside the DLL.

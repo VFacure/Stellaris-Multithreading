@@ -4,7 +4,7 @@ ai_colony_ships, ai_construction_ships and ai_boss_threat_floor. Static only; th
     python tools/ai_mid_fixes.py --exe <stellaris.exe> --expected-sha256 <hash> --output <report.json>
     python tools/ai_mid_fixes.py --exe <stellaris.exe> --fixture research/builds/<id>/manifest.json --output research/private/<id>
 
-The first form finds every site and field by the rules below and writes a report a reviewer copies into the manifest's
+The first form finds every site and field by the rules below and writes a report to copy into the manifest's
 `ai_mid_fixes` section; the second checks the manifest against the instructions and writes ai_mid_fixes.bin (each
 routine's bytes, for tests that run them at their own RVAs).
 

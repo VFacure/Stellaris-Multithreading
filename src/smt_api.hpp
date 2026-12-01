@@ -6,138 +6,138 @@ constexpr std::uint32_t api_magic = 0x534d5431;
 // One bit per feature. The mask is two 64-bit words everywhere it travels (StartConfig, the adapters, the injector, the
 // settings file): `Feature` names the bits of the first word, `Feature2` (below) the bits of the second.
 enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batch = 4, task_context = 8, task_trace = 16, modifier_scratch = 32, resource_scale = 64,
-    // the third agent range (32768-262144). Engine defines tuned in memory over their vanilla values (define_tuning.hpp).
+    // Engine defines tuned in memory over their vanilla values (define_tuning.hpp).
     define_tuning = 32768,
-    // the third agent. AI empires plan on their own weekday; human empires, and AI empires at war, every day (weekly_ai.hpp).
+    // AI empires plan on their own weekday; human empires, and AI empires at war, every day (weekly_ai.hpp).
     weekly_ai = 65536,
-    // the third agent. AI colonies reassign jobs on their owner's weekday; the rest every day (weekly_jobs.hpp).
+    // AI colonies reassign jobs on their owner's weekday; the rest every day (weekly_jobs.hpp).
     weekly_jobs = 131072,
-    // the third agent. Empty combat-participant entries are not inserted into the per-tick fleet map; a missing entry already
+    // Empty combat-participant entries are not inserted into the per-tick fleet map; a missing entry already
     // reads as empty (combat_skip_empty.hpp; from stellaris-engine-fixes by Anodarai, MIT).
     combat_skip_empty = 262144,
-    // the third agent. Within one AI megastructure placement search, a (type, country) affordability answer is computed once
+    // Within one AI megastructure placement search, a (type, country) affordability answer is computed once
     // (mega_afford_cache.hpp; from stellaris-engine-fixes by Anodarai, MIT).
     mega_afford_cache = 1ull << 27,
-    // the third agent. At the fastest speed, a frame queues the ticks up to the next AI or day tick instead of 2
+    // At the fastest speed, a frame queues the ticks up to the next AI or day tick instead of 2
     // (tick_batch.hpp; from stellaris-engine-fixes by Anodarai, MIT).
     tick_batch = 1ull << 28,
-    // the third agent. The rounds of an AI income target loop after the first are counted, not run; the result is the
+    // The rounds of an AI income target loop after the first are counted, not run; the result is the
     // engine's own (income_target_rounds.hpp; from stellaris-engine-fixes by Anodarai, MIT).
-    // the third agent. Within one fleet automation search, the intel lookup answers from per-country tables built once
+    // Within one fleet automation search, the intel lookup answers from per-country tables built once
     // (fleet_intel_cache.hpp; from stellaris-engine-fixes by Anodarai, MIT).
     fleet_intel_cache = 1ull << 29,
     income_target_rounds = 1ull << 30,
-    // the second agent range (2048-16384). Worker spans of the fleet and ship kernels, observed only (fleet_trace.hpp).
+    // Worker spans of the fleet and ship kernels, observed only (fleet_trace.hpp).
     fleet_trace = 2048,
-    // the second agent. Code patches from stellaris-perf (Yidhar, MIT), re-implemented (code_patch.hpp):
+    // Code patches from stellaris-perf (Yidhar, MIT), re-implemented (code_patch.hpp):
     // one fleet per work chunk in the ship micro update's parallel-for (same results, better balance);
     fleet_parallel_grain = 4096,
     // the ship micro update passes the combat table's own participants object instead of a deep copy per ship.
     combat_no_copy = 8192,
-    // the second agent. At most 10 frames a second while the simulation runs (render_cap.hpp; from stellaris-perf).
+    // At most 10 frames a second while the simulation runs (render_cap.hpp; from stellaris-perf).
     render_cap = 16384,
-    // the first agent range (128-1024); 128 is kept for the country split. An AI empire's research speed modifier settles on
+    // Range 128-1024; 128 is kept for the country split. An AI empire's research speed modifier settles on
     // its own weekday; human empires, and AI empires at war, compute it every day (research_cadence.hpp).
     research_cadence = 256,
-    // the first agent (2^19-2^22, 2^32-2^39). Save text appended straight into the memory file's blob when the engine's own
+    // Save text appended straight into the memory file's blob when the engine's own
     // writes would be plain in-capacity appends (save_writer.hpp; from stellaris-perf).
     save_fast_writer = 1ull<<19,
-    // the first agent. The second of the two back-to-back pop-job passes of the monthly colony update, and of its daily
+    // The second of the two back-to-back pop-job passes of the monthly colony update, and of its daily
     // variant, is skipped (pop_jobs_single_pass.hpp; from stellaris-perf).
     pop_jobs_single_pass = 1ull<<20,
-    // the first agent. The save's number formats written by plain integer code instead of the runtime's printf, each one only
+    // The save's number formats written by plain integer code instead of the runtime's printf, each one only
     // after it matched the runtime at start-up (save_format.hpp; from stellaris-perf).
     save_fast_format = 1ull<<21,
-    // the first agent. A country's or relay network's modifier node invalidated at a reviewed call site is rebuilt at once,
+    // A country's or relay network's modifier node invalidated at a reviewed call site is rebuilt at once,
     // and its children are invalidated only when its content changed (modifier_cascade_gate.hpp; from stellaris-perf).
     modifier_cascade_gate = 1ull<<22,
-    // the first agent. Each thread keeps the last big blocks it freed and gets them back from operator new, still warm in its
+    // Each thread keeps the last big blocks it freed and gets them back from operator new, still warm in its
     // core's cache (alloc_cache.hpp; from stellaris-perf).
     alloc_cache = 1ull<<32,
-    // the first agent. While a colony's monthly pass runs, its modifier node is frozen and the modifier flush is held; the
+    // While a colony's monthly pass runs, its modifier node is frozen and the modifier flush is held; the
     // refreshes the pass forces are made once, when it ends (colony_batch.hpp; from stellaris-perf).
     colony_monthly_batch = 1ull<<33,
-    // the first agent. The two modifier rebuilds the pop-job assignment forces for every pop group a promotion creates are
+    // The two modifier rebuilds the pop-job assignment forces for every pop group a promotion creates are
     // skipped; the nodes are rebuilt by their next reader (colony_batch.hpp; from stellaris-perf).
     pop_jobs_node_batch = 1ull<<35,
-    // the first agent. A has-flag trigger's scan of the flag id array runs eight ids per step (flag_scan.hpp; from
+    // A has-flag trigger's scan of the flag id array runs eight ids per step (flag_scan.hpp; from
     // stellaris-perf).
     flag_simd = 1ull<<36,
-    // the first agent. A flag container with no timed flag is not handed to the engine's daily flag update (flag_scan.hpp; from
+    // A flag container with no timed flag is not handed to the engine's daily flag update (flag_scan.hpp; from
     // stellaris-perf).
     flag_expiry_skip = 1ull<<37,
-    // the first agent. Inside one country's AI update, a scripted weight's factor is evaluated once per weight and scope and
+    // Inside one country's AI update, a scripted weight's factor is evaluated once per weight and scope and
     // remembered for the rest of that update (ai_weight_cache.hpp; from stellaris-perf).
     ai_weight_cache = 1ull<<38,
-    // the first agent. Inside one country's AI update, a scripted game rule asked without a reason is evaluated once per rule
+    // Inside one country's AI update, a scripted game rule asked without a reason is evaluated once per rule
     // and scope (ai_update_caches.hpp; from stellaris-perf).
     rule_cache = 1ull<<34,
-    // the first agent. Inside one country's AI update, one country's opinion of another asked without a reason is computed
+    // Inside one country's AI update, one country's opinion of another asked without a reason is computed
     // once (ai_update_caches.hpp; from stellaris-perf).
     opinion_cache = 1ull<<39,
-    // the second agent (2^23-2^26, 2^40-2^47). The GUI's fleet power answers kept per fleet for up to a second, the same game
+    // The GUI's fleet power answers kept per fleet for up to a second, the same game
     // day (fleet_power_cache.hpp; from stellaris-perf).
     fleet_power_cache = 1ull<<23,
-    // the second agent. The fleet window upgrade button's affordability answer kept for up to a second while no input happens
+    // The fleet window upgrade button's affordability answer kept for up to a second while no input happens
     // (fleet_upgrade_cache.hpp; from stellaris-perf).
     fleet_upgrade_cache = 1ull<<24,
-    // the second agent. The fleet manager's reinforcement and navy usage pass at most once a second while its window is open
+    // The fleet manager's reinforcement and navy usage pass at most once a second while its window is open
     // (fleet_reinforce_throttle.hpp; from stellaris-perf).
     fleet_reinforce_throttle = 1ull<<25,
-    // the second agent. A tooltip's content kept for up to 250 ms while the mouse, the hovered object, the game day and every
+    // A tooltip's content kept for up to 250 ms while the mouse, the hovered object, the game day and every
     // key and button stay as they were (tooltip_cache.hpp; from stellaris-perf).
     tooltip_cache = 1ull<<26,
-    // the second agent. The cursor's and the map hover indicator's "can the selected fleets move there" answers kept for up
+    // The cursor's and the map hover indicator's "can the selected fleets move there" answers kept for up
     // to half a second on the same game day (cursor_path_cache.hpp; from stellaris-perf).
     cursor_path_cache = 1ull<<40,
-    // the second agent. The daily experience routine returns at once on the days the engine's own combat test gives every
+    // The daily experience routine returns at once on the days the engine's own combat test gives every
     // ship a zero gain; exact (ship_daily.hpp).
     ship_exp_idle = 1ull<<41,
-    // the second agent. A full-strength AI ship out of combat recomputes its regen rates on its empire's weekday only; repair
+    // A full-strength AI ship out of combat recomputes its regen rates on its empire's weekday only; repair
     // cannot use them until it is damaged (ship_daily.hpp).
     ai_ship_regen_weekly = 1ull<<42,
-    // the second agent. Task 114's logistics class answer kept per thread for each (system owner, fleet owner) pair during
+    // Task 114's logistics class answer kept per thread for each (system owner, fleet owner) pair during
     // one run of the economy graph's fleet pass; docked fleets and every other caller get the engine; exact
     // (logistics_cache.hpp).
     logistics_class_cache = 1ull<<43,
-    // the second agent (B5). The general path request's answers for fleets no human plays, kept per thread for one game day and
+    // The general path request's answers for fleets no human plays, kept per thread for one game day and
     // one path epoch (hyperlane edits and border changes move it); a human's fleets always compute (path_cache.hpp).
     path_day_cache = 1ull<<44,
-    // the second agent (C9). The cursor's ETA path for the selected fleet and the hovered system, kept for 250 ms on the GUI
+    // The cursor's ETA path for the selected fleet and the hovered system, kept for 250 ms on the GUI
     // thread and drawn again (path_cache.hpp).
     cursor_eta_throttle = 1ull<<45,
-    // the third agent (2^48-2^55). New blocks of the executable's C runtime heap come from mimalloc; blocks of the old heap
+    // New blocks of the executable's C runtime heap come from mimalloc; blocks of the old heap
     // stay on it (heap_swap.hpp; from stellaris-engine-fixes by Anodarai, MIT; mimalloc by Microsoft, MIT). The engine's
     // deferred modifier links skip values destroyed before Init Game links them (modifier_links.hpp).
     mimalloc_heap = 1ull << 48,
-    // the third agent. Code patches from stellaris-engine-fixes (Anodarai, MIT), re-implemented (code_patch.hpp,
+    // Code patches from stellaris-engine-fixes (Anodarai, MIT), re-implemented (code_patch.hpp,
     // tools/ai_code_patches.py): the AI war score's distance malus counts the jumps above
     // WAR_DECLARATION_MALUS_DISTANCE, as the define says, instead of every jump;
     ai_war_distance = 1ull << 49,
     // an AI's list of systems its science ships could not survey is emptied every month, not once a year.
     ai_survey_monthly = 1ull << 50,
-    // the third agent (C4). On top of modifier_cascade_gate: an AI country's node is rebuilt by the gate at its first held
+    // On top of modifier_cascade_gate: an AI country's node is rebuilt by the gate at its first held
     // invalidation of a game day; later ones that day are left to the engine's own single rebuild
     // (modifier_coalesce.hpp). Needs modifier_cascade_gate.
     modifier_coalesce = 1ull << 51,
-    // the third agent (C6). On top of weekly_ai: an AI empire that has no communications with any human-controlled country
+    // On top of weekly_ai: an AI empire that has no communications with any human-controlled country
     // plans on one day a month instead of one a week; its weekly, monthly and yearly updates keep their days
     // (weekly_ai.hpp).
     ai_unmet_monthly = 1ull << 55,
-    // the third agent. AI fixes from stellaris-engine-fixes (Anodarai, MIT) on mid-routine hooks (mid_hook.hpp,
+    // AI fixes from stellaris-engine-fixes (Anodarai, MIT) on mid-routine hooks (mid_hook.hpp,
     // ai_mid_fixes.hpp): a colony ship idle for 180 days no longer stops another being built;
     ai_colony_ships = 1ull << 52,
     // a construction ship without work for 60 days searches with half the distance penalty, from 120 days with none;
     ai_construction_ships = 1ull << 53,
     // a hostile boss counts for at least its cached fleet power, not only BOSS_MILITARY_POWER.
     ai_boss_threat_floor = 1ull << 54,
-    // the third agent (2^60-2^63). An opportunist AI weighing war counts half the power of the target's enemies in the
+    // An opportunist AI weighing war counts half the power of the target's enemies in the
     // target's own wars, not one side of its own wars (ai_mid_fixes.hpp; from stellaris-engine-fixes, Anodarai, MIT).
     ai_opportunist_wars = 1ull << 60,
-    // the third agent. A war the game's own rules forbid declaring scores 0 for an AI's war plan, and a stopped preparation asks
+    // A war the game's own rules forbid declaring scores 0 for an AI's war plan, and a stopped preparation asks
     // for a strategic refresh (ai_mid_fixes.hpp; from stellaris-engine-fixes, Anodarai, MIT).
     ai_war_plan_check = 1ull << 61,
-    // the third agent. The AI build plan (ai_build_plan.hpp; from stellaris-engine-fixes, Anodarai, MIT): the plan the monthly
+    // The AI build plan (ai_build_plan.hpp; from stellaris-engine-fixes, Anodarai, MIT): the plan the monthly
     // update makes lasts the month, and items whose colony cannot build now wait at its end instead of being deleted;
     ai_build_plan_keep = 1ull << 62,
     // the weekly walk passes over an item it cannot order instead of stopping there.
@@ -145,46 +145,46 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
 constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|pop_jobs_single_pass|save_fast_format|modifier_cascade_gate|alloc_cache|colony_monthly_batch|pop_jobs_node_batch|flag_simd|flag_expiry_skip|ai_weight_cache|rule_cache|opinion_cache|income_target_rounds|fleet_intel_cache|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly|ai_war_distance|ai_survey_monthly|modifier_coalesce|logistics_class_cache|path_day_cache|cursor_eta_throttle|ai_unmet_monthly|ai_colony_ships|ai_construction_ships|ai_boss_threat_floor|ai_opportunist_wars|ai_war_plan_check|ai_build_plan_keep|ai_build_plan_skip;
 // The second mask word. A scoped enum, so a bit of this word is never mistaken for the same bit of the first: write
 // `Feature2::name` where a FeatureSet is wanted, and `bit(Feature2::name)` against a raw second word.
-// Ranges: The first agent bits 0-20, the second agent 21-41, the third agent 42-62.
+// Ranges by work lane: 0-20, 21-41, 42-62.
 enum class Feature2 : std::uint64_t {
-    // the first agent. Diagnostic for the country split: while a chosen subtree of one country's daily update runs, every other
+    // Diagnostic for the country split: while a chosen subtree of one country's daily update runs, every other
     // country and the listed shared globals are write-protected, and each access that trips is logged and then let
     // through; the game's results do not change (country_write_watch.hpp).
     country_write_watch = 1ull<<0,
-    // the first agent (A6). The research speed modifiers of the AI empires that compute them today are computed in parallel at
+    // The research speed modifiers of the AI empires that compute them today are computed in parallel at
     // the start of the day, on the safety net: every country object and the watched globals are write-protected, and a
     // run that reaches them is discarded and computed serially (research_split.hpp, country_safety_net.hpp).
     research_split = 1ull<<1,
-    // the first agent (A7 option 1). One whole piece of the country daily update runs for every AI empire on the worker pool at
+    // One whole piece of the country daily update runs for every AI empire on the worker pool at
     // the start of the day, with each empire's own random stream, its own null message and its posts replayed in country
-    // order (split_enablers.hpp, country_pieces.hpp). Off by default: each is switched on only when the owner's A3
+    // order (split_enablers.hpp, country_pieces.hpp). Off by default: each is switched on only when the A3
     // sitting shows that piece writes nothing shared (research/A3 Diagnostic Run.md).
     piece_research = 1ull<<2,
     piece_projects = 1ull<<3,
     piece_diplomacy = 1ull<<4,
     piece_detection = 1ull<<5,
-    // the first agent (A6 target #4). CGameState::MonthlyUpdate's per-fleet work runs on the safety net, one run per fleet, each
+    // CGameState::MonthlyUpdate's per-fleet work runs on the safety net, one run per fleet, each
     // fleet its run's own range on the sub-page fence; off by default until the A3 evidence covers a fleet's ships
     // (ships_monthly.hpp).
     ships_monthly = 1ull<<6,
-    // the third agent (42-62). CEconomyCountryModule::AddResource keeps whole units in 64 bits instead of wrapping above
+    // CEconomyCountryModule::AddResource keeps whole units in 64 bits instead of wrapping above
     // 2,147,483,647 (numeric_fixes.hpp; from stellaris-engine-fixes, Anodarai, MIT, resource_amount_rounding).
     numeric_resource_amount = 1ull<<42,
-    // the second agent (21-41, C9). A galaxy map system entry that is due but projects outside the viewport is neither
+    // A galaxy map system entry that is due but projects outside the viewport is neither
     // prepared nor updated; it is refreshed with the engine's own refresh byte when it comes back on screen
     // (galaxy_offscreen.hpp).
     galaxy_offscreen_skip = 1ull<<21,
-    // the second agent, with path_day_cache. A kept AI fleet path lasts across days until something the galaxy search
+    // A kept AI fleet path lasts across days until something the galaxy search
     // reads changes (its parameters, the owner's path tables and intel, the relations, the storms, hyperlanes and
     // borders); a computation that reads live fleets keeps the day, as without this bit (path_cache.hpp).
     path_keep_days = 1ull<<22,
-    // the second agent. The route line of each of the player's selected fleets, asked for every drawn frame, is kept
+    // The route line of each of the player's selected fleets, asked for every drawn frame, is kept
     // for 250 ms on the GUI thread and drawn again; the line can lag the fleet by that long (path_cache.hpp).
     route_line_throttle = 1ull<<23,
-    // the second agent. At the fastest speed, a frame runs its batches of ticks up to the next day boundary before its
+    // At the fastest speed, a frame runs its batches of ticks up to the next day boundary before its
     // one GUI pass and draw, at most 100 ms of them: a day reaches the GUI once instead of twice (frame_day_batch.hpp).
     frame_day_batch = 1ull<<24,
-    // the second agent. Diagnostic for the modded load crash: every freed mimalloc block is watched. Blocks of 1,793
+    // Diagnostic for the modded load crash: every freed mimalloc block is watched. Blocks of 1,793
     // to 2,048 bytes and 3,585 bytes to 1 GiB get pages, never reused after the free, so a stale access faults at its
     // instruction and is logged with its stack; smaller blocks are zeroed and held in a quarantine, and a byte written
     // while held is logged with its offset, value, class and free site. Needs mimalloc_heap. Off in a fresh install,
@@ -194,17 +194,17 @@ enum class Feature2 : std::uint64_t {
     // the fewest passes a day that keep it working, else to one run every N days, else skipped, per scope, until its
     // inputs change or the game is loaded. The first operation is the ethics repair (spam_guard.hpp).
     spam_guard = 1ull<<26,
-    // the third agent (C7). An AI country's on_monthly_pulse_country and on_yearly_pulse_country fire on its own day of the
+    // An AI country's on_monthly_pulse_country and on_yearly_pulse_country fire on its own day of the
     // month and year instead of the first; each still fires once a month and once a year (pulse_spread.hpp).
     pulse_spread = 1ull<<43,
-    // the third agent (C8). The system threat sum the AI asks from its own call sites is kept per thread for one game day,
+    // The system threat sum the AI asks from its own call sites is kept per thread for one game day,
     // for AI countries only; the hostile_military_power trigger and human countries compute (threat_cache.hpp).
     ai_threat_day_cache = 1ull<<44,
-    // the third agent (C7). Inside one country's AI update on a thread, a scripted trigger call site asked again for the same
+    // Inside one country's AI update on a thread, a scripted trigger call site asked again for the same
     // scope gets the answer it gave in that update; outside an update every evaluation is the engine's
     // (scripted_trigger_cache.hpp).
     scripted_trigger_cache = 1ull<<45,
-    // the third agent (A8). The save sections the manifest marks parallel are written on the worker pool into private
+    // The save sections the manifest marks parallel are written on the worker pool into private
     // memory files and spliced into the save in section order; the first save of a process writes them both ways and
     // must find them equal (save_split.hpp). Default off; no section is parallel until the sitting's save watch.
     save_split = 1ull<<46 };

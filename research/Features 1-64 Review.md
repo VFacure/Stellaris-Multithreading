@@ -1,6 +1,6 @@
 # Review of features 1 to 64 (V1)
 
-The first agent. Build `4_6_0_6b23d65a`. Static analysis, standalone tests and synthetic timing only: Stellaris was not
+Build `4_6_0_6b23d65a`. Static analysis, standalone tests and synthetic timing only: Stellaris was not
 launched. Addresses are RVAs of that executable.
 
 The seven first features were written before anything was known about how often the engine calls their routines.
@@ -28,7 +28,7 @@ localisation file, and all are refused in multiplayer by the build's guard.
 One pass over the executable's code collects every direct `call` and `jmp` target; each hit is decoded to confirm a
 five-byte instruction. Pointer references (vtables and parallel-for tables) are counted apart by searching the image
 for the routine's address. A count of call sites is not a count of calls: it says how widely a routine is used, not
-how hot it is. Only the owner's end-of-project profile says that (`backlog_ranking.replaced_routines` in the report
+how hot it is. Only the end-of-project profile says that (`backlog_ranking.replaced_routines` in the report
 of `tools/profile_report.py`).
 
 ## 1: byte comparator

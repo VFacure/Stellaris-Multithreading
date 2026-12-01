@@ -10,7 +10,7 @@
 // streams follow from the main generator's state alone and not from how the workers were scheduled.
 //
 // A country then draws different numbers than the unsplit game would. Each is still a fair draw of the same
-// generator, which is the bar the owner set for the single-player build.
+// generator, which is the bar set for the single-player build.
 namespace smt {
 struct RandomStream { std::uint32_t seed=0, counter=0; };
 

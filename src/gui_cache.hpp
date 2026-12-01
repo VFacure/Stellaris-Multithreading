@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// What the GUI answer caches share (the second agent: fleet_power_cache.hpp, fleet_upgrade_cache.hpp). Each one hooks an engine
+// What the GUI answer caches share (fleet_power_cache.hpp, fleet_upgrade_cache.hpp). Each one hooks an engine
 // function the in-game GUI calls every frame and answers from a short-lived cache only the calls that return into the
 // build's reviewed GUI call sites, on the thread that runs the GUI. Every other caller gets the engine's computation.
 namespace smt {

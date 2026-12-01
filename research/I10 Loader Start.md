@@ -1,6 +1,6 @@
 # I10: the `winmm.dll` loader crashed the game at startup
 
-The first agent. Static work and stand-in processes only; Stellaris was not launched.
+Static work and stand-in processes only; Stellaris was not launched.
 
 ## The crash
 
@@ -30,7 +30,7 @@ starting, and before `SMT_Initialize` returned.
    why the same DLL ran normally when injected.
 
 **Reproduced.** The new `loader_test`, run against the old loader (`build-merged\winmm.dll`, `99bebd44…`), fails: the
-stand-in dies with `0xC0000005`. Its log stops after the same three lines as the owner's. Under `lldb`, the fault is
+stand-in dies with `0xC0000005`. Its log stops after the same three lines as the crashing install's. Under `lldb`, the fault is
 `ntdll!RtlAllocateHeap+39`, reading location `0x00000010`. That is the same instruction, and the same null heap.
 
 ## The fix
@@ -79,6 +79,6 @@ stand-in dies with `0xC0000005`. Its log stops after the same three lines as the
 
 ## What still needs the game
 
-The reviewer's start-to-main-menu check with the three files beside `stellaris.exe`. The log must read `status 0 (ok)`
+The tester's start-to-main-menu check with the three files beside `stellaris.exe`. The log must read `status 0 (ok)`
 with the release defaults active, and then a save must load and run. The stand-in has the game's start-up shape and
 its heap behaviour, but not its static constructors, its threads or its loading.

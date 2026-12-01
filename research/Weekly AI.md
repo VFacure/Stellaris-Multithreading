@@ -84,9 +84,9 @@ country-AI vtable.
 tick, so the answer is the same all day, from any thread. The predicate takes no lock, allocates nothing and writes
 nothing.
 
-**Seam with the first agent.** Agreed by message, recorded in the project's history. This feature never hooks the
+**Seam with the project.** Agreed by message, recorded in the project's history. This feature never hooks the
 per-country daily loop `0x2fa590..0x2fa708`, its call `0x2fa6d9` or `CCountry::DailyUpdate` `0x7bdd90`; those are
-The first agent's. His parallel pre-pass may call `ai_cadence_skip(country)` read-only. An earlier change
+The project's. His parallel pre-pass may call `ai_cadence_skip(country)` read-only. An earlier change
 row 4 will call it the same way.
 
 ## Proof
@@ -135,13 +135,13 @@ row 4 will call it the same way.
   - registry bound unchecked (first missed, then caught after the test placed a live country past the bound);
   - id read from the wrong field;
   - cadence 6.
-- **Suite** on `build-melchior\` (DLL `cd8cfa50…6b6a5e`): every group passed except two. The adapter table fails on
+- **Suite** on `build-lane3\` (DLL `cd8cfa50…6b6a5e`): every group passed except two. The adapter table fails on
   the 4.4.6 pin, waiting for the in-flight bits 4096/8192 (his edit, he was told). The owned-process injection
-  test was skipped (The reviewer's order). Report: `research/private/4_6_0_6b23d65a/validation_build-melchior.json`.
+  test was skipped (the project's testing policy). Report: `research/private/4_6_0_6b23d65a/validation_build-lane3.json`.
 
 ## Risks
 
-1. **The AI reacts up to six days late in peace.** Fleet orders and construction move weekly. This is the owner's
+1. **The AI reacts up to six days late in peace.** Fleet orders and construction move weekly. This is the project's
    stated trade ("the player doesn't care about AI correct to the cent"). An AI empire at war plans every
    day, so military response in a war is unchanged; the first week of a war still starts from a plan up to six days old.
 2. **Ministers that count updates rather than days** run seven times slower in game time. The interval of each
@@ -151,7 +151,7 @@ row 4 will call it the same way.
 4. **Spreading uses the country index.** Indices are contiguous for empires created at galaxy start. Dead or late
    countries (rebels, awakened empires) can make one weekday heavier, by a few empires at most.
 5. **Runtime is unproven.** Real minister state, saves and loads across a skipped day, and the gain itself are all
-   untested. The owner's single profile (`PROFILING.md`, buckets `AI_*`) settles it.
+   untested. The single profile (`PROFILING.md`, buckets `AI_*`) settles it.
 
 ## Layer 1: an AI empire at war plans daily
 
@@ -162,7 +162,7 @@ country's war count at `+0x303c` is not zero.
 
 `ai_cadence_skip()` now returns false for an AI country at war, so every weekly gate (the planner, the job pass, and any
 later one) treats it as daily. The date part of the decision is still fixed all day; the war part changes the day a
-war starts or ends. A caller that needs one decision for a whole day takes it once and keeps it (the first agent was told).
+war starts or ends. A caller that needs one decision for a whole day takes it once and keeps it (the project was told).
 
 ## Layer 2: the country economy recompute is not daily
 
@@ -203,7 +203,7 @@ The DLL checks the pass, the driver, the resolver, the country update and the `i
 **Why this is safe.** Jobs are per colony, and an empire's colonies share one owner, so one empire's colonies are held or
 run together and never split within a day. The engine already reassigns a short range of colonies, and already leaves a
 colony's dirty bit set until a pass reaches it. Pops on a held AI colony keep last week's jobs: "stale but valid", the
-owner's stated trade. One more routine reads the dirty bit and writes it back (`0xec5d90`); it looks like save/load,
+project's stated trade. One more routine reads the dirty bit and writes it back (`0xec5d90`); it looks like save/load,
 which would carry a held colony's bit across a save, but that was not confirmed.
 
 **Proof.**
@@ -233,14 +233,14 @@ which would carry a held colony's bit across a save, but that was not confirmed.
   interface offset dropped, registry bound unchecked, registry id unchecked, stand-in count misplaced, filtered list not
   handed over, run flag replaced, owner read from the scratch id only, getter given the host object, kept colonies
   reordered, cadence day inverted.
-- **Suite** on `build-melchior\` (DLL `690d91b6…2ddba1`, built by `tools\build.ps1`): every group passed; the
-  owned-process injection test was skipped (owner's order). Report:
-  `research/private/4_6_0_6b23d65a/validation_build-melchior.json`.
+- **Suite** on `build-lane3\` (DLL `690d91b6…2ddba1`, built by `tools\build.ps1`): every group passed; the
+  owned-process injection test was skipped . Report:
+  `research/private/4_6_0_6b23d65a/validation_build-lane3.json`.
 
 **Risks.** A newly built AI building's jobs fill on the owner's weekday, up to six days later. Unemployment and
 migration on AI colonies follow weekly job lists. The engine's on-demand single-colony path (`0xedd690`, which reassigns
 a colony whose dirty bit is set when certain events fire) is not gated, so some AI colonies are reassigned mid-week
-anyway; that costs gain, not correctness. The gain itself is unmeasured: the owner's profile (bucket `POP_JOBS`)
+anyway; that costs gain, not correctness. The gain itself is unmeasured: the profile (bucket `POP_JOBS`)
 settles it.
 
 ## Layers 4 and 5: the planet daily update and modifier refresh

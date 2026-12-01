@@ -43,7 +43,7 @@ static smt::MultiplayerState remote_multiplayer(HANDLE target,DWORD pid,const sm
 
 // One mask word: decimal, or hexadecimal with a 0x prefix, ending at `stop`. Overflow and other text are refused.
 // `defaults+name+name`: the release defaults with more features added by their settings-file names (feature_names.hpp),
-// as the owner's sitting adds what its diagnostic shows clean (tools/owner_sitting.ps1). Empty after `defaults` adds
+// as the sitting adds what its diagnostic shows clean (tools/owner_sitting.ps1). Empty after `defaults` adds
 // nothing. False for an unknown name, a repeated one, and an injector-only feature (the watch needs its choice).
 static bool parse_added(const wchar_t* text,smt::FeatureSet& added) {
     added={};

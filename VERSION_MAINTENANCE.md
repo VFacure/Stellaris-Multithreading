@@ -43,7 +43,7 @@ releases/<release-id>/        Extension binaries, manifest and instructions
 
 Use a build ID that includes a hash prefix as well as the game version. Two distributions or hotfixes can have the same displayed version and different executables. Maintain separate records until equivalence is established.
 
-The reviewed build manifest, `research/builds/<build-id>/manifest.json`, is the source for generated identity constants, hook metadata and fixture extraction settings. `tools/generate_build_adapters.py` validates its schema and regenerates `src/adapters/` deterministically. A feature is compiled in as available only when a reviewer set its state to `contract reviewed` or later. Discovery tools (`tools/recover_build_routines.py`, `tools/map_parallel_tasks.py`) write reports, never manifests.
+The reviewed build manifest, `research/builds/<build-id>/manifest.json`, is the source for generated identity constants, hook metadata and fixture extraction settings. `tools/generate_build_adapters.py` validates its schema and regenerates `src/adapters/` deterministically. A feature is compiled in as available only when a tester set its state to `contract reviewed` or later. Discovery tools (`tools/recover_build_routines.py`, `tools/map_parallel_tasks.py`) write reports, never manifests.
 
 ### Preserve independent feature decisions
 

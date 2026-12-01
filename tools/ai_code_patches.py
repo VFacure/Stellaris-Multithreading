@@ -5,7 +5,7 @@ Static only; the game is never launched.
     python tools/ai_code_patches.py --exe <stellaris.exe> --fixture research/builds/<id>/manifest.json
                                     --output research/private/<id>
 
-The first form finds each site by the rules below and writes a report a reviewer copies into the manifest's
+The first form finds each site by the rules below and writes a report to copy into the manifest's
 `code_patches` table. The second writes the private fixture ai_code_patches.bin (the format of code_patches.bin) from
 the reviewed manifest only, for these two features.
 

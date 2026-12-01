@@ -1,4 +1,4 @@
-"""The merged build (I2, the first agent): release defaults and the all-features hook check.
+"""The merged build: release defaults and the all-features hook check.
 
 Usage: test_merged_build.py BUILD_DIRECTORY
 

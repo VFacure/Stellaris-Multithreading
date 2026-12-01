@@ -1,6 +1,6 @@
 # Modifier coalescing (C4)
 
-Feature `modifier_coalesce` (bit 2^51), the third agent, backlog task C4. It is built on the first agent's `modifier_cascade_gate`
+Feature `modifier_coalesce` (bit 2^51), backlog task C4. It is built on the `modifier_cascade_gate`
 (bit 2^22; `research/Modifier Cascade Gate.md`) and needs it: without the gate it stays off. Stellaris 4.6.0
 (`6b23d65a…`). Static work only: no game was launched.
 
@@ -36,7 +36,7 @@ in the day. That happens when the country's modifier changes after its first hel
 engine's own rebuild of the deferred node still sends its category-masked cascades to the children, which are still
 linked, so the children covered by those categories are refreshed anyway. The rest catch up at the country's first held
 invalidation of a later day, because the comparison in rule 1 includes the content they were left with. This matches
-the owner's rule that only the player's empire needs day-by-day precision (2026-11-25).
+the project\'s rule that only the player's empire needs day-by-day precision (2026-11-25).
 
 The one open risk is a country with no held invalidation on later days. Its children stay where they are until the
 next one. With 102 callers, a day without an invalidation is unusual, but it is not ruled out statically.

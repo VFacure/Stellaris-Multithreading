@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import hook_overlaps  # noqa: E402  (the I2 hook and write tables: the one list of what the DLL patches)
 
-# The release's two binaries, and the injector the owner's sitting and the diagnostic use (not in the release zip).
+# The release's two binaries, and the injector the sitting and the diagnostic use (not in the release zip).
 SHIPPED = ("stellaris_mt.dll", "winmm.dll", "smt_inject.exe")
 
 # File APIs a shipped source may call: (source, API) -> (count, what the call does). Anything else fails.

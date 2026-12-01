@@ -3,7 +3,7 @@
     python tools/hotspot_compare.py --modded <step_B folder> --vanilla <step_A folder> --output <report.json>
                                     [--sites 0x3ce320,0x2ecf40,...] [--top 40]
 
-Each folder is one step of the owner's sitting kit (tools/owner_sitting.ps1): its samples_<id>.jsonl, captured by
+Each folder is one step of the sitting kit (tools/owner_sitting.ps1): its samples_<id>.jsonl, captured by
 smt_sample.exe while the game runs at the fastest speed, and its result.json, whose mean seconds per game day turns the
 capture's window into game days. The main thread is the busiest thread; it paces the simulation, so its cycles per game
 day are what a speed-up removes.

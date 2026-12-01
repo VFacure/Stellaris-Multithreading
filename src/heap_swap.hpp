@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// Feature mimalloc_heap (bit 2^48, the third agent). Adopted from stellaris-engine-fixes by Anodarai (MIT, `mimalloc`);
+// Feature mimalloc_heap (bit 2^48). Adopted from stellaris-engine-fixes by Anodarai (MIT, `mimalloc`);
 // re-implemented here. mimalloc itself is Microsoft's (MIT, third_party/mimalloc-2.1.7).
 //
 // The executable's static C runtime allocates through five routines (_malloc_base, _calloc_base, _realloc_base,

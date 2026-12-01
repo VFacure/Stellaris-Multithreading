@@ -75,7 +75,7 @@ fleet). It grows with the selection and with the length of the routes.
 - Another goal, another fleet, another mode or another fourth argument computes at once.
 - A call off the GUI thread, or for an AI fleet, goes on as before (the day cache, or the engine).
 - The fleet's own position is not in the key, so a line can lag the fleet by up to 250 ms as it moves. That is the same
-  rule as the cursor ETA, and the owner's C9 rule accepts display lag ("ghosting is acceptable").
+  rule as the cursor ETA, and the C9 rule accepts display lag ("ghosting is acceptable").
 - The test for a human is made before the GUI-thread test, so an AI fleet's call never becomes the GUI thread.
 
 **Why not a fork-join instead.** The searches for several selected fleets are independent and read-only, so they could
@@ -98,7 +98,7 @@ frames in three). A fork-join would only split what is left, at the cost of a pa
   age limit, an AI fleet throttled, any thread throttled, every fleet site throttled. They ran's 21 against
   the same final source, all 27 caught.
 
-The DLL with this feature was built and linked by the unmodified `tools\build.ps1` into `build-balthazar\` (`a49d2084…4518d4`).
+The DLL with this feature was built and linked by the unmodified `tools\build.ps1` into `build-lane2\` (`a49d2084…4518d4`).
 The recorded full suite ran later, in: 75 of 75 groups passed (see the project's history).
 
 ## Not done

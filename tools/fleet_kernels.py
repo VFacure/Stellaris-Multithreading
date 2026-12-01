@@ -14,7 +14,7 @@ form the build manifest uses, and checks the two properties the fleet-trace obse
 - one-argument ABI: rdx, r8 and r9 are written before they are read on the straight-line entry path;
 - a hookable entry: the first instructions up to 5 bytes relocate (no RIP-relative operand or branch among them).
 
-The report is evidence for a reviewer. It never approves an address: the reviewer copies entries into the manifest.
+The report is evidence for review. It never approves an address: the tester copies entries into the manifest.
 The empty-workset contract (claim one range, find nothing, return before any game state) is proven by
 tests/fleet_trace_test.cpp on the extracted bytes, not here.
 """

@@ -8,7 +8,7 @@ files beside `stellaris.exe`, nothing injected), against plain Stellaris in a he
 - **Build:** `build-merged`, with `winmm.dll` `8429e940…`, `stellaris_mt.dll` `8543b87d…` and `stellaris_mt.ini`
   `b45c79e6…` (release defaults, every feature on).
 - **Game:** Stellaris 4.6.0 (`stellaris.exe` `6b23d65a…`).
-- **Mods: 61**, from the owner's large playset (82 entries).
+- **Mods: 61**, from a large playset (82 entries).
   - 19 of the entries are unsubscribed, so they aren't installed.
   - 2 crash vanilla Stellaris at boot, so they were disabled after a bisect: Planetary Diversity - Ascension Worlds
     and WP's Planetary Features Expanded.
@@ -77,10 +77,10 @@ Afterwards: 6 of 6 boots passed, both 15-year runs passed, and every boot cleare
 
 ## Deployed
 
-The build above is in the owner's game folder: `D:\SteamLibrary\steamapps\common\Stellaris`. Nothing was there
+The build above is in the game folder: `D:\SteamLibrary\steamapps\common\Stellaris`. Nothing was there
 before.
 - **Checks:** hashes match the build, and a start to the main menu reports `status 0 (ok)` with every feature
   active.
 - **Rollback:** close the game and delete `winmm.dll`, `stellaris_mt.dll`, `stellaris_mt.ini` and any
   `stellaris_mt*.log` or `.jsonl` from that folder.
-- **Restored:** the owner's mod list (VF's Buildings only) and `settings.txt`, checked by hash.
+- **Restored:** the mod list (VF's Buildings only) and `settings.txt`, checked by hash.

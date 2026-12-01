@@ -4,10 +4,10 @@
 // in hours, sits at +0xc0. The "owner" is a control file the kit writes in its unattended mode:
 //   paused      the date stands still
 //   run:<ms>    the date advances by one day (24 hours) every <ms> milliseconds
-//   save        the owner saves: a new save file in SMT_FAKE_SAVE_DIR (once), the date standing still
+//   save        the tester saves: a new save file in SMT_FAKE_SAVE_DIR (once), the date standing still
 //   close       the game exits
 // The game state appears only after a short "load", as a loaded save would.
-// Like the real game, it may touch the owner's files (environment, for the test): SMT_FAKE_SAVE_DIR gets a new autosave
+// Like the real game, it may touch the files (environment, for the test): SMT_FAKE_SAVE_DIR gets a new autosave
 // and loses autosave_old.sav (the game's rotation), SMT_FAKE_SETTINGS is rewritten. SMT_FAKE_STALL_AFTER=<days> stops
 // the date after that many days even while running (a game day that never ends).
 // While running, the main thread works as the game loop does (it spins rather than sleeps) and a second thread works a

@@ -4,7 +4,7 @@ Static only; the game is never launched.
     python tools/numeric_fixes.py --exe <stellaris.exe> --expected-sha256 <hash> --output <report.json>
     python tools/numeric_fixes.py --exe <stellaris.exe> --fixture research/builds/<id>/manifest.json --output research/private/<id>
 
-The first form finds every site by the rules below and writes a report a reviewer copies into the manifest's
+The first form finds every site by the rules below and writes a report to copy into the manifest's
 `numeric_fixes` section; the second checks the manifest against the instructions and writes numeric_fixes.bin (the
 routine's bytes, for the test that runs its windows at their own RVAs).
 

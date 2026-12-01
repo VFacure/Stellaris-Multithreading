@@ -53,7 +53,7 @@ save) fires each pulse still due once and none twice; multiplayer, other callers
 engine. 9 of 9 layout mutations and 8 of 8 source mutations (run from scratch copies) were caught.
 
 **Gain, honestly.** The work is the same; it is spread over the month, so the month-start frame time drops. A profile
-that sums all days of a month (the owner's comparison) will show little; the hitch at the first of the month is what
+that sums all days of a month (the end-of-project comparison) will show little; the hitch at the first of the month is what
 changes. Seam: if the country split moves the daily country loop off the main thread, the fire stops (its call no
 longer comes from `0x2fa6ea`), and must move to the split's serial step.
 
@@ -101,7 +101,7 @@ helper `0xd1b080` (`SysHstl`, 22 callers) and the planners `0xd26860`, `0xd26fe0
 **The feature.** The threat sum is hooked. Called from one of the nine AI sites (return address) for an AI country in
 single player, its answer is kept per thread for the game day in a direct-mapped table (8,192 entries, 192 KB per
 thread), keyed by system id, country id and mode. The trigger, other callers and human countries compute. A cached
-answer can be up to a day older than the fleets' last move: inexact AI maths, which the owner accepts. Nothing is kept
+answer can be up to a day older than the fleets' last move: inexact AI maths, which the project accepts. Nothing is kept
 across days or written to a save.
 
 Proof: `tools/threat_cache.py` finds the routine from the trigger, proves its prologue and callees and lists every call

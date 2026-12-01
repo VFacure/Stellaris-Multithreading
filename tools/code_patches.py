@@ -5,7 +5,7 @@ combat_no_copy). Static only; the game is never launched.
     python tools/code_patches.py --exe <stellaris.exe> --fixture research/builds/<id>/manifest.json
                                  --output research/private/<id>
 
-The first form finds each patch site by a structural rule and writes a report a reviewer copies into the manifest.
+The first form finds each patch site by a structural rule and writes a report to copy into the manifest.
 The second writes the private fixture code_patches.bin from the reviewed manifest only: each routine must match its
 reviewed hash and external references, and each site must hold the reviewed original bytes.
 

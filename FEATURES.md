@@ -7,16 +7,16 @@ is stale.
 **The release defaults** are one function, `release_features()` in `src/release_defaults.hpp`: every feature the
 running build offers, except the observers (`task_trace`, `fleet_trace`), which only time spans, and the
 injector-only `country_write_watch`, a diagnostic, and the evidence-gated features (default `off (waits for the
-A3 sitting)` below), each of which waits for the owner's sitting to read clean for it. `tools/build.ps1` writes
+A3 sitting)` below), each of which waits for the sitting to read clean for it. `tools/build.ps1` writes
 them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which the loader reads, and
 `smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every
 feature at once, install without a double detour or an overlapping write.
 
 On 4.6.0 (4_6_0_6b23d65a) 65 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
-bit is the power of two inside its word. The owner column names the work lane that built the feature. The test group is the recorded test of
+bit is the power of two inside its word. The lane column names the work lane that built the feature. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
-| Feature | Word | Bit | Default | Owner | 4.6.0 | 4.4.6 | Test group | What it does |
+| Feature | Word | Bit | Default | Lane | 4.6.0 | 4.4.6 | Test group | What it does |
 |---|---|---|---|---|---|---|---|---|
 | `byte_compare` | 1 | 0 | on | original (V1 review) | standalone passed | standalone passed | `kernels_test` | The engine's byte comparator served by a vectorized kernel with the same results. |
 | `string_equal` | 1 | 1 | on | original (V1 review) | standalone passed | standalone passed | `kernels_test` | The engine's string equality served by an equality kernel for 16 to 128 bytes (V1: 11 to 41 % faster). |
@@ -25,7 +25,7 @@ bit is the power of two inside its word. The owner column names the work lane th
 | `task_trace` | 1 | 4 | off (observer) | original (V1 review) | standalone passed | standalone passed | `task_trace_test` | Timing spans of the engine's parallel passes for the profiling kit; observes only. |
 | `modifier_scratch` | 1 | 5 | on | original (V1 review) | standalone passed | standalone passed | `modifier_scratch_test` | The modifier scratch getter answers hits from its inline slots and leaves misses to the engine. |
 | `resource_scale` | 1 | 6 | on | original (V1 review) | standalone passed | standalone passed | `resource_scale_test` | The engine's fixed-point resource scaling, re-implemented with the same results. |
-| `research_cadence` | 1 | 8 | on | lane 1 | standalone passed | disabled | `research_cadence_test` | An AI empire's research speed modifier settles on its own weekday; human empires, and AI empires at war, compute it every day (research_cadence.hpp). |
+| `research_cadence` | 1 | 8 | on | lane 1 | standalone passed | disabled | `research_cadence_test` | Range 128-1024; 128 is kept for the country split. |
 | `fleet_trace` | 1 | 11 | off (observer) | lane 2 | standalone passed | disabled | `fleet_trace_test` | Worker spans of the fleet and ship kernels, observed only (fleet_trace.hpp). |
 | `fleet_parallel_grain` | 1 | 12 | on | lane 2 | standalone passed | disabled | `code_patch_test` | Code patches from stellaris-perf (Yidhar, MIT), re-implemented (code_patch.hpp): one fleet per work chunk in the ship micro update's parallel-for (same results, better balance); |
 | `combat_no_copy` | 1 | 13 | on | lane 2 | standalone passed | disabled | `code_patch_test` | The ship micro update passes the combat table's own participants object instead of a deep copy per ship. |

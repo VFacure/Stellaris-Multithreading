@@ -116,7 +116,7 @@ def class_fields(binary, rva, size, weekly):
     owner_id = r.next(starts('mov r8d, dword ptr [rax + '), "system's owner id")
     owner_full = r.next(lambda i: i.mnemonic == 'cmp' and i.op_str.endswith(', r8d'), 'country full id check')
     null_country = r.next(starts('mov rsi, qword ptr [rip + '), 'null country')
-    # The owner's own test, then the fleet's owner, looked up the same way.
+    # The own test, then the fleet's owner, looked up the same way.
     r.next(starts('call qword ptr [rax + '), "the system owner's test")
     r.next(starts('mov rax, qword ptr [rip + '), 'the not-valid result')
     fleet_registry = r.next(starts('mov rax, qword ptr [rip + '), 'country registry, again')

@@ -77,7 +77,7 @@ def summaries() -> dict[str, str]:
         names = re.findall(r"\b([a-z][a-z0-9_]*)\s*=\s*(?:1ull\s*<<|\d)", stripped)
         for name in names:
             sentence = " ".join(block)
-            sentence = re.sub(r"^((?:[Tt]he (?:first|second|third) agent)|Astra)[^.]*?(\([^)]*\))?\.\s*", "", sentence)
+            sentence = re.sub(r"^(Astra)[^.]*?(\([^)]*\))?\.\s*", "", sentence)
             found.setdefault(name, sentence)
         block = []
     return found
@@ -136,16 +136,16 @@ def render() -> str:
         "**The release defaults** are one function, `release_features()` in `src/release_defaults.hpp`: every feature the",
         "running build offers, except the observers (`task_trace`, `fleet_trace`), which only time spans, and the",
         "injector-only `country_write_watch`, a diagnostic, and the evidence-gated features (default `off (waits for the",
-        "A3 sitting)` below), each of which waits for the owner's sitting to read clean for it. `tools/build.ps1` writes",
+        "A3 sitting)` below), each of which waits for the sitting to read clean for it. `tools/build.ps1` writes",
         "them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which the loader reads, and",
         "`smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every",
         "feature at once, install without a double detour or an overlapping write.",
         "",
         f"On 4.6.0 ({BUILDS[0]}) {on} features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the",
-        "bit is the power of two inside its word. The owner column names the work lane that built the feature. The test group is the recorded test of",
+        "bit is the power of two inside its word. The lane column names the work lane that built the feature. The test group is the recorded test of",
         "`tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.",
         "",
-        "| Feature | Word | Bit | Default | Owner | 4.6.0 | 4.4.6 | Test group | What it does |",
+        "| Feature | Word | Bit | Default | Lane | 4.6.0 | 4.4.6 | Test group | What it does |",
         "|---|---|---|---|---|---|---|---|---|",
         *[r for _, _, r in rows],
         "",

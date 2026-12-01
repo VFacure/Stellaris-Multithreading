@@ -18,7 +18,7 @@ injected into. The cache-invalidation half of I8 (state keyed by pointers or ids
   Each request equals the engine's.
 - **One known one-time effect, not a crash:** `pulse_spread` (below).
 
-**Recorded full run (owed):** `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`, 75 of 75 groups with the owned-process injection test, DLL `8a9f6796…c74fb8` from the unmodified `tools\build.ps1` into `build-balthazar\`, with the other agents' work of that moment in it. It covers the earlier `path_keep_days`, the earlier `route_line_throttle` and the earlier lifecycle audit. The groups ran from a scratch copy of `tools/test.ps1` that records a failed group and goes on (the project's own script stops at the first failure); every group passed, so the two scripts give the same verdict. Earlier in the session the build was blocked by other workers' in-flight sources, and the I3 audit failed once on the save-split file name before he fixed it.
+**Recorded full run (owed):** `research/private/4_6_0_6b23d65a/validation_build-lane2.json` reads `passed`, 75 of 75 groups with the owned-process injection test, DLL `8a9f6796…c74fb8` from the unmodified `tools\build.ps1` into `build-lane2\`, with the other work in flight of that moment in it. It covers the earlier `path_keep_days`, the earlier `route_line_throttle` and the earlier lifecycle audit. The groups ran from a scratch copy of `tools/test.ps1` that records a failed group and goes on (the project's own script stops at the first failure); every group passed, so the two scripts give the same verdict. Earlier in the session the build was blocked by other workers' in-flight sources, and the I3 audit failed once on the save-split file name before he fixed it.
 
 ## The five stages
 

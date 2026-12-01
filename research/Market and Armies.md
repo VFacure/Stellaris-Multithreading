@@ -1,21 +1,21 @@
 # A6 targets #5 (market) and #7 (armies) on the safety net
 
 2026-11-27. Build `4_6_0_6b23d65a`. Static recovery of the installed executable, plus one measured
-benchmark of the safety net itself. Nothing was launched or injected into. Seam with the first agent: Feature2
+benchmark of the safety net itself. Nothing was launched or injected into. Seam with the project: Feature2
 bits 46 (market) and 47 (armies) are reserved for these two targets. Neither is used yet, because neither was built.
 
 **Result: neither target was built, because on the net each would be no faster, or slower.** The measured cost of a
 safety-net pass is larger than the market's whole monthly work, and larger than the one army part that is a pure getter.
-Under the owner's bar, a change is rejected only when it makes the game slower, and the numbers below show that for
+Under the project's bar, a change is rejected only when it makes the game slower, and the numbers below show that for
 both splits. One option stays open for the armies: a full parallel re-implementation of their daily regeneration. It
-is costed at the end, but its gain should be confirmed by the owner's profile first.
+is costed at the end, but its gain should be confirmed by the profile first.
 
 ## What a pass of the net costs
 
-`tests/safety_net_overhead_benchmark.cpp` (built into `build-melchior\`) runs real `run_guarded_country_split` passes.
+`tests/safety_net_overhead_benchmark.cpp` (built into `build-lane3\`) runs real `run_guarded_country_split` passes.
 The fence matches research_split's: N country objects of the 4.6.0 size (0x3c48 bytes), each its own heap block, plus
 three globals. The work is a spin of a set length in the benchmark's `.engine` section. Each figure is the median of 200
-passes, with 7 workers beside the caller, on the owner's machine. Two runs agreed to within a few per cent.
+passes, with 7 workers beside the caller, on the machine. Two runs agreed to within a few per cent.
 
 | Countries fenced | Empty pass | 1 µs per item: serial / net | 5 µs | 20 µs | 100 µs |
 |---|---|---|---|---|---|
@@ -114,7 +114,7 @@ The routine writes only its own army (`+0x140`, `+0x158`, `+0xd8`), apart from t
 
 ### Why the getter split was not built
 
-The reviewer's shape for this kind of routine is a pure getter on the net, with the routine's own writes kept serial. The
+The tester's shape for this kind of routine is a pure getter on the net, with the routine's own writes kept serial. The
 only pure getter here is the maximum morale, `0x466df0`. It is a few dozen instructions, so about 20 to 50 ns per army:
 some 60 to 150 µs a day for 3,000 armies. A pass over 128 to 256 fenced countries costs 105 to 300 µs, which is more
 than the getter's whole daily work. **The game would be slower.** The rest of the routine cannot go on the net as it is.
@@ -135,7 +135,7 @@ fixed-point divides), so about 0.3 to 1 ms a day at 3,000 armies. A split could 
 
 Expected gain: at most 0.2 to 0.8 ms a day, which is 0.1 to 0.5 % of a 150 ms late-game day. The cost is about 150
 instructions of engine arithmetic re-implemented, and the virtual calls proven read-only. **Before building it**, the
-owner's profile (C1, feature 16 with `smt_sample.exe`) should show the `ARMIES_SERIAL` bucket of the engine's tick
+end-of-project profile (C1, feature 16 with `smt_sample.exe`) should show the `ARMIES_SERIAL` bucket of the engine's tick
 table at 0.3 % of the tick or more. If it is smaller than that, the change has no gain worth the risk. This is the next
 step for #7, and it fits the one test sitting.
 

@@ -3,12 +3,12 @@
 #include <cstddef>
 #include <cstdint>
 
-// Feature frame_day_batch (second word, bit 24, the second agent). A frame of the in-game idler runs the queued tick
+// Feature frame_day_batch (second word, bit 24). A frame of the in-game idler runs the queued tick
 // commands first (the tick runner, called from one site in the idler frame), then the idler's slot +0x118, then the
 // whole GUI pass and the draw. CheckTick, inside the GUI pass (the idler's per-frame slot +0x110), queues the next
 // batch, which runs at the start of the next frame. At the fastest speed with tick_batch a game day therefore takes two
 // frames, and the GUI pass and the draw run twice a day, on the simulation thread, at about half its time (the earlier
-// profile of the owner's 2271 save: 51 % of the modded main thread).
+// profile of a 2271 save: 51 % of the modded main thread).
 //
 // With this feature, at the fastest speed in single player, a frame whose first batch ran and did not reach the day
 // boundary runs what the next frame would run first, in the same order: the idler's slot +0x118, CheckTick (with no

@@ -1,14 +1,14 @@
-"""Dry run of the owner's one-sitting kit (tools/owner_sitting.ps1) against a stand-in game, a stand-in injector and
+"""Dry run of the one-sitting kit (tools/owner_sitting.ps1) against a stand-in game, a stand-in injector and
 fake game, documents and save folders. Never starts Stellaris and never injects into anything.
 
     python tests/test_owner_sitting.py <build folder>
 
 The build folder holds owner_sitting_fake_game.exe and smt_sample.exe (tools/build.ps1). Each case runs the kit for
 real in PowerShell: it waits for the stand-in game, reads its date from the process, warms up, injects through the
-stand-in, times the game days, samples the process, restores the owner's files and checks them by hash.
+stand-in, times the game days, samples the process, restores the files and checks them by hash.
 
 - The full sitting: the diagnostic first (the watch on all four candidates and the save, with the heap fence, an earlier change,
-  an earlier change; the owner saves once at its end), then the pause for the reviewer's go, then the modded session on the release
+  an earlier change; the tester saves once at its end), then the pause for the go, then the modded session on the release
   defaults plus the go's features, with the go's save sections beside the DLL for its length only, then the vanilla
   one, which injects nothing; every profile covers exactly the days asked, timed by the wall clock and by the game loop's
   own CPU time per day; the game's own changes
@@ -18,9 +18,9 @@ stand-in, times the game days, samples the process, restores the owner's files a
 - A game day that never ends stops the diagnostic under the one-minute rule, as a finding.
 - The fallback: session C alone with -WithoutHeap injects the four candidates and the save without the heap fence.
 - The save watch's re-run: session C alone with -SaveOnly watches the save alone, and keeps the DLL's save_watch line.
-- No go from the reviewer in time: the modded session runs on the release defaults alone, and nothing is put beside the DLL.
+- No go from the tester in time: the modded session runs on the release defaults alone, and nothing is put beside the DLL.
 - A go that names an unknown feature is refused the same way.
-- The go made in the pause by tools/star_go.py from the kit's own analysis is taken, and the modded session injects it.
+- The go made in the pause by tools/sitting_go.py from the kit's own analysis is taken, and the modded session injects it.
 - A game executable of the wrong build is refused before anything is touched.
 - A dry run refuses the real Stellaris executable.
 """
@@ -106,7 +106,7 @@ class World:
         shutil.copy(build / 'smt_sample.exe', self.build / 'smt_sample.exe')
         (self.build / 'stellaris_mt.dll').write_bytes(b'stand-in dll')
         for name in SETTINGS:
-            (self.docs / name).write_text(f'{name} as the owner left it', encoding='utf-8')
+            (self.docs / name).write_text(f'{name} as the player left it', encoding='utf-8')
         (self.docs / 'logs' / 'error.log').write_text('a game log', encoding='utf-8')
         self.save = self.saves / '2245.01.01.sav'
         self.save.write_bytes(os.urandom(4096))
@@ -180,7 +180,7 @@ def full_sitting(build):
     with world_folder() as base:
         world = World(base, build)
         world.out.mkdir()
-        (world.out / 'star_go.json').write_text(json.dumps(dict(enable=['save_split', 'piece_research'], save_parallel=['country', 'ships'])),
+        (world.out / 'sitting_go.json').write_text(json.dumps(dict(enable=['save_split', 'piece_research'], save_parallel=['country', 'ships'])),
                                                 encoding='utf-8')
         list_file = world.build / 'stellaris_mt_save_parallel.ini'
         result, summary = world.run()
@@ -188,13 +188,13 @@ def full_sitting(build):
               f'full sitting: the kit passes ({result.returncode}): {result.stderr[-2000:]} {summary and summary["steps"]}')
         steps = summary['steps']
         check(list(steps) == ['C', 'B', 'A'] and all(s['status'] == 'passed' for s in steps.values()), 'full sitting: three passed steps, C first')
-        check(summary['star_go']['status'] == 'accepted' and summary['star_go']['enable'] == ['save_split', 'piece_research'],
-              f'full sitting: the reviewer\'s go is read ({summary["star_go"]})')
-        check(steps['C']['save'] and steps['C']['save']['file'] == 'manual_save.sav', 'full sitting: the owner saves once in the diagnostic')
+        check(summary['sitting_go']['status'] == 'accepted' and summary['sitting_go']['enable'] == ['save_split', 'piece_research'],
+              f'full sitting: the tester\'s go is read ({summary["sitting_go"]})')
+        check(steps['C']['save'] and steps['C']['save']['file'] == 'manual_save.sav', 'full sitting: the tester saves once in the diagnostic')
         check(not list_file.exists(), 'full sitting: the save sections list beside the DLL is gone afterwards')
         log_events = [json.loads(line) for line in (world.out / 'sitting_log.jsonl').read_text(encoding='utf-8-sig').splitlines()]
-        order = [e['event'] for e in log_events if e['event'] in ('run', 'star go', 'save')]
-        check(order == ['save', 'run', 'star go', 'run', 'run'], f'full sitting: C, its save, the go, then B and A ({order})')
+        order = [e['event'] for e in log_events if e['event'] in ('run', 'sitting go', 'save')]
+        check(order == ['save', 'run', 'sitting go', 'run', 'run'], f'full sitting: C, its save, the go, then B and A ({order})')
         # The stand-in's 25 ms day can step twice between two 20 ms reads, so a window may end one day late; the real
         # game's day is far longer than a read. The timing divides by the days that really passed.
         check(all(steps[s]['run']['days'] in (n, n + 1) for s, n in (('A', 12), ('B', 12), ('C', 6))),
@@ -243,7 +243,7 @@ def full_sitting(build):
         check(world.restored() and after['settings_restored'] and after['save_folder_restored'],
               'full sitting: settings, saves and the game folder are back, byte for byte')
         check(set(after['removed']) == {'smt_sitting.sav', 'autosave_fake.sav', 'manual_save.sav'} and 'autosave_old.sav' in after['restored'],
-              'full sitting: the play copy, the new autosave and the owner\'s save are removed, the rotated autosave is restored')
+              'full sitting: the play copy, the new autosave and the player\'s save are removed, the rotated autosave is restored')
         check(after['backup_deleted'] and not (world.out / 'backup').exists(), 'full sitting: the backup is deleted after a verified restore')
         check(after['game_sha256'] == summary['before']['game_sha256'] and not after['game_folder_changes'],
               'full sitting: the game executable and folder are unchanged')
@@ -251,7 +251,7 @@ def full_sitting(build):
         check(set(summary['reports']) == {'profile_A', 'profile_B', 'a3'} and all(r['exit_code'] == 0 for r in summary['reports'].values()),
               f'full sitting: every report is made ({summary["reports"]})')
         log = [json.loads(line)['event'] for line in (world.out / 'sitting_log.jsonl').read_text(encoding='utf-8-sig').splitlines()]
-        check(log[0] == 'start' and log.index('after') < log.index('finished') and log[-1] == 'owner' and log.count('injection') == 2, 'full sitting: the log tells the sitting')
+        check(log[0] == 'start' and log.index('after') < log.index('finished') and log[-1] == 'tester' and log.count('injection') == 2, 'full sitting: the log tells the sitting')
 
 
 def refused_injection(build):
@@ -292,7 +292,7 @@ def without_heap(build):
 
 
 def save_only(build):
-    """The save watch's re-run: step C alone with -SaveOnly watches the save and nothing else, the owner saves once,
+    """The save watch's re-run: step C alone with -SaveOnly watches the save and nothing else, the tester saves once,
     and the DLL's save_watch line is kept with the step."""
     with world_folder() as base:
         world = World(base, build)
@@ -301,7 +301,7 @@ def save_only(build):
         step = summary['steps']['C']
         check(result.returncode == 0 and step['status'] == 'passed' and len(injected) == 1 and injected[0]['mask'] == '0,1'
               and injected[0]['watch'] == 'save,heap', f'save only: step C injects the save watch with the heap fence alone ({step["status"]}, {injected})')
-        check(step['save'] and step['save']['file'] == 'manual_save.sav', 'save only: the owner saves once')
+        check(step['save'] and step['save']['file'] == 'manual_save.sav', 'save only: the tester saves once')
         kept = world.out / 'step_C' / 'save_watch.jsonl'
         check(kept.exists() and '"type":"save_watch"' in kept.read_text(encoding='utf-8') and step['save_watch']['new_bytes'] > 0,
               'save only: the save watch line is kept with the step')
@@ -316,18 +316,18 @@ def no_go(build):
             world = World(base, build)
             if go:
                 world.out.mkdir()
-                (world.out / 'star_go.json').write_text(json.dumps(go), encoding='utf-8')
-            result, summary = world.run('-Steps', 'C,B', '-StarGoSeconds', '2')
+                (world.out / 'sitting_go.json').write_text(json.dumps(go), encoding='utf-8')
+            result, summary = world.run('-Steps', 'C,B', '-SittingGoSeconds', '2')
             injected = world.injections()
-            check(result.returncode == 0 and summary['star_go']['status'].startswith(status) and len(injected) == 2 and
+            check(result.returncode == 0 and summary['sitting_go']['status'].startswith(status) and len(injected) == 2 and
                   injected[1]['mask'] == 'defaults' and not (world.build / 'stellaris_mt_save_parallel.ini').exists(),
-                  f'no go ({status}): the modded session runs on the release defaults alone ({summary["star_go"]})')
+                  f'no go ({status}): the modded session runs on the release defaults alone ({summary["sitting_go"]})')
             check(world.restored() and no_stand_in_left(world), f'no go ({status}): the files are restored and the game closed')
 
 
-def star_go_in_the_pause(build):
-    """The reviewer's go as the sitting makes it (I9): the kit analyses step C and waits; tools/star_go.py
-    reads the results folder and writes star_go.json; the kit takes it and the modded session injects exactly that."""
+def sitting_go_in_the_pause(build):
+    """The go as the sitting makes it (I9): the kit analyses step C and waits; tools/sitting_go.py
+    reads the results folder and writes sitting_go.json; the kit takes it and the modded session injects exactly that."""
     with world_folder() as base:
         world = World(base, build)
         environment = dict(SMT_FAKE_A3_SECTIONS='country,ships')
@@ -340,31 +340,31 @@ def star_go_in_the_pause(build):
             while time.monotonic() < deadline and not waiting.is_set():
                 log = world.out / 'sitting_log.jsonl'
                 # The kit writes the analyser's summary, then logs nothing until the go: wait for both.
-                if summary.exists() and log.exists() and 'wait for the reviewer' in log.read_text(encoding='utf-8-sig', errors='replace'):
-                    made['run'] = subprocess.run([sys.executable, str(ROOT / 'tools' / 'star_go.py'), str(world.out)],
+                if summary.exists() and log.exists() and 'wait for the go' in log.read_text(encoding='utf-8-sig', errors='replace'):
+                    made['run'] = subprocess.run([sys.executable, str(ROOT / 'tools' / 'sitting_go.py'), str(world.out)],
                                                  capture_output=True, text=True)
                     return
                 time.sleep(0.2)
         star = threading.Thread(target=the_star)
         star.start()
         try:
-            result, summary = world.run('-Steps', 'C,B', '-StarGoSeconds', '240', env=environment)
+            result, summary = world.run('-Steps', 'C,B', '-SittingGoSeconds', '240', env=environment)
         finally:
             waiting.set()
             star.join()
         run = made.get('run')
-        check(run is not None and run.returncode == 0, f'star go in the pause: star_go.py ran in the pause ({run and run.stdout + run.stderr})')
-        go = json.loads((world.out / 'star_go.json').read_text(encoding='utf-8'))
+        check(run is not None and run.returncode == 0, f'sitting go in the pause: sitting_go.py ran in the pause ({run and run.stdout + run.stderr})')
+        go = json.loads((world.out / 'sitting_go.json').read_text(encoding='utf-8'))
         pieces = ['piece_research', 'piece_projects', 'piece_diplomacy', 'piece_detection']
         check(go == dict(enable=pieces + ['save_split'], save_parallel=['country', 'ships']),
-              f'star go in the pause: the four clean pieces with their windows, and the two watched sections ({go})')
-        check(result.returncode == 0 and summary['star_go']['status'] == 'accepted' and summary['steps']['B']['status'] == 'passed',
-              f'star go in the pause: the kit accepts the go and the modded session passes ({summary["star_go"]})')
+              f'sitting go in the pause: the four clean pieces with their windows, and the two watched sections ({go})')
+        check(result.returncode == 0 and summary['sitting_go']['status'] == 'accepted' and summary['steps']['B']['status'] == 'passed',
+              f'sitting go in the pause: the kit accepts the go and the modded session passes ({summary["sitting_go"]})')
         injected = world.injections()
         check(len(injected) == 2 and injected[1]['mask'] == 'defaults+' + '+'.join(pieces + ['save_split']),
-              f'star go in the pause: the modded session injects the release defaults and the go ({injected[-1]["mask"]})')
+              f'sitting go in the pause: the modded session injects the release defaults and the go ({injected[-1]["mask"]})')
         check(not (world.build / 'stellaris_mt_save_parallel.ini').exists() and world.restored() and no_stand_in_left(world),
-              'star go in the pause: the sections list is gone, the files are restored and the game closed')
+              'sitting go in the pause: the sections list is gone, the files are restored and the game closed')
 
 
 def player_install(build):
@@ -373,10 +373,10 @@ def player_install(build):
     asks for a pause, and puts back what the files replaced."""
     with world_folder() as base:
         world = World(base, build)
-        # The owner's game folder already holds a settings file and an old log under the mod's names.
-        (world.game / 'stellaris_mt.ini').write_text('the owner\'s own settings', encoding='utf-8')
+        # The game folder already holds a settings file and an old log under the mod's names.
+        (world.game / 'stellaris_mt.ini').write_text('the player\'s own settings', encoding='utf-8')
         (world.game / 'stellaris_mt.log').write_text('an old log', encoding='utf-8')
-        # ... and crash evidence from the owner's own play, which this start must not overwrite or take.
+        # ... and crash evidence from the player's own play, which this start must not overwrite or take.
         (world.game / 'stellaris_mt_crash.log').write_text('an old crash note', encoding='utf-8')
         world.game_before = tree(world.game)
         player = world.player_files(build)
@@ -399,10 +399,10 @@ def player_install(build):
         check(comparison['player_speedup'] > 0 and comparison['player_main_thread_cpu_speedup'] > 0 and comparison['speedup'] is None,
               f'player install: vanilla against the player install ({comparison})')
         check(summary['reports']['profile_P']['exit_code'] == 0, 'player install: the capture is reported')
-        owner = [e['data']['text'] for e in world.log_events() if e['event'] == 'owner']
-        check(not any('PAUSE THE GAME NOW' in text for text in owner) and not any(e['event'] == 'paused' for e in world.log_events()),
+        told = [e['data']['text'] for e in world.log_events() if e['event'] == 'tester']
+        check(not any('PAUSE THE GAME NOW' in text for text in told) and not any(e['event'] == 'paused' for e in world.log_events()),
               'player install: no pause is asked for')
-        check(any('never asks you to pause' in text and 'Steam' in text for text in owner), 'player install: the first instruction says so')
+        check(any('never asks you to pause' in text and 'Steam' in text for text in told), 'player install: the first instruction says so')
         check({r['name'] for r in record['replaced']} == {'stellaris_mt.ini', 'stellaris_mt.log', 'stellaris_mt_crash.log'} and
               record['restore_verified'], f'player install: what the files replaced is backed up and put back ({record})')
         check(record['crash_evidence'] == [] and not (world.out / 'step_P' / 'stellaris_mt_crash.log').exists(),
@@ -463,7 +463,7 @@ def player_startup_exit(build):
 
 
 def missed_pause(build):
-    """A pause request the owner misses: the game runs on, and once it passes PauseGraceDays the step fails with nothing
+    """A pause request the tester misses: the game runs on, and once it passes PauseGraceDays the step fails with nothing
     injected, rather than profiling from a later date (the 2026-11-28 sitting)."""
     with world_folder() as base:
         world = World(base, build)
@@ -471,8 +471,8 @@ def missed_pause(build):
         step = summary['steps']['B']
         check(result.returncode == 0 and 'days past the pause request' in step['status'] and not world.injections(),
               f'missed pause: the step fails, nothing injected ({step["status"]})')
-        owner = [e['data']['text'] for e in world.log_events() if e['event'] == 'owner']
-        check(any('BEEPS and asks you to PAUSE' in text for text in owner[:3]), 'missed pause: the first instruction names the pause')
+        told = [e['data']['text'] for e in world.log_events() if e['event'] == 'tester']
+        check(any('BEEPS and asks you to PAUSE' in text for text in told[:3]), 'missed pause: the first instruction names the pause')
         check(world.restored() and no_stand_in_left(world), 'missed pause: the files are restored and the game closed')
 
 
@@ -526,7 +526,7 @@ def main():
         without_heap(build)
         save_only(build)
         no_go(build)
-        star_go_in_the_pause(build)
+        sitting_go_in_the_pause(build)
         player_install(build)
         player_not_started(build)
         player_dll_gone(build)
@@ -537,9 +537,9 @@ def main():
         real_game_refused(build)
     finally:
         stop_stand_ins(str(WORLDS))
-    print('test_owner_sitting: the full dry sitting (C with its save, the reviewer\'s go, then B on the release defaults and the '
-          'go\'s features, then A; exact day windows, captures and logs kept, owner files restored and verified), a refused '
-          'injection, a stalled day, the step C fallback without the heap fence, no go and a refused go, the go star_go.py made in '
+    print('test_owner_sitting: the full dry sitting (C with its save, the tester\'s go, then B on the release defaults and the '
+          'go\'s features, then A; exact day windows, captures and logs kept, player files restored and verified), a refused '
+          'injection, a stalled day, the step C fallback without the heap fence, no go and a refused go, the go sitting_go.py made in '
           'the pause, the player install through the real loader (started, not started, the DLL gone, a start-up exit with its '
           'WER report), a missed pause, a loader left beside the game, a wrong build and the '
           'real game refused; no game started')

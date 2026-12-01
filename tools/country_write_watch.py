@@ -3,7 +3,7 @@ country_write_watch). Static only; never runs the game.
 
     python tools/country_write_watch.py --manifest research/builds/<id>/manifest.json --exe <stellaris.exe>
                                         [--output research/private/<id>/country_write_watch_verification.json]
-    python tools/country_write_watch.py ... --describe    print each routine's size and hash, for a reviewer
+    python tools/country_write_watch.py ... --describe    print each routine's size and hash, for review
 
 The feature hooks each candidate (a subtree of the country daily update) and, while one call runs, protects every
 other country object and the watched globals (src/country_write_watch.hpp). This tool checks, from the instructions,

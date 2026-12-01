@@ -104,7 +104,7 @@ All of it is on by default.
   simulation. Paused, in menus and while loading, it draws at full speed.
 - Tooltips, the cursor's "can move there" check and fleet ETAs are refreshed a few times a second instead of every
   frame. Fleet power in the interface, and the fleet window's upgrade and reinforcement panels, refresh once a second.
-- The reviewer systems off the edge of the galaxy map are not prepared until you scroll to them.
+- Systems off the edge of the galaxy map are not prepared until you scroll to them.
 
 **AI fixes** (adopted from stellaris-engine-fixes)
 - Idle colony ships and construction ships no longer block the AI from building or searching for more.

@@ -37,7 +37,7 @@ The DLL initializes once per game process. To change features, **close the game 
 
 ## The merged build: every feature at its release default
 
-`build-merged\` is the build the owner's one sitting uses (I2). It is the unmodified `tools\build.ps1
+`build-merged\` is the build the one sitting uses (I2). It is the unmodified `tools\build.ps1
 -OutputDirectory build-merged`, and its recorded run is `research\private\4_6_0_6b23d65a\validation_build-merged.json`.
 Every standalone-passed feature starts at its release default: on, except the observers (`task_trace`, `fleet_trace`)
 and the injector-only `country_write_watch`. [FEATURES.md](FEATURES.md) lists every bit, its default, its owner and its
@@ -88,16 +88,16 @@ the same way, with `build-m51` in place of `build` in both paths. Continue one s
 
 ## Feature 2048: fleet timing
 
-`build-balthazar\` adds `2048`, which times the engine's fleet and ship kernels (ship daily and monthly updates,
+`build-lane2\` adds `2048`, which times the engine's fleet and ship kernels (ship daily and monthly updates,
 movement, auras, modifiers, upkeep, fleet orders) and changes no calculation. Use it to see what fleets cost: load a
 save with many ships, inject with `2048` (or `2064` for `2048` plus `16`), let it run a few in-game weeks, then read
-the spans with `tools\capture_task_trace.py ... --module build-balthazar\stellaris_mt.dll`. The analyzer names task
-ids 101 to 114. Its standalone report is `research\private\4_6_0_6b23d65a\validation_build-balthazar.json`.
+the spans with `tools\capture_task_trace.py ... --module build-lane2\stellaris_mt.dll`. The analyzer names task
+ids 101 to 114. Its standalone report is `research\private\4_6_0_6b23d65a\validation_build-lane2.json`.
 
 ## Features 4096, 8192 and 16384: fleet and frame ports
 
-`build-balthazar\` adds three features adopted from stellaris-perf. Load them the same way, one per session, with
-`build-balthazar` in place of `build` in both paths:
+`build-lane2\` adds three features adopted from stellaris-perf. Load them the same way, one per session, with
+`build-lane2` in place of `build` in both paths:
 
 | Step | FEATURES | What it changes | What to watch |
 | --- | --- | --- | --- |
@@ -106,11 +106,11 @@ ids 101 to 114. Its standalone report is `research\private\4_6_0_6b23d65a\valida
 | 13 | `16384` | At most 10 frames a second while the game runs | The map updates in steps while running, and smoothly when paused |
 | 14 | `28672` | All three | |
 
-The standalone report is `research\private\4_6_0_6b23d65a\validation_build-balthazar.json`.
+The standalone report is `research\private\4_6_0_6b23d65a\validation_build-lane2.json`.
 
 ## Features 8388608, 16777216, 33554432, 67108864 and 1099511627776: GUI caches
 
-`build-balthazar\` adds five GUI features adopted from stellaris-perf. They change only what the GUI shows, and only
+`build-lane2\` adds five GUI features adopted from stellaris-perf. They change only what the GUI shows, and only
 for up to a second. Load them the same way as the steps above, one per session:
 
 | Step | FEATURES | What it changes | What to watch |
@@ -123,7 +123,7 @@ for up to a second. Load them the same way as the steps above, one per session:
 
 ## Features 2199023255552, 4398046511104 and 8796093022208: the ship daily update and fleet upkeep
 
-`build-balthazar\` adds two features to every ship's daily self-update (fleet row 4 in
+`build-lane2\` adds two features to every ship's daily self-update (fleet row 4 in
 [Fleet Performance](research/Fleet%20Performance.md)) and one to the fleet upkeep pass (row 7). Steps 23 and 24 cache
 the general path request for AI fleets and throttle the cursor's ETA path (in the same note), and step 25 skips
 off-screen galaxy map systems. Load them one per
@@ -205,9 +205,9 @@ once at the fastest speed, and that pausing on an event or a message still stops
 
 ## The one test sitting
 
-`tools/owner_sitting.ps1` runs the owner's test sitting, in this order: the combined A3
-diagnostic (`0,1` with all four candidates and `save`, ending with one save by the owner), a pause in which the reviewer
-reads the diagnostic and writes `star_go.json` (features to add, save sections to split), the modded profile
+`tools/owner_sitting.ps1` runs the test sitting, in this order: the combined A3
+diagnostic (`0,1` with all four candidates and `save`, ending with one save by the tester), a pause in which the tester
+reads the diagnostic and writes `sitting_go.json` (features to add, save sections to split), the modded profile
 (`smt_inject.exe ... defaults+name+...` on the merged build, the go's save sections in
 `stellaris_mt_save_parallel.ini` beside the DLL for that session only) and the vanilla profile, one game session each,
 every one from a fresh copy of the same save. Without a go in time, the modded profile runs on the release defaults. It reads the game date from the process
@@ -216,16 +216,16 @@ up the settings files and the save's whole folder, writes into the game folder o
 everything by hash at the end; the results stay in `research\private\<build>\owner_sitting_<date>\`.
 `-ManageDefender` (elevated) adds and removes per-file Defender exclusions for the three files it runs; it is not
 needed while the project folder is excluded. `tests/test_owner_sitting.py` runs the whole sitting dry, against a
-stand-in game and injector, from both PowerShell editions, including a pause in which `tools/star_go.py` makes the go.
+stand-in game and injector, from both PowerShell editions, including a pause in which `tools/sitting_go.py` makes the go.
 
-**The reviewer's go** (I9): in the pause, run `.\.venv\Scripts\python.exe tools\star_go.py <results folder>`. It reads
-`step_C\a3_combined.jsonl` and the kit's analysis of it, checks they agree, and writes `star_go.json` with every country
+**The go** (I9): in the pause, run `.\.venv\Scripts\python.exe tools\sitting_go.py <results folder>`. It reads
+`step_C\a3_combined.jsonl` and the kit's analysis of it, checks they agree, and writes `sitting_go.json` with every country
 piece that opened a window and reads clean (or clean apart from the random generator) and every save section whose window
-ran and reads clean, plus `save_split` when there is one. `star_go_reasons.json` beside it says why each switch is in or
+ran and reads clean, plus `save_split` when there is one. `sitting_go_reasons.json` beside it says why each switch is in or
 out. A run with dropped trips, protection failures, no totals line or no heap fence switches nothing on
 (`--allow-unfenced` accepts a `-WithoutHeap` run). Regions the system would not let the fence protect are named in the
 log (`unfenced` lines): up to `--max-unfenced` (16) of them a run are accepted and listed; a hole the totals count
-but no line names refuses the run. `tests/test_star_go.py` checks it on synthetic logs, and with `--mutations` that each
+but no line names refuses the run. `tests/test_sitting_go.py` checks it on synthetic logs, and with `--mutations` that each
 of its rules is needed.
 
 **Main-thread CPU per game day**. Every timed window also reads each game thread's cycles and CPU time at each
@@ -242,9 +242,9 @@ per day (`research/Save Watch Crash.md`, section 4).
 CoreMessaging.dll: another thread's system call failed on a fenced page. The save watch now stops every other thread of
 the process for each section window (`src/world_stop.*`). Re-run it alone:
 
-    powershell -ExecutionPolicy Bypass -File tools\owner_sitting.ps1 -Save "<save>" -Steps C -SaveOnly -DiagnosticDays 1 -BuildDirectory build-melchior
+    powershell -ExecutionPolicy Bypass -File tools\owner_sitting.ps1 -Save "<save>" -Steps C -SaveOnly -DiagnosticDays 1 -BuildDirectory build-lane3
 
-Then run `tools\star_go.py` on the results folder. `step_C\save_watch.jsonl` is the DLL's line for the save: windows,
+Then run `tools\sitting_go.py` on the results folder. `step_C\save_watch.jsonl` is the DLL's line for the save: windows,
 stops, refusals and early resumes. `research/Save Watch Crash.md` has the cause, the fix and what is left.
 
 **The player install, step P** (I10). Steps B and C inject, so they never test the way a player runs the mod.

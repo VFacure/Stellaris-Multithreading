@@ -3,7 +3,7 @@
 #include "gui_cache.hpp"
 #include <cstdint>
 
-// Feature fleet_upgrade_cache (bit 16777216, the second agent; adopted from stellaris-perf by Yidhar, MIT: fleet_upgrade_cache).
+// Feature fleet_upgrade_cache (bit 16777216; adopted from stellaris-perf by Yidhar, MIT: fleet_upgrade_cache).
 // The fleet window's upgrade button checks every frame, for every selected fleet, whether the owner can afford to
 // upgrade it: NFleetUtil::CanAffordUpgrade prices the upgrade of every ship, component by component, against the
 // treasury and income, and writes the localized cost text as the reason.

@@ -23,7 +23,7 @@ profiled. Addresses are RVAs of that exact executable.
    `research/private/4_6_0_6b23d65a/serial_stretches.json`. Each top callee was then labelled by the engine's own
    source-file and message strings, and each call site checked for the loop that drives it.
 
-Code bytes are a proxy, not time. The owner's profile (feature 16 plus `smt_sample.exe`, task C1) is what turns this
+Code bytes are a proxy, not time. The profile (feature 16 plus `smt_sample.exe`, task C1) is what turns this
 ranking into a measured one; it should be re-sorted then.
 
 ## What makes a stretch serial

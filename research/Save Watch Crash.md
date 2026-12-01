@@ -1,12 +1,12 @@
 # The save watch's crash, and the measurement ceiling
 
-The third agent, 2026-11-27, from the first in-game sitting (`research/Sitting 2026-11-27.md`). Nothing here was run in the game.
-The reviewer re-runs it with the line at the end.
+2026-11-27, from the first in-game sitting (`research/Sitting 2026-11-27.md`). Nothing here was run in the game.
+The tester re-runs it with the line at the end.
 
 ## 1. The crash: Windows' message plumbing, failing a system call into a fenced page
 
 **What happened.** In step C, with the watch `research,projects,diplomacy,detection,save,heap`, the game died while the
-The reviewer saved. The log has 14 `save_section` lines, the last one `galactic_object`. A `save_section` line is written when
+The tester saved. The log has 14 `save_section` lines, the last one `galactic_object`. A `save_section` line is written when
 a section's window closes, so `galactic_object`'s window closed cleanly and the crash came in the 15th section's window,
 or while it opened.
 
@@ -65,7 +65,7 @@ After 20 tries a stop is refused, and then it stops nothing. The section runs wi
 crash.
 
 **What the stop also changes.** With the other threads stopped, a section's window has no "by another thread"
-accesses. `tools/star_go.py` refuses a section with any (`judge_section`). In the crashed sitting every large section had
+accesses. `tools/sitting_go.py` refuses a section with any (`judge_section`). In the crashed sitting every large section had
 thousands of them (168,739 in `pop_groups`), so without the stop no large section could have been switched on, even had
 the save survived.
 
@@ -109,7 +109,7 @@ so sections written on several workers may allocate at once. The analyser had re
 `tools/analyze_write_watch.py` now reports such a write apart, as `allocator`. The rule: a save section's write into the
 heap, made inside ntdll, on a call chain that climbs through ntdll frames only to a frame inside one of the manifest's
 `mimalloc_heap` routines. It does not count against the section. The rule applies to save sections only; the country
-pieces are the earlier. `tools/star_go.py` recomputes the verdicts the same way.
+pieces are the earlier. `tools/sitting_go.py` recomputes the verdicts the same way.
 
 `tests/test_save_sections.py` checks these cases:
 - writes from malloc and free leave a section clean;
@@ -134,7 +134,7 @@ rewritten):
 | galactic_object | clean | 2,754 | 6,264 | 31,965 |
 | pop_groups | clean | 22,045 | 15,980 | 168,739 |
 
-So the saving thread wrote nothing shared in any section that ran. What stopped `star_go` was the run's protection
+So the saving thread wrote nothing shared in any section that ran. What stopped `sitting_go` was the run's protection
 failures (now names and skips the regions the system will not protect) and, for nine sections, other threads'
 writes, which the world stop removes. The other 57 sections have no evidence yet.
 
@@ -172,13 +172,13 @@ The dry run (`tests/test_owner_sitting.py`) checks:
 - the comparison holds both speed-ups;
 - no raw readings are left in the results.
 
-## 5. The re-run (for the reviewer)
+## 5. The re-run (for the tester)
 
 Load, one day, save once, close. From the project folder, with Stellaris closed:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\owner_sitting.ps1 -Save "<the save>" -Steps C -SaveOnly -DiagnosticDays 1 -BuildDirectory build-melchior
-.venv\Scripts\python.exe tools\star_go.py "<the results folder it names>"
+powershell -ExecutionPolicy Bypass -File tools\owner_sitting.ps1 -Save "<the save>" -Steps C -SaveOnly -DiagnosticDays 1 -BuildDirectory build-lane3
+.venv\Scripts\python.exe tools\sitting_go.py "<the results folder it names>"
 ```
 
 `-SaveOnly` watches the save alone with the heap fence (`save,heap`). The kit:
@@ -187,5 +187,5 @@ powershell -ExecutionPolicy Bypass -File tools\owner_sitting.ps1 -Save "<the sav
 3. runs one day;
 4. asks for the save, then closes the game and restores everything.
 
-Read `step_C\save_watch.jsonl` (`"refused":0`, `"resumed_early":0`) and the `save:` verdicts. `star_go.json`'s
+Read `step_C\save_watch.jsonl` (`"refused":0`, `"resumed_early":0`) and the `save:` verdicts. `sitting_go.json`'s
 `save_parallel` names the sections the split may write on workers.

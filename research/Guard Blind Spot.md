@@ -1,7 +1,7 @@
 # Why the freed-block guard caught nothing, and the guard that cannot go blind
 
-The second agent. Follows `research/Trigger Node Writer.md`. Nothing in this note ran in the game: the evidence is the
-The reviewer's four guarded boots of `build-merged` `2d446e23` (61 mods, every release feature on, `mimalloc_heap = on`,
+Follows `research/Trigger Node Writer.md`. Nothing in this note ran in the game: the evidence is the
+The tester's four guarded boots of `build-merged` `2d446e23` (61 mods, every release feature on, `mimalloc_heap = on`,
 `freed_block_guard = on`), two of which crashed during load, and their logs and dumps.
 
 **Result.** The writer is **not named yet**, and the reason is now known and fixed. The earlier guard ran out of its memory
@@ -121,7 +121,7 @@ under 1 MiB, and a page commit and decommit per larger block. Expect a slower lo
 Not tested: the `declined` lines (reaching 8 GiB of live pages or 1 TiB of address space in a test is not practical; the
 code path is three counters and one line).
 
-## For the reviewer: the diagnostic boots
+## For the tester: the diagnostic boots
 
 The build: `build-merged\` (`stellaris_mt.dll` `4d451bd1…`, `winmm.dll` `a6c27f64…`), suite 86 of 86. In its
 `stellaris_mt.ini`, keep every release feature as it is and set:

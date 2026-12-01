@@ -1,6 +1,6 @@
 <#
 The release folder (I4): the three files a player puts beside stellaris.exe, from one build folder, with
-SHA256SUMS and the player's RELEASE_README.md. It does not zip and does not publish: the release waits for the owner.
+SHA256SUMS and the player's RELEASE_README.md. It does not zip and does not publish: a release is published separately.
 
     powershell -NoProfile -ExecutionPolicy Bypass -File tools\package_release.ps1 -BuildDirectory build-merged
 
@@ -9,7 +9,7 @@ research\private\<BuildId>\validation_<build folder name>.json), so a release ca
 files are copied, never rebuilt or stripped, and each copy is checked against its source by hash.
 
 The output folder (release\ by default, ignored by git) holds this script's files only. Every run replaces them; a
-folder that holds anything else is refused, so nothing of the owner's is overwritten. RELEASE_README.md is the project's
+folder that holds anything else is refused, so nothing else is overwritten. RELEASE_README.md is the project's
 RELEASE_README.md without its draft note, plus the version, the game build and the files' SHA-256. SHA256SUMS has one
 `<sha256>  <name>` line per file, sorted by name, in the format `sha256sum -c` reads.
 

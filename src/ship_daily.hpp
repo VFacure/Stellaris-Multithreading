@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Features ship_exp_idle (bit 2^41) and ai_ship_regen_weekly (bit 2^42), the second agent, fleet row 4
+// Features ship_exp_idle (bit 2^41) and ai_ship_regen_weekly (bit 2^42), fleet row 4
 // (research/Fleet Performance.md). Both act inside the per-ship daily self-update of task 101 (CShip
 // DailyUpdateSelfDontReadOthers, build `update`), which every ship runs every day in parallel.
 //

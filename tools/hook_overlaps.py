@@ -1,4 +1,4 @@
-"""Hook-order and double-detour check for the merged build (I2, the first agent).
+"""Hook-order and double-detour check for the merged build.
 
 Every routine the DLL detours with MinHook and every byte range it writes in place (code patches, mid-routine runs, call
 redirects, live patches) is listed below as `extension.cpp` installs it, and resolved against a build's reviewed
@@ -31,7 +31,7 @@ QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "perfor
 # feature_names.hpp: observer_features and injector_only_features stay off by default.
 OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard"}
 INJECTOR_ONLY = {"country_write_watch"}
-# Off by default until the owner's A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
+# Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
 EVIDENCE_GATED = {"piece_research", "piece_detection", "ships_monthly"}
 PROLOGUE = 16  # MinHook relocates up to the first instructions covering 5 bytes; 16 bounds any x64 prologue it copies.
 

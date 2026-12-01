@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Single-player guard (owner's decision, 2026-11-25: the mod refuses multiplayer).
+// Single-player guard (2026-11-25: the mod refuses multiplayer).
 //
 // The engine answers the script trigger `is_multiplayer` with one routine (the build's `multiplayer_flag`): it loads
 // a pointer from a global and reports multiplayer when that pointer is non-null and the byte at `flag_offset` is

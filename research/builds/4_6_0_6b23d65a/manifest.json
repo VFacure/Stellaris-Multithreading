@@ -1513,7 +1513,7 @@
     "modifier_coalesce": {
       "bit": 2251799813685248,
       "state": "standalone passed",
-      "note": "The third agent, backlog C4, on top of modifier_cascade_gate (2^22). An AI country's modifier node (the gate's two held sites) is rebuilt by the gate at its first held invalidation of a game day; later held invalidations that day are left to the engine, which rebuilds the dirty node once. The next day's first one also compares with the content the children were left with, so they are at most a day behind. Human countries keep the gate. The node's offset in its country is read from the reviewed site routines (0x35e0, 0xa00). Proof: tests/modifier_coalesce_test.cpp; discovery: tools/modifier_coalesce.py."
+      "note": "An AI country's modifier node (the gate's two held sites) is rebuilt by the gate at its first held invalidation of a game day; later held invalidations that day are left to the engine, which rebuilds the dirty node once. The next day's first one also compares with the content the children were left with, so they are at most a day behind. Human countries keep the gate. The node's offset in its country is read from the reviewed site routines (0x35e0, 0xa00). Proof: tests/modifier_coalesce_test.cpp; discovery: tools/modifier_coalesce.py."
     },
     "flag_simd": {
       "bit": 68719476736,
@@ -1538,17 +1538,17 @@
     "path_day_cache": {
       "bit": 17592186044416,
       "state": "standalone passed",
-      "note": "The second agent, B5. One detour on the general path request 0xf49110 (12 callers) serves both bits by return site. Calls from the eleven fleet sites for a fleet no human plays are answered per thread from a cache keyed by both positions' fields, the search context the engine's own builder 0xb6b120 makes from the fleet, the fourth argument and its validity, the fleet id, the mode, the game day and a path epoch that the naked entries of the table builder 0xb49640 (hyperlane edits) and of the owner-change handler 0x96afd0 (border changes) move. A human's fleets always compute. Kept paths are written back with the engine's waypoint append 0xf58060. Wars and storms: the day in the key. Discovery: tools/path_cache.py; proof: tests/path_cache_test.cpp runs the engine's request and append behind the production hooks."
+      "note": "One detour on the general path request 0xf49110 (12 callers) serves both bits by return site. Calls from the eleven fleet sites for a fleet no human plays are answered per thread from a cache keyed by both positions' fields, the search context the engine's own builder 0xb6b120 makes from the fleet, the fourth argument and its validity, the fleet id, the mode, the game day and a path epoch that the naked entries of the table builder 0xb49640 (hyperlane edits) and of the owner-change handler 0x96afd0 (border changes) move. A human's fleets always compute. Kept paths are written back with the engine's waypoint append 0xf58060. Wars and storms: the day in the key. Discovery: tools/path_cache.py; proof: tests/path_cache_test.cpp runs the engine's request and append behind the production hooks."
     },
     "cursor_eta_throttle": {
       "bit": 35184372088832,
       "state": "standalone passed",
-      "note": "The second agent, C9. The cursor ETA routine 0xa284f0 asks the path request for the selected fleet's path to the hovered system every frame (site 0xa28739). On the GUI thread the path is kept per fleet, its id, target system, mode and fourth argument for at most 250 ms and written back with the engine's append, so the text is drawn again and never flickers. Proof: tests/path_cache_test.cpp."
+      "note": "The cursor ETA routine 0xa284f0 asks the path request for the selected fleet's path to the hovered system every frame (site 0xa28739). On the GUI thread the path is kept per fleet, its id, target system, mode and fourth argument for at most 250 ms and written back with the engine's append, so the text is drawn again and never flickers. Proof: tests/path_cache_test.cpp."
     },
     "ai_unmet_monthly": {
       "bit": 36028797018963968,
       "state": "standalone passed",
-      "note": "The third agent, backlog C6, on top of weekly_ai. An AI empire with no communications with any human-controlled country (the engine's has_communications test, relation_flags bit 3, either direction, taken once per game day) plans on one day of every 30 (country index mod 30) instead of one of every 7; an AI at war still plans daily. With no human country in the game, every AI keeps the weekly cadence. The AI's weekly, monthly and yearly updates keep their own days (weekly_ai's counters). Discovery: tools/ai_cadence.py; proof: tests/ai_cadence_test.cpp."
+      "note": "An AI empire with no communications with any human-controlled country (the engine's has_communications test, relation_flags bit 3, either direction, taken once per game day) plans on one day of every 30 (country index mod 30) instead of one of every 7; an AI at war still plans daily. With no human country in the game, every AI keeps the weekly cadence. The AI's weekly, monthly and yearly updates keep their own days (weekly_ai's counters). Discovery: tools/ai_cadence.py; proof: tests/ai_cadence_test.cpp."
     },
     "rule_cache": {
       "bit": 17179869184,
@@ -1617,7 +1617,7 @@
       "bit": 2097152,
       "word": 2,
       "state": "standalone passed",
-      "note": "The second agent, C9. The galaxy map system entry (vtable 0x2657b80) is prepared (slot 2, 0x178dc40, builds the icon state) and updated (slot 3, 0x178dcc0) every frame from parallel-for bodies when due: refresh byte +0x93b, or system id + GUI frame counter a multiple of four. The engine tests only that a system is in front of the camera. A due entry that projects outside the viewport plus 256 px (the engine camera getter, direction 0xfca9a0 and projection 0x1c2ae10) is not prepared and is marked stale; its update is skipped at its stagger run 0x178dd61 (mid-routine hook) while stale; on coming back it gets the refresh byte and is prepared and updated that frame. Refreshed entries are always prepared. Proof: tests/galaxy_offscreen_test.cpp, discovery: tools/galaxy_offscreen.py."
+      "note": "The galaxy map system entry (vtable 0x2657b80) is prepared (slot 2, 0x178dc40, builds the icon state) and updated (slot 3, 0x178dcc0) every frame from parallel-for bodies when due: refresh byte +0x93b, or system id + GUI frame counter a multiple of four. The engine tests only that a system is in front of the camera. A due entry that projects outside the viewport plus 256 px (the engine camera getter, direction 0xfca9a0 and projection 0x1c2ae10) is not prepared and is marked stale; its update is skipped at its stagger run 0x178dd61 (mid-routine hook) while stale; on coming back it gets the refresh byte and is prepared and updated that frame. Refreshed entries are always prepared. Proof: tests/galaxy_offscreen_test.cpp, discovery: tools/galaxy_offscreen.py."
     },
     "scripted_trigger_cache": {
       "bit": 35184372088832,
@@ -1629,7 +1629,7 @@
       "bit": 4194304,
       "word": 2,
       "state": "standalone passed",
-      "note": "The second agent. With path_day_cache on, a kept AI fleet path lasts across days until something the search reads changes: the day leaves the key, which gains the engine's search parameters (0xf78e20) and a world stamp (the owner's lane, systems and relations tables, memoised on a sequence the rebuilders 0x81e8a0/0x81ea40/0x81f360 move; every country's relations table; the owner's intel table and remembered systems and the storm table, hashed per request; the owner's flags, the intel debug byte 0x2a2a19c and the rule global 0x3341a48). The storm writers 0x19420b0/0x1942b70 and the load fixup 0x2e7910 move the path epoch. A computation that reaches a live routine (9: the tables' out-of-range fallbacks, the system fleet-list scans and the scan wrapper 0xcb1080, the gateway check) keeps the day, as without this bit. Discovery: tools/path_keep.py via tools/path_cache.py; proof: tests/path_cache_test.cpp."
+      "note": "With path_day_cache on, a kept AI fleet path lasts across days until something the search reads changes: the day leaves the key, which gains the engine's search parameters (0xf78e20) and a world stamp (the owner's lane, systems and relations tables, memoised on a sequence the rebuilders 0x81e8a0/0x81ea40/0x81f360 move; every country's relations table; the owner's intel table and remembered systems and the storm table, hashed per request; the owner's flags, the intel debug byte 0x2a2a19c and the rule global 0x3341a48). The storm writers 0x19420b0/0x1942b70 and the load fixup 0x2e7910 move the path epoch. A computation that reaches a live routine (9: the tables' out-of-range fallbacks, the system fleet-list scans and the scan wrapper 0xcb1080, the gateway check) keeps the day, as without this bit. Discovery: tools/path_keep.py via tools/path_cache.py; proof: tests/path_cache_test.cpp."
     },
     "save_split": {
       "bit": 70368744177664,
@@ -1641,37 +1641,37 @@
       "bit": 4,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 2 (A7 option 1). The research piece of CCountry::DailyUpdate runs for every AI empire on the worker pool at the start of the day, on the split enablers (own null messages, deferred posts, streams). Evidence-gated: off by default until the owner's A3 sitting reads clean for it. Discovery: tools/split_enablers.py; proof: tests/country_pieces_test.cpp."
+      "note": "Second mask word, bit 2 (A7 option 1). The research piece of CCountry::DailyUpdate runs for every AI empire on the worker pool at the start of the day, on the split enablers (own null messages, deferred posts, streams). Evidence-gated: off by default until the A3 sitting reads clean for it. Discovery: tools/split_enablers.py; proof: tests/country_pieces_test.cpp."
     },
     "piece_projects": {
       "bit": 8,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 3 (A7 option 1). The special projects piece of CCountry::DailyUpdate runs for every AI empire on the worker pool at the start of the day, on the split enablers (own null messages, deferred posts, streams). Evidence-gated: off by default until the owner's A3 sitting reads clean for it. Discovery: tools/split_enablers.py; proof: tests/country_pieces_test.cpp."
+      "note": "Second mask word, bit 3 (A7 option 1). The special projects piece of CCountry::DailyUpdate runs for every AI empire on the worker pool at the start of the day, on the split enablers (own null messages, deferred posts, streams). Evidence-gated: off by default until the A3 sitting reads clean for it. Discovery: tools/split_enablers.py; proof: tests/country_pieces_test.cpp."
     },
     "piece_diplomacy": {
       "bit": 16,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 4 (A7 option 1). The diplomacy piece of CCountry::DailyUpdate runs for every AI empire on the worker pool at the start of the day, on the split enablers (own null messages, deferred posts, streams). Evidence-gated: off by default until the owner's A3 sitting reads clean for it. Discovery: tools/split_enablers.py; proof: tests/country_pieces_test.cpp."
+      "note": "Second mask word, bit 4 (A7 option 1). The diplomacy piece of CCountry::DailyUpdate runs for every AI empire on the worker pool at the start of the day, on the split enablers (own null messages, deferred posts, streams). Evidence-gated: off by default until the A3 sitting reads clean for it. Discovery: tools/split_enablers.py; proof: tests/country_pieces_test.cpp."
     },
     "piece_detection": {
       "bit": 32,
       "word": 2,
       "state": "standalone passed",
-      "note": "Second mask word, bit 5 (A7 option 1). The detection piece of CCountry::DailyUpdate runs for every AI empire on the worker pool at the start of the day, on the split enablers (own null messages, deferred posts, streams). Evidence-gated: off by default until the owner's A3 sitting reads clean for it. Discovery: tools/split_enablers.py; proof: tests/country_pieces_test.cpp."
+      "note": "Second mask word, bit 5 (A7 option 1). The detection piece of CCountry::DailyUpdate runs for every AI empire on the worker pool at the start of the day, on the split enablers (own null messages, deferred posts, streams). Evidence-gated: off by default until the A3 sitting reads clean for it. Discovery: tools/split_enablers.py; proof: tests/country_pieces_test.cpp."
     },
     "route_line_throttle": {
       "bit": 8388608,
       "word": 2,
       "state": "standalone passed",
-      "note": "The second agent. Every drawn frame, the map's route renderer walks the in-game idler's selection (0x14ecfb0, list +0xb10, count +0xb1c) and asks the general path request for each of the player's selected fleets' route (sites 0x14eec77 and 0x14efbe3, reached from the idler's per-frame slot +0x110 via 0x1077050 and 0x14f0250), only to draw its line. On the GUI thread a human's fleet's route is kept per (fleet, id, goal position, fourth argument and its validity, mode) for 250 ms and drawn again; AI fleets at those sites keep the day cache, and any other thread computes. Discovery: tools/path_cache.py (find_route_sites); proof: tests/path_cache_test.cpp."
+      "note": "Every drawn frame, the map's route renderer walks the in-game idler's selection (0x14ecfb0, list +0xb10, count +0xb1c) and asks the general path request for each of the player's selected fleets' route (sites 0x14eec77 and 0x14efbe3, reached from the idler's per-frame slot +0x110 via 0x1077050 and 0x14f0250), only to draw its line. On the GUI thread a human's fleet's route is kept per (fleet, id, goal position, fourth argument and its validity, mode) for 250 ms and drawn again; AI fleets at those sites keep the day cache, and any other thread computes. Discovery: tools/path_cache.py (find_route_sites); proof: tests/path_cache_test.cpp."
     },
     "frame_day_batch": {
       "bit": 16777216,
       "word": 2,
       "state": "standalone passed",
-      "note": "The second agent. The idler frame 0x3ce320 runs the queued tick commands first (the tick runner 0x1dc7a0, its one call site 0x3ce360), then the idler's slot +0x118 0xa31f10, then the GUI pass and the draw; CheckTick 0xa3e2d0 runs inside the GUI pass, in the in-game idler's per-frame slot +0x110 0xa321e0 (vtable 0x2588648). At the fastest speed in single player, after a batch that did not reach the day boundary, the hook on the tick runner runs what the next frame would run first, in its order (slot +0x118, CheckTick with no frame time, the tick runner), until the day boundary, a round with no progress, or 100 ms: a day reaches the GUI once instead of twice. Discovery: tools/frame_day_batch.py; proof: tests/frame_day_batch_test.cpp runs the engine CheckTick behind tick_batch's hook."
+      "note": "The idler frame 0x3ce320 runs the queued tick commands first (the tick runner 0x1dc7a0, its one call site 0x3ce360), then the idler's slot +0x118 0xa31f10, then the GUI pass and the draw; CheckTick 0xa3e2d0 runs inside the GUI pass, in the in-game idler's per-frame slot +0x110 0xa321e0 (vtable 0x2588648). At the fastest speed in single player, after a batch that did not reach the day boundary, the hook on the tick runner runs what the next frame would run first, in its order (slot +0x118, CheckTick with no frame time, the tick runner), until the day boundary, a round with no progress, or 100 ms: a day reaches the GUI once instead of twice. Discovery: tools/frame_day_batch.py; proof: tests/frame_day_batch_test.cpp runs the engine CheckTick behind tick_batch's hook."
     },
     "ships_monthly": {
       "bit": 64,

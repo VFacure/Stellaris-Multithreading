@@ -3,7 +3,7 @@
 #include "gui_cache.hpp"
 #include <cstdint>
 
-// Feature cursor_path_cache (bit 2^40, the second agent; adopted from stellaris-perf by Yidhar, MIT: cursor_path_cache).
+// Feature cursor_path_cache (bit 2^40; adopted from stellaris-perf by Yidhar, MIT: cursor_path_cache).
 // With fleets selected, the mouse cursor (CInGameIdler's cursor update) and the map's hover indicator ask every frame,
 // for each selected fleet, whether it can move to what lies under the mouse: CFleetMovementManager::CalcCanMoveTo,
 // a path query against the galaxy.

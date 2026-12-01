@@ -4,7 +4,7 @@ param(
     [string]$ReportPath = "$PSScriptRoot\..\research\validation.json",
     # The folder tools\build.ps1 -OutputDirectory wrote; its DLL is the one the report names.
     [string]$BuildDirectory = "$PSScriptRoot\..\build",
-    # Owner's order (the project's testing policy): skip the owned-process injection test while Defender quarantines its
+    # The project's testing policy: skip the owned-process injection test while Defender quarantines its
     # test payload. The report records the test as skipped, not passed.
     [switch]$SkipInjectionTest
 )
@@ -87,7 +87,7 @@ try {
     Invoke-RecordedTest 'DLL build guards' "$out\guard_test.exe" @("$out\stellaris_mt.dll")
     if ($SkipInjectionTest) {
         $script:results += [ordered]@{name='owned-process injection'; feature=''; status='skipped'; exit_code=$null; executable=$null; inputs=@();
-                                      output="Skipped by the owner's order (the project's testing policy): Defender quarantines the test payload."}
+                                      output="Skipped by the project\'s order (the project's testing policy): Defender quarantines the test payload."}
         Save-Report
     } else {
         Invoke-RecordedTest 'owned-process injection' "$out\injection_test.exe" @("$out\smt_injection_fixture.exe", "$out\smt_injection_payload.dll")
@@ -183,7 +183,7 @@ try {
     # The game epoch: no fixture; tools\game_epoch.py checks its two routines against the executable.
     Invoke-RecordedTest 'game epoch: the load and new-game entries move it with every argument kept; a backwards day and another game state move it once' "$out\game_epoch_test.exe" @($BuildId)
     Invoke-RecordedTest 'save sections: the 71 section runs match the executable, wrong manifests caught, the save verdicts need a watched window' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_save_sections.py")
-    Invoke-RecordedTest "I9 the reviewer's go: step C's verdicts as star_go.json, only clean pieces with a window and clean save sections, untrustworthy runs switch nothing on" "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_star_go.py")
+    Invoke-RecordedTest "I9 the go: step C's verdicts as sitting_go.json, only clean pieces with a window and clean save sections, untrustworthy runs switch nothing on" "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_sitting_go.py")
     # Single pop-job pass: fixture from tools\pop_jobs_single_pass.py --fixture.
     Invoke-RecordedTest 'single pop-job pass: the engine daily caller, two passes plain and one hooked' "$out\pop_jobs_single_pass_test.exe" @($BuildId, "$FixtureDirectory\pop_jobs_single_pass.bin") 'pop_jobs_single_pass'
     # Fast save formats: fixture from tools\save_format.py --fixture.
@@ -214,7 +214,7 @@ try {
     Invoke-RecordedTest 'country split: one pass per country, serial replay in order, streams, failure' "$out\country_split_test.exe" @()
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.
     Invoke-RecordedTest 'trace protocol, overlap analysis and owned-process capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_task_trace.py", "$out\task_trace_test.exe")
-    # The owner's one-sitting kit (I7): a dry run against a stand-in game and injector; never the real game.
+    # The one-sitting kit (I7): a dry run against a stand-in game and injector; never the real game.
     Invoke-RecordedTest 'owner sitting kit: dry sitting on a stand-in game, exact day windows, injections, the player install through the loader, restore verified by hash' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_owner_sitting.py", $out)
     # The release folder (I4): the three player files, SHA256SUMS and the readme from a tested build.
     Invoke-RecordedTest 'release folder: the build''s three player files, SHA256SUMS and the readme, only from a build with a passing suite record' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_package_release.py")

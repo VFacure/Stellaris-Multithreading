@@ -4,7 +4,7 @@ Static only; the game is never launched.
     python tools/pulse_spread.py --exe <stellaris.exe> --expected-sha256 <hash> --output <report.json>
     python tools/pulse_spread.py --exe <stellaris.exe> --fixture research/builds/<id>/manifest.json --output research/private/<id>
 
-The first form finds every value by the rules below and writes a report a reviewer copies into the manifest's
+The first form finds every value by the rules below and writes a report to copy into the manifest's
 `pulse_spread` section; the second checks the manifest against the instructions and writes pulse_spread.bin (the
 routines' bytes, for the test that lays them out at their own RVAs).
 

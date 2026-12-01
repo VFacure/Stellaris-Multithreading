@@ -1,6 +1,6 @@
 # I11: the in-game crash of the release defaults
 
-The second agent, 2026-11-29. The crash is the one from step B of the 2026-11-28 sitting: `build-merged` with the
+2026-11-29. The crash is the one from step B of the 2026-11-28 sitting: `build-merged` with the
 release defaults, from the 2352.02.08 save, at about 2361.10. Its evidence is in
 `research/private/4_6_0_6b23d65a/owner_sitting_2026-11-28_1942/crash_step_B/`. Nothing in this note ran in the game.
 
@@ -76,7 +76,7 @@ the engine's call for it. Its failure mode is the one the dump shows.
 **What is not proven.** The minidump holds the victim, not the write. Whether a monthly pass frees a group it created
 or emptied before it returns was not traced through the pass's 22 callees. The engine's own vanilla runs that day went
 about 150 game years without this crash (the 50-year step A, and the roughly 100-year unmodded first attempt at step B).
-The modded runs had one crash in about 20 game years. The reviewer's 50-year run from the 2352 save is the check.
+The modded runs had one crash in about 20 game years. The tester's 50-year run from the 2352 save is the check.
 
 ## The fix
 

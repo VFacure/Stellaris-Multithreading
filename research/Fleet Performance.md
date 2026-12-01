@@ -6,8 +6,8 @@ was not launched, injected into or benchmarked. Private evidence (disassembly, r
 
 ## The question
 
-The owner spawned about 100 ships in an empty galaxy and saw heavy lag, even with the fleets stationary and under
-player control, where a few updates ago the game coped. The owner suspected logistics upkeep and the pathfinding
+A player spawned about 100 ships in an empty galaxy and saw heavy lag, even with the fleets stationary and under
+player control, where a few updates ago the game coped. The suspects were logistics upkeep and the pathfinding
 "galaxy changed" flag. This note maps what the engine runs for ships and fleets, what each part costs, and what can
 be done about it.
 
@@ -26,15 +26,15 @@ be done about it.
   handler (`0x2e3850`), `0x985ed0` and `0xa9a970`. None of these is a fleet, ship, movement or order routine.
   Stationary fleets do not trigger rebuilds.
 - **Nothing decoded so far is quadratic in ships or fleets except ship auras**, and that part is cheap for ships
-  without auras. The lag the owner saw is not explained by static reading alone, so the first fix delivered is
+  without auras. The lag the tester saw is not explained by static reading alone, so the first fix delivered is
   measurement: feature `2048` (below) times every fleet and ship kernel in a live profile.
 
-Before reading further into a regression, three things should be ruled out at the owner's next session, because
+Before reading further into a regression, three things should be ruled out at the next session, because
 each of them alone could explain it:
 
 1. **Does it lag while paused?** If yes, the cost is in rendering or the UI (map icons and the outliner update
    per frame, not per day), not in the simulation this note covers.
-2. **Is any DLL feature loaded?** The owner is live-testing `build\` (features 1, 2, 4, 8, 64). A vanilla session
+2. **Is any DLL feature loaded?** The player is live-testing `build\` (features 1, 2, 4, 8, 64). A vanilla session
    without injection is the baseline for "the game handled it fine".
 3. **One fleet or one hundred?** Console spawns usually give one fleet per ship. Per-fleet work (fleet modifiers,
    order handling, map icons) is then 100 times what one 100-ship fleet costs.
@@ -93,7 +93,7 @@ Two details matter for any change here:
 ### Triggered modifiers
 
 `TRIGGERED_MODIFIER_UPDATE_DELAY` lives at `0x3341a58` (registration thunk `0x40f0d0`). The engine divides by it in 20
-places, ships among them, to spread the scripted-trigger checks of every object type over that many days. The third agent's
+places, ships among them, to spread the scripted-trigger checks of every object type over that many days. The project's
 feature `32768` (define tuning) already raises it from 5 to 10 in memory, which halves those checks for ships and
 fleets too.
 
@@ -164,7 +164,7 @@ Both readers must be mapped first. The gain is small either way, because these a
 - `0xdb33c0`;
 - a tail call to `0xdb3670`, which calls `0xdbb1b0` twice, `0xe40d40`, `0x2d3750` and one virtual.
 
-The gate itself is ready. A hook on the task 101 kernel's per-item routine can call the third agent's
+The gate itself is ready. A hook on the task 101 kernel's per-item routine can call the project's
 `smt::ai_cadence_skip(owner)`, which is pure, lock-free and fixed for the whole day. What is missing is which of these
 calls carry the per-day repair and experience amounts that must be multiplied on the cadence day. Without that
 scaling, AI fleets would repair and train at a seventh of the rate, a visible weakening of the AI. So no gate was
@@ -365,7 +365,7 @@ The general request `0xf49110` (1,336 bytes, 12 callers: movement, AI, the UI) c
 without that cache. Caching its answer within a day is not safe without an invalidation epoch for borders, wars and
 storms. Its result is also an engine-owned path container (`0xf4bee0`) that the callers keep.
 
-**What remains for B5.** The owner-run diagnostic session (A3) would show whether task 105, or the serial callers of
+**What remains for B5.** The live diagnostic session (A3) would show whether task 105, or the serial callers of
 `0xf49110`, are on the critical path of the daily tick at all. If they are, the next step is a day-scoped cache of
 `0xf49110` keyed on the full context. It needs an epoch that the war, border and storm writers move. Those writers are
 what must be mapped first.
@@ -485,8 +485,8 @@ Two test lessons:
 - The first slot hash spread the last key bytes badly. A mode-only pair almost never shared a slot, and one mutation
   was caught only by accident. A 64-bit finalizer now mixes the hash.
 
-Full run: `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`, 59 groups with the
-owned-process injection test, DLL `f8a0f32c…0f646cc` from the unmodified `tools\build.ps1` into `build-balthazar\`.
+Full run: `research/private/4_6_0_6b23d65a/validation_build-lane2.json` reads `passed`, 59 groups with the
+owned-process injection test, DLL `f8a0f32c…0f646cc` from the unmodified `tools\build.ps1` into `build-lane2\`.
 
 **Not done.** Nothing ran in the game, so the gain is unmeasured: it is one search saved per repeated AI request in a
 day, and the ETA's search on all but about four frames a second. War and storm writers were not found. B5's
@@ -652,7 +652,7 @@ table.
   served on another day. A first round missed two (the relations of a country that owns no tested query), and the
   relations witness now changes only such countries.
 
-Full run: `research/private/4_6_0_6b23d65a/validation_build-balthazar.json` reads `passed`, 68 groups with the owned-process injection test, DLL `8c073818…1c0e03` from the unmodified `tools\build.ps1` into `build-balthazar\`, with the other agents' work of that moment in it. The figures above are that run's.
+Full run: `research/private/4_6_0_6b23d65a/validation_build-lane2.json` reads `passed`, 68 groups with the owned-process injection test, DLL `8c073818…1c0e03` from the unmodified `tools\build.ps1` into `build-lane2\`, with the other work in flight of that moment in it. The figures above are that run's.
 
 **Not done.** Nothing ran in the game, so the gain is unmeasured: it is one search saved for each AI path asked again
 on a later day with nothing it reads changed. Paths that cross systems where the owner has full intel go through the
@@ -671,8 +671,8 @@ How the kernels were pinned: `tools/fleet_kernels.py` measures each kernel by it
 lists its external references, checks that rdx, r8 and r9 are written before they are read (one-argument ABI) and
 that the first five bytes relocate. Its `--fixture` mode writes `fleet_kernels.bin` from the reviewed manifest only.
 
-Evidence (`research/private/4_6_0_6b23d65a/validation_build-balthazar.json`, DLL `13c21197…a91525` in
-`build-balthazar\`): every applicable group passed, with the owned-process injection test skipped by the owner's
+Evidence (`research/private/4_6_0_6b23d65a/validation_build-lane2.json`, DLL `13c21197…a91525` in
+`build-lane2\`): every applicable group passed, with the owned-process injection test skipped by the project's
 order. `fleet_trace_test` runs each of the 14 extracted kernels on five empty worksets, with the work state at
 the end of a readable page and a no-access page after it. Unhooked, observed, through the trampoline and after
 restoration, each one adds exactly one chunk to its claim counter and touches nothing else. Deliberate mutations,

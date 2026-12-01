@@ -1,5 +1,5 @@
-// Coalesced modifier recalculation (feature modifier_coalesce 2^51, the third agent, C4), on top of the cascade gate (2^22,
-// the first agent). The gate's production entry and the coalescer run against test countries laid out with the build's own
+// Coalesced modifier recalculation (feature modifier_coalesce 2^51, C4), on top of the cascade gate (2^22,
+// gate feature). The gate's production entry and the coalescer run against test countries laid out with the build's own
 // offsets (weekly AI layout: registry, date, human players; gate layout: node lock, modifier entries). The two held
 // sites' routines come from the gate's private fixture, at their own RVAs in a reserved fake image: the coalescer
 // reads each site's node offset from those engine bytes, and each invalidation enters the gate through the site's

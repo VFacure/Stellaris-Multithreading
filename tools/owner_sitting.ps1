@@ -1,18 +1,18 @@
 <#
-The owner's one test sitting (task I7).
+The one test sitting (task I7).
 
-One run of this script walks the owner through every in-game test that is left, in three game sessions, in this order:
+One run of this script walks the tester through every in-game test that is left, in three game sessions, in this order:
 
   C  A3 diagnostic      the copied save, DiagnosticDays days at normal speed, with the country write watch on all four
                         candidates and the save in one injection (research/A3 Diagnostic Run.md), plus the heap
-                        fence (`heap`). At the end the owner saves once, so the save watch sees every section of a
+                        fence (`heap`). At the end the tester saves once, so the save watch sees every section of a
                         save. -WithoutHeap reruns it without the heap fence, if the game shows a read or save error.
-  (pause)               the kit analyses the diagnostic at once, then waits for the reviewer's go: star_go.json in the results
-                        folder, {"enable": [feature names], "save_parallel": [save section keys]}. The reviewer writes it from
-                        the verdicts. No go within StarGoSeconds: B runs on the release defaults alone.
+  (pause)               the kit analyses the diagnostic at once, then waits for the go: sitting_go.json in the results
+                        folder, {"enable": [feature names], "save_parallel": [save section keys]}. The tester writes it from
+                        the verdicts. No go within SittingGoSeconds: B runs on the release defaults alone.
   B  modded profile     the same save, a warm-up, then ProfileDays days at the fastest speed, timed day by day, with a
-                        sampler capture: the release defaults plus the reviewer's features (`smt_inject.exe ...
-                        defaults+name+...`), and the reviewer's save sections in stellaris_mt_save_parallel.ini beside the DLL
+                        sampler capture: the release defaults plus the tester's features (`smt_inject.exe ...
+                        defaults+name+...`), and the tester's save sections in stellaris_mt_save_parallel.ini beside the DLL
                         (removed again afterwards). So the profile measures the final configuration. This is also the
                         load check of the merged build.
   A  vanilla profile    the same save, warm-up, days and speed as B. No DLL.
@@ -24,7 +24,7 @@ One run of this script walks the owner through every in-game test that is left, 
                         Reporting evidence (startup_crash.json, wer\). It never asks for a pause. The files are removed
                         afterwards, and anything they replaced is put back and checked by hash.
 
-The script never starts Stellaris: the owner does, when told. It injects from the build folder, and writes into the
+The script never starts Stellaris: the tester does, when told. It injects from the build folder, and writes into the
 game folder only in step P, for that step's length. Before the first step it hashes stellaris.exe, backs up the settings files and the save's whole folder
 (autosaves land there) and keeps a pristine copy of the save; every step starts from that copy. Afterwards it restores
 and verifies all of it, checks the game folder and the executable again, and leaves every log, capture and result in
@@ -71,8 +71,8 @@ param(
     [int]$SampleIntervalMs = 20,
     # A game day slower than this ends the step (research/A3 Diagnostic Run.md, the one-minute rule).
     [int]$StallSeconds = 60,
-    # How long the pause after step C waits for the reviewer's go (star_go.json) before B runs on the release defaults alone.
-    [int]$StarGoSeconds = 3600,
+    # How long the pause after step C waits for the go (sitting_go.json) before B runs on the release defaults alone.
+    [int]$SittingGoSeconds = 3600,
     [string]$OutputDirectory,
     # Add per-file Windows Defender exclusions for the three files the sitting runs, and remove them afterwards.
     # Needs an elevated PowerShell. Not needed while the project folder itself is excluded.
@@ -113,7 +113,7 @@ New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 $out = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $logPath = Join-Path $out 'sitting_log.jsonl'
 $summary = [ordered]@{ build_id = $BuildId; dry_run = [bool]$DryRun; started = (Get-Date).ToString('o'); finished = $null;
-                       status = 'running'; before = $null; steps = [ordered]@{}; star_go = $null; after = $null; reports = [ordered]@{}; comparison = $null }
+                       status = 'running'; before = $null; steps = [ordered]@{}; sitting_go = $null; after = $null; reports = [ordered]@{}; comparison = $null }
 $listWritten = $null
 $listBackup = $null
 
@@ -140,9 +140,9 @@ function Invoke-Native([string]$Program, [object[]]$Arguments) {
 }
 # Dry run: the stand-in game's state. The newline ends it, so the stand-in can tell a whole state from a half-written one.
 function Set-Control([string]$State) { if ($script:DryRun) { [IO.File]::WriteAllText($script:ControlFile, "$State`n") } }
-# What the owner sees. Real run: a framed instruction, and Enter when asked. Dry run: logged only.
-function Tell-Owner([string]$Text, [switch]$Enter) {
-    Write-Log 'owner' @{ text = $Text; enter = [bool]$Enter }
+# What the tester sees. Real run: a framed instruction, and Enter when asked. Dry run: logged only.
+function Tell-Tester([string]$Text, [switch]$Enter) {
+    Write-Log 'tester' @{ text = $Text; enter = [bool]$Enter }
     if ($script:DryRun) { return }
     Write-Host ''
     Write-Host ('=' * 72) -ForegroundColor Yellow
@@ -268,7 +268,7 @@ if ($loaderInGame -and @($stepList | Where-Object { $_ -ne 'P' }).Count) {
 }
 if (-not (Test-Path -LiteralPath $Save) -or [IO.Path]::GetExtension($Save) -ne '.sav') { throw "Not a save file: $Save" }
 # The game this sitting runs is the stellaris.exe at -GameExe, and only that one: a dry run never sees the real game, even
-# while the owner plays it.
+# while the tester plays it.
 $gameExeLong = [SittingClock]::LongPath((Resolve-Path -LiteralPath $GameExe).Path)
 function Game-Processes {
     # The previous session's game can still be listed while it exits, and a starting game has no path yet.
@@ -279,7 +279,7 @@ if (@(Game-Processes).Count) { throw 'Stellaris is running. Close it, then start
 # Step B starts the release defaults: the injector's `defaults` resolves them inside the running build, with the same
 # function the settings file uses (release_defaults.hpp). Step C is the combined A3 diagnostic as
 # research/A3 Diagnostic Run.md gives it: nothing from the first word, the write watch (bit 1) of the second. The watch
-# covers the four candidates, each section of the save the owner makes (`save`) and, unless -WithoutHeap, general
+# covers the four candidates, each section of the save the tester makes (`save`) and, unless -WithoutHeap, general
 # heap memory too (`heap`, the fence).
 $masks = [ordered]@{ release = 'defaults'; diagnostic = '0,1' }
 $watchChoice = $(if ($SaveOnly) { 'save' } else { 'research,projects,diplomacy,detection,save' })
@@ -438,7 +438,7 @@ function Day-Stats($Run) {
 # at the save's date.
 function Wait-PauseRequest($Process, $Handle, [long]$Module) {
     $asked = Read-Date $Handle $Module
-    Tell-Owner 'PAUSE THE GAME NOW (Space). The kit sees the pause by itself; no Enter needed.'
+    Tell-Tester 'PAUSE THE GAME NOW (Space). The kit sees the pause by itself; no Enter needed.'
     Set-Control 'paused'
     $settle = $(if ($script:DryRun) { 200 } else { 1500 })
     $beeped = [datetime]::MinValue
@@ -606,7 +606,7 @@ function Wait-NewSave([string[]]$Known) {
     $null
 }
 
-# The diagnostic's summary (the reviewer reads it, in the pause or afterwards; a report that fails is recorded, not fatal).
+# The diagnostic's summary (the tester reads it, in the pause or afterwards; a report that fails is recorded, not fatal).
 function Analyze-A3 {
     if ($script:summary.reports.Contains('a3')) { return }
     $a3Log = Join-Path $script:out 'step_C\a3_combined.jsonl'
@@ -618,24 +618,24 @@ function Analyze-A3 {
     Save-Summary
 }
 
-# The pause after step C: the reviewer reads the diagnostic and writes star_go.json. Its features are added to B's release
+# The pause after step C: the tester reads the diagnostic and writes sitting_go.json. Its features are added to B's release
 # defaults, and its save sections go into the split's parallel list beside the DLL. Names are checked against the
 # manifest; a go that names something unknown is refused, and B runs on the release defaults alone.
-function Wait-StarGo {
+function Wait-SittingGo {
     $go = [ordered]@{ status = 'waiting'; enable = @(); save_parallel = @(); seconds = 0 }
-    $script:summary.star_go = $go
+    $script:summary.sitting_go = $go
     Save-Summary
-    Tell-Owner "Step C is done, thank you. Now wait for the reviewer's go, about 10 minutes: the reviewer reads the diagnostic and switches on what it shows clean.`nLeave this window open; it carries on by itself."
-    $file = Join-Path $script:out 'star_go.json'
+    Tell-Tester "Step C is done, thank you. Now wait for the go, about 10 minutes: the tester reads the diagnostic and switches on what it shows clean.`nLeave this window open; it carries on by itself."
+    $file = Join-Path $script:out 'sitting_go.json'
     $started = Get-Date
-    $deadline = $started.AddSeconds($script:StarGoSeconds)
+    $deadline = $started.AddSeconds($script:SittingGoSeconds)
     while ((Get-Date) -lt $deadline) {
         # A real sitting takes only a go written after step C; a dry run's go is written before the kit starts.
         if ((Test-Path -LiteralPath $file) -and ($script:DryRun -or (Get-Item -LiteralPath $file).LastWriteTime -ge $started)) { break }
         Start-Sleep -Milliseconds 500
     }
     $go.seconds = ((Get-Date) - $started).TotalSeconds
-    if (-not (Test-Path -LiteralPath $file)) { $go.status = 'timed out: the release defaults alone'; Write-Log 'star go' $go; return }
+    if (-not (Test-Path -LiteralPath $file)) { $go.status = 'timed out: the release defaults alone'; Write-Log 'sitting go' $go; return }
     try {
         $read = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
         $enable = @($read.enable | Where-Object { $_ })
@@ -654,14 +654,14 @@ function Wait-StarGo {
                 $script:listBackup = Join-Path $script:out 'stellaris_mt_save_parallel.before.ini'
                 Copy-Item -LiteralPath $list -Destination $script:listBackup
             }
-            [IO.File]::WriteAllText($list, "# The owner's sitting: the save sections the reviewer found clean (star_go.json).`n" + ($sections -join "`n") + "`n",
+            [IO.File]::WriteAllText($list, "# The sitting: the save sections the tester found clean (sitting_go.json).`n" + ($sections -join "`n") + "`n",
                                     (New-Object System.Text.UTF8Encoding($false)))
             $script:listWritten = $list
         }
     } catch {
         $go.status = "refused: $($_.Exception.Message); the release defaults alone"
     }
-    Write-Log 'star go' $go
+    Write-Log 'sitting go' $go
     Save-Summary
 }
 
@@ -691,7 +691,7 @@ function Invoke-Step([string]$Id) {
         if ((Hash $script:playCopy) -ne $script:before.save_sha256) { throw 'The save copy for this step does not match the save.' }
         if ($Id -eq 'P') { Install-PlayerFiles $step.player }
         Set-Control 'paused'
-        Tell-Owner "$title`n$start Load the save named smt_sitting (in the same list as your campaign).`nWhen it has loaded, leave it PAUSED, then press Enter here.`n$later" -Enter
+        Tell-Tester "$title`n$start Load the save named smt_sitting (in the same list as your campaign).`nWhen it has loaded, leave it PAUSED, then press Enter here.`n$later" -Enter
         if ($script:DryRun) { Start-Process -FilePath $script:GameExe -ArgumentList "`"$($script:ControlFile)`"" | Out-Null }
         $process = Wait-Game -Player:($Id -eq 'P') -Since $stepStart
         if (-not $process) {
@@ -721,7 +721,7 @@ function Invoke-Step([string]$Id) {
         if ($Id -eq 'P') { Confirm-Loader $process $step.player $stepStart }
         # Warm-up, in every step alike: the first days after a load do the load's own work, and the DLL is injected
         # into a game that has run (research/A3 Diagnostic Run.md, PROFILING.md).
-        Tell-Owner "Unpause the game at $speed (top right). Do not touch it until told."
+        Tell-Tester "Unpause the game at $speed (top right). Do not touch it until told."
         Set-Control "run:$($script:FakeDayMs)"
         $warm = Run-Days $process $handle $module $script:WarmupDays $script:WaitSeconds
         Write-Log 'warmup' @{ step = $Id; ended = $warm.ended; days = $warm.days }
@@ -745,7 +745,7 @@ function Invoke-Step([string]$Id) {
             Write-Log 'injection' $step.injection
             if (-not $ok) { throw "The injector did not load the DLL (exit $code)." }
             $step.a3_log = @{ path = $a3; start_byte = $a3Start }
-            Tell-Owner "Unpause the game at $speed. Do not touch it until told."
+            Tell-Tester "Unpause the game at $speed. Do not touch it until told."
             Set-Control "run:$($script:FakeDayMs)"
         } else {
             Write-Log 'no injection' @{ step = $Id }
@@ -765,7 +765,7 @@ function Invoke-Step([string]$Id) {
         $threads = [SittingThreads]::Open($process.Id)
         $run = Run-Days $process $handle $module $days $script:StallSeconds $threads
         if ($samplerProcess) {
-            if (-not $samplerProcess.HasExited) { Tell-Owner 'Keep the game running: the capture is finishing.' }
+            if (-not $samplerProcess.HasExited) { Tell-Tester 'Keep the game running: the capture is finishing.' }
             $samplerProcess.WaitForExit()
             $step.sampler = [ordered]@{ exit_code = $samplerProcess.ExitCode; file = "samples_$Id.jsonl" }
         }
@@ -773,7 +773,7 @@ function Invoke-Step([string]$Id) {
         # is written; its size standing still for a second is the sign it is whole.
         if ($Id -eq 'C' -and $run.ended -eq 'done') {
             $known = @((Folder-State $script:saveFolder).Keys)
-            Tell-Owner "Now save the game once: pause (Space), press Esc, click Save Game, keep the name it offers, click Save.`nWhen the game shows the save is done, press Enter here." -Enter
+            Tell-Tester "Now save the game once: pause (Space), press Esc, click Save Game, keep the name it offers, click Save.`nWhen the game shows the save is done, press Enter here." -Enter
             Set-Control 'save'
             $step.save = Wait-NewSave $known
             Write-Log 'save' $step.save
@@ -790,7 +790,7 @@ function Invoke-Step([string]$Id) {
         Write-Log 'step failed' @{ step = $Id; error = $_.Exception.Message }
     } finally {
         if ($process -and -not $process.HasExited) {
-            Tell-Owner 'Pause the game, then close it (Esc menu, Quit, Exit to desktop). Do not save.'
+            Tell-Tester 'Pause the game, then close it (Esc menu, Quit, Exit to desktop). Do not save.'
             Set-Control 'close'
             if (-not $process.WaitForExit($script:WaitSeconds * 1000)) { $step.status += '; the game was not closed in time' }
         }
@@ -825,13 +825,13 @@ function Invoke-Step([string]$Id) {
 
 # ---- The steps, then the restore whatever happened ----
 try {
-    Tell-Owner "The test sitting has $($stepList.Count) game sessions. Each one: start the game, load smt_sitting, and do what this window says.`nIt asks you to save once, at the end of the diagnostic. Keep this window visible."
+    Tell-Tester "The test sitting has $($stepList.Count) game sessions. Each one: start the game, load smt_sitting, and do what this window says.`nIt asks you to save once, at the end of the diagnostic. Keep this window visible."
     for ($i = 0; $i -lt $stepList.Count; ++$i) {
         Invoke-Step $stepList[$i]
-        # After the diagnostic, when the modded profile is still to come: analyse it now and wait for the reviewer's go.
+        # After the diagnostic, when the modded profile is still to come: analyse it now and wait for the go.
         if ($stepList[$i] -eq 'C' -and @($stepList[($i + 1)..($stepList.Count)] | Where-Object { $_ -eq 'B' }).Count) {
             Analyze-A3
-            Wait-StarGo
+            Wait-SittingGo
         }
     }
 } finally {
@@ -845,7 +845,7 @@ try {
     $summary.after = $after
     $running = @(Game-Processes)
     if ($running.Count) {
-        Tell-Owner 'Close Stellaris now, please. The kit restores your files once it has closed.'
+        Tell-Tester 'Close Stellaris now, please. The kit restores your files once it has closed.'
         Set-Control 'close'
         $running | Wait-Process -Timeout $WaitSeconds -ErrorAction SilentlyContinue
     }
@@ -892,7 +892,7 @@ try {
     }
     Write-Log 'after' $after
 
-    # ---- Reports (the reviewer reads them; a report that fails is recorded, not fatal) ----
+    # ---- Reports (the tester reads them; a report that fails is recorded, not fatal) ----
     foreach ($id in @('A', 'B', 'P')) {
         $samples = Join-Path $out "step_$id\samples_$id.jsonl"
         if (Test-Path -LiteralPath $samples) {
@@ -930,8 +930,8 @@ try {
     Save-Summary
     Write-Log 'finished' @{ status = $summary.status }
     if ($verified) {
-        Tell-Owner "Done, thank you! Your settings, saves and game are back as they were (checked by hash).`nNothing to send: the reviewer reads $out"
+        Tell-Tester "Done, thank you! Your settings, saves and game are back as they were (checked by hash).`nNothing to send: the tester reads $out"
     } else {
-        Tell-Owner "Done, but the restore could not be verified. Do not delete $out\backup: it holds your files.`nThe the reviewer reads $out"
+        Tell-Tester "Done, but the restore could not be verified. Do not delete $out\backup: it holds your files.`nThe tester reads $out"
     }
 }

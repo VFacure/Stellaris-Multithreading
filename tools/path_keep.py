@@ -1,4 +1,4 @@
-"""Discovery for path_keep_days (second word, bit 22; an earlier change, the second agent): what the galaxy search reads, who writes it, and
+"""Discovery for path_keep_days (second word, bit 22; an earlier change): what the galaxy search reads, who writes it, and
 which of its callees read live state. Static only; the game is never launched. tools/path_cache.py calls keep_discover()
 and checks the result against the reviewed manifest's path_cache section.
 

@@ -72,7 +72,7 @@ Only a live game can measure these. The DLL counts what it did (`smt::ai_weight_
 2. **A weight whose triggers read what the AI changed earlier in the same update.** The AI queues its actions, so the
    game state is fixed; the AI's own plans are not game state, and triggers do not read them.
 
-Both are inexact AI scoring at worst, which the owner accepts (the project's testing policy).
+Both are inexact AI scoring at worst, which the project accepts (the project's testing policy).
 
 ## Proof
 

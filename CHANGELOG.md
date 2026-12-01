@@ -1,6 +1,6 @@
 # Changelog
 
-Versions start at 0.01. Each build handed to the owner for a live test bumps the version by 0.01, and 1.0 is the official
+Versions start at 0.01. Each build handed over for a live test bumps the version by 0.01, and 1.0 is the official
 public release.
 
 ## 1.0 (2026-12-01)
@@ -24,11 +24,11 @@ left the public tree.
     `stellaris_mt.log` gets one line per guarded operation every 30 game days, plus a line for each trip and each lift.
   - The other candidates were looked for in both modded sittings and in a scan of the game's loops; none qualifies
     yet. Details: `research/Spam Guard.md`.
-- **The modded load crash's cause is found and fixed at the root** (I12, the second agent). When a script names a
+- **The modded load crash's cause is found and fixed at the root**. When a script names a
   modifier that isn't defined yet, the game leaves itself a note to fill in that modifier's number once everything has
   loaded. When a mod replaces a definition, the game deletes the old one but keeps its note, so at "Init Game" it wrote
   the number into memory that was no longer the definition's. With mimalloc that memory already belonged to another
-  object, and with the owner's 61 mods the load crashed.
+  object, and with the 61 mods the load crashed.
   - `mimalloc_heap` now crosses out the note of every definition the game deletes, so the game skips it, as it already
     does for a note with nothing to fill. Every other note is filled as before. Each game start writes one line,
     `stellaris_mt_modifier_links.jsonl` beside the DLL, saying how many notes there were and how many were crossed out.
@@ -37,7 +37,7 @@ left the public tree.
     crashed.
   - The crash was reproduced in a test: without the fix, the game's late writes change up to 32 live objects per
     replay, and with it none. Details: `research/Modifier Links.md`.
-- **A diagnostic switch for the modded load crash: `freed_block_guard`** (I12, the second agent). It is off in a
+- **A diagnostic switch for the modded load crash: `freed_block_guard`**. It is off in a
   fresh install and needs `mimalloc_heap` on. Every block freed while it is on is watched until long after its free:
   - blocks of 3,585 bytes up to 1 GiB get memory pages of their own, never reused, so a write into one after its free
     stops at the very instruction that makes it, and `stellaris_mt_guard.log` names that instruction, its stack, where
@@ -45,13 +45,13 @@ left the public tree.
   - smaller blocks are cleared and held back from reuse for millions of frees, and a write into one while it is held is
     logged with where in the block it landed, the value, the block's size and kind of object, and where it was freed.
   - The game goes on either way. The first version gave each 216-byte block a whole page, ran out of its 3 GiB
-    partway through the modded load, and then watched nothing, which is why the reviewer's four guarded boots logged no
+    partway through the modded load, and then watched nothing, which is why the tester's four guarded boots logged no
     writer. Details: `research/Guard Blind Spot.md`.
-- **The crash dump keeps the game's data again** (I12, the second agent). A module's data counted as hundreds of small
+- **The crash dump keeps the game's data again**. A module's data counted as hundreds of small
   pieces, so the dump ran out of room partway through the extension's data and left out the game's entirely. Pieces
   that follow each other are now kept as one.
-- **A race in the game's own script loading is closed; the modded load crash is not yet fixed** (I12, the first agent).
-  With the owner's 61 mods, three boots in five died before the main menu, in the engine's check of whether a trigger
+- **A race in the game's own script loading is closed; the modded load crash is not yet fixed**.
+  With the 61 mods, three boots in five died before the main menu, in the engine's check of whether a trigger
   is safe on a worker thread. The engine builds the scripted trigger instances that call sites share on several
   threads at once, through a cache nothing locks: a new instance is shared before it is read in. The Win32 heap hid the
   stale reads that followed; mimalloc reuses a freed block at once. `mimalloc_heap` now builds and releases those
@@ -62,7 +62,7 @@ left the public tree.
   froze, with Windows' dump writer half done. The dump is now written without it and without stopping any thread: a
   standard minidump with the faulting thread, every other thread's stack, the modules and the data the old one held.
 
-- **A heap corruption report now names where the block was freed** (I13, the second agent). Each thread remembers its
+- **A heap corruption report now names where the block was freed**. Each thread remembers its
   last 1,024 frees of mimalloc blocks and the game routine that made each one. When mimalloc reports a block written
   after it was freed, a second line in `stellaris_mt_crash.log` names that routine and the block's first 32 bytes.
   It costs about 6 to 10 ns per allocation and free in a pure allocator loop.
@@ -70,13 +70,13 @@ left the public tree.
     years with no corruption reported. No default-on feature was found writing through a freed address. Details:
     `research/I13 Writer.md`.
 
-- **A write into freed memory no longer crashes the game inside mimalloc, and every crash now leaves evidence** (I13, the first agent). The reviewer's player-install run died after 1,539 days in `mi_malloc`: a freed block's first word, mimalloc's link to the next free block, had been overwritten, and mimalloc followed it.
+- **A write into freed memory no longer crashes the game inside mimalloc, and every crash now leaves evidence**. The tester's player-install run died after 1,539 days in `mi_malloc`: a freed block's first word, mimalloc's link to the next free block, had been overwritten, and mimalloc followed it.
   - mimalloc is built with checked free lists (`src/mimalloc_build.c`). A broken link is reported and dropped, and the game goes on. It costs about 30 ns per allocation and free in a pure allocator loop.
   - New files beside `stellaris_mt.dll` when something goes wrong: `stellaris_mt_crash.log` (one line per event), `stellaris_mt_heap.dmp` (the first heap corruption) and `stellaris_mt_crash.dmp` (the first fault in the game or the DLL). The handler never changes how the game handles a fault.
   - Step P of the sitting kit keeps those files with the step and puts back any older ones.
   - The writer itself is not named yet; the next report will show it. Details: `research/Heap Corruption.md`.
 
-- **The sitting kit tests the player install, and a release folder can be built** (I4, I10, the third agent).
+- **The sitting kit tests the player install, and a release folder can be built**.
   - Step P of `tools/owner_sitting.ps1` puts `winmm.dll`, `stellaris_mt.dll` and `stellaris_mt.ini` beside
     `stellaris.exe` and injects nothing, so the loader starts the mod, then times the same warm-up and days as step B.
     It fails unless the loader's log says `status 0 (ok)` and the game has loaded both files. A game that exits while it
@@ -90,7 +90,7 @@ left the public tree.
   - Windows Defender's machine-learning check quarantined our `winmm.dll` in a folder it does not exclude
     (`Trojan:Win32/Bearfoos.A!ml`), as `RELEASE_README.md` warns players it may.
 
-- **The game no longer crashes at startup with the three files beside it** (I10, the first agent). The `winmm.dll` loader
+- **The game no longer crashes at startup with the three files beside it**. The `winmm.dll` loader
   started the extension at the game's entry point, before the game's C runtime had created its heap. Two release
   defaults call the game as they start: `alloc_cache` allocates a probe block, and `save_fast_format` runs the game's
   `sprintf`. That made `HeapAlloc` run on a null heap and fault in `RtlAllocateHeap` (`ntdll +0x31267`).
@@ -100,7 +100,7 @@ left the public tree.
     crashing.
   - Details: `research/I10 Loader Start.md`.
 
-- **The in-game crash of the release defaults is fixed** (I11, the second agent). In the 2026-11-28 sitting the modded
+- **The in-game crash of the release defaults is fixed**. In the 2026-11-28 sitting the modded
   game crashed at about 2361.10, in the AI's valuation of a ship design. The crash was in the engine's merge of the
   `SMALL_ARMOR_4` component's modifier, whose first 32 bytes had been overwritten with two modifier entries. The writer
   was the colony monthly batch (`colony_monthly_batch`). It put each new pop group's node rebuild off to the end of the
@@ -108,21 +108,21 @@ left the public tree.
   memory. Pop group nodes are now rebuilt where the engine asks for them. The batch keeps its frozen colony node, its
   cached values left to the end of the pass, and its held flush (`research/I11 Crash.md`).
 
-- **The save split is on by default** (A8, the third agent; the reviewer's go from the sitting of 2026-11-27). Second word,
+- **The save split is on by default** (A8; the go from the sitting of 2026-11-27). Second word,
   bit 46 `save_split`, now starts on in a fresh install. The sitting's save watch, with the world stop, saw 134 section
   windows and refused none, and read 62 of the 71 save sections clean; the 4.6.0 manifest now marks those 62 parallel
   and keeps `country`, `ships`, `fleet`, `message`, `player_event`, `ship_design`, `natural_wormholes`, `sectors` and
   `lawsuit` serial. The first save of each game session still writes every split section both ways and compares them;
   any difference turns the split off for that session. Roll back by setting `save_split` to `off` in `stellaris_mt.ini`.
 
-- **Projects and diplomacy run on worker threads by default** (A7, the first agent; the reviewer's go from the sitting of
+- **Projects and diplomacy run on worker threads by default** (A7; the go from the sitting of
   2026-11-27). Second word, bits 3 `piece_projects` and 4 `piece_diplomacy`, now start on in a fresh install. In the
   narrow re-verify, diplomacy wrote nothing outside its own empire and projects nothing but its own random stream, and
   two game years with both on ran without a crash, with flat memory (`research/Sitting 2026-11-27.md`). Research,
   detection, ships monthly and the save split stay off until their own verdicts read clean. Roll back by setting either
   bit to `off` in `stellaris_mt.ini`.
 
-- **The save watch no longer crashes the game** (A8, the third agent). In the first sitting, the save under the full
+- **The save watch no longer crashes the game**. In the first sitting, the save under the full
   watch killed the game in Windows' CoreMessaging.dll: with the heap fence on, another thread's system call wrote a
   fenced page and failed. Now every other thread of the process is stopped for each save section's window. The stop waits
   until each thread has really stopped, lets every thread go and tries again if one holds a heap or the loader lock, and
@@ -140,46 +140,46 @@ left the public tree.
   100 ms keeps two passes. `research/Modded Hotspots.md` ranks what the modded build still spends its time on, and
   `tools/hotspot_compare.py` makes that comparison from any sitting's two captures.
 
-- **Projects and diplomacy write only what is theirs** (A7, the first agent). The sitting's diagnostic found five shared
+- **Projects and diplomacy write only what is theirs**. The sitting's diagnostic found five shared
   heap writes in those two pieces. Each one writes a special project or a situation of the empire's own, or the calling
   thread's own scratch pool, which the game keeps per thread. The write watch now reports these as `owned` instead of
   `heap`, and the projects piece checks each day that no two empires name the same project or situation before it runs
   them on workers. The watch's 50,060 protection failures were regions the system will not protect: each is now named
   once in the log and skipped. A watch bug that let a run's allocations count as "own" in later windows is fixed. Both
   pieces stay off until the short re-run reads them clean.
-- **No cache survives a load** (I8, the third agent). Loading another save, or starting a new game, in the same session
+- **No cache survives a load**. Loading another save, or starting a new game, in the same session
   can reuse the old game's addresses, ids and day count. Seven features could have answered from the old game in that
   case: the threat day cache, the modifier coalescer, the idle-fleet counts, research cadence, research split, the
   country pieces and ships monthly. They now all forget the old game. The DLL notices a load (the save reader's key
   handler), a new game (galaxy generation), and a date going backwards. `research/Cache Invalidation.md` has a verdict
   for every feature.
-- **The reviewer's go in minutes** (I9, the first agent). `tools/star_go.py` turns the sitting's diagnostic into
-  `star_go.json`: the country pieces and save sections it shows clean, and nothing else. The write watch's totals line
+- **The go in minutes**. `tools/sitting_go.py` turns the sitting's diagnostic into
+  `sitting_go.json`: the country pieces and save sections it shows clean, and nothing else. The write watch's totals line
   now counts each candidate's windows, so a piece whose hook never ran cannot pass for clean.
-- **Whole country pieces on worker threads, waiting for the sitting** (A7 option 1, the first agent). Second word, bits
+- **Whole country pieces on worker threads, waiting for the sitting**. Second word, bits
   2 to 5: `piece_research`, `piece_projects`, `piece_diplomacy` and `piece_detection` each run one piece of an AI
   empire's daily update for every AI empire on the worker threads at the start of the day. They are off until the
-  owner's diagnostic run shows that piece writes nothing shared. Beneath them, three enablers: each worker gets its own
+  diagnostic run shows that piece writes nothing shared. Beneath them, three enablers: each worker gets its own
   null message (the one the game shares between empires that receive no messages), posts wait and are made in country
   order, and random numbers come from each empire's own stream, including the batch form and the scoped-seed routine
   the portrait selector uses.
-- **The safety net fences below a page** (A7, the first agent): a fence range can belong to one run, which may write it.
+- **The safety net fences below a page**: a fence range can belong to one run, which may write it.
   A discarded run's own writes are put back before it runs again serially.
-- **Ships monthly on the net** (A6 target #4, the first agent). Second word, bit 6 `ships_monthly`, off until the
+- **Ships monthly on the net**. Second word, bit 6 `ships_monthly`, off until the
   evidence covers a fleet's ships: the monthly per-fleet work runs on the net, one run per fleet.
-- **The save, watched and split** (A8, the third agent). The write watch gets the word `save`: each of a save's 71
+- **The save, watched and split**. The write watch gets the word `save`: each of a save's 71
   sections runs in its own watch window, and `tools/analyze_write_watch.py` names the sections that write nothing but
   their own output. Second word, bit 46 `save_split` (off until the sitting's verdicts): those sections are written on
   worker threads into private buffers when the save's writer returns, then spliced into the save in their own order,
   so the file is byte for byte the serial one. The first save of a session writes them both ways and compares; any
   difference turns the split off. No section is switched on yet.
-- **The sitting, reordered** (I7, the third agent): the diagnostic runs first and ends with one save, then the kit waits
-  about ten minutes for the reviewer's go, then the modded profile runs on the release defaults plus what the diagnostic
+- **The sitting, reordered**: the diagnostic runs first and ends with one save, then the kit waits
+  about ten minutes for the go, then the modded profile runs on the release defaults plus what the diagnostic
   showed clean (`smt_inject.exe ... defaults+name+...`), then the vanilla profile. So the profile measures the final
   configuration.
-- **The write watch sees the heap** (A7, the first agent): the injector word `heap` widens the country write watch. While a
+- **The write watch sees the heap**: the injector word `heap` widens the country write watch. While a
   watched call runs, the rest of the game's writable memory is fenced too, the heap and the game's own data, so the
-  owner's one diagnostic run also shows writes into message lists, shared containers and allocator lists. Blocks the
+  one diagnostic run also shows writes into message lists, shared containers and allocator lists. Blocks the
   watched call allocates itself are told apart. `tools/analyze_write_watch.py` now gives each candidate a verdict
   (clean, clean apart from the random generator, or touches shared state). The DLL refuses `heap` beside
   `mimalloc_heap` and `alloc_cache`.
@@ -197,12 +197,12 @@ left the public tree.
   notes for players are drafted in `RELEASE_README.md`, not yet released.
 - Second word, bit 45 `scripted_trigger_cache`: inside one country's AI update on a thread, a scripted trigger call
   site asked again for the same scope gets the answer it gave in that update; outside an update every evaluation is the
-  engine's. Exact, on the AI weight cache's window and scope key (C7, the third agent).
-- **The owner's one test sitting** (I7): `tools/owner_sitting.ps1` walks the owner
+  engine's. Exact, on the AI weight cache's window and scope key.
+- **The one test sitting** (I7): `tools/owner_sitting.ps1` walks the tester
   through the vanilla profile, the modded profile with the release defaults and the combined A3 diagnostic, three game
   sessions on copies of one save, with backups, hash checks and a restore; it times the same game days in both
   profiles from the game's own date. A dry run on a stand-in game tests it.
-- **The merged build** (I2, the first agent): `build-merged\` holds every finished feature, all standalone-passed features on at
+- **The merged build**: `build-merged\` holds every finished feature, all standalone-passed features on at
   their release default (observers and the write watch off). The defaults are one function the loader's settings file
   and the injector both use. `smt_settings.exe` writes the `stellaris_mt.ini` with them, and `smt_inject.exe ...
   defaults` starts them. `FEATURES.md` lists every bit with its default, owner and test group, and is generated, so it
@@ -211,142 +211,142 @@ left the public tree.
   war-plan check's detour of the same routine.
 - **64-bit feature mask:** the mask is 64 bits wide in the DLL, the injector and the build adapters, so the plan has
   room for more than 32 features. The start-up structure changed size, and a DLL and an injector from different
-  sides of the change refuse each other. `smt_inject.exe` takes the mask in decimal or `0x` hexadecimal (I5, the first agent).
+  sides of the change refuse each other. `smt_inject.exe` takes the mask in decimal or `0x` hexadecimal.
 - **A second mask word:** the feature mask is two 64-bit words in the DLL, the injector, the build adapters and the
   settings file, so the plan has room for 128 features. The start-up structure changed size again, and a DLL and a
   loader or injector from different sides of the change refuse each other. `smt_inject.exe` takes
-  `FEATURES[,FEATURES2]` (I6, the first agent).
+  `FEATURES[,FEATURES2]`.
 - Second word, bit 1 `country_write_watch`: a diagnostic for the country split. While a chosen part of one empire's
   daily update runs, every other empire and three shared values are write-protected; each access that trips is
   logged beside the DLL and let through. The game's results do not change. Only the injector starts it; the settings
-  file refuses it (A3, the first agent).
+  file refuses it.
 - Second word, bit 2 `research_split`, on the new safety net: each day the research speed modifiers of the AI empires
   that compute them are worked out in parallel before the empires' turns, with every empire and the shared values
   write-protected meanwhile; anything that would write one is thrown away and redone on the main thread. The
-  player's empire and tooltips keep the engine's own path (A6, the first agent).
+  player's empire and tooltips keep the engine's own path.
 - 2 `string_equal`: strings of 16 to 128 bytes are compared by a kernel that only asks "equal or not"; 11 to 41 %
-  faster than the path it replaces in synthetic timing (V1, the first agent).
+  faster than the path it replaces in synthetic timing.
 - **Multiplayer refused:** the DLL reads the engine's own multiplayer check and hooks nothing in multiplayer (status 8).
-  The injector refuses with exit 9 (A1, the first agent).
+  The injector refuses with exit 9.
 - 256 `research_cadence`: an AI empire held by the weekly cadence keeps its last research-speed value; everyone else
   asks the engine.
 - 2^19 `save_fast_writer`: save text goes straight into the save's memory buffer when the engine's own writes would be plain
   appends; everything else runs the engine's routine. From stellaris-perf by Yidhar (MIT; they measured the save phase
-  of an autosave at 677 → 375 ms on 4.5.2) (P2, the first agent).
+  of an autosave at 677 → 375 ms on 4.5.2).
 - 2^20 `pop_jobs_single_pass`: the monthly colony update assigns pop jobs once instead of twice in a row. From
-  stellaris-perf by Yidhar (MIT; they measured the month start at 346 → 310 ms on 4.5.2) (P2, the first agent).
+  stellaris-perf by Yidhar (MIT; they measured the month start at 346 → 310 ms on 4.5.2).
 - 2^21 `save_fast_format`: the numbers of a save are formatted by plain integer code instead of the C runtime's printf,
   each format only after it matched the game's own runtime at start-up. From stellaris-perf by Yidhar (MIT; they
-  measured the save phase at 617 → 572 ms on 4.5.2) (P2, the first agent).
+  measured the save phase at 617 → 572 ms on 4.5.2).
 - 2^22 `modifier_cascade_gate`: a country's or relay network's modifier node invalidated at a reviewed call site is
   rebuilt at once, and its planets, pops, fleets and ships are invalidated only when its content changed. From
   stellaris-perf by Yidhar (MIT; they measured the daily modifier flush at 10,100 → 3,500 rebuilds on 4.5.2) (P2,
-  the first agent).
+  the project).
 - 2^32 `alloc_cache`: each thread keeps the last big blocks it freed and gets them back from operator new. From
-  stellaris-perf by Yidhar (MIT; they measured −7 to −8 % wall time in a large battle on 4.5.2) (P2, the first agent).
+  stellaris-perf by Yidhar (MIT; they measured −7 to −8 % wall time in a large battle on 4.5.2).
 - 2^33 `colony_monthly_batch`: a colony's modifiers are settled once per monthly pass instead of after every pop change
   in it, and the modifier flush waits for the pass to end. From stellaris-perf by Yidhar (MIT; they measured the
-  month start at 370 → 345 ms and 397 → 349 ms on 4.5.2) (P2, the first agent).
+  month start at 370 → 345 ms and 397 → 349 ms on 4.5.2).
 - 2^35 `pop_jobs_node_batch`: a pop group created by a promotion is no longer recalculated on the spot, only when
   something reads it. From stellaris-perf by Yidhar (MIT; they measured the first pop-job pass at 49.8 → 41.4 ms on
-  4.5.2) (P2, the first agent).
+  4.5.2).
 - 2^36 `flag_simd`: script checks for a flag search the flag list eight entries at a time. From stellaris-perf by Yidhar
-  (MIT; no separate measurement) (P2, the first agent).
+  (MIT; no separate measurement).
 - 2^37 `flag_expiry_skip`: the daily countdown of timed flags skips every flag list that has none. From stellaris-perf
-  by Yidhar (MIT; no separate measurement) (P2, the first agent).
+  by Yidhar (MIT; no separate measurement).
 - 2^38 `ai_weight_cache`: an AI empire scores each scripted weight once per subject during its daily update instead of
   every time it is asked. From stellaris-perf by Yidhar (MIT; they measured the AI phase of a day at 15.54 → 15.35 ms on
-  4.5.2) (P2, the first agent).
+  4.5.2).
 - 2^34 `rule_cache` and 2^39 `opinion_cache`: during its daily update an AI empire checks each game rule and works out
   each opinion of another empire once instead of every time it is asked. From stellaris-perf by Yidhar (MIT; theirs
-  keep the answers for a whole day and are off by default; no measurement) (P2, the first agent).
+  keep the answers for a whole day and are off by default; no measurement).
 - 2048 `fleet_trace`: times 14 fleet and ship kernels in the feature-16 buffer; observe only.
 - 2^23 `fleet_power_cache`: the fleet power numbers the GUI shows (fleet window, fleet manager, outliner, tooltips) are
   reused for up to a second on the same game day; only reviewed GUI call sites are answered, never the AI or the
   simulation. From stellaris-perf by Yidhar (MIT; they measured the fleet window entry at 0.95 → 0.34 ms per GUI update
-  with a 139-ship fleet selected) (P2, the second agent).
+  with a 139-ship fleet selected).
 - 2^24 `fleet_upgrade_cache`: the upgrade button's "can afford" answer and its cost text are reused for up to a second
-  while no key or mouse button changes. From stellaris-perf by Yidhar (MIT) (P2, the second agent).
+  while no key or mouse button changes. From stellaris-perf by Yidhar (MIT).
 - 2^25 `fleet_reinforce_throttle`: with the fleet manager open, its reinforcement and navy usage pass runs at most once
-  a second instead of one frame in eight. From stellaris-perf by Yidhar (MIT) (P2, the second agent).
+  a second instead of one frame in eight. From stellaris-perf by Yidhar (MIT).
 - 2^26 `tooltip_cache`: a tooltip is built again only when the mouse moves, a key or button changes, the hovered object
   or the day changes, or 250 ms pass; until then the kept text is written back. From stellaris-perf by Yidhar (MIT; they
-  measured tooltips built 70 to 90 times less) (P2, the second agent).
+  measured tooltips built 70 to 90 times less).
 - 2^40 `cursor_path_cache`: with fleets selected, the cursor's and the hover indicator's "can move there" answers are
   reused per fleet and target for up to half a second on the same day. From stellaris-perf by Yidhar (MIT; they
-  measured 0.15 to 0.25 ms per GUI update) (P2, the second agent).
+  measured 0.15 to 0.25 ms per GUI update).
 - 2^41 `ship_exp_idle`: a ship's daily experience update returns at once when its fleet is not in combat, the only time
-  the engine adds experience; exact (fleet row 4, the second agent).
+  the engine adds experience; exact (fleet row 4).
 - 2^42 `ai_ship_regen_weekly`: an AI empire's full-strength ship at peace and out of combat recomputes its repair rates on
-  its empire's weekday only; repair cannot use them until the ship is damaged (fleet row 4, the second agent).
+  its empire's weekday only; repair cannot use them until the ship is damaged (fleet row 4).
 - 2^43 `logistics_class_cache`: the fleet upkeep pass keeps its logistics class answer per thread for each pair of system
   owner and fleet owner during one run, so later fleets of a pair skip the owner test and the relation calls; exact
-  (fleet row 7, the second agent).
+  (fleet row 7).
 - 2^44 `path_day_cache`: the general path request answers AI fleets' repeated requests from a per-thread cache for one
-  game day, until a hyperlane rebuild or a border change moves its epoch; a human's fleets always compute (B5, the second agent).
+  game day, until a hyperlane rebuild or a border change moves its epoch; a human's fleets always compute.
 - 2^45 `cursor_eta_throttle`: the cursor's ETA path for the selected fleet is kept for 250 ms and drawn again, instead of
-  a full path search every frame (C9, the second agent).
+  a full path search every frame.
 - Second word, bit 21 `galaxy_offscreen_skip`: in the galaxy view, a system's map icons are no longer prepared and updated while the
-  system is off the screen; a system coming back into view is rebuilt on that frame (C9, the second agent).
+  system is off the screen; a system coming back into view is rebuilt on that frame.
 - 32768 `define_tuning`: `TRIGGERED_MODIFIER_UPDATE_DELAY` 5→10, `AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS` 30→60 and
   `DEFAULT_CHANGE_JOB_THRESHOLD` 1.05→1.10, set in memory and only over the vanilla value, so a mod's define wins
-  (C2, the third agent).
+.
 - 65536 `weekly_ai`: an AI empire's planner runs on its own weekday, which spreads the AI across the week. Your empire,
-  and an AI at war, plan daily (C3/C5, the third agent).
-- 131072 `weekly_jobs`: an AI empire's colonies reshuffle jobs on its weekday only (C3, the third agent).
+  and an AI at war, plan daily (C3/C5).
+- 131072 `weekly_jobs`: an AI empire's colonies reshuffle jobs on its weekday only.
 - 262144 `combat_skip_empty`: fleets not in combat no longer get an empty entry in the per-tick combat map, which both
   readers already treat as empty. From stellaris-engine-fixes by Anodarai (MIT; they measured −4.0 % per game day on
-  4.5.4) (P4, the third agent).
+  4.5.4).
 - 2^48 `mimalloc_heap`: the game's C runtime allocations come from mimalloc (Microsoft, MIT) once the DLL starts;
   blocks made before stay where they were. From stellaris-engine-fixes by Anodarai (MIT; they measured −4.4 % per
-  game day on 4.5.4, with mimalloc from process start) (P4, the third agent).
+  game day on 4.5.4, with mimalloc from process start).
 - 2^29 `fleet_intel_cache`: during a fleet automation path search, the intel lookup answers from tables built once
   per search instead of scanning a country's relations and systems on every call. From stellaris-engine-fixes by
-  Anodarai (MIT; they measured −1.5 % per game day on 4.5.4) (P4, the third agent).
+  Anodarai (MIT; they measured −1.5 % per game day on 4.5.4).
 - 2^30 `income_target_rounds`: an AI economic plan's income target no longer adds the same income round after round
   until it passes the target; the hook works out the last round, so a loop of a billion rounds takes two. The
   result is the engine's own. From stellaris-engine-fixes by Anodarai (MIT; within noise on their save, it removes
-  stalls of up to half an hour in very large economies) (P4, the third agent).
+  stalls of up to half an hour in very large economies).
 - 2^49 `ai_war_distance`: the AI's war score counts the distance malus per jump above
   `WAR_DECLARATION_MALUS_DISTANCE`, as the define says, instead of every jump. From stellaris-engine-fixes by Anodarai
-  (MIT, `war_distance_slope`). It changes how the AI picks war targets (P4, an earlier change, the third agent).
+  (MIT, `war_distance_slope`). It changes how the AI picks war targets (P4, an earlier change).
 - 2^50 `ai_survey_monthly`: an AI's survey blacklist is emptied every month instead of once a year. From
-  stellaris-engine-fixes by Anodarai (MIT, `survey_blacklist_monthly`) (P4, an earlier change, the third agent).
+  stellaris-engine-fixes by Anodarai (MIT, `survey_blacklist_monthly`) (P4, an earlier change).
 - 2^51 `modifier_coalesce`: on top of the modifier cascade gate, an AI country's modifier node is rebuilt by the gate
   once a game day; later invalidations that day are left to the engine's single rebuild, and the children are at
-  most a day behind. The gate gained a null-by-default hook for it (C4, an earlier change, the third agent).
+  most a day behind. The gate gained a null-by-default hook for it (C4, an earlier change).
 - 2^55 `ai_unmet_monthly`: on top of weekly AI, an AI empire that has no communications with any human-controlled country
-  plans on one day a month instead of one a week (C6, an earlier change, the third agent).
+  plans on one day a month instead of one a week (C6, an earlier change).
 - **Mid-routine hooks** (`mid_hook.hpp`): a reviewed run of whole instructions inside an engine routine jumps to a stub
   that hands the registers to a C++ handler and resumes at one of up to four reviewed addresses.
 - 2^52 `ai_colony_ships`, 2^53 `ai_construction_ships`, 2^54 `ai_boss_threat_floor`, 2^60 `ai_opportunist_wars`, 2^61
   `ai_war_plan_check`: idle colony ships stop blocking new ones after 180 days; idle construction ships search wider after
   60 and 120 days; a boss counts for at least its cached fleet power; an opportunist AI weighs the target's own wars; a
   war the rules forbid scores 0 and a stopped preparation asks for a strategic refresh. From stellaris-engine-fixes by
-  Anodarai (MIT) (P4, an earlier change, the third agent).
+  Anodarai (MIT) (P4, an earlier change).
 - 2^62 `ai_build_plan_keep`: the AI's monthly build plan lasts the month. Before the weekly walk, items whose colony is
   unusable or already building wait at the end of the plan; after it, what the walk did not order is kept instead of
-  deleted. From stellaris-engine-fixes by Anodarai (MIT, `build_plan_keep`) (P4, an earlier change, the third agent).
+  deleted. From stellaris-engine-fixes by Anodarai (MIT, `build_plan_keep`) (P4, an earlier change).
 - 2^63 `ai_build_plan_skip`: the weekly walk passes over an item it cannot order instead of stopping there. From
-  stellaris-engine-fixes by Anodarai (MIT, `build_plan_skip_unaffordable`) (P4, an earlier change, the third agent).
+  stellaris-engine-fixes by Anodarai (MIT, `build_plan_skip_unaffordable`) (P4, an earlier change).
 - Second word, bit 42 `numeric_resource_amount`: `AddResource` keeps whole units in 64 bits on both branches instead of
   wrapping above 2,147,483,647. Two same-length in-place patches, no cost. From stellaris-engine-fixes by Anodarai
-  (MIT, `resource_amount_rounding`) (P4 numeric group, an earlier change, the third agent).
+  (MIT, `resource_amount_rounding`) (P4 numeric group, an earlier change).
 - Second word, bit 43 `pulse_spread`: an AI empire's monthly and yearly country pulses (`on_monthly_pulse_country`,
   `on_yearly_pulse_country`) fire on its own day of the month and year instead of all on the first, still once a month
   and once a year with the engine's own scope and conditions; human empires and multiplayer keep the engine's timing. No
-  event or script file changes (C7, the third agent).
+  event or script file changes.
 - Second word, bit 44 `ai_threat_day_cache`: the system threat sum the AI asks from its own nine call sites is kept per
   thread for one game day, for AI empires only; the `hostile_military_power` trigger and human empires always compute
-  (C8, the third agent).
+.
 - 2^27 `mega_afford_cache`: an AI looking for a megastructure site works out whether it can afford each type once per
   search instead of once per system. From stellaris-engine-fixes by Anodarai (MIT; they measured −2.0 % per game day on
-  4.5.4) (P4, the third agent).
+  4.5.4).
 - 2^28 `tick_batch`: at the fastest speed, a game day takes 2 frames instead of 5; batches stop at the AI's tick and at
   the day's tick, so their commands still run in order. From stellaris-engine-fixes by Anodarai (MIT; they measured
-  −2.5 % per game day on 4.5.4) (P4, the third agent).
+  −2.5 % per game day on 4.5.4).
 - **Survey:** `research/Prior Art - stellaris-engine-fixes.md` maps every stellaris-engine-fixes fix to our tasks,
-  with their numbers and its `winmm.dll` loader as the reference for the installer (P3, the third agent).
+  with their numbers and its `winmm.dll` loader as the reference for the installer.
 - **Tools:** an end-of-project profiling kit (`PROFILING.md`, `tools/profile_report.py`) and a map of the serial
   stretches of the engine tick (`research/Serial Targets.md`).
 
@@ -371,7 +371,7 @@ The starting point, imported into git.
   - 16: task tracing and profiling
   - 32: modifier scratch cache
   - 64: resource scaling
-- **Qualification:** 16 and 32 were qualified offline on 4.6.0 and live in `build-m51\`. The owner is
-  live-testing 1, 2, 4, 8 and 64 from `build\`.
+- **Qualification:** 16 and 32 were qualified offline on 4.6.0 and live in `build-m51\`. 1, 2, 4, 8 and 64
+  are in live testing from `build\`.
 - **Not yet tested in game:** nothing has run inside Stellaris yet.
-- **Direction set by the owner:** single-player only, engine-only changes, and delivery through one installer.
+- **Direction:** single-player only, engine-only changes, and delivery through one installer.

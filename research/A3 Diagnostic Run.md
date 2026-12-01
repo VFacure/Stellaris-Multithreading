@@ -5,7 +5,7 @@ for country X, what does it touch that is not X's own? The country write watch a
 note says how to run it and how to read the result. `research/Country Daily Split.md` explains why the answer is
 needed, and `src/country_write_watch.hpp` explains how the watch works.
 
-The reviewer runs the game. Workers do not.
+The tester runs the game. Workers do not.
 
 ## What the watch does to the game
 
@@ -21,7 +21,7 @@ loaded. Closing the game removes it; nothing is written into the game folder.
   original untouched, and never load a save made in a watch session into a real campaign.
 - A build folder that holds `smt_inject.exe` and `stellaris_mt.dll` with the watch in it. The commands below call it
   `$b`.
-- The reviewer's usual preparation for a game session: the backups, and a Defender exclusion for the build folder.
+- The tester's usual preparation for a game session: the backups, and a Defender exclusion for the build folder.
 
 ## The candidates
 
@@ -69,14 +69,14 @@ other countries very often), and the log already holds what it touched.
 
 ## The run to make
 
-Run 1 (`research`, 31 days) is done: the owner ran it on 2026-11-26 on a 2245 save. 1,792 watched calls touched
+Run 1 (`research`, 31 days) is done: the tester ran it on 2026-11-26 on a 2245 save. 1,792 watched calls touched
 nothing outside their country but the main random generator (`random_state` and `random_last`, 11 each, from
 `0x1c2df80` via `0x8f6350` < `0x8f9450`, the finish path). The log is
 `research/private/4_6_0_6b23d65a/a3_run1_research_2245.jsonl`, with its summary beside it.
 
-The combined run (`research,projects,diplomacy,detection,save,heap`, 31 days and one save) is done too: the reviewer ran
+The combined run (`research,projects,diplomacy,detection,save,heap`, 31 days and one save) is done too: the tester ran
 it in the sitting of 2026-11-27 (`research/Sitting 2026-11-27.md`). No piece read clean, and the run's 50,060
-protection failures (exactly ten a window) kept `star_go.py` from switching anything on.
+protection failures (exactly ten a window) kept `sitting_go.py` from switching anything on.
 
 ### The narrow re-verify: projects and diplomacy
 
@@ -91,7 +91,7 @@ scratch pool, which the watch now reports as `owned`. The refused regions behind
 
 1. Use `$b = "...\Stellaris Multithreading\build-merged"`. The previous run's log there was renamed to
    `stellaris_mt_a3.sitting_2026-11-27.jsonl` (a byte-for-byte copy of the one in `research/private`), so this run's
-   `stellaris_mt_a3.jsonl` starts empty. If one is there, move it aside first: `star_go.py` reads every run in the file,
+   `stellaris_mt_a3.jsonl` starts empty. If one is there, move it aside first: `sitting_go.py` reads every run in the file,
    and an old run that fails blocks the go.
 2. Start Stellaris 4.6.0, load a copy of the save step C used, let a few days pass, pause.
 3. Inject:
@@ -112,10 +112,10 @@ scratch pool, which the watch now reports as `owned`. The refused regions behind
    Copy-Item "$b\stellaris_mt_a3.jsonl" "$r\step_C\a3_combined.jsonl"
    .\.venv\Scripts\python.exe tools\analyze_write_watch.py "$r\step_C\a3_combined.jsonl" `
        --manifest research\builds\4_6_0_6b23d65a\manifest.json --output "$r\step_C\a3_combined.jsonl.summary.json"
-   .\.venv\Scripts\python.exe tools\star_go.py $r
+   .\.venv\Scripts\python.exe tools\sitting_go.py $r
    ```
 
-   `star_go.py` lists `piece_research` and `piece_detection` as not watched; that is expected. For projects and
+   `sitting_go.py` lists `piece_research` and `piece_detection` as not watched; that is expected. For projects and
    diplomacy, read the analyser's lines: the sites the sitting saw as `heap` (`0x16b22b`, `0x8e3377`, `0x1a05107`,
    `0x297415`/`0x297419`, `0x1aeb95f`) should now be `owned memory`, and each `unfenced:` line names a region the system
    would not let the fence protect. A write that still reads `heap` is the next site to name.
@@ -162,7 +162,7 @@ allocator's free lists, and globals nobody named.
   could lose its status. A window lasts one candidate call. If the game reports a read or save error during step C,
   run it again without `heap`. The log written up to then stands.
 
-**The save watch (`save`).** Each of the save's 71 sections runs in its own window while the owner saves once.
+**The save watch (`save`).** Each of the save's 71 sections runs in its own window while the tester saves once.
 A window has no subject country: every country, the named globals and, with `heap`, the rest of writable memory are
 fenced, except the section's own output (its writer, the memory file and the blob). Trip lines carry `"candidate":"save"`
 with the section's key and site, and each window ends with a `save_section` line that proves it ran. The analyser
@@ -206,7 +206,7 @@ routine made them, with the first call chain seen. Read it like this:
 | `(another thread)` | A thread other than the one in the daily update touched a watched object during a window. | Something else runs beside the daily update. Find it from the call chain before any split. |
 | `dropped` or `protection failures` above zero | The log is not the whole picture. | Do not conclude "nothing touched" from this run. |
 | `owned memory` (writes apart, not counted) | The run wrote an object its country's lists name (a special project, a situation), or its own thread's scratch pool. | Expected. The pieces check each day that no two empires name one object (`src/country_owned.hpp`). |
-| `unfenced:` lines | The system would not let the fence protect that region, so writes there were not seen. Nothing was changed there. | `star_go.py` accepts up to 16 named holes a run (`--max-unfenced`) and lists them; a hole the totals count but no line names refuses the run. |
+| `unfenced:` lines | The system would not let the fence protect that region, so writes there were not seen. Nothing was changed there. | `sitting_go.py` accepts up to 16 named holes a run (`--max-unfenced`) and lists them; a hole the totals count but no line names refuses the run. |
 | `windows` far below `calls` | Most calls were not watched: `unknown_callers` in the totals line says how many reached a candidate without a registered country. | Read the totals line; a candidate has a caller the static check did not see. |
 
 **What the verdicts switch on (A7 option 1).** Each candidate is one evidence-gated feature: `research` is
@@ -216,8 +216,8 @@ verdict of `clean` or `clean apart from the random generator` lets that bit leav
 of `touches shared state` keeps the bit off; the named routine is the next thing to defer. `ships_monthly` has no
 candidate here yet: a fleet's ships would need a watch of their own.
 
-**The reviewer's go (I9).** In the sitting's pause, `tools/star_go.py <results folder>` applies the rules above and
-writes `star_go.json`. It needs a window for every switch: the totals line now carries `candidate_windows`, each
+**The go (I9).** In the sitting's pause, `tools/sitting_go.py <results folder>` applies the rules above and
+writes `sitting_go.json`. It needs a window for every switch: the totals line now carries `candidate_windows`, each
 candidate's windows by name, because a candidate whose hook never ran reads `clean` with nothing to show for it. It also
 keeps out a candidate touched by another thread during its windows, takes a save section only when it reads strictly
 `clean` (the streams do not cover a save) and adds `save_split` with the first one. A run with dropped trips,

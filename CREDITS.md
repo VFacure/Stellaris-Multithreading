@@ -4,7 +4,7 @@ Stellaris is © Paradox Interactive. This project is an unofficial, community en
 
 ## Original project
 
-- **GPT-6 Astra (OpenAI)**, with the owner: the build-adapter framework, the exact-build safety checks, the
+- **GPT-6 Astra (OpenAI)**, with the project's author: the build-adapter framework, the exact-build safety checks, the
   differential testing method, and features 1–64 (v0.01).
 
 ## Libraries

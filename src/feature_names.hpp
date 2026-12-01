@@ -30,7 +30,7 @@ inline constexpr FeatureSet observer_features=FeatureSet{task_trace|fleet_trace}
 // Features only the injector starts: each needs a choice the settings file does not carry (StartConfig::write_watch).
 // The installer never writes one and the settings reader refuses one, so the loader never asks for it.
 inline constexpr FeatureSet injector_only_features=Feature2::country_write_watch;
-// Features that wait for evidence: each runs engine code on workers that only the owner's A3 sitting can show writes
+// Features that wait for evidence: each runs engine code on workers that only the A3 sitting can show writes
 // nothing shared (research/A3 Diagnostic Run.md). The settings file may name one; a fresh install leaves them off until
 // the sitting's verdict for that piece reads clean, and then the bit leaves this set. piece_projects and
 // piece_diplomacy left it on the sitting of 2026-11-27 (research/Sitting 2026-11-27.md, Second round), and save_split

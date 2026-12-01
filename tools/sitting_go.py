@@ -1,16 +1,16 @@
-"""The reviewer's go for the owner's sitting (task I9): step C's verdicts as `star_go.json`.
+"""The go for the sitting (task I9): step C's verdicts as `sitting_go.json`.
 
-    python tools/star_go.py RESULTS [--manifest research/builds/<id>/manifest.json] [--allow-unfenced]
+    python tools/sitting_go.py RESULTS [--manifest research/builds/<id>/manifest.json] [--allow-unfenced]
                                     [--min-windows N] [--max-unfenced N] [--print-only]
 
 RESULTS is the sitting's results folder (tools/owner_sitting.ps1 names it). The script reads step C's write watch log
 (`step_C/a3_combined.jsonl`) and the analyser's summary of it (`step_C/a3_combined.jsonl.summary.json`, written by
 tools/analyze_write_watch.py in the pause), checks that the two agree (without the summary, it reads the log alone),
-and writes `RESULTS/star_go.json`:
+and writes `RESULTS/sitting_go.json`:
 
     {"enable": [feature names], "save_parallel": [save section keys]}
 
-which the kit's pause is waiting for. Beside it, `star_go_reasons.json` says why each switch is in or out.
+which the kit's pause is waiting for. Beside it, `sitting_go_reasons.json` says why each switch is in or out.
 
 What goes in, and nothing else:
 - A country piece (`piece_research`, `piece_projects`, `piece_diplomacy`, `piece_detection`) whose candidate opened at
@@ -24,7 +24,7 @@ What goes in, and nothing else:
 
 Every run of the log has to pass for a switch to go in. A run with no totals line, dropped trips or protection failures
 is not the whole picture, and while the log holds one, nothing is switched on at all. A run without the heap fence (`-WithoutHeap`) saw only
-the countries and the named globals, so it switches nothing on unless --allow-unfenced says the reviewer accepts that.
+the countries and the named globals, so it switches nothing on unless --allow-unfenced says the tester accepts that.
 A region the system would not let the fence protect (an `unfenced` line) is a hole the log names, not a failure:
 up to --max-unfenced of them per run are accepted and listed among the warnings with their sizes. More than that, or
 a totals line that counts more holes than the log names, switches nothing on.
@@ -208,7 +208,7 @@ def main(argv=None):
     summary_path = args.summary or Path(f'{log}.summary.json')
     for path in (log, args.manifest):
         if not path.is_file():
-            print(f'star_go: missing {path}; no go written', file=sys.stderr)
+            print(f'sitting_go: missing {path}; no go written', file=sys.stderr)
             return 2
     manifest = json.loads(args.manifest.read_text(encoding='utf-8'))
     try:
@@ -220,7 +220,7 @@ def main(argv=None):
             raise ValueError('the summary is not a list of runs')
         go, reasons = decide(runs, summaries, manifest, args.allow_unfenced, args.min_windows, args.max_unfenced)
     except (ValueError, KeyError, TypeError, json.JSONDecodeError, SystemExit) as error:
-        print(f'star_go: {error}; no go written', file=sys.stderr)
+        print(f'sitting_go: {error}; no go written', file=sys.stderr)
         return 1
     reasons['inputs'] = dict(log=str(log), log_sha256=sha256(log), summary=str(summary_path),
                              summary_sha256=sha256(summary_path) if summary_path.is_file() else None,
@@ -236,12 +236,12 @@ def main(argv=None):
     if args.print_only:
         print(json.dumps(go))
         return 0
-    # The reasons first: the kit takes the go the moment star_go.json appears.
-    (args.results / 'star_go_reasons.json').write_text(json.dumps(reasons, indent=2) + '\n', encoding='utf-8')
-    temporary = args.results / 'star_go.json.part'
+    # The reasons first: the kit takes the go the moment sitting_go.json appears.
+    (args.results / 'sitting_go_reasons.json').write_text(json.dumps(reasons, indent=2) + '\n', encoding='utf-8')
+    temporary = args.results / 'sitting_go.json.part'
     temporary.write_text(json.dumps(go) + '\n', encoding='utf-8')
-    temporary.replace(args.results / 'star_go.json')
-    print(f'wrote {args.results / "star_go.json"}')
+    temporary.replace(args.results / 'sitting_go.json')
+    print(f'wrote {args.results / "sitting_go.json"}')
     return 0
 
 

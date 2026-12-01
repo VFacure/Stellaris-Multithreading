@@ -14,8 +14,8 @@ the cached one and count disagreements in a live game.
 Our framework differs in three ways that shape each port:
 
 - **Exact builds.** A port is a reviewed manifest entry for one executable hash. Their structural rules become our
-  discovery tools, which a reviewer copies into the manifest.
-- **Standalone proof.** No agent runs the game, so each port is proven on code extracted from the executable. Where we
+  discovery tools, which a tester copies into the manifest.
+- **Standalone proof.** No automated test runs the game, so each port is proven on code extracted from the executable. Where we
   can, the test runs the engine's own instructions before and after.
 - **Fixed at start-up.** Our features are chosen when the DLL starts. Nothing toggles while the game runs, so the
   between-ticks write discipline they need for toggling is replaced by writing once with every other thread suspended.
@@ -23,7 +23,7 @@ Our framework differs in three ways that shape each port:
 ## Every optimization, mapped
 
 Their numbers are from their `README.md` and `bench/RESULTS.md`. "Port" is this project's task or feature bit. Port
-order ranks by measured gain, then by how directly it serves the owner's fleet complaint.
+order ranks by measured gain, then by how directly it serves the fleet lag report.
 
 ### Fleet, combat and GUI (the earlier share)
 
@@ -38,7 +38,7 @@ order ranks by measured gain, then by how directly it serves the owner's fleet c
 | `cursor_path_cache` | Keep the cursor's and hover indicator's path check (≤0.5 s, same day) | 0.15–0.25 ms per GUI update, then twice a second | **Bit 2^40 `cursor_path_cache`**, built (below) | 7 |
 | `fleet_manager_reinforce_ms` | Run the fleet manager's reinforcement pass at most once a second | Display only; window open only | New port **P2-reinforce** | 8 |
 
-**The owner's "100 ships lag even when stationary".** Their GUI measurements answer what the static reading in
+**The report "100 ships lag even when stationary".** Their GUI measurements answer what the static reading in
 `research/Fleet Performance.md` could not. With a large fleet selected, the fleet window recomputes every ship's full
 stats every frame, only to print the fleet's power. It also prices the fleet's upgrade, component by component, for the
 upgrade button. The outliner recomputes every fleet's power ten times a second. None of this depends on whether the

@@ -10,7 +10,7 @@ callee, a bounded static subtree: the unwind-table functions reachable through d
 the mapped vtables, meaning that work is already spread over the engine's workers), and the timing category the engine
 itself brackets the call with, if any. Code bytes are a proxy for work, not a measurement: a small routine called
 for every pop can cost more than a large routine called once. The ranking in research/ combines this with the
-loop structure read from the disassembly; only the owner's profile settles real cost.
+loop structure read from the disassembly; only the profile settles real cost.
 """
 import argparse
 import bisect

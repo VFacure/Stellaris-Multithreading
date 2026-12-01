@@ -21,7 +21,7 @@ Our framework differs in the same three ways as for stellaris-perf (`research/Pr
 
 - **Exact builds.** We do not scan patterns at run time. Their patterns become our discovery evidence, and the routine,
   its hash and its external references go into the reviewed 4.6.0 manifest.
-- **Standalone proof.** No agent runs the game. Each port is proven on code extracted from the executable, and where
+- **Standalone proof.** No automated test runs the game. Each port is proven on code extracted from the executable, and where
   possible the engine's own instructions run on both sides of the change.
 - **Fixed at start-up.** Features are chosen when the DLL starts, with no `.ini` and no toggling while the game runs.
 
@@ -42,15 +42,15 @@ Our framework differs in the same three ways as for stellaris-perf (`research/Pr
 Their numbers come from `BENCHMARKS.md`: a late-game save (2363) with 30 mods on Steam 4.5.4. Each setting was measured
 in two A/B pairs, 90 game days at speed 5. Negative means less time. "4.6.0" gives the RVAs their rules find on our
 build. **Order** is this project's port order: simulation gains first, ranked by measured gain, then load-time gains.
-Feature bits are the third agent's: 262144 and 2^27 to 2^30 now, and 2^48 to 2^55 once I5 widens the mask.
+Feature bits are the project's: 262144 and 2^27 to 2^30 now, and 2^48 to 2^55 once I5 widens the mask.
 
 ### Simulation speed
 
 | Theirs | What it does | Their measurement | 4.6.0 | Our port | Order |
 |---|---|---|---|---|---|
-| `in_tick_frame_ms=33` | Frames drawn from inside a long tick (`RenderFrame`) at most every 33 ms instead of every refresh interval | **−9.4 %** ms/day | `RenderFrame` `0x2e6fb0`, the same routine the second agent hooks | **Already covered**: bit 16384 `render_cap` caps the same routine at 10 frames a second, stricter than 33 ms, and also between ticks. Nothing further to stack | — |
-| `mimalloc.enabled=1` | Replaces the exe's static-CRT heap (`_malloc_base`, `_calloc_base`, `_realloc_base`, `_free_base`, `_msize_base`) with mimalloc, from `DllMain` before the CRT starts | **−4.4 %** ms/day; peak commit +4.5 % | All five unique: `0x220e1cc`, `0x220e0ec`, `0x2210b60`, `0x220e0ac`, `0x2204900` | New port **P4-mimalloc**, bit 2^48 or later. It needs the I4 loader, because the heap must be swapped before the CRT starts and today's injection comes after. It stacks under the first agent's `alloc_cache`, which recycles large blocks above `malloc`/`free` (message sent) | 2 |
-| `skip_empty_combat_entries=1` | `MicroUpdate` inserts an entry for every fleet into the static fleet → `SCombatParticipants` map each tick. Empty entries are not inserted, because both readers treat a missing entry as empty | **−4.0 %** | Insert `0x362ed0`, called from `MicroUpdate` `0x2ee400` at `0x2eea4f` | **Bit 262144 `combat_skip_empty`**. It stacks with the second agent's `combat_no_copy` (8192), which changes how a found entry is passed | 1 |
+| `in_tick_frame_ms=33` | Frames drawn from inside a long tick (`RenderFrame`) at most every 33 ms instead of every refresh interval | **−9.4 %** ms/day | `RenderFrame` `0x2e6fb0`, the same routine the project hooks | **Already covered**: bit 16384 `render_cap` caps the same routine at 10 frames a second, stricter than 33 ms, and also between ticks. Nothing further to stack | — |
+| `mimalloc.enabled=1` | Replaces the exe's static-CRT heap (`_malloc_base`, `_calloc_base`, `_realloc_base`, `_free_base`, `_msize_base`) with mimalloc, from `DllMain` before the CRT starts | **−4.4 %** ms/day; peak commit +4.5 % | All five unique: `0x220e1cc`, `0x220e0ec`, `0x2210b60`, `0x220e0ac`, `0x2204900` | New port **P4-mimalloc**, bit 2^48 or later. It needs the I4 loader, because the heap must be swapped before the CRT starts and today's injection comes after. It stacks under the `alloc_cache`, which recycles large blocks above `malloc`/`free` (message sent) | 2 |
+| `skip_empty_combat_entries=1` | `MicroUpdate` inserts an entry for every fleet into the static fleet → `SCombatParticipants` map each tick. Empty entries are not inserted, because both readers treat a missing entry as empty | **−4.0 %** | Insert `0x362ed0`, called from `MicroUpdate` `0x2ee400` at `0x2eea4f` | **Bit 262144 `combat_skip_empty`**. It stacks with the `combat_no_copy` (8192), which changes how a found entry is passed | 1 |
 | `batch_ticks=1` | At the fastest speed, `CInGameIdler::CheckTick` queues the ticks up to the next AI tick (4) or day tick (10) per frame, instead of `NUM_COMMANDS_PER_TURN` (2): two frames a day instead of five | −2.5 % | `CheckTick` `0xa3e2d0`; the batch computation at `0xa3e463` | **Bit 2^28 `tick_batch`**. Single-player only, which we already enforce | 4 |
 | `mega_afford_cache=1` | Within one `FindBestPositionForMegaStructure` call, `CMegaStructureType::CanAfford(type, country)` is computed once per (type, country). It does not depend on the system being scored | −2.0 % | `CanAfford` `0xe69400` (called from `CanQueue` `0xe64e09` and `0x116a8c4`); `FindBestPosition` `0xce6400` | **Bit 2^27 `mega_afford_cache`**. It stacks with weekly AI (65536), which already runs the planner less often | 3 |
 | `fast_intel_lookup=1` | Fleet automation's path search asks a country's intel on each fleet owner in each system it expands. Within one search, the relation verdicts and the per-system maxima are tabled once | −1.5 % | Lookup `0x828310` unique; the search call `0xb6ae6a` unique, but the search prologue changed | **Bit 2^29 `fleet_intel_cache`**. The search entry must be recovered again on 4.6.0. Line B's pathfinding tasks (B4, B5) stack on it | 5 |
@@ -78,8 +78,8 @@ they can only take effect once the I4 loader starts the DLL with the game. They 
 
 ### Optional AI fixes (gameplay, off by default for them)
 
-These are not speed-ups. They make the AI play as its own defines say, which the owner wants ("a challenging AI").
-They change how the AI plays, never a save, and multiplayer is already refused. The owner's rule is "adopt by
+These are not speed-ups. They make the AI play as its own defines say, which the project wants ("a challenging AI").
+They change how the AI plays, never a save, and multiplayer is already refused. The project\'s rule is "adopt by
 default", but these change AI behaviour rather than speed, so each is mapped to a task, and one owner question is
 recorded as a project decision only if a port reaches them.
 
@@ -144,7 +144,7 @@ MIT notice, as it does for stellaris-perf.
 |---|---|---|
 | 1 | Bit `262144` `combat_skip_empty` | Built and `standalone passed`. The engine's own insert runs plain and behind the hook over 300 random ticks with identical reader results; entries 12,251 → 2,812 |
 | 3 | Bit `2^27` `mega_afford_cache` | Built and `standalone passed`. The engine's own `CanAfford` runs behind the hooks: 6 engine computations instead of 240 in a 40-system search, with the engine's answers |
-| 2 | Bit `2^48` `mimalloc_heap` | Built and `standalone passed`, from the injected DLL: it does not need the loader, because a block mimalloc does not own (`mi_is_in_heap_region`) goes back to the engine's own routine on its old heap. The five routines are the only code that loads the CRT heap handle `0x3336fd0`. The first agent's `alloc_cache` (operator new and the `free` stub) stacks above it |
+| 2 | Bit `2^48` `mimalloc_heap` | Built and `standalone passed`, from the injected DLL: it does not need the loader, because a block mimalloc does not own (`mi_is_in_heap_region`) goes back to the engine's own routine on its old heap. The five routines are the only code that loads the CRT heap handle `0x3336fd0`. The `alloc_cache` (operator new and the `free` stub) stacks above it |
 | 4 | Bit `2^28` `tick_batch` | Built and `standalone passed`. The engine's own `CheckTick` runs plain and behind the hook: a day takes 2 frames instead of 5 at the fastest speed, other speeds unchanged |
 | 5 | Bit `2^29` `fleet_intel_cache` | Built and `standalone passed`. The lookup `0x828310` is hooked and the two searches fleet automation calls from `0xb6ad90` (`0xf7b000`, `0xf7bac0`) scope its caches; the lookup is reached from them within five levels of direct calls. A third qualifying search, `0xe09d80` (called from `0xe0ca00`), is listed in the evidence and not scoped |
 | 6 | Bit `2^30` `income_target_rounds` | Built and `standalone passed`. The engine's own `CalculateIncomeTarget` runs plain and behind the hook over flat and nested plan trees with identical tables; 201 rounds become 2. The hook sits on `CalcScalingSubplans` `0xc5ccb0` and acts only on its return to `0xc5c249` |

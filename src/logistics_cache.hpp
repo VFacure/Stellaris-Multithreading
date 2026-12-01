@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature logistics_class_cache (bit 2^43), the second agent, fleet row 7 (research/Fleet Performance.md).
+// Feature logistics_class_cache (bit 2^43), fleet row 7 (research/Fleet Performance.md).
 //
 // Task 114, the economy graph's parallel pass over fleets, asks the engine's logistics class routine (build
 // `class_routine`) once per fleet which LOGISTIC_FLEET_UPKEEP_* factor its ships pay. After a docked test on the fleet

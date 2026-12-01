@@ -16,7 +16,7 @@
 // rebuilt content not only with the content just before it but also with the content the children were last left
 // with, and cascades when either differs. So a child is at most about a day behind its AI country, and only when
 // the country's modifier changed after its first invalidation of the day. Human countries, nodes that do not belong
-// to a country in the registry, and unknown dates keep the gate's behaviour exactly (owner, 2026-11-25: only the
+// to a country in the registry, and unknown dates keep the gate's behaviour exactly (2026-11-25: only the
 // player's empire needs day-by-day precision).
 //
 // Where the country is: each held site's routine sets the node from the country by `lea rbx,[rcx+X]` or

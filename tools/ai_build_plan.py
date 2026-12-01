@@ -4,7 +4,7 @@ ai_build_plan_skip 2^63). Static only; the game is never launched.
     python tools/ai_build_plan.py --exe <stellaris.exe> --expected-sha256 <hash> --output <report.json>
     python tools/ai_build_plan.py --exe <stellaris.exe> --fixture research/builds/<id>/manifest.json --output research/private/<id>
 
-The first form finds every routine, run and field by the rules below and writes a report a reviewer copies into the
+The first form finds every routine, run and field by the rules below and writes a report to copy into the
 manifest's `ai_build_plan` section; the second checks the manifest against the instructions and writes
 ai_build_plan.bin (each routine's bytes, for the test that runs them at their own RVAs).
 

@@ -4,7 +4,7 @@
 #include <cstdint>
 
 // Features path_day_cache (bit 2^44), cursor_eta_throttle (bit 2^45), path_keep_days (second word, bit 22) and
-// route_line_throttle (second word, bit 23), the second agent, B5, C9, earlier changes (research/Fleet Performance.md,
+// route_line_throttle (second word, bit 23), B5, C9, earlier changes (research/Fleet Performance.md,
 // research/Main Thread GUI.md).
 //
 // The engine's general path request (build `request`, 1,336 bytes, 12 callers) computes a fleet's path from one

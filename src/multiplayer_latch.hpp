@@ -2,7 +2,7 @@
 #include "parallel_guard.hpp"
 #include <cstdint>
 
-// Multiplayer latch (loader start). The mod is single-player only (owner's decision, 2026-11-25). When the injector
+// Multiplayer latch (loader start). The mod is single-player only (2026-11-25). When the injector
 // starts the DLL into a running game, SMT_Initialize refuses a multiplayer session up front. A loader starts the DLL
 // with the game, at the main menu, where every game reads single-player, so that check alone cannot keep the
 // features out of a multiplayer session the player opens later.

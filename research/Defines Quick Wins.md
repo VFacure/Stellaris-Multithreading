@@ -10,7 +10,7 @@ writes only over the vanilla value.
 | 2 | `NGameplay.AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS` | 30 | 60 | Halves the galaxy-wide target searches of idle automated fleets (pathfinding-heavy, scales with fleet count). | Low. An idle automated fleet that found no work waits up to 60 days before looking again. |
 | 3 | `NPop.DEFAULT_CHANGE_JOB_THRESHOLD` | 1.05 | 1.10 | Fewer pops switching jobs on small weight differences, so fewer job reshuffles and the modifier and economy recalculations each switch causes. | Low to medium. Pops keep a job unless another is 10% better instead of 5%, so a planet can sit slightly below its best job mix. |
 
-Gains are estimated from how often and how widely each value is used. They are not measured: the owner's end-of-plan
+Gains are estimated from how often and how widely each value is used. They are not measured: the end-of-plan
 vanilla-against-modded profile (`PROFILING.md`) measures them.
 
 ## How it works
@@ -63,11 +63,11 @@ so its value is tuned too.
 | Define | Why not |
 | --- | --- |
 | `NAI.COLONY_AUTOMATION_COOLDOWN`, `NAI.AI_TRADE_INTERVAL`, `NInterface.OUTLINER_UPDATE_EVERY_N_FRAMES` | Each global's only direct reference is its registration thunk. The engine may read the value through a base register or copy it elsewhere. Until that consumer is found, writing the global is not shown to change anything. The outliner refresh is a C9 target. |
-| `NAI.FLEET_MAX_DISTANCE_LOOKUP` (`_LARGE`, `_HUGE`) | Shorter AI fleet mission searches would weaken the AI's reach. The owner wants a challenging AI. |
+| `NAI.FLEET_MAX_DISTANCE_LOOKUP` (`_LARGE`, `_HUGE`) | Shorter AI fleet mission searches would weaken the AI's reach. The project wants a challenging AI. |
 | `NPop.POP_GROUP_COLLAPSING_THRESHOLD` | Merging more pop groups would cut per-group work, but which group keys a merge preserves is not established. Needs recovery first. |
-| `NGameplay.POP_ETHOS_DIVERGENCE_INTERVAL` | The owner's installed *Ethics and Civics Classic* already sets it to 360. The vanilla-only rule would leave it anyway. |
+| `NGameplay.POP_ETHOS_DIVERGENCE_INTERVAL` | The installed *Ethics and Civics Classic* already sets it to 360. The vanilla-only rule would leave it anyway. |
 | `NGameplay.NUM_COMMANDS_PER_TURN` | Its effect on the simulation is not established. |
-| `NGraphics.MAX_GFX_PROJECTILES` and other combat effect limits | The owner's *More Particles* mod raises them on purpose. |
+| `NGraphics.MAX_GFX_PROJECTILES` and other combat effect limits | The *More Particles* mod raises them on purpose. |
 
 ## Next candidates
 

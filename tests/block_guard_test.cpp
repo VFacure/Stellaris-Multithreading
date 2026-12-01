@@ -329,7 +329,7 @@ int main() {
           "every stale store of eight threads into held blocks is found");
     check(counts.live == 0 && counts.live_pages == 0 && counts.quarantined == counts.released && counts.held_bytes == 0,
           "the counts add up: nothing is left live or held");
-    // The log went blind in the reviewer's boots when only page allocations counted toward the totals: every 2^16 guarded
+    // The log went blind in the tester's boots when only page allocations counted toward the totals: every 2^16 guarded
     // events must write one, so the quarantine's frees alone write more than this test's flushes do.
     log = read_log();
     std::size_t totals_lines = 0;

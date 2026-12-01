@@ -548,7 +548,7 @@ int main(int argc,char** argv) {
           field(last_totals,"neighbour_trips")==std::to_string(now.neighbour_trips) && field(last_totals,"nested")==std::to_string(now.nested) &&
           field(last_totals,"unknown_callers")==std::to_string(now.unknown_callers) && field(last_totals,"distinct")==std::to_string(now.distinct),
           "the totals line matches the counters: "+last_totals);
-    // Each candidate's windows, by name (I9, tools/star_go.py): they add up to every window; the first two candidates,
+    // Each candidate's windows, by name (I9, tools/sitting_go.py): they add up to every window; the first two candidates,
     // which the cases above call, have some; the third, chosen but never called, and the unchosen fourth have none.
     std::uint64_t per_candidate=0;
     bool each_counted=has(last_totals,"\"candidate_windows\":{");

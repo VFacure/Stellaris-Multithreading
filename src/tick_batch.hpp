@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature tick_batch (bit 2^28, the third agent; adopted from stellaris-engine-fixes by Anodarai, MIT: batch_ticks).
+// Feature tick_batch (bit 2^28; adopted from stellaris-engine-fixes by Anodarai, MIT: batch_ticks).
 // CInGameIdler::CheckTick runs once a frame and queues max(min(NUM_COMMANDS_PER_TURN, 10), g_nTicksPerTurn) tick
 // commands, 2 by default, so a 10-tick game day takes 5 frames and 5 rounds of drawing. At the fastest speed (the speed
 // whose wait between batches is zero), this feature queues instead the ticks up to the next AI tick (tick 4 of the

@@ -35,7 +35,7 @@ struct DefineReaders { Routine int32; Routine fixed64; };
 // state is the pointer at +8. Tests use `abi`; the hook forwards the one argument either way.
 struct FleetTraceTarget { std::uint32_t id; const char* name; std::uintptr_t rva; std::size_t size; const char* sha256; std::uint32_t abi; };
 
-// Weekly AI (feature weekly_ai, the third agent): the base AI planner the DLL gates, the country update that tail-calls it,
+// Weekly AI (feature weekly_ai): the base AI planner the DLL gates, the country update that tail-calls it,
 // the engine's date helpers (fixture only), and the fields the gate reads. Empty when the build does not offer it.
 struct WeeklyAiLayout {
     Routine planner; Routine country_update; Routine date_helpers;
@@ -56,7 +56,7 @@ struct WeeklyAiLayout {
     Routine relation_flags; Routine has_communications; std::uint32_t communications_bit=0; std::uint32_t unmet_cadence_days=0;
 };
 
-// Weekly jobs (feature weekly_jobs, the third agent; weekly_jobs.hpp): the daily job pass the DLL filters, the job driver it
+// Weekly jobs (feature weekly_jobs; weekly_jobs.hpp): the daily job pass the DLL filters, the job driver it
 // calls, the engine's host resolver, and the fields that lead from a colony id to its owner. Registries share the
 // weekly AI layout's registry_* fields. Empty when the build does not offer it.
 struct ColonyHost { std::uintptr_t registry_global_rva=0; std::size_t id_offset=0, interface_offset=0; };
@@ -77,13 +77,13 @@ struct CodePatch {
     std::uint64_t feature; const char* name; Routine routine; std::uintptr_t site; std::uint32_t length;
     std::uint8_t original[code_patch_max_bytes]; std::uint8_t patched[code_patch_max_bytes];
 };
-// Render cap (feature render_cap, the second agent; render_cap.hpp): the engine's RenderFrame and its per-tick micro update,
+// Render cap (feature render_cap; render_cap.hpp): the engine's RenderFrame and its per-tick micro update,
 // how many inlined call sites call RenderFrame (discovery evidence, pinned by tests), and the policy.
 struct RenderCapLayout {
     Routine render_frame; Routine micro_update; std::uint32_t call_sites=0; std::uint32_t max_fps=0; std::uint32_t running_window_ms=0;
 };
 
-// Research cadence (feature research_cadence, the first agent; research_cadence.hpp): the research speed modifier routine the
+// Research cadence (feature research_cadence; research_cadence.hpp): the research speed modifier routine the
 // DLL caches for held AI countries, its caller on the daily path, and the research daily update. A research status is
 // embedded in its country at `status_offset` and points back to it at `owner_offset`. Uses the weekly AI layout's
 // date and country fields. Empty when the build does not offer it.
@@ -92,7 +92,7 @@ struct ResearchCadenceLayout {
     std::size_t owner_offset=0, status_offset=0; std::uint32_t categories=0;
 };
 
-// Combat skip-empty (feature combat_skip_empty, the third agent; combat_skip_empty.hpp): the static fleet id ->
+// Combat skip-empty (feature combat_skip_empty; combat_skip_empty.hpp): the static fleet id ->
 // SCombatParticipants map's insert the DLL hooks, the micro update that empties the map each tick and reads it, the map's
 // entry count, and the SCombatParticipants layout: `array_count` arrays `array_stride` apart whose counts start at
 // `first_count_offset`, then a 16-bit field at `tail_offset`. `inserted_offset` is the result's flag. Empty when the
@@ -102,7 +102,7 @@ struct CombatSkipEmptyLayout {
     std::size_t first_count_offset=0, array_stride=0; std::uint32_t array_count=0; std::size_t tail_offset=0, inserted_offset=0;
 };
 
-// Fleet power cache (feature fleet_power_cache, the second agent; fleet_power_cache.hpp): CFleet::CalcMilitaryPower, the fleet's
+// Fleet power cache (feature fleet_power_cache; fleet_power_cache.hpp): CFleet::CalcMilitaryPower, the fleet's
 // ship array and its count, how long a kept answer lives, and the reviewed GUI call sites the cache may answer. Each
 // site is a call to `power` inside its reviewed `routine` (the unwind span that holds it).
 struct GuiCallSite { std::uintptr_t site=0; Routine routine; };
@@ -110,14 +110,14 @@ struct FleetPowerCacheLayout {
     Routine power; std::size_t ships_offset=0, ship_count_offset=0; std::uint32_t max_age_ms=0;
     const GuiCallSite* sites=nullptr; std::size_t site_count=0;
 };
-// Fleet upgrade cache (feature fleet_upgrade_cache, the second agent; fleet_upgrade_cache.hpp): NFleetUtil::CanAffordUpgrade,
+// Fleet upgrade cache (feature fleet_upgrade_cache; fleet_upgrade_cache.hpp): NFleetUtil::CanAffordUpgrade,
 // the engine's CString append it writes the reason with, where a CString keeps its text, the fleet's ship array, the
 // policy, and the reviewed upgrade button site.
 struct FleetUpgradeCacheLayout {
     Routine afford; Routine append; std::size_t ships_offset=0, ship_count_offset=0, reason_text_offset=0;
     std::uint32_t max_age_ms=0, settle_ms=0; const GuiCallSite* sites=nullptr; std::size_t site_count=0;
 };
-// Fleet reinforce throttle (feature fleet_reinforce_throttle, the second agent; fleet_reinforce_throttle.hpp): the fleet
+// Fleet reinforce throttle (feature fleet_reinforce_throttle; fleet_reinforce_throttle.hpp): the fleet
 // manager's template grid update, where the view keeps its grid controller and its expensive-frame flag, the interval,
 // and the reviewed call site in the view's update.
 struct ReinforceThrottleLayout {
@@ -125,7 +125,7 @@ struct ReinforceThrottleLayout {
     const GuiCallSite* sites=nullptr; std::size_t site_count=0;
 };
 
-// Tooltip cache (feature tooltip_cache, the second agent; tooltip_cache.hpp): CTooltipManager::Update, whose two six-byte
+// Tooltip cache (feature tooltip_cache; tooltip_cache.hpp): CTooltipManager::Update, whose two six-byte
 // provider calls are redirected (call_redirect.hpp), and the slot each one calls: the hovered object's tooltip handler
 // getter and the idler's BuildToolTip. The idler global, its input device and the device's mouse position slot, read
 // as Update reads them. The engine's CString assign the kept text is written back with, and the tooltip's layout:
@@ -140,18 +140,18 @@ struct TooltipCacheLayout {
     std::uint32_t max_age_ms=0, settle_ms=0;
 };
 
-// Cursor path cache (feature cursor_path_cache, the second agent; cursor_path_cache.hpp): CFleetMovementManager::CalcCanMoveTo,
+// Cursor path cache (feature cursor_path_cache; cursor_path_cache.hpp): CFleetMovementManager::CalcCanMoveTo,
 // how long a kept answer lives, and the reviewed GUI call sites (the cursor update and the map's hover indicator).
 struct CursorPathCacheLayout {
     Routine can_move; std::uint32_t max_age_ms=0; const GuiCallSite* sites=nullptr; std::size_t site_count=0;
 };
 
-// Megastructure affordability cache (feature mega_afford_cache, the third agent; mega_afford_cache.hpp): CMegaStructureType::
+// Megastructure affordability cache (feature mega_afford_cache; mega_afford_cache.hpp): CMegaStructureType::
 // CanAfford, hooked to answer from a per-search cache, and CAIInteriorMinister::FindBestPositionForMegaStructure, hooked
 // to open and close that cache. Empty when the build does not offer it.
 struct MegaAffordLayout { Routine can_afford; Routine find_best; };
 
-// Fast save writer (feature save_fast_writer, the first agent; save_writer.hpp): the memory file's data write, text write and
+// Fast save writer (feature save_fast_writer; save_writer.hpp): the memory file's data write, text write and
 // size query, the blob append and grow they rely on, the four writer entries the DLL hooks, the routines those call,
 // and the token table's getter and rebuild. Then the fields the hooks read: the file's blob and position, the blob's
 // data, capacity and size, the writer's depth, file and binary flag, the token table's entries and counts, the text
@@ -168,7 +168,7 @@ struct SaveWriterLayout {
     std::uint32_t token_end_of_line=0, token_indent=0, token_fixed_point=0;
 };
 
-// Tick batching (feature tick_batch, the third agent; tick_batch.hpp): CInGameIdler::CheckTick, hooked, and HandleTurnTick,
+// Tick batching (feature tick_batch; tick_batch.hpp): CInGameIdler::CheckTick, hooked, and HandleTurnTick,
 // whose AI tick and day length the batches respect (hash-checked only). The game state global and its tick of the day;
 // the idler's speed index and multiplayer byte; the per-speed turn-time table and its length; the
 // NUM_COMMANDS_PER_TURN define and g_nTicksPerTurn. Empty when the build does not offer it.
@@ -179,7 +179,7 @@ struct TickBatchLayout {
     std::uintptr_t commands_per_turn_rva=0, ticks_per_turn_rva=0; std::uint32_t ai_tick=0, day_ticks=0;
 };
 
-// Single pop-job pass (feature pop_jobs_single_pass, the first agent; pop_jobs_single_pass.hpp): the job routine the DLL
+// Single pop-job pass (feature pop_jobs_single_pass; pop_jobs_single_pass.hpp): the job routine the DLL
 // hooks, the monthly colony update and its daily variant that each call it twice in a row, where the second call of
 // each pair sits, and how long that call instruction is. tools/pop_jobs_single_pass.py checks the pairs against the
 // instructions. Empty when the build does not offer it.
@@ -188,7 +188,7 @@ struct PopJobsPassLayout {
     std::uintptr_t monthly_second_call=0, daily_second_call=0; std::uint32_t call_length=0;
 };
 
-// Fast save formats (feature save_fast_format, the first agent; save_format.hpp): the engine's sprintf and snprintf thunks the
+// Fast save formats (feature save_fast_format; save_format.hpp): the engine's sprintf and snprintf thunks the
 // DLL hooks, the vsnprintf the second one calls, the getter of the runtime's option word, the runtime's printf entry,
 // and the option bit each thunk ORs in. tools/save_format.py checks the thunks against the instructions. Empty when
 // the build does not offer it.
@@ -197,7 +197,7 @@ struct SaveFormatLayout {
     std::uint64_t sprintf_option=0, snprintf_option=0;
 };
 
-// Modifier cascade gate (feature modifier_cascade_gate, the first agent; modifier_cascade_gate.hpp): the cascade routine the
+// Modifier cascade gate (feature modifier_cascade_gate; modifier_cascade_gate.hpp): the cascade routine the
 // DLL hooks, the node rebuild routine it calls, the enqueue routine every held site calls next, and the two modifier
 // routines the content layout is read from (merge a modifier in, append a parent record). Then the fields the gate
 // reads: the node's lock and modifier, the modifier's entry array and parent-record array with their record sizes and
@@ -213,13 +213,13 @@ struct CascadeGateLayout {
     const GuiCallSite* sites=nullptr; std::size_t site_count=0;
 };
 
-// Allocation cache (feature alloc_cache, the first agent; alloc_cache.hpp): the engine's operator new and free, which the DLL
+// Allocation cache (feature alloc_cache; alloc_cache.hpp): the engine's operator new and free, which the DLL
 // hooks, and the allocator routines under them: the base allocation, the base release, and the size routine the
 // cache asks about every block it would keep. tools/alloc_cache.py checks that all of them work on one heap. Empty
 // when the build does not offer it.
 struct AllocCacheLayout { Routine operator_new; Routine free; Routine malloc_base; Routine free_base; Routine size_base; };
 
-// Colony monthly batch (feature colony_monthly_batch, the first agent; colony_batch.hpp): the colony's monthly pass, the node
+// Colony monthly batch (feature colony_monthly_batch; colony_batch.hpp): the colony's monthly pass, the node
 // rebuild routine, the cached-values routine and the modifier manager's flush, which the DLL hooks; the node clear
 // and colony invalidation routines it calls; and the routine that holds the pass's one call (hash-checked). Then the
 // colony's node, its modifier, its flag word and the flag bit that selects a clear over a rebuild. `cached_sites` are
@@ -233,13 +233,13 @@ struct ColonyBatchLayout {
     const GuiCallSite* group_sites=nullptr; std::size_t group_site_count=0;
 };
 
-// Pop-job node batch (feature pop_jobs_node_batch, the first agent; colony_batch.hpp): the node rebuild routine, hooked, and
+// Pop-job node batch (feature pop_jobs_node_batch; colony_batch.hpp): the node rebuild routine, hooked, and
 // the job assignment's promotion routine, which holds the two rebuild calls the feature skips: the source pop group's
 // node, then the node of the pop group the promotion created. tools/pop_jobs_node_batch.py checks both sites against
 // the instructions. Empty when the build does not offer it.
 struct PopJobsNodeLayout { Routine rebuild; Routine promotions; std::uintptr_t source_site=0, created_site=0; std::uint32_t call_length=0; };
 
-// Flag scan (features flag_simd and flag_expiry_skip, the first agent; flag_scan.hpp): the has-flag trigger's evaluator and the
+// Flag scan (features flag_simd and flag_expiry_skip; flag_scan.hpp): the has-flag trigger's evaluator and the
 // flag container's daily update, each hooked by its own feature. Then the trigger's dynamic-flag quad word, its
 // 16-bit flag id and the table offset of its container virtual, and the container's id array, count and days array.
 // tools/flag_scan.py checks every field against the instructions. Empty when the build offers neither feature.
@@ -248,7 +248,7 @@ struct FlagScanLayout {
     std::size_t trigger_dynamic=0, trigger_flag=0, trigger_get_flags=0, flags_ids=0, flags_count=0, flags_days=0;
 };
 
-// AI weight cache (feature ai_weight_cache, the first agent; ai_weight_cache.hpp): the weight factor routine and the country AI
+// AI weight cache (feature ai_weight_cache; ai_weight_cache.hpp): the weight factor routine and the country AI
 // update, which the DLL hooks, and the scope constructor the scope layout was read from (hash-checked). Then the scope
 // table every plain scope object starts with (an RVA), the identity bytes of a scope, its three links, its saved
 // targets pointer and its parameter count. tools/ai_weight_cache.py checks every field against the instructions.
@@ -259,7 +259,7 @@ struct AiWeightLayout {
     std::size_t scope_identity=0, scope_identity_size=0, scope_root=0, scope_from=0, scope_previous=0, scope_targets=0, scope_parameter_count=0;
 };
 
-// Rule and opinion caches (features rule_cache and opinion_cache, the first agent; ai_update_caches.hpp): the game rule evaluator
+// Rule and opinion caches (features rule_cache and opinion_cache; ai_update_caches.hpp): the game rule evaluator
 // and the opinion routine, each hooked by its own feature. tools/ai_update_caches.py checks both against the
 // instructions. Empty when the build offers neither feature.
 struct AiUpdateCachesLayout { Routine game_rule; Routine country_opinion; };
@@ -267,12 +267,12 @@ struct AiUpdateCachesLayout { Routine game_rule; Routine country_opinion; };
 // Everything version-specific about one exact executable, generated from its
 // reviewed manifest (research/builds/<id>/manifest.json). A feature bit absent
 // from `features` is unavailable on that build and is never hooked.
-// AI income target rounds (feature income_target_rounds, the third agent; income_target_rounds.hpp): CAIEconomicPlan::
+// AI income target rounds (feature income_target_rounds; income_target_rounds.hpp): CAIEconomicPlan::
 // CalculateIncomeTarget, whose scaling loop the hook shortens (hash-checked), CalcScalingSubplans, hooked, and the
 // return address of the loop's call to it, the only call the hook acts on. Empty when the build does not offer it.
 struct IncomeTargetLayout { Routine calculate; Routine scaling; std::uintptr_t return_site=0; };
 
-// Fleet intel cache (feature fleet_intel_cache, the third agent; fleet_intel_cache.hpp): the intel lookup, hooked, and the
+// Fleet intel cache (feature fleet_intel_cache; fleet_intel_cache.hpp): the intel lookup, hooked, and the
 // fleet automation searches, hooked to scope its caches; then every offset, global and callee the lookup uses, read
 // from its instructions by tools/fleet_intel_cache.py (globals and callees as RVAs). Empty when not offered.
 struct FleetIntelLayout {
@@ -280,7 +280,7 @@ struct FleetIntelLayout {
     std::size_t self_object=0, self_id=0, self_relation_rva=0, relations_data=0, relations_count=0, relation_object=0, default_relation_rva=0, relation_check_slot=0, relation_flags=0, shared_bit=0, country_db_rva=0, db_count=0, db_entries=0, country_id=0, null_country_rva=0, owner_intel=0, hash_find_rva=0, no_own_intel=0, own_intel_expired_rva=0, systems_count=0, systems_data=0, system_key=0, subs_count=0, subs_data=0, sub_value=0;
 };
 
-// mimalloc heap (feature mimalloc_heap, the third agent; heap_swap.hpp): the static C runtime's five heap routines, all hooked,
+// mimalloc heap (feature mimalloc_heap; heap_swap.hpp): the static C runtime's five heap routines, all hooked,
 // and its heap handle global (evidence only). Then the engine's shared scripted trigger instance builder and the
 // cache's release, both hooked to run under one lock (instance_lock.hpp). Then the engine's deferred modifier
 // links (modifier_links.hpp): the script value's destructor (hooked), the run that loads the link registry before
@@ -292,7 +292,7 @@ struct HeapSwapLayout { Routine malloc_base; Routine calloc_base; Routine reallo
                         std::uint32_t link_register=0; std::size_t link_data_offset=0, link_count_offset=0,
                         link_target_offset=0; };
 
-// Ship daily update (features ship_exp_idle and ai_ship_regen_weekly, the second agent; ship_daily.hpp): task 101's per-ship
+// Ship daily update (features ship_exp_idle and ai_ship_regen_weekly; ship_daily.hpp): task 101's per-ship
 // update, its tail-called experience routine and its regen-rate routine (both hooked), the engine's ship -> owner chain
 // (hash-checked: it holds the fleet and country lookups the hooks repeat), and the update's return address after its
 // regen call. Then the fields, every one read from the instructions by tools/ship_daily.py: the fleet registry and null
@@ -307,7 +307,7 @@ struct ShipDailyLayout {
     std::size_t shield=0, shield_max=0, shield_ratio=0, shield_rate=0;
 };
 
-// Logistics class cache (feature logistics_class_cache, the second agent; logistics_cache.hpp): the class routine (hooked),
+// Logistics class cache (feature logistics_class_cache; logistics_cache.hpp): the class routine (hooked),
 // task 114's kernel (hash-checked: it holds the site) and the pass's driver (hooked), the site, then the fields
 // tools/logistics_cache.py reads from the class routine in order: the docked test (movement manager offset, its test
 // routine, dock state byte and value, modifier container, id and value routine, docked define global), the location
@@ -322,7 +322,7 @@ struct LogisticsCacheLayout {
     std::uintptr_t null_system_rva=0; std::size_t system_owner_id=0; std::uintptr_t null_country_rva=0; std::size_t fleet_owner_id=0;
 };
 
-// Path cache (features path_day_cache and cursor_eta_throttle, the second agent; path_cache.hpp): the general path request
+// Path cache (features path_day_cache and cursor_eta_throttle; path_cache.hpp): the general path request
 // (hooked), the search context builder the hook makes its key with, the waypoint append it writes kept paths back with,
 // and the all-pairs table builder and a system's owner-change handler (both hooked; their entries move the path epoch).
 // Then what tools/path_cache.py reads from the request and the append: the out path's waypoint count, the waypoint
@@ -356,7 +356,7 @@ struct PathCacheLayout {
     const GuiCallSite* route_sites=nullptr; std::size_t route_site_count=0;
 };
 
-// AI fixes on mid-routine hooks (features ai_colony_ships, ai_construction_ships, ai_boss_threat_floor, the third agent;
+// AI fixes on mid-routine hooks (features ai_colony_ships, ai_construction_ships, ai_boss_threat_floor;
 // ai_mid_fixes.hpp), each on a MidSite. Then the fields the handlers read, every one proven by tools/ai_mid_fixes.py: the colony fleet's ship
 // count and full id; BuildStation (hooked), the two loads of CONSTRUCTION_SHIP_DISTANCE_PENALTY with the register each
 // loads (x64 number) and the define; the boss branch's write, the epilogue it jumps to, BOSS_MILITARY_POWER, the
@@ -432,7 +432,7 @@ struct ThreatCacheLayout {
 // evaluation (hash-checked), hooked. Its window is the AI weight cache's (AiWeightLayout). Empty when not offered.
 struct ScriptedTriggerLayout { Routine evaluate; };
 
-// Country write watch (Feature2::country_write_watch, the first agent; country_write_watch.hpp): the subtrees of the country
+// Country write watch (Feature2::country_write_watch; country_write_watch.hpp): the subtrees of the country
 // daily update that can be watched, the country class, and the shared globals watched beside the countries. Countries
 // are found through the weekly AI layout's registry. Empty when the build does not offer it.
 // A candidate's first argument is its country plus `country_offset`; `call_site_rva` is its one direct call.
@@ -473,7 +473,7 @@ struct CountryWriteWatchLayout {
     WatchThreadScratch thread_scratch{};
 };
 
-// Galaxy map off-screen skip (feature galaxy_offscreen_skip, the second agent; galaxy_offscreen.hpp): the system entry's prepare
+// Galaxy map off-screen skip (feature galaxy_offscreen_skip; galaxy_offscreen.hpp): the system entry's prepare
 // (hooked) and update (its stagger run is a mid-routine hook, with the continuation when due and the skip to its
 // epilogue), the engine's on-screen routine the camera fields were read from, and the direction and projection routines
 // the hook calls (all hash-checked); then what tools/galaxy_offscreen.py reads from them: the refresh byte, the GUI frame
@@ -531,7 +531,7 @@ struct SaveSectionsLayout {
     std::size_t writer_clone_size=0, file_clone_size=0, blob_clone_size=0;
 };
 
-// Ships monthly (Feature2::ships_monthly, the first agent, A6 target #4; ships_monthly.hpp): CGameState::MonthlyUpdate's loop over
+// Ships monthly (Feature2::ships_monthly, A6 target #4; ships_monthly.hpp): CGameState::MonthlyUpdate's loop over
 // the game state's fleet ids calls three routines per fleet (the update, then the navy and growth pair for an owner whose
 // type has the flag), each hooked. The loop's routine (hash-checked), the fleet id array and count in the game state, the
 // fleet registry (the weekly AI layout's registry shape) and the fleet's id field, the fleet class (vtable, size, and the
@@ -549,7 +549,7 @@ struct ShipsMonthlyLayout {
 // entry by a naked counting hook (hash-checked whole). tools/game_epoch.py proves both. Empty when not offered.
 struct GameEpochLayout { Routine load_key; Routine new_game; };
 
-// Frame day batch (feature frame_day_batch, the second agent; frame_day_batch.hpp): the tick runner (hooked at its
+// Frame day batch (feature frame_day_batch; frame_day_batch.hpp): the tick runner (hooked at its
 // entry), the idler frame that calls it from its one site and then the idler's slot +0x118, the in-game idler's
 // per-frame slot (where CheckTick runs) and that slot +0x118, all hash-checked whole; the in-game idler's global and
 // vtable and the three slots; the idler's session pointer; the game state's day counter; the time budget of a frame's

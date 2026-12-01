@@ -1,6 +1,6 @@
 """Generate the C++ build adapters from the reviewed manifests in research/builds/. Static only.
 
-Each manifest is written by a reviewer; this generator validates it and copies it into C++. A feature is
+Each manifest is written by hand; this generator validates it and copies it into C++. A feature is
 compiled in as available only when its manifest state is one of the qualified states below. The generator
 never approves an address: discovery tools write reports, never manifests.
 

@@ -2,7 +2,7 @@
 #include "build_adapter.hpp"
 #include <cstdint>
 
-// Feature combat_skip_empty (bit 262144, the third agent; adopted from stellaris-engine-fixes by Anodarai, MIT:
+// Feature combat_skip_empty (bit 262144; adopted from stellaris-engine-fixes by Anodarai, MIT:
 // skip_empty_combat_entries). Every tick the micro update empties a static map of fleet id -> SCombatParticipants and
 // inserts an entry for every fleet, most of them empty (seven empty arrays and a zero 16-bit field). Both readers, the
 // micro update's second fleet loop and the ship range body, build an empty SCombatParticipants when a fleet has no

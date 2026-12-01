@@ -1,9 +1,9 @@
 # I13: who writes into freed heap blocks
 
-The second agent. The earlier crash (`research/Heap Corruption.md`) was a write into a freed block: mimalloc's link
+The earlier crash (`research/Heap Corruption.md`) was a write into a freed block: mimalloc's link
 to the next free block, the block's first word, had been overwritten. This note says what the evidence now shows, what
 every candidate feature was checked for, and what was added so the next occurrence names more of the writer. Nothing in
-it ran in the game: the reviewer ran the game, and its runs are the evidence below.
+it ran in the game: the tester ran the game, and its runs are the evidence below.
 
 **Result: the writer is not named.** It did not strike again in 3,649 game days with the detector on, and the static
 audit found no feature that writes through an address past the engine's free. The free site is now recorded, so the
@@ -75,10 +75,10 @@ pointer handed to the engine in place of a copy.
 - When mimalloc reports a corrupted block, a second line follows it in `stellaris_mt_crash.log`:
   `mimalloc: the block at 0x… was freed from 0x… (game+0x…); it holds b8 0b 00 00 …`. It names the engine routine that
   freed the block and gives the block's first 32 bytes, which hold what the writer left there.
-- Cost, in the earlier scratch loop (eight threads, sizes 8 B to 4 KB, a 4,096-block window, best of five, with the reviewer's
+- Cost, in the earlier scratch loop (eight threads, sizes 8 B to 4 KB, a 4,096-block window, best of five, with the tester's
   game running on the same machine): 115 to 120 ns per malloc and free pair without the recording, 125 ns with it.
   The game's allocation rate is not measured. mimalloc's measured 4.4 % gain suggests 130,000 to 200,000 frees a game
-  day, which would make this about 1 ms a day, under 1 % of main-thread time. The reviewer's next run measures it.
+  day, which would make this about 1 ms a day, under 1 % of main-thread time. The tester's next run measures it.
 
 **Proof** (`tests/heap_swap_test.cpp`). The I11-pattern write case frees its blocks from a named routine. The report
 must name that routine's return address and the bytes `b8 0b 00 00 2f 00 00 00 a0 0f 00 00`, the log must have the
@@ -86,7 +86,7 @@ line, and a block that realloc moves must be remembered as freed by the routine 
 seen to fail: with recording off, `FAIL: a thread remembers the engine routine that freed the written block`; with the
 line dropped, `FAIL: the report names where the written block was freed and what was written`.
 
-## For the reviewer
+## For the tester
 
 - **The next corruption report names the freeing routine.** With the written bytes and the heap dump, that is usually
   enough to name the writer. Send both lines to a worker.

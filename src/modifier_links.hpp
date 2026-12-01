@@ -3,7 +3,7 @@
 #include <cstdint>
 #include "mid_hook.hpp"
 
-// The engine's deferred modifier links, kept exact (part of mimalloc_heap, the second agent; research/an earlier change Modifier
+// The engine's deferred modifier links, kept exact (part of mimalloc_heap; research/an earlier change Modifier
 // Links.md).
 //
 // A script value (variable_values.cpp) that names a modifier not yet defined when it is parsed stores the unresolved

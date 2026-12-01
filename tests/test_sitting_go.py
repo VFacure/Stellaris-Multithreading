@@ -1,9 +1,9 @@
-"""The reviewer's go (tools/star_go.py, task I9) on synthetic step C logs.
+"""The go (tools/sitting_go.py, task I9) on synthetic step C logs.
 
-    python tests/test_star_go.py [--tool tools/star_go.py] [--mutations]
+    python tests/test_sitting_go.py [--tool tools/sitting_go.py] [--mutations]
 
 Each case writes a model write watch log in a results folder laid out as tools/owner_sitting.ps1 leaves it, runs the
-analyser on it as the kit does in the pause, then runs star_go and checks the go it writes (or that it refuses):
+analyser on it as the kit does in the pause, then runs sitting_go and checks the go it writes (or that it refuses):
 
 - the base log: a clean piece and a generator-only piece go in; a piece that writes another country, a piece with no
   window, a save section that writes the heap or draws from the generator, and a section whose window never ran stay
@@ -15,7 +15,7 @@ analyser on it as the kit does in the pause, then runs star_go and checks the go
 - a summary that is not of this log, or a manifest without the names, refuses and writes no go;
 - the go is exactly {"enable", "save_parallel"}, every name in the manifest, as the kit's pause reads it.
 
---mutations also changes tools/star_go.py in scratch copies, one change at a time, and checks the cases catch each.
+--mutations also changes tools/sitting_go.py in scratch copies, one change at a time, and checks the cases catch each.
 """
 import argparse
 import copy
@@ -133,7 +133,7 @@ class World:
                 Path(f'{path}.summary.json').write_text(json.dumps(summaries), encoding='utf-8')
         done = subprocess.run([sys.executable, str(self.tool), str(results), '--manifest', str(manifest_path), *args],
                               capture_output=True, text=True)
-        go_path = results / 'star_go.json'
+        go_path = results / 'sitting_go.json'
         go = json.loads(go_path.read_text(encoding='utf-8')) if go_path.exists() else None
         return done, go, results
 
@@ -147,13 +147,13 @@ def cases(world):
     def expect(log, enable, parallel, message, **kw):
         nonlocal count
         done, go, results = world.run(log, **kw)
-        check(done.returncode == 0, f'{message}: star_go runs ({done.stdout}{done.stderr})')
+        check(done.returncode == 0, f'{message}: sitting_go runs ({done.stdout}{done.stderr})')
         check(go is not None and set(go) == {'enable', 'save_parallel'}, f'{message}: the go has exactly enable and save_parallel ({go})')
         check(sorted(go['enable']) == sorted(enable) and sorted(go['save_parallel']) == sorted(parallel),
               f'{message}: go {go}, expected enable {sorted(enable)} and save_parallel {sorted(parallel)}\n{done.stdout}')
         check(all(f in features for f in go['enable']) and all(k in keys for k in go['save_parallel']),
               f'{message}: every name is the manifest\'s, as the kit checks')
-        check((results / 'star_go_reasons.json').exists() and not (results / 'star_go.json.part').exists(),
+        check((results / 'sitting_go_reasons.json').exists() and not (results / 'sitting_go.json.part').exists(),
               f'{message}: the reasons are written beside the go, and no partial file is left')
         count += 1
         return done, results
@@ -166,7 +166,7 @@ def cases(world):
 
     base_enable = ['piece_research', 'piece_projects', 'save_split']
     done, results = expect(base_log(), base_enable, ['country'], 'the base log')
-    reasons = json.loads((results / 'star_go_reasons.json').read_text(encoding='utf-8'))
+    reasons = json.loads((results / 'sitting_go_reasons.json').read_text(encoding='utf-8'))
     check('another country' in ' '.join(reasons['pieces']['piece_diplomacy']['why']), 'the reasons name diplomacy\'s cross-write')
     check('0 windows' in ' '.join(reasons['pieces']['piece_detection']['why']), 'the reasons name detection\'s missing window')
     check('no candidate' in ' '.join(reasons['pieces']['ships_monthly']['why']), 'the reasons say the watch has no ships_monthly candidate')
@@ -181,17 +181,17 @@ def cases(world):
     unfenced = base_log()
     unfenced.lines[0]['heap'] = False
     expect(unfenced, [], [], 'no heap fence')
-    expect(unfenced, base_enable, ['country'], 'no heap fence, accepted by the reviewer', args=['--allow-unfenced'])
+    expect(unfenced, base_enable, ['country'], 'no heap fence, accepted by the tester', args=['--allow-unfenced'])
     truncated = base_log().text() + '{"type":"trip","key":99,"cand'
     expect(truncated, base_enable, ['country'], 'a last line cut short when the game closed')
     noted, _ = expect(base_log(unknown_callers=4, nested=2), base_enable, ['country'], 'unknown callers and nested calls')
-    check('not watched' in noted.stdout, 'unknown callers and nested calls are noted for the reviewer')
+    check('not watched' in noted.stdout, 'unknown callers and nested calls are noted for the tester')
     # Holes in the fence: named ones up to the cap are accepted and noted; an unnamed one or too many refuse.
     holes = base_log(unfenced_regions=2)
     holes.unfenced(2)
     noted, _ = expect(holes, base_enable, ['country'], 'two regions the system would not protect, both named')
-    check(noted.stdout.count('not fenced') == 2, 'each hole in the fence is noted for the reviewer with its size')
-    expect(holes, [], [], 'two named holes beyond the reviewer\'s cap of one', args=['--max-unfenced', '1'])
+    check(noted.stdout.count('not fenced') == 2, 'each hole in the fence is noted for the tester with its size')
+    expect(holes, [], [], 'two named holes beyond the tester\'s cap of one', args=['--max-unfenced', '1'])
     unnamed = base_log(unfenced_regions=3)
     unnamed.unfenced(2)
     expect(unnamed, [], [], 'a totals line that counts a hole the log does not name')
@@ -214,7 +214,7 @@ def cases(world):
     expect(log, ['piece_research', 'save_split'], ['country'], 'projects writes the heap beside the generator')
     expect(Log().start().totals(windows=dict(research=0, projects=120, diplomacy=0, detection=0)).section('country'),
            ['piece_projects', 'save_split'], ['country'], 'research with no window')
-    expect(base_log(), ['save_split'], ['country'], 'too few windows for the reviewer', args=['--min-windows', '121'])
+    expect(base_log(), ['save_split'], ['country'], 'too few windows for the tester', args=['--min-windows', '121'])
     old = Log().start().totals(windows=False).section('country')
     expect(old, ['save_split'], ['country'], 'a log from a build before window counts')
     two = base_log()
@@ -253,12 +253,12 @@ def cases(world):
     refuse(base_log(), 'a manifest without piece_research', manifest=trimmed)
     refuse('{"type":"trip","key":0}\n', 'a log with no start line', summary=False)
     done, go, results = world.run(base_log(), args=['--print-only'])
-    check(done.returncode == 0 and go is None and not (results / 'star_go_reasons.json').exists() and '"enable"' in done.stdout,
+    check(done.returncode == 0 and go is None and not (results / 'sitting_go_reasons.json').exists() and '"enable"' in done.stdout,
           '--print-only prints the go and writes nothing')
     return count + 1
 
 
-# One change each to tools/star_go.py; the cases must fail on every one.
+# One change each to tools/sitting_go.py; the cases must fail on every one.
 MUTATIONS = [
     ("PIECE_CLEAN = {'clean', 'clean apart from the random generator'}", "PIECE_CLEAN = {'clean', 'clean apart from the random generator', 'touches shared state'}"),
     ("    if candidate['verdict'] != 'clean':", "    if candidate['verdict'] not in PIECE_CLEAN:"),
@@ -279,7 +279,7 @@ MUTATIONS = [
     ("    if unknown:\n        raise ValueError", "    if False:\n        raise ValueError"),
     ("                pieces[feature] += [f'run {number}: {why}'] if why else []", "                pieces[feature] = [f'run {number}: {why}'] if why else []"),
     ("                sections[key] += [f'run {number}: {why}'] if why else []", "                sections[key] = [f'run {number}: {why}'] if why else []"),
-    ("    temporary.replace(args.results / 'star_go.json')", "    temporary.replace(args.results / 'star_go.json.tmp')"),
+    ("    temporary.replace(args.results / 'sitting_go.json')", "    temporary.replace(args.results / 'sitting_go.json.tmp')"),
     ("        why = (blocking or sections[key]) if sections_seen[key]", "        why = sections[key] if sections_seen[key]"),
     ("            why = blocking or pieces[feature]", "            why = pieces[feature]"),
     ("    if windows < 1:\n        return 'no window: its save_section line is missing'", "    if False:\n        return 'no window: its save_section line is missing'"),
@@ -287,7 +287,7 @@ MUTATIONS = [
 
 
 def mutation_pass(scratch):
-    source = (ROOT / 'tools' / 'star_go.py').read_text(encoding='utf-8')
+    source = (ROOT / 'tools' / 'sitting_go.py').read_text(encoding='utf-8')
     caught = 0
     for number, (old, new) in enumerate(MUTATIONS, 1):
         check(source.count(old) == 1, f'mutation {number} applies to the current source: {old[:60]!r}')
@@ -295,8 +295,8 @@ def mutation_pass(scratch):
         folder.mkdir()
         for name in ('analyze_write_watch.py', 'binary_query.py'):
             shutil.copy(ROOT / 'tools' / name, folder / name)
-        (folder / 'star_go.py').write_text(source.replace(old, new), encoding='utf-8')
-        run = subprocess.run([sys.executable, __file__, '--tool', str(folder / 'star_go.py')], capture_output=True, text=True)
+        (folder / 'sitting_go.py').write_text(source.replace(old, new), encoding='utf-8')
+        run = subprocess.run([sys.executable, __file__, '--tool', str(folder / 'sitting_go.py')], capture_output=True, text=True)
         if run.returncode != 0:
             caught += 1
         else:
@@ -307,14 +307,14 @@ def mutation_pass(scratch):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--tool', type=Path, default=ROOT / 'tools' / 'star_go.py')
+    parser.add_argument('--tool', type=Path, default=ROOT / 'tools' / 'sitting_go.py')
     parser.add_argument('--mutations', action='store_true')
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix='smt_star_go_') as scratch:
+    with tempfile.TemporaryDirectory(prefix='smt_sitting_go_') as scratch:
         count = cases(World(args.tool, Path(scratch)))
-        print(f'star go: {count} cases passed')
+        print(f'sitting go: {count} cases passed')
         if args.mutations:
-            print(f'star go: {mutation_pass(Path(scratch))} of {len(MUTATIONS)} source mutations caught')
+            print(f'sitting go: {mutation_pass(Path(scratch))} of {len(MUTATIONS)} source mutations caught')
 
 
 if __name__ == '__main__':

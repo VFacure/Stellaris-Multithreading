@@ -3,7 +3,7 @@
 #include "country_safety_net.hpp"
 #include <cstdint>
 
-// Ships monthly (Feature2::ships_monthly, the first agent, A6 target #4): CGameState::MonthlyUpdate's per-fleet work runs on the
+// Ships monthly (Feature2::ships_monthly, A6 target #4): CGameState::MonthlyUpdate's per-fleet work runs on the
 // safety net, one run per fleet, at the first fleet's turn in the monthly loop.
 //
 // The loop walks the game state's fleet ids and, for every live fleet, calls the fleet update, then (when the owner's
@@ -22,7 +22,7 @@
 // What guards it, and why it is off by default. The fence covers the fleets, the countries and the watched globals; a
 // fleet's ships and other heap objects are not fenced, so a run that wrote another fleet's ships would not be seen.
 // That needs the A3 evidence, like the country pieces (feature_names.hpp, evidence_gated_features). Each of a run's
-// writes to its own fleet is stepped with every other runner held, so the gain also waits for the owner's profile.
+// writes to its own fleet is stepped with every other runner held, so the gain also waits for the profile.
 namespace smt {
 using FleetRoutine=void(*)(void* fleet);
 extern FleetRoutine original_fleet_update;

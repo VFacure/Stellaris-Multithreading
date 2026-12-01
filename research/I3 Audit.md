@@ -33,7 +33,7 @@ read-only for one pass and restore them. Nothing else writes the game's memory f
 | `stellaris_mt.ini` | Loader | Read (at most 64 KB): which features start | Every start |
 | `stellaris_mt.dll` | Loader | Loaded by full path from the loader's folder | Every start |
 | `stellaris_mt.log` | Loader | Created or replaced, a few lines: version, game path, settings, start status | Every start |
-| `stellaris_mt_save_parallel.ini` | DLL (`save_split.cpp`) | Read only, when it exists beside the DLL: the save sections to write on workers | Only with `save_split` on, which is off by default. The owner's sitting writes it for one session and removes it (`tools/owner_sitting.ps1`); the release ships without it, so the manifest's flags decide |
+| `stellaris_mt_save_parallel.ini` | DLL (`save_split.cpp`) | Read only, when it exists beside the DLL: the save sections to write on workers | Only with `save_split` on, which is off by default. The sitting writes it for one session and removes it (`tools/owner_sitting.ps1`); the release ships without it, so the manifest's flags decide |
 | `stellaris_mt_a3.jsonl` | DLL (`country_write_watch.cpp`) | Appended: the A3 diagnostic's log, beside the DLL | Only when `smt_inject.exe` starts the write watch. The INI refuses that feature (`settings_file.cpp`: "started by the injector only"), so the shipped product never writes it |
 | Save games | The game | The game writes its own saves. `save_fast_writer` and `save_fast_format` speed up the routines that write them, and each checks itself against the engine at start-up so the bytes are identical (`research/Save Writer.md`) | When the game saves |
 
@@ -52,7 +52,7 @@ File APIs the binaries import, and why:
 ## Files in the game folder
 
 The release puts three files beside `stellaris.exe`: `winmm.dll`, `stellaris_mt.dll` and `stellaris_mt.ini`. The INI
-stays a file, because the owner chose it as the player's settings (BACKLOG, *The product*). The release defaults are
+stays a file, because the project chose it as the player's settings (BACKLOG, *The product*). The release defaults are
 also built into the DLL, through `smt_settings` and `release_defaults.hpp`, so the INI only chooses what starts.
 
 **One more file appears at run time: `stellaris_mt.log`.** The loader creates it beside the game at every start and
@@ -65,7 +65,7 @@ so it is the one open point:
 - The alternative is to write it under `%LOCALAPPDATA%\Stellaris Multithreading\`. That keeps the game folder to the
   three files, but a player has a harder time finding it, and uninstalling then means two places.
 
-The loader is parked (I4), so it was not changed. The decision goes to the reviewer.
+The loader is parked (I4), so it was not changed. The decision goes to the tester.
 
 ## Every place the DLL touches the game
 

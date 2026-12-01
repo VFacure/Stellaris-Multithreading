@@ -16,7 +16,7 @@ Rules, checked on the executable:
   before the call. That routine is CalcMilitaryPower (fleet, out, type, cached) -> out.
 - Call sites: every `call` to it. The report gives, per site, the enclosing unwind span, the type and flag arguments
   when they are constants, and the strings that span references (widget names, GFX and localisation keys mark the
-  GUI). A reviewer copies the GUI sites into the manifest; this tool never writes one.
+  GUI). A tester copies the GUI sites into the manifest; this tool never writes one.
 
 The fixture fleet_power_cache.bin holds the power routine with its external references and every reviewed site's
 span, from the reviewed manifest only.

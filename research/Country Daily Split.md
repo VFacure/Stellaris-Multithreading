@@ -1,12 +1,12 @@
 # Splitting the per-country daily update (A3, target #1)
 
-The first agent, 2026-11-25 (recovery, an earlier change walls and split machinery, an earlier change script classes, subtree identities and the
+2026-11-25 (recovery, an earlier change walls and split machinery, an earlier change script classes, subtree identities and the
 research cadence). Build `4_6_0_6b23d65a`. Static analysis and standalone tests only: Stellaris was not launched,
 injected into or profiled. Addresses are RVAs of that exact executable.
 
 ## Result
 
-`CCountry::DailyUpdate` `0x7bdd90` (4,123 bytes, 115 call sites) is recovered call by call below. Under the owner's
+`CCountry::DailyUpdate` `0x7bdd90` (4,123 bytes, 115 call sites) is recovered call by call below. Under the project's
 bar (single-player; no races, no corruption, no crash, nothing the player sees as broken; results need not match the
 unsplit game), the three walls stand like this:
 
@@ -23,7 +23,7 @@ with that country's stream bound, records every deferred call, and replays them 
 against the evidence that can be had without running the game. None can be shown safe on a worker that way: the
 reasons are in *Why no subtree went to a worker*. What an earlier change ships instead is the serial layer the task allows for
 that case, on the research subtree: *Research cadence (feature 256)*. It is linked into the DLL and tested. Its gain
-is not measured; the owner's end-of-project profile (C1) measures it.
+is not measured; the end-of-project profile (C1) measures it.
 
 **One change adds the safety net and puts the research modifier on it.** The net runs a candidate for every country on
 workers behind a write fence, abandons any run that would write past it, and runs those again serially: see
@@ -162,8 +162,8 @@ run concurrently, which was the one kind of evidence that settled script evaluat
 pointers, which is how game code writes another country, a federation, a contact or a manager. The research
 subtree alone holds 259 unresolved virtual calls under its gain routine and 872 under the finish routine. Running
 that code on a worker would be a claim that none of those calls writes shared state, with nothing to check it
-against, since no agent may run the game. That is a crash or a corrupted save waiting for the owner's one test, and
-the owner's bar is that nothing may break. Three of the four subtrees are also cross-country by purpose, so for them
+against, since no automated test may run the game. That is a crash or a corrupted save waiting for the one test, and
+the project's bar is that nothing may break. Three of the four subtrees are also cross-country by purpose, so for them
 deferral would have to cover most of what they do.
 
 What would change this is in *What moves a subtree next*.
@@ -188,7 +188,7 @@ that is not the one embedded in its country (`country + 0x1aa0`, pointing back a
 country id or a week old, a date that went backwards, and multiplayer.
 
 What changes for the player: an AI empire's research speed follows a change to its modifiers within a week instead
-of within a day. Its income, its reserves and its progress still move every day. This is the owner's weekly-AI
+of within a day. Its income, its reserves and its progress still move every day. This is the project's weekly-AI
 decision applied to one more value.
 
 What it saves: three modifier computations per held AI empire per day, six days out of seven. The size of that
@@ -201,7 +201,7 @@ the category count, a routine's bytes, a missing external, both evidence address
 
 ## The safety net (A6)
 
-`src/country_safety_net.*` (tests: `tests/country_safety_net_test.cpp`). The owner's bar is that the split can never
+`src/country_safety_net.*` (tests: `tests/country_safety_net_test.cpp`). The project's bar is that the split can never
 corrupt anything, and the static map cannot prove that of engine code. The net enforces it at run time instead.
 
 1. **Fence.** For one pass, every page that holds a byte of a fence range (every country object of the registry, the
@@ -379,7 +379,7 @@ Where it attaches to the engine, unchanged from the earlier design:
 - **Hook the call at `0x2fa6d9`, not the loop.** The loop's `0x2e70d0` pump after every second country and the
   kill branch stay where they are.
 - **The seam (agreed 2026-11-25).** The parallel step may call `smt::ai_cadence_skip(country)` read-only to
-  skip countries his gate holds today. The third agent never hooks the loop, `0x2fa6d9` or `0x7bdd90`; the first agent never hooks
+  skip countries his gate holds today. The project never hooks the loop, `0x2fa6d9` or `0x7bdd90`; the project never hooks
   his economy and job recompute routines.
 
 ## What moves a subtree next
@@ -390,7 +390,7 @@ order:
 1. **A runtime check that a subtree writes only its own country.** This is the missing evidence, and it cannot be
    had statically. The cheapest form is a diagnostic feature that runs the candidate routine on the main thread,
    as today, with the pages of every other country and of the shared managers write-protected, and records each
-   fault. It needs one game session, which only the owner can run. Without it, steps 2 to 5 build on a guess.
+   fault. It needs one game session, which needs a person at the game. Without it, steps 2 to 5 build on a guess.
 2. **Hook effect execution** at its entry (slot 11 of the 507 effect classes, or the list executor that calls
    them) so that inside a split it becomes `smt::defer`. Check from the disassembly that no caller in the subtree
    uses an effect's result before the subtree returns.
@@ -406,7 +406,7 @@ already shows where a precomputed value can be handed back to the serial pass (t
 pre-pass would fill that same cache from workers before the country loop starts.
 
 More serial layers of the same kind as the research cadence, each provable offline: the gain routine's other
-callers, and the other getters the daily update calls for values that an AI empire can hold for a week. The owner's
+callers, and the other getters the daily update calls for values that an AI empire can hold for a week. The
 end-of-project profile (C1) says which are worth taking.
 
 ## A7: the evidence widened, and option 1 built
@@ -534,7 +534,7 @@ watch saw 31 quiet days. A delayed event that fires runs a scripted effect, whic
 whose protection the system refused to change, attempted at fence-up. Nothing was changed in them, so they are holes in
 the fence, not failures. The watch now logs each such allocation once (`unfenced`, with its address, size, protection,
 type and the system's error), skips it from then on, and counts `unfenced_regions` and `unfenced_bytes`;
-`protect_failures` keeps only what does matter. `star_go.py` accepts up to 16 named holes a run. Which regions they are
+`protect_failures` keeps only what does matter. `sitting_go.py` accepts up to 16 named holes a run. Which regions they are
 is the next run's first line of evidence.
 
 **A bug found on the way, fixed.** The save watch's own-range parameter of `arm()` was named `own_count`, like the

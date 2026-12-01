@@ -6,7 +6,7 @@
 // A save watch window with the heap fence (country_write_watch.hpp, `save,heap`) makes almost every writable page of the
 // process read-only for the length of one save section. A thread that stores into such a page trips the watch's
 // handler and is let through. A system call that writes such a page does not trip: the kernel's write fails and the call
-// returns an error. In the owner's sitting (2026-11-27, step C) that killed the game 14 sections into the save: Windows'
+// returns an error. In the sitting (2026-11-27, step C) that killed the game 14 sections into the save: Windows'
 // CoreMessaging.dll, the input and window message plumbing, raised its fail-fast exception 0xE0464645, while the saving
 // thread wrote `galactic_object`. The country windows (4,992 of them in the same run) never met it, because they run on
 // the main thread inside the daily tick, which is not pumping input. A save is made while the player is clicking.

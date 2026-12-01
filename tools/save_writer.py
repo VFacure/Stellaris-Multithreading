@@ -6,7 +6,7 @@
                                 [--output research/private/<id>/save_writer_verification.json]
     python tools/save_writer.py --exe <stellaris.exe> --manifest <manifest.json> --fixture research/private/<id>
 
---describe prints a routine's hash and decoded external references for a reviewer to copy into the manifest; it needs
+--describe prints a routine's hash and decoded external references to copy into the manifest; it needs
 --expected-sha256. The second form checks every fact the DLL relies on (src/save_writer.hpp) from the instructions of
 the reviewed routines, and exits 1 with the first fact that does not hold. The third writes save_writer.bin.
 
