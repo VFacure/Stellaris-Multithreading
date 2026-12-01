@@ -8,8 +8,30 @@ not started, and the saves were only read. It builds on `research/Modded Mods St
 
 ## Result
 
-**Realistic: about 1.06 s per modded game day, against today's 1.456 s, so 1.37× faster than today and 1.44× faster
-than vanilla Stellaris (1.529 s).** The best case is about 0.62 s (2.3× faster than today). Two levers carry most of it:
+> **Measured (sitting of 2026-11-30, 220 game days on the 61-mod save, sampler on both steps).**
+>
+> The sample refutes the plan's breakdown below, which was made before any sample.
+>
+> - **Most of the modded day is one engine loop: the ethics repair in `CCountry::DailyUpdate`.**
+>   - Phase 12 of the country update sums a country's ethic points. When they exceed `ETHOS_MAX_POINTS`, it calls
+>     `0x48b8f0` (`ethic.cpp`).
+>   - That routine re-weighs every ethic through script (`0x490230`, into the trigger evaluator `0x3db240`). It draws a
+>     random number, adds or removes an ethic, and recounts. It repeats until the points equal the maximum, or 1,000
+>     times.
+>   - It costs **3,040 million main-thread cycles per game day, 64% of the day (about 0.90 s of 1.403 s)**. Vanilla
+>     Stellaris spends 2,884 million on the same save, so this project does not cause it.
+>   - Ethics and Civics Classic sets `ETHOS_MAX_POINTS = 5` (`common/defines/ethic_rebuild_defines.txt:2`); the base
+>     game uses 3. The script profiler never saw this time: its 255.6 ms per day counted only named entry points.
+> - **The GUI is small:** 1.77 to 1.93 passes per day (the new counter), about 0.09 s.
+> - **Ships and fleets are small:** the micro update is 0.18 s, fleet movement 0.07 s.
+>
+> The new realistic figure is **about 0.61 s per day (2.3× faster than today's measured 1.403 s)**, and the best case
+> **about 0.36 s**. Both rest on one improvement: bounding the ethics repair loop (section 5). The rest of this Result
+> and sections 1 to 3 are kept as the pre-sample reasoning; sections 4 to 6 are rewritten from the measurement.
+
+*Before the sample:* **Realistic: about 1.06 s per modded game day, against today's 1.456 s, so 1.37× faster than
+today and 1.44× faster than vanilla Stellaris (1.529 s).** The best case is about 0.62 s (2.3× faster than today). Two
+levers carry most of it:
 
 - **The GUI on slow days, the largest and cheapest lever.** At the fastest speed, a modded day of 1.456 s reaches
   the GUI about 6 to 10 times, because `frame_day_batch` stops batching after 100 ms. Limiting that to two GUI
@@ -175,47 +197,76 @@ correctness arguments are in `research/Modded Mods Study.md`.
 - **More threads for the AI.** It is already parallel. The AI weight cache measured no gain at its main site on the
   vanilla save (`Modded Hotspots.md`, row 5).
 
-## 4. The estimate
+## 4. The estimate (measured)
 
-Today's modded day is 1.456 s ([E]). The savings in the plan:
+**The measured day.** Today's modded day is **1.403 s** with this project (step P) and 1.583 s without (step A), over the
+same 220 game days ([E]). The earlier 1.456 s came from the 15-year benchmark.
 
-| Improvement | Realistic | Best case |
-|---|---|---|
-| 1. GUI passes per slow day | 0.20 | 0.36 |
-| 2. Ship-side modifier gating | 0.06 | 0.15 |
-| 3. Micro update serial work | 0.05 | 0.20 |
-| 4. Per-fleet daily pre-pass | 0.04 | 0.08 |
-| 5. `ships_monthly` on | 0.02 | 0.04 |
-| 6 to 9. Script-side ideas | 0.03 | 0.07 |
-| **Total saved** | **0.40** | **0.90** |
-| **Modded day after the plan** | **1.456 − 0.40 = 1.06 s** | **about 0.62 s** (the plain sum would give 0.56 s; see below) |
-| Faster than today | 1.37× | 2.3× |
-| Faster than vanilla (1.529 s) | 1.44× | 2.5× |
+The main thread runs 4,730 million cycles per game day; 1 million cycles is about 0.30 ms of the day. Section 6 has
+every row. The parts:
 
-**Why the best case is 0.62 s, not 0.56 s.**
-- The best-case sum assumes every part's high end at once. That cannot all hold: the ships remainder and the GUI
-  range share the same 1.43 s, so a large GUI saving means a smaller ships part to save from.
-- Taking the GUI high end (0.36 s) leaves at most about 0.6 s of ships work, from which items 2 to 5 save at most
-  about 0.4 s. With the script ideas that is about 0.83 s saved, about **0.62 s per day**.
+| Part | Million cycles per day | Share | Seconds of the day |
+|---|---|---|---|
+| **Ethics repair loop** (`0x48b8f0`, called at `0x7bec8b`) | **3,040** | **64%** | **0.90** |
+| The rest of `CGameState::DailyUpdate` | 609 | 13% | 0.18 |
+| Micro update `0x2ee400` (fleet movement 232) | 608 | 13% | 0.18 |
+| GUI pass and draw (about 1.85 passes per day) | 305 | 6% | 0.09 |
+| AI dispatch `0xc91d10` | 192 | 4% | 0.06 |
+| Monthly update `0x2fcfc0` | 95 | 2% | 0.03 |
 
-**The pessimistic floor.** Only item 1's low end (0.11 s) and the script ideas' low end (0.03 s): about **1.31 s per
-day, 1.11× faster than today**.
+The rows overlap a little at the edges (the AI and monthly calls sit inside the tick), so they add to slightly more than
+the day.
 
-**Where the uncertainty sits.**
-- The realistic figure stands mostly on items 1 and 2, which are cheap and low-risk.
-- Item 1's share depends on what one GUI pass costs on this save (28 to 45 ms). That is the widest input after the
-  ships remainder.
-- Items 3 and 4 depend on how much of the ship work is serial, which no measurement here gives.
+**The savings.**
 
-## 5. Order of work
+| Improvement | Realistic | Best case | Floor |
+|---|---|---|---|
+| A. Bound the ethics repair loop (section 5) | 0.72 (80% of 0.90) | 0.88 (98%) | 0.27 (30%) |
+| B. Content-keyed trigger memo (old item 6; scripted-trigger evaluation 639 million cycles, 0.19 s) | 0.02 | 0.03 | 0.02 |
+| C. Micro update serial work and fleet movement (old item 3) | 0.02 | 0.07 | 0 |
+| D. GUI: one pass per day instead of about 1.85 (old item 1) | 0.02 | 0.04 | 0 |
+| E. AI weights per update (old item 9) | 0.01 | 0.02 | 0 |
+| **Total saved** | **0.79** | **1.04** | **0.29** |
+| **Modded day after the plan** | **1.403 − 0.79 = 0.61 s** | **1.403 − 1.04 = 0.36 s** | **1.11 s** |
+| Faster than today (1.403 s) | 2.3× | 3.9× | 1.26× |
+| Faster than vanilla (1.583 s) | 2.6× | 4.4× | 1.43× |
 
-1. **Item 1**, the GUI budget as a setting. It is the largest, cheapest and safest saving, and it changes only how
-   often the screen refreshes at the fastest speed.
-2. **Item 2**, the fleet-level gate sites from `--candidates`, reviewed one by one.
-3. **Item 5**, after its validation run.
-4. **Item 6**, the content-keyed memo, on the existing scripted-trigger hook.
-5. **Items 3 and 4**, the recoveries, ranked by what items 1 and 2 leave.
-6. **Items 7 to 9**.
+**Why A's range is so wide.** The sample measures the loop's total but not its shape ([I] below).
+- If a few countries a day run all 1,000 passes without reaching the cap, a pass limit removes nearly all of it. Then
+  the realistic and best cases hold. The total suggests this: 0.9 s a day is about three runs of 1,000 passes, if a
+  pass weighs some thirty ethics at about 10 µs each.
+- If many countries converge in a few passes each, only keeping the weights between passes helps. Then the floor holds.
+- The observer in section 5 settles this in one sitting.
+
+**Dropped by the measurement.**
+- Ship-side modifier gating: rebuild 6 and cascade 3.5 million cycles, under 0.1%.
+- The per-fleet daily pre-pass: 29 million, 0.6%.
+- `ships_monthly`: the whole monthly update is 95 million.
+
+## 5. Order of work (measured)
+
+1. **Bound the ethics repair loop.** The measured basis: 3,040 million cycles a day, 64% of the main thread; 2,884 in
+   vanilla on the same save.
+   - **Step 1, an observer.** Hook `0x48b8f0` and count, per game day: the calls (countries over the cap), the passes
+     per call (the down-counter that starts at 1,000, from `0x48b939`), and whether each call ended with the points
+     at the cap. Write one line every 30 days to `stellaris_mt.log`, like the GUI pass counter. Behaviour unchanged.
+   - **Step 2, a pass limit as a setting.** Patch the limit `mov eax, 0x3e8` at `0x48b939` to a small number (for
+     example 20), byte-checked like the project's other code patches.
+     - Why it stays correct: the engine itself stops at its limit and keeps the ethics the last pass left; a smaller
+       limit stops in the same way, earlier. A country that would have reached the cap between pass 20 and pass 1,000 reaches it on a later
+       day instead. Each pass already draws a random number and moves one ethic, so the daily outcome is already
+       random.
+     - Risk: low to medium, only for countries that converge slowly. The observer shows how many there are.
+   - **Step 3, if the observer shows convergence.** Keep each ethic's weight (`0x490230`) between passes of one call,
+     recomputing only what the moved ethic changes. This needs the weight's inputs recovered first; risk medium.
+2. **The content-keyed trigger memo** (old item 6), on the existing scripted-trigger hook: 0.02 to 0.03 s.
+3. **Micro update serial work and fleet movement** `0xf4cec0` (old item 3): 0.07 s at most.
+4. **One GUI pass per day** (old item 1): about 0.04 s at most. A setting at most, as section 6 says.
+5. **AI weights per update** (old item 9).
+
+**For the later, mod-side phase.** The loop runs because a country's ethic points exceed Ethics and Civics Classic's
+`ETHOS_MAX_POINTS = 5` and the repair cannot settle. Telling the mod's authors (with this measurement) may fix it at
+the source.
 
 ## 6. What the sample must settle
 
@@ -255,3 +306,34 @@ are the plan's two cases from section 4. Addresses are for 4.6.0 (`6b23d65a…`)
 - **For the third column of section 1:** run the same comparison against the vanilla 2352 save's steps from
   `owner_sitting_2026-11-28_1942/` (its `step_A` and `step_B` hold sampler captures). That checks the ships-against-day scaling on two vanilla
   sizes instead of one.
+
+### 6.1 Measured (sitting of 2026-11-30)
+
+The source: `research/private/4_6_0_6b23d65a/owner_sitting_2026-11-30_2222/` (not in git).
+- Step P is this project's player install of `build-merged`; step A is vanilla. 220 game days from 2260.02.03, at the
+  fastest speed.
+- The comparison is `hotspots_P_vs_A.json`, with the section's command and sites. `hotspots_P_vs_A_country.json` splits
+  the country update's path.
+- The main thread: 4,730 million cycles per day (P) against 5,265 (A).
+
+| Row | Measured (P; vanilla A in brackets) | Expected | Verdict | Done |
+|---|---|---|---|---|
+| **Ships and fleets remainder** | Micro update `0x2ee400` 608 (955), of which fleet movement `0xf4cec0` 232 (229) and `0xeaaa60` 41. Per-fleet daily `0xd76150` 29 (27). Monthly update 95 (122). Modifier flush not on the main thread. About 760 million in total, **0.23 s** | 0.52 to 1.06 s | **Failed** (lower) | Below 0.4 s: the day is elsewhere. It is the ethics repair loop (section 4). Items 2 to 5 drop. |
+| **GUI pass: count and cost** | 1.77 to 1.93 passes per day (the counter), at most 2. GUI and draw under the idler frame: about 305 million (per-frame slot 128, draw 121, the two GUI updates 50), **0.09 s**, about 49 ms a pass | 6 to 10 passes, 0.17 to 0.45 s | **Failed** (lower; the count is far below, the cost per pass is above) | Under 0.15 s: item 1 moves below the others. |
+| **1. GUI budget** | Passes already about 1.85 a day: one pass a day saves at most about 0.04 s | 0.20 s | **Failed** | Keep the 100 ms budget; a setting at most. |
+| **2. Ship-side modifier gating** | Rebuild `0x2d1270` 6.0, cascade `0x2d18c0` 3.5 | Rebuild about 0.2 s | **Failed** | Under 0.1 s: dropped. |
+| **3. Micro update serial work** | The micro update's main-thread time is 608 million, 0.18 s, of which 62 is its own and 232 fleet movement | 0.1 to 0.2 s serial | **Partly held** (at the low end) | Kept, behind the ethics loop and the memo. |
+| **4. Per-fleet daily pre-pass** | `0xd76150` 29 million, 0.009 s | 0.06 s | **Failed** | Under 0.03 s: dropped. |
+| **5. `ships_monthly`** | The whole monthly update is 95 million (0.03 s); `0xd76bb0` and `0xd76470` are not in the top 2,000 functions | 0.03 s | **Failed** (lower) | Under 0.01 s a day: left off. |
+| **6. Content-keyed memo** | The scripted-trigger evaluation `0x1af2f60` is 639 million (588), **0.19 s**. But the trigger evaluator `0x3db240` is 2,594 million, 55%, almost all inside the ethics loop | Script 0.09 to 0.20 s | **Held** for scripted triggers. **Failed** for script as a whole, which is 55% of the day through one engine loop | Kept as item B. The loop comes first. |
+| **7. Country-static memo** | Same row as 6 | About half of 6 | Held, small | Kept behind B. |
+| **8. Duplicate casus belli** | Not visible by address (the loop is not recovered) | Via the script profiler | Not read | Unchanged: 1,564 profiled ms. |
+| **9. AI weights** | AI dispatch `0xc91d10` 192 million (275), 0.06 s | 0.02 to 0.05 s | **Held** (slightly above) | Under 0.1 s: the window is not widened. Kept as item E. |
+| **New: the ethics repair loop** | Call site `0x7bec8b` in `CCountry::DailyUpdate`: **3,040 million (2,884), 64%**. Under it, the ethic weight `0x490230` (`0x48bbd5`: 2,510; `0x48ba66`: 521) and the trigger evaluator | Not in the plan | **New** | First in section 5. |
+
+Every figure in the table is [E] from the comparison report, except where it says otherwise.
+- **The row the samples cannot read:** how many countries enter the loop each day, and how many passes each runs. The
+  sampler gives time, not counts. The observer in section 5, step 1, reads it.
+- **The ethics routine shows under other addresses.** The sampler's unwinder lists its body as `0x48b94e` and the
+  weight's as `0x4902d6`: the code past each routine's first unwind range. The routine itself starts at `0x48b8f0`.
+  The project's static call map counted only its first 94 bytes, which is why it called the routine a pure leaf.
