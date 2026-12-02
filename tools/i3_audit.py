@@ -116,7 +116,7 @@ SCRIPT_PATH = re.compile(
 # File names the product owns. Any other `name.ext` with a file extension in a binary is reported.
 OWNED_FILES = {"stellaris_mt.dll", "stellaris_mt.ini", "stellaris_mt.log", "stellaris_mt_a3.jsonl", "stellaris_mt_save_parallel.ini",
                "stellaris_mt_save_watch.jsonl", "stellaris_mt_crash.log", "stellaris_mt_crash.dmp", "stellaris_mt_heap.dmp",
-               "stellaris_mt_guard.log", "stellaris_mt_modifier_links.jsonl", "stellaris_mt_script.log", "stellaris.exe"}
+               "stellaris_mt_guard.log", "stellaris_mt_modifier_links.jsonl", "stellaris_mt_script.log", "stellaris_mt_combat_capture.jsonl", "stellaris.exe"}
 FILE_NAME = re.compile(r"(?i)\b[\w.-]+\.(?:dll|ini|log|jsonl|json|exe|txt|yml|mod|sav|csv|zip)\b")
 # System modules a binary may name (imports and runtime lookups by name). Not files the product drops.
 SYSTEM_MODULES = re.compile(r"(?i)^(?:kernel32|kernelbase|ntdll|advapi32|user32|bcrypt|psapi|winmm|ucrtbase|dbghelp|shell32|"

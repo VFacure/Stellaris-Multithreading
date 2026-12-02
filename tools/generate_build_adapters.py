@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -2048,6 +2048,42 @@ def check_map_end_guard(build, g):
         raise SystemExit(f'{name}: the layout the DLL reads is {MAP_END_LAYOUT}; review tools/map_end_guard.py')
 
 
+# The combat capture (src/combat_capture.hpp): the per-fleet combat step and its indirect call sites;
+# tools/combat_capture.py proves every value. No site may lie in the step's first 16 bytes (its own detour).
+COMBAT_SITE_KINDS = {'mem': 0, 'reg': 1, 'rip': 2}
+
+
+def check_combat_capture(build, c):
+    name = f'{build}.combat_capture'
+    check_routine(name + '.step', c['step'])
+    step = int(c['step']['rva'], 16)
+    last = -1
+    for k, s in enumerate(c['sites']):
+        rva = int(s['site'], 16)
+        if rva <= last or not 2 <= s['length'] <= 9 or s['kind'] not in COMBAT_SITE_KINDS or step <= rva < step + 16:
+            raise SystemExit(f'{name}.sites[{k}]: unsorted, an odd length or kind, or inside the step\'s detour')
+        last = rva
+    if not c['sites']:
+        raise SystemExit(f'{name}: no sites')
+
+
+def combat_capture_literal(ident, manifest, mask, lines):
+    if not mask & FEATURES['combat_capture']:
+        return '{}'
+    c = manifest['combat_capture']
+    lines.append(f'inline constexpr CombatSite {ident}_combat_sites[]={{')
+    for s in c['sites']:
+        kind = COMBAT_SITE_KINDS[s['kind']]
+        base = s.get('base', s.get('reg', 0))
+        index = s.get('index', -1)
+        scale = s.get('scale', 1)
+        disp = int(s.get('disp', s.get('target', '0x0')), 16) if s['kind'] != 'reg' else 0
+        lines.append(f'    {{{s["site"]},{s["length"]},0x{s["first"]},{int(s["call"])},{kind},{base},{index},{scale},{disp}}},')
+    lines.append('};')
+    r = c['step']
+    return '{' + f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}},{ident}_combat_sites,{len(c["sites"])}' + '}'
+
+
 def map_end_guard_literal(manifest, mask):
     if not mask & FEATURES['map_end_guard']:
         return '{}'
@@ -2464,6 +2500,10 @@ def load(path):
         check_isqrt_exact(build, manifest['isqrt_exact'])
     elif 'isqrt_exact' in manifest:
         raise SystemExit(f'{build}: square root data present while the feature is not qualified')
+    if mask & FEATURES['combat_capture']:
+        check_combat_capture(build, manifest['combat_capture'])
+    elif 'combat_capture' in manifest:
+        raise SystemExit(f'{build}: combat capture data present while the feature is not qualified')
     # The freed-block guard lives inside the mimalloc heap hooks and hooks nothing of its own.
     if mask & FEATURES['freed_block_guard'] and not mask & FEATURES['mimalloc_heap']:
         raise SystemExit(f'{build}.freed_block_guard: needs mimalloc_heap qualified (it serves blocks inside its hooks)')
@@ -2581,6 +2621,7 @@ def adapter_header(manifest, mask):
     colony_batch = colony_batch_literal(ident, manifest, mask, lines)
     write_watch = country_write_watch_literal(ident, manifest, mask, lines)
     path_cache = path_cache_literal(ident, manifest, mask, lines)
+    combat = combat_capture_literal(ident, manifest, mask, lines)
     split_enablers = split_enablers_literal(ident, manifest, mask, lines)
     save_sections = save_sections_literal(ident, manifest, mask, lines)
     lines += [f'inline constexpr BuildAdapter {ident}{{',
@@ -2644,7 +2685,8 @@ def adapter_header(manifest, mask):
               f'    {fleet_ceiling_literal(manifest, mask)},',
               f'    {fleet_hibernate_literal(manifest, mask)},',
               f'    {map_end_guard_literal(manifest, mask)},',
-              f'    {isqrt_exact_literal(manifest, mask)}',
+              f'    {isqrt_exact_literal(manifest, mask)},',
+              f'    {combat}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

@@ -39,7 +39,8 @@
     "spam_loops",
     "fleet_ceiling",
     "script_watch",
-    "map_end_guard"
+    "map_end_guard",
+    "combat_capture"
   ],
   "features": {
     "byte_compare": {

@@ -29,7 +29,7 @@ from pathlib import Path
 
 QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "performance accepted"}
 # feature_names.hpp: observer_features and injector_only_features stay off by default.
-OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard"}
+OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "combat_capture"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
 EVIDENCE_GATED = {"piece_research", "piece_detection", "ships_monthly", "lod_cold_regions"}
@@ -62,6 +62,7 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("fleet_ceiling",), "fleet_ceiling.queue_add_routine"),
     (("script_watch",), "script_watch.event_trigger"), (("script_watch",), "script_watch.event_run"),
     (("map_end_guard",), "map_end_guard.merge_task"),
+    (("combat_capture",), "combat_capture.step"),
     (("spam_guard",), "spam_guard.ethics_repair.entry"), (("spam_guard",), "spam_guard.ethics_repair.pass_routine"),
     (("mimalloc_heap",), "mimalloc_heap.malloc_base"), (("mimalloc_heap",), "mimalloc_heap.calloc_base"),
     (("mimalloc_heap",), "mimalloc_heap.realloc_base"), (("mimalloc_heap",), "mimalloc_heap.free_base"),
@@ -178,6 +179,8 @@ WRITES: list[tuple[str, str, int | None]] = [
     # The save sections' mid-routine runs, inside the gamestate writer. The watch's `save` writes the
     # same runs; the DLL refuses it beside the split, so they are listed once.
     ("save_split", "save_sections.sections[*]", None),
+    # The combat capture's int3 bytes: one per indirect call site, written only while the combat step runs.
+    ("combat_capture", "combat_capture.sites[*]", 1),
     # Call redirects: `call [rax+disp32]` is six bytes.
     ("tooltip_cache", "tooltip_cache.handler_site", 6),
     ("tooltip_cache", "tooltip_cache.idler_site", 6),
