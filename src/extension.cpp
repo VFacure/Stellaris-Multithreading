@@ -324,7 +324,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         !smt::spam_loops_match(base,build->spam_guard))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Fleet ceiling: the queue command's execute and the routines that prove its layouts. Its day is the weekly AI's.
+    // Fleet ceiling: the queue add it hooks and the routines that prove its layouts. Its day is the weekly AI's.
     if((config.features2&smt::bit(smt::Feature2::fleet_ceiling)) &&
        (!build->weekly_ai.game_state_global_rva || !smt::fleet_ceiling_routines_match(base,build->fleet_ceiling))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
@@ -733,9 +733,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         world.allowed=[](void*) { return smt::armed_multiplayer_state()==smt::MultiplayerState::single_player; };
         world.context=&fleet_game;
         smt::configure_fleet_ceiling(base,build->fleet_ceiling,fleet.naval_capacity,world);
-        void* execute=base+build->fleet_ceiling.execute.rva;
-        if(MH_CreateHook(execute,reinterpret_cast<void*>(&smt::queue_command_execute_entry),
-                         reinterpret_cast<void**>(&smt::original_queue_command_execute))!=MH_OK || MH_QueueEnableHook(execute)!=MH_OK)
+        void* add=base+build->fleet_ceiling.queue_add_routine.rva;
+        if(MH_CreateHook(add,reinterpret_cast<void*>(&smt::queue_add_entry),
+                         reinterpret_cast<void**>(&smt::original_queue_add))!=MH_OK || MH_QueueEnableHook(add)!=MH_OK)
             return smt::hook_error;
     }
     if(config.features2&smt::bit(smt::Feature2::script_watch)) {

@@ -7,11 +7,13 @@
 // `[fleet_ceiling] naval_capacity` in stellaris_mt.ini; 0 turns it off). The engine's own value is the one the save
 // stores as `used_naval_capacity`.
 //
-// Where it acts. The player's shipyard and the AI both start a ship by one command, the one that adds a buildable to a
-// construction queue (research/Fleet Ceiling.md). Its execute is hooked. When the buildable is a military ship (a new
-// ship, a federation or galactic community ship, or a reinforcement of a fleet) and its country already uses the ceiling
-// or more, the execute is not run: nothing is queued and nothing is paid, because the queue add pays the cost. The
-// command keeps the buildable and frees it with itself.
+// Where it acts. Every way of starting a ship ends in one engine routine, the one that adds a buildable to a construction
+// queue and pays for it (research/Fleet Ceiling.md): the player's shipyard and the AI's orders through their command,
+// and the fleet templates' reinforcements directly. That routine is hooked. When the buildable is a military ship (a new
+// ship, a federation or galactic community ship, or a reinforcement) and its paying country's used naval capacity plus
+// the military ships it already has queued reaches the ceiling, the routine is not run: nothing is queued or paid, and
+// the buildable is deleted the engine's way. Queued ships count because the engine's used capacity counts finished
+// ships only: a country just below the ceiling could otherwise queue twenty ships at once and finish far above it.
 // - Science and construction ships are ship buildables too; they pass, because their ship size uses no naval capacity.
 //   Colony ships, upgrades, defence platforms, armies, buildings and every other buildable pass.
 // - Ships already built are never touched. Ships already in a queue when the country reaches the ceiling finish.
@@ -35,13 +37,14 @@ void configure_fleet_ceiling(unsigned char* base, const FleetCeilingLayout& layo
 // The routine and the layouts it relies on hold their reviewed bytes.
 bool fleet_ceiling_routines_match(const unsigned char* base, const FleetCeilingLayout& layout) noexcept;
 
-using QueueCommandExecute = void* (*)(void* command, void* result);
-extern QueueCommandExecute original_queue_command_execute;
-void* queue_command_execute_entry(void* command, void* result);
+// The queue add: (queue, result id, paying country, slot holding the buildable it takes).
+using QueueAdd = void* (*)(void* queue, void* result, void* country, void** buildable_slot);
+extern QueueAdd original_queue_add;
+void* queue_add_entry(void* queue, void* result, void* country, void** buildable_slot);
 
 enum class FleetVerdict : std::uint8_t { pass_not_military, pass_civilian, pass_no_country, pass_under, pass_off, block };
-// What the hook decides for one command (tests call it directly).
-FleetVerdict fleet_ceiling_verdict(void* command) noexcept;
+// What the hook decides for one buildable and its paying country (tests call it directly).
+FleetVerdict fleet_ceiling_verdict(std::uintptr_t country, std::uintptr_t buildable) noexcept;
 struct FleetCeilingTotals { std::uint64_t commands, military, blocked, civilian, countries_logged; };
 FleetCeilingTotals fleet_ceiling_totals() noexcept;
 }

@@ -59,7 +59,7 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("tick_batch",), "tick_batch.check_tick"),
     (("frame_day_batch",), "frame_day_batch.tick_runner"),
     # The spam guard: each guarded operation's entry and its per-pass routine.
-    (("fleet_ceiling",), "fleet_ceiling.execute"),
+    (("fleet_ceiling",), "fleet_ceiling.queue_add_routine"),
     (("script_watch",), "script_watch.event_trigger"), (("script_watch",), "script_watch.event_run"),
     (("map_end_guard",), "map_end_guard.merge_task"),
     (("spam_guard",), "spam_guard.ethics_repair.entry"), (("spam_guard",), "spam_guard.ethics_repair.pass_routine"),

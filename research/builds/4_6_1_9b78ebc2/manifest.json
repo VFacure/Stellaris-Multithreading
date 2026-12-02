@@ -38798,6 +38798,21 @@
       "sha256": "a9b3dbc24cb2c50e1f7e24a2ca347cb13f2cb7832ca16cb2be75c716378db39d"
     },
     "queue_add": "0x89a960",
+    "queue_add_routine": {
+      "rva": "0x89a960",
+      "size": 442,
+      "sha256": "4825195c0e3b0fb0d57b25a2555cf07ea03cfca2cd64debd7bf50ebf8e89febc"
+    },
+    "item_payment": {
+      "rva": "0x89b490",
+      "size": 913,
+      "sha256": "5f13023fc16838be7262f07a7969c9808dcdbc13256de08260e6e55010a0fd58"
+    },
+    "item_registry_rva": "0x334cf38",
+    "item_id_in_item": "0x8",
+    "item_buildable_offset": "0x18",
+    "item_country_offset": "0x24",
+    "null_buildable_rva": "0x334afd0",
     "buildable_offset": "0x20",
     "type_slot": "0x80",
     "country_id_offset": "0x28",

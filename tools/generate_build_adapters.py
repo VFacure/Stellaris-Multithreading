@@ -1959,7 +1959,9 @@ def script_watch_literal(manifest, mask):
 
 
 # The fleet ceiling (src/fleet_ceiling.hpp); tools/fleet_ceiling.py proves every value.
-FLEET_CEILING_ROUTINES = ('execute', 'used_naval_proof', 'max_capacity', 'ship_queue_hook', 'naval_stat')
+FLEET_CEILING_ROUTINES = ('execute', 'used_naval_proof', 'max_capacity', 'ship_queue_hook', 'naval_stat',
+                          'queue_add_routine', 'item_payment')
+FLEET_CEILING_ITEM_SIZES = ('item_id_in_item', 'item_buildable_offset', 'item_country_offset')
 FLEET_CEILING_SIZES = ('buildable_offset', 'type_slot', 'country_id_offset', 'country_id_in_country', 'used_naval_offset',
                        'embedded_offset', 'design_slot', 'stage_index_offset', 'stages_offset', 'stage_count_offset',
                        'stage_stride', 'stage_size_offset', 'size_usage_offset', 'registry_count_offset',
@@ -1994,8 +1996,11 @@ def fleet_ceiling_literal(manifest, mask):
     routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
     sizes = ','.join(str(f[k]) if isinstance(f[k], int) else f[k] for k in FLEET_CEILING_SIZES)
     tokens = ','.join(f['tokens'][k] for k in FLEET_CEILING_TOKENS)
-    return ('{' + ','.join(routine(f[k]) for k in FLEET_CEILING_ROUTINES) + f',{f["country_registry_rva"]},'
-            f'{f["fallback_country_rva"]},' + sizes + ',{' + tokens + f'}},{f["fixed_point_one"]}}}')
+    items = ','.join(f[k] for k in FLEET_CEILING_ITEM_SIZES)
+    return ('{' + ','.join(routine(f[k]) for k in FLEET_CEILING_ROUTINES[:5]) + f',{f["country_registry_rva"]},'
+            f'{f["fallback_country_rva"]},' + sizes + ',{' + tokens + f'}},{f["fixed_point_one"]},' +
+            ','.join(routine(f[k]) for k in FLEET_CEILING_ROUTINES[5:]) + f',{f["item_registry_rva"]},' + items +
+            f',{f["null_buildable_rva"]}' + '}')
 
 
 # Fleet hibernation (src/fleet_hibernate.hpp); tools/fleet_hibernate.py proves every value.

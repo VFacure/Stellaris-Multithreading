@@ -139,6 +139,47 @@ def derive(image: Image) -> dict:
         raise Problem('the command execute does not hold the expected loads')
     queue_add = calls_add[-1].operands[0].imm
 
+    # 1b. The construction items, from the queue add: the item registry (`mov r8, [rip+X]` before `cmp [rbx+8], edx`),
+    # the buildable an item holds (`mov rcx, [rbx+0x18]` right after the payment call) and, in the payment routine, the
+    # paying country's id the item keeps (`mov eax, [r13+0x20]; mov [r12+X], eax`).
+    qsize = routine_of(image, queue_add)[1]
+    qins = disasm(image, queue_add, qsize)
+    item_registry = item_id_in_item = item_buildable = pay_routine = None
+    for k, i in enumerate(qins):
+        if i.mnemonic == 'mov' and i.op_str.startswith('r8, qword ptr [rip') and item_registry is None:
+            for j in qins[k:k + 24]:
+                if j.mnemonic == 'cmp' and j.op_str.endswith(', edx') and mem(j.operands[0]):
+                    item_registry = i.address + i.size + i.operands[1].mem.disp
+                    item_id_in_item = j.operands[0].mem.disp
+                    break
+        if item_registry is not None and pay_routine is None and i.mnemonic == 'call' and \
+                i.operands[0].type == capstone.CS_OP_IMM and k + 1 < len(qins):
+            nxt = qins[k + 1]
+            if nxt.mnemonic == 'mov' and nxt.op_str.startswith('rcx, qword ptr [rbx + '):
+                pay_routine, item_buildable = i.operands[0].imm, nxt.operands[1].mem.disp
+    if None in (item_registry, item_id_in_item, item_buildable, pay_routine):
+        raise Problem('the queue add does not hold the item registry and the item layout')
+    # The queue add takes the buildable out of the slot r9 points at (`mov rax, [r14]; mov [r14], 0` with r14 = r9) and
+    # deletes a leftover through its slot 0 unless it is the engine's null object (`cmp rcx, [rip+X]`).
+    takes = any(a.mnemonic == 'mov' and a.op_str == 'r14, r9' for a in qins[:12]) and \
+        any(a.mnemonic == 'mov' and a.op_str == 'rax, qword ptr [r14]' for a in qins) and \
+        any(a.mnemonic == 'mov' and a.op_str == 'qword ptr [r14], r8' for a in qins)
+    nulls = [a.address + a.size + a.operands[1].mem.disp for a in qins
+             if a.mnemonic == 'cmp' and a.op_str.startswith('rcx, qword ptr [rip')]
+    if not takes or len(set(nulls)) != 1:
+        raise Problem('the queue add does not take the buildable from r9 the reviewed way')
+    null_buildable = nulls[0]
+    item_country = None
+    pins = disasm(image, pay_routine, routine_of(image, pay_routine)[1])
+    for k, i in enumerate(pins[:-1]):
+        if i.mnemonic == 'mov' and i.op_str == 'eax, dword ptr [r13 + 0x20]':
+            j = pins[k + 1]
+            if j.mnemonic == 'mov' and j.op_str.endswith(', eax') and mem(j.operands[0]) and \
+                    j.operands[0].mem.base == capstone.x86.X86_REG_R12:
+                item_country = j.operands[0].mem.disp
+    if item_country is None:
+        raise Problem('the payment routine does not keep the paying country in the item')
+
     # 2. The military types' token ids.
     first = string_rva(image, b'buildable_ship')
     reg_refs = rip_refs(image, first)
@@ -253,7 +294,11 @@ def derive(image: Image) -> dict:
         raise Problem('the naval capacity stat does not read the ship size usage')
 
     return dict(
-        execute=routine_record(image, execute), queue_add=hex(queue_add), buildable_offset=hex(buildable_offset),
+        execute=routine_record(image, execute), queue_add=hex(queue_add), queue_add_routine=routine_record(image, queue_add),
+        item_payment=routine_record(image, pay_routine), item_registry_rva=hex(item_registry),
+        item_id_in_item=hex(item_id_in_item), item_buildable_offset=hex(item_buildable),
+        item_country_offset=hex(item_country), null_buildable_rva=hex(null_buildable),
+        buildable_offset=hex(buildable_offset),
         type_slot=hex(type_slot), country_id_offset=hex(country_id_offset), country_registry_rva=hex(registry),
         country_id_in_country=hex(id_in_country), fallback_country_rva=hex(fallback),
         tokens={k: hex(v) for k, v in tokens.items()}, used_naval_offset=hex(used_offset),

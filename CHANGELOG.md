@@ -13,6 +13,16 @@ public release.
 
 ## 1.3 (unreleased)
 
+- **The fleet ceiling no longer leaks.** In a 75-year test game, 11 AI empires ended above 4,000 naval capacity (up to
+  6,091), and two causes were found in the saves.
+  - An empire just below 4,000 could queue 15 to 22 warships at once. Every order passed, because the engine's used
+    capacity counts finished ships only, and the ships then finished far above the ceiling. The ceiling now adds the
+    military ships the empire already has in its construction queues.
+  - Fleet templates queue their reinforcements without the order the ceiling watched. The ceiling now sits on the one
+    routine every way of queueing ends in: the player's shipyard, the AI's orders and the templates' reinforcements alike.
+  - A refused order is still never queued or paid for. Ships already built or already queued stay, and ships that
+    events create still pass.
+
 - **Idle AI fleets sleep (`fleet_hibernate`, on by default).** A ship of an AI fleet skips its daily self-update and its
   repair on the off days of its empire's week, and runs them on the empire's weekday, the day the weekly AI plans. It
   sleeps only while all of these hold:

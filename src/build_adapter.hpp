@@ -605,6 +605,14 @@ struct FleetCeilingLayout {
     std::size_t registry_count_offset=0, registry_entries_offset=0, registry_entry_stride=0, registry_entry_object=0;
     std::uint32_t tokens[fleet_ceiling_token_count]{};
     std::int64_t fixed_point_one=0;
+    // The construction items still queued count toward the ceiling: the queue add and its payment routine (hash-checked
+    // proofs), the item registry, and an item's id, buildable and paying country.
+    Routine queue_add_routine, item_payment;
+    std::uintptr_t item_registry_rva=0;
+    std::size_t item_id_in_item=0, item_buildable_offset=0, item_country_offset=0;
+    // The hook is on the queue add itself, the routine every way of queueing a buildable ends in; a refused buildable
+    // is deleted through its slot 0 unless it is the engine's null object at this global.
+    std::uintptr_t null_buildable_rva=0;
 };
 
 // Fleet hibernation (feature fleet_hibernate, second mask word; fleet_hibernate.hpp), proven by tools/fleet_hibernate.py:
