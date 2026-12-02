@@ -20,6 +20,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <array>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -122,6 +124,26 @@ static bool should_sleep(int s) {
     return smt::ai_week_off_day(country(c), false);  // the weekly date rule (tested in weekly_ai_test)
 }
 
+// Why the gate should decide what it decides, in its own order: stale fleet, the owner's own day, combat, moving, damage.
+static smt::SleepReason expected_reason(int s) {
+    using R = smt::SleepReason;
+    const unsigned char* sh = ship(s);
+    const std::uint32_t fid = get<std::uint32_t>(sh + D->ship_fleet_id);
+    if ((fid & 0xffffff) >= fleet_count || get<std::uint32_t>(fleet((int)(fid & 0xffffff)) + D->fleet_id) != fid) return R::stale_fleet;
+    const unsigned char* fl = fleet((int)(fid & 0xffffff));
+    const int c = static_cast<int>(get<std::uint32_t>(fl + D->fleet_owner_id) & 0xffffff);
+    if (c % 7 == 6 || get<std::int32_t>(country(c) + W->at_war_offset) != 0 || !smt::ai_week_off_day(country(c), false)) return R::owner_day;
+    const unsigned char* cb = get<const unsigned char*>(fl + D->fleet_combat);
+    if (get<std::int32_t>(cb + D->combat_count) != 0 && get<std::int32_t>(fl + D->fleet_combat_flag) != 0) return R::combat;
+    if ((get<std::uint32_t>(fl + H->fleet_flags) >> H->fleet_moving_bit) & 1u) return R::moving;
+    if (get<std::int64_t>(sh + D->hull) < get<std::int64_t>(sh + D->hull_max) || get<std::int64_t>(sh + D->armor) < get<std::int64_t>(sh + D->armor_max) ||
+        get<std::int64_t>(sh + D->shield) < get<std::int64_t>(sh + D->shield_max)) return R::damaged;
+    return R::slept;
+}
+
+static std::vector<std::string> log_lines;
+static void capture_line(const char* line) { log_lines.emplace_back(line); }
+
 // A thunk that enters the repair hook with the engine's own return address (the serial update's repair call), whose
 // bytes are replaced, after the byte checks, by `add rsp, 8; ret` so control comes back here.
 using Thunk = std::uintptr_t (*)(void* ship);
@@ -219,10 +241,12 @@ int main(int argc, char** argv) {
     smt::configure_fleet_hibernate(image, *W, *D, *H);
     smt::original_sleep_update = &stub_update;
     smt::original_sleep_repair = &stub_repair;
+    smt::set_fleet_hibernate_sink(&capture_line);
     build_world();
 
     std::vector<int> last_run(ship_count, -1), longest_gap(ship_count, 0);
     std::uint64_t ship_days = 0, slept = 0, toggles = 0;
+    std::vector<std::array<std::uint64_t, smt::sleep_reason_count>> day_reasons(days);
     for (int day = 0; day < days; ++day) {
         put<std::int32_t>(game_state + W->date_offset, W->date_epoch + (1000 + day) * W->hours_per_day);
         // The day's events: a fleet starts moving, one enters combat, a ship is damaged, a country goes to war; each
@@ -241,6 +265,10 @@ int main(int argc, char** argv) {
         std::vector<std::uint8_t> expect(ship_count);
         for (int s = 0; s < ship_count; ++s) {
             expect[s] = should_sleep(s);
+            const smt::SleepReason why = expected_reason(s);
+            check((why == smt::SleepReason::slept) == (expect[s] != 0), "the reason agrees with the policy");
+            check(smt::ship_sleep_reason(ship(s)) == why, "the gate gives each ship's reason");
+            ++day_reasons[day][static_cast<int>(why)];
             update_runs[s] = 0; repair_runs[s] = 0;
         }
         // Task 101 runs on the workers: the update hook on four threads.
@@ -280,6 +308,42 @@ int main(int argc, char** argv) {
 
     const auto totals = smt::fleet_hibernate_totals();
     check(totals.update_skipped == slept && totals.update_skipped + totals.update_run == ship_days, "update counters");
+    for (int r = 0; r < smt::sleep_reason_count; ++r) {
+        std::uint64_t want = 0;
+        for (int day = 0; day < days; ++day) want += day_reasons[day][r];
+        check(totals.reasons[r] == want, "the update hook counts each reason");
+    }
+    check(totals.reasons[static_cast<int>(smt::SleepReason::slept)] == totals.update_skipped, "slept equals the skipped updates");
+    for (int r : {1, 3, 4, 5}) check(totals.reasons[r] > 0, "every awake reason occurred");
+    // The 30-day line. The window opens at the first day read on day 0, after day 0's updates, and closes at the first
+    // read on day 30, after day 30's updates: it holds days 1 to 30's updates, and it is the only line in 42 days.
+    check(log_lines.size() == 1, "one fleet_hibernate line in 42 days");
+    {
+        std::uint64_t asleep = 0, off = 0;
+        for (int day = 1; day <= 30; ++day) {
+            asleep += day_reasons[day][0];
+            off += day_reasons[day][0] + day_reasons[day][3] + day_reasons[day][4] + day_reasons[day][5];
+        }
+        char want[64];
+        std::snprintf(want, sizeof want, "(%llu of %llu)", (unsigned long long)asleep, (unsigned long long)off);
+        const std::string& line = log_lines[0];
+        check(line.rfind("fleet_hibernate ", 0) == 0 && line.find(" (30): ") != std::string::npos && line.find(want) != std::string::npos,
+              "the line covers 30 days and counts that window's ship-days");
+        std::printf("  %s\n", line.c_str());
+    }
+    {
+        smt::FleetHibernateTotals d;
+        d.reasons[0] = 600; d.reasons[1] = 900; d.reasons[2] = 1; d.reasons[3] = 10; d.reasons[4] = 140; d.reasons[5] = 50;
+        d.repair_skipped = 600; d.repair_run = 1101; d.cold_checks = 7; d.cold_sleeps = 3;
+        char line[512];
+        check(smt::fleet_hibernate_window_line(d, 819000, 819029, "2026-12-02 07:30:00", true, line, sizeof line) &&
+              std::string(line) == "fleet_hibernate 2026-12-02 07:30:00 days 819000-819029 (30): AI ships asleep on 75.0% of "
+                                   "ship-days on their empire's off days (600 of 800); awake on an off day: combat 10, moving 140, "
+                                   "damaged 50; on the empire's own day (weekday, war, a player's): 900; stale fleet 1; repair core "
+                                   "skipped 600, ran 1101; cold regions: 7 checks, 3 slept", "the line's text");
+        check(!smt::fleet_hibernate_window_line(smt::FleetHibernateTotals{}, 1, 30, "x", false, line, sizeof line),
+              "an empty window writes nothing");
+    }
     check(slept > 0 && slept < ship_days, "both sleeping and awake ship-days occurred");
     std::printf("fleet hibernation on %s: %d refusals; %llu ship-days over %d days, %llu asleep (%.0f%%), %llu wake events; "
                 "every ship ran at least once a week\n", argv[1], refusals, (unsigned long long)ship_days, days,

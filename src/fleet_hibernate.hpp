@@ -1,5 +1,6 @@
 #pragma once
 #include "build_adapter.hpp"
+#include <cstddef>
 #include <cstdint>
 
 // Feature fleet_hibernate (second mask word, bit 29): idle AI fleets sleep (research/Fleet Plan 1.3.md, F2).
@@ -47,9 +48,28 @@ extern SleepRoutine original_sleep_repair;
 std::uintptr_t sleep_update_entry(void* ship);
 std::uintptr_t sleep_repair_entry(void* ship);
 
+// Why a ship slept or ran its daily update, decided in this order: a stale fleet; the owner's own day (its weekday, at
+// war, a player's, or any day the weekly cadence does not skip); then, on the owner's off day, the first of combat,
+// moving and damage that keeps it awake. ship_sleeps is `ship_sleep_reason == slept`: the same conditions as before.
+enum class SleepReason : std::uint8_t { slept, owner_day, stale_fleet, combat, moving, damaged };
+inline constexpr int sleep_reason_count = 6;
+SleepReason ship_sleep_reason(const unsigned char* ship) noexcept;
+
 struct FleetHibernateTotals {
     std::uint64_t update_skipped = 0, update_run = 0, repair_skipped = 0, repair_run = 0;
     std::uint64_t cold_checks = 0, cold_sleeps = 0;  // lod_cold_regions: at-war ship checks, and the ones that slept
+    // The daily update's calls by reason (indexed by SleepReason); [slept] equals update_skipped.
+    std::uint64_t reasons[sleep_reason_count]{};
 };
 FleetHibernateTotals fleet_hibernate_totals() noexcept;
+
+// The log. Every 30 game days (read from the game on the main thread's repair calls) one line goes to stellaris_mt.log:
+// the share of ship-days asleep on their owners' off days, why the rest of those stayed awake, the ship-days on their
+// owners' own days, and the repair core's calls. A new game state (a load) starts a new window. Rate: one line a month.
+inline constexpr std::int32_t fleet_hibernate_window_days = 30;
+// The window's line from the totals' growth `d` over days first..last, stamped `when`. False when nothing ran.
+bool fleet_hibernate_window_line(const FleetHibernateTotals& d, std::int32_t first_day, std::int32_t last_day, const char* when,
+                                 bool cold_regions, char* out, std::size_t size) noexcept;
+// Where the lines go (tests); null restores stellaris_mt.log.
+void set_fleet_hibernate_sink(void (*sink)(const char* line)) noexcept;
 }
