@@ -128,3 +128,25 @@ Planet Modifiers on both lists, Ancient Cache of Technologies and Ships in Scali
 game's own pirate, paragon and shroud events. Planetary Diversity, Ethics and Civics Classic and most of Ancient Cache
 of Technologies' cost come from decisions and pop triggers, not events (section 6), so the watch will rank them low
 or not at all.
+
+## 8. The sampled section (1.4)
+
+Events are about 1% of script time on a modded game (0.2–1.5 ms a day against about 256 ms), so the watch also
+samples what the main thread is inside.
+
+- **Marks.** The event hooks, the scripted trigger evaluation and the on_action runner mark the calling thread with
+  the object they run (`src/script_mark.hpp`: one packed 64-bit word, restored on the way out). No clock, no table.
+  - **Scripted triggers:** the evaluation is already hooked by `scripted_trigger_cache`; its engine call is marked.
+  - **on_actions:** the runner is already hooked by `pulse_spread`; its engine calls are marked.
+  - When either feature is off, the watch hooks that routine itself, since a routine is hooked once.
+- **The sampler** (`src/script_sampler.cpp`): a hidden thread wakes every 1 ms on a high-resolution waitable timer
+  and adds a tick to the main thread's mark. The latch stops it, and it ends by itself.
+- **Names.** These are proven by `tools/script_watch.py` on each build:
+  - a scripted trigger call site keeps its name in an engine string at +0x40, so its string is at **+0x50** (the
+    factory's assignment);
+  - an on_action's id string is at **+0x20** (the runner reads it there, capacity at +0x38).
+- **Mods.** The index reads `common/scripted_triggers`, `common/scripted_effects` and `common/on_actions` beside
+  `events/`. The last definer of a scripted trigger or effect owns it; an on_action lists every mod that adds to it.
+- **Not covered: scripted effects.** Their call sites forward through six virtual slots to an instantiated block
+  at +0x118. Those slots' argument lists are not proven, so no wrapper is placed there. An effect's time counts in
+  its caller.

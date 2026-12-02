@@ -39303,6 +39303,8 @@
     },
     "trigger_name_offset": "0x20",
     "run_name_offset": "-0x58",
+    "scripted_trigger_name_offset": "0x50",
+    "on_action_name_offset": "0x20",
     "strings": {
       "event.": [
         "0x255d830",

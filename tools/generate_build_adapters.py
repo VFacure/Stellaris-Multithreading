@@ -1948,6 +1948,9 @@ def check_script_watch(build, w):
     check_routine(name + '.event_run', w['event_run'])
     if w['trigger_name_offset'] != '0x20' or w['run_name_offset'] != '-0x58':
         raise SystemExit(f'{name}: the name offsets the DLL reads are +0x20 and -0x58; review tools/script_watch.py')
+    if w.get('scripted_trigger_name_offset') != '0x50' or w.get('on_action_name_offset') != '0x20':
+        raise SystemExit(f'{name}: the sampled names the DLL reads are a call site +0x50 and an on_action +0x20; '
+                         'review tools/script_watch.py')
 
 
 def script_watch_literal(manifest, mask):
@@ -1955,7 +1958,9 @@ def script_watch_literal(manifest, mask):
         return '{}'
     w = manifest['script_watch']
     routine = lambda x: f'{{{x["rva"]},{x["size"]},"{x["sha256"]}"}}'
-    return '{' + routine(w['event_trigger']) + ',' + routine(w['event_run']) + f',{int(w["trigger_name_offset"], 16)},-{int(w["run_name_offset"][1:], 16)}' + '}'
+    return ('{' + routine(w['event_trigger']) + ',' + routine(w['event_run']) +
+            f',{int(w["trigger_name_offset"], 16)},-{int(w["run_name_offset"][1:], 16)}' +
+            f',{int(w["scripted_trigger_name_offset"], 16)},{int(w["on_action_name_offset"], 16)}' + '}')
 
 
 # The fleet ceiling (src/fleet_ceiling.hpp); tools/fleet_ceiling.py proves every value.

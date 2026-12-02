@@ -5,6 +5,14 @@ public release.
 
 ## 1.4 (unreleased)
 
+- **The script watch names events, and sees past them (`script_watch`).**
+  - Every report named its events "(unnamed)" on 4.6: the event's id is the engine's own string type, and the watch
+    read it at the wrong place. Each event, and its mod, is named again.
+  - Events are about 1% of a modded game's script time, so the report adds a sampled section: every millisecond a
+    hidden thread notes which event, scripted trigger or on_action the main thread is in, and the report lists those
+    with the most time per game day and the mods that define them (for an on_action, every mod that adds to it).
+    Scripted effects still count inside their caller.
+
 - **Faster modifier lookups (`modifier_scan`, on by default, exact).** Ships, planets, pops and countries look up their
   modifiers' values through two engine routines that check one modifier per step. Heavily modded games carry long
   modifier lists, and fleet upkeep alone looks them up for every ship on every economy update. Both routines now check

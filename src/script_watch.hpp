@@ -19,9 +19,15 @@
 // id. The mods come from an index of the playset's event files, read (never written) once at start-up on a background
 // thread in the game's own read order (script_watch_mods.hpp); a report written before it is ready names ids only.
 //
-// What it cannot see: whether a run changed anything (that would need every effect's writes compared; not done), and
-// script outside events (decisions, technologies, AI weights: the engine's own profiler names those, see
-// PROFILING.md).
+// Beyond events, a sampled section (script_sampler.hpp): a hidden thread samples every millisecond which script object
+// the main thread is inside (an event, a scripted trigger, an on_action) and the report adds the objects with the most
+// main-thread time per game day, each with its mod. Scripted triggers carry the AI's and the economy's evaluations;
+// on_actions fire most event chains. Hooking costs two stores per call, no clock.
+//
+// What it cannot see: whether a run changed anything (that would need every effect's writes compared; not done);
+// scripted effects on their own (their entry points' arguments are not proven, so they count in their caller); and
+// script the engine runs outside these entries (decisions, technologies, AI weights: the engine's own profiler names
+// those, see PROFILING.md).
 //
 // Overhead: one time stamp pair and one table update per event run or trigger check (tests/script_watch_test.cpp
 // measures it), and the report once per window.
@@ -39,7 +45,22 @@ struct ScriptWatchWorld {
     bool (*mod_of)(const char* event_id, std::string& mod, std::string& workshop_id);
     // True once mod_of can answer; nullptr means always. Until then a report names ids only and says so.
     bool (*mods_ready)();
+    // The sampled section (script_sampler.hpp): where the name string of each marked object is, and who defines a
+    // scripted trigger or on_action (kind "scripted_trigger" / "on_action"). An offset of 0 leaves that kind unnamed.
+    std::ptrdiff_t scripted_trigger_name_offset;   // call site +0x50 (manifest)
+    std::ptrdiff_t on_action_name_offset;          // on_action +0x20 (manifest)
+    bool (*object_mod_of)(const char* kind, const char* name, std::string& mod, std::string& workshop_id);
 };
+
+// The watch's own marks when the feature that already hooks the routine is off (a routine is hooked once): the
+// scripted trigger evaluation (scripted_trigger_cache) and the on_action runner (pulse_spread). With that feature on,
+// its own detour marks the engine call.
+using WatchScriptedTrigger = bool (*)(const void* trigger, void* scope);
+using WatchOnActionRunner = bool (*)(void* unused, void* on_action, void* scope, std::uint32_t mode, void* extra);
+extern WatchScriptedTrigger original_watch_scripted_trigger;
+extern WatchOnActionRunner original_watch_on_action;
+bool watch_scripted_trigger_entry(const void* trigger, void* scope);
+bool watch_on_action_entry(void* unused, void* on_action, void* scope, std::uint32_t mode, void* extra);
 
 using EventRoutine = std::uintptr_t (*)(void*, void*, void*, void*);
 extern EventRoutine original_event_trigger;

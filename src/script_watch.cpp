@@ -2,6 +2,8 @@
 #include "dll_files.hpp"
 #include "build_adapter.hpp"
 #include "build_guard.hpp"
+#include "script_mark.hpp"
+#include "script_sampler.hpp"
 #include <windows.h>
 #include <intrin.h>
 #include <algorithm>
@@ -16,6 +18,8 @@
 namespace smt {
 EventRoutine original_event_trigger = nullptr;
 EventRoutine original_event_run = nullptr;
+WatchScriptedTrigger original_watch_scripted_trigger = nullptr;
+WatchOnActionRunner original_watch_on_action = nullptr;
 
 namespace {
 enum Kind : int { trigger = 0, run = 1 };
@@ -78,7 +82,12 @@ std::uintptr_t timed(void* event, void* scope, void* r8, void* r9, EventRoutine 
     const std::uint64_t outer = child_ticks;
     child_ticks = 0;
     const std::uint64_t start = __rdtsc();
-    const std::uintptr_t result = original(event, scope, r8, r9);
+    std::uintptr_t result;
+    {
+        ScriptMarkScope mark(static_cast<const char*>(event) + name_offset,
+                             kind == trigger ? ScriptKind::event_trigger : ScriptKind::event_run);
+        result = original(event, scope, r8, r9);
+    }
     const std::uint64_t spent = __rdtsc() - start;
     const std::uint64_t self = spent > child_ticks ? spent - child_ticks : 0;
     child_ticks = outer + spent;
@@ -123,8 +132,123 @@ void emit(const char* line) noexcept {
     else append_dll_file_line(L"stellaris_mt_script.log", line);
 }
 
+// The sampler's counts at the window's start (script_sampler.hpp).
+std::unordered_map<std::uint64_t, std::uint64_t> sample_base;
+std::uint64_t sample_base_none = 0, sample_base_total = 0;
+
+void take_sample_base() {
+    const ScriptSample s = script_sample_snapshot();
+    sample_base.clear();
+    for (const ScriptTicks& o : s.objects) sample_base[o.word] = o.ticks;
+    sample_base_none = s.none;
+    sample_base_total = s.total;
+}
+
+// True when [at, at + bytes) lies in committed, readable memory: a marked object may have been freed since (a game
+// loaded over it), so its name is read only after this check.
+bool readable(const void* at, std::size_t bytes) noexcept {
+    const auto* p = static_cast<const unsigned char*>(at);
+    while (bytes) {
+        MEMORY_BASIC_INFORMATION info{};
+        if (!VirtualQuery(p, &info, sizeof info) || info.State != MEM_COMMIT ||
+            (info.Protect & (PAGE_NOACCESS | PAGE_GUARD)) || !(info.Protect & 0xEE))   // 0xEE: any readable protection
+            return false;
+        const auto* end = static_cast<const unsigned char*>(info.BaseAddress) + info.RegionSize;
+        const std::size_t here = static_cast<std::size_t>(end - p);
+        if (here >= bytes) return true;
+        p = end;
+        bytes -= here;
+    }
+    return true;
+}
+
+// The id of a marked object: its MSVC std::string read only where the memory is readable.
+std::string marked_name(const void* object, ScriptKind kind) {
+    std::ptrdiff_t offset = 0;
+    if (kind == ScriptKind::scripted_trigger) offset = world.scripted_trigger_name_offset;
+    else if (kind == ScriptKind::on_action) offset = world.on_action_name_offset;
+    else if (kind != ScriptKind::event_trigger && kind != ScriptKind::event_run) return {};
+    if (kind != ScriptKind::event_trigger && kind != ScriptKind::event_run && !offset) return {};
+    const auto* name = static_cast<const unsigned char*>(object) + offset;
+    if (!readable(name, 0x20)) return {};
+    std::uint64_t size, capacity;
+    std::memcpy(&size, name + 0x10, 8);
+    std::memcpy(&capacity, name + 0x18, 8);
+    if (capacity >= 16) {
+        const unsigned char* text;
+        std::memcpy(&text, name, 8);
+        if (size > 200 || !readable(text, static_cast<std::size_t>(size))) return {};
+    }
+    return script_watch_event_name(name);
+}
+
+const char* kind_word(ScriptKind kind) {
+    switch (kind) {
+        case ScriptKind::event_trigger: return "event trigger";
+        case ScriptKind::event_run: return "event";
+        case ScriptKind::scripted_trigger: return "scripted trigger";
+        case ScriptKind::on_action: return "on_action";
+        default: return "script";
+    }
+}
+
+void write_sampled(double days) {
+    const ScriptSample s = script_sample_snapshot();
+    if (s.total <= sample_base_total || days <= 0) return;
+    const double ms_per_tick = static_cast<double>(s.period_us) / 1000.0;
+    const auto per_day = [&](std::uint64_t ticks) { return static_cast<double>(ticks) * ms_per_tick / days; };
+    // Rows by kind and name: one scripted trigger has a call site per use, all named alike.
+    struct Row { ScriptKind kind; std::string name; std::uint64_t ticks; };
+    std::vector<Row> rows;
+    std::unordered_map<std::string, std::size_t> at;
+    std::uint64_t by_kind[static_cast<int>(ScriptKind::count)] = {};
+    for (const ScriptTicks& o : s.objects) {
+        const auto base = sample_base.find(o.word);
+        const std::uint64_t ticks = o.ticks - (base == sample_base.end() ? 0 : base->second);
+        if (!ticks) continue;
+        const ScriptKind kind = script_mark_kind(o.word);
+        by_kind[static_cast<int>(kind) < static_cast<int>(ScriptKind::count) ? static_cast<int>(kind) : 0] += ticks;
+        std::string name = marked_name(script_mark_object(o.word), kind);
+        if (name.empty()) name = "(unnamed)";
+        const std::string key = std::string(kind_word(kind)) + "\x1f" + name;
+        const auto [it, fresh] = at.try_emplace(key, rows.size());
+        if (fresh) rows.push_back({kind, name, ticks});
+        else rows[it->second].ticks += ticks;
+    }
+    const std::uint64_t total = s.total - sample_base_total, none = s.none - sample_base_none;
+    char line[512];
+    std::snprintf(line, sizeof line,
+                  "  sampled main thread (every %.0f us): %.1f ms a day inside watched script (events %.1f, scripted "
+                  "triggers %.1f, on_actions %.1f), %.1f ms a day outside it; scripted effects count in their caller",
+                  static_cast<double>(s.period_us), per_day(total - none),
+                  per_day(by_kind[static_cast<int>(ScriptKind::event_trigger)] + by_kind[static_cast<int>(ScriptKind::event_run)]),
+                  per_day(by_kind[static_cast<int>(ScriptKind::scripted_trigger)]),
+                  per_day(by_kind[static_cast<int>(ScriptKind::on_action)]), per_day(none));
+    emit(line);
+    std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.ticks > b.ticks; });
+    const bool name_mods = world.mods_ready ? world.mods_ready() : true;
+    for (std::size_t i = 0; i < rows.size() && i < settings.top; ++i) {
+        const Row& r = rows[i];
+        std::string mod, workshop, owner;
+        if (name_mods && r.name != "(unnamed)") {
+            bool known = false;
+            if (r.kind == ScriptKind::event_trigger || r.kind == ScriptKind::event_run)
+                known = world.mod_of && world.mod_of(r.name.c_str(), mod, workshop);
+            else if (world.object_mod_of)
+                known = world.object_mod_of(r.kind == ScriptKind::scripted_trigger ? "scripted_trigger" : "on_action",
+                                            r.name.c_str(), mod, workshop);
+            if (world.mod_of || world.object_mod_of)
+                owner = known ? "  " + mod + (workshop.empty() ? std::string() : " [" + workshop + "]") : "  (mod not known)";
+        }
+        std::snprintf(line, sizeof line, "  %2zu. %-16s %-40s %9.2f ms/day sampled%s", i + 1, kind_word(r.kind),
+                      r.name.c_str(), per_day(r.ticks), owner.c_str());
+        emit(line);
+    }
+}
+
 void start_window(std::int64_t epoch, std::int32_t day) {
     baseline = current();
+    take_sample_base();
     window_epoch = epoch;
     window_first = day;
     window_tsc = __rdtsc();
@@ -184,6 +308,7 @@ void write_report(std::int32_t last_day) {
     };
     list("time per day", [](const Row& a, const Row& b) { return a.ms[0] + a.ms[1] > b.ms[0] + b.ms[1]; });
     list("runs per day", [](const Row& a, const Row& b) { return a.runs[0] + a.runs[1] > b.runs[0] + b.runs[1]; });
+    write_sampled(days);
     reports.fetch_add(1, std::memory_order_relaxed);
 }
 }
@@ -206,7 +331,18 @@ std::string script_watch_event_name(const void* name_object) noexcept {
 bool script_watch_routines_match(const unsigned char* base, const BuildAdapter& build) noexcept {
     const auto& w = build.script_watch;
     const auto matches = [&](const Routine& r) { return r.size && expected_code(base + r.rva, r.size, r.sha256); };
-    return matches(w.event_trigger) && matches(w.event_run) && w.trigger_name_offset == 0x20 && w.run_name_offset == -0x58;
+    return matches(w.event_trigger) && matches(w.event_run) && w.trigger_name_offset == 0x20 && w.run_name_offset == -0x58 &&
+           w.scripted_trigger_name_offset == 0x50 && w.on_action_name_offset == 0x20;
+}
+
+bool watch_scripted_trigger_entry(const void* trigger, void* scope) {
+    ScriptMarkScope mark(trigger, ScriptKind::scripted_trigger);
+    return original_watch_scripted_trigger(trigger, scope);
+}
+
+bool watch_on_action_entry(void* unused, void* on_action, void* scope, std::uint32_t mode, void* extra) {
+    ScriptMarkScope mark(on_action, ScriptKind::on_action);
+    return original_watch_on_action(unused, on_action, scope, mode, extra);
 }
 
 std::uintptr_t event_trigger_entry(void* event, void* scope, void* r8, void* r9) {

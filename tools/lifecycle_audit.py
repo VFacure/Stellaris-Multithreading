@@ -11,7 +11,10 @@ process; a multiplayer session may close the latch; the process exits with every
    an earlier change: started at the first watched save section, it waits in finite steps), and the crash evidence's dump
    thread (`CreateThread` in crash_dump.cpp, an earlier change: started with the DLL, it waits in finite steps for a dump to
    write), and the script watch's mod index thread (`CreateThread` in script_watch_mods.cpp: started once with the
-   feature, it reads the playset's event files, publishes the index and ends; nothing waits for it). A worker never
+   feature, it reads the playset's event files, publishes the index and ends; nothing waits for it), the texture
+   read-ahead (`CreateThread` in asset_read_ahead.cpp), and the script watch's sampler (`CreateThread` in
+   script_sampler.cpp: started with the feature, it wakes every millisecond in finite waits, and a stop event the latch
+   sets ends it; nothing waits for it). A worker never
    joins at exit:
    the process ends them. No other thread starts, and nothing is joined (a join at exit would wait on a thread that waits
    on the game).
@@ -77,9 +80,9 @@ def check(sources):
     creators = {n: len(re.findall(r'\bCreateThread\s*\(', t)) for n, t in code.items()}
     creators = {n: c for n, c in creators.items() if c}
     if creators != {'multiplayer_latch.cpp': 1, 'world_stop.cpp': 1, 'crash_dump.cpp': 1, 'script_watch_mods.cpp': 1,
-                    'asset_read_ahead.cpp': 1}:
+                    'asset_read_ahead.cpp': 1, 'script_sampler.cpp': 1}:
         findings.append('CreateThread must appear once each in multiplayer_latch.cpp, world_stop.cpp, crash_dump.cpp, '
-                        f'script_watch_mods.cpp and asset_read_ahead.cpp, found {creators}')
+                        f'script_watch_mods.cpp, asset_read_ahead.cpp and script_sampler.cpp, found {creators}')
     std_threads = {n: len(re.findall(r'std::thread\s*\(', t)) for n, t in code.items()}
     std_threads = {n: c for n, c in std_threads.items() if c}
     if set(std_threads) != {'parallel_pool.cpp'}:

@@ -9,6 +9,7 @@
 #include "game_epoch.hpp"
 #include "script_watch.hpp"
 #include "script_watch_mods.hpp"
+#include "script_sampler.hpp"
 #include <windows.h>
 #include <intrin.h>
 #include <chrono>
@@ -90,6 +91,16 @@ static bool test_mod_of(const char* id, std::string& mod, std::string& workshop)
     if (std::strncmp(id, "acot_", 5) == 0) { mod = "Ancient Cache of Technologies"; workshop = "1419304439"; return true; }
     return false;
 }
+// Who defines a scripted trigger or an on_action (the sampled section's rows).
+static bool test_object_mod_of(const char* kind, const char* name, std::string& mod, std::string& workshop) {
+    if (!std::strcmp(kind, "scripted_trigger") && std::strncmp(name, "giga_", 5) == 0) {
+        mod = "Gigastructural Engineering & More (4.6)"; workshop = "1121692237"; return true;
+    }
+    if (!std::strcmp(kind, "on_action") && !std::strcmp(name, "on_monthly_pulse_country")) {
+        mod = "Stellaris (base game), Ancient Cache of Technologies"; workshop.clear(); return true;
+    }
+    return false;
+}
 static bool names_ready = true;
 static bool test_mods_ready() { return names_ready; }
 static void configure(std::uint32_t top = 5, std::uint32_t every_days = 30, bool name_mods = true) {
@@ -102,6 +113,9 @@ static void configure(std::uint32_t top = 5, std::uint32_t every_days = 30, bool
     w.trigger_name_offset = 0x20;
     w.run_name_offset = -0x58;
     w.mod_of = name_mods ? &test_mod_of : nullptr;
+    w.scripted_trigger_name_offset = 0x50;   // a scripted trigger call site: its name's string (engine string at +0x40)
+    w.on_action_name_offset = 0x20;          // an on_action: its id's string, as an event's
+    w.object_mod_of = name_mods ? &test_object_mod_of : nullptr;
     w.mods_ready = &test_mods_ready;
     smt::original_event_trigger = &engine_trigger;
     smt::original_event_run = &engine_run;
@@ -230,6 +244,52 @@ static void write(const fs::path& path, const std::string& text) {
 }
 
 static void index_tests(const fs::path& scratch, const fs::path& profiler_mods) {
+    stage = "the sampled section";
+    {
+        // Stand-ins laid out as the engine's: a call site with its name at +0x50, an on_action with its id at +0x20.
+        const auto named = [](Name& n, const char* id) {
+            const std::size_t len = std::strlen(id);
+            if (len < 16) { std::memcpy(n.inline_text, id, len); n.capacity = 15; }
+            else { n.heap = new char[len + 1]; std::memcpy(n.heap, id, len + 1); n.capacity = len; }
+            n.size = len;
+        };
+        struct CallSite { char before[0x50]; Name name; } site{};
+        struct OnAction { char before[0x20]; Name name; } pulse{};
+        named(site.name, "giga_is_megastructure_ok");
+        named(pulse.name, "on_monthly_pulse_country");
+        configure();
+        check(smt::script_sampler_counts_only(), "the sampler's counts");
+        smt::script_sampler_watch(&smt::script_mark_slot());
+        smt::script_marks_on.store(true);
+        today = 200;
+        smt::script_watch_tick();                        // opens the window at day 200
+        for (int day = 200; day < 230; ++day) {
+            today = day;
+            { smt::ScriptMarkScope m(&site, smt::ScriptKind::scripted_trigger);
+              smt::script_sampler_tick(); smt::script_sampler_tick(); smt::script_sampler_tick(); }
+            { smt::ScriptMarkScope m(&pulse, smt::ScriptKind::on_action); smt::script_sampler_tick(); }
+            smt::script_sampler_tick();                  // outside every object
+            smt::script_watch_tick();
+        }
+        today = 230;
+        smt::script_watch_tick();
+        smt::script_marks_on.store(false);
+        std::size_t at = 0;
+        check(has("sampled main thread", &at), "the sampled section is written");
+        check(lines[at].find("scripted triggers 3.0") != std::string::npos && lines[at].find("on_actions 1.0") != std::string::npos &&
+                  lines[at].find("1.0 ms a day outside") != std::string::npos,
+              "its summary: 3 ms a day in the scripted trigger, 1 in the on_action, 1 outside: " + lines[at]);
+        check(at + 2 < lines.size() && lines[at + 1].find("scripted trigger") != std::string::npos &&
+                  lines[at + 1].find("giga_is_megastructure_ok") != std::string::npos &&
+                  lines[at + 1].find("3.00 ms/day sampled") != std::string::npos &&
+                  lines[at + 1].find("Gigastructural Engineering & More (4.6) [1121692237]") != std::string::npos,
+              "the scripted trigger leads, named, with its mod: " + lines[at + 1]);
+        check(lines[at + 2].find("on_monthly_pulse_country") != std::string::npos &&
+                  lines[at + 2].find("1.00 ms/day sampled") != std::string::npos &&
+                  lines[at + 2].find("Stellaris (base game), Ancient Cache of Technologies") != std::string::npos,
+              "the on_action follows, with every mod that adds to it: " + lines[at + 2]);
+    }
+
     stage = "event ids, descriptors and the mod list";
     const auto ids = smt::event_ids_in("\xEF\xBB\xBFnamespace = alpha\n# id = commented.1\ncountry_event = {\n  id = Alpha.1\n"
                                        "  option = { id = nested }\n}\nplanet_event = { id = \"alpha.2\" desc = \"x { y\" }\n"
@@ -255,6 +315,12 @@ static void index_tests(const fs::path& scratch, const fs::path& profiler_mods) 
     write(workshop / "222" / "events" / "z_late.txt", "country_event = { id = BASE.1 }\n");        // read last: wins base.1
     write(docs / "mod" / "local" / "events" / "m.txt", "pop_event = { id = local.1 }\n");
     write(docs / "mod" / "stemmed" / "events" / "s.txt", "pop_event = { id = stem.1 }\n");
+    write(game / "common" / "scripted_triggers" / "00_base.txt", "base_trigger = { always = yes }\nshared_trigger = { always = no }\n");
+    write(workshop / "111" / "common" / "scripted_triggers" / "zz_first.txt", "@var = 3\nshared_trigger = { always = yes }\n");
+    write(game / "common" / "scripted_effects" / "00_effects.txt", "base_effect = { add_resource = { energy = 1 } }\n");
+    write(game / "common" / "on_actions" / "00_on_actions.txt", "on_monthly_pulse = { events = { base.1 } }\n");
+    write(workshop / "222" / "common" / "on_actions" / "x_more.txt", "on_monthly_pulse = { events = { second.1 } }\n"
+                                                                     "on_game_start = { events = { second.1 } }\n");
     write(docs / "mod" / "ugc_111.mod", "name=\"First\"\npath=\"" + (workshop / "111").generic_string() + "\"\nremote_file_id=\"111\"\n");
     write(docs / "mod" / "ugc_222.mod", "name=\"Second\"\npath=\"" + (workshop / "222").generic_string() + "\"\nremote_file_id=\"222\"\n");
     write(docs / "mod" / "local.mod", "name=\"Local\"\npath=\"mod/local\"\n");                    // relative to the user folder
@@ -274,6 +340,21 @@ static void index_tests(const fs::path& scratch, const fs::path& profiler_mods) 
     check(owner("deep.1") == "Stellaris (base game)" && owner("not_read.1") == "-", "every .txt at any depth, nothing else");
     check(owner("local.1") == "Local" && owner("stem.1") == "Stemmed", "a relative path, and a descriptor without one");
     check(index.mods.size() == 5 && index.mods[1].workshop_id == "111" && index.mods[3].workshop_id.empty(), "mods and Workshop ids");
+    const auto object_owner = [&](const char* key) {
+        const auto it = index.object_owner.find(key);
+        return it == index.object_owner.end() ? std::string("-") : index.mods[it->second].name;
+    };
+    check(object_owner("scripted_trigger:base_trigger") == "Stellaris (base game)" &&
+              object_owner("scripted_trigger:shared_trigger") == "First" && object_owner("scripted_trigger:@var") == "-",
+          "scripted triggers: the last definer wins, variables are not keys");
+    check(object_owner("scripted_effect:base_effect") == "Stellaris (base game)", "scripted effects are indexed");
+    const auto pulse = index.contributors.find("on_action:on_monthly_pulse");
+    check(pulse != index.contributors.end() && pulse->second.size() == 2 && index.mods[pulse->second[0]].name == "Stellaris (base game)" &&
+              index.mods[pulse->second[1]].name == "Second",
+          "an on_action keeps every mod that adds to it, in read order");
+    check(smt::top_level_keys_in("a = { b = { c = 1 } }\n@x = 2\nd = { }\ninline_script = { }\n") ==
+              std::vector<std::string>{"a", "d"},
+          "top-level keys: nested blocks, variables and inline scripts are not keys");
     check(index.warnings.size() == 3, "a zip, a missing folder and a missing descriptor are warnings, not stops: " +
                                           std::to_string(index.warnings.size()));
 
@@ -296,6 +377,7 @@ int main(int argc, char** argv) {
     std::printf("PASS: script watch: per-event runs and self time (a chain counted once), the report every 30 game days ranked "
                 "by time and by runs with each event's mod (ids only, said so, until the names are read), a load restarting "
                 "the window; the mod index (load order, same-path replacement, read order, relative paths, zip and missing "
-                "mods) and profiler/'s fixture owners. Game not launched.\n");
+                "mods) and profiler/'s fixture owners; the sampled section naming a scripted trigger and an on_action with "
+                "their mods, and the scripted trigger, effect and on_action index. Game not launched.\n");
     return 0;
 }

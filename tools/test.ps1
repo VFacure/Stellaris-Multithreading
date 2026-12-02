@@ -159,6 +159,8 @@ try {
     # Script watch: synthetic events, the report, the mod index and the overhead; the engine routines are proven by
     # tools\script_watch.py on each build (manifest check).
     Invoke-RecordedTest 'script watch: per-event runs and self time, the report every 30 game days by time and by runs with the mod of each event, a load restarting the window, the overhead, the mod index and the profiler fixture owners' "$out\script_watch_test.exe" @("$out", "$projectRoot\profiler\tests\fixtures\mods") 'script_watch'
+    # The script watch's sampled section: marks, the 1 ms sampler thread and its shares, the cost of one mark.
+    Invoke-RecordedTest 'script sampler: marks nest and restore, ticks land on the innermost object, the sampler thread gives the right shares and stops, one mark is cheap' "$out\script_sampler_test.exe" @() 'script_watch'
     # Map end guard: fixture from tools\map_end_guard.py --fixture (the engine's merge task).
     Invoke-RecordedTest 'map end guard: the engine merge task on healthy sets, a set with no end marker faulting unguarded (the new-game crash) and merging exactly its ids through the guard' "$out\map_end_guard_test.exe" @($BuildId, "$FixtureDirectory\map_end_guard.bin") 'map_end_guard'
     # Texture read-ahead: fixture from tools\asset_read_ahead.py --fixture (the texture load and the file calls).

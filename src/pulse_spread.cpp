@@ -1,5 +1,6 @@
 #include "pulse_spread.hpp"
 #include "build_guard.hpp"
+#include "script_mark.hpp"
 #include "parallel_guard.hpp"
 #include "weekly_ai.hpp"
 #include <atomic>
@@ -73,7 +74,10 @@ void fire(unsigned char* country, std::size_t slot) noexcept {
     store<std::uint32_t>(scope + bound.scope_id_offset, id_of(country));
     store<std::uint64_t>(scope + bound.scope_id_offset + 4, 0);
     store<std::uint64_t>(scope + bound.scope_id_offset + 12, 0);
-    original_on_action_runner(load<void*>(country + bound.country_type_offset), on_action, scope, 0, nullptr);
+    {
+        ScriptMarkScope mark(on_action, ScriptKind::on_action);
+        original_on_action_runner(load<void*>(country + bound.country_type_offset), on_action, scope, 0, nullptr);
+    }
     reinterpret_cast<Dtor>(const_cast<unsigned char*>(image + bound.scope_dtor.rva))(scope);
     fired.fetch_add(1, std::memory_order_relaxed);
 }
@@ -132,6 +136,7 @@ bool on_action_runner_entry(void* unused, void* on_action, void* scope, std::uin
             return false;  // what the runner returns for an empty on_action; both sites ignore it
         }
     }
+    ScriptMarkScope mark(on_action, ScriptKind::on_action);
     return original_on_action_runner(unused, on_action, scope, mode, extra);
 }
 

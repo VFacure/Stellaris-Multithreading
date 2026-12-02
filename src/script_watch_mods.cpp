@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 #include <map>
 #include <utility>
 
@@ -223,6 +224,26 @@ std::vector<std::string> event_ids_in(std::string_view text) {
     return ids;
 }
 
+std::vector<std::string> top_level_keys_in(std::string_view text) {
+    std::vector<std::string> keys;
+    const auto tokens = tokens_of(without_bom(text));
+    int depth = 0;
+    for (std::size_t k = 0; k < tokens.size(); ++k) {
+        const Token& t = tokens[k];
+        if (depth == 0 && t.kind == Kind::word && k + 2 < tokens.size() && tokens[k + 1].kind == Kind::equals &&
+            tokens[k + 2].kind == Kind::open) {
+            const std::string_view name = t.text;
+            if (name.front() != '@' && name != "namespace" && name != "inline_script") keys.push_back(lower(strip_quotes(name)));
+            ++depth;
+            k += 2;
+            continue;
+        }
+        if (t.kind == Kind::open) ++depth;
+        else if (t.kind == Kind::close && depth > 0) --depth;
+    }
+    return keys;
+}
+
 std::unordered_map<std::string, std::string> read_mod_descriptor(std::string_view text) {
     std::unordered_map<std::string, std::string> fields;
     int depth = 0;
@@ -280,6 +301,8 @@ EventModIndex build_event_mod_index(const std::wstring& documents, const std::ws
         index.mods.push_back(std::move(mod));
         std::vector<std::pair<std::string, std::wstring>> files;
         list_files(join(root, L"events"), "events", files);
+        for (const char* folder : {"scripted_triggers", "scripted_effects", "on_actions"})
+            list_files(join(join(root, L"common"), wide(folder)), std::string("common") + '/' + folder, files);
         for (auto& [relative, path] : files) {
             std::string key = lower(relative);
             if (is_event_file(key)) live[std::move(key)] = {slot, std::move(path)};
@@ -322,7 +345,24 @@ EventModIndex build_event_mod_index(const std::wstring& documents, const std::ws
             continue;
         }
         ++index.files;
-        for (std::string& id : event_ids_in(text)) index.owner[std::move(id)] = owner.first;
+        // The folder a file came from (its relative path starts "<folder>/"; the path text is built here, not written
+        // out, so the binary names no script path: tools/i3_audit.py).
+        const auto under = [&](std::initializer_list<const char*> parts) {
+            std::string prefix;
+            for (const char* part : parts) { prefix += part; prefix += '/'; }
+            return relative.rfind(prefix, 0) == 0;
+        };
+        if (under({"events"})) {
+            for (std::string& id : event_ids_in(text)) index.owner[std::move(id)] = owner.first;
+        } else if (under({"common", "on_actions"})) {
+            for (const std::string& key : top_level_keys_in(text)) {
+                auto& mods = index.contributors["on_action:" + key];
+                if (std::find(mods.begin(), mods.end(), owner.first) == mods.end()) mods.push_back(owner.first);
+            }
+        } else {
+            const char* kind = under({"common", "scripted_triggers"}) ? "scripted_trigger:" : "scripted_effect:";
+            for (const std::string& key : top_level_keys_in(text)) index.object_owner[kind + key] = owner.first;
+        }
     }
     return index;
 }
@@ -333,6 +373,24 @@ void start_event_mod_index() noexcept {
 }
 
 bool event_mod_index_ready() noexcept { return built.load(std::memory_order_acquire) != nullptr; }
+
+bool script_object_mod_of(const char* kind, const char* name, std::string& mod, std::string& workshop_id) {
+    const EventModIndex* index = built.load(std::memory_order_acquire);
+    if (!index || !kind || !name) return false;
+    const std::string key = std::string(kind) + ":" + lower(name);
+    if (const auto it = index->object_owner.find(key); it != index->object_owner.end()) {
+        mod = index->mods[it->second].name;
+        workshop_id = index->mods[it->second].workshop_id;
+        return true;
+    }
+    const auto it = index->contributors.find(key);
+    if (it == index->contributors.end() || it->second.empty()) return false;
+    mod.clear();
+    workshop_id.clear();
+    for (const std::size_t m : it->second) mod += (mod.empty() ? "" : ", ") + index->mods[m].name;
+    if (it->second.size() == 1) workshop_id = index->mods[it->second.front()].workshop_id;
+    return true;
+}
 
 bool event_mod_of(const char* event_id, std::string& mod, std::string& workshop_id) {
     const EventModIndex* index = built.load(std::memory_order_acquire);

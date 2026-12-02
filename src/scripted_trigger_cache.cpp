@@ -1,6 +1,7 @@
 #include "scripted_trigger_cache.hpp"
 #include "ai_weight_cache.hpp"
 #include "build_guard.hpp"
+#include "script_mark.hpp"
 #include <atomic>
 #include <cstring>
 #include <memory>
@@ -10,6 +11,11 @@ namespace smt {
 ScriptedTriggerEvaluate original_scripted_trigger = nullptr;
 
 namespace {
+// The engine's evaluation, marked for the script watch's sampler (script_mark.hpp; a no-op unless it runs).
+bool engine_evaluation(const void* trigger, void* scope) {
+    ScriptMarkScope mark(trigger, ScriptKind::scripted_trigger);
+    return original_scripted_trigger(trigger, scope);
+}
 struct Key {
     const void* trigger;
     AiScopeKey scope;
@@ -57,16 +63,16 @@ bool scripted_trigger_routine_matches(const unsigned char* base, const BuildAdap
 
 bool scripted_trigger_entry(const void* trigger, void* scope) {
     const std::uint64_t update = ai_update_open();
-    if (!update) return original_scripted_trigger(trigger, scope);
+    if (!update) return engine_evaluation(trigger, scope);
     Key key;
     if (!ai_scope_key(scope, key.scope)) {
         tally(passed);
-        return original_scripted_trigger(trigger, scope);
+        return engine_evaluation(trigger, scope);
     }
     key.trigger = trigger;
     if (!memory) {
         memory.reset(new (std::nothrow) Set[scripted_trigger_sets]());
-        if (!memory) return original_scripted_trigger(trigger, scope);
+        if (!memory) return engine_evaluation(trigger, scope);
     }
     const std::uint64_t hashed = hash(key);
     Set& set = memory[hashed % scripted_trigger_sets];
@@ -79,7 +85,7 @@ bool scripted_trigger_entry(const void* trigger, void* scope) {
             return entry.holds;
         }
     }
-    const bool holds = original_scripted_trigger(trigger, scope);
+    const bool holds = engine_evaluation(trigger, scope);
     // The evaluation may have asked other scripted triggers, which may have filled this place meanwhile; it is replaced.
     place->key = key;
     place->update = update;

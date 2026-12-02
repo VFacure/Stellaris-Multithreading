@@ -38,6 +38,9 @@ from extract_test_kernels import externals
 
 HOLDER, STRING_IN_HOLDER, RUN_THIS = 0x10, 0x10, 0x78
 NAME = HOLDER + STRING_IN_HOLDER   # 0x20: the MSVC string both hooks key on and read
+# The sampled names: a scripted trigger call site keeps its name in an engine string at +0x40 (string at +0x50); an
+# on_action keeps its id as an event does (string at +0x20).
+TRIGGER_HOLDER, ON_ACTION_NAME = 0x40, 0x20
 
 
 def fail(message):
@@ -187,7 +190,46 @@ def run_table_at(binary, text_rva, text, run):
     return False
 
 
-def discover(binary):
+def sampled_names(binary, manifest):
+    """The two offsets the sampled section reads, proven from the instructions of the routines the other features
+    already review: the scripted trigger cache's vtable and the pulse spread's on_action runner."""
+    if 'vtable' not in manifest.get('scripted_trigger_cache', {}) or 'runner' not in manifest.get('pulse_spread', {}):
+        fail('the sampled names need the scripted_trigger_cache and pulse_spread sections: review those first')
+    trigger_vtable = int(manifest['scripted_trigger_cache']['vtable'], 16)
+    runner = manifest['pulse_spread']['runner']
+    text_rva, text = text_section(binary)
+    arr = np.frombuffer(text, dtype=np.uint8)
+    factory = None
+    for k in np.nonzero(arr[:-7] == 0x8d)[0]:
+        k = int(k)
+        if arr[k - 1] not in (0x48, 0x4c) or arr[k + 1] & 0xc7 != 0x05:
+            continue
+        if text_rva + k + 6 + struct.unpack_from('<i', text, k + 2)[0] != trigger_vtable:
+            continue
+        start = text_rva + k - 1
+        after = list(binary.cs.disasm(binary.read(start, 0x40), start))
+        # lea rax, [rip + vtable]; mov [rbx], rax; ...; lea rcx, [rbx + 0x40]; call <assign>
+        if len(after) > 2 and after[1].op_str == 'qword ptr [rbx], rax':
+            calls = [i for i in after if i.mnemonic == 'call']
+            leas = [i for i in after if f'{i.mnemonic} {i.op_str}' == f'lea rcx, [rbx + {TRIGGER_HOLDER:#x}]']
+            if calls and leas and leas[0].address < calls[0].address:
+                factory = calls[0].operands[0].imm
+                break
+    if factory is None:
+        fail('scripted trigger: no factory stores its vtable and assigns a name at +0x40')
+    assign = [f'{i.mnemonic} {i.op_str}' for i in binary.cs.disasm(binary.read(factory, 0x40), factory)]
+    if not any(a.startswith('mov') and a.endswith(f'qword ptr [rcx + {STRING_IN_HOLDER + 0x18:#x}]') for a in assign) or \
+            f'lea rdi, [rcx + {STRING_IN_HOLDER:#x}]' not in assign:
+        fail('scripted trigger: the name assignment does not write an MSVC string 0x10 into the holder')
+    rva, size = int(runner['rva'], 16), runner['size']
+    lines = [f'{i.mnemonic} {i.op_str}' for i in binary.cs.disasm(binary.read(rva, size), rva)]
+    if 'mov rbp, rdx' not in lines or \
+            f'cmp qword ptr [rbp + {ON_ACTION_NAME + 0x18:#x}], 0x10' not in lines or f'lea r9, [rbp + {ON_ACTION_NAME:#x}]' not in lines:
+        fail('on_action runner: the on_action (rdx) is not read as an MSVC string at +0x20')
+    return hex(TRIGGER_HOLDER + STRING_IN_HOLDER), hex(ON_ACTION_NAME)
+
+
+def discover(binary, manifest=None):
     text_rva, text = text_section(binary)
     strings = {s: literal_rvas(binary, s) for s in ('event.', '.trigger', '.immediate', '.after')}
     for s, v in strings.items():
@@ -253,6 +295,8 @@ def discover(binary):
     return dict(note='Checked by tools/script_watch.py (static); see research/Script Watch.md.',
                 event_trigger=routine_record(binary, t_start, t_size), event_run=routine_record(binary, r_start, r_size),
                 trigger_name_offset=hex(NAME), run_name_offset=f'-{RUN_THIS - NAME:#x}',
+                **(dict(zip(('scripted_trigger_name_offset', 'on_action_name_offset'), sampled_names(binary, manifest)))
+                   if manifest else {}),
                 strings={k: [hex(v) for v in vs] for k, vs in strings.items()})
 
 
@@ -269,7 +313,7 @@ def main():
     if not expected:
         parser.error('supply --expected-sha256 or --manifest')
     binary = Binary(args.exe, expected_sha256=expected)
-    found = discover(binary)
+    found = discover(binary, manifest)
     if args.output:
         args.output.write_text(json.dumps(found, indent=2) + '\n', encoding='utf-8', newline='\n')
     if manifest is not None:
@@ -279,7 +323,9 @@ def main():
             print(f'{args.manifest}: script_watch written')
         else:
             have = manifest.get('script_watch')
-            same = have and all(have[k] == found[k] for k in ('event_trigger', 'event_run', 'trigger_name_offset', 'run_name_offset'))
+            same = have and all(have.get(k) == found.get(k) for k in ('event_trigger', 'event_run', 'trigger_name_offset',
+                                                                      'run_name_offset', 'scripted_trigger_name_offset',
+                                                                      'on_action_name_offset'))
             if not same:
                 fail('the manifest differs from the executable (or has no script_watch section); review, then --write')
             print(f'{args.manifest}: script_watch matches')

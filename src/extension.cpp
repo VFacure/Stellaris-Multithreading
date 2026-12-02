@@ -45,6 +45,7 @@
 #include "resource_table_memo.hpp"
 #include "script_watch.hpp"
 #include "script_watch_mods.hpp"
+#include "script_sampler.hpp"
 #include "map_end_guard.hpp"
 #include "isqrt_exact.hpp"
 #include "asset_read_ahead.hpp"
@@ -172,6 +173,7 @@ static bool latch_shut_down(void*) {
         hooks_off=queued && MH_ApplyQueued()==MH_OK;
     }
     if(hooks_off) smt::stop_asset_read_ahead();
+    if(hooks_off) smt::stop_script_sampler();
     if(hooks_off && !defines_back) { if(active&smt::define_tuning) smt::restore_tuned_defines(); defines_back=true; }
     if(hooks_off && !patches_back) {
         std::uint64_t patched=0;
@@ -800,8 +802,30 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         world.run_name_offset=build->script_watch.run_name_offset;
         world.mod_of=&smt::event_mod_of;
         world.mods_ready=&smt::event_mod_index_ready;
+        world.scripted_trigger_name_offset=build->script_watch.scripted_trigger_name_offset;
+        world.on_action_name_offset=build->script_watch.on_action_name_offset;
+        world.object_mod_of=&smt::script_object_mod_of;
         smt::configure_script_watch(watch,world);
         smt::start_event_mod_index();
+        // The sampled section: a hidden thread samples which script object the main thread (this one) is inside. The
+        // scripted trigger evaluation and the on_action runner are marked by the features that already hook them;
+        // when those are off, the watch hooks them itself (a routine is hooked once).
+        smt::start_script_sampler(1000);
+        if(!(config.features2&smt::bit(smt::Feature2::scripted_trigger_cache)) && build->scripted_trigger_cache.evaluate.size &&
+           smt::expected_code(base+build->scripted_trigger_cache.evaluate.rva,build->scripted_trigger_cache.evaluate.size,
+                              build->scripted_trigger_cache.evaluate.sha256)) {
+            void* evaluate=base+build->scripted_trigger_cache.evaluate.rva;
+            if(MH_CreateHook(evaluate,reinterpret_cast<void*>(&smt::watch_scripted_trigger_entry),
+                             reinterpret_cast<void**>(&smt::original_watch_scripted_trigger))!=MH_OK || MH_QueueEnableHook(evaluate)!=MH_OK)
+                return smt::hook_error;
+        }
+        if(!(config.features2&smt::bit(smt::Feature2::pulse_spread)) && build->pulse_spread.runner.size &&
+           smt::expected_code(base+build->pulse_spread.runner.rva,build->pulse_spread.runner.size,build->pulse_spread.runner.sha256)) {
+            void* runner=base+build->pulse_spread.runner.rva;
+            if(MH_CreateHook(runner,reinterpret_cast<void*>(&smt::watch_on_action_entry),
+                             reinterpret_cast<void**>(&smt::original_watch_on_action))!=MH_OK || MH_QueueEnableHook(runner)!=MH_OK)
+                return smt::hook_error;
+        }
         void* trigger=base+build->script_watch.event_trigger.rva;
         void* run=base+build->script_watch.event_run.rva;
         if(MH_CreateHook(trigger,reinterpret_cast<void*>(&smt::event_trigger_entry),

@@ -740,7 +740,9 @@ struct BuildAdapter {
     struct { std::uintptr_t id_table_rva=0, id_count_rva=0; } economic_id_check;
     // Script watch (feature script_watch, second mask word; script_watch.hpp): the engine's event trigger and event run
     // routines, and where each finds the event's id string from its `this`; proven by tools/script_watch.py.
-    struct { Routine event_trigger, event_run; std::ptrdiff_t trigger_name_offset=0, run_name_offset=0; } script_watch;
+    // Then the name offsets of the objects its sampler names: a scripted trigger's call site and an on_action.
+    struct { Routine event_trigger, event_run; std::ptrdiff_t trigger_name_offset=0, run_name_offset=0;
+             std::ptrdiff_t scripted_trigger_name_offset=0, on_action_name_offset=0; } script_watch;
     FleetCeilingLayout fleet_ceiling;
     FleetHibernateLayout fleet_hibernate;
     // Map end guard (feature map_end_guard, second mask word; map_end_guard.hpp): the engine task that merges per-object
