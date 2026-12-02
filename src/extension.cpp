@@ -155,6 +155,10 @@ static bool save_sections_written=false;
 // written. Like the heap hooks it stays for the rest of the process.
 static smt::MidHook link_hook;
 static bool link_written=false;
+// The engine race guards that used to come with mimalloc_heap: the trigger instance lock and the modifier links. They
+// guard engine races (instance_lock.hpp, modifier_links.hpp), not the allocator, so they are installed whenever the
+// build offers their routines with their reviewed bytes, whichever heap the game uses.
+static bool heap_guards=false;
 
 static bool latch_shut_down(void*) {
     static bool hooks_off=false,defines_back=false,patches_back=false;
@@ -166,8 +170,12 @@ static bool latch_shut_down(void*) {
         bool queued=MH_QueueDisableHook(MH_ALL_HOOKS)==MH_OK;
         if(active&smt::mimalloc_heap) {
             const auto& heap=latch_build->mimalloc_heap;
-            for(const smt::Routine* routine:{&heap.malloc_base,&heap.calloc_base,&heap.realloc_base,&heap.free_base,&heap.msize_base,
-                                             &heap.instance_build,&heap.instance_release,&heap.value_release})
+            for(const smt::Routine* routine:{&heap.malloc_base,&heap.calloc_base,&heap.realloc_base,&heap.free_base,&heap.msize_base})
+                queued=queued && MH_QueueEnableHook(latch_base+routine->rva)==MH_OK;
+        }
+        if(heap_guards) {
+            const auto& heap=latch_build->mimalloc_heap;
+            for(const smt::Routine* routine:{&heap.instance_build,&heap.instance_release,&heap.value_release})
                 queued=queued && MH_QueueEnableHook(latch_base+routine->rva)==MH_OK;
         }
         hooks_off=queued && MH_ApplyQueued()==MH_OK;
@@ -306,6 +314,15 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // instance lock and the modifier links.
     if((config.features&smt::mimalloc_heap) && !smt::heap_swap_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // The engine race guards: on whenever the build offers their routines with their reviewed bytes (not only with
+    // mimalloc_heap, which 1.4 turned off by default: without them a new game corrupted the Windows heap).
+    {
+        const auto& heap=build->mimalloc_heap;
+        heap_guards=heap.instance_build.size && heap.instance_release.size && heap.value_release.size &&
+                    heap.link_pass.routine.size && expected_routine(base,heap.instance_build) &&
+                    expected_routine(base,heap.instance_release) && expected_routine(base,heap.value_release) &&
+                    expected_routine(base,heap.link_pass.routine);
     }
     // Fleet intel cache: the intel lookup and the fleet automation searches, all hooked.
     if((config.features&smt::fleet_intel_cache) && !smt::fleet_intel_routines_match(base,*build)) {
@@ -888,6 +905,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         for(const auto& hook:heap_hooks)
             if(MH_CreateHook(base+hook.routine->rva,hook.entry,hook.original)!=MH_OK || MH_QueueEnableHook(base+hook.routine->rva)!=MH_OK)
                 return smt::hook_error;
+    }
+    if(heap_guards) {
+        const auto& heap=build->mimalloc_heap;
         // The engine's shared scripted trigger instances, built on several threads at load, under one lock.
         if(!smt::instance_lock_start([](const char* line) { smt::crash_note(line); })) return smt::system_error;
         const struct { const smt::Routine* routine; void* entry; void** original; } instance_hooks[]={
@@ -1423,7 +1443,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         }
         ai_mid_written=true;
     }
-    if(config.features&smt::mimalloc_heap) {
+    if(heap_guards) {
         if(!smt::apply_mid_hooks(&link_hook,1)) {
             if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
             if(tooltip_redirected) tooltip_redirected=!smt::apply_call_redirects(tooltip_redirects,2,true);

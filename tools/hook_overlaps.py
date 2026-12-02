@@ -73,8 +73,10 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("mimalloc_heap",), "mimalloc_heap.malloc_base"), (("mimalloc_heap",), "mimalloc_heap.calloc_base"),
     (("mimalloc_heap",), "mimalloc_heap.realloc_base"), (("mimalloc_heap",), "mimalloc_heap.free_base"),
     (("mimalloc_heap",), "mimalloc_heap.msize_base"),
-    (("mimalloc_heap",), "mimalloc_heap.instance_build"), (("mimalloc_heap",), "mimalloc_heap.instance_release"),
-    (("mimalloc_heap",), "mimalloc_heap.value_release"),
+    # The engine race guards (trigger instance lock, modifier links): installed whenever the build offers them,
+    # whichever heap the game uses (`heap_guards`, always active).
+    (("heap_guards",), "mimalloc_heap.instance_build"), (("heap_guards",), "mimalloc_heap.instance_release"),
+    (("heap_guards",), "mimalloc_heap.value_release"),
     (("fleet_intel_cache",), "fleet_intel_cache.lookup"), (("fleet_intel_cache",), "fleet_intel_cache.searches[*]"),
     (("income_target_rounds",), "income_target_rounds.scaling"),
     (("mega_afford_cache",), "mega_afford_cache.can_afford"), (("mega_afford_cache",), "mega_afford_cache.find_best"),
@@ -179,8 +181,8 @@ WRITES: list[tuple[str, str, int | None]] = [
     ("galaxy_offscreen_skip", "galaxy_offscreen_skip.run", None),
     # The spam guard's retry loop runs (tools/spam_loops.py).
     ("spam_guard", "spam_guard.loops[*]", None),
-    # The modifier links' run before the link pass's loop, part of mimalloc_heap.
-    ("mimalloc_heap", "mimalloc_heap.link_pass", None),
+    # The modifier links' run before the link pass's loop (the engine race guards, always on).
+    ("heap_guards", "mimalloc_heap.link_pass", None),
     ("numeric_resource_amount", "numeric_fixes.resource_amount.patches[*]", None),
     # The save sections' mid-routine runs, inside the gamestate writer. The watch's `save` writes the
     # same runs; the DLL refuses it beside the split, so they are listed once.
@@ -282,6 +284,7 @@ def unmapped_writes(manifest: dict) -> list[str]:
 
 
 def check(manifest: dict, active: set[str]) -> dict:
+    active = set(active) | {"heap_guards"}   # installed whatever the features (extension.cpp heap_guards)
     problems, refused, shared, notes = [], [], [], []
     hooks: dict[int, list[tuple[tuple[str, ...], str]]] = {}
     sizes: dict[int, int] = {}

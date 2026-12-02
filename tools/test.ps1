@@ -260,6 +260,7 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     # I3: the shipped DLL and loader write no script, defines, localisation or mod file; only the script watch reads the
     # playset's event files, read-only (tools\i3_audit.py).
     Invoke-RecordedTest 'I3 audit: the shipped binaries read and write only their own files and name no script path' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_i3_audit.py", $out)
+    Invoke-RecordedTest 'heap guards: the trigger instance lock and the modifier links install whatever the heap (mimalloc_heap off too)' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_heap_guards.py")
     # A8, first half: the AI, message and save facts research\Main Thread Offload.md rests on (tools\main_thread_offload.py).
     Invoke-RecordedTest 'A8 main-thread map: AI updates on the job system, AI messages discarded, the save sections listed' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_main_thread_offload.py")
     # Delivery (I4): the settings file, the multiplayer latch, the installer on fake game folders, the loader in a

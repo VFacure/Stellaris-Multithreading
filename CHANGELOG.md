@@ -30,6 +30,10 @@ All three are exact: the numbers are the engine's.
     gain not yet measured) and `asset_read_ahead` (its gain is not measured) now start off. Each can still be turned on.
   - `mimalloc_heap` now starts off too: measured on a 61-mod save from 2275, the game ran about 11% slower with it
     (376.5 against 334.0 ms per game day), and the engine bugs behind every load crash found so far showed up under it.
+  - **The engine race guards no longer depend on it.** The trigger instance lock and the modifier link fix used to be
+    installed only with `mimalloc_heap`, so turning the allocator off also dropped them. A new modded game then
+    corrupted the Windows heap (a double free in one of the engine's id sets). Both now install whatever the heap, and
+    a test checks it.
   - The developer tools and the features still waiting for in-game evidence are no longer listed in the settings file
     (they stay available to testers who add them by hand).
   - `stellaris_mt_script.log` is rotated at 5 MB into `stellaris_mt_script.previous.log`, so it no longer grows without
