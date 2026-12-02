@@ -241,7 +241,10 @@ int main() {
     const IMAGE_SECTION_HEADER* engine=section(".engine");
     check(engine!=nullptr,"the model engine code has its own section");
     auto* base=reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr));
-    check(smt::configure_safety_net(base+engine->VirtualAddress,engine->Misc.VirtualSize,2000),"the net installs its handler");
+    // The wait before a thread beside the pass is stepped through instead of waiting longer: far above any pass here, so
+    // "never let through while the fence stands" holds however loaded the machine is. (With 2 s, a pass slowed past 2 s by
+    // other work on the PC let the thread through by design, and the check failed about 1 run in 13.)
+    check(smt::configure_safety_net(base+engine->VirtualAddress,engine->Misc.VirtualSize,120000),"the net installs its handler");
     check(!smt::configure_safety_net(base,1),"the net is configured once");
     smt::allow_parallel_without_guard_for_tests(true);
     check(smt::start_parallel_pool(7)==7,"seven workers beside the calling thread");

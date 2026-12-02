@@ -30,6 +30,7 @@
 #include <cstring>
 #include <random>
 #include <set>
+#include <tuple>
 #include <thread>
 #include <vector>
 #include "ported.hpp"
@@ -851,17 +852,22 @@ int main(int argc, char** argv) {
         for (std::size_t i = 0; i < L->site_count; ++i)
             if (L->sites[i].site != L->route_sites[0].site && L->sites[i].site != L->route_sites[1].site) { other_site = fleet_calls[i]; break; }
         check(smt::configure_path_cache(image, *W, *L, true, true, &test_clock, false, true), "the route throttle configures");
-        // The player's fleet on a route whose path changes with the world.
+        // The player's fleet on a route whose path changes with the world. Each round picks its own, in the world as it
+        // stands: the round before moved the world, and a route chosen before that could have no path at all now (both
+        // paths empty, so equal), which made the witness below fail about 1 run in 20.
         Query q;
-        for (int tries = 0;; ++tries) {
-            check(tries < 1000, "a route whose path depends on the world");
-            q = random_query(0);
-            const std::uint64_t w = world.load();
-            Out a, b; ask(reference, a, q);
-            world = w + 0x1234567; ask(reference, b, q); world = w;
-            if (!same(a, b)) break;
-        }
+        const auto pick_route = [&] {
+            for (int tries = 0;; ++tries) {
+                check(tries < 1000, "a route whose path depends on the world");
+                q = random_query(0);
+                const std::uint64_t w = world.load();
+                Out a, b; ask(reference, a, q);
+                world = w + 0x1234567; ask(reference, b, q); world = w;
+                if (!same(a, b)) return;
+            }
+        };
         for (int r = 0; r < 2; ++r) {
+            pick_route();
             test_now = 90000 + 10000 * r;
             const std::uint64_t kept0 = smt::route_paths_kept(), computed0 = smt::route_paths_computed();
             Out first; ask(routes[r], first, q);
@@ -1174,8 +1180,16 @@ int main(int argc, char** argv) {
             rebuild_change = 0;
             rebuilders[which](writer_arguments[0], writer_arguments[1], writer_arguments[2], writer_arguments[3], writer_arguments[4]);
         };
+        // Forty requests, no two with the same ETA key (the fleet, its goal system, the fourth argument and the mode). The
+        // ETA throttle keys on those alone, by design, so a fleet that moves keeps its drawn ETA inside the age; two random
+        // requests sharing a key but not a start would rightly get one kept path, and failed "every request is the
+        // engine's" about 1 run in 100.
         std::vector<Query> some;
-        for (int k = 0; k < 40; ++k) some.push_back(random_query());
+        std::set<std::tuple<int, const unsigned char*, std::uint32_t, std::int32_t>> eta_keys;
+        while (some.size() < 40) {
+            Query q = random_query();
+            if (eta_keys.insert({q.fleet, q.via, get<std::uint32_t>(q.to.bytes + 0x20), q.mode}).second) some.push_back(q);
+        }
         const auto all_exact = [&](const char* what) {
             // The ETA and route throttles keep a path for eta_max_age_ms by design; the clock moves past it for each phase.
             test_now += L->eta_max_age_ms + 1;

@@ -9,7 +9,10 @@
 // The game state appears only after a short "load", as a loaded save would.
 // Like the real game, it may touch the files (environment, for the test): SMT_FAKE_SAVE_DIR gets a new autosave
 // and loses autosave_old.sav (the game's rotation), SMT_FAKE_SETTINGS is rewritten. SMT_FAKE_STALL_AFTER=<days> stops
-// the date after that many days even while running (a game day that never ends).
+// the date after that many days even while running (a game day that never ends); <run>:<days>:<ms> makes the <run>th
+// run (counting each change from not running to running) advance one day every <ms> milliseconds, whatever the control
+// asks, and stop after <days> of them. The slow, counted days fall inside the kit's timed window however long a busy PC
+// makes the kit take to start reading (at the control's own 25 ms a day, they were over before it looked).
 // While running, the main thread works as the game loop does (it spins rather than sleeps) and a second thread works a
 // quarter of the time, as a worker would, so the kit's CPU measure has a busiest thread to find. SMT_FAKE_THREAD_FILE
 // names a file that gets a line with the main thread's id at each start.
@@ -150,8 +153,18 @@ int wmain(int argc, wchar_t** argv) {
         if (FILE* file = _wfopen(thread_file, L"ab")) { std::fprintf(file, "%lu\n", GetCurrentThreadId()); std::fclose(file); }
     CloseHandle(CreateThread(nullptr, 0, &worker, nullptr, 0, nullptr));
     wchar_t stall_text[32] = {};
-    const long stall_after = GetEnvironmentVariableW(L"SMT_FAKE_STALL_AFTER", stall_text, 32) ? std::wcstol(stall_text, nullptr, 10) : -1;
-    long days = 0;
+    long stall_after = -1, stall_run = 0;   // stall_run 0: count every day
+    unsigned long stall_day_ms = 0;          // the stall run's own day length (0: the control's)
+    if (GetEnvironmentVariableW(L"SMT_FAKE_STALL_AFTER", stall_text, 32)) {
+        wchar_t* colon = std::wcschr(stall_text, L':');
+        if (colon) {
+            stall_run = std::wcstol(stall_text, nullptr, 10);
+            stall_after = std::wcstol(colon + 1, &colon, 10);
+            if (*colon == L':') stall_day_ms = std::wcstoul(colon + 1, nullptr, 10);
+        } else stall_after = std::wcstol(stall_text, nullptr, 10);
+    }
+    long days = 0, runs = 0, run_days = 0;
+    bool was_running = false;
     state.date_hours = 19008000;  // 2200.01.01 in a 360-day calendar
     smt_fake_game_state = &state;
     ULONGLONG last = GetTickCount64();
@@ -171,9 +184,13 @@ int wmain(int argc, wchar_t** argv) {
         }
         const ULONGLONG now = GetTickCount64();
         running = control.rfind("run:", 0) == 0;
+        if (running && !was_running) { ++runs; run_days = 0; }
+        was_running = running;
         if (running) {
-            const unsigned long ms = std::strtoul(control.c_str() + 4, nullptr, 10);
-            if (ms && now - last >= ms && (stall_after < 0 || days < stall_after)) { state.date_hours = state.date_hours + 24; last = now; ++days; }
+            const bool stall_window = stall_run && runs == stall_run;
+            const unsigned long ms = stall_window && stall_day_ms ? stall_day_ms : std::strtoul(control.c_str() + 4, nullptr, 10);
+            const bool stalled = stall_after >= 0 && (stall_run ? runs == stall_run && run_days >= stall_after : days >= stall_after);
+            if (ms && now - last >= ms && !stalled) { state.date_hours = state.date_hours + 24; last = now; ++days; ++run_days; }
             spin(5);
         } else {
             last = now;

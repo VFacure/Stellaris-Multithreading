@@ -274,9 +274,11 @@ def refused_injection(build):
 def stalled_day(build):
     with world_folder() as base:
         world = World(base, build)
-        # The warm-up (2 days) and the first timed day pass, the stand-in may run a day or two more between windows, then no
-        # day ends before the 6 the diagnostic asks for.
-        result, summary = world.run('-Steps', 'C', env={'SMT_FAKE_STALL_AFTER': '8'})
+        # The warm-up is the first run; the injection pauses it. In the second run the stand-in makes three slow days
+        # (1.5 s each) and then no more: the first timed day passes, one or two more, and no day ends before the 6 the
+        # diagnostic asks for. Counted from the start at the kit's 25 ms a day (8 days in all), a kit slowed by a busy PC
+        # let the stall pass before it started reading, and no timed day came ("never unpaused") about 1 run in 3.
+        result, summary = world.run('-Steps', 'C', env={'SMT_FAKE_STALL_AFTER': '2:3:1500'})
         step = summary['steps']['C']
         check(result.returncode == 0 and step['status'].startswith('stopped') and step['run']['ended'] == 'stalled'
               and 0 < step['run']['days'] < 6, f'stalled day: the one-minute rule stops the diagnostic as a finding ({step["status"]})')
