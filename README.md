@@ -104,7 +104,8 @@ Send `stellaris_mt_script.log` too. Every 30 game days it lists the events that 
 time and by how often they run, each with the mod that defines it and its Workshop id. An event near the top of the
 "runs" list is usually an on_action or a polled event doing the same work over and over. It only watches. To name the
 mods it reads, and never writes, your playset's event files once at start-up. Under
-`[script_watch]`, `top` sets how many events each list shows and `every_days` how often it writes. It cannot see
+`[script_watch]`, `top` sets how many events each list shows, `every_days` how often it writes, and `sampled = 1`
+adds the sampled section (off by default). It cannot see
 decisions, technologies or AI weights, nor tell whether a run changed anything. Details: `research/Script Watch.md`.
 
 ## Every feature

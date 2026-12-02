@@ -158,6 +158,9 @@ std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_
         file+="top = "+std::to_string(watch.top)+"\r\n";
         file+="; Game days between two reports.\r\n";
         file+="every_days = "+std::to_string(watch.every_days)+"\r\n";
+        file+="; 1 adds a sampled section: which events, scripted triggers and on_actions the main thread spends its time in,\r\n"
+              "; with their mods. 0 (the default) lists events only.\r\n";
+        file+="sampled = "+std::to_string(watch.sampled)+"\r\n";
     }
     if(offered&Feature2::fleet_ceiling) {
         file+="[fleet_ceiling]\r\n"

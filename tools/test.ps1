@@ -164,6 +164,11 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'script watch: per-event runs and self time, the report every 30 game days by time and by runs with the mod of each event, a load restarting the window, the overhead, the mod index and the profiler fixture owners' "$out\script_watch_test.exe" @("$out", "$projectRoot\profiler\tests\fixtures\mods") 'script_watch'
     # The script watch's sampled section: marks, the 1 ms sampler thread and its shares, the cost of one mark.
     Invoke-RecordedTest 'script sampler: marks nest and restore, ticks land on the innermost object, the sampler thread gives the right shares and stops, one mark is cheap' "$out\script_sampler_test.exe" @() 'script_watch'
+    # The sampled section against the Windows heap: 13 threads marking and freeing script objects, reports every day, the heap validated every 20 ms.
+    Invoke-RecordedTest 'script sampler stress: marks, the 1 ms sampler and daily reports from 13 threads leave the Windows heap valid' "$out\script_sampler_stress_test.exe" @() 'script_watch'
+    $env:SMT_STRESS_FREE = '1'
+    Invoke-RecordedTest 'script sampler stress, objects freed after use: the report reads no freed name unguarded and the heap stays valid' "$out\script_sampler_stress_test.exe" @() 'script_watch'
+    Remove-Item Env:SMT_STRESS_FREE
     # Map end guard: fixture from tools\map_end_guard.py --fixture (the engine's merge task).
     Invoke-RecordedTest 'map end guard: the engine merge task on healthy sets, a set with no end marker faulting unguarded (the new-game crash) and merging exactly its ids through the guard' "$out\map_end_guard_test.exe" @($BuildId, "$FixtureDirectory\map_end_guard.bin") 'map_end_guard'
     # Texture read-ahead: fixture from tools\asset_read_ahead.py --fixture (the texture load and the file calls).

@@ -20,10 +20,14 @@ All three are exact: the numbers are the engine's.
 - **The script watch names events, and sees past them (`script_watch`).**
   - Every report named its events "(unnamed)" on 4.6: the event's id is the engine's own string type, and the watch
     read it at the wrong place. Each event, and its mod, is named again.
-  - Events are about 1% of a modded game's script time, so the report adds a sampled section: every millisecond a
+  - Events are about 1% of a modded game's script time, so the report can add a sampled section: every millisecond a
     hidden thread notes which event, scripted trigger or on_action the main thread is in, and the report lists those
     with the most time per game day and the mods that define them (for an on_action, every mod that adds to it).
     Scripted effects still count inside their caller.
+  - The sampled section is off by default (`sampled = 1` under `[script_watch]` turns it on): a test game with it on
+    crashed with heap corruption under the Windows heap. A stress test of 13 threads under that heap found no damage
+    from the sampler, and the watch now reads every name it reports through a guard, but it stays opt-in until a
+    live game confirms it. Off, the watch is the events-only watch of 1.3.
 
 - **Release defaults reviewed for risk.**
   - `render_cap` (you would see the capped frame rate), `define_tuning` (it changes the game for your empire too, for a

@@ -824,11 +824,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         world.object_mod_of=&smt::script_object_mod_of;
         smt::configure_script_watch(watch,world);
         smt::start_event_mod_index();
-        // The sampled section: a hidden thread samples which script object the main thread (this one) is inside. The
-        // scripted trigger evaluation and the on_action runner are marked by the features that already hook them;
-        // when those are off, the watch hooks them itself (a routine is hooked once).
-        smt::start_script_sampler(1000);
-        if(!(config.features2&smt::bit(smt::Feature2::scripted_trigger_cache)) && build->scripted_trigger_cache.evaluate.size &&
+        // The sampled section, only when [script_watch] sampled = 1 (off by default): a hidden thread samples which script
+        // object the main thread (this one) is inside. The scripted trigger evaluation and the on_action runner are marked
+        // by the features that already hook them; when those are off, the watch hooks them itself (a routine is hooked
+        // once). Off, no thread starts, nothing marks, and no routine beyond the event pair is hooked.
+        if(watch.sampled) smt::start_script_sampler(1000);
+        if(watch.sampled && !(config.features2&smt::bit(smt::Feature2::scripted_trigger_cache)) && build->scripted_trigger_cache.evaluate.size &&
            smt::expected_code(base+build->scripted_trigger_cache.evaluate.rva,build->scripted_trigger_cache.evaluate.size,
                               build->scripted_trigger_cache.evaluate.sha256)) {
             void* evaluate=base+build->scripted_trigger_cache.evaluate.rva;
@@ -836,7 +837,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                              reinterpret_cast<void**>(&smt::original_watch_scripted_trigger))!=MH_OK || MH_QueueEnableHook(evaluate)!=MH_OK)
                 return smt::hook_error;
         }
-        if(!(config.features2&smt::bit(smt::Feature2::pulse_spread)) && build->pulse_spread.runner.size &&
+        if(watch.sampled && !(config.features2&smt::bit(smt::Feature2::pulse_spread)) && build->pulse_spread.runner.size &&
            smt::expected_code(base+build->pulse_spread.runner.rva,build->pulse_spread.runner.size,build->pulse_spread.runner.sha256)) {
             void* runner=base+build->pulse_spread.runner.rva;
             if(MH_CreateHook(runner,reinterpret_cast<void*>(&smt::watch_on_action_entry),

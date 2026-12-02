@@ -51,7 +51,7 @@ def manifest(build: str) -> dict:
 
 
 SPAM_GUARD_DEFAULTS = {"threshold": "64", "budget": "2", "every_days": "30", "detect": "on", "cut": "on"}
-SCRIPT_WATCH_DEFAULTS = {"top": "10", "every_days": "30"}
+SCRIPT_WATCH_DEFAULTS = {"top": "10", "every_days": "30", "sampled": "0"}
 FLEET_CEILING_DEFAULTS = {"naval_capacity": "4000"}
 
 

@@ -295,7 +295,8 @@ void write_report(std::int32_t last_day) {
         emit(line);
         for (std::size_t i = 0; i < rows.size() && i < settings.top; ++i) {
             const Row& r = rows[i];
-            const std::string id = script_watch_event_name(r.key);
+            // Read through the same guard as the sampled rows: the name only where its memory is readable.
+            const std::string id = marked_name(r.key, ScriptKind::event_trigger);
             // The row: rank, id, runs and time; then the mod when the world names it (last, so a tool can append it).
             std::string mod, workshop, owner;
             if (name_mods)

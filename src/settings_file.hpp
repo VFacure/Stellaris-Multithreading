@@ -32,11 +32,16 @@ inline constexpr SpamGuardRange spam_guard_ranges[]={
 struct ScriptWatchSettings {
     std::uint32_t top=10;          // events listed by time and by runs
     std::uint32_t every_days=30;   // game days between two reports
+    // 1: the sampled section (script_sampler.hpp), a hidden thread sampling which event, scripted trigger or on_action the
+    // main thread is inside. Off by default: a 1.4 test game crashed with it on (a heap corruption in the engine's own
+    // code, its cause not yet named), and the event lists alone were proven in 1.3.
+    std::uint32_t sampled=0;
 };
 struct ScriptWatchRange { std::string_view name; std::uint32_t ScriptWatchSettings::*field; std::uint32_t low, high; };
 inline constexpr ScriptWatchRange script_watch_ranges[]={
     {"top",&ScriptWatchSettings::top,1,100},
-    {"every_days",&ScriptWatchSettings::every_days,1,3600}};
+    {"every_days",&ScriptWatchSettings::every_days,1,3600},
+    {"sampled",&ScriptWatchSettings::sampled,0,1}};
 // [fleet_ceiling]: the most naval capacity one country may use before it can start no new military ship
 // (fleet_ceiling.hpp). 0 turns the ceiling off.
 struct FleetCeilingSettings {

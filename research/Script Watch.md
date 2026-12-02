@@ -134,6 +134,12 @@ or not at all.
 Events are about 1% of script time on a modded game (0.2–1.5 ms a day against about 256 ms), so the watch also
 samples what the main thread is inside.
 
+It is off by default: `sampled = 1` under `[script_watch]` turns it on. A 1.4 test game with it on crashed with heap
+corruption under the Windows heap (`mimalloc_heap = off`). The stress test `tests/script_sampler_stress_test.cpp` runs
+the marks, the sampler and a report every game day from 13 threads under that heap, validating it every 20 ms, with
+objects kept and with objects freed after use; it finds no damage. Off, no sampler thread starts and none of the hooks
+below are added.
+
 - **Marks.** The event hooks, the scripted trigger evaluation and the on_action runner mark the calling thread with
   the object they run (`src/script_mark.hpp`: one packed 64-bit word, restored on the way out). No clock, no table.
   - **Scripted triggers:** the evaluation is already hooked by `scripted_trigger_cache`; its engine call is marked.
