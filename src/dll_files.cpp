@@ -60,6 +60,22 @@ bool read_dll_file(const wchar_t* file_name, std::string& text, std::size_t limi
     return ok;
 }
 
+bool rotate_dll_file(const wchar_t* file_name, const wchar_t* previous, unsigned long long limit) noexcept {
+    wchar_t path[MAX_PATH];
+    if (!file_name || !previous || !limit || limit > 0x10000000ull || !beside_dll(file_name, path)) return false;
+    HANDLE file = CreateFileW(path, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                              FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    LARGE_INTEGER size{};
+    const bool sized = GetFileSizeEx(file, &size) != FALSE;
+    CloseHandle(file);
+    if (!sized || static_cast<unsigned long long>(size.QuadPart) < limit) return false;
+    std::string text;
+    const unsigned long long room = static_cast<unsigned long long>(size.QuadPart) + 65536;
+    if (room > 0x10000000ull || !read_dll_file(file_name, text, static_cast<std::size_t>(room))) return false;
+    return replace_dll_file(previous, text) && replace_dll_file(file_name, std::string());
+}
+
 bool replace_dll_file(const wchar_t* file_name, const std::string& text) noexcept {
     wchar_t path[MAX_PATH];
     if (!file_name || text.size() > 0x40000000 || !beside_dll(file_name, path)) return false;

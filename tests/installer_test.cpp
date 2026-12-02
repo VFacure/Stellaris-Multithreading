@@ -142,8 +142,10 @@ int main() {
     check(after[L"winmm.dll"]==loader_v1 && after[L"stellaris_mt.dll"]==extension_v1,"fresh install writes the loader and the extension");
     const auto settings=smt::parse_settings(after[L"stellaris_mt.ini"]);
     const auto stand_in_offers=smt::offered_features(*stand_in);
-    check(settings.valid && settings.named==(stand_in_offers&~smt::injector_only_features) && settings.enabled==smt::default_features(stand_in_offers),
-          "fresh install lists every offered feature the settings file can start, observers off and the rest on");
+    // The developer tools and the unvalidated features are off in a fresh install, so the file does not list them.
+    check(settings.valid && settings.named==(stand_in_offers&~smt::injector_only_features&~smt::unlisted_features) &&
+          settings.enabled==smt::default_features(stand_in_offers),
+          "fresh install lists every offered feature a player can start, unlisted ones left out, with the release defaults");
     check(after.count(L"stellaris_mt_install.txt")==1 && after.size()==before.size()+5,"fresh install adds the three files, the record and the backup folder only");
     for(const auto& [name,content]:before) check(after[name]==content,"fresh install leaves "+narrow(name)+" untouched");
     // The executable archive: the supported build's stellaris.exe, kept once, byte for byte, beside the game's user folder.

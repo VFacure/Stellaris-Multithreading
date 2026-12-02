@@ -29,14 +29,31 @@ int main() {
     check((smt::observer_features&smt::every_feature)==smt::observer_features &&
           (smt::injector_only_features&smt::every_feature)==smt::injector_only_features &&
           (smt::evidence_gated_features&smt::every_feature)==smt::evidence_gated_features &&
-          smt::default_features(smt::every_feature)==(startable&~smt::observer_features&~smt::evidence_gated_features),
-          "defaults are every offered feature but the observers, the injector-only and the evidence-gated ones");
+          (smt::release_off_features&smt::every_feature)==smt::release_off_features &&
+          smt::default_features(smt::every_feature)==(startable&~smt::observer_features&~smt::evidence_gated_features&
+                                                      ~smt::release_off_features),
+          "defaults are every offered feature but the observers, the injector-only, the evidence-gated and the release-off ones");
+    check(smt::FeatureSet(smt::render_cap)&smt::release_off_features && smt::FeatureSet(smt::define_tuning)&smt::release_off_features &&
+          smt::FeatureSet(smt::Feature2::asset_read_ahead)&smt::release_off_features && smt::FeatureSet(smt::mimalloc_heap)&smt::release_off_features,
+          "render_cap, define_tuning, asset_read_ahead and mimalloc_heap are off in a fresh install");
+    // The written file lists a developer or unvalidated feature only when it is on; the reader still takes its name.
+    {
+        const auto fresh=smt::render_settings(smt::every_feature,smt::default_features(smt::every_feature),"9.99");
+        for(const auto& feature:smt::feature_names)
+            if(feature.bit&smt::unlisted_features)
+                check(fresh.find(std::string(feature.name)+" = ")==std::string::npos,std::string(feature.name)+" is not listed when off");
+        check(fresh.find("render_cap = off")!=std::string::npos && fresh.find("asset_read_ahead = off")!=std::string::npos,
+              "release-off features are listed, off");
+        const auto by_hand=smt::parse_settings("[features]\ntask_trace = on\n");
+        check(by_hand.valid && (by_hand.enabled&smt::task_trace),"an unlisted feature added by hand is read");
+    }
 
     // Round trip: what the installer writes reads back to the same choices, for each single feature and for all. An
     // injector-only feature is never written, whatever is offered or chosen.
     for(const auto& feature:smt::feature_names) {
         const auto on=smt::parse_settings(smt::render_settings(smt::every_feature,feature.bit,"9.99"));
-        check(on.valid && on.enabled==(feature.bit&startable) && on.named==startable,std::string("round trip with only ")+std::string(feature.name)+" on");
+        const smt::FeatureSet listed=startable&~(smt::unlisted_features&~feature.bit);
+        check(on.valid && on.enabled==(feature.bit&startable) && on.named==listed,std::string("round trip with only ")+std::string(feature.name)+" on");
     }
     for(const auto& feature:smt::feature_names) {
         if(!(feature.bit&smt::injector_only_features)) continue;

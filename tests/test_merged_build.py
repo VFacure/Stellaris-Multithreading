@@ -98,8 +98,9 @@ def main() -> int:
     # Release defaults, derived from the manifest without the C++ tables.
     m = manifest(RELEASE)
     offered = {n for n, f in m["features"].items() if f.get("state") in hook_overlaps.QUALIFIED}
-    expected_named = offered - hook_overlaps.INJECTOR_ONLY
-    expected_on = expected_named - hook_overlaps.OBSERVERS - hook_overlaps.EVIDENCE_GATED
+    # Developer tools and unvalidated features are not written while off; the release-off features are written, off.
+    expected_named = offered - hook_overlaps.INJECTOR_ONLY - hook_overlaps.OBSERVERS - hook_overlaps.EVIDENCE_GATED
+    expected_on = expected_named - hook_overlaps.RELEASE_OFF
     written = subprocess.run([str(settings), RELEASE], capture_output=True, creationflags=NO_WINDOW)
     check(written.returncode == 0, f"smt_settings {RELEASE} exits 0, got {written.returncode}")
     values = parse_ini(written.stdout.decode("ascii"))
@@ -152,10 +153,16 @@ def main() -> int:
           "the war distance patch is listed inside the war score detour")
     cases += 3
 
+    # Mutations are checked with what a player can run: the release defaults plus the features the release leaves off
+    # but keeps in the settings file (render_cap, mimalloc_heap and the rest), so faults in their hooks and writes are
+    # still caught. (Every feature at once would bring in the injector-only write watch, whose heap fence the check
+    # reports as a refused pair instead.)
     def mutated(edit) -> list[str]:
         copy_of = copy.deepcopy(m)
         edit(copy_of)
-        return hook_overlaps.check(copy_of, hook_overlaps.feature_set(copy_of, False, None))["problems"]
+        offered = hook_overlaps.feature_set(copy_of, True, None)
+        playable = hook_overlaps.feature_set(copy_of, False, None) | (hook_overlaps.RELEASE_OFF & offered)
+        return hook_overlaps.check(copy_of, playable)["problems"]
 
     def caught(problems: list[str], word: str, what: str) -> None:
         nonlocal mutations

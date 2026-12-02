@@ -39,7 +39,17 @@ inline constexpr FeatureSet injector_only_features=Feature2::country_write_watch
 inline constexpr FeatureSet evidence_gated_features=FeatureSet{Feature2::piece_research}|Feature2::piece_detection|
                                                     Feature2::ships_monthly|  // a fleet's ships: the A3 evidence
                                                     Feature2::lod_cold_regions;  // reaches countries at war: its A/B
+// Features a fresh install leaves off by the 1.4 release decision: render_cap (the player sees a capped frame rate),
+// define_tuning (it changes the game for the player's empire too, for a gain never measured), asset_read_ahead (an
+// unmeasured gain for an extra thread inside the engine's file system) and mimalloc_heap (measured about 11% slower on
+// a 61-mod save, and the engine bugs behind every load crash found so far surfaced under it). Each stays available in
+// the settings file.
+inline constexpr FeatureSet release_off_features=FeatureSet{render_cap|define_tuning|mimalloc_heap}|Feature2::asset_read_ahead;
+// Features the settings file the installer writes does not list unless they are on: the developer tools and the
+// features still waiting for evidence. A player or a tester who adds one by hand still gets it: the reader accepts
+// every name in feature_names.
+inline constexpr FeatureSet unlisted_features=observer_features|evidence_gated_features;
 constexpr FeatureSet default_features(FeatureSet offered) noexcept {
-    return offered&~observer_features&~injector_only_features&~evidence_gated_features;
+    return offered&~observer_features&~injector_only_features&~evidence_gated_features&~release_off_features;
 }
 }

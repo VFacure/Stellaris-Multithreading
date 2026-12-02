@@ -262,6 +262,7 @@ try {
     # Delivery (I4): the settings file, the multiplayer latch, the installer on fake game folders, the loader in a
     # stand-in game, and the installer's command line. Never the real game folder.
     Invoke-RecordedTest 'settings file: one name per feature bit, fail-closed reader, round trips, upgrades' "$out\settings_file_test.exe" @()
+    Invoke-RecordedTest 'log rotation: the script log moves whole to one previous file at its limit and starts empty' "$out\log_rotation_test.exe" @()
     Invoke-RecordedTest 'multiplayer latch: single-player idle, multiplayer or unknown shuts every feature off once' "$out\multiplayer_latch_test.exe" @()
     Invoke-RecordedTest 'installer: refusals, install, upgrade, rollback, uninstall, foreign files, undone failures (fake game folder)' "$out\installer_test.exe" @()
     Invoke-RecordedTest 'loader: forwards every winmm export, starts the chosen features at WinMain after the C runtime (a stand-in that starts like the game), refusals and unknown starts start nothing' "$out\loader_test.exe" @("$out\winmm.dll")

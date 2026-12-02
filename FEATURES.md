@@ -7,12 +7,14 @@ is stale.
 **The release defaults** are one function, `release_features()` in `src/release_defaults.hpp`: every feature the
 running build offers, except the observers (`task_trace`, `fleet_trace`), which only time spans, and the
 injector-only `country_write_watch`, a diagnostic, and the evidence-gated features (default `off (waits for the
-A3 sitting)` below), each of which waits for the sitting to read clean for it. `tools/build.ps1` writes
+A3 sitting)` below), each of which waits for the sitting to read clean for it, and the release-off features
+(default `off (release default)`): the 1.4 release turns them off and keeps them in the settings file. The
+settings file lists the observers and the evidence-gated features only when one is on. `tools/build.ps1` writes
 them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which the loader reads, and
 `smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every
 feature at once, install without a double detour or an overlapping write.
 
-On 4.6.0 (4_6_0_6b23d65a) 73 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
+On 4.6.0 (4_6_0_6b23d65a) 69 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
 bit is the power of two inside its word. The lane column names the work lane that built the feature. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
@@ -29,8 +31,8 @@ bit is the power of two inside its word. The lane column names the work lane tha
 | `fleet_trace` | 1 | 11 | off (observer) | lane 2 | standalone passed | disabled | `fleet_trace_test` | Worker spans of the fleet and ship kernels, observed only (fleet_trace.hpp). |
 | `fleet_parallel_grain` | 1 | 12 | on | lane 2 | standalone passed | disabled | `code_patch_test` | Code patches from stellaris-perf (Yidhar, MIT), re-implemented (code_patch.hpp): one fleet per work chunk in the ship micro update's parallel-for (same results, better balance); |
 | `combat_no_copy` | 1 | 13 | on | lane 2 | standalone passed | disabled | `code_patch_test` | The ship micro update passes the combat table's own participants object instead of a deep copy per ship. |
-| `render_cap` | 1 | 14 | on | lane 2 | standalone passed | disabled | `render_cap_test` | At most 10 frames a second while the simulation runs (render_cap.hpp; from stellaris-perf). |
-| `define_tuning` | 1 | 15 | on | lane 3 | standalone passed | disabled | `define_tuning_test` | Engine defines tuned in memory over their vanilla values (define_tuning.hpp). |
+| `render_cap` | 1 | 14 | off (release default) | lane 2 | standalone passed | disabled | `render_cap_test` | At most 10 frames a second while the simulation runs (render_cap.hpp; from stellaris-perf). |
+| `define_tuning` | 1 | 15 | off (release default) | lane 3 | standalone passed | disabled | `define_tuning_test` | Engine defines tuned in memory over their vanilla values (define_tuning.hpp). |
 | `weekly_ai` | 1 | 16 | on | lane 3 | standalone passed | disabled | `weekly_ai_test` | AI empires plan on their own weekday; human empires, and AI empires at war, every day (weekly_ai.hpp). |
 | `weekly_jobs` | 1 | 17 | on | lane 3 | standalone passed | disabled | `weekly_jobs_test` | AI colonies reassign jobs on their owner's weekday; the rest every day (weekly_jobs.hpp). |
 | `combat_skip_empty` | 1 | 18 | on | lane 3 | standalone passed | disabled | `combat_skip_empty_test` | Empty combat-participant entries are not inserted into the per-tick fleet map; a missing entry already reads as empty (combat_skip_empty.hpp; from stellaris-engine-fixes by Anod... |
@@ -60,7 +62,7 @@ bit is the power of two inside its word. The lane column names the work lane tha
 | `logistics_class_cache` | 1 | 43 | on | lane 2 | standalone passed | disabled | `logistics_cache_test` | Task 114's logistics class answer kept per thread for each (system owner, fleet owner) pair during one run of the economy graph's fleet pass; docked fleets and every other calle... |
 | `path_day_cache` | 1 | 44 | on | lane 2 | standalone passed | disabled | `path_cache_test` | The general path request's answers for fleets no human plays, kept per thread for one game day and one path epoch (hyperlane edits and border changes move it); a human's fleets... |
 | `cursor_eta_throttle` | 1 | 45 | on | lane 2 | standalone passed | disabled | `path_cache_test` | The cursor's ETA path for the selected fleet and the hovered system, kept for 250 ms on the GUI thread and drawn again (path_cache.hpp). |
-| `mimalloc_heap` | 1 | 48 | on | lane 3 | standalone passed | disabled | `heap_swap_test` | New blocks of the executable's C runtime heap come from mimalloc; blocks of the old heap stay on it (heap_swap.hpp; from stellaris-engine-fixes by Anodarai, MIT; mimalloc by Mic... |
+| `mimalloc_heap` | 1 | 48 | off (release default) | lane 3 | standalone passed | disabled | `heap_swap_test` | New blocks of the executable's C runtime heap come from mimalloc; blocks of the old heap stay on it (heap_swap.hpp; from stellaris-engine-fixes by Anodarai, MIT; mimalloc by Mic... |
 | `ai_war_distance` | 1 | 49 | on | lane 3 | standalone passed | disabled | `ai_code_patches_test`, `ai_code_patches_test` | Code patches from stellaris-engine-fixes (Anodarai, MIT), re-implemented (code_patch.hpp, tools/ai_code_patches.py): the AI war score's distance malus counts the jumps above WAR... |
 | `ai_survey_monthly` | 1 | 50 | on | lane 3 | standalone passed | disabled | `ai_code_patches_test` | An AI's list of systems its science ships could not survey is emptied every month, not once a year. |
 | `modifier_coalesce` | 1 | 51 | on | lane 3 | standalone passed | disabled | `modifier_coalesce_test` | On top of modifier_cascade_gate: an AI country's node is rebuilt by the gate at its first held invalidation of a game day; later ones that day are left to the engine's own singl... |
@@ -92,7 +94,7 @@ bit is the power of two inside its word. The lane column names the work lane tha
 | `lod_cold_regions` | 2 | 31 | off (waits for the A3 sitting) | lane 2 | standalone passed | disabled | `fleet_hibernate_test` | Cold regions, the galaxy level of detail's first slice: the repair core of an idle, full-strength AI ship whose country is at war may sleep on off days when its fleet sits in a... |
 | `combat_capture` | 2 | 32 | off (observer) | lane 2 | standalone passed | disabled | `combat_capture_test` | The combat capture: a logging-only diagnostic (off by default). |
 | `isqrt_exact` | 2 | 33 | on | lane 2 | standalone passed | disabled | `isqrt_exact_test` | The exact integer square root: each inlined Newton loop the engine uses for floor(sqrt(n)) (a 64-bit divide per step) becomes a hardware square root with an integer correction,... |
-| `asset_read_ahead` | 2 | 34 | on | lane 2 | standalone passed | disabled | `asset_read_ahead_test` | Texture read-ahead: the texture files the engine loaded on demand in earlier sessions are read again at the next start, on a background thread at low I/O priority, through the e... |
+| `asset_read_ahead` | 2 | 34 | off (release default) | lane 2 | standalone passed | disabled | `asset_read_ahead_test` | Texture read-ahead: the texture files the engine loaded on demand in earlier sessions are read again at the next start, on a background thread at low I/O priority, through the e... |
 | `modifier_scan` | 2 | 35 | on | lane 2 | standalone passed | disabled | `modifier_scan_test` | The modifier value lookups: the engine's two routines that find a modifier id in a container one id per step answer the same way four ids per step, for ships, planets, pops and... |
 | `resource_table_memo` | 2 | 36 | on | lane 2 | standalone passed | disabled | `resource_table_memo_test` | The per-ship upkeep and second table passes: the category modifier step after each table is answered from memory when every input it reads repeats, compared in full, for categor... |
 | `numeric_resource_amount` | 2 | 42 | on | lane 3 | standalone passed | disabled | `numeric_fixes_test` | CEconomyCountryModule::AddResource keeps whole units in 64 bits instead of wrapping above 2,147,483,647 (numeric_fixes.hpp; from stellaris-engine-fixes, Anodarai, MIT, resource_... |

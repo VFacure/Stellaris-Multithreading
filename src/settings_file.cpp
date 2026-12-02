@@ -131,6 +131,8 @@ std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_
     file+=". The game reads this file when it starts; restart the game after a change.\r\n[features]\r\n";
     for(const auto& feature:feature_names) {
         if(!(offered&feature.bit) || (feature.bit&injector_only_features)) continue;
+        // Developer tools and unvalidated features are written only when on (unlisted_features).
+        if((feature.bit&unlisted_features) && !(enabled&feature.bit)) continue;
         file+=feature.name;
         file+=(enabled&feature.bit)?" = on\r\n":" = off\r\n";
     }

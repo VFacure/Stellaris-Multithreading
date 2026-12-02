@@ -21,7 +21,7 @@ folder that opens when you right-click Stellaris and choose **Manage → Browse 
 |---|---|
 | `winmm.dll` | The loader. Windows loads it with the game, and it starts the speed-up. |
 | `stellaris_mt.dll` | The speed-up itself. |
-| `stellaris_mt.ini` | The settings. Every speed-up is on. You don't need to change anything. |
+| `stellaris_mt.ini` | The settings. The speed-ups are on. You don't need to change anything. |
 
 Then start Stellaris the way you always do.
 
@@ -89,7 +89,7 @@ All of it is on by default.
 - The spam guard: an engine operation that runs far beyond its normal rate without getting anywhere is cut to a few
   passes a day. Some mods make the engine's ethics repair loop 1,000 times a day for nothing; the guard stops that, which
   is the largest gain in a heavily modded game.
-- A faster memory allocator (mimalloc), and recycled memory blocks.
+- Recycled memory blocks. (A replacement memory allocator, mimalloc, is included but off by default.)
 - Modifiers that are marked for recalculation many times in one day are recalculated once.
 - Colonies' monthly updates batch their modifier refreshes, and the pop-job assignment that ran twice in a row runs once.
 - Faster flag checks, string comparisons and number formatting. Empty combat entries are skipped, and ships that gain
@@ -97,12 +97,13 @@ All of it is on by default.
 - Fleet paths for AI fleets are kept for the day, until borders or hyperlanes change.
 - Saving is faster and writes exactly the same save.
 - At the fastest game speed, each frame runs more game ticks.
-- Three engine settings are set to cheaper values while the game runs: how often triggered modifiers update, how
-  often automated fleets search, and how readily pops change jobs. A mod that sets these keeps its own values.
+- Off by default (`define_tuning`): three engine settings set to cheaper values while the game runs (how often
+  triggered modifiers update, how often automated fleets search, and how readily pops change jobs). A mod that sets
+  these keeps its own values.
 
 **A lighter interface**
-- While the game is unpaused, the screen redraws at most 10 times a second, so more of each second goes to the
-  simulation. Paused, in menus and while loading, it draws at full speed.
+- Off by default (`render_cap`): while the game is unpaused, the screen redraws at most 10 times a second, so more of
+  each second goes to the simulation. Turn it on in `stellaris_mt.ini` if you prefer speed to a smooth map.
 - Tooltips, the cursor's "can move there" check and fleet ETAs are refreshed a few times a second instead of every
   frame. Fleet power in the interface, and the fleet window's upgrade and reinforcement panels, refresh once a second.
 - Systems off the edge of the galaxy map are not prepared until you scroll to them.
@@ -121,7 +122,6 @@ All of it is on by default.
 
 - AI empires are as challenging as before, but their arithmetic is not exactly vanilla's: they plan weekly and keep
   some answers for a day. Your own empire is computed exactly as in vanilla.
-- The map redraws at 10 frames a second while the game runs (see above).
 
 ## Credits
 

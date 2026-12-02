@@ -32,6 +32,9 @@
 // Overhead: one time stamp pair and one table update per event run or trigger check (tests/script_watch_test.cpp
 // measures it), and the report once per window.
 namespace smt {
+// stellaris_mt_script.log is rotated when a report finds it at this size: the text goes to
+// stellaris_mt_script.previous.log, replacing it, and the log starts over.
+inline constexpr unsigned long long script_log_limit = 5ull << 20;
 
 // Both routines are entered with the event's this in rcx; the event's id string sits at this+offset.
 struct ScriptWatchWorld {

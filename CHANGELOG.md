@@ -13,6 +13,17 @@ public release.
     with the most time per game day and the mods that define them (for an on_action, every mod that adds to it).
     Scripted effects still count inside their caller.
 
+- **Release defaults reviewed for risk.**
+  - `render_cap` (you would see the capped frame rate), `define_tuning` (it changes the game for your empire too, for a
+    gain not yet measured) and `asset_read_ahead` (its gain is not measured) now start off. Each can still be turned on.
+  - `mimalloc_heap` now starts off too: measured on a 61-mod save from 2275, the game ran about 11% slower with it
+    (376.5 against 334.0 ms per game day), and the engine bugs behind every load crash found so far showed up under it.
+  - The developer tools and the features still waiting for in-game evidence are no longer listed in the settings file
+    (they stay available to testers who add them by hand).
+  - `stellaris_mt_script.log` is rotated at 5 MB into `stellaris_mt_script.previous.log`, so it no longer grows without
+    limit across sessions.
+  - `fleet_ceiling` stays on: it only binds when a mod inflates AI economies.
+
 - **Faster modifier lookups (`modifier_scan`, on by default, exact).** Ships, planets, pops and countries look up their
   modifiers' values through two engine routines that check one modifier per step. Heavily modded games carry long
   modifier lists, and fleet upkeep alone looks them up for every ship on every economy update. Both routines now check
@@ -31,7 +42,7 @@ public release.
     the two together save about 0.37 s a month at an 80% hit rate.
   - Details: `research/Resource Table Memo.md`.
 
-- **Texture read-ahead (`asset_read_ahead`, on by default), a first stutter fix.**
+- **Texture read-ahead (`asset_read_ahead`, off by default since the release defaults above), a first stutter fix.**
   - The textures the game loads on demand once a game is running (ships, planets, portraits, effects) are listed beside
     the DLL in `stellaris_mt_textures.log`.
   - At the next start, a background thread at low priority reads them through the game's own file calls, at most 2 GB.

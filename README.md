@@ -10,7 +10,9 @@ handful of engine operations that repeat for nothing are cut short. It changes n
 - **Stellaris 4.6.1 (Corona Borealis, 419c) and 4.6.0 (3d1a)**, the Steam Windows 64-bit builds. The exact executable is
   checked.
 - **Single player.** In a multiplayer session it switches every feature off by itself.
-- **Every feature on by default.** Nothing to configure.
+- **On by default, nothing to configure.** Four settings start off: `render_cap` (you would see it), `define_tuning`
+  and `asset_read_ahead` (their gain is not measured yet), and `mimalloc_heap` (measured slower). Each can be turned
+  on in `stellaris_mt.ini`.
 
 **Find which mods slow your game:** [profiler/](profiler/) is a separate tool in this repository. It runs the game's own
 script profiler and ranks your mods, and their scripts, by the game time they cost.
@@ -77,11 +79,12 @@ Nothing else was installed or changed. `RELEASE_README.md` is the player's page 
   (`VERSION_MAINTENANCE.md`, "When Stellaris updates"). Until then the extension stays off on it.
 - **The AI is not exactly vanilla's.** AI empires plan on their own weekday and keep some answers for a day, so their
   choices can differ slightly from vanilla. They are as capable; the player's empire is untouched.
-- **No country builds past 4,000 naval capacity** (`fleet_ceiling`, on by default), you included. Your shipyard order is
-  simply not queued and nothing is spent; `stellaris_mt.log` says why. Set `naval_capacity = 0` under `[fleet_ceiling]` to
-  turn it off.
-- **The map draws at most 10 frames a second while the game runs.** Paused, in menus and while loading it draws at full
-  speed.
+- **No country builds past 4,000 naval capacity** (`fleet_ceiling`, on by default), you included. It only binds when a
+  mod inflates AI economies: in a 75-year test game with 63 mods and no AI-bonus mod, no country reached it. When it does,
+  your shipyard order is simply not queued and nothing is spent; `stellaris_mt.log` says why. Set `naval_capacity = 0`
+  under `[fleet_ceiling]` to turn it off.
+- **`render_cap` (off by default)** draws the map at most 10 frames a second while the game runs, for a little more
+  speed. Turn it on if you prefer speed to a smooth map; paused, in menus and while loading it draws at full speed.
 
 ## If your modded game is slow
 
@@ -118,7 +121,6 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `save_split` | The parts of a save that can be written independently are written in parallel and joined in order. | Saving and autosaving pause the game for less time; the save file is the same. |
 | `fleet_parallel_grain` | The ships' micro update hands one fleet per work item to the engine's thread pool. | The cores share the work evenly instead of one core getting a long run of big fleets. |
 | `economic_batch` | The economy's parallel loop runs through a wrapper that can tune its chunk size. | Lets the engine's own parallel economy pass balance better. |
-| `piece_research`, `piece_detection`, `ships_monthly` | More parallel pieces (research, detection, monthly fleet work). **Off**: they wait for an in-game check. | Built and tested, kept off until they are proven on a live game. |
 
 ### The AI thinks less often, and only when it matters
 
@@ -159,9 +161,9 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `logistics_class_cache` | A fleet's logistics class answer is kept for one run of the economy's fleet pass. | Upkeep for large navies costs less. |
 | `path_day_cache`, `path_keep_days` | AI fleet paths are kept for the day, then across days until something on the route changes (borders, hyperlanes, storms, relations). | Pathfinding for AI fleets, a big late-game cost, runs far less often. |
 | `alloc_cache` | Each thread keeps its last freed large blocks and hands them out again. | Fewer trips into the memory allocator, and the memory is still warm in the cache. |
-| `mimalloc_heap` | The game's memory allocator is replaced by mimalloc for new blocks. | A faster, multithread-friendly allocator for the whole engine. |
+| `mimalloc_heap` | **Off by default.** The game's memory allocator is replaced by mimalloc for new blocks. | Measured about 11% slower on a 61-mod late game in 1.4 testing, and the engine bugs behind every load crash found so far showed up only with it, so it stays off. |
 | `save_fast_writer`, `save_fast_format` | Save text and numbers are written by direct code instead of the generic runtime routines; the save is byte for byte the same. | Faster saves and autosaves. |
-| `define_tuning` | Three engine settings get cheaper values in memory: how often triggered modifiers update, how often automated fleets search, and how readily pops change jobs. A mod that sets them keeps its values. | Less periodic work, with no file changed. |
+| `define_tuning` | **Off by default.** Three engine settings get cheaper values in memory: how often triggered modifiers update, how often automated fleets search, and how readily pops change jobs. A mod that sets them keeps its values. | Less periodic work, with no file changed. |
 
 ### A lighter interface
 
@@ -169,7 +171,7 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 |---|---|---|
 | `tick_batch` | At the fastest speed, each frame runs the game ticks up to the next AI or day tick instead of two. | More simulation per frame. |
 | `frame_day_batch` | At the fastest speed, a frame runs ticks up to the next day boundary before it draws, so each day reaches the interface once. | The interface pass, about half the main thread's day, runs once per day instead of twice. |
-| `render_cap` | While the game runs, the screen redraws at most 10 times a second. Paused it draws at full speed. | More of each second goes to the simulation. |
+| `render_cap` | **Off by default.** While the game runs, the screen redraws at most 10 times a second. Paused it draws at full speed. | More of each second goes to the simulation. |
 | `galaxy_offscreen_skip` | Systems outside the visible part of the galaxy map are not prepared until you scroll to them. | Big galaxies cost less to draw. |
 | `tooltip_cache` | A tooltip's text is kept while nothing it shows could have changed. | Hovering stops rebuilding tooltips every frame. |
 | `cursor_path_cache`, `cursor_eta_throttle`, `route_line_throttle` | The cursor's "can move there" check, its travel-time path and your fleets' route lines are refreshed a few times a second instead of every frame. | Moving the mouse over the map stops costing pathfinding work. |
@@ -185,24 +187,17 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `ai_build_plan_keep`, `ai_build_plan_skip` | The AI's build plan lasts the month, and it passes over items it cannot order instead of stopping. |
 | `ai_survey_monthly` | AI science ships retry systems they could not survey every month instead of once a year. |
 | `numeric_resource_amount` | Resource totals above 2,147,483,647 no longer wrap round to negative. |
-| `asset_read_ahead` | The textures the game loaded on demand in earlier sessions (ships, planets, portraits, effects) are read again at the next start on a background thread, so loading them later comes from memory instead of the disk. At most 2 GB per start. Pictures are the game's own, unchanged. Each minute, `stellaris_mt.log` gets a line with the time spent loading textures on the main thread. |
+| `asset_read_ahead` | **Off by default.** The textures the game loaded on demand in earlier sessions (ships, planets, portraits, effects) are read again at the next start on a background thread, so loading them later comes from memory instead of the disk. At most 2 GB per start. Pictures are the game's own, unchanged. Each minute, `stellaris_mt.log` gets a line with the time spent loading textures on the main thread. |
 | `resource_table_memo` | Each ship's upkeep and second resource tables remember the step that applies their economic category's modifiers, when the inputs repeat (ships of one design in one fleet). Every input is compared in full, and categories with triggered modifiers always run the engine, so the numbers are the engine's. |
 | `isqrt_exact` | The engine's integer square roots (ship movement above all) use the processor's square root instead of a loop of 64-bit divisions. The result is bit for bit the same, so nothing in the game changes. Needs SSE4.1. |
 | `map_end_guard` | Before an engine task walks its small id sets, a set whose end marker was overwritten gets it back, so the walk cannot run past the set (a crash in new modded games). Each repair is logged. |
-| `fleet_ceiling` | No country (an AI empire, you, a Fallen Empire, a crisis, anyone) can start a new warship once it uses 4,000 naval capacity or more. Ships it already has stay; science, construction and colony ships are never stopped. Set the number, or 0 for off, under `[fleet_ceiling]` in `stellaris_mt.ini`. Mods that hand the AI huge economies (for example a mod's "hard" AI difficulty) can otherwise build fleets that cost several seconds a month. |
+| `fleet_ceiling` | No country (an AI empire, you, a Fallen Empire, a crisis, anyone) can start a new warship once it uses 4,000 naval capacity or more. Ships it already has stay; science, construction and colony ships are never stopped. Set the number, or 0 for off, under `[fleet_ceiling]` in `stellaris_mt.ini`. Mods that hand the AI huge economies (for example a mod's "hard" AI difficulty) can otherwise build fleets that cost several seconds a month. In games without such a mod no country reaches it. |
 
 ### Finding the slow mod
 
 | Setting | What it does |
 |---|---|
 | `script_watch` | Counts every event's trigger checks and runs, and their time, and writes the costliest per game day to `stellaris_mt_script.log`, each with its mod and Workshop id. It only watches; 15 to 30 ns per event call. It reads, never writes, the playset's event files once at start-up to name the mods. |
-
-### Diagnostics (off)
-
-| Setting | What it does |
-|---|---|
-| `task_trace`, `fleet_trace` | Time the engine's parallel passes for profiling. They observe only. |
-| `country_write_watch`, `freed_block_guard` | Diagnostics used to prove the parallel pieces and to find memory faults. Not for play. |
 
 ## Building from source
 

@@ -256,6 +256,7 @@ void start_window(std::int64_t epoch, std::int32_t day) {
 }
 
 void write_report(std::int32_t last_day) {
+    if (!world.sink) rotate_dll_file(L"stellaris_mt_script.log", L"stellaris_mt_script.previous.log", script_log_limit);
     auto now = current();
     LARGE_INTEGER qpc, freq;
     QueryPerformanceCounter(&qpc);

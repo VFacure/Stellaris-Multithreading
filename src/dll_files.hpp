@@ -17,4 +17,7 @@ bool read_dll_settings(std::string& text) noexcept;
 bool read_dll_file(const wchar_t* file_name, std::string& text, std::size_t limit) noexcept;
 // Writes a file beside this DLL whole, replacing it (the texture read-ahead's list, without the paths gone).
 bool replace_dll_file(const wchar_t* file_name, const std::string& text) noexcept;
+// Keeps a log beside this DLL under `limit` bytes: once it has reached `limit`, its text replaces `previous` (one older
+// file is kept) and the log starts empty. True when it rotated.
+bool rotate_dll_file(const wchar_t* file_name, const wchar_t* previous, unsigned long long limit) noexcept;
 }

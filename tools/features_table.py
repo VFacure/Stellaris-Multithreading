@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from hook_overlaps import EVIDENCE_GATED, INJECTOR_ONLY, OBSERVERS, QUALIFIED  # noqa: E402
+from hook_overlaps import EVIDENCE_GATED, INJECTOR_ONLY, OBSERVERS, QUALIFIED, RELEASE_OFF  # noqa: E402
 
 BUILDS = ["4_6_0_6b23d65a", "4_4_6_bc451c72"]
 # Features whose recorded test names another feature of the same group.
@@ -110,7 +110,8 @@ def render() -> str:
         word, value = feature.get("word", 1), feature["bit"]
         offered = feature.get("state") in QUALIFIED
         default = ("off (injector only)" if name in INJECTOR_ONLY else "off (observer)" if name in OBSERVERS else
-                   "off (waits for the A3 sitting)" if name in EVIDENCE_GATED else "on") \
+                   "off (waits for the A3 sitting)" if name in EVIDENCE_GATED else
+                   "off (release default)" if name in RELEASE_OFF else "on") \
             if offered else "not offered"
         exe = tagged.get(name) or SIBLING_TESTS.get(name)
         if not exe or exe not in names:
@@ -136,7 +137,9 @@ def render() -> str:
         "**The release defaults** are one function, `release_features()` in `src/release_defaults.hpp`: every feature the",
         "running build offers, except the observers (`task_trace`, `fleet_trace`), which only time spans, and the",
         "injector-only `country_write_watch`, a diagnostic, and the evidence-gated features (default `off (waits for the",
-        "A3 sitting)` below), each of which waits for the sitting to read clean for it. `tools/build.ps1` writes",
+        "A3 sitting)` below), each of which waits for the sitting to read clean for it, and the release-off features",
+        "(default `off (release default)`): the 1.4 release turns them off and keeps them in the settings file. The",
+        "settings file lists the observers and the evidence-gated features only when one is on. `tools/build.ps1` writes",
         "them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which the loader reads, and",
         "`smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every",
         "feature at once, install without a double detour or an overlapping write.",

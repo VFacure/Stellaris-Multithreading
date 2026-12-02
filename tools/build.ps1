@@ -278,6 +278,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\installer_test.cpp" "$projectRoot\src\installer\install.cpp" "$projectRoot\src\settings_file.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\installer_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Installer test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\settings_file_test.cpp" "$projectRoot\src\settings_file.cpp" -o "$out\settings_file_test.exe"
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\log_rotation_test.cpp" "$projectRoot\src\dll_files.cpp" -o "$out\log_rotation_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'log_rotation_test build failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'Settings file test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\multiplayer_latch_test.cpp" "$projectRoot\src\multiplayer_latch.cpp" -o "$out\multiplayer_latch_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Multiplayer latch test build failed' }
