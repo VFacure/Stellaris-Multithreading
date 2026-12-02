@@ -77,6 +77,9 @@ Nothing else was installed or changed. `RELEASE_README.md` is the player's page 
   (`VERSION_MAINTENANCE.md`, "When Stellaris updates"). Until then the extension stays off on it.
 - **The AI is not exactly vanilla's.** AI empires plan on their own weekday and keep some answers for a day, so their
   choices can differ slightly from vanilla. They are as capable; the player's empire is untouched.
+- **No country builds past 4,000 naval capacity** (`fleet_ceiling`, on by default), you included. Your shipyard order is
+  simply not queued and nothing is spent; `stellaris_mt.log` says why. Set `naval_capacity = 0` under `[fleet_ceiling]` to
+  turn it off.
 - **The map draws at most 10 frames a second while the game runs.** Paused, in menus and while loading it draws at full
   speed.
 
@@ -180,6 +183,7 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `ai_build_plan_keep`, `ai_build_plan_skip` | The AI's build plan lasts the month, and it passes over items it cannot order instead of stopping. |
 | `ai_survey_monthly` | AI science ships retry systems they could not survey every month instead of once a year. |
 | `numeric_resource_amount` | Resource totals above 2,147,483,647 no longer wrap round to negative. |
+| `fleet_ceiling` | No country (an AI empire, you, a Fallen Empire, a crisis, anyone) can start a new warship once it uses 4,000 naval capacity or more. Ships it already has stay; science, construction and colony ships are never stopped. Set the number, or 0 for off, under `[fleet_ceiling]` in `stellaris_mt.ini`. Mods that hand the AI huge economies (for example a mod's "hard" AI difficulty) can otherwise build fleets that cost several seconds a month. |
 
 ### Finding the slow mod
 

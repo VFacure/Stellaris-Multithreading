@@ -293,7 +293,8 @@ Result install(const Environment& environment, const Payload& payload, bool repl
     const auto offered=offered_features(*game.build);
     const auto choices=merged_choices(existing,offered);
     const auto settings=render_settings(offered,choices,payload.version,existing.valid?existing.spam:SpamGuardSettings{},
-                                        existing.valid?existing.watch:ScriptWatchSettings{});
+                                        existing.valid?existing.watch:ScriptWatchSettings{},
+                                        existing.valid?existing.fleet:FleetCeilingSettings{});
 
     Transaction work;
     if(!work.folder(backup)) return io_failed(work);

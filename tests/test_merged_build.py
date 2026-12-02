@@ -52,22 +52,27 @@ def manifest(build: str) -> dict:
 
 SPAM_GUARD_DEFAULTS = {"threshold": "64", "budget": "2", "every_days": "30", "detect": "on", "cut": "on"}
 SCRIPT_WATCH_DEFAULTS = {"top": "10", "every_days": "30"}
+FLEET_CEILING_DEFAULTS = {"naval_capacity": "4000"}
 
 
 def parse_ini(text: str) -> dict[str, bool]:
-    values, spam, watch, section = {}, {}, {}, None
+    values, spam, watch, fleet, section = {}, {}, {}, {}, None
     for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith(";"):
             continue
         if line.startswith("["):
-            check(line in ("[features]", "[spam_guard]", "[script_watch]"), f"unknown section {line}")
+            check(line in ("[features]", "[spam_guard]", "[script_watch]", "[fleet_ceiling]"), f"unknown section {line}")
             section = line
             continue
         name, _, value = (part.strip() for part in line.partition("="))
         if section == "[spam_guard]":
             check(name in SPAM_GUARD_DEFAULTS and name not in spam, f"bad spam_guard line {line}")
             spam[name] = value
+            continue
+        if section == "[fleet_ceiling]":
+            check(name in FLEET_CEILING_DEFAULTS and name not in fleet, f"bad fleet_ceiling line {line}")
+            fleet[name] = value
             continue
         if section == "[script_watch]":
             check(name in SCRIPT_WATCH_DEFAULTS and name not in watch, f"bad script_watch line {line}")
@@ -80,6 +85,8 @@ def parse_ini(text: str) -> dict[str, bool]:
     check(spam == (SPAM_GUARD_DEFAULTS if "spam_guard" in values else {}), f"the [spam_guard] section: {spam}")
     # The script watch's numbers likewise, exactly when the watch is offered.
     check(watch == (SCRIPT_WATCH_DEFAULTS if "script_watch" in values else {}), f"the [script_watch] section: {watch}")
+    # The fleet ceiling's naval capacity likewise, exactly when the ceiling is offered.
+    check(fleet == (FLEET_CEILING_DEFAULTS if "fleet_ceiling" in values else {}), f"the [fleet_ceiling] section: {fleet}")
     return values
 
 

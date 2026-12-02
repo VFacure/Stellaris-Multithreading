@@ -584,6 +584,23 @@ struct SpamLoopLayout {
 constexpr std::size_t spam_loop_capacity=4;
 struct SpamGuardLayout { EthicsRepairLayout ethics; SpamLoopLayout loops[spam_loop_capacity]; std::size_t loop_count=0; };
 
+// Fleet ceiling (feature fleet_ceiling, second mask word; fleet_ceiling.hpp), proven by tools/fleet_ceiling.py: the
+// hooked execute of the command that adds a buildable to a construction queue, the routines that prove the layouts
+// (used naval capacity, the max-capacity routine, the ship buildable's queue hook, the naval capacity stat), the
+// command's fields, the country registry, a country's used naval capacity, the ship buildable's design path, a ship
+// size's naval capacity usage, and the military buildable types' token ids (tokens[6] is the colony ship, never blocked).
+constexpr std::size_t fleet_ceiling_token_count=7;
+struct FleetCeilingLayout {
+    Routine execute, used_naval_proof, max_capacity, ship_queue_hook, naval_stat;
+    std::uintptr_t country_registry_rva=0, fallback_country_rva=0;
+    std::size_t buildable_offset=0, type_slot=0, country_id_offset=0, country_id_in_country=0, used_naval_offset=0;
+    std::size_t embedded_offset=0, design_slot=0, stage_index_offset=0, stages_offset=0, stage_count_offset=0;
+    std::size_t stage_stride=0, stage_size_offset=0, size_usage_offset=0;
+    std::size_t registry_count_offset=0, registry_entries_offset=0, registry_entry_stride=0, registry_entry_object=0;
+    std::uint32_t tokens[fleet_ceiling_token_count]{};
+    std::int64_t fixed_point_one=0;
+};
+
 struct BuildAdapter {
     const char* id;
     const char* game_label;
@@ -662,6 +679,7 @@ struct BuildAdapter {
     // Script watch (feature script_watch, second mask word; script_watch.hpp): the engine's event trigger and event run
     // routines, and where each finds the event's id string from its `this`; proven by tools/script_watch.py.
     struct { Routine event_trigger, event_run; std::ptrdiff_t trigger_name_offset=0, run_name_offset=0; } script_watch;
+    FleetCeilingLayout fleet_ceiling;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

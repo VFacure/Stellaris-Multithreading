@@ -1719,6 +1719,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "4.6.1: the event trigger and event run routines found and checked by tools/script_watch.py (detection only)."
+    },
+    "fleet_ceiling": {
+      "bit": 134217728,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "4.6.1: the queue command execute, the military buildable types and the naval capacity layout derived and checked by tools/fleet_ceiling.py."
     }
   },
   "defines": {
@@ -38760,5 +38766,66 @@
         "0x258f024"
       ]
     }
+  },
+  "fleet_ceiling": {
+    "execute": {
+      "rva": "0xbd6430",
+      "size": 361,
+      "sha256": "a9b3dbc24cb2c50e1f7e24a2ca347cb13f2cb7832ca16cb2be75c716378db39d"
+    },
+    "queue_add": "0x89a960",
+    "buildable_offset": "0x20",
+    "type_slot": "0x80",
+    "country_id_offset": "0x28",
+    "country_registry_rva": "0x334cfc8",
+    "country_id_in_country": "0x20",
+    "fallback_country_rva": "0x334af20",
+    "tokens": {
+      "buildable_ship": "0x3e44",
+      "buildable_federation_ship": "0x3e45",
+      "buildable_ship_reinforcement": "0x3e59",
+      "buildable_federation_ship_reinforcement": "0x3e5a",
+      "buildable_galactic_community_ship": "0x3f10",
+      "buildable_galactic_community_ship_reinforcement": "0x3f11",
+      "buildable_colony_ship": "0x3e46"
+    },
+    "used_naval_offset": "0x33e8",
+    "used_naval_proof": {
+      "rva": "0x81b050",
+      "size": 495,
+      "sha256": "37367652d6da0a1909e36b25d806299c74c8b746a28f7eff7953311564d8c93b"
+    },
+    "max_capacity": {
+      "rva": "0x80eb90",
+      "size": 4212,
+      "sha256": "78c22a7fc65eb6ad1bb3d723f30ff3ce502acf77685bb4105e245b5d6336854f"
+    },
+    "ship_vtables": [
+      "0x258d558",
+      "0x258dc38"
+    ],
+    "ship_queue_hook": {
+      "rva": "0xdea8a0",
+      "size": 3484,
+      "sha256": "242d9d88fbd1deb84c0ac94297e880965d581e937df84ba1bcfd88c689fd3767"
+    },
+    "embedded_offset": "0x8",
+    "design_slot": "0x18",
+    "stage_index_offset": "0x52c",
+    "stages_offset": "0x20",
+    "stage_count_offset": "0x2c",
+    "stage_stride": "0x110",
+    "stage_size_offset": "0x8",
+    "naval_stat": {
+      "rva": "0xe89160",
+      "size": 1930,
+      "sha256": "a090cbcfedf6a4994cc8d653da39a706708b7f4e2f85a4f2f3d5e985db3ea4b1"
+    },
+    "size_usage_offset": "0x6a8",
+    "registry_count_offset": "0x20",
+    "registry_entries_offset": "0x18",
+    "registry_entry_stride": 16,
+    "registry_entry_object": "0x8",
+    "fixed_point_one": 100000
   }
 }

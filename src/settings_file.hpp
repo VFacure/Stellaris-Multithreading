@@ -37,12 +37,19 @@ struct ScriptWatchRange { std::string_view name; std::uint32_t ScriptWatchSettin
 inline constexpr ScriptWatchRange script_watch_ranges[]={
     {"top",&ScriptWatchSettings::top,1,100},
     {"every_days",&ScriptWatchSettings::every_days,1,3600}};
+// [fleet_ceiling]: the most naval capacity one country may use before it can start no new military ship
+// (fleet_ceiling.hpp). 0 turns the ceiling off.
+struct FleetCeilingSettings {
+    std::uint32_t naval_capacity=4000;
+};
+inline constexpr std::uint32_t fleet_ceiling_max=1000000;
 struct Settings {
     bool valid=false;
     FeatureSet enabled;        // names set to on
     FeatureSet named;          // names present, on or off
     SpamGuardSettings spam;    // [spam_guard], the defaults where a key is absent
     ScriptWatchSettings watch; // [script_watch], the defaults where a key is absent
+    FleetCeilingSettings fleet; // [fleet_ceiling], the default where the key is absent
     std::size_t error_line=0;  // 1-based line of the first error; 0 when valid, or when the file is empty
     std::string error;         // what is wrong with that line
 };
@@ -52,7 +59,8 @@ Settings parse_settings(std::string_view text);
 // ones, feature_names.hpp), in table order, `on` when it is in `enabled`.
 // The [spam_guard] section follows, with `spam`'s values (the defaults unless an upgrade keeps the player's).
 std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_view version,
-                            const SpamGuardSettings& spam = {}, const ScriptWatchSettings& watch = {});
+                            const SpamGuardSettings& spam = {}, const ScriptWatchSettings& watch = {},
+                            const FleetCeilingSettings& fleet = {});
 
 // The choices an upgrade keeps: a valid existing file's values for the features it names, the defaults for features it
 // does not name (new in this version). An invalid or missing file gives the defaults.

@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -1958,6 +1958,46 @@ def script_watch_literal(manifest, mask):
     return '{' + routine(w['event_trigger']) + ',' + routine(w['event_run']) + f',{int(w["trigger_name_offset"], 16)},-{int(w["run_name_offset"][1:], 16)}' + '}'
 
 
+# The fleet ceiling (src/fleet_ceiling.hpp); tools/fleet_ceiling.py proves every value.
+FLEET_CEILING_ROUTINES = ('execute', 'used_naval_proof', 'max_capacity', 'ship_queue_hook', 'naval_stat')
+FLEET_CEILING_SIZES = ('buildable_offset', 'type_slot', 'country_id_offset', 'country_id_in_country', 'used_naval_offset',
+                       'embedded_offset', 'design_slot', 'stage_index_offset', 'stages_offset', 'stage_count_offset',
+                       'stage_stride', 'stage_size_offset', 'size_usage_offset', 'registry_count_offset',
+                       'registry_entries_offset', 'registry_entry_stride', 'registry_entry_object')
+FLEET_CEILING_TOKENS = ('buildable_ship', 'buildable_federation_ship', 'buildable_ship_reinforcement',
+                        'buildable_federation_ship_reinforcement', 'buildable_galactic_community_ship',
+                        'buildable_galactic_community_ship_reinforcement', 'buildable_colony_ship')
+
+
+def check_fleet_ceiling(build, f, mask):
+    name = f'{build}.fleet_ceiling'
+    if not mask & FEATURES['weekly_ai']:
+        raise SystemExit(f'{name}: needs weekly_ai qualified (the game day)')
+    for key in FLEET_CEILING_ROUTINES:
+        r = f[key]
+        if not hexnum(r['rva'], f'{name}.{key}') or not isinstance(r['size'], int) or r['size'] <= 0 or                 not re.fullmatch(r'[0-9a-f]{64}', r['sha256']):
+            raise SystemExit(f'{name}.{key}: rva, size and sha256 required')
+    if set(f['tokens']) != set(FLEET_CEILING_TOKENS) or len({f['tokens'][k] for k in FLEET_CEILING_TOKENS}) != 7:
+        raise SystemExit(f'{name}: seven distinct buildable type tokens expected')
+    for key in FLEET_CEILING_SIZES:
+        value = f[key] if isinstance(f[key], int) else hexnum(f[key], f'{name}.{key}')
+        if not 0 <= value < 0x10000:
+            raise SystemExit(f'{name}.{key}: an implausible offset')
+    if f['fixed_point_one'] != 100000 or f['type_slot'] != '0x80' or f['stage_stride'] != '0x110':
+        raise SystemExit(f'{name}: the reviewed layout changed; review tools/fleet_ceiling.py')
+
+
+def fleet_ceiling_literal(manifest, mask):
+    if not mask & FEATURES['fleet_ceiling']:
+        return '{}'
+    f = manifest['fleet_ceiling']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    sizes = ','.join(str(f[k]) if isinstance(f[k], int) else f[k] for k in FLEET_CEILING_SIZES)
+    tokens = ','.join(f['tokens'][k] for k in FLEET_CEILING_TOKENS)
+    return ('{' + ','.join(routine(f[k]) for k in FLEET_CEILING_ROUTINES) + f',{f["country_registry_rva"]},'
+            f'{f["fallback_country_rva"]},' + sizes + ',{' + tokens + f'}},{f["fixed_point_one"]}}}')
+
+
 def economic_id_check_literal(manifest, mask):
     """{id_table_rva, id_count_rva}: the engine's live-id table the economic pass checks each item against (4.6.1+)."""
     economic = manifest['routines'].get('economic_container_pass', {})
@@ -2302,6 +2342,10 @@ def load(path):
         check_spam_loops(build, manifest['spam_guard'].get('loops', []))
     elif 'spam_guard' in manifest:
         raise SystemExit(f'{build}: spam guard data present while the feature is not qualified')
+    if mask & FEATURES['fleet_ceiling']:
+        check_fleet_ceiling(build, manifest['fleet_ceiling'], mask)
+    elif 'fleet_ceiling' in manifest:
+        raise SystemExit(f'{build}: fleet ceiling data present while the feature is not qualified')
     if mask & FEATURES['script_watch']:
         check_script_watch(build, manifest['script_watch'])
     elif 'script_watch' in manifest:
@@ -2482,7 +2526,8 @@ def adapter_header(manifest, mask):
               f'    {frame_day_batch_literal(manifest, mask)},',
               f'    {spam_guard_literal(manifest, mask)},',
               f'    {economic_id_check_literal(manifest, mask)},',
-              f'    {script_watch_literal(manifest, mask)}',
+              f'    {script_watch_literal(manifest, mask)},',
+              f'    {fleet_ceiling_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

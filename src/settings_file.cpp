@@ -23,7 +23,8 @@ Settings parse_settings(std::string_view text) {
     Settings settings;
     constexpr std::string_view bom="\xEF\xBB\xBF";  // Notepad may save one
     if(text.starts_with(bom)) text.remove_prefix(bom.size());
-    enum class Section { none, features, spam, watch } section=Section::none;
+    enum class Section { none, features, spam, watch, fleet } section=Section::none;
+    bool fleet_named=false;
     bool spam_named[std::size(spam_guard_ranges)]{};
     bool switch_named[std::size(spam_guard_switches)]{};
     bool watch_named[std::size(script_watch_ranges)]{};
@@ -38,6 +39,7 @@ Settings parse_settings(std::string_view text) {
             if(line=="[features]") section=Section::features;
             else if(line=="[spam_guard]") section=Section::spam;
             else if(line=="[script_watch]") section=Section::watch;
+            else if(line=="[fleet_ceiling]") section=Section::fleet;
             else return refuse(settings,number,"unknown section "+std::string(line));
             continue;
         }
@@ -74,6 +76,22 @@ Settings parse_settings(std::string_view text) {
             settings.spam.*range.field=static_cast<std::uint32_t>(whole);
             continue;
         }
+        if(section==Section::fleet) {
+            if(name!="naval_capacity") return refuse(settings,number,"unknown fleet_ceiling setting '"+std::string(name)+"'");
+            if(fleet_named) return refuse(settings,number,"fleet_ceiling setting 'naval_capacity' is listed twice");
+            std::uint64_t whole=0;
+            bool digits=!value.empty() && value.size()<=7;
+            for(const char c:value) {
+                digits=digits && c>='0' && c<='9';
+                if(digits) whole=whole*10+static_cast<std::uint64_t>(c-'0');
+            }
+            if(!digits || whole>fleet_ceiling_max)
+                return refuse(settings,number,"fleet_ceiling setting 'naval_capacity' must be a whole number from 0 to "+
+                                              std::to_string(fleet_ceiling_max));
+            fleet_named=true;
+            settings.fleet.naval_capacity=static_cast<std::uint32_t>(whole);
+            continue;
+        }
         if(section==Section::watch) {
             std::size_t which=std::size(script_watch_ranges);
             for(std::size_t i=0;i<std::size(script_watch_ranges);++i) if(script_watch_ranges[i].name==name) which=i;
@@ -107,7 +125,7 @@ Settings parse_settings(std::string_view text) {
 }
 
 std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_view version, const SpamGuardSettings& spam,
-                            const ScriptWatchSettings& watch) {
+                            const ScriptWatchSettings& watch, const FleetCeilingSettings& fleet) {
     std::string file="; Stellaris Multithreading ";
     file+=version;
     file+=". The game reads this file when it starts; restart the game after a change.\r\n[features]\r\n";
@@ -138,6 +156,12 @@ std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_
         file+="top = "+std::to_string(watch.top)+"\r\n";
         file+="; Game days between two reports.\r\n";
         file+="every_days = "+std::to_string(watch.every_days)+"\r\n";
+    }
+    if(offered&Feature2::fleet_ceiling) {
+        file+="[fleet_ceiling]\r\n"
+              "; No country (an AI empire, you, a Fallen Empire, a crisis, anyone) may start a new military ship once it\r\n"
+              "; uses this much naval capacity. Ships it already has are never removed. 0 turns the ceiling off.\r\n";
+        file+="naval_capacity = "+std::to_string(fleet.naval_capacity)+"\r\n";
     }
     return file;
 }

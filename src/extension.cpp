@@ -41,6 +41,7 @@
 #include "tick_batch.hpp"
 #include "frame_day_batch.hpp"
 #include "spam_guard.hpp"
+#include "fleet_ceiling.hpp"
 #include "script_watch.hpp"
 #include "script_watch_mods.hpp"
 #include "settings_file.hpp"
@@ -311,6 +312,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         !smt::spam_loops_match(base,build->spam_guard))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
+    // Fleet ceiling: the queue command's execute and the routines that prove its layouts. Its day is the weekly AI's.
+    if((config.features2&smt::bit(smt::Feature2::fleet_ceiling)) &&
+       (!build->weekly_ai.game_state_global_rva || !smt::fleet_ceiling_routines_match(base,build->fleet_ceiling))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     // Script watch: the event trigger and event run routines. Its day is the weekly AI's.
     if((config.features2&smt::bit(smt::Feature2::script_watch)) &&
        (!build->weekly_ai.game_state_global_rva || !smt::script_watch_routines_match(base,*build))) {
@@ -463,7 +469,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         (config.features2&(smt::bit(smt::Feature2::ai_threat_day_cache)|smt::bit(smt::Feature2::research_split)|
                            smt::bit(smt::Feature2::piece_research)|smt::bit(smt::Feature2::piece_projects)|
                            smt::bit(smt::Feature2::piece_diplomacy)|smt::bit(smt::Feature2::piece_detection)|
-                           smt::bit(smt::Feature2::ships_monthly)|smt::bit(smt::Feature2::spam_guard)))!=0;
+                           smt::bit(smt::Feature2::ships_monthly)|smt::bit(smt::Feature2::spam_guard)|
+                           smt::bit(smt::Feature2::fleet_ceiling)))!=0;
     const bool epoch_hooks=epoch_listeners && build->game_epoch.load_key.size!=0;
     if(epoch_hooks && !smt::game_epoch_routines_match(base,build->game_epoch)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
@@ -679,6 +686,30 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(smt::spam_entry_original(index)))!=MH_OK || MH_QueueEnableHook(repair)!=MH_OK ||
            MH_CreateHook(recount,reinterpret_cast<void*>(smt::spam_pass_detour(index)),
                          reinterpret_cast<void**>(smt::spam_pass_original(index)))!=MH_OK || MH_QueueEnableHook(recount)!=MH_OK)
+            return smt::hook_error;
+    }
+    if(config.features2&smt::bit(smt::Feature2::fleet_ceiling)) {
+        // The [fleet_ceiling] naval capacity from stellaris_mt.ini beside the DLL; the default when absent (the loader
+        // refuses an invalid file before this runs). 0 leaves the hook installed and passing everything through.
+        smt::FleetCeilingSettings fleet{};
+        std::string text;
+        if(smt::read_dll_settings(text)) {
+            const auto parsed=smt::parse_settings(text);
+            if(parsed.valid) fleet=parsed.fleet;
+        }
+        static struct FleetGame { unsigned char* base; const smt::WeeklyAiLayout* weekly; } fleet_game{};
+        fleet_game={base,&build->weekly_ai};
+        smt::FleetCeilingWorld world{};
+        world.day_key=[](void* context)->std::int64_t {
+            const auto* game=static_cast<const FleetGame*>(context);
+            return smt::game_day_key(game->base,*game->weekly);
+        };
+        world.allowed=[](void*) { return smt::armed_multiplayer_state()==smt::MultiplayerState::single_player; };
+        world.context=&fleet_game;
+        smt::configure_fleet_ceiling(base,build->fleet_ceiling,fleet.naval_capacity,world);
+        void* execute=base+build->fleet_ceiling.execute.rva;
+        if(MH_CreateHook(execute,reinterpret_cast<void*>(&smt::queue_command_execute_entry),
+                         reinterpret_cast<void**>(&smt::original_queue_command_execute))!=MH_OK || MH_QueueEnableHook(execute)!=MH_OK)
             return smt::hook_error;
     }
     if(config.features2&smt::bit(smt::Feature2::script_watch)) {

@@ -3,7 +3,7 @@
     "country_write_watch.thread_scratch.tls_slot_offset": "The thread scratch slot moved with the per-thread block: the initializer's `mov ebx, 0x348` and the acquire's `mov r14d, 0x348` both read 0x358 in 4.6.1 (routine_diffs.md).",
     "routines.economic_container_pass.id_table_rva": "4.6.1 adds a live-id check to the economic pass before each compute: index < [0x2abcf2c] and [0x2abcf20][index] == the item's whole id (0x1844541..0x1844557). economic_batch replays it.",
     "from_discovery": "Three facts the feature tools' discovery derived for 4.6.1 and the translation could not: the war-plan factory keeps its whole extent (the tool lists no references for it), the random call's source line moved 0x1738 -> 0x1739, and the war distance patch's replacement bytes re-encode its RIP displacement.",
-    "write_tools": "game_epoch and frame_day_batch write their own sections (their notes are fixed text); spam_loops writes spam_guard.loops.",
+    "write_tools": "game_epoch and frame_day_batch write their own sections (their notes are fixed text); spam_loops writes spam_guard.loops; fleet_ceiling writes fleet_ceiling.",
     "path_cache.load_fixup": "4.6.1's load fixup ends in switch tables that do not decode; path_cache's discovery keeps the whole extent with no reference list (the same convention as game_epoch's load key handler). The DLL hooks its entry only. The record is path_cache.discover() on 4.6.1, as tools/path_cache.py writes it (path_cache_verification.json, which --checks regenerates from the executable)."
   },
   "set": {
@@ -36,7 +36,8 @@
   "write_tools": [
     "game_epoch",
     "frame_day_batch",
-    "spam_loops"
+    "spam_loops",
+    "fleet_ceiling"
   ],
   "features": {
     "byte_compare": {

@@ -161,6 +161,8 @@ try {
     Invoke-RecordedTest 'script watch: per-event runs and self time, the report every 30 game days by time and by runs with the mod of each event, a load restarting the window, the overhead, the mod index and the profiler fixture owners' "$out\script_watch_test.exe" @("$out", "$projectRoot\profiler\tests\fixtures\mods") 'script_watch'
     # Spam guard retry loops: fixture from tools\spam_loops.py --fixture (the engine's four control runs and their routines).
     Invoke-RecordedTest 'spam guard retry loops: ten calls that run out trip a call site, cut to 2 tries through the engine''s exhaustion branch, lifted by a goal or a load; cut = off only observes; the engine''s four runs hooked equal plain' "$out\spam_loops_test.exe" @($BuildId, "$FixtureDirectory\spam_loops.bin") 'spam_guard'
+    # Fleet ceiling: fixture from tools\fleet_ceiling.py --fixture (the queue command's execute and the buildable type functions).
+    Invoke-RecordedTest 'fleet ceiling: under 4,000 naval capacity every ship order reaches the queue of the engine; at 4,000 or more military ship orders are refused before they are queued or paid, civilian and other buildables pass, existing ships untouched' "$out\fleet_ceiling_test.exe" @($BuildId, "$FixtureDirectory\fleet_ceiling.bin") 'fleet_ceiling'
     # Income target rounds: fixture from tools\income_target_rounds.py --fixture.
     Invoke-RecordedTest 'income target rounds: the engine CalculateIncomeTarget, plain and hooked, flat, nested and threaded' "$out\income_target_rounds_test.exe" @($BuildId, "$FixtureDirectory\income_target_rounds.bin") 'income_target_rounds'
     # Fleet intel cache: fixture from tools\fleet_intel_cache.py --fixture.

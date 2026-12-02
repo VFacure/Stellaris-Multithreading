@@ -112,7 +112,7 @@ FIXTURE_TOOLS = [
     ('loader_start', 'B'), ('logistics_cache', 'A'), ('mega_afford_cache', 'A'), ('modifier_cascade_gate', 'B'),
     ('numeric_fixes', 'A'), ('path_cache', 'A'), ('pop_jobs_node_batch', 'B'), ('pop_jobs_single_pass', 'B'),
     ('pulse_spread', 'A'), ('render_cap', 'A'), ('save_format', 'B'), ('save_writer', 'B'),
-    ('scripted_trigger_cache', 'B'), ('ship_daily', 'A'), ('spam_guard', 'B'), ('spam_loops', 'B'), ('threat_cache', 'A'),
+    ('scripted_trigger_cache', 'B'), ('ship_daily', 'A'), ('spam_guard', 'B'), ('spam_loops', 'B'), ('fleet_ceiling', 'B'), ('threat_cache', 'A'),
     ('tick_batch', 'A'), ('tooltip_cache', 'A'),
 ]
 # Fixture writers with their own command line: (tool, arguments; {exe}, {manifest} and {out} are filled in).
@@ -598,7 +598,7 @@ CHECK_TOOLS = {'ai_cadence': ['--output', '{out}/ai_cadence_discovery.json'], 'a
                'alloc_cache': [], 'colony_monthly_batch': [], 'flag_scan': [], 'frame_day_batch': [], 'game_epoch': [],
                'modifier_cascade_gate': [], 'modifier_coalesce': ['--output', '{out}/modifier_coalesce_discovery.json'],
                'pop_jobs_node_batch': [], 'pop_jobs_single_pass': [], 'save_format': [], 'save_sections': [],
-               'save_writer': [], 'spam_guard': [], 'spam_loops': [], 'split_enablers': [], 'ships_monthly': [], 'verify_research_cadence': [],
+               'save_writer': [], 'spam_guard': [], 'spam_loops': [], 'fleet_ceiling': [], 'split_enablers': [], 'ships_monthly': [], 'verify_research_cadence': [],
                'country_write_watch': [], 'logistics_cache': ['--output', '{out}/logistics_cache_verification.json'],
                'path_cache': ['--output', '{out}/path_cache_verification.json'],
                'ship_daily': ['--output', '{out}/ship_daily_verification.json']}

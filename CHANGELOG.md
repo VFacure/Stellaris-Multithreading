@@ -5,6 +5,20 @@ public release.
 
 ## 1.2 (unreleased)
 
+- **A fleet ceiling: no country can start a new warship once it uses 4,000 naval capacity or more** (`fleet_ceiling`,
+  on by default).
+  - It applies to everyone: the AI empires, the player, Fallen Empires, crises and the rest. Ships already built are
+    never removed, and ships already in a queue finish. Science, construction and colony ships are never stopped.
+  - The engine starts every ship order, the player's and the AI's, through one command. The extension refuses that
+    command for a military ship when the country is at the ceiling, before the ship is queued or paid for. The player's
+    order simply does not appear in the queue, and nothing is spent.
+  - Ships that events create (crisis fleets, Fallen Empire awakenings, guardians) do not go through a queue and are
+    never stopped, so no event waits for a fleet that never comes.
+  - Why: a mod setting that gives AI empires a hundredfold economy (one mod's "hard" AI difficulty) let nine AIs build
+    14,000 to 22,000 naval capacity each, about 6 of 14 seconds per game month. Normal play stays far below 4,000.
+  - `stellaris_mt.ini` has a `[fleet_ceiling]` section with `naval_capacity = 4000`; 0 turns it off. `stellaris_mt.log`
+    gets a line the first time each country is stopped, and a count every 30 game days.
+
 - **The spam guard now also covers the engine's four "try again" loops, before any mod is seen making them spin.**
   - They are the loops that draw a name from a name list, draw a name nothing else has, draw a species name not yet in
     use, and draw a valid set of species traits. Each tries up to 100 times and then takes its own fallback.

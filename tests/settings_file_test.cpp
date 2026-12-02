@@ -126,6 +126,31 @@ int main() {
     const auto quiet=smt::parse_settings("[spam_guard]\ndetect = off\n");
     check(quiet.valid && !quiet.spam.detect && quiet.spam.cut,"detect = off alone");
 
+    // [fleet_ceiling]: 4,000 by default, written only when offered, read back, 0 is off; out of range or unknown refused.
+    const smt::FleetCeilingSettings fleet_defaults;
+    const smt::FeatureSet ceiling(smt::Feature2::fleet_ceiling);
+    check(fleet_defaults.naval_capacity==4000 && empty.fleet.naval_capacity==4000,"the fleet ceiling defaults to 4000");
+    check(smt::render_settings(startable&~ceiling,startable&~ceiling,"9.99").find("[fleet_ceiling]")==std::string::npos,
+          "no [fleet_ceiling] section when the build does not offer it");
+    const auto ceiling_file=smt::render_settings(startable,ceiling,"9.99");
+    const auto ceiling_back=smt::parse_settings(ceiling_file);
+    check(ceiling_file.find("[fleet_ceiling]\r\n")!=std::string::npos && ceiling_file.find("naval_capacity = 4000\r\n")!=std::string::npos &&
+          ceiling_back.valid && ceiling_back.fleet.naval_capacity==4000,"the fleet ceiling section round trips");
+    smt::FleetCeilingSettings ceiling_off;
+    ceiling_off.naval_capacity=0;
+    check(smt::parse_settings(smt::render_settings(startable,ceiling,"9.99",{},{},ceiling_off)).fleet.naval_capacity==0,"0 (off) round trips");
+    check(smt::parse_settings("[fleet_ceiling]\nnaval_capacity = 1000000\n").fleet.naval_capacity==1000000,"the range edge");
+    const struct { const char* text; const char* why; } bad_ceiling[]={
+        {"[fleet_ceiling]\nnaval_capacity = 1000001\n","above the range"},
+        {"[fleet_ceiling]\nnaval_capacity = -5\n","negative"},
+        {"[fleet_ceiling]\nnaval_capacity = 4k\n","a letter"},
+        {"[fleet_ceiling]\nships = 10\n","an unknown key"},
+        {"[fleet_ceiling]\nnaval_capacity = 4000\nnaval_capacity = 5000\n","a repeated key"}};
+    for(const auto& c:bad_ceiling) {
+        const auto result=smt::parse_settings(c.text);
+        check(!result.valid && !result.error.empty(),std::string("fleet_ceiling refuses: ")+c.why);
+    }
+
     // Upgrades: a valid file keeps the player's choices, new features take their defaults, an invalid file gives defaults.
     const auto player=smt::parse_settings("[features]\nweekly_ai = off\ntask_trace = on\n");
     const auto merged=smt::merged_choices(player,smt::every_feature);

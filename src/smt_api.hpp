@@ -196,6 +196,9 @@ enum class Feature2 : std::uint64_t {
     // species names and traits (cut to 2 tries a call, through the engine's own fallback); each scope found spamming
     // gets a line in the log, and `cut = off` only watches (spam_guard.hpp).
     spam_guard = 1ull<<26,
+    // The fleet ceiling: a country using the configured naval capacity or more (4,000 by default) can start no new
+    // military ship, whoever orders it, the player or the AI; its existing ships stay. Single player (fleet_ceiling.hpp).
+    fleet_ceiling = 1ull<<27,
     // The script watch: per event, its trigger checks and runs and the time they take (events started inside
     // subtracted); every 30 game days the events that cost most per day go to stellaris_mt_script.log by event id
     // with each one's mod (its event files are read, never written). Detection only: nothing changes (script_watch.hpp).
@@ -215,7 +218,7 @@ enum class Feature2 : std::uint64_t {
     // must find them equal (save_split.hpp). Default off; no section is parallel until the sitting's save watch.
     save_split = 1ull<<46 };
 constexpr std::uint64_t bit(Feature2 feature) noexcept { return static_cast<std::uint64_t>(feature); }
-constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::piece_research)|bit(Feature2::piece_projects)|bit(Feature2::piece_diplomacy)|bit(Feature2::piece_detection)|bit(Feature2::ships_monthly)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days)|bit(Feature2::route_line_throttle)|bit(Feature2::frame_day_batch)|bit(Feature2::save_split)|bit(Feature2::freed_block_guard)|bit(Feature2::spam_guard)|bit(Feature2::script_watch);
+constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::piece_research)|bit(Feature2::piece_projects)|bit(Feature2::piece_diplomacy)|bit(Feature2::piece_detection)|bit(Feature2::ships_monthly)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days)|bit(Feature2::route_line_throttle)|bit(Feature2::frame_day_batch)|bit(Feature2::save_split)|bit(Feature2::freed_block_guard)|bit(Feature2::spam_guard)|bit(Feature2::script_watch)|bit(Feature2::fleet_ceiling);
 
 // Both words as one value: what the settings file, the installer and the injector pass around. A first-word bit or mask
 // converts by itself, and so does a Feature2.
