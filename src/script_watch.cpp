@@ -206,7 +206,7 @@ std::string script_watch_event_name(const void* name_object) noexcept {
 bool script_watch_routines_match(const unsigned char* base, const BuildAdapter& build) noexcept {
     const auto& w = build.script_watch;
     const auto matches = [&](const Routine& r) { return r.size && expected_code(base + r.rva, r.size, r.sha256); };
-    return matches(w.event_trigger) && matches(w.event_run) && w.trigger_name_offset == 0x10 && w.run_name_offset == -0x58;
+    return matches(w.event_trigger) && matches(w.event_run) && w.trigger_name_offset == 0x20 && w.run_name_offset == -0x58;
 }
 
 std::uintptr_t event_trigger_entry(void* event, void* scope, void* r8, void* r9) {

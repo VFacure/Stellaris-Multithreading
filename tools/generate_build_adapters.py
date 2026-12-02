@@ -1946,8 +1946,8 @@ def check_script_watch(build, w):
     name = f'{build}.script_watch'
     check_routine(name + '.event_trigger', w['event_trigger'])
     check_routine(name + '.event_run', w['event_run'])
-    if w['trigger_name_offset'] != '0x10' or w['run_name_offset'] != '-0x58':
-        raise SystemExit(f'{name}: the name offsets the DLL reads are +0x10 and -0x58; review tools/script_watch.py')
+    if w['trigger_name_offset'] != '0x20' or w['run_name_offset'] != '-0x58':
+        raise SystemExit(f'{name}: the name offsets the DLL reads are +0x20 and -0x58; review tools/script_watch.py')
 
 
 def script_watch_literal(manifest, mask):

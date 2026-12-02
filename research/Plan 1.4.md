@@ -26,7 +26,7 @@ One million main-thread cycles a day is about 9.0 ms a month.
 | 2 | Modifier lookup index (both lookups) | O(m) per lookup → O(1) | **0.6 to 0.8**, more with bigger fleets | exact | medium | ready to build |
 | 3 | Per-ship fast path (F1) for full, idle warships | skips the serial per-ship update for 34.5% of warships | up to about 0.15 | exact once two routines are proven write-free | medium | proof incomplete; the split capture decides |
 | — | On-screen stutter (S0 to S4) | — | not game speed: selection and view-switch hitches | exact | medium | **S0 capture first**, then S1 to S4 by its ranking |
-| 4 | Per-fleet precompute in ship movement | O(k²) per fleet → O(k) | 0.2 to 0.5 | exact if proven | medium | needs the split capture |
+| 4 | Per-fleet precompute in ship movement | O(k²) per fleet → O(k) | about 0.05 with the ceiling | exact if proven | medium | **dropped**: the split shows no fleet-wide part |
 | 5 | Cold-region hibernation (`lod_cold_regions`) | — | 0.1 to 0.25 | **SIM**, off by default | low | **built** (A/B pending) |
 | 6 | Battles on threads, per system, then a targeting index | O(a×b) → O(a×local b), on threads | 0.5 to 1.0 at war | exact if the capture's data proves it | high | **the capture is built** |
 | 7 | Resource table memo | O(ships) → O(distinct inputs) | 0.1 to 0.3 | exact: every input compared, script rules excluded | high | **built**, off by default (hit rate pending) |
@@ -127,6 +127,11 @@ From `Fleet Plan Next.md` (M3).
 - The split capture (4.6.1 `0xdb9140` by call site) names the fleet-wide part. Computing it once per fleet per tick
   gives the same values in O(k).
 - **Test:** the fleet kernels' fixture method, fleets of 1 to 200 ships, positions equal tick by tick.
+- **The split capture's verdict (2026-12-02): not built.** On a 1.3 game with the fleet ceiling, per-ship movement is
+  about 2% of a game day, spread over 4 threads. Its work is constant per ship: straight-line fixed-point arithmetic
+  and two small math routines, with no call that walks the fleet's other ships. So there is no O(k²) part to move to
+  once per fleet, and the gain would be about 0.05 s a month. The exponent behind this item came from the uncapped
+  16,841-ship save. Revisit it only if the ceiling is removed, with the same split on an uncapped save.
 
 ## 5. The galaxy level of detail: cold-region hibernation
 

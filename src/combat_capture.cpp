@@ -59,6 +59,9 @@ void record_call(std::uint32_t site, std::uint64_t target) {
     ReleaseSRWLockExclusive(&lock);
 }
 void record_write(std::uint64_t ip, std::uint64_t address, bool on_step_thread) {
+    // The protection is process-wide, so other threads' writes trap too. They are not the step's: keep one entry per
+    // instruction (address 0), so a busy thread elsewhere cannot fill the table the step's own writes need.
+    if (!on_step_thread) address = 0;
     AcquireSRWLockExclusive(&lock);
     for (std::size_t i = mix(ip * 0x9e3779b97f4a7c15ull ^ address) & (table_size - 1), n = 0; n < table_size;
          i = (i + 1) & (table_size - 1), ++n) {

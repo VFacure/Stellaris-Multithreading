@@ -28,7 +28,9 @@ static void check(bool ok, const std::string& message) {
     std::exit(1);
 }
 
-// ---- A stand-in engine: events with MSVC std::string names, the engine's two routines ------------------------------
+// ---- A stand-in engine: events laid out as the engine's, its two routines --------------------------------------------
+// The event's id is the engine's own string type at event+0x10: a 4-byte kind, then an MSVC std::string 0x10 in, so the
+// characters' string is at event+0x20. The run routine's `this` is the event's second table pointer, at event+0x78.
 struct Name {   // MSVC std::string: inline buffer (or heap pointer), size at +0x10, capacity at +0x18
     union { char inline_text[16]; char* heap; };
     std::uint64_t size, capacity;
@@ -36,9 +38,11 @@ struct Name {   // MSVC std::string: inline buffer (or heap pointer), size at +0
 static_assert(sizeof(Name) == 0x20);
 struct Event {
     char before[0x10];
-    Name name;            // event+0x10: what the trigger routine reads (this = event)
-    char middle[0x68 - 0x30];
-    char run_this[8];     // event+0x68: the run routine's this; the name is at this-0x58
+    std::uint32_t kind;   // event+0x10: the engine string's kind; the trigger hands this holder to the profiler
+    char pad[0xc];
+    Name name;            // event+0x20: the id as an MSVC std::string (the trigger routine's this is the event)
+    char middle[0x78 - 0x40];
+    char run_this[8];     // event+0x78: the run routine's this; the name is at this-0x58
     std::uint32_t work;   // stand-in cost of one run, in spin iterations
     Event* child;         // an event this one starts from its run (a chain)
 };
@@ -69,7 +73,7 @@ static std::uintptr_t engine_trigger(void* event, void*, void*, void*) {
     return 1;
 }
 static std::uintptr_t engine_run(void* run_this, void* scope, void* r8, void*) {
-    Event* e = reinterpret_cast<Event*>(static_cast<char*>(run_this) - 0x68);
+    Event* e = reinterpret_cast<Event*>(static_cast<char*>(run_this) - 0x78);
     spin(e->work);
     if (e->child) smt::event_run_entry(e->child->run_this, scope, r8, nullptr);   // started from inside: not double counted
     return 0x1234;
@@ -95,7 +99,7 @@ static void configure(std::uint32_t top = 5, std::uint32_t every_days = 30, bool
     smt::ScriptWatchWorld w{};
     w.day_key = &test_day_key;
     w.sink = &capture;
-    w.trigger_name_offset = 0x10;
+    w.trigger_name_offset = 0x20;
     w.run_name_offset = -0x58;
     w.mod_of = name_mods ? &test_mod_of : nullptr;
     w.mods_ready = &test_mods_ready;

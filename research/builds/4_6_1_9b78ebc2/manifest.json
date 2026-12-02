@@ -38793,7 +38793,7 @@
         }
       ]
     },
-    "trigger_name_offset": "0x10",
+    "trigger_name_offset": "0x20",
     "run_name_offset": "-0x58",
     "strings": {
       "event.": [
@@ -40847,7 +40847,7 @@
         }
       ]
     },
-    "routines": 405,
+    "routines": 500,
     "sites": [
       {
         "site": "0x16ad37",
@@ -41097,6 +41097,28 @@
         "disp": "0x8"
       },
       {
+        "site": "0x16e1d5",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x38"
+      },
+      {
+        "site": "0x16e1e6",
+        "length": 4,
+        "first": "49",
+        "call": false,
+        "kind": "mem",
+        "base": 8,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x10"
+      },
+      {
         "site": "0x16f7bf",
         "length": 3,
         "first": "ff",
@@ -41295,6 +41317,72 @@
         "disp": "0x0"
       },
       {
+        "site": "0x2e7f35",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x70"
+      },
+      {
+        "site": "0x343ef2",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0x343f25",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0x343fa7",
+        "length": 2,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x0"
+      },
+      {
+        "site": "0x343fc2",
+        "length": 2,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x0"
+      },
+      {
+        "site": "0x343fd6",
+        "length": 2,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x0"
+      },
+      {
         "site": "0x34e839",
         "length": 3,
         "first": "ff",
@@ -41372,6 +41460,28 @@
         "disp": "0x10"
       },
       {
+        "site": "0x34f466",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x20"
+      },
+      {
+        "site": "0x34f51e",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x20"
+      },
+      {
         "site": "0x3582ae",
         "length": 3,
         "first": "ff",
@@ -41400,6 +41510,50 @@
         "call": true,
         "kind": "reg",
         "reg": 9
+      },
+      {
+        "site": "0x366969",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x20"
+      },
+      {
+        "site": "0x3af40c",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x10"
+      },
+      {
+        "site": "0x3dbc53",
+        "length": 6,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0xb8"
+      },
+      {
+        "site": "0x3dbc6b",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x18"
       },
       {
         "site": "0x42961a",
@@ -41487,6 +41641,69 @@
         "reg": 10
       },
       {
+        "site": "0x631c3b",
+        "length": 3,
+        "first": "41",
+        "call": true,
+        "kind": "reg",
+        "reg": 8
+      },
+      {
+        "site": "0x631c4f",
+        "length": 2,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x0"
+      },
+      {
+        "site": "0x631c62",
+        "length": 2,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x0"
+      },
+      {
+        "site": "0x631c8e",
+        "length": 2,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x0"
+      },
+      {
+        "site": "0x631ca4",
+        "length": 2,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x0"
+      },
+      {
+        "site": "0x631cba",
+        "length": 2,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x0"
+      },
+      {
         "site": "0x63f67c",
         "length": 3,
         "first": "41",
@@ -41518,6 +41735,116 @@
       },
       {
         "site": "0x7d1318",
+        "length": 6,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x88"
+      },
+      {
+        "site": "0x7d1877",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0x7d1897",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0x7d190b",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0x7d1947",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0x7d1995",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0x7d1ad4",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0x7d1b0d",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0x7d1c5b",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0x7d1d04",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0x7d2dca",
         "length": 6,
         "first": "ff",
         "call": true,
@@ -41680,6 +42007,28 @@
         "index": -1,
         "scale": 1,
         "disp": "0x88"
+      },
+      {
+        "site": "0x820bc8",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0x820c58",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
       },
       {
         "site": "0xbae0c2",
@@ -42110,6 +42459,25 @@
         "reg": 9
       },
       {
+        "site": "0xbb4a8b",
+        "length": 6,
+        "first": "ff",
+        "call": true,
+        "kind": "rip",
+        "target": "0x23f25b8"
+      },
+      {
+        "site": "0xbb9384",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x20"
+      },
+      {
         "site": "0xdbd0ca",
         "length": 3,
         "first": "ff",
@@ -42132,7 +42500,95 @@
         "disp": "0x90"
       },
       {
+        "site": "0xdc2566",
+        "length": 6,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x318"
+      },
+      {
+        "site": "0xdce5b5",
+        "length": 6,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x90"
+      },
+      {
+        "site": "0xfa4618",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0xfa4703",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0xfa47f3",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0xfa48e3",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0xfa577f",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x18"
+      },
+      {
         "site": "0x1ce6e92",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0x1ce7650",
         "length": 3,
         "first": "ff",
         "call": true,
@@ -42160,6 +42616,22 @@
         "index": -1,
         "scale": 1,
         "disp": "0x0"
+      },
+      {
+        "site": "0x1cf1af5",
+        "length": 3,
+        "first": "41",
+        "call": true,
+        "kind": "reg",
+        "reg": 13
+      },
+      {
+        "site": "0x1cf1bde",
+        "length": 2,
+        "first": "ff",
+        "call": true,
+        "kind": "reg",
+        "reg": 6
       },
       {
         "site": "0x1cf1f05",
@@ -42299,6 +42771,73 @@
         "target": "0x23f25b8"
       },
       {
+        "site": "0x1d25667",
+        "length": 6,
+        "first": "ff",
+        "call": true,
+        "kind": "rip",
+        "target": "0x23f25c0"
+      },
+      {
+        "site": "0x1d256d7",
+        "length": 6,
+        "first": "ff",
+        "call": true,
+        "kind": "rip",
+        "target": "0x23f25c8"
+      },
+      {
+        "site": "0x1d2574a",
+        "length": 6,
+        "first": "ff",
+        "call": true,
+        "kind": "rip",
+        "target": "0x23f25c8"
+      },
+      {
+        "site": "0x1d25782",
+        "length": 6,
+        "first": "ff",
+        "call": true,
+        "kind": "rip",
+        "target": "0x23f25c0"
+      },
+      {
+        "site": "0x1d25818",
+        "length": 6,
+        "first": "ff",
+        "call": true,
+        "kind": "rip",
+        "target": "0x23f25c8"
+      },
+      {
+        "site": "0x1d4db73",
+        "length": 3,
+        "first": "ff",
+        "call": true,
+        "kind": "mem",
+        "base": 0,
+        "index": -1,
+        "scale": 1,
+        "disp": "0x8"
+      },
+      {
+        "site": "0x1d4ed04",
+        "length": 2,
+        "first": "ff",
+        "call": true,
+        "kind": "reg",
+        "reg": 2
+      },
+      {
+        "site": "0x1d4ef86",
+        "length": 2,
+        "first": "ff",
+        "call": true,
+        "kind": "reg",
+        "reg": 2
+      },
+      {
         "site": "0x1d71d52",
         "length": 3,
         "first": "ff",
@@ -42428,6 +42967,14 @@
         "target": "0x23f2280"
       },
       {
+        "site": "0x21e2b04",
+        "length": 2,
+        "first": "ff",
+        "call": true,
+        "kind": "reg",
+        "reg": 2
+      },
+      {
         "site": "0x21e2f38",
         "length": 6,
         "first": "ff",
@@ -42474,6 +43021,14 @@
         "call": true,
         "kind": "rip",
         "target": "0x23f2468"
+      },
+      {
+        "site": "0x21e31af",
+        "length": 2,
+        "first": "ff",
+        "call": true,
+        "kind": "reg",
+        "reg": 2
       },
       {
         "site": "0x21e360b",
@@ -43324,7 +43879,26 @@
         "target": "0x23f22e8"
       }
     ],
-    "note": "Logging-only diagnostic: while the per-fleet combat step runs, each listed indirect call site gets a one-byte int3; the handler records (site, target) and performs the call. Writes to the executable's writable pages during the step are recorded too. Discovery: tools/combat_capture.py."
+    "note": "Logging-only diagnostic: while the per-fleet combat step runs, each listed indirect call site gets a one-byte int3; the handler records (site, target) and performs the call. Writes to the executable's writable pages during the step are recorded too. Discovery: tools/combat_capture.py.",
+    "roots": [
+      "0x16b350",
+      "0x16b380",
+      "0x16e1c0",
+      "0x16e230",
+      "0x1c8a60",
+      "0x1ca1c0",
+      "0x1ca220",
+      "0x286220",
+      "0x29f6c0",
+      "0x3dbbc0",
+      "0xbb48b0",
+      "0xd936b0",
+      "0xdc2550",
+      "0xdce590",
+      "0x1d25640",
+      "0x1d25760",
+      "0x2227e40"
+    ]
   },
   "asset_read_ahead": {
     "note": "The texture file load (five arguments) and the file system calls it makes; the holder offset and the fifth argument's offset are frame facts of that routine (tools/asset_read_ahead.py).",

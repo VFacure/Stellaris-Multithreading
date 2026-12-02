@@ -139,8 +139,12 @@ def main():
     raw = args.manifest.read_bytes().decode('utf-8')
     manifest = json.loads(raw)
     binary = Binary(args.exe, expected_sha256=manifest['executable']['sha256'])
-    roots = [int(r, 16) for r in args.roots.split(',') if r]
+    # Roots: call targets a capture resolved (combat_capture.jsonl), kept in the section so each check repeats them.
+    kept = [int(r, 16) for r in (manifest.get('combat_capture') or {}).get('roots', [])]
+    roots = sorted(set(kept) | {int(r, 16) for r in args.roots.split(',') if r})
     found = discover(binary, manifest, roots)
+    if roots:
+        found['roots'] = [hex(r) for r in roots]
     if args.summary:
         kinds = {}
         for s in found['sites']:

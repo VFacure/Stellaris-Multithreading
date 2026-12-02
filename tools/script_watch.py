@@ -8,9 +8,12 @@ What the engine does (4.6.0 and 4.6.1):
 
 - An event's trigger is evaluated by one routine, (event, scope) -> bool. When the engine's own script profiler is on
   (a byte flag; off in normal play), it names its node "event." + the event's id + ".trigger", reading the id from the
-  event's name string at event+NAME (a std::string: data or inline buffer, size at +0x10, capacity at +0x18).
+  event's id. The id is the engine's own string type at event+HOLDER: a 4-byte kind, then an MSVC std::string at
+  +STRING_IN_HOLDER (data or inline buffer, size at +0x10, capacity at +0x18 of that string). So the characters' string
+  is at event+NAME. The trigger hands the holder to the profiler's name builder, which reads the string inside it.
 - An event runs (its immediate effects, its options' effects through the same object, then its after effects) in one
-  routine. Its `this` is a member of the event at event+RUN_THIS, so the same name string is at this-(RUN_THIS-NAME);
+  routine. Its `this` is the event's second table pointer, at event+RUN_THIS (the event's constructor stores that table
+  there), so the same name string is at this-(RUN_THIS-NAME);
   the profiler names its nodes "event." + id + ".immediate" / ".after". It reads the scope in rdx and the scope's
   type id in r8d, nothing in r9 and nothing on the stack, and returns with a plain `ret`.
 
@@ -33,7 +36,8 @@ from binary_query import Binary
 from code_patches import routine_of, text_section
 from extract_test_kernels import externals
 
-NAME, RUN_THIS = 0x10, 0x68
+HOLDER, STRING_IN_HOLDER, RUN_THIS = 0x10, 0x10, 0x78
+NAME = HOLDER + STRING_IN_HOLDER   # 0x20: the MSVC string both hooks key on and read
 
 
 def fail(message):
@@ -154,6 +158,35 @@ def kept(lines, reg, until, saved_as=None):
     return False
 
 
+def run_table_at(binary, text_rva, text, run):
+    """True when the run routine sits in a table whose start (at most 8 slots before it) some code stores at
+    [reg+RUN_THIS] right after loading it, and that code stored the event's first table at [reg] just before."""
+    base = binary.pe.OPTIONAL_HEADER.ImageBase
+    slots, at = [], binary.data.find(struct.pack('<Q', base + run))
+    while at != -1:
+        slots.append(binary.pe.get_rva_from_offset(at))
+        at = binary.data.find(struct.pack('<Q', base + run), at + 1)
+    arr = np.frombuffer(text, dtype=np.uint8)
+    for k in np.nonzero(arr[:-7] == 0x8d)[0]:
+        if k < 1 or arr[k - 1] not in (0x48, 0x4c) or arr[k + 1] & 0xc7 != 0x05:
+            continue
+        target = text_rva + int(k) + 6 + struct.unpack_from('<i', text, int(k) + 2)[0]
+        if not any(0 <= slot - target <= 8 * 8 for slot in slots):
+            continue
+        start = text_rva + int(k) - 1
+        ins = list(binary.cs.disasm(binary.read(start - 0x10, 0x20), start - 0x10))
+        mine = [n for n, i in enumerate(ins) if i.address == start]
+        if not mine or mine[0] + 1 >= len(ins):
+            continue
+        store = ins[mine[0] + 1]
+        loaded = ins[mine[0]].reg_name(ins[mine[0]].operands[0].reg)
+        if store.mnemonic == 'mov' and store.op_str.endswith(f'+ {RUN_THIS:#x}], {loaded}'):
+            event_reg = store.op_str.split('[')[1].split(' ')[0]
+            if any(i.mnemonic == 'mov' and i.op_str == f'qword ptr [{event_reg}], {loaded}' for i in ins[:mine[0]]):
+                return True
+    return False
+
+
 def discover(binary):
     text_rva, text = text_section(binary)
     strings = {s: literal_rvas(binary, s) for s in ('event.', '.trigger', '.immediate', '.after')}
@@ -173,12 +206,26 @@ def discover(binary):
         fail(f'{len(runs)} routines name an event immediate and after node (expected 1): {runs}')
     (t_start, t_size), (r_start, r_size) = triggers[0], runs[0]
 
-    # The trigger routine: the event's name is read at rcx+NAME, rcx unchanged since entry.
+    # The trigger routine: the id's holder is handed over at rcx+HOLDER, rcx unchanged since entry, and the routine it
+    # goes to reads an MSVC std::string at +STRING_IN_HOLDER inside it (capacity, then the size at +0x10 past that).
     lines = decode(binary, t_start, t_size)
     name_reads = [i for i in lines if i.mnemonic == 'lea' and len(i.operands) == 2 and i.operands[1].type == capstone.CS_OP_MEM
-                  and i.reg_name(i.operands[1].mem.base) == 'rcx' and i.operands[1].mem.disp == NAME]
+                  and i.reg_name(i.operands[1].mem.base) == 'rcx' and i.operands[1].mem.disp == HOLDER]
     if not name_reads or not kept(lines, 'rcx', name_reads[0].address):
-        fail('event trigger: the event name is not read at rcx+0x10 from the entry rcx')
+        fail('event trigger: the id holder is not taken at rcx+0x10 from the entry rcx')
+    holder_reg = name_reads[0].reg_name(name_reads[0].operands[0].reg)
+    after = [i for i in lines if i.address > name_reads[0].address]
+    call = next((i for i in after[:6] if i.mnemonic == 'call' and i.operands[0].type == capstone.CS_OP_IMM), None)
+    if call is None:
+        fail('event trigger: the id holder is not handed to a direct call')
+    callee = [f'{i.mnemonic} {i.op_str}' for i in binary.cs.disasm(binary.read(call.operands[0].imm, 0x80), call.operands[0].imm)]
+    inner = [c for c in callee if c.startswith(f'lea ') and f'[{holder_reg} + {STRING_IN_HOLDER:#x}]' in c]
+    if not inner:
+        fail('event trigger: the id holder\'s routine does not take the string at +0x10 inside it')
+    string_reg = inner[0].split()[1].rstrip(',')
+    if f'cmp qword ptr [{string_reg} + 0x18], 0x10' not in callee or \
+            f'mov {holder_reg}, qword ptr [{holder_reg} + {STRING_IN_HOLDER + 0x10:#x}]' not in callee:
+        fail('event trigger: the string inside the holder is not read as an MSVC std::string (capacity +0x18, size +0x10)')
     check_calling(lines, 'event trigger')
     t_code = binary.read(t_start, t_size)
 
@@ -192,6 +239,9 @@ def discover(binary):
              and i.reg_name(i.operands[1].mem.base) == 'r14' and i.operands[1].mem.disp == NAME - RUN_THIS]
     if not imm or not names or not any(n.address < imm[0].address for n in names):
         fail('event run: the event name is not read at this-0x58 before the immediate node')
+    # The run routine's `this` is event+RUN_THIS: the event's constructor stores the table holding it there.
+    if not run_table_at(binary, text_rva, text, r_start):
+        fail(f'event run: no constructor stores the run routine\'s table at +{RUN_THIS:#x} of the event')
     if not any(i.mnemonic == 'cmp' and 'r8d' in i.op_str for i in lines[:20]):
         fail('event run: the scope type in r8d is not read at entry')
     check_calling(lines, 'event run')

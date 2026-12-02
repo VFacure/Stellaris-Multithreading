@@ -32,7 +32,7 @@ struct ScriptWatchWorld {
     std::int64_t (*day_key)(void* context);   // game_day_key: (epoch << 32) | (day + 1); 0 without a game
     void* context;
     void (*sink)(const char* line);           // nullptr: stellaris_mt_script.log beside the DLL
-    std::ptrdiff_t trigger_name_offset;       // +0x10 (manifest)
+    std::ptrdiff_t trigger_name_offset;       // +0x20 (manifest)
     std::ptrdiff_t run_name_offset;           // -0x58 (manifest)
     // Who defines an event id: (id) -> mod name and Workshop id, or false when no file defines it. nullptr: no mod
     // column (tests).
