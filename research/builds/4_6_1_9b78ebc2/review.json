@@ -40,7 +40,8 @@
     "fleet_ceiling",
     "script_watch",
     "map_end_guard",
-    "combat_capture"
+    "combat_capture",
+    "resource_table_memo"
   ],
   "features": {
     "byte_compare": {
@@ -206,6 +207,10 @@
     "country_write_watch": {
       "state": "standalone passed",
       "note": "4.6.1, reviewed: The thread scratch slot moved 0x348 to 0x358 (its initializer and acquire); every fact re-derived."
+    },
+    "resource_table_memo": {
+      "state": "standalone passed",
+      "note": "4.6.1, new: tools/resource_table_memo.py derives every routine and fact from the instructions and checks each routine against the reviewed shape."
     }
   }
 }

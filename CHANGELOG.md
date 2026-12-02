@@ -5,6 +5,13 @@ public release.
 
 ## 1.4 (unreleased)
 
+- **The resource table memo (`resource_table_memo`, off by default).** Every economy update applies each ship's upkeep
+  and second tables to its owner's budget. 85% of that time is one step, the economic category's modifiers read from
+  the ship's modifier list. Ships of one design in one fleet usually repeat it exactly. The step's result is now
+  remembered per input: every input it reads is compared in full, and an input that could run a category rule's trigger
+  always runs the engine. Off until its hit rate and timing are measured in a game. Details: `research/Resource Table
+  Memo.md`.
+
 - **Texture read-ahead (`asset_read_ahead`, on by default), a first stutter fix.**
   - The textures the game loads on demand once a game is running (ships, planets, portraits, effects) are listed beside
     the DLL in `stellaris_mt_textures.log`.

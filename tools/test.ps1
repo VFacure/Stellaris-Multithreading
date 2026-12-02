@@ -171,6 +171,8 @@ try {
     Invoke-RecordedTest 'spam guard retry loops: ten calls that run out trip a call site, cut to 2 tries through the engine''s exhaustion branch, lifted by a goal or a load; cut = off only observes; the engine''s four runs hooked equal plain' "$out\spam_loops_test.exe" @($BuildId, "$FixtureDirectory\spam_loops.bin") 'spam_guard'
     # Fleet ceiling: fixture from tools\fleet_ceiling.py --fixture (the queue command's execute and the buildable type functions).
     Invoke-RecordedTest 'fleet ceiling: under 4,000 naval capacity every ship order reaches the queue of the engine; at 4,000 or more military ship orders are refused before they are queued or paid, civilian and other buildables pass, existing ships untouched' "$out\fleet_ceiling_test.exe" @($BuildId, "$FixtureDirectory\fleet_ceiling.bin") 'fleet_ceiling'
+    # Resource table memo: fixture from tools\resource_table_memo.py --fixture.
+    Invoke-RecordedTest 'resource table memo: the engine modifier steps behind the hooks, every repeat answered from memory equal to the engine, a script rule or another call site runs the engine' "$out\resource_table_memo_test.exe" @($BuildId, "$FixtureDirectory\resource_table_memo.bin") 'resource_table_memo'
     # Income target rounds: fixture from tools\income_target_rounds.py --fixture.
     Invoke-RecordedTest 'income target rounds: the engine CalculateIncomeTarget, plain and hooked, flat, nested and threaded' "$out\income_target_rounds_test.exe" @($BuildId, "$FixtureDirectory\income_target_rounds.bin") 'income_target_rounds'
     # Fleet intel cache: fixture from tools\fleet_intel_cache.py --fixture.

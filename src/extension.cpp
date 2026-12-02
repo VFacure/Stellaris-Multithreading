@@ -42,6 +42,7 @@
 #include "frame_day_batch.hpp"
 #include "spam_guard.hpp"
 #include "fleet_ceiling.hpp"
+#include "resource_table_memo.hpp"
 #include "script_watch.hpp"
 #include "script_watch_mods.hpp"
 #include "map_end_guard.hpp"
@@ -332,6 +333,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Fleet ceiling: the queue add it hooks and the routines that prove its layouts. Its day is the weekly AI's.
+    // Resource table memo: the passes, the steps it hooks and every routine they reach. Its day is the weekly AI's.
+    if((config.features2&smt::bit(smt::Feature2::resource_table_memo)) &&
+       (!build->weekly_ai.game_state_global_rva || !smt::resource_table_memo_routines_match(base,build->resource_table_memo))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     if((config.features2&smt::bit(smt::Feature2::fleet_ceiling)) &&
        (!build->weekly_ai.game_state_global_rva || !smt::fleet_ceiling_routines_match(base,build->fleet_ceiling))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
@@ -506,7 +512,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                            smt::bit(smt::Feature2::piece_research)|smt::bit(smt::Feature2::piece_projects)|
                            smt::bit(smt::Feature2::piece_diplomacy)|smt::bit(smt::Feature2::piece_detection)|
                            smt::bit(smt::Feature2::ships_monthly)|smt::bit(smt::Feature2::spam_guard)|
-                           smt::bit(smt::Feature2::fleet_ceiling)))!=0;
+                           smt::bit(smt::Feature2::fleet_ceiling)|smt::bit(smt::Feature2::resource_table_memo)))!=0;
     const bool epoch_hooks=epoch_listeners && build->game_epoch.load_key.size!=0;
     if(epoch_hooks && !smt::game_epoch_routines_match(base,build->game_epoch)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
@@ -722,6 +728,26 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(smt::spam_entry_original(index)))!=MH_OK || MH_QueueEnableHook(repair)!=MH_OK ||
            MH_CreateHook(recount,reinterpret_cast<void*>(smt::spam_pass_detour(index)),
                          reinterpret_cast<void**>(smt::spam_pass_original(index)))!=MH_OK || MH_QueueEnableHook(recount)!=MH_OK)
+            return smt::hook_error;
+    }
+    if(config.features2&smt::bit(smt::Feature2::resource_table_memo)) {
+        static struct MemoGame { unsigned char* base; const smt::WeeklyAiLayout* weekly; } memo_game{};
+        memo_game={base,&build->weekly_ai};
+        smt::ResourceMemoWorld world{};
+        world.day_key=[](void* context)->std::int64_t {
+            const auto* game=static_cast<const MemoGame*>(context);
+            return smt::game_day_key(game->base,*game->weekly);
+        };
+        world.allowed=[](void*) { return smt::armed_multiplayer_state()==smt::MultiplayerState::single_player; };
+        world.context=&memo_game;
+        const auto& memo=build->resource_table_memo;
+        smt::configure_resource_table_memo(memo,smt::resource_memo_places(base,memo),world);
+        void* upkeep=base+memo.upkeep_step.rva;
+        void* second=base+memo.second_step.rva;
+        if(MH_CreateHook(upkeep,reinterpret_cast<void*>(&smt::upkeep_step_entry),
+                         reinterpret_cast<void**>(&smt::original_upkeep_step))!=MH_OK || MH_QueueEnableHook(upkeep)!=MH_OK ||
+           MH_CreateHook(second,reinterpret_cast<void*>(&smt::second_step_entry),
+                         reinterpret_cast<void**>(&smt::original_second_step))!=MH_OK || MH_QueueEnableHook(second)!=MH_OK)
             return smt::hook_error;
     }
     if(config.features2&smt::bit(smt::Feature2::fleet_ceiling)) {

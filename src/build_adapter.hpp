@@ -627,6 +627,21 @@ struct FleetCeilingLayout {
     std::uintptr_t null_buildable_rva=0;
 };
 
+// The resource table memo (feature resource_table_memo, second mask word; resource_table_memo.hpp), proven by
+// tools/resource_table_memo.py: the two per-ship table passes, the modifier steps they call and every routine the steps
+// reach outside the script profiler (hash-checked), the steps' reviewed return addresses, the globals the steps read,
+// and the fields of a category, a rule, a modifier list and a resource vector that the eligibility check reads.
+struct ResourceTableMemoLayout {
+    Routine upkeep_pass, second_pass, upkeep_step, second_step, upkeep_rule_pass, upkeep_parent_pass, upkeep_add_pass,
+        second_rule_pass, second_parent_pass, second_add_pass, apply, category_lookup, rule_lookup, rule_id_lookup,
+        modifier_lookup, record_value, record_add, record_parent;
+    std::uintptr_t upkeep_return=0, second_return=0;
+    std::uintptr_t resource_db=0, modifier_definitions=0, clamp=0, all_categories=0, profiler_flag=0;
+    std::size_t category_parent=0, rule_lists=0, rule_list_stride=0, rule_list_count=0, upkeep_kind=0, second_kind=0,
+        rule_stride=0, rule_ids=0, rule_id=0, rule_trigger=0, list_ids=0, list_count=0, list_values=0,
+        list_value_stride=0, vector_count=0, resource_db_list=0, resource_index=0, valid_slot=0, no_modifier=0;
+};
+
 // Fleet hibernation (feature fleet_hibernate, second mask word; fleet_hibernate.hpp), proven by tools/fleet_hibernate.py:
 // task 101's daily self-update (hooked; the ship daily layout's update), the serial per-ship update and the repair core
 // it calls (hooked on that call only), the return address after that call, and fleet movement's own "nothing to move"
@@ -725,6 +740,8 @@ struct BuildAdapter {
     // step and the indirect call sites of the routines it reaches; proven by tools/combat_capture.py.
     struct { Routine step; const CombatSite* sites=nullptr; std::size_t site_count=0; } combat_capture;
     AssetReadAheadLayout asset_read_ahead;
+    // Resource table memo (feature resource_table_memo, second mask word; resource_table_memo.hpp).
+    ResourceTableMemoLayout resource_table_memo;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

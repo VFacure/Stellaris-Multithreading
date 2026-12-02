@@ -1761,6 +1761,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "4.6.1: Texture read-ahead: the texture files loaded on demand after a game state existed are listed beside the DLL; at the next start a background thread at low I/O priority reads them through the engine's own open, length, read and close, into a buffer it discards, so the engine's later read comes from the system file cache. Every texture load on the main thread is timed in stellaris_mt.log. Proven by tools/asset_read_ahead.py."
+    },
+    "resource_table_memo": {
+      "bit": 68719476736,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "4.6.1: The resource table memo: the per-ship table passes' modifier steps answered from memory for a repeat of every input they read, compared in full, and only when no category rule's script can run. Off by default. Proven by tools/resource_table_memo.py."
     }
   },
   "defines": {
@@ -43338,5 +43344,125 @@
     },
     "holder_offset": -17,
     "fifth_argument_offset": 127
+  },
+  "resource_table_memo": {
+    "upkeep_pass": {
+      "rva": "0x17f1bc0",
+      "size": 2762,
+      "sha256": "a60787f4996c1cf5ac58ddb9f29cfe820e57034ee7b938aaa735ff6fa2b42608"
+    },
+    "second_pass": {
+      "rva": "0x1813c60",
+      "size": 2762,
+      "sha256": "71b366855ada3f51f972369998ccb129351345b05358a0e7ed50e07740005e04"
+    },
+    "upkeep_step": {
+      "rva": "0x4609e0",
+      "size": 799,
+      "sha256": "b2e01704e020990a6db5ad8a7b0cc464fb3337a036b8be43545589fba639d9a5"
+    },
+    "second_step": {
+      "rva": "0x4606c0",
+      "size": 799,
+      "sha256": "0a3e8f9aae5bfda759d70dd82251a68a585a08288e446ae722379604ce63fa87"
+    },
+    "upkeep_rule_pass": {
+      "rva": "0x4625b0",
+      "size": 597,
+      "sha256": "519ecec1c298b5d4f4cfb6da97beedfae24f379073b26ec0c80d2adff5088264"
+    },
+    "upkeep_parent_pass": {
+      "rva": "0x462810",
+      "size": 1684,
+      "sha256": "0bc7d1ccd6eebbdfa98301258f3854bd5313c128ad72572316a7d540c36e3204"
+    },
+    "upkeep_add_pass": {
+      "rva": "0x462eb0",
+      "size": 1835,
+      "sha256": "c9b4aa1c3e345fd8c3edcf9d9fc08888c070cbbfc80dc42df41495f41523ceec"
+    },
+    "second_rule_pass": {
+      "rva": "0x461580",
+      "size": 597,
+      "sha256": "51a11cb254b3d4ba16c8e04b917f568fd421bf6e388c0bff72c084310c72fa45"
+    },
+    "second_parent_pass": {
+      "rva": "0x4617e0",
+      "size": 1684,
+      "sha256": "51db2964c501ed5bf3586c75ea94036989396fd28b2c79b31a1f13cc122e14c4"
+    },
+    "second_add_pass": {
+      "rva": "0x461e80",
+      "size": 1835,
+      "sha256": "08e3cd324f7934ff364dfc50d2528d3f0ea016fac30fd7217720fc2aa27e020c"
+    },
+    "apply": {
+      "rva": "0x4647a0",
+      "size": 297,
+      "sha256": "587cad6faf5fddfdb004ed4397c3000ac7205cd7dbb8665ea478ba0ff73aba39"
+    },
+    "category_lookup": {
+      "rva": "0x463af0",
+      "size": 315,
+      "sha256": "7c90629fbff33e5e0b53a667dc00338aab69ef66976387914331275e97a8f8bd"
+    },
+    "rule_lookup": {
+      "rva": "0x464440",
+      "size": 718,
+      "sha256": "76416f2ce99e48318e7a095f198c27cbcdd1d7ff358adf5a525cef05adb24402"
+    },
+    "rule_id_lookup": {
+      "rva": "0x464180",
+      "size": 700,
+      "sha256": "d9a3c18951ff4a7bdaac7b43e3f704b46c122ca57d10cc31c6f6869af784eefe"
+    },
+    "modifier_lookup": {
+      "rva": "0x2d3f00",
+      "size": 155,
+      "sha256": "c1386147668b974d2aaf103ba8b5eb1d6b761d8ce444d67aec49439b1a2bcf49"
+    },
+    "record_value": {
+      "rva": "0x1849450",
+      "size": 253,
+      "sha256": "14e7f15edf75bd3dd385e5e0a3c1d273725d3defe65e27864188b1622f5977c2"
+    },
+    "record_add": {
+      "rva": "0x1849170",
+      "size": 276,
+      "sha256": "d9738e4cc06004e2abe11f9c156795a614afa59fa8613a6391cd5106e030f042"
+    },
+    "record_parent": {
+      "rva": "0x1849290",
+      "size": 266,
+      "sha256": "d39b556e815e916623ab7464963db8bf8300c95b5849a4af295ec80b2896d988"
+    },
+    "upkeep_return": "0x17f2443",
+    "second_return": "0x18144e3",
+    "resource_db": "0x334a8b8",
+    "modifier_definitions": "0x2a35d20",
+    "clamp": "0x338ab68",
+    "all_categories": "0x334a9c0",
+    "profiler_flag": "0x338e1e3",
+    "layout": {
+      "category_parent": "0xc8",
+      "rule_lists": "0x110",
+      "rule_list_stride": "0x18",
+      "rule_list_count": "0xc",
+      "upkeep_kind": "0x2",
+      "second_kind": "0x1",
+      "rule_stride": "0x138",
+      "rule_ids": "0x48",
+      "rule_id": "0x134",
+      "rule_trigger": "0x58",
+      "list_ids": "0x10",
+      "list_count": "0x1c",
+      "list_values": "0x38",
+      "list_value_stride": "0x10",
+      "vector_count": "0xc",
+      "resource_db_list": "0x58",
+      "resource_index": "0x8",
+      "valid_slot": "0x8",
+      "no_modifier": "0x25f"
+    }
   }
 }

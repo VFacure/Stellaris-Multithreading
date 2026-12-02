@@ -29,7 +29,7 @@ One million main-thread cycles a day is about 9.0 ms a month.
 | 4 | Per-fleet precompute in ship movement | O(k²) per fleet → O(k) | 0.2 to 0.5 | exact if proven | medium | needs the split capture |
 | 5 | Cold-region hibernation (`lod_cold_regions`) | — | 0.1 to 0.25 | **SIM**, off by default | low | **built** (A/B pending) |
 | 6 | Battles on threads, per system, then a targeting index | O(a×b) → O(a×local b), on threads | 0.5 to 1.0 at war | exact if the capture's data proves it | high | **the capture is built** |
-| 7 | Resource table memo | O(ships) → O(distinct inputs) | 0.1 to 0.3 | exact per table, proven at start-up | high | research |
+| 7 | Resource table memo | O(ships) → O(distinct inputs) | 0.1 to 0.3 | exact: every input compared, script rules excluded | high | **built**, off by default (hit rate pending) |
 | — | A worker-count setting | — | under 0.1 on a 4-core CPU | exact | low | optional |
 
 **Total** [I]: about 1.5 to 2.4 s of the 13.4 s month at peace from items 1, 2, 4 and 5, plus up to 0.15 from F1. During wars, item 6
@@ -158,6 +158,10 @@ From `Fleet Plan Next.md` (M4).
 - One evaluation per distinct input set, exact only for tables whose script reads nothing per ship, decided per table at
   start-up.
 - High risk; last.
+- **Built** (`research/Resource Table Memo.md`): the sample put 85% of the passes in the category modifier step after the
+  table and 3.8% in the table script, so the memo sits on the step. Every input the step reads is compared in full, and
+  an input whose modifier list could run a category rule's trigger always runs the engine. Off by default until its
+  hit rate is measured.
 
 ## What this plan does not do
 
