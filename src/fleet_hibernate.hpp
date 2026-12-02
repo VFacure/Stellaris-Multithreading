@@ -20,15 +20,26 @@
 // cooldown flag or a timed modifier entry that ends on an off day ends on the weekday; a new drain on a full ship
 // starts on the weekday. Any move, combat, damage or war wakes the ship the same day, because each of those breaks
 // one of the conditions above. The player's ships never sleep: ai_cadence_skip is false for a country a human controls.
+//
+// Feature lod_cold_regions (second mask word, bit 31; research/Fleet Plan 1.3.md, the galaxy level of detail, slice 1)
+// lets the repair core alone sleep for an idle, full-strength ship of an AI country at war whose fleet sits in a system
+// the country itself owns (the logistics layout's fleet -> system -> owner chain), on an off day. The daily self-update
+// still runs every day for such a ship, so drive cooldowns, timed entries and regen, which a war reads, stay daily; an
+// enemy that arrives starts combat and wakes the ship the same tick. Off by default until its A/B.
 namespace smt {
 bool fleet_hibernate_routines_match(const unsigned char* base, const ShipDailyLayout& ship_daily, const FleetHibernateLayout& layout) noexcept;
 // Binds the gate. ship_daily.hpp's configure_ship_daily must have bound the ship and fleet lookups first.
 void configure_fleet_hibernate(const unsigned char* base, const WeeklyAiLayout& weekly, const ShipDailyLayout& ship_daily,
-                               const FleetHibernateLayout& layout) noexcept;
+                               const FleetHibernateLayout& layout, const LogisticsCacheLayout* cold_regions = nullptr) noexcept;
 
 // The gate on one ship. Exposed for the tests.
 bool ship_sleeps(const unsigned char* ship) noexcept;
 bool fleet_moving(const unsigned char* fleet) noexcept;
+// Cold regions (feature lod_cold_regions, second word, bit 31): the fleet is in a system its owner owns.
+bool fleet_in_own_system(const unsigned char* fleet, std::uint32_t owner_id) noexcept;
+// The repair core's gate: ship_sleeps, or, with cold regions, an idle full-strength ship of an AI country at war whose fleet
+// is in its own system. The daily self-update never sleeps for the latter (ship_sleeps stays the 1.3 rule).
+bool ship_repair_sleeps(const unsigned char* ship) noexcept;
 
 using SleepRoutine = std::uintptr_t (*)(void* ship);
 extern SleepRoutine original_sleep_update;
@@ -38,6 +49,7 @@ std::uintptr_t sleep_repair_entry(void* ship);
 
 struct FleetHibernateTotals {
     std::uint64_t update_skipped = 0, update_run = 0, repair_skipped = 0, repair_run = 0;
+    std::uint64_t cold_checks = 0, cold_sleeps = 0;  // lod_cold_regions: at-war ship checks, and the ones that slept
 };
 FleetHibernateTotals fleet_hibernate_totals() noexcept;
 }

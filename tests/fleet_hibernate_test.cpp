@@ -46,6 +46,19 @@ static unsigned char* ship(int i) { return ships.data() + i * ship_size; }
 static unsigned char* fleet(int i) { return fleets.data() + i * fleet_size; }
 static unsigned char* country(int i) { return countries.data() + i * country_size; }
 
+// Cold regions (lod_cold_regions): each fleet's location names a system; the system's owner decides.
+constexpr int system_count = 40;
+constexpr std::size_t system_size = 0x1800, location_size = 0x40;
+static const smt::LogisticsCacheLayout* G = nullptr;
+static std::vector<unsigned char> systems(system_count * system_size), locations(fleet_count * location_size);
+static std::vector<unsigned char> system_entries(system_count * 16);
+static unsigned char system_registry[0x40], null_system[system_size];
+static void* location_vtable[0x40];
+static unsigned char* system_at(int i) { return systems.data() + i * system_size; }
+static const unsigned char* stub_location(const unsigned char* self) {
+    const int f = static_cast<int>((self - G->location_offset - fleets.data()) / fleet_size);
+    return locations.data() + f * location_size;
+}
 // The originals: counting stubs, one count per ship and routine.
 static std::atomic<int> update_runs[ship_count], repair_runs[ship_count];
 static int index_of(const void* s) { return static_cast<int>((static_cast<const unsigned char*>(s) - ships.data()) / ship_size); }
@@ -106,7 +119,7 @@ static bool should_sleep(int s) {
         get<std::int64_t>(sh + D->shield) < get<std::int64_t>(sh + D->shield_max)) return false;
     const int c = static_cast<int>(get<std::uint32_t>(fl + D->fleet_owner_id) & 0xffffff);
     if (c % 7 == 6 || get<std::int32_t>(country(c) + W->at_war_offset) != 0) return false;
-    return smt::ai_cadence_skip(country(c));  // the weekly AI's own date rule (tested in weekly_ai_test)
+    return smt::ai_week_off_day(country(c), false);  // the weekly date rule (tested in weekly_ai_test)
 }
 
 // A thunk that enters the repair hook with the engine's own return address (the serial update's repair call), whose
@@ -271,5 +284,92 @@ int main(int argc, char** argv) {
     std::printf("fleet hibernation on %s: %d refusals; %llu ship-days over %d days, %llu asleep (%.0f%%), %llu wake events; "
                 "every ship ran at least once a week\n", argv[1], refusals, (unsigned long long)ship_days, days,
                 (unsigned long long)slept, 100.0 * slept / ship_days, (unsigned long long)toggles);
-    return 0;
+
+    // ---- cold regions (lod_cold_regions) ---------------------------------------------------------------------------
+    G = &build->logistics_class_cache;
+    check(G->class_routine.size && G->system_registry_rva && G->location_slot < sizeof location_vtable, "the build offers the logistics system chain");
+    std::memset(system_registry, 0, sizeof system_registry);
+    put<void*>(system_registry + W->registry_entries_offset, system_entries.data());
+    put<std::uint32_t>(system_registry + W->registry_count_offset, system_count);
+    put<void*>(image + G->system_registry_rva, system_registry);
+    put<void*>(image + G->null_system_rva, null_system);
+    location_vtable[G->location_slot / 8] = reinterpret_cast<void*>(&stub_location);
+    // System s is owned by country s % country_count. Fleet f sits in system f % system_count, so some fleets are home.
+    for (int s = 0; s < system_count; ++s) {
+        put<std::uint32_t>(system_at(s) + G->system_id, 0x2000000u + s);
+        put<std::uint32_t>(system_at(s) + G->system_owner_id, 0x3000000u + s % country_count);
+        put<void*>(system_entries.data() + s * 16 + W->registry_entry_object_offset, system_at(s));
+    }
+    build_world();
+    put<std::uint32_t>(ship(0) + D->ship_fleet_id, 0x1000000u);
+    for (int f = 0; f < fleet_count; ++f) {
+        put<void*>(fleet(f) + G->location_offset, location_vtable);
+        put<std::uint32_t>(locations.data() + f * location_size + G->location_system_id, 0x2000000u + f % system_count);
+    }
+    auto cold_expect = [&](int s, bool cold_on) {
+        const unsigned char* fl = fleet(s / ships_per_fleet);
+        const unsigned char* cb = get<const unsigned char*>(fl + D->fleet_combat);
+        if (get<std::int32_t>(cb + D->combat_count) != 0 && get<std::int32_t>(fl + D->fleet_combat_flag) != 0) return false;
+        if ((get<std::uint32_t>(fl + H->fleet_flags) >> H->fleet_moving_bit) & 1u) return false;
+        if (s % 9 == 8) return false;  // damaged
+        const std::uint32_t owner_id = get<std::uint32_t>(fl + D->fleet_owner_id);
+        const unsigned char* owner = country((int)(owner_id & 0xffffff));
+        if (smt::ai_week_off_day(owner, false)) return true;
+        if (!cold_on || !smt::ai_week_off_day(owner, true)) return false;
+        const std::uint32_t sys = get<std::uint32_t>(locations.data() + (s / ships_per_fleet) * location_size + G->location_system_id);
+        return get<std::uint32_t>(system_at((int)(sys & 0xffffff)) + G->system_owner_id) == owner_id;
+    };
+    std::uint64_t cold_slept = 0, war_ships_checked = 0;
+    for (int day = 0; day < 14; ++day) {
+        put<std::int32_t>(game_state + W->date_offset, W->date_epoch + (2000 + day) * W->hours_per_day);
+        for (int pass = 0; pass < 2; ++pass) {
+            const bool cold_on = pass == 1;
+            smt::configure_fleet_hibernate(image, *W, *D, *H, cold_on ? G : nullptr);
+            for (int s = 0; s < ship_count; ++s) {
+                const bool want = cold_expect(s, cold_on);
+                check(smt::ship_sleeps(ship(s)) == cold_expect(s, false), "the daily update always follows the 1.3 rule");
+                check(smt::ship_repair_sleeps(ship(s)) == want, cold_on ? "cold regions: the repair core follows the rule" : "without cold regions, the 1.3 rule holds");
+                const int c = static_cast<int>(get<std::uint32_t>(fleet(s / ships_per_fleet) + D->fleet_owner_id) & 0xffffff);
+                if (get<std::int32_t>(country(c) + W->at_war_offset) != 0 && c % 7 != 6) {
+                    ++war_ships_checked;
+                    check(!smt::ship_sleeps(ship(s)), "a ship of a country at war never skips its daily update (cooldowns, timed entries)");
+                    if (!cold_on) check(!smt::ship_repair_sleeps(ship(s)), "without cold regions a country at war never sleeps");
+                    else if (want) ++cold_slept;
+                }
+            }
+        }
+    }
+    check(cold_slept > 0, "some idle ships of empires at war slept at home");
+    // A home system taken by another empire wakes its fleet at once; a stale system id never sleeps.
+    smt::configure_fleet_hibernate(image, *W, *D, *H, G);
+    int home = -1;
+    for (int s = 0; s < ship_count && home < 0; ++s) {
+        const int c = static_cast<int>(get<std::uint32_t>(fleet(s / ships_per_fleet) + D->fleet_owner_id) & 0xffffff);
+        if (get<std::int32_t>(country(c) + W->at_war_offset) != 0 && smt::ship_repair_sleeps(ship(s)) && !smt::ai_week_off_day(country(c), false)) home = s;
+    }
+    check(home >= 0, "a sleeping at-war ship at home was found");
+    const int home_fleet = home / ships_per_fleet, home_system = home_fleet % system_count;
+    const std::uint32_t was = get<std::uint32_t>(system_at(home_system) + G->system_owner_id);
+    put<std::uint32_t>(system_at(home_system) + G->system_owner_id, was ^ 1u);
+    check(!smt::ship_repair_sleeps(ship(home)), "a home system taken by another empire wakes its fleet");
+    put<std::uint32_t>(system_at(home_system) + G->system_owner_id, was);
+    put<std::uint32_t>(locations.data() + home_fleet * location_size + G->location_system_id, 0x2000000u + system_count + 3);
+    check(!smt::ship_repair_sleeps(ship(home)), "a stale system id never sleeps");
+    // Back home it sleeps again; combat, an order that moves it, or damage wake it the same tick.
+    put<std::uint32_t>(locations.data() + home_fleet * location_size + G->location_system_id, 0x2000000u + home_system);
+    check(smt::ship_repair_sleeps(ship(home)), "back home, it sleeps again");
+    put<std::int32_t>(combat.data() + home_fleet * 0x400 + D->combat_count, 2);
+    put<std::int32_t>(fleet(home_fleet) + D->fleet_combat_flag, 1);
+    check(!smt::ship_repair_sleeps(ship(home)), "combat at home wakes it");
+    put<std::int32_t>(combat.data() + home_fleet * 0x400 + D->combat_count, 0);
+    put<std::int32_t>(fleet(home_fleet) + D->fleet_combat_flag, 0);
+    put<std::uint32_t>(fleet(home_fleet) + H->fleet_flags, get<std::uint32_t>(fleet(home_fleet) + H->fleet_flags) | (1u << H->fleet_moving_bit));
+    check(!smt::ship_repair_sleeps(ship(home)), "an order that moves it wakes it");
+    put<std::uint32_t>(fleet(home_fleet) + H->fleet_flags, get<std::uint32_t>(fleet(home_fleet) + H->fleet_flags) & ~(1u << H->fleet_moving_bit));
+    put<std::int64_t>(ship(home) + D->hull, get<std::int64_t>(ship(home) + D->hull_max) - one);
+    check(!smt::ship_repair_sleeps(ship(home)), "damage wakes it");
+    const auto cold_totals = smt::fleet_hibernate_totals();
+    check(cold_totals.cold_sleeps > 0 && cold_totals.cold_checks >= cold_totals.cold_sleeps, "cold-region counters");
+    std::printf("cold regions on %s: %llu at-war ship checks, %llu slept at home; foreign, stale, combat, moving and damaged never\n",
+                argv[1], (unsigned long long)war_ships_checked, (unsigned long long)cold_slept);    return 0;
 }

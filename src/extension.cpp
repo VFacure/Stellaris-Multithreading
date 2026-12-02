@@ -357,6 +357,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        !smt::fleet_hibernate_routines_match(base,build->ship_daily,build->fleet_hibernate))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
+    // Cold regions: on top of fleet hibernation, through the logistics class routine's reviewed system chain.
+    if((config.features2&smt::bit(smt::Feature2::lod_cold_regions)) && (config.features2&smt::bit(smt::Feature2::fleet_hibernate)) && (!build->logistics_class_cache.class_routine.size ||
+       !smt::logistics_cache_routines_match(base,build->logistics_class_cache))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     // Logistics class cache: the class routine and the pass's driver, both hooked, and the kernel that holds the site.
     if((config.features&smt::logistics_class_cache) && !smt::logistics_cache_routines_match(base,build->logistics_class_cache)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
@@ -1004,7 +1009,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_ship_daily(base,build->weekly_ai,build->ship_daily,config.features);
         if((config.features2&smt::bit(smt::Feature2::fleet_hibernate))) {
             // Idle AI fleets sleep: task 101's update and the repair core on the serial update's call (fleet_hibernate.hpp).
-            smt::configure_fleet_hibernate(base,build->weekly_ai,build->ship_daily,build->fleet_hibernate);
+            // Cold regions widen the repair core's gate through the logistics layout's proven system chain.
+            const bool cold=(config.features2&smt::bit(smt::Feature2::lod_cold_regions)) && build->logistics_class_cache.class_routine.size;
+            smt::configure_fleet_hibernate(base,build->weekly_ai,build->ship_daily,build->fleet_hibernate,
+                                           cold?&build->logistics_class_cache:nullptr);
             void* update=base+build->fleet_hibernate.update.rva;
             void* repair=base+build->fleet_hibernate.repair.rva;
             if(MH_CreateHook(update,reinterpret_cast<void*>(&smt::sleep_update_entry),

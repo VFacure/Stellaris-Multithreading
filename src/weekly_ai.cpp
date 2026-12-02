@@ -111,6 +111,14 @@ bool ai_cadence_skip(const void* country) noexcept {
     return !cadence_day(load<std::uint32_t>(c+bound.country_id_offset),engine_day(image,bound),ai_cadence_days(c));
 }
 
+bool ai_week_off_day(const void* country,bool allow_war) noexcept {
+    if(!image || !country || !parallel_work_allowed()) return false;
+    const auto* c=static_cast<const unsigned char*>(country);
+    if(!country_is_ai(c,bound) || (!allow_war && country_at_war(c,bound))) return false;
+    // Always the weekly cadence: ai_unmet_monthly's month is for planning, not for a ship's own daily state.
+    return !cadence_day(load<std::uint32_t>(c+bound.country_id_offset),engine_day(image,bound),bound.cadence_days);
+}
+
 void configure_weekly_ai(const unsigned char* base,const WeeklyAiLayout& layout) noexcept {
     bound=layout;
     image=base;

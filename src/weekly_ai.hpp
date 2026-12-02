@@ -42,6 +42,9 @@ const unsigned char* country_by_id(const unsigned char* base, const WeeklyAiLayo
 // The date part is fixed for the whole day. The war part changes when a war starts or ends during the day, so a caller
 // that needs one decision for the whole day takes it once and keeps it.
 bool ai_cadence_skip(const void* country) noexcept;
+// An AI country (any type, never one a human controls), single player, on an off day of its WEEK, whatever the unmet
+// cadence says; at peace unless allow_war. For per-ship state that must refresh weekly (fleet_hibernate.hpp).
+bool ai_week_off_day(const void* country, bool allow_war) noexcept;
 
 // Binds the predicate to the running image (features weekly_ai and weekly_jobs). Call once, before any hook that asks
 // ai_cadence_skip is enabled.
