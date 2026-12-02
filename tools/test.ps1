@@ -239,6 +239,7 @@ try {
     Invoke-RecordedTest 'release folder: the build''s three player files, SHA256SUMS and the readme, only from a build with a passing suite record' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_package_release.py")
     Invoke-RecordedTest 'profiling report on a synthetic capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_profile_report.py")
     # an earlier change: the modded-against-vanilla main thread per game day, by function and call site (tools\hotspot_compare.py).
+    Invoke-RecordedTest 'A/B kit: settings profiles keep every other line and refuse another build, wars followed across saves with peace dated from the truce and runs compared' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_ab_kit.py")
     Invoke-RecordedTest 'hotspot comparison: main-thread cycles per game day, two synthetic sitting steps' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_hotspot_compare.py")
     Invoke-RecordedTest 'mod profiler (profiler\): its own unit tests, standard library only' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_profiler_tool.py")
     # The merged build (I2): the release defaults the loader and the injector start, and every feature together
