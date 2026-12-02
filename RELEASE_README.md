@@ -115,13 +115,32 @@ All of it is on by default.
 - The AI's build plan lasts the month, and it skips items it can't order instead of stopping.
 - AI science ships retry systems they could not survey every month instead of once a year.
 
+**Big navies cost less**
+- Idle AI fleets sleep: a full-strength ship of an AI fleet at peace, with nothing to move and out of combat, updates
+  on its empire's weekday. Any move, battle, damage or war wakes it that day. Your ships never sleep.
+- A modifier's value is found several modifiers at a time instead of one by one, with the same answer. Heavily modded
+  games carry long modifier lists, and fleet upkeep looks them up for every ship.
+- Ship upkeep remembers its economic modifier step when the inputs repeat (ships of one design in one fleet), and the
+  engine's integer square roots (ship movement above all) use the processor's own instruction. Both give exactly the
+  same numbers.
+
 **A numbers fix**
 - Resource totals above 2,147,483,647 no longer wrap round to negative.
 
 ## What you might notice
 
+- **No country starts a warship once it uses 4,000 naval capacity or more**, you included. In ordinary games no country
+  reaches it; it binds when a mod inflates AI economies. Your shipyard order is then not queued and nothing is spent,
+  and `stellaris_mt.log` says why. To turn it off, set `naval_capacity = 0` under `[fleet_ceiling]` in
+  `stellaris_mt.ini`.
 - AI empires are as challenging as before, but their arithmetic is not exactly vanilla's: they plan weekly and keep
   some answers for a day. Your own empire is computed exactly as in vanilla.
+
+## If your modded game is slow
+
+Play until it gets slow, close the game, and look at `stellaris_mt_script.log` beside `stellaris.exe`. Every 30 game
+days it lists the events, scripted triggers and on_actions that cost the most time per day, each with the mod that
+defines it. Send it, with `stellaris_mt.log`, with your report.
 
 ## Credits
 
