@@ -3,7 +3,19 @@
 Versions start at 0.01. Each build handed over for a live test bumps the version by 0.01, and 1.0 is the official
 public release.
 
-## 1.4 (unreleased)
+## 1.4 (2026-12-02)
+
+**In short.** 1.4 makes big modded games cheaper to run without changing what the game computes:
+- modifier lookups check four modifiers at a time (`modifier_scan`);
+- the integer square roots in ship movement come from the processor (`isqrt_exact`);
+- each ship's upkeep tables reuse their result when the inputs repeat (`resource_table_memo`).
+
+All three are exact: the numbers are the engine's.
+- **Defaults.** Anything the player could see, or that has not been measured, starts off (below).
+- **The fleet ceiling stays on at 4,000 naval capacity.** It binds the player too. `naval_capacity = 0` under
+  `[fleet_ceiling]` in `stellaris_mt.ini` turns it off.
+- **Any feature can be turned off with one line** under `[features]` in `stellaris_mt.ini`, for example
+  `fleet_hibernate = off`. Restart the game after a change.
 
 - **The script watch names events, and sees past them (`script_watch`).**
   - Every report named its events "(unnamed)" on 4.6: the event's id is the engine's own string type, and the watch
