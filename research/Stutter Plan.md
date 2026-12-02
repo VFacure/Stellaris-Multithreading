@@ -150,3 +150,48 @@ side, and this one is small by the owner's own account.
      state). The build item checks this from the loader's reads.
 3. **F4 and F5 (keep the map and recent systems resident)**, if the view-switch capture shows the release-and-reload.
 4. **F3 (incremental fleet view)**, only if the capture shows the entry build dominating.
+
+## Evaluation on 1.4: seven further guesses, ranked (2026-12-02)
+
+**The rule for this round:**
+- **The bar.** A fix is built only if the hitch it removes is significant and the engine's code is wasteful, and only if
+  the fix is exact and low risk.
+- **A feature doing its job stays.** A normal one-off cost, or a feature that costs about a quarter of a second a month,
+  stays as the game made it.
+
+**The evidence:**
+- **Static reading of 4.6.1.**
+- **The 300 s capture at the fastest speed** (`split_p`, 61 mods, 2260, 1.3, with no clicks). On the main thread, 84% of
+  the cycles are the game tick, about 1% the per-frame interface update (`0xa33b20`), and the rest the frame and
+  render loop under the idler (`0x3ceca0`).
+- **No recording of clicks exists yet.** The capture session's input could not switch views. The owner's recorder
+  (`tools/stutter_record.ps1`) is the instrument for the hitches themselves.
+
+| Rank | Guess | Verdict | Why | Wasteful? | Build now? |
+|---:|---|---|---|---|---|
+| 1 | 3. Assets loaded on first use (meshes; sounds) | **Holds for meshes, in part** | Mesh files (`pdxmeshtype.cpp`) load synchronously on first use, like textures did. Sounds go through the audio engine's own streaming. Textures, the bulk of the bytes, are already read ahead (`asset_read_ahead`). | No. A one-off per mesh per session, served from disk. | **No.** Extending the read-ahead to mesh files would be exact and low risk, but only worth it if the recording shows mesh reads inside the hitch. |
+| 2 | 1. Fleet panel built from scratch on select | **Holds as a one-off** | `CFleetView` builds one `CFleetViewEntry` per ship (up to 128), with icons and tooltips. The steady figures are already cached (`fleet_power_cache`, `fleet_upgrade_cache`, `fleet_reinforce_throttle`, `tooltip_cache`). | No. The first frame builds what the panel shows. | **No.** An incremental build (F3) changes when entries appear, and caching built widgets is high risk. |
+| 3 | 7. Outliner and tooltips refreshing in a burst after a switch | **Not significant at rest** | The whole per-frame interface update is about 1% of the main thread at the fastest speed. A burst after a switch is the same work done once. | No. | No. |
+| 4 | 2. Route and ETA computed on select | **Dropped** | The selected fleet's path is the one its movement already holds. The path line draws it; the ETA is throttled (`cursor_eta_throttle`); `path_keep_days` keeps paths. A selection does not plan a new path. | No. | No. |
+| 5 | 4. Borders and overlays rebuilt on every view switch | **Dropped** | Borders are computed by background calculators (`CCountryBorderShapeCalculator::Start`, `PrepareSources`, `CBordersGraphics::StartBlobQuadsCalculation` and `StartCentroidsCalculation` run as jobs), when borders change, not on a view switch. | No. | No. |
+| 6 | 5. The system view spawning every entity at full detail | **Holds as a one-off; no exact fix** | Opening a system creates its entities (Real Space's scaled objects, Giga megastructures). Spreading that over frames would show the scene incomplete for a few frames, which breaks the rule "never draw less". | No. It is the scene being built. | No. |
+| 7 | 6. The planet view rebuilding its GUI on each open | **Holds as a one-off; no exact fix** | `CPlanetView::Reload` rebuilds the view's widgets from the planet each time. Keeping a built tree and rebinding it would need every widget's binding proven, across UI mods. | No. | No. |
+
+**Recommendation.** Build nothing in this round.
+- **The game isn't broken, and none of the seven is shown to be wasteful.** The two that hold are one-off loads (rank 1)
+  and one-off builds (ranks 2, 6 and 7) that the game does by design.
+- **The candidate.** The only exact, low-risk fix is rank 1's mesh read-ahead. It waits for evidence that mesh reads
+  are in the hitch.
+
+**What the owner's recording should confirm** (recorder hotkey on each hitch, `asset_read_ahead` on):
+- **Fleet selection.** Do the hitch's main-thread samples sit under the texture or mesh file loads (`0x1e97530` and the
+  mesh type's load), or under `CFleetView`'s entry construction?
+  - Under the loads: rank 1, the mesh read-ahead.
+  - Under the entries: F3 stays a candidate, high risk.
+  - The `asset loads on the main thread` lines in `stellaris_mt.log` give the texture part directly.
+- **System to galaxy, and planet to galaxy.** If the samples sit under the border calculators on the main thread, guess
+  4 is reopened. The static reading says they don't.
+- **A planet opened from the system view.** How much of the hitch is the system scene (guess 5) against the planet
+  view's build (guess 6)? Both are by design. This only says where the time goes.
+- **Size.** For each hitch, its length in milliseconds and how often it comes. Anything under about 50 ms, or rare,
+  stays as the game made it.
