@@ -76,7 +76,9 @@ bool start_script_sampler(std::uint32_t period_us) noexcept {
     if (!timer) timer = CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);
     stop_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!timer || !stop_event) return false;
-    thread = CreateThread(nullptr, 64 * 1024, &run, nullptr, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
+    // 256 KB, as the crash dump thread: every loaded DLL's DllMain runs on a new thread before `run` does (the game's
+    // and the mods' too), so a small reservation can overflow before the sampler's first line.
+    thread = CreateThread(nullptr, 256 * 1024, &run, nullptr, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
     if (!thread) return false;
     SetThreadPriority(thread, THREAD_PRIORITY_ABOVE_NORMAL);  // samples on time; the work per tick is tiny
     script_marks_on.store(true, std::memory_order_release);

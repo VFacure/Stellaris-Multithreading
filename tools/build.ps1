@@ -294,6 +294,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Loader MSVC-shaped stand-in game build failed'
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\game_start_test.cpp" -o "$out\game_start_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Game start test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode $versionDefine -I "$projectRoot\src" "$projectRoot\tests\loader_test.cpp" -o "$out\loader_test.exe"
+# Thread stacks: the built loader and extension let a thread with a small stack reservation start.
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode "$projectRoot\tests\thread_stack_test.cpp" -o "$out\thread_stack_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'thread_stack_test build failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'Loader test build failed' }
 # The release defaults (I2): smt_settings writes the stellaris_mt.ini the loader reads, for the newest supported build,
 # from release_defaults.hpp, the same function `smt_inject ... defaults` uses. FEATURES.md lists every bit.

@@ -83,7 +83,7 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
     ("src/loader/winmm_proxy.cpp", "CreateFileW"): (2, "reads stellaris_mt.ini; writes stellaris_mt.log"),
     ("src/loader/winmm_proxy.cpp", "ReadFile"): (1, "reads stellaris_mt.ini"),
     ("src/loader/winmm_proxy.cpp", "WriteFile"): (1, "writes stellaris_mt.log, one short file per start"),
-    ("src/loader/winmm_proxy.cpp", "GetModuleFileNameW"): (3, "finds its own folder and stellaris.exe's path"),
+    ("src/loader/winmm_proxy.cpp", "GetModuleFileNameW"): (1, "module_path: finds its own folder and stellaris.exe's path"),
     ("src/loader/winmm_proxy.cpp", "LoadLibraryExW"): (1, "loads stellaris_mt.dll by full path"),
     ("src/inject.cpp", "GetModuleFileNameW"): (1, "names the module that holds LoadLibraryW, to find it in the game"),
     ("src/inject.cpp", "LoadLibraryExW"): (1, "maps stellaris_mt.dll unresolved, to read its export offsets"),

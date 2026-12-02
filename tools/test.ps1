@@ -266,6 +266,7 @@ try {
     Invoke-RecordedTest 'multiplayer latch: single-player idle, multiplayer or unknown shuts every feature off once' "$out\multiplayer_latch_test.exe" @()
     Invoke-RecordedTest 'installer: refusals, install, upgrade, rollback, uninstall, foreign files, undone failures (fake game folder)' "$out\installer_test.exe" @()
     Invoke-RecordedTest 'loader: forwards every winmm export, starts the chosen features at WinMain after the C runtime (a stand-in that starts like the game), refusals and unknown starts start nothing' "$out\loader_test.exe" @("$out\winmm.dll")
+    Invoke-RecordedTest 'thread stacks: with the built loader and extension loaded, threads with 16, 64 and 128 KB stacks start and end (every DLL entry point runs on a new thread first)' "$out\thread_stack_test.exe" @("$out\winmm.dll", "$out\stellaris_mt.dll")
     # The loader's start (I10): the finder on the real game's start-up bytes, from tools\loader_start.py --fixture.
     if (Test-Path -LiteralPath "$FixtureDirectory\loader_start.bin") {
         Invoke-RecordedTest 'loader start: the finder answers the game''s WinMain from its entry point, and 0 for every broken rule' "$out\game_start_test.exe" @($BuildId, "$FixtureDirectory\loader_start.bin")

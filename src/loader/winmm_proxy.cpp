@@ -50,11 +50,19 @@ HMODULE self=nullptr;
 unsigned char* game_main_routine=nullptr;
 unsigned char saved_main[jump_size];
 
-std::wstring own_folder() {
-    wchar_t path[32768];
-    const DWORD n=GetModuleFileNameW(self,path,32768);
+// The path of a module, read into a heap buffer: a 32,768-character array on the stack would be 64 KB in every frame that
+// holds it (DllMain's and WinMain's among them).
+std::wstring module_path(HMODULE module) {
+    std::wstring path(32768,L'\0');
+    const DWORD n=GetModuleFileNameW(module,path.data(),32768);
     if(!n || n>=32768) return {};
-    std::wstring folder(path,n);
+    path.resize(n);
+    return path;
+}
+
+std::wstring own_folder() {
+    std::wstring folder=module_path(self);
+    if(folder.empty()) return {};
     const auto slash=folder.find_last_of(L"\\/");
     return slash==std::wstring::npos?std::wstring{}:folder.substr(0,slash+1);
 }
@@ -123,10 +131,9 @@ bool read_settings(const std::wstring& path, std::string& text, DWORD& error) {
 }
 
 void start_extension(const std::wstring& folder, Log& log) {
-    wchar_t game[32768];
-    const DWORD n=GetModuleFileNameW(nullptr,game,32768);
+    const std::wstring game=module_path(nullptr);
     log.line("Stellaris Multithreading loader %s",loader_version);
-    log.line("game: %s",utf8(std::wstring(game,n<32768?n:0)).c_str());
+    log.line("game: %s",utf8(game).c_str());
     std::string text;
     DWORD error=0;
     if(!read_settings(folder+L"stellaris_mt.ini",text,error)) {
@@ -183,11 +190,10 @@ extern "C" std::uintptr_t game_main(std::uintptr_t instance,std::uintptr_t previ
 }
 
 bool main_module_is_game() {
-    wchar_t path[32768];
-    const DWORD n=GetModuleFileNameW(nullptr,path,32768);
-    if(!n || n>=32768) return false;
-    const wchar_t* name=path;
-    for(const wchar_t* c=path;*c;++c) if(*c==L'\\' || *c==L'/') name=c+1;
+    const std::wstring path=module_path(nullptr);
+    if(path.empty()) return false;
+    const wchar_t* name=path.c_str();
+    for(const wchar_t* c=path.c_str();*c;++c) if(*c==L'\\' || *c==L'/') name=c+1;
     return _wcsicmp(name,L"stellaris.exe")==0;
 }
 
@@ -213,16 +219,22 @@ bool arm_main_hook() {
 }
 }
 
-// Under the loader lock: no DLL loading and no hooks here, only the jump at WinMain (kernel32 calls only).
-BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
-    if(reason==DLL_PROCESS_ATTACH) {
-        self=instance;
-        DisableThreadLibraryCalls(instance);
-        if(main_module_is_game() && !arm_main_hook()) {
-            Log log(own_folder()+L"stellaris_mt.log");
-            log.line("Stellaris Multithreading loader %s: the game's WinMain cannot be found from its entry point; nothing started",
-                     loader_version);
-        }
+// Kept out of DllMain: its path buffers take about 64 KB of stack, and DllMain runs on every new thread of the game
+// (DisableThreadLibraryCalls does not stop that for a DLL with TLS). A thread started with a small stack reservation
+// would overflow on entry if DllMain's own frame held them.
+__attribute__((noinline)) void process_attach(HINSTANCE instance) {
+    self=instance;
+    DisableThreadLibraryCalls(instance);
+    if(main_module_is_game() && !arm_main_hook()) {
+        Log log(own_folder()+L"stellaris_mt.log");
+        log.line("Stellaris Multithreading loader %s: the game's WinMain cannot be found from its entry point; nothing started",
+                 loader_version);
     }
+}
+
+// Under the loader lock: no DLL loading and no hooks here, only the jump at WinMain (kernel32 calls only). Its own frame
+// stays small (see process_attach).
+BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
+    if(reason==DLL_PROCESS_ATTACH) process_attach(instance);
     return TRUE;
 }
