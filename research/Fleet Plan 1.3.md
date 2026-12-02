@@ -270,29 +270,46 @@ what happens, not on the project.
 - **Test.** A fixture battle with mixed designs and ranges, 300 ticks: every weapon's target equals the engine's every
   tick. Mutations: a key without the weapon class, a key without the epoch, a stale list across ticks.
 
-### B4. Fleets out of combat skip the fleet combat state (4; exact, if proven)
+### B4. Fleets out of combat skip the fleet combat state: **dropped, the proof failed**
 
-- **What it changes.** The per-fleet micro step `0xd75af0` / `0xd774e0` runs for every fleet every day, and spends 40
-  million in fleet combat (`0xe8c5d0` / `0xe8e080`) with or without the project.
-  - [I]: most of that is the engagement check (is a hostile here, should combat start?).
-  - For a fleet in a system with no hostile fleet or station, the answer is always no. B4 answers it from a per-system
-    "no hostiles" bit computed once per tick.
-- **Gain** [I]: most fleets are not in combat, so **0.2 to 0.3 s a month**.
-- **Contract.** `0xe8c5d0`'s writes for a fleet that does not enter combat must be none, or equal a stated reset. The
-  discovery tool maps every write and its branch, and only the "no hostile present" path is shortcut.
-- **Overlap.** F2 also skips this step for sleeping fleets. B4 is exact and covers awake fleets at peace too, so the two
-  stack.
-- **Test.** The engine's `0xe8c5d0` in a fixture world, hooked against unhooked, 120 days. Fleets meet, flee, ally,
-  break alliances and declare war, and every fleet's combat fields must be equal every day.
+- **The idea.** The per-fleet micro step `0xd75af0` / `0xd774e0` runs for every fleet every day and spends 40 million
+  in fleet combat (`0xe8c5d0` / `0xe8e080`), with or without the project. The inference was that most of it is an
+  engagement check for fleets out of combat, which a per-system "no hostiles" bit could answer.
+- **What the code does** [E, 4.6.1]. The per-fleet step calls fleet combat with `this` = the fleet's combat component
+  (`fleet+0x798`), unless flag bits 5 or 21 of `fleet+0x1268` are set, or the fleet is moving. Fleet combat then:
+  - prunes its list of engaged fleets (`+0x10`, count `+0x1c`);
+  - **returns at once** when the fleet has no combat participants (`fleet+0x32c`, the test at `0xe8e173`) or the list
+    is empty, to the epilogue `0xe8e8f8`;
+  - only a fleet in combat reaches the formation and positioning work below the gate.
+- **What the samples say** [E]. Fleet combat's samples, split by the address inside it, on the save above (4.6.0, gate
+  `0xe8c6c3`):
 
-### B5. Ship auras per system on the workers
+  | | P | A |
+  |---|---:|---:|
+  | Prune and early exit (fleets out of combat) | 0.7 | 0.4 |
+  | Below the gate (fleets in combat) | 39.5 | 40.2 |
 
-- **What it changes.** The ship aura dispatcher `0xeaaa60` / `0xeac510` runs on the main thread (28 million with the
-  project, 43 without) and asserts that it is on the game-state thread. Fleet auras already run on the workers
-  (`0xeabbc0` / `0xead670`). An aura reads ships in range, which are in the same system, so B5 runs each system's
-  ships as one worker task, meeting the thread check the way the engine's parallel passes do.
-- **Gain** [I]: up to 0.25 s a month; less when few ships carry auras.
-- **Risk.** Medium: the same write-set proof as B2, on a smaller surface.
+  The engine already skips fleets out of combat: they cost 0.7 million a day, about 0.006 s a month. The 40 million
+  are battle work, mostly the call at `0xe8e1c8` (`0xe8e920`, 14.5 million) and the formation sums at `0xe8e31d`.
+  That work belongs to B2 and is counted there.
+- **Decision.** Not built: nothing to skip.
+
+### B5. Ship auras per system on the workers: **dropped, the premise was wrong**
+
+- **The idea.** The aura dispatcher `0xeaaa60` / `0xeac510` costs 28 million on the main thread with the project, 43
+  without. The inference was that ship auras run there serially, and could run per system on the workers.
+- **What the samples say** [E], under the dispatcher on the main thread (P; A in brackets):
+  - 7.7 million [5.0] is the main thread doing its own share of the fleet aura parallel-for
+    (`0x1cf2880` → `0xeabbc0`);
+  - 5.4 million [12.1] is the main thread **waiting** for that parallel-for's workers in the engine's join, `0x171920`,
+    a `pause` spin on the task's state;
+  - about 15 million [25] is serial: the dispatcher itself (3.5), the per-fleet apply that writes the result into each
+    fleet (`0xd9d9a0` and its neighbours, `fleet+0x131c`, 7.7), `0xeac4e0` (2.9) and `0xeac980` (0.9).
+- **The ship auras themselves already run on the workers** (`SShipAuraUpdater`, `Fleet Performance.md` task 112): they
+  do not appear on the main thread at all.
+- **What is left to move** is the serial apply, at most 15 million, about 0.13 s a month before thread overhead. It
+  writes fleet state one fleet at a time. A new hook and its proof for under 0.1 s is not worth the risk.
+- **Decision.** Not built.
 
 ## Ranked plan
 
@@ -301,22 +318,22 @@ Ranked by exactness first, then by gain for the proof's size. Seconds are per ga
 
 | # | Candidate | s per month | SIM | Risk | Order of work |
 |---|---|---|---|---|---|
-| 1 | **B4** Fleets out of combat skip the fleet combat state | 0.2 to 0.3 | no (exact, if proven) | low | First: the smallest proof |
-| 2 | **F1** Exact fast path in the serial per-ship update | 0.2 to 0.4 | no (exact, if proven) | low to medium | Map `0xdafae0` and the routine's writes, then gate |
-| 3 | **B2** Battles on worker threads, per system | 0.4 to 0.7 | no if the RNG proof holds; otherwise SIM, off by default | medium to high | The RNG reachability check comes first and decides the rest |
-| 4 | **B3** Target candidate lists shared per tick | 0.2 to 0.5 | no | medium | After B2's discovery: same code |
-| 5 | **F2** Idle fleet hibernation (AI fleets) | 0.2 to 0.6 | **SIM**, off by default | medium | After B4 and F1, whose exact parts it builds on |
-| 6 | **B5** Ship auras per system on the workers | up to 0.25 | no | medium | If time allows |
-| 7 | **F4** Merge idle AI fleets | 0.15 to 0.3 | **SIM**, off by default | medium to high | Experiment, last |
+| 1 | **F1** Exact fast path in the serial per-ship update | 0.2 to 0.4 | no (exact, if proven) | low to medium | Map `0xdafae0` and the routine's writes, then gate |
+| 2 | **B2** Battles on worker threads, per system | 0.4 to 0.7 | no if the RNG proof holds; otherwise SIM, off by default | medium to high | The RNG reachability check comes first and decides the rest |
+| 3 | **B3** Target candidate lists shared per tick | 0.2 to 0.5 | no | medium | After B2's discovery: same code |
+| 4 | **F2** Idle fleet hibernation (AI fleets) | 0.2 to 0.6 | **SIM**, off by default | medium | After B4 and F1, whose exact parts it builds on |
+| 5 | **F4** Merge idle AI fleets | 0.15 to 0.3 | **SIM**, off by default | medium to high | Experiment, last |
 | — | **F3** Weekly AI fleet re-evaluation | already built (`weekly_ai`) | | | Nothing new for 1.3 |
 | — | **B1** Same-design stat cache | 0.07 | | | Not built: measured too small |
+| — | **B4** Fleets out of combat skip the fleet combat state | 0.006 | | | Dropped: the engine already skips them |
+| — | **B5** Ship auras per system on the workers | under 0.13 | | | Dropped: auras are already parallel |
 
 **Totals** [I]:
 
-- **The exact candidates** (B4, F1, B2 if exact, B3 and B5) **save about 1.0 to 2.2 s of the 13.4 s month: 7 to 16%.**
+- **The exact candidates** (F1, B2 if exact, and B3) **save about 0.8 to 1.6 s of the 13.4 s month: 6 to 12%.**
 - **The SIM settings** (F2 and F4), if the player turns them on, add about 0.35 to 0.9 s.
-- Combat is most of it. **On a save at peace, combat is near zero:** only B4, F1, B5 and the SIM settings remain, about
-  0.4 to 1.0 s.
+- Combat is most of it. **On a save at peace, combat is near zero:** of the exact candidates only F1 remains (0.2 to
+  0.4 s), plus the SIM settings if the player turns them on.
 
 **What the plan does not touch** [E]. Movement is the largest single block (202 million, 1.8 s a month). The engine
 already returns early for idle ships and fleets (`Fleet Performance.md`, row 8), so the remainder is ships that are
@@ -331,12 +348,12 @@ game:
    - `0xbb01b0` (the per-fleet combat step);
    - `0xe8e080` (fleet combat);
    - `0xbb3bb0` and `0xbb2ed0` (target selection);
-   - `0xeac510` (ship auras);
+   - `0xeac510` (the aura dispatcher: its serial apply and its join wait);
    - `0xdb1310` (the serial per-ship update);
    - `0xd774e0` (the per-fleet micro step);
    - `0x1cb8670` (the AI planner).
 
-   It gives B3's list-building share, B4's share for fleets with no hostile present, F1's split between repair and the
+   It gives B3's list-building share, fleet combat's in-combat split for B2, F1's split between repair and the
    rest, and the AI's cost per minister.
 2. **Battles and idle fleets over time.** At each autosave:
    - the fleets with combat participants and how many systems they are in, which is B2's real parallelism;
