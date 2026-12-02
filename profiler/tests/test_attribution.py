@@ -3,8 +3,8 @@
 import unittest
 from pathlib import Path
 
-from msp.attribution import attribute
-from msp.mod_index import build_index
+from msp.attribution import _owned, attribute
+from msp.mod_index import Definition, Mod, build_index
 from msp.node_names import classify
 
 FIXTURES = Path(__file__).parent / "fixtures" / "mods"
@@ -54,6 +54,16 @@ class AttributionTest(unittest.TestCase):
         attribution = attribute(classify("is_contested", root=False), self.index)
         self.assertEqual((attribution.owner.name, [m.name for m in attribution.others]), ("Alpha", ["Beta"]))
         self.assertFalse(attribution.merged)
+
+    def test_interleaved_definers_are_charged_to_the_last_definition_read(self):
+        # Ethics and Civics Classic defines bio.1075 in events/000_... and in events/Z_..., around the base game's
+        # events/biogenesis_... file: the game reads Z_ last and keeps that mod's event, not the base game's.
+        base, mod = Mod("Stellaris (base game)", "game", None, -1), Mod("Ethics and Civics Classic", "ecc", "1100284147", 6)
+        definitions = [Definition(mod, "events/000_fixes.txt", 10), Definition(base, "events/biogenesis_origin_events.txt", 1468),
+                       Definition(mod, "events/Z_EaC_origin_events_biogenesis.txt", 4)]
+        attribution = _owned(definitions, "exact", "event", merged=False)
+        self.assertEqual((attribution.owner.name, [m.name for m in attribution.others]),
+                         ("Ethics and Civics Classic", ["Stellaris (base game)"]))
 
 
 if __name__ == "__main__":

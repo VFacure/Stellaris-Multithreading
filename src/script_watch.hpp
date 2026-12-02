@@ -15,9 +15,9 @@
 //
 // The watch times both routines per event: runs, and the time spent, with the time of other events started inside
 // subtracted (so a chain is not counted twice). Every `every_days` game days it writes the events that cost most per
-// day to stellaris_mt_script.log: the top `top` by time and by runs. The DLL reads no mod files (tools/i3_audit.py),
-// so in the game the rows name event ids; `python -m msp script-watch stellaris_mt_script.log` (profiler/) adds each
-// event's mod and Workshop id from the playset, in the game's own read order.
+// day to stellaris_mt_script.log: the top `top` by time and by runs, each with the mod that defines it and its Workshop
+// id. The mods come from an index of the playset's event files, read (never written) once at start-up on a background
+// thread in the game's own read order (script_watch_mods.hpp); a report written before it is ready names ids only.
 //
 // What it cannot see: whether a run changed anything (that would need every effect's writes compared; not done), and
 // script outside events (decisions, technologies, AI weights: the engine's own profiler names those, see
@@ -34,9 +34,11 @@ struct ScriptWatchWorld {
     void (*sink)(const char* line);           // nullptr: stellaris_mt_script.log beside the DLL
     std::ptrdiff_t trigger_name_offset;       // +0x10 (manifest)
     std::ptrdiff_t run_name_offset;           // -0x58 (manifest)
-    // Who defines an event id: (id) -> mod name and Workshop id, or false when unknown. nullptr in the game (no mod
-    // column; the report points to profiler/); tests name mods through it.
+    // Who defines an event id: (id) -> mod name and Workshop id, or false when no file defines it. nullptr: no mod
+    // column (tests).
     bool (*mod_of)(const char* event_id, std::string& mod, std::string& workshop_id);
+    // True once mod_of can answer; nullptr means always. Until then a report names ids only and says so.
+    bool (*mods_ready)();
 };
 
 using EventRoutine = std::uintptr_t (*)(void*, void*, void*, void*);

@@ -5,13 +5,14 @@
 `script_watch` (second mask word, bit 28; on by default) names the mod events that cost a game the most per game day,
 while you play, without the engine's script profiler. Every `every_days` game days (30 by default) it writes two lists
 to `stellaris_mt_script.log` beside `stellaris.exe`: the `top` events (10 by default) by time per day and by runs per
-day. `python -m msp script-watch` (in `profiler/`) then adds the mod that defines each event and its Workshop id. It
-only watches: the game runs exactly as without it.
+day, each with the mod that defines it and that mod's Workshop id. It only watches: the game runs exactly as without
+it. Nothing else is needed to read it: no tool, no Python.
 
 It costs 15 to 30 ns per event trigger check or event run (`tests/script_watch_test.cpp` measures it on every test
-run: 15.3 ns alone on the reference machine, 19 to 31 ns while the rest of the suite loads it). The 61-mod capture
+run: 15 to 18 ns alone on the reference machine, up to 31 ns while the rest of the suite loads it). The 61-mod capture
 below runs about 1,700 such calls a game day, so the watch adds about 0.05 ms at most to a game day that spends 256 ms
-in script.
+in script. Naming the mods costs one read of the playset's event files at start-up, on a background thread the game
+never waits for: 263 ms for the 61-mod playset below (211 ms when the files are cached).
 
 ## 1. Why not the engine's profiler
 
@@ -46,19 +47,34 @@ parts of the engine never contend. Every few thousand calls one thread tries a l
 
 ## 4. Which mod
 
-The DLL names event ids only. The product promises that it reads no game script or mod file, and imports no API that
-lists folders or finds the user's folders (`tools/i3_audit.py` checks both), so it cannot read the playset itself.
+At start-up the DLL reads, and never writes, the playset's event files once, on its own thread
+(`src/script_watch_mods.cpp`), and keeps which mod defines each event id. It reads them the way the game does, with the
+same rules as `profiler/msp/mod_index.py`:
 
-`python -m msp script-watch` (in `profiler/`; with no path it reads the log beside `stellaris.exe`) adds the mods. It
-reads the playset with the profiler's own index, the way the game does: `dlc_load.json` gives the order, after the base
-game; each mod's folder comes from its descriptor; a later mod's file at the same path replaces the earlier one; and
-the last definition of an id wins, whatever its case. It appends `Mod name [Workshop id]` to each row, or
-`(mod not known)`. Run it with the same playset the game ran.
+- `dlc_load.json` gives the order, after the base game;
+- each mod's folder comes from its descriptor (`path=`, relative to the user folder), else `mod/<descriptor name>`;
+- a later mod's file at the same path under `events/` replaces the earlier one (ignoring case);
+- the remaining files are read in path order, and the last definition of an id wins, ignoring case;
+- an id is `id = x` directly inside a top-level block whose name ends in "event".
+
+Zip mods (`archive=` in the descriptor, a few old Workshop items) are not read; the log names each one skipped. Their
+events show as `(mod not known)`.
+
+When the names are ready, one line in the log says how many mods, files and ids were read and how long it took. A
+report written before then names event ids only and says so; the next one names the mods.
+
+**What it reads, and what it never does.** The rule is that the product never adds, changes, moves or deletes a game
+script or mod file. Reading is allowed, and this is the one place the product reads them. `tools/i3_audit.py` holds
+it to that:
+
+- the reader's file calls are listed one by one;
+- it opens files for reading only, with no write access, no create or truncate and no delete on close;
+- only it may name `dlc_load.json`, `Paradox Interactive` or `.txt`;
+- the binaries still import nothing that creates, deletes, moves, copies or renames a file.
 
 ## 5. The report
 
-The shape of a report, after `python -m msp script-watch` (the numbers here are only an illustration; in the raw log
-the mods are missing and a line says how to add them):
+The shape of a report (the numbers here are only an illustration):
 
 ```
 script_watch: game days 31-60 (30 days): 640 events ran, 1650 runs and 15.4 ms a day in all
@@ -87,8 +103,13 @@ false.
 
 ## 7. Checked against a real capture
 
-`2260_twenty_minutes` (61 mods, 112 game days, engine profiler on), ranked by event. A log in the DLL's row format
-holding those events, run through `python -m msp script-watch` on the same playset, names every one of them:
+`2260_twenty_minutes` (61 mods, 112 game days, engine profiler on) names 1,985 event ids. The DLL's index, built on
+the same playset, names the same owner as `profiler/` for all 1,985, Workshop ids included. The comparison also
+found a profiler bug, fixed in this change: when a mod defined an id both before and after another mod in read order,
+the profiler charged the other mod. That was `bio.1075`, which Ethics and Civics Classic redefines in
+`events/Z_EaC_origin_events_biogenesis.txt`.
+
+Ranked by event:
 
 | By time | Mod | By trigger checks or runs | Mod |
 |---|---|---|---|

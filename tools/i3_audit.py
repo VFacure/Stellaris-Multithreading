@@ -1,15 +1,21 @@
-"""I3, the final audit: the shipped product touches no game script and drops no file it should not.
+"""I3, the final audit: the shipped product writes no game script or mod file and drops no file it should not.
 
-The shipped product is the three release files: the `winmm.dll` loader, `stellaris_mt.dll` and `stellaris_mt.ini`. The
-audit proves, from the source that builds them and from the built binaries:
+The rule (BACKLOG, "Engine only"): the product never adds, changes, moves or deletes a script or mod file. It may read
+them: the script watch reads the playset's event files once, read-only, to name each event's mod in its log
+(src/script_watch_mods.cpp, the one reader). The shipped product is the three release files: the `winmm.dll` loader,
+`stellaris_mt.dll` and `stellaris_mt.ini`. The audit proves, from the source that builds them and from the built
+binaries:
 
 1. Source. Every file API call in the sources that build the two binaries (read from `tools/build.ps1`, plus the
    project headers they include) is on the ALLOWED list below, with its count. A new call, or one in a new place, fails.
-2. Source. No string literal in those sources names a script, defines, localisation or mod path, or a script file type.
-3. Binaries. The import tables hold no API that creates folders, deletes, moves, copies, lists files or finds the
-   user's folders, and every file API they import is one ALLOWED explains.
-4. Binaries. No printable string (ASCII or UTF-16) names a script path or a script file type, and every file name the
-   binaries carry is one the product owns.
+   The reader opens files for reading only: no write access, no create or truncate disposition, no delete on close.
+2. Source. No string literal in those sources names a script, defines, localisation or mod path, or a script file type,
+   except the reader's own READ_LITERALS, in the reader only.
+3. Binaries. The import tables hold no API that creates folders, deletes, moves, copies or renames files, and every
+   file API they import is one ALLOWED_IMPORTS or READ_IMPORTS explains (the reader's folder listing and its lookup
+   of the Documents folder are the only read-only additions).
+4. Binaries. No printable string (ASCII or UTF-16) names a script path or a script file type, except the reader's
+   READ_STRINGS, and every file name the binaries carry is one the product owns or the mod list the reader reads.
 5. Inventory. Every place the DLL touches the game in memory: the detoured routines and written code ranges, from
    `tools/hook_overlaps.py`'s tables against the reviewed manifest, and the define values it writes in memory.
 
@@ -78,7 +84,22 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
     ("src/inject.cpp", "GetModuleFileNameW"): (1, "names the module that holds LoadLibraryW, to find it in the game"),
     ("src/inject.cpp", "LoadLibraryExW"): (1, "maps stellaris_mt.dll unresolved, to read its export offsets"),
     ("src/inject_main.cpp", "GetFullPathNameW"): (1, "makes the DLL argument an absolute path"),
+    # The script watch's mod names: read only, once, on its own thread (src/script_watch_mods.hpp).
+    ("src/script_watch_mods.cpp", "CreateFileW"): (1, "opens dlc_load.json, each enabled mod's descriptor and each "
+                                                      "events/*.txt for reading only (GENERIC_READ, OPEN_EXISTING)"),
+    ("src/script_watch_mods.cpp", "ReadFile"): (1, "reads those files to name each event's mod"),
+    ("src/script_watch_mods.cpp", "FindFirstFileExW"): (1, "lists the base game's and each mod's events/ folder"),
+    ("src/script_watch_mods.cpp", "FindNextFileW"): (1, "the same listing"),
+    ("src/script_watch_mods.cpp", "SHGetFolderPathW"): (1, "finds the Documents folder, to read the Stellaris user folder's "
+                                                           "mod list and descriptors"),
+    ("src/script_watch_mods.cpp", "GetModuleFileNameW"): (1, "finds the game folder, to read the base game's events/"),
 }
+# The one source that reads script and mod files, and the literals it may hold to find them.
+READ_LITERALS = {"src/script_watch_mods.cpp": {".txt", "Paradox Interactive", "dlc_load.json"}}
+# What would let the reader write: write access, a disposition that creates or truncates, delete on close.
+WRITE_ACCESS = re.compile(r"\b(?:GENERIC_WRITE|GENERIC_ALL|FILE_WRITE_DATA|FILE_APPEND_DATA|FILE_GENERIC_WRITE|"
+                          r"FILE_ALL_ACCESS|CREATE_ALWAYS|CREATE_NEW|OPEN_ALWAYS|TRUNCATE_EXISTING|"
+                          r"FILE_FLAG_DELETE_ON_CLOSE|DELETE)\b")
 FILE_API = re.compile(
     r"\b(CreateFile[AW]?|CreateFile2|OpenFile|ReOpenFile|ReadFile(?:Ex)?|WriteFile(?:Ex)?|CreateFileMapping[AW]?|"
     r"fopen|_wfopen|_fsopen|_wfsopen|freopen|_wfreopen|_open|_wopen|_sopen|_wsopen|(?:std::)?(?:[io]?fstream)|"
@@ -98,10 +119,11 @@ OWNED_FILES = {"stellaris_mt.dll", "stellaris_mt.ini", "stellaris_mt.log", "stel
                "stellaris_mt_guard.log", "stellaris_mt_modifier_links.jsonl", "stellaris_mt_script.log", "stellaris.exe"}
 FILE_NAME = re.compile(r"(?i)\b[\w.-]+\.(?:dll|ini|log|jsonl|json|exe|txt|yml|mod|sav|csv|zip)\b")
 # System modules a binary may name (imports and runtime lookups by name). Not files the product drops.
-SYSTEM_MODULES = re.compile(r"(?i)^(?:kernel32|kernelbase|ntdll|advapi32|user32|bcrypt|psapi|winmm|ucrtbase|dbghelp|"
+SYSTEM_MODULES = re.compile(r"(?i)^(?:kernel32|kernelbase|ntdll|advapi32|user32|bcrypt|psapi|winmm|ucrtbase|dbghelp|shell32|"
                             r"api-ms-win-[\w-]+|msvcrt|libgcc_s_seh-1|libstdc\+\+-6|libwinpthread-1)\.dll$")
 
-# Imports that would let a binary create, delete, move, copy or list files, or find the user's folders.
+# Imports that would let a binary create, delete, move, copy or list files, or find the user's folders. The reader's
+# three read-only imports (READ_IMPORTS) are checked first and explained.
 FORBIDDEN_IMPORTS = re.compile(
     r"^(?:CreateDirectory\w*|RemoveDirectory\w*|DeleteFile\w*|MoveFile\w*|CopyFile\w*|ReplaceFile\w*|"
     r"FindFirstFile\w*|FindNextFile\w*|SetFileAttributes\w*|SetFileInformationByHandle|GetPrivateProfile\w*|"
@@ -121,6 +143,15 @@ ALLOWED_IMPORTS = {
     "LoadLibraryA": "mimalloc loads system DLLs by name (ntdll, kernel32, psapi) for optional APIs",
     "LoadLibraryExW": "the loader loads stellaris_mt.dll by full path",
 }
+# Read-only imports of the script watch's reader, which FORBIDDEN_IMPORTS would otherwise refuse by their family name.
+READ_IMPORTS = {
+    "FindFirstFileExW": "lists the base game's and each mod's events/ folder (script_watch_mods.cpp)",
+    "FindNextFileW": "the same listing",
+    "SHGetFolderPathW": "finds the Documents folder for the mod list and descriptors (script_watch_mods.cpp)",
+}
+# Strings the reader carries to find what it reads; and the one file it reads that the product does not own.
+READ_STRINGS = {"Paradox Interactive", "dlc_load.json"}
+READ_FILES = {"dlc_load.json"}
 FILE_IMPORT = re.compile(r"^(?:CreateFile\w*|OpenFile|ReOpenFile|ReadFile\w*|WriteFile\w*|GetFileSize\w*|"
                          r"GetFullPathName\w*|GetModuleFileName\w*|LoadLibrary\w*|CreateFileMapping\w*|"
                          r"MapViewOfFile\w*|GetTempPath\w*|GetTempFileName\w*)$")
@@ -197,8 +228,11 @@ def check_sources(files: list[Path]) -> tuple[list[str], list[dict]]:
             api = match.group(1)
             counts[(name, api)] = counts.get((name, api), 0) + 1
         for literal in literals:
-            if SCRIPT_PATH.search(literal):
+            if SCRIPT_PATH.search(literal) and literal not in READ_LITERALS.get(name, ()):
                 problems.append(f"{name}: string literal names a script or mod path: \"{literal}\"")
+        if name in READ_LITERALS:
+            for match in WRITE_ACCESS.finditer(code):
+                problems.append(f"{name}: the reader opens a file for writing or deleting ({match.group()})")
     for key, count in sorted(counts.items()):
         allowed = ALLOWED.get(key)
         if not allowed:
@@ -222,7 +256,9 @@ def check_imports(name: str, imports: dict[str, set[str]]) -> tuple[list[str], l
     problems, file_apis = [], []
     for module, functions in sorted(imports.items()):
         for function in sorted(functions):
-            if FORBIDDEN_IMPORTS.match(function):
+            if function in READ_IMPORTS:
+                file_apis.append(function)
+            elif FORBIDDEN_IMPORTS.match(function):
                 problems.append(f"{name}: imports {module}!{function}, which can create, delete, move, copy or list files")
             elif FILE_IMPORT.match(function):
                 file_apis.append(function)
@@ -234,14 +270,14 @@ def check_imports(name: str, imports: dict[str, set[str]]) -> tuple[list[str], l
 def check_strings(name: str, strings: set[str]) -> tuple[list[str], list[str]]:
     problems, files = [], set()
     for text in strings:
-        if SCRIPT_PATH.search(text) and len(text) < 300:
+        if SCRIPT_PATH.search(text) and len(text) < 300 and text not in READ_STRINGS:
             problems.append(f"{name}: string names a script or mod path: {text!r}")
         for match in FILE_NAME.finditer(text):
             file_name = match.group().lower()
             # A printable byte stored just before a string joins its run ("xstellaris_mt.dll"): one such character.
             if file_name not in OWNED_FILES and file_name[1:] in OWNED_FILES:
                 file_name = file_name[1:]
-            if file_name in OWNED_FILES or SYSTEM_MODULES.match(file_name):
+            if file_name in OWNED_FILES or file_name in READ_FILES or SYSTEM_MODULES.match(file_name):
                 files.add(file_name)
             elif not re.match(r"(?i)^[\w-]+\.(?:c|cpp|h|hpp)$", file_name):
                 problems.append(f"{name}: names a file the product does not own: {match.group()!r} in {text!r}")

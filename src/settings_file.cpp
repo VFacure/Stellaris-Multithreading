@@ -133,7 +133,7 @@ std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_
     if(offered&Feature2::script_watch) {
         file+="[script_watch]\r\n"
               "; script_watch (in [features]) writes, every few game days, the events that cost the game most per day\r\n"
-              "; to stellaris_mt_script.log. It only watches. If your modded game is slow, send that file.\r\n"
+              "; to stellaris_mt_script.log, each with its mod. It only watches. If your modded game is slow, send that file.\r\n"
               "; How many events each list shows (by time, and by runs).\r\n";
         file+="top = "+std::to_string(watch.top)+"\r\n";
         file+="; Game days between two reports.\r\n";

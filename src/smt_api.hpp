@@ -198,7 +198,7 @@ enum class Feature2 : std::uint64_t {
     spam_guard = 1ull<<26,
     // The script watch: per event, its trigger checks and runs and the time they take (events started inside
     // subtracted); every 30 game days the events that cost most per day go to stellaris_mt_script.log by event id
-    // (profiler/ names each one's mod). Detection only: nothing in the game changes (script_watch.hpp).
+    // with each one's mod (its event files are read, never written). Detection only: nothing changes (script_watch.hpp).
     script_watch = 1ull<<28,
     // An AI country's on_monthly_pulse_country and on_yearly_pulse_country fire on its own day of the
     // month and year instead of the first; each still fires once a month and once a year (pulse_spread.hpp).

@@ -158,7 +158,7 @@ try {
     Invoke-RecordedTest 'spam guard: heavy valid use never trips, spam is cut to its budget then lifted by an input change, a goal or a load; the engine ethics repair unchanged when it converges, cut after 64 passes when it spins' "$out\spam_guard_test.exe" @($BuildId, "$FixtureDirectory\spam_guard.bin") 'spam_guard'
     # Script watch: synthetic events, the report, the mod index and the overhead; the engine routines are proven by
     # tools\script_watch.py on each build (manifest check).
-    Invoke-RecordedTest 'script watch: per-event runs and self time, the report every 30 game days by time and by runs with the mod of each event, a load restarting the window, the overhead' "$out\script_watch_test.exe" @() 'script_watch'
+    Invoke-RecordedTest 'script watch: per-event runs and self time, the report every 30 game days by time and by runs with the mod of each event, a load restarting the window, the overhead, the mod index and the profiler fixture owners' "$out\script_watch_test.exe" @("$out", "$projectRoot\profiler\tests\fixtures\mods") 'script_watch'
     # Spam guard retry loops: fixture from tools\spam_loops.py --fixture (the engine's four control runs and their routines).
     Invoke-RecordedTest 'spam guard retry loops: ten calls that run out trip a call site, cut to 2 tries through the engine''s exhaustion branch, lifted by a goal or a load; cut = off only observes; the engine''s four runs hooked equal plain' "$out\spam_loops_test.exe" @($BuildId, "$FixtureDirectory\spam_loops.bin") 'spam_guard'
     # Income target rounds: fixture from tools\income_target_rounds.py --fixture.
@@ -235,7 +235,8 @@ try {
     Invoke-RecordedTest 'merged build: release defaults written and read, every feature together without a double detour or an overlapping write' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_merged_build.py", $out)
     # I8: the lifecycle audit of the DLL's sources (tools\lifecycle_audit.py): threads, unloading, the latch's undo, the detour queue.
     Invoke-RecordedTest 'I8 lifecycle audit: threads, no unloading, the latch undoes every change kind, detours queued and applied together' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_lifecycle_audit.py", $out)
-    # I3: the shipped DLL and loader touch no script, defines, localisation or mod file (tools\i3_audit.py).
+    # I3: the shipped DLL and loader write no script, defines, localisation or mod file; only the script watch reads the
+    # playset's event files, read-only (tools\i3_audit.py).
     Invoke-RecordedTest 'I3 audit: the shipped binaries read and write only their own files and name no script path' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_i3_audit.py", $out)
     # A8, first half: the AI, message and save facts research\Main Thread Offload.md rests on (tools\main_thread_offload.py).
     Invoke-RecordedTest 'A8 main-thread map: AI updates on the job system, AI messages discarded, the save sections listed' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_main_thread_offload.py")

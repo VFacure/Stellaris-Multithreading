@@ -42,6 +42,7 @@
 #include "frame_day_batch.hpp"
 #include "spam_guard.hpp"
 #include "script_watch.hpp"
+#include "script_watch_mods.hpp"
 #include "settings_file.hpp"
 #include "dll_files.hpp"
 #include "fleet_power_cache.hpp"
@@ -682,8 +683,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     if(config.features2&smt::bit(smt::Feature2::script_watch)) {
         // Detection only: per event, its trigger checks and runs and their time; the [script_watch] numbers from
-        // stellaris_mt.ini (the defaults when absent). The DLL reads no mod files, so the report names event ids only;
-        // profiler/ (python -m msp script-watch) adds each event's mod.
+        // stellaris_mt.ini (the defaults when absent). Each event's mod comes from the playset's event files, read (never
+        // written) once on a background thread the game never waits for (script_watch_mods.hpp).
         smt::ScriptWatchSettings watch{};
         std::string text;
         if(smt::read_dll_settings(text)) {
@@ -700,7 +701,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         world.context=&watch_game;
         world.trigger_name_offset=build->script_watch.trigger_name_offset;
         world.run_name_offset=build->script_watch.run_name_offset;
+        world.mod_of=&smt::event_mod_of;
+        world.mods_ready=&smt::event_mod_index_ready;
         smt::configure_script_watch(watch,world);
+        smt::start_event_mod_index();
         void* trigger=base+build->script_watch.event_trigger.rva;
         void* run=base+build->script_watch.event_run.rva;
         if(MH_CreateHook(trigger,reinterpret_cast<void*>(&smt::event_trigger_entry),

@@ -52,7 +52,9 @@ def _owned(definitions: list[Definition], confidence: str, folder: str, merged: 
         base = [mod for mod in mods if mod.position < 0]
         owner = base[0] if base else mods[0]
     else:
-        owner = mods[-1]
+        # The last definition read wins. Not mods[-1]: a mod that defines the key both before and after another mod is
+        # listed once, at its first definition, so the distinct list can end with a mod the game does not keep.
+        owner = definitions[-1].mod
     return Attribution(owner, tuple(mod for mod in mods if mod != owner), confidence, folder, merged)
 
 

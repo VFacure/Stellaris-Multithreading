@@ -3,8 +3,10 @@
 2026-11-26. Build `4_6_0_6b23d65a`, binaries from `build-merged\` (I2, DLL `5f71f79a…015fc7`). Static
 only: no game was launched or injected into.
 
-**Result: passed.** The shipped product reads and writes no game script, defines, localisation or mod file, and ships
-nothing as a file that belongs in the DLL. It touches the game only in memory, at the places listed below. One point
+**Result: passed.** The shipped product writes no game script, defines, localisation or mod file, and ships nothing
+as a file that belongs in the DLL. The rule is that it never adds, changes, moves or deletes such a file. Since 1.2 it
+reads one kind, read-only: the script watch reads the playset's event files once at start-up to name each event's mod
+in its log (`src/script_watch_mods.cpp`; see *Files the product reads and writes*). It touches the game only in memory, at the places listed below. One point
 needs a decision before release: the loader writes a short log beside the game (see *Files in the game folder*).
 
 The check is repeatable: `tools/i3_audit.py` runs it against any build folder, and `tests/test_i3_audit.py` proves it
@@ -16,9 +18,9 @@ inventory below is the state on the date above.
 | # | Check | How | Result |
 |---|---|---|---|
 | 1 | Every file API call in the shipped sources is known | The sources `tools/build.ps1` compiles into `stellaris_mt.dll`, `winmm.dll` and `smt_inject.exe` (the injector the sitting and the diagnostic use; it is not in the release zip), plus every project header they include (128 files). Each call is matched to an allow list by file, API and count | 15 call sites, all on the list |
-| 2 | No shipped source names a script path | Every string literal (comments excluded) against script folders (`common/`, `events/`, `localisation/`, `interface/`, `gfx/`, `map/`, `history/`, `mod/` and more), the file types mods edit (`.txt`, `.yml`, `.mod`, `.gui`, `.gfx`, `.asset`, `.shader`, `.csv`), `descriptor.mod`, `Paradox Interactive`, `settings.txt`, `dlc_load.json` | none |
-| 3 | The binaries cannot change the file system | The import tables of the three built binaries: no API that creates folders, deletes, moves, copies, renames or lists files, finds the user's folders, or opens files through the C runtime | none imported |
-| 4 | No binary names a script path or a foreign file | Every ASCII and UTF-16 string of the three binaries, against the patterns of check 2, and every `name.ext` against the files the product owns and the system DLLs | none |
+| 2 | No shipped source names a script path | Every string literal (comments excluded) against script folders (`common/`, `events/`, `localisation/`, `interface/`, `gfx/`, `map/`, `history/`, `mod/` and more), the file types mods edit (`.txt`, `.yml`, `.mod`, `.gui`, `.gfx`, `.asset`, `.shader`, `.csv`), `descriptor.mod`, `Paradox Interactive`, `settings.txt`, `dlc_load.json`. The one reader may hold `.txt`, `Paradox Interactive` and `dlc_load.json`, and must open files for reading only (no write access, no create or truncate, no delete on close) | none outside the reader |
+| 3 | The binaries cannot change the file system | The import tables of the three built binaries: no API that creates folders, deletes, moves, copies or renames files, or opens files through the C runtime. The reader's three read-only imports (`FindFirstFileExW`, `FindNextFileW`, `SHGetFolderPathW`) are listed and explained | none imported |
+| 4 | No binary names a script path or a foreign file | Every ASCII and UTF-16 string of the three binaries, against the patterns of check 2, and every `name.ext` against the files the product owns, the system DLLs and `dlc_load.json` (read only) | none |
 | 5 | Every in-memory touch is listed | the I2 tables (`tools/hook_overlaps.py`, which the merged test keeps complete) resolved against the reviewed manifest, plus the manifest's define list | 89 detoured routines, 17 written code ranges, 3 define values |
 
 A source search also found every protection change in the DLL: the code writers (`code_patch.cpp`, `call_redirect.cpp`,
@@ -34,6 +36,8 @@ read-only for one pass and restore them. Nothing else writes the game's memory f
 | `stellaris_mt.dll` | Loader | Loaded by full path from the loader's folder | Every start |
 | `stellaris_mt.log` | Loader | Created or replaced, a few lines: version, game path, settings, start status | Every start |
 | `stellaris_mt_save_parallel.ini` | DLL (`save_split.cpp`) | Read only, when it exists beside the DLL: the save sections to write on workers | Only with `save_split` on, which is off by default. The sitting writes it for one session and removes it (`tools/owner_sitting.ps1`); the release ships without it, so the manifest's flags decide |
+| `dlc_load.json`, each enabled mod's descriptor, and every `events/*.txt` of the base game and the enabled mods | DLL (`script_watch_mods.cpp`) | Read only, once, on a background thread: which mod defines each event id. Never written, created, moved or deleted | With `script_watch` on (the default), at start-up |
+| `stellaris_mt_script.log` | DLL (`dll_files.cpp`) | Appended: the script watch's report, and one line when the mod names are ready | With `script_watch` on, once every 30 game days |
 | `stellaris_mt_a3.jsonl` | DLL (`country_write_watch.cpp`) | Appended: the A3 diagnostic's log, beside the DLL | Only when `smt_inject.exe` starts the write watch. The INI refuses that feature (`settings_file.cpp`: "started by the injector only"), so the shipped product never writes it |
 | Save games | The game | The game writes its own saves. `save_fast_writer` and `save_fast_format` speed up the routines that write them, and each checks itself against the engine at start-up so the bytes are identical (`research/Save Writer.md`) | When the game saves |
 

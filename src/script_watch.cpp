@@ -161,8 +161,9 @@ void write_report(std::int32_t last_day) {
     std::snprintf(line, sizeof line, "script_watch: game days %d-%d (%.0f days): %zu events ran, %.0f runs and %.1f ms a day in all",
                   window_first, last_day, days, rows.size(), all_runs, all_ms);
     emit(line);
-    // The DLL reads no mod files (tools/i3_audit.py), so in the game the rows carry no mod: profiler/ adds it.
-    if (!world.mod_of) emit("  (each event's mod and Workshop id: python -m msp script-watch stellaris_mt_script.log)");
+    // The mod names come from the index the DLL reads at start-up (script_watch_mods.hpp); until it is ready, ids only.
+    const bool name_mods = world.mod_of && (!world.mods_ready || world.mods_ready());
+    if (world.mod_of && !name_mods) emit("  (the mod names are still being read; the next report names them)");
     const auto list = [&](const char* title, auto better) {
         std::sort(rows.begin(), rows.end(), better);
         std::snprintf(line, sizeof line, "  by %s:", title);
@@ -172,7 +173,7 @@ void write_report(std::int32_t last_day) {
             const std::string id = script_watch_event_name(r.key);
             // The row: rank, id, runs and time; then the mod when the world names it (last, so a tool can append it).
             std::string mod, workshop, owner;
-            if (world.mod_of)
+            if (name_mods)
                 owner = !id.empty() && world.mod_of(id.c_str(), mod, workshop)
                             ? "  " + mod + (workshop.empty() ? std::string() : " [" + workshop + "]") : "  (mod not known)";
             std::snprintf(line, sizeof line, "  %2zu. %-40s %10.0f runs/day %9.2f ms/day (trigger %.2f ms, run %.2f ms)%s",

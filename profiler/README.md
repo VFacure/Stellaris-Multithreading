@@ -37,17 +37,6 @@ python -m msp analyze --days 30
 per game day. See [docs/assistant-guide.md](docs/assistant-guide.md) for every flag, and [docs/capture-by-hand.md](docs/capture-by-hand.md) to
 capture without the `capture` command.
 
-## Stellaris Multithreading's script watch
-
-The extension's `script_watch` writes `stellaris_mt_script.log` beside `stellaris.exe`: the events that cost the game
-most per game day, by event id. This names the mod of each, with its Workshop id:
-
-```
-python -m msp script-watch
-```
-
-Pass the log's path to read another copy, and `--out FILE` to write the result instead of printing it.
-
 ## What the report shows
 
 The report (`report.md` and `report.json`) ranks mods by the script time their own code costs, and also shows the

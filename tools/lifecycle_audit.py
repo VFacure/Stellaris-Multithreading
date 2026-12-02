@@ -6,11 +6,13 @@ on, checked on the source text, so a later change cannot break them unseen.
 The game starts the DLL at the main menu or injects it mid-game; it loads other saves and starts new games in the same
 process; a multiplayer session may close the latch; the process exits with every hook still installed. The checks:
 
-1. Threads. The DLL starts exactly four kinds: the multiplayer latch's watcher (`CreateThread`), the parallel pool's
+1. Threads. The DLL starts exactly five kinds: the multiplayer latch's watcher (`CreateThread`), the parallel pool's
    workers (`std::thread(...).detach()`), the save watch's world-stop watchdog (`CreateThread` in world_stop.cpp,
    an earlier change: started at the first watched save section, it waits in finite steps), and the crash evidence's dump
    thread (`CreateThread` in crash_dump.cpp, an earlier change: started with the DLL, it waits in finite steps for a dump to
-   write). A worker never joins at exit:
+   write), and the script watch's mod index thread (`CreateThread` in script_watch_mods.cpp: started once with the
+   feature, it reads the playset's event files, publishes the index and ends; nothing waits for it). A worker never
+   joins at exit:
    the process ends them. No other thread starts, and nothing is joined (a join at exit would wait on a thread that waits
    on the game).
 2. Unloading. `DllMain` does nothing and returns TRUE. The DLL pins itself in `SMT_Initialize` (it can never be
@@ -74,8 +76,9 @@ def check(sources):
     # 1. Threads.
     creators = {n: len(re.findall(r'\bCreateThread\s*\(', t)) for n, t in code.items()}
     creators = {n: c for n, c in creators.items() if c}
-    if creators != {'multiplayer_latch.cpp': 1, 'world_stop.cpp': 1, 'crash_dump.cpp': 1}:
-        findings.append(f'CreateThread must appear once each in multiplayer_latch.cpp, world_stop.cpp and crash_dump.cpp, found {creators}')
+    if creators != {'multiplayer_latch.cpp': 1, 'world_stop.cpp': 1, 'crash_dump.cpp': 1, 'script_watch_mods.cpp': 1}:
+        findings.append('CreateThread must appear once each in multiplayer_latch.cpp, world_stop.cpp, crash_dump.cpp and '
+                        f'script_watch_mods.cpp, found {creators}')
     std_threads = {n: len(re.findall(r'std::thread\s*\(', t)) for n, t in code.items()}
     std_threads = {n: c for n, c in std_threads.items() if c}
     if set(std_threads) != {'parallel_pool.cpp'}:

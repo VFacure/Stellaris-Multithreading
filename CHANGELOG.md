@@ -23,14 +23,19 @@ public release.
   - Every event's trigger checks and runs are counted and timed in the game, without the engine's script profiler
     (which can make the game look frozen and turns achievements off). An event started inside another counts once,
     in itself.
-  - Every 30 game days `stellaris_mt_script.log` lists the 10 costliest events per day by time and by runs.
-    `python -m msp script-watch` (the profiler, below) adds each event's mod and Workshop id from your playset.
+  - Every 30 game days `stellaris_mt_script.log` lists the 10 costliest events per day by time and by runs, each with
+    the mod that defines it and its Workshop id. Nothing else is needed to read it.
+  - To name the mods it reads, and never writes, the playset's event files once at start-up, on a background thread
+    the game never waits for (about a quarter of a second for 61 mods). It reads them in the game's own order, the
+    same as the profiler, and names the same owner for every event of a 61-mod capture.
   - It only watches, at 15 to 30 ns per event call. `[script_watch]` in `stellaris_mt.ini` sets `top` and
     `every_days`. It cannot see decisions, technologies or AI weights, nor tell whether a run changed anything.
     Details: `research/Script Watch.md`.
 - **The mod profiler ships in this repository** (`profiler/`): it runs the game's script profiler and ranks mods, and
   their scripts, by the time they cost. Standard-library Python, run with `python -m msp` from `profiler/`.
 - **Updating guide for forks** (`docs/UPDATING.md`): porting to a new Stellaris build works from a fresh clone.
+- The profiler charged an event or script to the wrong mod when one mod defined it both before and after another mod
+  in the game's read order. It now charges the definition the game keeps.
 - The test suite no longer opens console windows: every process it starts runs hidden.
 
 ## 1.1 (2026-12-01)

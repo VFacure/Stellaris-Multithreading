@@ -3,8 +3,9 @@
 A speed-up for **single-player Stellaris**. It makes the late game lag less: more of the engine's work runs on your
 other CPU cores, the AI empires think less often, and the engine stops doing work twice.
 
-It changes **no game file and no mod file**. It does not touch `common/`, events, defines, localisation or your mod
-folder, so every mod you use keeps working as it is. Everything happens inside the running game.
+It changes **no game file and no mod file**. It never writes to `common/`, events, defines, localisation or your mod
+folder, so every mod you use keeps working as it is. Everything happens inside the running game. (It only reads the
+mods' event files once at start-up, to name in its log which mod each costly event comes from.)
 
 **Works with:** Stellaris Corona Borealis **v4.6.1 (419c)** and **v4.6.0 (3d1a)**, the Steam Windows 64-bit builds. With any other version it
 does nothing, and the game starts normally.

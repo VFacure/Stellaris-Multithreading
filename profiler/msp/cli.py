@@ -33,14 +33,6 @@ def main(argv: list[str] | None = None) -> int:
     analyze.add_argument("--top", type=int, default=DEFAULT_TOP, help="Rows in each ranked list.")
     analyze.set_defaults(handler=run_analyze)
 
-    watch = commands.add_parser("script-watch", help="Name the mod of each event in Stellaris Multithreading's script watch log.")
-    watch.add_argument("log", type=Path, nargs="?", help="stellaris_mt_script.log (default: the one beside stellaris.exe).")
-    watch.add_argument("--dlc-load", type=Path, help="The mod list that was active (default: the current one).")
-    watch.add_argument("--documents", type=Path, help="The Stellaris user folder.")
-    watch.add_argument("--game", type=Path, help="The Stellaris install folder.")
-    watch.add_argument("--out", type=Path, help="Write the named log here instead of printing it.")
-    watch.set_defaults(handler=run_script_watch)
-
     capture = _capture_module()
     if capture is not None:
         capture_parser = commands.add_parser("capture", help="Run a guided capture, then analyze it.")
@@ -92,25 +84,6 @@ def run_analyze(args) -> int:
     if not report["totals_check"]["passed"]:
         print("Totals check FAILED; see the report.", file=sys.stderr)
     print(f"Done in {time.perf_counter() - started:.1f} s.")
-    return 0
-
-
-def run_script_watch(args) -> int:
-    from msp.script_watch import annotate
-
-    documents = args.documents or paths.documents_dir()
-    game = args.game or paths.game_dir()
-    log = args.log or Path(game) / "stellaris_mt_script.log"
-    if not log.is_file():
-        print(f"Missing {log}. Play with Stellaris Multithreading's script_watch on, or pass the log's path.", file=sys.stderr)
-        return 2
-    index = build_index(documents, game, args.dlc_load or Path(documents) / "dlc_load.json")
-    named = annotate(log.read_text(encoding="utf-8", errors="replace"), index)
-    if args.out:
-        args.out.write_text(named, encoding="utf-8")
-        print(f"Named log: {args.out.resolve()}")
-    else:
-        sys.stdout.write(named)
     return 0
 
 

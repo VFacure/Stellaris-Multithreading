@@ -91,6 +91,13 @@ def main() -> int:
         caught(mutated_source("src/extension.cpp",
                               lambda text: text + 'const char* smt_name="localisation/english/smt_l_english.yml";\n'),
                "script or mod path", "a string literal naming a localisation file")
+        # The one reader of script and mod files opens them for reading only, and its literals stay in it.
+        caught(mutated_source("src/script_watch_mods.cpp", lambda text: text.replace("GENERIC_READ,", "GENERIC_READ | GENERIC_WRITE,")),
+               "for writing", "the script watch's reader opening a file for writing")
+        caught(mutated_source("src/script_watch_mods.cpp", lambda text: text.replace("OPEN_EXISTING", "OPEN_ALWAYS")),
+               "for writing", "the script watch's reader creating a file it opens")
+        caught(mutated_source("src/extension.cpp", lambda text: text + 'const wchar_t* smt_list=L"dlc_load.json";\n'),
+               "script or mod path", "the reader's literal in another source")
         # A comment that names a script path is not a literal and is not a finding.
         check(not mutated_source("src/extension.cpp", lambda text: text + "// never writes common/defines/x.txt\n"),
               "a comment was read as a string literal")
@@ -98,6 +105,11 @@ def main() -> int:
 
         caught(i3_audit.check_imports("x.dll", {"KERNEL32.dll": {"CreateFileW", "DeleteFileW"}})[0],
                "can create, delete", "an import of DeleteFileW")
+        caught(i3_audit.check_imports("x.dll", {"KERNEL32.dll": {"FindFirstFileW", "MoveFileExW"}})[0],
+               "can create, delete", "a listing or move outside the reader's three read imports")
+        check(not i3_audit.check_imports("x.dll", {"KERNEL32.dll": {"FindFirstFileExW", "FindNextFileW"},
+                                                   "SHELL32.dll": {"SHGetFolderPathW"}})[0],
+              "the reader's read-only imports were reported")
         caught(i3_audit.check_imports("x.dll", {"KERNEL32.dll": {"GetTempPathW"}})[0],
                "does not explain", "an unexplained file API import")
         caught(i3_audit.check_strings("x.dll", {"mod/smt/common/scripted_triggers/smt.txt"})[0],

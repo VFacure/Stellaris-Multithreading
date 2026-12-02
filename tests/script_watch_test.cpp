@@ -1,11 +1,14 @@
-// The script watch (script_watch.hpp) on synthetic events: per-event runs and self time, the report every N game days
-// ranked by time and by runs (with each event's mod when the world names it, and the hint to profiler/ when it does
-// not, as in the game), a load resetting the window, and the detour's overhead. The game is not launched; the engine
-// routines' facts are proven by tools/script_watch.py on each build, and the mods by profiler/'s own tests.
+// The script watch (script_watch.hpp, script_watch_mods.hpp) on synthetic events: per-event runs and self time, the
+// report every N game days ranked by time and by runs with each event's mod (and ids only, said so, while the mod names
+// are still being read), a load resetting the window, the detour's overhead; and the mod index on fixtures (load order,
+// same-path replacement, read order, relative paths, missing and zip mods) and on profiler/'s own fixture mods, where it
+// must name the same owners profiler/tests expects. The game is not launched; the engine routines' facts are proven by
+// tools/script_watch.py on each build.
 //
-//   script_watch_test.exe
+//   script_watch_test.exe <scratch folder> <profiler/tests/fixtures/mods>
 #include "game_epoch.hpp"
 #include "script_watch.hpp"
+#include "script_watch_mods.hpp"
 #include <windows.h>
 #include <intrin.h>
 #include <chrono>
@@ -13,6 +16,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -81,6 +86,8 @@ static bool test_mod_of(const char* id, std::string& mod, std::string& workshop)
     if (std::strncmp(id, "acot_", 5) == 0) { mod = "Ancient Cache of Technologies"; workshop = "1419304439"; return true; }
     return false;
 }
+static bool names_ready = true;
+static bool test_mods_ready() { return names_ready; }
 static void configure(std::uint32_t top = 5, std::uint32_t every_days = 30, bool name_mods = true) {
     smt::ScriptWatchSettings s;
     s.top = top;
@@ -91,6 +98,7 @@ static void configure(std::uint32_t top = 5, std::uint32_t every_days = 30, bool
     w.trigger_name_offset = 0x10;
     w.run_name_offset = -0x58;
     w.mod_of = name_mods ? &test_mod_of : nullptr;
+    w.mods_ready = &test_mods_ready;
     smt::original_event_trigger = &engine_trigger;
     smt::original_event_run = &engine_run;
     smt::configure_script_watch(s, w);
@@ -159,10 +167,11 @@ static void watch_tests() {
     }
     check(child_at && parent_at && child_at < parent_at, "a chain's time is its child's, not counted again in the parent");
     check(smt::script_watch_totals().reports == 1, "one report");
-    check(!has("python -m msp script-watch"), "with the mods named, no hint to the profiler");
+    check(!has("still being read"), "with the mod names ready, no note that they are not");
 
-    stage = "the game's report: no mods in the DLL";
-    configure(5, 30, false);
+    stage = "a report before the mod names are ready";
+    names_ready = false;
+    configure();
     today = 200;
     smt::script_watch_tick();
     for (int day = 200; day < 230; ++day) {
@@ -172,12 +181,10 @@ static void watch_tests() {
     }
     today = 230;
     smt::script_watch_tick();
-    check(lines.size() >= 2 && lines[1].find("python -m msp script-watch stellaris_mt_script.log") != std::string::npos,
-          "the report says how to name each event's mod");
-    check(has("giga_tradition.1") && !has("Gigastructural") && !has("(mod not known)"), "the rows carry no mod column");
-    for (const auto& line : lines)
-        if (line.find("giga_tradition.1") != std::string::npos)
-            check(line.size() > 1 && line.back() == ')', "a row ends with its times, so a tool can append the mod: " + line);
+    names_ready = true;
+    check(lines.size() >= 2 && lines[1].find("the mod names are still being read") != std::string::npos,
+          "the report says the names come in the next one");
+    check(has("giga_tradition.1") && !has("Gigastructural") && !has("(mod not known)"), "the rows carry ids only");
 
     stage = "the next window and a load";
     lines.clear();
@@ -212,10 +219,79 @@ static void watch_tests() {
     check(watched - direct < 150, "the watch adds well under a microsecond per event call");
 }
 
-int main() {
+namespace fs = std::filesystem;
+static void write(const fs::path& path, const std::string& text) {
+    fs::create_directories(path.parent_path());
+    std::ofstream(path, std::ios::binary) << text;
+}
+
+static void index_tests(const fs::path& scratch, const fs::path& profiler_mods) {
+    stage = "event ids, descriptors and the mod list";
+    const auto ids = smt::event_ids_in("\xEF\xBB\xBFnamespace = alpha\n# id = commented.1\ncountry_event = {\n  id = Alpha.1\n"
+                                       "  option = { id = nested }\n}\nplanet_event = { id = \"alpha.2\" desc = \"x { y\" }\n"
+                                       "@var = 3\nscripted = { id = not_an_event }\n");
+    check(ids.size() == 2 && ids[0] == "alpha.1" && ids[1] == "alpha.2",
+          "ids at depth 1 of an *event block only, lower case, a BOM, quotes and comments handled");
+    const auto fields = smt::read_mod_descriptor("version=\"1\"\ntags={\n\t\"Gameplay\"\n}\nname=\"My Mod\"\npath=\"mod/my\"\n"
+                                                 "remote_file_id=\"42\"\nname=\"Second name\"");
+    check(fields.at("name") == "My Mod" && fields.at("path") == "mod/my" && fields.at("remote_file_id") == "42" &&
+              !fields.count("Gameplay"), "descriptor fields: the first value of each top-level key, blocks skipped");
+    const auto entries = smt::enabled_mods_in("{\"enabled_mods\":[\"mod/ugc_1.mod\", \"mod\\/b\\u00e9.mod\"],\"disabled_dlcs\":[]}");
+    check(entries.size() == 2 && entries[0] == "mod/ugc_1.mod" && entries[1] == "mod/b\xC3\xA9.mod", "the mod list, escapes decoded");
+
+    stage = "the mod index";
+    std::error_code ignored;
+    fs::remove_all(scratch / "swi", ignored);
+    const fs::path docs = scratch / "swi" / "docs", game = scratch / "swi" / "game", workshop = scratch / "swi" / "workshop";
+    write(game / "events" / "base.txt", "namespace = base\ncountry_event = { id = base.1 }\ncountry_event = { id = shared.1 }\n");
+    write(game / "events" / "sub" / "deep.txt", "country_event = { id = deep.1 }\n");
+    write(game / "events" / "readme.md", "country_event = { id = not_read.1 }\n");
+    write(workshop / "111" / "events" / "a_events.txt", "country_event = { id = shared.1 }\nplanet_event = { id = first.1 }\n");
+    write(workshop / "222" / "events" / "A_Events.txt", "country_event = { id = second.1 }\n");   // replaces 111's (case ignored)
+    write(workshop / "222" / "events" / "z_late.txt", "country_event = { id = BASE.1 }\n");        // read last: wins base.1
+    write(docs / "mod" / "local" / "events" / "m.txt", "pop_event = { id = local.1 }\n");
+    write(docs / "mod" / "stemmed" / "events" / "s.txt", "pop_event = { id = stem.1 }\n");
+    write(docs / "mod" / "ugc_111.mod", "name=\"First\"\npath=\"" + (workshop / "111").generic_string() + "\"\nremote_file_id=\"111\"\n");
+    write(docs / "mod" / "ugc_222.mod", "name=\"Second\"\npath=\"" + (workshop / "222").generic_string() + "\"\nremote_file_id=\"222\"\n");
+    write(docs / "mod" / "local.mod", "name=\"Local\"\npath=\"mod/local\"\n");                    // relative to the user folder
+    write(docs / "mod" / "stemmed.mod", "name=\"Stemmed\"\n");                                      // no path: mod/<stem>
+    write(docs / "mod" / "zipped.mod", "name=\"Zipped\"\narchive=\"mod/zipped.zip\"\n");
+    write(docs / "mod" / "missing.mod", "name=\"Missing\"\npath=\"mod/nowhere\"\n");
+    write(docs / "dlc_load.json", "{\"enabled_mods\":[\"mod/ugc_111.mod\",\"mod/ugc_222.mod\",\"mod/local.mod\",\"mod/stemmed.mod\","
+                                  "\"mod/zipped.mod\",\"mod/missing.mod\",\"mod/absent.mod\"],\"disabled_dlcs\":[]}");
+    const auto index = smt::build_event_mod_index(docs.wstring(), game.wstring(), (docs / "dlc_load.json").wstring());
+    const auto owner = [&](const char* id) {
+        const auto it = index.owner.find(id);
+        return it == index.owner.end() ? std::string("-") : index.mods[it->second].name;
+    };
+    check(owner("second.1") == "Second" && owner("first.1") == "-", "a later mod's same-path file replaces the earlier one");
+    check(owner("shared.1") == "Stellaris (base game)", "the replaced file's definitions are gone: shared.1 stays the base game's");
+    check(owner("base.1") == "Second", "the last definition read wins (events/z_late.txt is read after events/base.txt)");
+    check(owner("deep.1") == "Stellaris (base game)" && owner("not_read.1") == "-", "every .txt at any depth, nothing else");
+    check(owner("local.1") == "Local" && owner("stem.1") == "Stemmed", "a relative path, and a descriptor without one");
+    check(index.mods.size() == 5 && index.mods[1].workshop_id == "111" && index.mods[3].workshop_id.empty(), "mods and Workshop ids");
+    check(index.warnings.size() == 3, "a zip, a missing folder and a missing descriptor are warnings, not stops: " +
+                                          std::to_string(index.warnings.size()));
+
+    stage = "profiler/'s fixture mods: the same owners as profiler/tests";
+    const auto shared = smt::build_event_mod_index((profiler_mods / "documents").wstring(), (profiler_mods / "game").wstring(),
+                                                   (profiler_mods / "documents" / "dlc_load.json").wstring());
+    const auto shared_owner = [&](const char* id) {
+        const auto it = shared.owner.find(id);
+        return it == shared.owner.end() ? std::string("-") : shared.mods[it->second].name + "|" + shared.mods[it->second].workshop_id;
+    };
+    check(shared_owner("alpha.1") == "Alpha|111" && shared_owner("alpha.2") == "Alpha|111", "Alpha's events, with its Workshop id");
+    check(shared_owner("base.1") == "Stellaris (base game)|", "the base game's event");
+    check(shared_owner("nested_not_an_event") == "-", "an id nested deeper is not an event");
+}
+
+int main(int argc, char** argv) {
+    check(argc == 3, "usage: script_watch_test <scratch folder> <profiler/tests/fixtures/mods>");
     watch_tests();
+    index_tests(fs::absolute(argv[1]), fs::absolute(argv[2]));
     std::printf("PASS: script watch: per-event runs and self time (a chain counted once), the report every 30 game days ranked "
-                "by time and by runs, each event's mod when named and the profiler hint when not, a load restarting the "
-                "window. Game not launched.\n");
+                "by time and by runs with each event's mod (ids only, said so, until the names are read), a load restarting "
+                "the window; the mod index (load order, same-path replacement, read order, relative paths, zip and missing "
+                "mods) and profiler/'s fixture owners. Game not launched.\n");
     return 0;
 }
