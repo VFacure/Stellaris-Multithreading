@@ -1,0 +1,33 @@
+{
+  "about": "Functions tools/stack_audit.py lets past its limits. Each entry names the binary, the function (a regular expression over the demangled name), what it allows ('frame' up to max_bytes, 'dynamic probe', 'recursion') and why. An entry that matches no function any more is reported.",
+  "entries": [
+    {
+      "binary": "stellaris_mt.dll",
+      "function": "smt::sha256_file\\(.*",
+      "allows": ["frame"],
+      "max_bytes": 70000,
+      "reason": "A 64 KB read buffer. It hashes the game executable at start, called only from SMT_Initialize (the loader's WinMain detour on the game's main thread, or the injector's remote thread, both with the executable's 4 MB reserve) and SMT_MultiplayerState (threads with the default reserve). Move the buffer to the heap if it is ever called from a small-stack thread."
+    },
+    {
+      "binary": "stellaris_mt.dll",
+      "function": "smt::supported_host\\(\\)",
+      "allows": ["frame"],
+      "max_bytes": 70000,
+      "reason": "A 32,768-character module path buffer. Called only from SMT_Initialize and SMT_MultiplayerState, the same threads as sha256_file, each with a 4 MB reserve."
+    },
+    {
+      "binary": "(winmm|stellaris_mt)\\.dll",
+      "function": "_pei386_runtime_relocator",
+      "allows": ["dynamic probe"],
+      "max_bytes": 1,
+      "reason": "The MinGW C runtime's pseudo-relocation pass: an alloca of 40 bytes per pseudo-relocation, a count fixed by the binary. It runs once, when the DLL is loaded."
+    },
+    {
+      "binary": "(winmm|stellaris_mt)\\.dll",
+      "function": "__pformat_(int|xint|emit_radix_point)",
+      "allows": ["dynamic probe"],
+      "max_bytes": 1,
+      "reason": "The MinGW C runtime's printf: an alloca sized by the field width or precision of a conversion. The project's format strings use no width or precision taken from data, so each is a few dozen bytes."
+    }
+  ]
+}

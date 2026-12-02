@@ -88,6 +88,9 @@ try {
     Invoke-RecordedTest 'build adapter table' "$out\adapter_test.exe" @()
     Invoke-RecordedTest 'isolated native byte/string kernels' "$out\kernels_test.exe" @($BuildId, "$FixtureDirectory\kernels.bin") 'string_equal'
     Invoke-RecordedTest 'DLL build guards' "$out\guard_test.exe" @("$out\stellaris_mt.dll")
+# Stack audit: every frame, stack probe and thread stack of the built winmm.dll and stellaris_mt.dll against its limit
+# (tools\stack_audit.py, tests\stack_audit_allowlist.json).
+Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 KB at start-up), no unbounded stack probe, no thread under 256 KB' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_stack_audit.py",$out)
     if ($SkipInjectionTest) {
         $script:results += [ordered]@{name='owned-process injection'; feature=''; status='skipped'; exit_code=$null; executable=$null; inputs=@();
                                       output="Skipped by the project\'s order (the project's testing policy): Defender quarantines the test payload."}
