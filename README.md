@@ -214,6 +214,9 @@ The tests read fixtures extracted from your own copy of the game (`tools/extract
 repository. `TESTING.md` explains every test, `PROFILING.md` the measuring kit, `VERSION_MAINTENANCE.md` how a new
 game version is supported, and `research/` holds the evidence behind each feature.
 
+**Maintaining it:** [docs/MAINTENANCE.md](docs/MAINTENANCE.md) is the runbook for after a release: porting to a new
+Stellaris build, triaging a player's logs, cutting a patch release, and which features need an A/B test before they change.
+
 ## Credits
 
 - **stellaris-perf** by Yidhar (MIT) and **stellaris-engine-fixes** by Anodarai (MIT): many features re-implement
