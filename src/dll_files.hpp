@@ -12,4 +12,9 @@ void append_dll_file_line(const wchar_t* file_name, const char* line) noexcept;
 
 // Reads stellaris_mt.ini beside this DLL into `text`. False when it is missing, unreadable or larger than 64 KB.
 bool read_dll_settings(std::string& text) noexcept;
+// Reads another file beside this DLL (the texture read-ahead's list). False when it is missing, unreadable or `limit`
+// bytes or larger.
+bool read_dll_file(const wchar_t* file_name, std::string& text, std::size_t limit) noexcept;
+// Writes a file beside this DLL whole, replacing it (the texture read-ahead's list, without the paths gone).
+bool replace_dll_file(const wchar_t* file_name, const std::string& text) noexcept;
 }

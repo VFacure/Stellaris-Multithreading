@@ -24,6 +24,9 @@ struct MidSite { Routine routine; std::uintptr_t site=0; std::uint32_t length=0;
 constexpr std::size_t isqrt_site_capacity=80;
 struct IsqrtSite { Routine routine; std::uintptr_t loop=0, exit=0; std::uint8_t n=0, x=0, p=0, cover=0, body_length=0; };
 struct IsqrtLayout { IsqrtSite sites[isqrt_site_capacity]; std::size_t count=0; };
+// Texture read-ahead (feature asset_read_ahead, second mask word; asset_read_ahead.hpp): the engine's texture file load
+// (five arguments) and the file system's open, read and close it calls; proven by tools/asset_read_ahead.py.
+struct AssetReadAheadLayout { Routine texture_load, file_open, file_read, file_close; };
 // `body` indexes the trace dependency a forwarding entry jumps to, or is -1 for an entry with its own body.
 struct TraceTarget { std::uint32_t id; const char* name; std::uintptr_t rva; std::size_t size; const char* sha256; std::int32_t body; };
 // Private TLS layout read by the task-context fast path. Not a Windows TLS API contract.
@@ -721,6 +724,7 @@ struct BuildAdapter {
     // Combat capture (feature combat_capture, second mask word, a diagnostic; combat_capture.hpp): the per-fleet combat
     // step and the indirect call sites of the routines it reaches; proven by tools/combat_capture.py.
     struct { Routine step; const CombatSite* sites=nullptr; std::size_t site_count=0; } combat_capture;
+    AssetReadAheadLayout asset_read_ahead;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

@@ -69,12 +69,14 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
                                                   "Init Game link pass, replaced at each game start (mimalloc_heap)"),
     ("src/modifier_links.cpp", "WriteFile"): (1, "writes that line: the links, those skipped, the destroyed values"),
     ("src/modifier_links.cpp", "GetModuleFileNameW"): (1, "finds the DLL's own folder for stellaris_mt_modifier_links.jsonl"),
-    ("src/dll_files.cpp", "CreateFileW"): (2, "appends to stellaris_mt.log beside the DLL (the GUI pass counts and the "
+    ("src/dll_files.cpp", "CreateFileW"): (3, "appends to stellaris_mt.log beside the DLL (the GUI pass counts and the "
                                              "spam guard's lines, a few a month) and, through the same call, to "
                                              "stellaris_mt_script.log (the script watch's report, once a window), and opens stellaris_mt.ini beside the "
                                              "DLL read-only for the spam guard's [spam_guard] numbers"),
-    ("src/dll_files.cpp", "WriteFile"): (1, "writes one log line"),
-    ("src/dll_files.cpp", "ReadFile"): (1, "reads stellaris_mt.ini (64 KB at most)"),
+    ("src/dll_files.cpp", "WriteFile"): (2, "writes one log line; writes the texture read-ahead's list of texture paths "
+                                         "(stellaris_mt_textures.log) whole"),
+    ("src/dll_files.cpp", "ReadFile"): (1, "reads stellaris_mt.ini (64 KB at most) and the texture read-ahead's list "
+                                        "(8 MB at most)"),
     ("src/dll_files.cpp", "GetModuleFileNameW"): (1, "finds the DLL's own folder for those two files"),
     ("src/loader/winmm_proxy.cpp", "CreateFileW"): (2, "reads stellaris_mt.ini; writes stellaris_mt.log"),
     ("src/loader/winmm_proxy.cpp", "ReadFile"): (1, "reads stellaris_mt.ini"),
@@ -116,7 +118,8 @@ SCRIPT_PATH = re.compile(
 # File names the product owns. Any other `name.ext` with a file extension in a binary is reported.
 OWNED_FILES = {"stellaris_mt.dll", "stellaris_mt.ini", "stellaris_mt.log", "stellaris_mt_a3.jsonl", "stellaris_mt_save_parallel.ini",
                "stellaris_mt_save_watch.jsonl", "stellaris_mt_crash.log", "stellaris_mt_crash.dmp", "stellaris_mt_heap.dmp",
-               "stellaris_mt_guard.log", "stellaris_mt_modifier_links.jsonl", "stellaris_mt_script.log", "stellaris_mt_combat_capture.jsonl", "stellaris.exe"}
+               "stellaris_mt_guard.log", "stellaris_mt_modifier_links.jsonl", "stellaris_mt_script.log", "stellaris_mt_combat_capture.jsonl", "stellaris_mt_textures.log",
+               "stellaris.exe"}
 FILE_NAME = re.compile(r"(?i)\b[\w.-]+\.(?:dll|ini|log|jsonl|json|exe|txt|yml|mod|sav|csv|zip)\b")
 # System modules a binary may name (imports and runtime lookups by name). Not files the product drops.
 SYSTEM_MODULES = re.compile(r"(?i)^(?:kernel32|kernelbase|ntdll|advapi32|user32|bcrypt|psapi|winmm|ucrtbase|dbghelp|shell32|"

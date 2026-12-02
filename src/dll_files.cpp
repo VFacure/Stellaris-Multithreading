@@ -39,22 +39,34 @@ void append_dll_file_line(const wchar_t* file_name, const char* line) noexcept {
     CloseHandle(file);
 }
 
-bool read_dll_settings(std::string& text) noexcept {
+bool read_dll_settings(std::string& text) noexcept { return read_dll_file(L"stellaris_mt.ini", text, 65536); }
+
+bool read_dll_file(const wchar_t* file_name, std::string& text, std::size_t limit) noexcept {
     wchar_t path[MAX_PATH];
-    if (!beside_dll(L"stellaris_mt.ini", path)) return false;
+    if (!file_name || !limit || limit > 0x40000000 || !beside_dll(file_name, path)) return false;
     HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
                               FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) return false;
-    constexpr DWORD limit = 65536;
     bool ok = false;
     try {
         text.assign(limit, '\0');
         DWORD got = 0;
-        ok = ReadFile(file, text.data(), limit, &got, nullptr) && got < limit;
+        ok = ReadFile(file, text.data(), static_cast<DWORD>(limit), &got, nullptr) && got < limit;
         text.resize(ok ? got : 0);
     } catch (...) {
         ok = false;
     }
+    CloseHandle(file);
+    return ok;
+}
+
+bool replace_dll_file(const wchar_t* file_name, const std::string& text) noexcept {
+    wchar_t path[MAX_PATH];
+    if (!file_name || text.size() > 0x40000000 || !beside_dll(file_name, path)) return false;
+    HANDLE file = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    DWORD written = 0;
+    const bool ok = WriteFile(file, text.data(), static_cast<DWORD>(text.size()), &written, nullptr) && written == text.size();
     CloseHandle(file);
     return ok;
 }

@@ -62,6 +62,7 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("fleet_ceiling",), "fleet_ceiling.queue_add_routine"),
     (("script_watch",), "script_watch.event_trigger"), (("script_watch",), "script_watch.event_run"),
     (("map_end_guard",), "map_end_guard.merge_task"),
+    (("asset_read_ahead",), "asset_read_ahead.texture_load"),
     (("combat_capture",), "combat_capture.step"),
     (("spam_guard",), "spam_guard.ethics_repair.entry"), (("spam_guard",), "spam_guard.ethics_repair.pass_routine"),
     (("mimalloc_heap",), "mimalloc_heap.malloc_base"), (("mimalloc_heap",), "mimalloc_heap.calloc_base"),

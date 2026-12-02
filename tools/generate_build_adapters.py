@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -2134,6 +2134,28 @@ def isqrt_exact_literal(manifest, mask):
     return '{{' + items + '},' + str(len(sites)) + '}'
 
 
+# Texture read-ahead (src/asset_read_ahead.hpp): the texture file load and the file calls it makes; tools/asset_read_ahead.py
+# proves the five arguments, the open, the length through the PhysFS io, the read and the holder the close takes.
+def check_asset_read_ahead(build, g):
+    name = f'{build}.asset_read_ahead'
+    for key in ('texture_load', 'file_open', 'file_read', 'file_close'):
+        r = g[key]
+        hexnum(r['rva'], f'{name}.{key}.rva')
+        if not isinstance(r['size'], int) or r['size'] <= 0 or not re.fullmatch(r'[0-9a-f]{64}', r['sha256']):
+            raise SystemExit(f'{name}.{key}: bad routine')
+    # The facts the DLL relies on: a fifth argument from the caller's stack, a holder in the frame.
+    if not isinstance(g['fifth_argument_offset'], int) or not isinstance(g['holder_offset'], int):
+        raise SystemExit(f'{name}: the discovery facts are missing; review tools/asset_read_ahead.py')
+
+
+def asset_read_ahead_literal(manifest, mask):
+    if not mask & FEATURES['asset_read_ahead']:
+        return '{}'
+    g = manifest['asset_read_ahead']
+    return '{' + ','.join(f'{{{g[k]["rva"]},{g[k]["size"]},"{g[k]["sha256"]}"}}'
+                          for k in ('texture_load', 'file_open', 'file_read', 'file_close')) + '}'
+
+
 def economic_id_check_literal(manifest, mask):
     """{id_table_rva, id_count_rva}: the engine's live-id table the economic pass checks each item against (4.6.1+)."""
     economic = manifest['routines'].get('economic_container_pass', {})
@@ -2504,6 +2526,10 @@ def load(path):
         check_combat_capture(build, manifest['combat_capture'])
     elif 'combat_capture' in manifest:
         raise SystemExit(f'{build}: combat capture data present while the feature is not qualified')
+    if mask & FEATURES['asset_read_ahead']:
+        check_asset_read_ahead(build, manifest['asset_read_ahead'])
+    elif 'asset_read_ahead' in manifest:
+        raise SystemExit(f'{build}: texture read-ahead data present while the feature is not qualified')
     # The freed-block guard lives inside the mimalloc heap hooks and hooks nothing of its own.
     if mask & FEATURES['freed_block_guard'] and not mask & FEATURES['mimalloc_heap']:
         raise SystemExit(f'{build}.freed_block_guard: needs mimalloc_heap qualified (it serves blocks inside its hooks)')
@@ -2686,7 +2712,8 @@ def adapter_header(manifest, mask):
               f'    {fleet_hibernate_literal(manifest, mask)},',
               f'    {map_end_guard_literal(manifest, mask)},',
               f'    {isqrt_exact_literal(manifest, mask)},',
-              f'    {combat}',
+              f'    {combat},',
+              f'    {asset_read_ahead_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

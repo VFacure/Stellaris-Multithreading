@@ -5,6 +5,14 @@ public release.
 
 ## 1.4 (unreleased)
 
+- **Texture read-ahead (`asset_read_ahead`, on by default), a first stutter fix.**
+  - The textures the game loads on demand once a game is running (ships, planets, portraits, effects) are listed beside
+    the DLL in `stellaris_mt_textures.log`.
+  - At the next start, a background thread at low priority reads them through the game's own file calls, at most 2 GB.
+    Loading them later then comes from memory instead of the disk. The game's decoding, textures and drawing are
+    unchanged.
+  - `stellaris_mt.log` gets a line a minute with the time the main thread spent loading textures, so a capture can tell
+    loading apart from the fleet view's own work. Details: `research/Stutter Fixes.md`.
 - **The exact integer square root (`isqrt_exact`, on by default).** The engine computes floor(√n) inline, mostly in
   per-ship movement, as a Newton loop with a 64-bit division per step. Each of its 62 loops (45 routines, the same on
   4.6.1 and 4.6.0) now jumps to a generated thunk: the processor's square root, an exact integer correction, then the

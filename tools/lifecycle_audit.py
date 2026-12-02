@@ -76,9 +76,10 @@ def check(sources):
     # 1. Threads.
     creators = {n: len(re.findall(r'\bCreateThread\s*\(', t)) for n, t in code.items()}
     creators = {n: c for n, c in creators.items() if c}
-    if creators != {'multiplayer_latch.cpp': 1, 'world_stop.cpp': 1, 'crash_dump.cpp': 1, 'script_watch_mods.cpp': 1}:
-        findings.append('CreateThread must appear once each in multiplayer_latch.cpp, world_stop.cpp, crash_dump.cpp and '
-                        f'script_watch_mods.cpp, found {creators}')
+    if creators != {'multiplayer_latch.cpp': 1, 'world_stop.cpp': 1, 'crash_dump.cpp': 1, 'script_watch_mods.cpp': 1,
+                    'asset_read_ahead.cpp': 1}:
+        findings.append('CreateThread must appear once each in multiplayer_latch.cpp, world_stop.cpp, crash_dump.cpp, '
+                        f'script_watch_mods.cpp and asset_read_ahead.cpp, found {creators}')
     std_threads = {n: len(re.findall(r'std::thread\s*\(', t)) for n, t in code.items()}
     std_threads = {n: c for n, c in std_threads.items() if c}
     if set(std_threads) != {'parallel_pool.cpp'}:

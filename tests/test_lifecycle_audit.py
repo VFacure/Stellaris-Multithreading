@@ -37,9 +37,10 @@ def main() -> None:
     findings, notes = lifecycle_audit.check(sources)
     if findings:
         fail("the audit does not pass on the sources: " + "; ".join(findings))
-    if set(notes["threads"]["createthread"]) != {"multiplayer_latch.cpp", "world_stop.cpp", "crash_dump.cpp", "script_watch_mods.cpp"} or set(notes["threads"]["std_thread"]) != {"parallel_pool.cpp"}:
+    if set(notes["threads"]["createthread"]) != {"multiplayer_latch.cpp", "world_stop.cpp", "crash_dump.cpp", "script_watch_mods.cpp",
+                                                       "asset_read_ahead.cpp"} or set(notes["threads"]["std_thread"]) != {"parallel_pool.cpp"}:
         fail("the thread inventory is not the latch's watcher, the pool's workers, the world stop's watchdog, the crash "
-             "dump thread and the script watch's mod index thread")
+             "dump thread, the script watch's mod index thread and the texture read-ahead")
     if sorted(notes["pages_freed_only_while_preparing"]) != ["call_redirect.cpp:prepare_call_redirects", "mid_hook.cpp:prepare_mid_hooks"]:
         fail("the executable pages freed while preparing are not the two known ones")
     if not all(notes["change_kinds"].values()) or notes["detours"]["applied"] < 1:

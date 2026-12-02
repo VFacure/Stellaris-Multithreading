@@ -1755,6 +1755,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "4.6.1: The combat capture, a logging-only diagnostic: while the per-fleet combat step runs, each listed indirect call site carries an int3 whose handler records (site, target) and performs the call, and writes to the executable's data are recorded. Off by default. Proven by tools/combat_capture.py."
+    },
+    "asset_read_ahead": {
+      "bit": 17179869184,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "4.6.1: Texture read-ahead: the texture files loaded on demand after a game state existed are listed beside the DLL; at the next start a background thread at low I/O priority reads them through the engine's own open, length, read and close, into a buffer it discards, so the engine's later read comes from the system file cache. Every texture load on the main thread is timed in stellaris_mt.log. Proven by tools/asset_read_ahead.py."
     }
   },
   "defines": {
@@ -43307,5 +43313,30 @@
       }
     ],
     "note": "Logging-only diagnostic: while the per-fleet combat step runs, each listed indirect call site gets a one-byte int3; the handler records (site, target) and performs the call. Writes to the executable's writable pages during the step are recorded too. Discovery: tools/combat_capture.py."
+  },
+  "asset_read_ahead": {
+    "note": "The texture file load (five arguments) and the file system calls it makes; the holder offset and the fifth argument's offset are frame facts of that routine (tools/asset_read_ahead.py).",
+    "texture_load": {
+      "rva": "0x1e97530",
+      "size": 940,
+      "sha256": "7bcdb0e2825a5980b66e74607690a024de32dbf5d830a4e32ea2671b22fdc50c"
+    },
+    "file_open": {
+      "rva": "0x1cf41a0",
+      "size": 944,
+      "sha256": "187f901a2ac1542afcac215f258b4dd8348485443389aa00f877c9d32fcf4b4e"
+    },
+    "file_read": {
+      "rva": "0x1d23220",
+      "size": 351,
+      "sha256": "e214e8ea16ac4cbde22d85efd7857bd4a61362715e2586a97e832a0ac19cdebc"
+    },
+    "file_close": {
+      "rva": "0x1cf5610",
+      "size": 176,
+      "sha256": "9a13db3c01fc38867d5bbb16863465bdd4521506bfc927dbb63f2f9e690d914f"
+    },
+    "holder_offset": -17,
+    "fifth_argument_offset": 127
   }
 }

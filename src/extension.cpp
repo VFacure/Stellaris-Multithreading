@@ -46,6 +46,7 @@
 #include "script_watch_mods.hpp"
 #include "map_end_guard.hpp"
 #include "isqrt_exact.hpp"
+#include "asset_read_ahead.hpp"
 #include "combat_capture.hpp"
 #include "settings_file.hpp"
 #include "dll_files.hpp"
@@ -168,6 +169,7 @@ static bool latch_shut_down(void*) {
         }
         hooks_off=queued && MH_ApplyQueued()==MH_OK;
     }
+    if(hooks_off) smt::stop_asset_read_ahead();
     if(hooks_off && !defines_back) { if(active&smt::define_tuning) smt::restore_tuned_defines(); defines_back=true; }
     if(hooks_off && !patches_back) {
         std::uint64_t patched=0;
@@ -271,6 +273,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // The exact square root (second word): every site's routine holds its reviewed bytes and its loop its shape.
     if((config.features2&smt::bit(smt::Feature2::isqrt_exact)) && !smt::isqrt_sites_match(base,build->isqrt_exact)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Texture read-ahead (second word): the texture load and the file calls hold their reviewed bytes.
+    if((config.features2&smt::bit(smt::Feature2::asset_read_ahead)) && !smt::asset_read_ahead_match(base,build->asset_read_ahead)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Pulse spread (C7, second word): the three routines holding the call sites, the runner, the daily callee
@@ -772,6 +778,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_event_trigger))!=MH_OK || MH_QueueEnableHook(trigger)!=MH_OK ||
            MH_CreateHook(run,reinterpret_cast<void*>(&smt::event_run_entry),
                          reinterpret_cast<void**>(&smt::original_event_run))!=MH_OK || MH_QueueEnableHook(run)!=MH_OK)
+            return smt::hook_error;
+    }
+    if(config.features2&smt::bit(smt::Feature2::asset_read_ahead)) {
+        // Times each texture load and notes its path; the first load starts the read-ahead of the last sessions' list.
+        smt::configure_asset_read_ahead(base,build->asset_read_ahead);
+        void* load=base+build->asset_read_ahead.texture_load.rva;
+        if(MH_CreateHook(load,smt::asset_texture_load_detour(),smt::asset_texture_load_original())!=MH_OK ||
+           MH_QueueEnableHook(load)!=MH_OK)
             return smt::hook_error;
     }
     if(config.features2&smt::bit(smt::Feature2::map_end_guard)) {
