@@ -94,7 +94,8 @@ before launch.
 #### Supported game builds
 
 - **Stellaris 4.6.1 (Corona Borealis, 419c)**, Steam, Windows 64-bit.
-- **TODO:** whether 4.6.0 stays supported in the public release (it is today).
+- **Stellaris 4.6.0 (3d1a)** too: every feature is qualified on both builds (`FEATURES.md`, `research/builds/`). If
+  the public release drops 4.6.0, this line goes.
 - On any other build it does nothing, and the game starts normally.
 - When Stellaris updates, the speed-up stays off until it is ported (FAQ).
 
@@ -158,8 +159,12 @@ Together they usually name the mod. Both only watch. (`README.md`, "If your modd
   not compete with mods for files.
 - **Evidence:** in-game runs on a 61-mod playset, including 25-year runs in observer mode (`README.md`, "Safety";
   `research/Modded Benchmark 2026-11-30.md`).
-- **Mods that change the engine itself may conflict.** These are other DLL or executable patches. **TODO:** list the
-  known ones, if any.
+- **Mods that change the engine itself may conflict.** These are other DLL or executable patches. Use one engine
+  extension at a time. Two are known:
+  - **stellaris-engine-fixes** also ships a `winmm.dll` loader, so installing one replaces the other
+    (`research/Prior Art - stellaris-engine-fixes.md`).
+  - **stellaris-perf** hooks many of the same engine routines; this project re-implements several of its fixes
+    (`research/Prior Art - stellaris-perf.md`).
 
 **Does it work in multiplayer?**
 - **No, by design.** Multiplayer needs every player's computer to compute exactly the same game, and the AI and caching
@@ -209,7 +214,7 @@ the test suite.
 >   game where a mod made the engine repeat work. **TODO:** update to the final build's numbers.
 > - **No mod or game files touched.** Play with whatever mods you want. Your saves stay ordinary saves.
 > - **Single player only.** It switches itself off in multiplayer.
-> - **Open source** under the MIT License. **TODO:** link.
+> - **Open source** under the MIT License: <https://github.com/VFacure/Stellaris-Multithreading>.
 >
 > If your modded game is still slow, it can tell you why: send us `stellaris_mt.log` and `stellaris_mt_script.log`, and
 > they usually name the mod.
@@ -245,6 +250,7 @@ the test suite.
 5. A live multiplayer check.
 6. Where crash reports go.
 7. The update promise.
-8. 4.6.0 support.
-9. Known conflicting engine mods.
-10. Where to announce.
+8. Where to announce.
+
+The defaults for the public release are being reviewed for risk separately; the settings tables above describe the
+current defaults and will follow that decision.
