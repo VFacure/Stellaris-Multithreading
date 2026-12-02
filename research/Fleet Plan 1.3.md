@@ -209,7 +209,12 @@ what happens, not on the project.
   system (storms, terrain) and the ship (damage, experience). That is a lot of risk for 0.07 s.
 - **Where same-design sharing is worth doing:** inside combat (B3).
 
-### B2. Battles on worker threads, per system (4)
+### B2. Battles on worker threads, per system (4): **not built, the proof fails**
+
+> **Not built** (`research/Combat Threads.md`). The step reaches about 220 virtual calls a static walk cannot resolve,
+> and it saves, sets and restores process-wide state around its body (`0x2a29660` and the log settings' `+0x38`).
+> Neither the write set nor the RNG order can be proven, and parallel tasks would race on that state.
+
 
 - **What it changes.** The per-fleet combat step `0xbae870` / `0xbb01b0` runs from the micro update's loop over fleets
   with combat participants (site `0x2ee928` / `0x2eefb8`), one fleet at a time on the main thread. Fleets in different
@@ -249,7 +254,12 @@ what happens, not on the project.
   - Mutations: two tasks sharing a fleet, a write outside the system, a different draw order. Each must be caught.
   - In game: 220 days on and off. Ships lost per empire and war score must be equal when B2 is exact.
 
-### B3. Target candidate lists shared per tick (4, and the useful form of 3)
+### B3. Target candidate lists shared per tick (4, and the useful form of 3): **not built, the contract fails**
+
+> **Not built** (`research/Combat Threads.md`). Candidacy is checked against the firing ship (`0x730ba0` takes the
+> weapon, the shooter and the target), and a weapon keeps its current target while it is valid. So the key must hold the
+> ship, and lists are rebuilt only on retargeting. Capture 1 below would show whether a per-ship form is worth building.
+
 
 - **What it changes.** Target selection runs per weapon:
   - on the workers from the weapon loop (`0x727dac` → `0xbb1590` / `0xbb2ed0`);
@@ -319,8 +329,8 @@ Ranked by exactness first, then by gain for the proof's size. Seconds are per ga
 | # | Candidate | s per month | SIM | Risk | Order of work |
 |---|---|---|---|---|---|
 | 1 | **F1** Exact fast path in the serial per-ship update | 0.2 to 0.4 | no (exact, if proven) | low to medium | Map `0xdafae0` and the routine's writes, then gate |
-| 2 | **B2** Battles on worker threads, per system | 0.4 to 0.7 | no if the RNG proof holds; otherwise SIM, off by default | medium to high | The RNG reachability check comes first and decides the rest |
-| 3 | **B3** Target candidate lists shared per tick | 0.2 to 0.5 | no | medium | After B2's discovery: same code |
+| 2 | **B2** Battles on worker threads, per system | 0.4 to 0.7 | — | — | **Not built:** the proof fails (`Combat Threads.md`) |
+| 3 | **B3** Target candidate lists shared per tick | 0.2 to 0.5 | — | — | **Not built:** the key must hold the firing ship (`Combat Threads.md`) |
 | 4 | **F2** Idle fleet hibernation (AI fleets) | 0.2 to 0.6 | **SIM**, off by default | medium | After B4 and F1, whose exact parts it builds on |
 | 5 | **F4** Merge idle AI fleets | 0.15 to 0.3 | **SIM**, off by default | medium to high | Experiment, last |
 | — | **F3** Weekly AI fleet re-evaluation | already built (`weekly_ai`) | | | Nothing new for 1.3 |
