@@ -44,6 +44,9 @@ class DateLocation:
 KNOWN_BUILDS: dict[str, DateLocation] = {
     # Stellaris 4.6.0
     "6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c": DateLocation(rva=0x3340908, offset=0xC0),
+    # Stellaris 4.6.1: the game state global and its date field, as the multithreading project's reviewed 4.6.1
+    # manifest records them (weekly_ai.game_state_global_rva, date_offset).
+    "9b78ebc26d2a11e08a9d19bd158cae23e3b01797eb96505c775311f375948c8f": DateLocation(rva=0x334C990, offset=0xC0),
 }
 
 # A date in a save's file name, as the game writes it: autosave_2261.01.01.sav or 2200.01.02.sav.
