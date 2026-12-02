@@ -4,6 +4,9 @@ A draft of the player-facing pages for the first public release on Stellaris 4.6
 comes from. **TODO** marks what is not measured or not known yet; nothing here may be published while a TODO stands
 in its section.
 
+**State:** the 1.4 build and its release defaults (`CHANGELOG.md`, 1.4: "Release defaults reviewed for risk"). The
+public release is this build, presented as 1.0.
+
 Contents:
 1. The README for players
 2. FAQ
@@ -59,15 +62,26 @@ with the speed-up.
 Before launch, either measure a typical modded late game on the final 4.6.1 build that reaches it, or headline the
 measured range. A projection (`research/Modded Engine Plan.md`: 2.3x to 3.9x for planned work) is not a measurement.
 
+**What 1.4 adds** (`CHANGELOG.md`, 1.4). Exact speed-ups, the same results computed faster. **Their gains are
+estimates; TODO (the benchmark):** measure the 1.4 build against the game as it ships, and against 1.3, on the same
+save, before quoting any figure.
+- **`isqrt_exact`:** the engine's integer square roots use the processor's square root, with the same result to the bit.
+  Estimated about 0.4 s a game month on the 61-mod save (`research/Plan 1.4.md`, item 1). Measured 11x faster per root
+  in a microbenchmark (`research/Exact Square Root.md`).
+- **`modifier_scan`:** modifier lookups check four modifiers per step. The two lookups cost about 225 M cycles a game
+  day on the 61-mod save, 86 M of it on the main thread (`research/Plan 1.4.md`, item 2). The plan's 0.6 to 0.8 s a
+  month is for the full lookup index, which is not built; the scan takes a share of it.
+- **`resource_table_memo`:** a ship's upkeep step is remembered when its inputs repeat, as for ships of one design in
+  one fleet. It runs only for categories with no triggered modifier (`research/Resource Table Memo.md`).
+
 #### What it never does
 
 - **It never writes a file of the game's or a mod's.** It reads each mod's event files once at start-up, only to name
   in its log which mod a costly event comes from.
 - **It never changes your saves.** Saves made with it load without it, and the other way round. (`README.md`, "Safety")
 - **It never runs in multiplayer.** In a multiplayer session it switches itself off (see the FAQ).
-- **It never changes what you see, with one exception:** while the game runs unpaused, the map is drawn at most 10 times
-  a second (`render_cap`). Paused, in menus and while loading, the game draws at full speed. Set `render_cap = off` in
-  `stellaris_mt.ini` for full frame rate.
+- **It never changes what you see.** `render_cap`, off by default, can cap the map at 10 frames a second while the game
+  runs, for players who prefer speed to a smooth map: set `render_cap = on` in `stellaris_mt.ini`.
 
 #### What changes the game itself, and how to turn each off
 
@@ -76,14 +90,24 @@ one line in `stellaris_mt.ini`, next to `stellaris.exe`. Change `on` to `off` an
 
 | Setting | What it does | Why | Turn it off |
 |---|---|---|---|
-| `fleet_ceiling` | No country (any AI empire, you, Fallen Empires, crises) can start a new warship once it uses 4,000 naval capacity. Ships it already has stay. Science, construction and colony ships are never stopped. | Mods that hand the AI huge economies can build fleets that cost several seconds a game month. Normal play stays below 4,000 (AIs use 1,000 to 4,700). (`research/Fleet Ceiling.md`) | `naval_capacity = 0` under `[fleet_ceiling]`, or any other number for another ceiling |
-| `fleet_hibernate` | An idle AI warship at peace (no orders, out of combat, at full strength) runs its daily update on its empire's weekday. Any move, battle, damage or war wakes it the same day. Your ships never sleep. A drive cooldown or timed effect on such a ship can end up to six days late. | Big AI navies sitting in port stop costing a full update every day. (`README.md`, "Every feature") | `fleet_hibernate = off` |
+| `fleet_ceiling` | No country (any AI empire, you, Fallen Empires, crises) can start a new warship once it uses 4,000 naval capacity. Ships it already has stay. Science, construction and colony ships are never stopped. | Mods that hand the AI huge economies can build fleets that cost several seconds a game month. Without such a mod it does not bind: in a 75-year test game with 63 mods and no AI-bonus mod, no country reached it (`README.md`, "Limits"; `research/Fleet Ceiling.md`). | `naval_capacity = 0` under `[fleet_ceiling]`, or any other number for another ceiling |
+| `fleet_hibernate` (**TODO:** stays on only if the difficulty test reads clean) | An idle AI warship at peace (no orders, out of combat, at full strength) runs its daily update on its empire's weekday. Any move, battle, damage or war wakes it the same day. Your ships never sleep. A drive cooldown or timed effect on such a ship can end up to six days late. | Big AI navies sitting in port stop costing a full update every day. (`README.md`, "Every feature") | `fleet_hibernate = off` |
 | `weekly_ai` | Each AI empire plans on its own day of the week. Empires at war, and yours, plan daily. | Spreads the heaviest AI work across the week. (`research/Weekly AI.md`) | `weekly_ai = off` |
 | `ai_unmet_monthly` | An AI empire that has met no human player plans once a month. | Far-away empires stop costing a planning pass every week. | `ai_unmet_monthly = off` |
 | `weekly_jobs`, `research_cadence`, `ai_ship_regen_weekly` | AI colonies reassign jobs, AI research speed is recomputed, and idle full-strength AI ships refresh their repair rates on the empire's weekday. | Daily recalculations a seventh as often for the AI. | the same name `= off` |
 | `pulse_spread` | AI empires' monthly and yearly pulse events fire on each empire's own day instead of all on the 1st. Each still fires once. | No spike on the first of the month. | `pulse_spread = off` |
-| `define_tuning` | Three engine settings get cheaper values in memory: how often triggered modifiers update, how often automated fleets search, and how readily pops change jobs. A mod that sets them keeps its values. | Less periodic work. | `define_tuning = off` |
 | The AI fixes: `ai_colony_ships`, `ai_construction_ships`, `ai_boss_threat_floor`, `ai_opportunist_wars`, `ai_war_plan_check`, `ai_war_distance`, `ai_build_plan_keep`, `ai_build_plan_skip`, `ai_survey_monthly` | Fixes to how the AI weighs colony and construction ships, hostile bosses and wars, keeps its build plan, and surveys. | The AI makes better use of what it has. (`README.md`, "AI and engine fixes") | each name `= off` |
+
+#### Off by default, and why
+
+Each is one line in `stellaris_mt.ini`; set it to `on` to use it.
+
+| Setting | What it does | Why it starts off |
+|---|---|---|
+| `render_cap` | Draws the map at most 10 times a second while the game runs. | You would see it. |
+| `define_tuning` | Three engine settings get cheaper values in memory (how often triggered modifiers update, how often automated fleets search, how readily pops change jobs). | It changes the game for your empire too, and its gain was estimated, not measured. |
+| `asset_read_ahead` | Re-reads the textures loaded in earlier sessions on a background thread at the next start. | Its gain is not measured. |
+| `mimalloc_heap` | Replaces the game's memory allocator for new blocks. | Measured about 11% slower on a 61-mod save (376.5 against 334.0 ms per game day), and the engine bugs behind every load crash found in testing showed up under it (`CHANGELOG.md`, 1.4). |
 
 **The AI stays as hard.** **TODO:** state the result of the A/B war-and-peace test (`research/private/ab_kit/PROTOCOL.md`)
 before launch.
@@ -146,7 +170,9 @@ The speed-up writes its own crash report next to `stellaris.exe`. Please send:
 
 Play until it gets slow, close the game, and send `stellaris_mt.log` and `stellaris_mt_script.log`:
 - `stellaris_mt.log` names any engine work a mod makes repeat for nothing, where it happens, and whether it was cut;
-- `stellaris_mt_script.log` lists every 30 game days the events that cost the most, each with its mod and Workshop id.
+- `stellaris_mt_script.log` lists every 30 game days the events that cost the most, each with its mod and Workshop id,
+  and a sampled section: which events, scripted triggers and on_actions the game spent its time in, and the mods behind
+  them. It is rotated at 5 MB, keeping one previous file (`CHANGELOG.md`, 1.4).
 
 Together they usually name the mod. Both only watch. (`README.md`, "If your modded game is slow")
 
