@@ -160,6 +160,8 @@ REFUSED = {frozenset({"research_split", "country_write_watch"}): "extension.cpp:
 # Written ranges: (feature, manifest path of a {site, original} or {site, length} or {site} with a fixed length).
 # Sections and keys that hold such ranges and are mapped here; any other {site, original} in the manifest fails.
 WRITES: list[tuple[str, str, int | None]] = [
+    # The exact square root's jump over each loop's first 6 bytes (isqrt_exact.hpp).
+    ("isqrt_exact", "isqrt_exact.sites[*].loop", 6),
     ("ai_colony_ships", "ai_mid_fixes.colony", None),
     ("ai_construction_ships", "ai_mid_fixes.construction.loads[*]", None),
     ("ai_boss_threat_floor", "ai_mid_fixes.boss", None),

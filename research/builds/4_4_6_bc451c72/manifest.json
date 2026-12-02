@@ -794,6 +794,12 @@
       "word": 2,
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
+    },
+    "isqrt_exact": {
+      "bit": 8589934592,
+      "word": 2,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
     }
   }
 }

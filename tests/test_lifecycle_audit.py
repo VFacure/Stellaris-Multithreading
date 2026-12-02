@@ -60,6 +60,7 @@ def main() -> None:
         ("a shutdown that keeps the call redirects", mutate(sources, ext, "(!tooltip_redirected || smt::apply_call_redirects(tooltip_redirects,2,true))", "true")),
         ("a shutdown that keeps the mid hooks", mutate(sources, ext, "(!ai_mid_written || smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true))", "true")),
         ("a shutdown that keeps the live patches", mutate(sources, ext, "(!numeric_written || smt::apply_live_patches(numeric_patches,numeric_count,true))", "true")),
+        ("a shutdown that keeps the square root jumps", mutate(sources, ext, "(!isqrt_written || smt::apply_live_patches(isqrt_patches,isqrt_count,true))", "true")),
         ("a shutdown that keeps the save sections", mutate(sources, ext, "(!save_sections_written || smt::apply_save_sections(true))", "true")),
         ("a shutdown that leaves the detours", mutate(sources, ext, "bool queued=MH_QueueDisableHook(MH_ALL_HOOKS)==MH_OK;", "bool queued=true;")),
         ("a shutdown that keeps the tuned defines", mutate(sources, ext, "smt::restore_tuned_defines();", "")),

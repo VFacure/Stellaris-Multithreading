@@ -9,6 +9,12 @@ struct Routine { std::uintptr_t rva=0; std::size_t size=0; const char* sha256=nu
 // One replaced run of a mid-routine hook (mid_hook.hpp): its routine (hash-checked), the run's address, length and
 // reviewed bytes.
 struct MidSite { Routine routine; std::uintptr_t site=0; std::uint32_t length=0; std::uint8_t original[16]{}; };
+// The exact integer square root (feature isqrt_exact, second mask word; isqrt_exact.hpp): one inlined Newton loop, its
+// routine (hash-checked), the loop's first and exit addresses, its registers N, X and P (x64 numbers), the bytes the
+// jump covers and the body's length up to its `jl loop`; found and proven by tools/isqrt_sites.py.
+constexpr std::size_t isqrt_site_capacity=80;
+struct IsqrtSite { Routine routine; std::uintptr_t loop=0, exit=0; std::uint8_t n=0, x=0, p=0, cover=0, body_length=0; };
+struct IsqrtLayout { IsqrtSite sites[isqrt_site_capacity]; std::size_t count=0; };
 // `body` indexes the trace dependency a forwarding entry jumps to, or is -1 for an entry with its own body.
 struct TraceTarget { std::uint32_t id; const char* name; std::uintptr_t rva; std::size_t size; const char* sha256; std::int32_t body; };
 // Private TLS layout read by the task-context fast path. Not a Windows TLS API contract.
@@ -694,6 +700,7 @@ struct BuildAdapter {
     // id sets, and the offsets it walks them by; proven by tools/map_end_guard.py.
     struct { Routine merge_task; struct { std::ptrdiff_t context=0, head=0, chain=0, stride=0, slots=0, mask=0, extra=0; } layout; }
         map_end_guard;
+    IsqrtLayout isqrt_exact;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

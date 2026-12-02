@@ -122,6 +122,10 @@ def check(sources):
     for kind, uses in init_kinds.items():
         if uses and not re.search(r'\b' + kind + r'\s*\([^;]*?\btrue\s*\)', shut):
             findings.append(f'SMT_Initialize applies {kind} but latch_shut_down does not undo it')
+    # Each set of live patches separately: one set restored does not stand for another.
+    for patches in sorted(set(re.findall(r'\bapply_live_patches\s*\(\s*(\w+)\s*,', ext))):
+        if not re.search(r'\bapply_live_patches\s*\(\s*' + patches + r'\s*,[^;]*?\btrue\s*\)', shut):
+            findings.append(f'SMT_Initialize applies the live patches {patches} but latch_shut_down does not undo them')
     if 'MH_QueueDisableHook(MH_ALL_HOOKS)' not in shut:
         findings.append('latch_shut_down must disable every detour in one queued step')
     if 'restore_tuned_defines' not in shut:

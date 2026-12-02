@@ -12,7 +12,7 @@ them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which t
 `smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every
 feature at once, install without a double detour or an overlapping write.
 
-On 4.6.0 (4_6_0_6b23d65a) 69 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
+On 4.6.0 (4_6_0_6b23d65a) 70 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
 bit is the power of two inside its word. The lane column names the work lane that built the feature. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
@@ -90,6 +90,7 @@ bit is the power of two inside its word. The lane column names the work lane tha
 | `fleet_hibernate` | 2 | 29 | on | lane 2 | standalone passed | disabled | `fleet_hibernate_test` | Idle AI fleets sleep: a ship of an AI fleet at peace that has nothing to move, is out of combat and at full strength skips its daily self-update and its repair on the off days o... |
 | `map_end_guard` | 2 | 30 | on | lane 2 | standalone passed | disabled | `map_end_guard_test` | The map end guard: before the engine task that merges per-object id sets walks them, a table whose end marker is 0 gets back the 0xff its grow wrote (an unbounded walk past it c... |
 | `lod_cold_regions` | 2 | 31 | off (waits for the A3 sitting) | lane 2 | standalone passed | disabled | `fleet_hibernate_test` | Cold regions, the galaxy level of detail's first slice: the repair core of an idle, full-strength AI ship whose country is at war may sleep on off days when its fleet sits in a... |
+| `isqrt_exact` | 2 | 33 | on | lane 2 | standalone passed | disabled | `isqrt_exact_test` | The exact integer square root: each inlined Newton loop the engine uses for floor(sqrt(n)) (a 64-bit divide per step) becomes a hardware square root with an integer correction,... |
 | `numeric_resource_amount` | 2 | 42 | on | lane 3 | standalone passed | disabled | `numeric_fixes_test` | CEconomyCountryModule::AddResource keeps whole units in 64 bits instead of wrapping above 2,147,483,647 (numeric_fixes.hpp; from stellaris-engine-fixes, Anodarai, MIT, resource_... |
 | `pulse_spread` | 2 | 43 | on | lane 3 | standalone passed | disabled | `pulse_spread_test` | An AI country's on_monthly_pulse_country and on_yearly_pulse_country fire on its own day of the month and year instead of the first; each still fires once a month and once a yea... |
 | `ai_threat_day_cache` | 2 | 44 | on | lane 3 | standalone passed | disabled | `threat_cache_test` | The system threat sum the AI asks from its own call sites is kept per thread for one game day, for AI countries only; the hostile_military_power trigger and human countries comp... |

@@ -161,6 +161,8 @@ try {
     Invoke-RecordedTest 'script watch: per-event runs and self time, the report every 30 game days by time and by runs with the mod of each event, a load restarting the window, the overhead, the mod index and the profiler fixture owners' "$out\script_watch_test.exe" @("$out", "$projectRoot\profiler\tests\fixtures\mods") 'script_watch'
     # Map end guard: fixture from tools\map_end_guard.py --fixture (the engine's merge task).
     Invoke-RecordedTest 'map end guard: the engine merge task on healthy sets, a set with no end marker faulting unguarded (the new-game crash) and merging exactly its ids through the guard' "$out\map_end_guard_test.exe" @($BuildId, "$FixtureDirectory\map_end_guard.bin") 'map_end_guard'
+    # Exact square root: fixture from tools\isqrt_sites.py --fixture (every routine holding a square root loop).
+    Invoke-RecordedTest 'exact square root: every square root loop of the build run at its own address against its thunk, every register and flag equal; the thunk exact below 2^24, on 10^8 random values and the edges; loop against thunk timed' "$out\isqrt_exact_test.exe" @($BuildId, "$FixtureDirectory\isqrt_exact.bin") 'isqrt_exact'
     # Spam guard retry loops: fixture from tools\spam_loops.py --fixture (the engine's four control runs and their routines).
     Invoke-RecordedTest 'spam guard retry loops: ten calls that run out trip a call site, cut to 2 tries through the engine''s exhaustion branch, lifted by a goal or a load; cut = off only observes; the engine''s four runs hooked equal plain' "$out\spam_loops_test.exe" @($BuildId, "$FixtureDirectory\spam_loops.bin") 'spam_guard'
     # Fleet ceiling: fixture from tools\fleet_ceiling.py --fixture (the queue command's execute and the buildable type functions).

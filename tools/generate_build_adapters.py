@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -2053,6 +2053,46 @@ def map_end_guard_literal(manifest, mask):
     return '{' + f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}},' + '{' + layout + '}}'
 
 
+# The exact integer square root (src/isqrt_exact.hpp): every inlined Newton loop, found and proven by
+# tools/isqrt_sites.py; the DLL checks each routine's hash and that each body ends in `jl loop`.
+ISQRT_CAPACITY = 80
+
+
+def check_isqrt_exact(build, g):
+    name = f'{build}.isqrt_exact'
+    sites = g['sites']
+    if not 0 < len(sites) <= ISQRT_CAPACITY:
+        raise SystemExit(f'{name}: {len(sites)} sites; the DLL holds 1 to {ISQRT_CAPACITY}')
+    if g['routines'] != len({s['routine']['rva'] for s in sites}):
+        raise SystemExit(f'{name}: the routine count disagrees with the sites')
+    loops = set()
+    for i, s in enumerate(sites):
+        r = s['routine']
+        hexnum(r['rva'], f'{name}.sites[{i}].routine.rva')
+        if not isinstance(r['size'], int) or r['size'] <= 0 or not re.fullmatch(r'[0-9a-f]{64}', r['sha256']):
+            raise SystemExit(f'{name}.sites[{i}]: bad routine')
+        loop, exit_ = hexnum(s['loop'], f'{name}.sites[{i}].loop'), hexnum(s['exit'], f'{name}.sites[{i}].exit')
+        if s['cover'] != 6 or not 20 <= s['body_length'] <= 64 or exit_ != loop + s['body_length'] + 2:
+            raise SystemExit(f'{name}.sites[{i}]: the shape the DLL patches is a 6-byte cover and a 20 to 64 byte body')
+        if not int(r['rva'], 16) <= loop < exit_ <= int(r['rva'], 16) + r['size']:
+            raise SystemExit(f'{name}.sites[{i}]: the loop is outside its routine')
+        regs = (s['n'], s['x'], s['p'])
+        if len(set(regs)) != 3 or any(not 0 <= v <= 15 or v in (0, 2, 4) for v in regs):
+            raise SystemExit(f'{name}.sites[{i}]: registers must be three distinct, none of rax, rdx, rsp')
+        if loop in loops:
+            raise SystemExit(f'{name}.sites[{i}]: a loop listed twice')
+        loops.add(loop)
+
+
+def isqrt_exact_literal(manifest, mask):
+    if not mask & FEATURES['isqrt_exact']:
+        return '{}'
+    sites = manifest['isqrt_exact']['sites']
+    items = ','.join(f'{{{{{s["routine"]["rva"]},{s["routine"]["size"]},"{s["routine"]["sha256"]}"}},{s["loop"]},{s["exit"]},'
+                     f'{s["n"]},{s["x"]},{s["p"]},{s["cover"]},{s["body_length"]}}}' for s in sites)
+    return '{{' + items + '},' + str(len(sites)) + '}'
+
+
 def economic_id_check_literal(manifest, mask):
     """{id_table_rva, id_count_rva}: the engine's live-id table the economic pass checks each item against (4.6.1+)."""
     economic = manifest['routines'].get('economic_container_pass', {})
@@ -2415,6 +2455,10 @@ def load(path):
         check_map_end_guard(build, manifest['map_end_guard'])
     elif 'map_end_guard' in manifest:
         raise SystemExit(f'{build}: map end guard data present while the feature is not qualified')
+    if mask & FEATURES['isqrt_exact']:
+        check_isqrt_exact(build, manifest['isqrt_exact'])
+    elif 'isqrt_exact' in manifest:
+        raise SystemExit(f'{build}: square root data present while the feature is not qualified')
     # The freed-block guard lives inside the mimalloc heap hooks and hooks nothing of its own.
     if mask & FEATURES['freed_block_guard'] and not mask & FEATURES['mimalloc_heap']:
         raise SystemExit(f'{build}.freed_block_guard: needs mimalloc_heap qualified (it serves blocks inside its hooks)')
@@ -2594,7 +2638,8 @@ def adapter_header(manifest, mask):
               f'    {script_watch_literal(manifest, mask)},',
               f'    {fleet_ceiling_literal(manifest, mask)},',
               f'    {fleet_hibernate_literal(manifest, mask)},',
-              f'    {map_end_guard_literal(manifest, mask)}',
+              f'    {map_end_guard_literal(manifest, mask)},',
+              f'    {isqrt_exact_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

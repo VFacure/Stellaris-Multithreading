@@ -45,6 +45,7 @@
 #include "script_watch.hpp"
 #include "script_watch_mods.hpp"
 #include "map_end_guard.hpp"
+#include "isqrt_exact.hpp"
 #include "settings_file.hpp"
 #include "dll_files.hpp"
 #include "fleet_power_cache.hpp"
@@ -139,6 +140,10 @@ constexpr std::uint64_t ai_plan_features=smt::ai_build_plan_keep|smt::ai_build_p
 static smt::LivePatch numeric_patches[2];
 static std::size_t numeric_count=0;
 static bool numeric_written=false;
+// The exact square root's in-place jumps (isqrt_exact.hpp; second mask word), and whether they are written.
+static smt::LivePatch isqrt_patches[smt::isqrt_site_capacity];
+static std::size_t isqrt_count=0;
+static bool isqrt_written=false;
 // The save sections' mid-routine hooks (save_split.hpp; the save split or the watch's `save`), once written.
 static bool save_sections_written=false;
 // The modifier links' run before the link pass's loop (modifier_links.hpp; part of mimalloc_heap), once
@@ -171,6 +176,7 @@ static bool latch_shut_down(void*) {
                      (!tooltip_redirected || smt::apply_call_redirects(tooltip_redirects,2,true)) &&
                      (!ai_mid_written || smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true)) &&
                      (!numeric_written || smt::apply_live_patches(numeric_patches,numeric_count,true)) &&
+                     (!isqrt_written || smt::apply_live_patches(isqrt_patches,isqrt_count,true)) &&
                      (!save_sections_written || smt::apply_save_sections(true));
     }
     if(!(hooks_off && defines_back && patches_back)) return false;
@@ -260,6 +266,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // Numeric fixes (second word): AddResource holds its reviewed bytes and each patch site its original.
     if(!smt::numeric_fixes_match(base,build->numeric_fixes,config.features2)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // The exact square root (second word): every site's routine holds its reviewed bytes and its loop its shape.
+    if((config.features2&smt::bit(smt::Feature2::isqrt_exact)) && !smt::isqrt_sites_match(base,build->isqrt_exact)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Pulse spread (C7, second word): the three routines holding the call sites, the runner, the daily callee
@@ -1186,6 +1196,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // Requested features that stay off because their own start-up check declined; reported as not active.
     std::uint64_t declined=0;
+    // The second word's: the exact square root on a processor without SSE4.1.
+    std::uint64_t declined2=0;
     // C4 lives inside the gate's hook: without the gate, or without readable site offsets, it stays off.
     if((config.features&smt::modifier_coalesce) &&
        (!(config.features&smt::modifier_cascade_gate) || !smt::configure_modifier_coalesce(base,*build)))
@@ -1334,6 +1346,20 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         }
         numeric_written=true;
     }
+    if((config.features2&smt::bit(smt::Feature2::isqrt_exact)) && !smt::isqrt_cpu_supported())
+        declined2|=smt::bit(smt::Feature2::isqrt_exact);
+    if((config.features2&~declined2)&smt::bit(smt::Feature2::isqrt_exact)) {
+        isqrt_count=smt::prepare_isqrt_patches(base,build->isqrt_exact,isqrt_patches,smt::isqrt_site_capacity);
+        if(!isqrt_count || !smt::apply_live_patches(isqrt_patches,isqrt_count)) {
+            if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
+            if(tooltip_redirected) tooltip_redirected=!smt::apply_call_redirects(tooltip_redirects,2,true);
+            if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
+            if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
+            if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
+            return smt::hook_error;
+        }
+        isqrt_written=true;
+    }
     if(save_splitting || save_watching) {
         if(!smt::apply_save_sections()) {
             if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
@@ -1341,6 +1367,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
             if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
             if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
+            if(isqrt_written) isqrt_written=!smt::apply_live_patches(isqrt_patches,isqrt_count,true);
             return smt::hook_error;
         }
         save_sections_written=true;
@@ -1354,13 +1381,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
         if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
         if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
+        if(isqrt_written) isqrt_written=!smt::apply_live_patches(isqrt_patches,isqrt_count,true);
         if(save_sections_written) save_sections_written=!smt::apply_save_sections(true);
         return smt::hook_error;
     }
     // Defines the game already read are tuned now; later reads are tuned by the reader hooks.
     if(config.features&smt::define_tuning) smt::tune_loaded_defines();
     InterlockedExchange64(&active_features,static_cast<LONG64>(config.features&~declined));
-    InterlockedExchange64(&active_features2,static_cast<LONG64>(config.features2));
+    InterlockedExchange64(&active_features2,static_cast<LONG64>(config.features2&~declined2));
     InterlockedExchange(&initialization,2);
     // Single-player for the rest of the process: a multiplayer session opened later turns every feature off. A build
     // without the guard keeps its old behaviour; the installer only accepts builds that have it.

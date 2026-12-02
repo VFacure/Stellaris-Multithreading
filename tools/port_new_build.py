@@ -77,7 +77,7 @@ FEATURE_SECTIONS = {
     'cursor_path_cache': ['cursor_path_cache', 'weekly_ai'], 'alloc_cache': ['alloc_cache'],
     'mimalloc_heap': ['mimalloc_heap'], 'freed_block_guard': ['mimalloc_heap'],
     'colony_monthly_batch': ['colony_monthly_batch'], 'ship_exp_idle': ['ship_daily', 'weekly_ai'],
-    'ai_ship_regen_weekly': ['ship_daily', 'weekly_ai'], 'fleet_hibernate': ['fleet_hibernate', 'ship_daily', 'weekly_ai'], 'map_end_guard': ['map_end_guard'], 'script_watch': ['script_watch'], 'pop_jobs_node_batch': ['pop_jobs_node_batch', 'colony_monthly_batch'],
+    'ai_ship_regen_weekly': ['ship_daily', 'weekly_ai'], 'fleet_hibernate': ['fleet_hibernate', 'ship_daily', 'weekly_ai'], 'map_end_guard': ['map_end_guard'], 'isqrt_exact': ['isqrt_exact'], 'script_watch': ['script_watch'], 'pop_jobs_node_batch': ['pop_jobs_node_batch', 'colony_monthly_batch'],
     'modifier_coalesce': ['modifier_cascade_gate', 'weekly_ai', 'game_epoch'], 'flag_simd': ['flag_scan'],
     'flag_expiry_skip': ['flag_scan'], 'ai_weight_cache': ['ai_weight_cache', 'weekly_ai'],
     'logistics_class_cache': ['logistics_class_cache', 'weekly_ai'],
@@ -112,7 +112,7 @@ FIXTURE_TOOLS = [
     ('loader_start', 'B'), ('logistics_cache', 'A'), ('mega_afford_cache', 'A'), ('modifier_cascade_gate', 'B'),
     ('numeric_fixes', 'A'), ('path_cache', 'A'), ('pop_jobs_node_batch', 'B'), ('pop_jobs_single_pass', 'B'),
     ('pulse_spread', 'A'), ('render_cap', 'A'), ('save_format', 'B'), ('save_writer', 'B'),
-    ('scripted_trigger_cache', 'B'), ('ship_daily', 'A'), ('fleet_hibernate', 'A'), ('spam_guard', 'B'), ('spam_loops', 'B'), ('fleet_ceiling', 'B'), ('map_end_guard', 'A'), ('threat_cache', 'A'),
+    ('scripted_trigger_cache', 'B'), ('ship_daily', 'A'), ('fleet_hibernate', 'A'), ('spam_guard', 'B'), ('spam_loops', 'B'), ('fleet_ceiling', 'B'), ('map_end_guard', 'A'), ('isqrt_sites', 'A'), ('threat_cache', 'A'),
     ('tick_batch', 'A'), ('tooltip_cache', 'A'),
 ]
 # Fixture writers with their own command line: (tool, arguments; {exe}, {manifest} and {out} are filled in).
@@ -603,7 +603,7 @@ CHECK_TOOLS = {'ai_cadence': ['--output', '{out}/ai_cadence_discovery.json'], 'a
                'path_cache': ['--output', '{out}/path_cache_verification.json'],
                'ship_daily': ['--output', '{out}/ship_daily_verification.json'],
                'fleet_hibernate': ['--output', '{out}/fleet_hibernate_verification.json'],
-               'map_end_guard': [], 'script_watch': []}
+               'map_end_guard': [], 'script_watch': [], 'isqrt_sites': ['--output', '{out}/isqrt_sites_discovery.json']}
 SKIP_KEYS = {'note', 'notes', 'status', 'problems', 'executable_sha256', 'game_launched', 'evidence', 'caveat'}
 
 

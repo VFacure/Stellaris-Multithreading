@@ -3,6 +3,14 @@
 Versions start at 0.01. Each build handed over for a live test bumps the version by 0.01, and 1.0 is the official
 public release.
 
+## 1.4 (unreleased)
+
+- **The exact integer square root (`isqrt_exact`, on by default).** The engine computes floor(√n) inline, mostly in
+  per-ship movement, as a Newton loop with a 64-bit division per step. Each of its 62 loops (45 routines, the same on
+  4.6.1 and 4.6.0) now jumps to a generated thunk: the processor's square root, an exact integer correction, then the
+  loop's own last step run once, so every register and flag ends as the loop leaves them. Details and the measurements:
+  `research/Exact Square Root.md`.
+
 ## 1.3 (unreleased)
 
 - **Idle AI fleets sleep (`fleet_hibernate`, on by default).** A ship of an AI fleet skips its daily self-update and its
