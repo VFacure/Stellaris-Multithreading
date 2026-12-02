@@ -77,7 +77,9 @@ FEATURE_SECTIONS = {
     'cursor_path_cache': ['cursor_path_cache', 'weekly_ai'], 'alloc_cache': ['alloc_cache'],
     'mimalloc_heap': ['mimalloc_heap'], 'freed_block_guard': ['mimalloc_heap'],
     'colony_monthly_batch': ['colony_monthly_batch'], 'ship_exp_idle': ['ship_daily', 'weekly_ai'],
-    'ai_ship_regen_weekly': ['ship_daily', 'weekly_ai'], 'fleet_hibernate': ['fleet_hibernate', 'ship_daily', 'weekly_ai'], 'map_end_guard': ['map_end_guard'], 'isqrt_exact': ['isqrt_exact'], 'resource_table_memo': ['resource_table_memo'], 'asset_read_ahead': ['asset_read_ahead'], 'script_watch': ['script_watch'], 'pop_jobs_node_batch': ['pop_jobs_node_batch', 'colony_monthly_batch'], 'combat_capture': ['combat_capture', 'combat_skip_empty'], 'modifier_scan': ['modifier_scan'],
+    'ai_ship_regen_weekly': ['ship_daily', 'weekly_ai'], 'fleet_hibernate': ['fleet_hibernate', 'ship_daily', 'weekly_ai'],
+    # Cold regions read the logistics layout's fleet -> system -> owner chain, inside fleet_hibernate.
+    'lod_cold_regions': ['logistics_class_cache', 'fleet_hibernate', 'ship_daily', 'weekly_ai'], 'map_end_guard': ['map_end_guard'], 'isqrt_exact': ['isqrt_exact'], 'resource_table_memo': ['resource_table_memo'], 'asset_read_ahead': ['asset_read_ahead'], 'script_watch': ['script_watch'], 'pop_jobs_node_batch': ['pop_jobs_node_batch', 'colony_monthly_batch'], 'combat_capture': ['combat_capture', 'combat_skip_empty'], 'modifier_scan': ['modifier_scan'],
     'modifier_coalesce': ['modifier_cascade_gate', 'weekly_ai', 'game_epoch'], 'flag_simd': ['flag_scan'],
     'flag_expiry_skip': ['flag_scan'], 'ai_weight_cache': ['ai_weight_cache', 'weekly_ai'],
     'logistics_class_cache': ['logistics_class_cache', 'weekly_ai'],
@@ -110,6 +112,7 @@ FIXTURE_TOOLS = [
     ('fleet_intel_cache', 'A'), ('fleet_kernels', 'A'), ('fleet_power_cache', 'A'), ('fleet_reinforce_throttle', 'A'),
     ('fleet_upgrade_cache', 'A'), ('galaxy_offscreen', 'A'), ('heap_swap', 'A'), ('income_target_rounds', 'A'),
     ('loader_start', 'B'), ('logistics_cache', 'A'), ('mega_afford_cache', 'A'), ('modifier_cascade_gate', 'B'), ('modifier_scan', 'B'),
+    ('resource_table_memo', 'B'),
     ('numeric_fixes', 'A'), ('path_cache', 'A'), ('pop_jobs_node_batch', 'B'), ('pop_jobs_single_pass', 'B'),
     ('pulse_spread', 'A'), ('render_cap', 'A'), ('save_format', 'B'), ('save_writer', 'B'),
     ('scripted_trigger_cache', 'B'), ('ship_daily', 'A'), ('fleet_hibernate', 'A'), ('spam_guard', 'B'), ('spam_loops', 'B'), ('fleet_ceiling', 'B'), ('map_end_guard', 'A'), ('isqrt_sites', 'A'), ('asset_read_ahead', 'A'), ('threat_cache', 'A'),
@@ -666,6 +669,12 @@ def write_test_addresses(bmap: build_map.BuildMap, previous: str, build_id: str)
         known.update(target for target in build_map.shape(bmap.old, a, b)[1] if target >= ADDRESS_FLOOR)
     known |= {int(r['address'], 16) for r in defines_map.scan(bmap.old)}
     known |= set(EXTRA_TEST_ADDRESSES)
+    tables = json.loads(TEST_ADDRESSES.read_text(encoding='utf-8')) if TEST_ADDRESSES.exists() else {}
+    # The spans and defines above are read from the previous executable, which is 4.6.0 only when the port starts from
+    # 4.6.0. From a later build, every 4.6.0 address the previous build's table already carries is known too: without
+    # them, references found only through 4.6.0's routine shapes (vtables, globals) would drop out of the new table.
+    if previous != BASE_BUILD:
+        known |= {int(k, 16) for k in tables.get(previous, {})}
     literals = set()
     for source in [p for pattern in ('*.cpp', '*.hpp', '*.py') for p in (ROOT / 'tests').glob(pattern)]:
         if source.name == TEST_HEADER.name:
@@ -674,7 +683,6 @@ def write_test_addresses(bmap: build_map.BuildMap, previous: str, build_id: str)
             value = int(match.group(1), 16)
             if ADDRESS_FLOOR <= value < bmap.old.image_size and (value in known or inside(value)):
                 literals.add(value)
-    tables = json.loads(TEST_ADDRESSES.read_text(encoding='utf-8')) if TEST_ADDRESSES.exists() else {}
     before = {int(k, 16): int(v, 16) for k, v in tables.get(previous, {}).items()} if previous != BASE_BUILD else None
     mapped = {}
     for literal in sorted(literals):

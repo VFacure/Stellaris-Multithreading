@@ -41,6 +41,10 @@ CAP_DEFINE = b'ETHOS_MAX_POINTS\x00'
 FIXTURE_MAGIC = b'SMTSPG01'
 
 
+# Keys of the spam_guard section another tool writes and checks: `loops` (tools/spam_loops.py).
+OTHER_TOOLS_KEYS = {'loops'}
+
+
 def record(binary, start, size):
     code = binary.read(start, size)
     try:
@@ -313,12 +317,14 @@ def main():
     if problems:
         print('\n'.join(f'FAIL: {p}' for p in problems))
         return 1
+    # The section's `loops` list belongs to tools/spam_loops.py: kept on --write, and left out of the comparison.
+    owned = {k: v for k, v in (manifest.get('spam_guard') or {}).items() if k in OTHER_TOOLS_KEYS}
     if args.write:
-        manifest['spam_guard'] = facts
+        manifest['spam_guard'] = dict(facts, **owned)
         args.manifest.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8', newline='\n')
         print('spam_guard: section written')
         return 0
-    held = manifest.get('spam_guard')
+    held = {k: v for k, v in (manifest.get('spam_guard') or {}).items() if k not in OTHER_TOOLS_KEYS}
     if held != facts:
         print('FAIL: the manifest spam_guard section differs from the instructions')
         return 1

@@ -211,7 +211,7 @@
     },
     "resource_table_memo": {
       "state": "standalone passed",
-      "note": "4.6.1, new: tools/resource_table_memo.py derives every routine and fact from the instructions and checks each routine against the reviewed shape."
+      "note": "4.6.1: The resource table memo: the per-ship table passes' modifier steps answered from memory for a repeat of every input they read, compared in full, and only when no category rule's script can run. Off by default. Proven by tools/resource_table_memo.py."
     }
   }
 }

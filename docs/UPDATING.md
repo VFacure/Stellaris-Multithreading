@@ -107,6 +107,36 @@ applies the review on top of the draft. Repeat until every feature is decided.
 **Never make a build work by adding its hash to a list or copying the old addresses.** A matching routine is a lead;
 the review is what makes it safe.
 
+### Each feature's tool
+
+Every feature has a tool in `tools\` that re-derives its facts from the executable alone; `--checks --fixtures` runs
+them all. When a feature is `review` or `changed`, run its tool by hand, against the new executable and the draft:
+
+- **check** (`--exe <exe> --manifest <manifest>`): compares the manifest's section with the instructions and exits 1
+  on a difference;
+- **write** (the same, plus `--write`): derives the section and puts it into the manifest. A tool named under
+  `write_tools` in `review.json` owns its section, and the porter re-derives it on every run;
+- **discovery** (`--output <report.json>`): writes what it found, for the review to take with `from_discovery`;
+- **fixture** (`--fixture`): extracts the routines the feature's test runs into `research\private\<new id>\`.
+
+The newest features and their tools:
+
+| Feature | Tool | What it re-derives | Modes |
+|---|---|---|---|
+| `isqrt_exact` | `isqrt_sites.py` | Every inlined integer square root loop: its routine, its registers, its loop and exit addresses. | discovery (`--manifest --output`), fixture (`--fixture <manifest> --output <dir>`) |
+| `modifier_scan` | `modifier_scan.py` | The two modifier value lookups, checked against the reviewed instruction listing. | check, write, fixture (`--manifest --fixture <dir>`) |
+| `resource_table_memo` | `resource_table_memo.py` | The two per-ship table passes and every routine their modifier steps reach. If the passes cannot be found from the manifest, give them with `--write --passes <upkeep pass>,<second pass>`. | check, write, fixture (`--manifest --fixture <dir>`) |
+| `asset_read_ahead` | `asset_read_ahead.py` | The texture file load, and its open, length, read and close calls. | discovery (`--manifest --output`), fixture (`--fixture <manifest> --output <dir>`) |
+| `script_watch` | `script_watch.py` | The event trigger and event run routines, found from the engine's profiler strings. | discovery (`--expected-sha256 --output`), check, write |
+| `combat_capture` | `combat_capture.py` | The combat step and every indirect call it reaches (`--roots` adds routines an earlier capture saw). | check, write |
+| `map_end_guard` | `map_end_guard.py` | The parallel merge task's hash set walk and its insert routine. | check, write, fixture (`--fixture <manifest> --output <dir>`) |
+| `fleet_hibernate`, `lod_cold_regions` | `fleet_hibernate.py`, on top of `ship_daily.py` and `logistics_cache.py` (cold regions read the logistics layout's fleet, system and owner chain) | The per-ship daily routines a sleeping ship skips, and fleet movement's "nothing to move" flag. | discovery (`--manifest --output`), fixture (`--fixture <manifest> --output <dir>`) |
+| `fleet_ceiling` | `fleet_ceiling.py` | The add-to-construction-queue command, the military buildable types, the used naval capacity field. | check, write, fixture (`--manifest --fixture <dir>`) |
+| `spam_guard` | `spam_guard.py`, `spam_loops.py` | The guarded repair loops and their caps. | check, write, fixture (`--manifest --fixture <dir>`) |
+
+Each tool's docstring states every fact it proves and how. For the other features, find the tool whose name matches the
+feature or its manifest section; the porter's `FIXTURE_TOOLS`, `CHECK_TOOLS` and `DISCOVERY_TOOLS` list them all.
+
 ## 5. Build and test
 
 ```powershell
