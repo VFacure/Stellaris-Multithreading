@@ -38,8 +38,7 @@ inline constexpr FeatureSet injector_only_features=Feature2::country_write_watch
 // still writes both ways and turns the split off on any difference.
 inline constexpr FeatureSet evidence_gated_features=FeatureSet{Feature2::piece_research}|Feature2::piece_detection|
                                                     Feature2::ships_monthly|  // a fleet's ships: the A3 evidence
-                                                    Feature2::lod_cold_regions|  // reaches countries at war: its A/B
-                                                    Feature2::resource_table_memo;  // its hit rate and timing
+                                                    Feature2::lod_cold_regions;  // reaches countries at war: its A/B
 constexpr FeatureSet default_features(FeatureSet offered) noexcept {
     return offered&~observer_features&~injector_only_features&~evidence_gated_features;
 }

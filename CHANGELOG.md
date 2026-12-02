@@ -11,12 +11,17 @@ public release.
   four modifiers per step, then read, cap and add the value exactly as the engine does. A test runs the engine's own
   routines against them on both supported builds. Details: `research/Plan 1.4.md`, item 2.
 
-- **The resource table memo (`resource_table_memo`, off by default).** Every economy update applies each ship's upkeep
-  and second tables to its owner's budget. 85% of that time is one step, the economic category's modifiers read from
-  the ship's modifier list. Ships of one design in one fleet usually repeat it exactly. The step's result is now
-  remembered per input: every input it reads is compared in full, and an input that could run a category rule's trigger
-  always runs the engine. Off until its hit rate and timing are measured in a game. Details: `research/Resource Table
-  Memo.md`.
+- **The resource table memo (`resource_table_memo`, on by default).** Every economy update applies each ship's upkeep
+  and second tables to its owner's budget. 85% of that time is one step, which reads the economic category's modifiers
+  from the ship's modifier list. Ships of one design in one fleet usually repeat that step exactly.
+  - **What changes.** The step's result is now remembered per input. Every input the step reads is compared in full.
+  - **Which categories.** The memo serves only categories with no triggered modifier (whose trigger would read the
+    ship). This is decided per category and logged once. A mod's `triggered_upkeep_modifier` makes its category run
+    the engine every time.
+  - **A safety floor.** A category answered from memory under 40% of the time stops being remembered.
+  - **The numbers.** A hit costs about a tenth of the step even after `modifier_scan`. On the 61-mod save at 2260,
+    the two together save about 0.37 s a month at an 80% hit rate.
+  - Details: `research/Resource Table Memo.md`.
 
 - **Texture read-ahead (`asset_read_ahead`, on by default), a first stutter fix.**
   - The textures the game loads on demand once a game is running (ships, planets, portraits, effects) are listed beside

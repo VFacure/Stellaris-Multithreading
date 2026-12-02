@@ -1,7 +1,7 @@
 # Resource table memo
 
-2026-12-02. Plan 1.4 item 7 (`Plan 1.4.md`), built as `resource_table_memo`: second word, bit 36, **off by default**
-until its hit rate and timing are measured in a game. Exact. Addresses are 4.6.0 with 4.6.1 in brackets. **[E]** marks
+2026-12-02. Plan 1.4 item 7 (`Plan 1.4.md`), built as `resource_table_memo`: second word, bit 36, **on by default** for
+the economic categories it can prove, and off for the rest. Exact. Addresses are 4.6.0 with 4.6.1 in brackets. **[E]** marks
 evidence (decoded instructions, samples), **[I]** inference.
 
 ## What the passes do [E]
@@ -88,61 +88,108 @@ the layout above holds on each build the tool accepts: 4.6.0 and 4.6.1. The tool
 - it has no breakdown;
 - the script profiler is off;
 - the game is single player;
+- its category was proven at its first use (below);
 - every input above equals a remembered call's: the step, the category, the multiplier, the clamp, the vector's
   values, and the ship's modifier ids and values. They are compared in full; a hash only finds the candidate.
 
-**When a script could run.** On a miss, the memo collects the ids of every rule the step can consult, for the category
-and each parent the step visits (kept per category). If any of those ids is in the ship's list, a trigger could run on
-that ship's scope. The input is then marked, and every repeat of it runs the engine's step.
+**The per-category decision.** It is made once per category and step, the first time the economy uses that category;
+the game's database is loaded by then and fixed after. A category is answered from memory only when neither it nor any
+parent the step visits has a rule of the kind that step consults (kind 2 for upkeep, kind 1 for the second table).
+- **Why that rule.** Such a rule is a triggered modifier (`triggered_upkeep_modifier` and its siblings in
+  `common/economic_categories`). Its trigger reads the ship's scope, which is not among the inputs above.
+- **Refused categories always run the engine.** A mod that adds a triggered upkeep modifier to a ship category is one.
+- **Logging.** Every decision goes to `stellaris_mt.log` once, for example
+  `resource_table_memo: upkeep table, category ships: answered from memory (no triggered rule)` or
+  `... category mod_ships: refused, 2 triggered rule(s) in it or its parents can read the ship`.
+
+**A floor on the hit rate.** A miss costs a little more than the engine's step alone (about 10%, below). So if a category
+is answered from memory less than 40% of the time on a thread after 4,096 calls, that thread stops remembering it until
+the next game. This is logged once. Without enough repeats, the memo then costs almost nothing.
 
 **Anything else runs the engine:** other call sites (the step serves about 66 economy passes: planets, pops,
 starbases), a breakdown (tooltips), and multiplayer.
 
-**Memory.** Per thread, so the workers never share or lock. At most 8 MiB and 8,192 entries per thread; it is dropped
-when full and when another game loads. Nothing is kept across calls but these entries.
+**Memory.** Per thread, so the workers never share or lock. At most 8 MiB, reserved once per thread, and 8,192 entries;
+it is dropped when full and when another game loads.
+- **On a miss**, the vector is kept as it was before the engine's step, which writes it in place, and the entry is
+  stored under that.
+- **On a lookup**, the inputs are hashed and compared where the engine keeps them; they are copied only on a miss.
 
-**Log.** Every 30 game days, `stellaris_mt.log` gets a line: steps seen, the share answered from memory, how many ran a
-script, and how many came from elsewhere.
+**Log.** Every 30 game days, `stellaris_mt.log` gets a line: steps seen, the share answered from memory, the calls in
+refused categories, and the calls from elsewhere.
 
 ## Tests
 
 `tests/resource_table_memo_test.cpp` runs on both builds, on each build's own bytes from
 `tools/resource_table_memo.py --fixture`. It loads the two steps and the 16 routines they reach, each call going to
-its loaded callee and anything else to a trap. Then it builds the step's world:
-- three categories (a parent chain under an invalid sentinel, and a lone one);
-- rules of both kinds, whose triggers read the scope;
+its loaded callee and anything else to a trap.
+
+**The world it builds:**
+- five categories: `ships` under `country`, and `lone`, all without triggered rules; `mod_ships`, with triggered
+  upkeep and second-table rules whose triggers read the scope (as a mod adds them); and `mod_child`, a plain category
+  under `mod_ships`;
 - 24 modifier list shapes, at equal content but different addresses;
 - random vectors and multipliers.
 
-Then it checks, in order:
-1. **Plain.** 800 calls through a stand-in of the reviewed call site (400 inputs, then each again under another
-   scope). The steps change most vectors, triggers run only for lists holding a rule's modifier, and the results are
-   recorded.
-2. **Hooked.** The production hooks go in through MinHook and the same 800 calls run. Every vector must equal the
-   plain run's; repeats must be answered from memory; inputs with a rule's modifier must run the engine.
-3. **Mutations.** 200 inputs with one value, one id or one vector element changed must miss and equal the engine.
+**What it checks:**
+1. **Plain.** 1,000 calls through a stand-in of the reviewed call site (500 inputs, then each again under another
+   scope). Triggers run only in the modded categories, and only for lists holding a rule's modifier.
+2. **Hooked.** The same 1,000 calls behind the production hooks through MinHook. Every vector equals the plain run's.
+   Repeats in the three plain categories are answered from memory. Every call in `mod_ships` and `mod_child` is refused
+   and runs the engine. Each category's decision is logged once per step, the refusals with their rule count.
+3. **Mutations.** 200 inputs with one value, one id or one vector element changed miss and equal the engine.
 4. **Bypasses.** A call from another site, and a call with the profiler flag raised, run the engine.
+5. **The floor.** 5,000 never-repeating calls in one category: the category goes cold after 4,096 calls, that is
+   logged once, and every answer still equals the engine's.
 
-## The gain, and what decides it [I]
+## The benchmark: memo and `modifier_scan` together
 
-**What one hit saves.** The steps are 85% of the table passes. A hit costs one pass over the ship's modifier list and its
-vector, to compare them. A miss runs the step once, at about the same cost as before, plus that pass.
+`resource_table_memo_test.exe <build> <fixture> --benchmark` times the engine's own upkeep step on a 40-resource vector
+(vanilla defines 27 resources; the 61-mod playset's mods add up to 16) and modifier lists of 50 to 800 entries. It
+compares four cases:
+- the step as the engine has it;
+- the step with the general lookup replaced by `modifier_scan`'s scan (`first_modifier_slot`, the code the hook runs);
+- a memory hit through the reviewed call site;
+- a miss.
 
-**What one ship costs.** The upkeep step alone is about 37 G cycles in 220 days for 16,841 ships, which is about 10,000
-cycles per ship per day. A hit is a few hundred to a few thousand cycles, depending on the list's length.
+Best of 400, reference cycles, 4.6.1 (4.6.0 within 3%):
 
-**The hit rate is the number that decides it.** Ships of one design in one fleet usually carry the same list, but
-nothing guarantees it: experience, admirals and events can make lists differ. The plan's estimate, **0.1 to 0.3 s a
-month**, holds at a hit rate of a half or more.
+| Modifier list | Engine | + `modifier_scan` | Memo hit | Memo miss |
+|---:|---:|---:|---:|---:|
+| 50 | 11,384 | 8,956 | 900 | 12,364 |
+| 150 | 22,710 | 15,390 | 1,812 | 25,300 |
+| 300 | 37,896 | 23,928 | 3,186 | 42,492 |
+| 600 | 62,658 | 37,722 | 5,870 | 71,174 |
+| 800 | 79,404 | 48,670 | 7,840 | 88,944 |
 
-**Measuring it.** The log line gives the hit rate, and the steps' share in a sampler run (sites `0x4609e0`, `0x4606c0`)
-gives the time. Measure both with the memo on and off on the 61-mod save, then decide the default.
+- **`modifier_scan` alone** saves 21% to 39% of the step. The step also scans the list inline (the rule routines),
+  which `modifier_scan` does not touch.
+- **A hit** costs 8% to 13% of the scanned step.
+- **A miss** costs 9% to 12% more than the engine's step. In the game a miss runs the scanned step, so its extra cost is
+  about 3.5 k cycles at 300 entries.
+- **Break-even** against `modifier_scan` alone is a hit rate of about 15%. The 40% floor keeps the memo well inside the
+  winning side.
 
-**Composition.** `modifier_scan` (exact SIMD lookups) shortens the same step, so a miss gets cheaper too. With both on,
-the memo saves whatever the faster lookups leave.
+## The gain, in seconds a month [I]
+
+From the samples, on the main thread at 3.6 GHz.
+
+**The owner's 61-mod save at 2260** (U7: 16,841 ships, ACoT bonuses active; 2026-12-01 sample):
+- the upkeep step costs about 55 M cycles a day on the main thread and 280 M on the workers (both steps);
+- `modifier_scan` alone takes the main-thread part to about 35 M;
+- the memo on top, at a 50% hit rate: about 0.11 s a month more saved; at 80%: about 0.20 s;
+- memo and `modifier_scan` together, at 80%, against the engine: about 0.37 s a month on the main thread, and the same
+  share off the workers' parallel pass.
+
+**The same playset with the ACoT bonuses emptied** (2026-12-02 capture, `split_p`): fleets are far smaller. The steps
+cost 6.3 M cycles a day on the main thread, so the gain is about 0.03 to 0.04 s a month.
+
+**The hit rate is the number to measure.** Ships of one design in one fleet usually carry the same list, but
+experience, admirals and events can make lists differ. The 30-day log line gives it; the steps' share in a sampler run
+(sites `0x4609e0`, `0x4606c0`) gives the time.
 
 ## Not done here
 
 - **The other 64 passes that call the steps** (planets, pops, starbases). Each call site needs its own review, of the
   scratch vector and of the breakdown, before the memo may answer there.
-- **The table script itself** (`0x1846ff0`): 3.8% of the time; its per-table script analysis is not worth the risk.
+- **The table script itself** (`0x1846ff0`): 3.8% of the time, not worth its own analysis.

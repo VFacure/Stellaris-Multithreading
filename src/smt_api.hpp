@@ -225,8 +225,8 @@ enum class Feature2 : std::uint64_t {
     // device texture and draw are untouched (asset_read_ahead.hpp).
     asset_read_ahead = 1ull<<34,
     // The per-ship upkeep and second table passes: the category modifier step after each table is answered from memory
-    // when every input it reads repeats, compared in full, and no category rule's script can run (off by default until
-    // its timing and hit rate are measured; resource_table_memo.hpp).
+    // when every input it reads repeats, compared in full, for categories whose triggered rules cannot run, decided
+    // per category and logged (resource_table_memo.hpp).
     resource_table_memo = 1ull<<36,
     // The combat capture: a logging-only diagnostic (off by default). While the per-fleet combat step runs, each virtual
     // call it makes is recorded with its target, and each write to the executable's data (combat_capture.hpp).

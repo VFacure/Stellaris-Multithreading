@@ -13,12 +13,16 @@ ModifierStep original_upkeep_step = nullptr;
 ModifierStep original_second_step = nullptr;
 
 namespace {
-constexpr std::size_t arena_limit = (8u << 20) / sizeof(std::uint64_t);  // words per thread
+constexpr std::size_t arena_limit = 8u << 20;                             // bytes per thread
 constexpr std::size_t slot_count = 1u << 14;                              // open addressing, power of two
 constexpr std::size_t slot_limit = slot_count / 2;
 constexpr std::size_t category_limit = 4096;
 constexpr int parent_limit = 64;
 constexpr std::int32_t window_days = 30;
+// A category whose calls on a thread are answered from memory less than 40% of the time after 4,096 of them stops being
+// remembered on that thread until the next game: a miss costs more than the engine's step alone, so a low hit rate
+// would cost time.
+constexpr std::uint32_t cold_calls = 4096, cold_percent = 40;
 
 struct Config {
     ResourceTableMemoLayout layout{};
@@ -26,7 +30,7 @@ struct Config {
     ResourceMemoWorld world{};
 } config;
 
-std::atomic<std::uint64_t> calls{0}, hits{0}, misses{0}, scripted{0}, passed{0};
+std::atomic<std::uint64_t> calls{0}, hits{0}, misses{0}, refused{0}, cold{0}, passed{0};
 SRWLOCK window_lock = SRWLOCK_INIT;
 std::int32_t window_start = -1;
 std::uint64_t window_epoch = 0;
@@ -43,25 +47,102 @@ std::uint64_t mix(std::uint64_t h, std::uint64_t v) noexcept {
     return h * 0xff51afd7ed558ccdull;
 }
 
-// One thread's memory. An entry in the arena: [key length, key words..., scripted flag, output count, outputs...].
+// One thread's memory, a byte arena of entries:
+//   header (5 words: step, category, multiplier, clamp, count << 32 | entries), the vector (count words), the ids
+//   (entries int32, padded to a word), the values (entries words), the outputs (count words).
+struct Local { std::uintptr_t key; bool memo, cold; std::uint32_t calls, hits; };
 struct Memo {
-    std::vector<std::uint64_t> arena;
+    std::vector<unsigned char> arena;
     std::vector<std::uint64_t> slot_hash;   // 0: empty
     std::vector<std::uint32_t> slot_entry;  // arena offset
     std::size_t used = 0;
     std::uint64_t epoch = ~0ull;
-    // The rule ids a step consults for a category, its parents included: (category << 1 | step) -> sorted ids.
-    std::vector<std::pair<std::uintptr_t, std::vector<std::int32_t>>> categories;
-    std::vector<std::uint64_t> key;
-    void clear() {
+    // This thread's copy of the per-category decisions, and its own hit counts.
+    std::vector<Local> categories;
+    std::vector<unsigned char> input;  // the input vector of a miss, kept before the engine's step writes it
+    void clear_entries() {
+        if (arena.capacity() < arena_limit) arena.reserve(arena_limit);
         arena.clear();
         slot_hash.assign(slot_count, 0);
         slot_entry.assign(slot_count, 0);
         used = 0;
+    }
+    void clear() {
+        clear_entries();
         categories.clear();
     }
 };
 thread_local Memo memo;
+
+// The inputs of one call, read where the engine keeps them.
+struct Inputs {
+    std::uint64_t header[5];
+    const unsigned char* data;     // count words
+    std::int32_t count;
+    const unsigned char* ids;      // entries int32
+    const unsigned char* values;   // entries slots of `stride` bytes, the first word read
+    std::int32_t entries;
+    std::size_t stride;
+    std::size_t ids_bytes() const { return (static_cast<std::size_t>(entries) * 4 + 7) & ~std::size_t{7}; }
+    std::size_t key_bytes() const { return 40 + static_cast<std::size_t>(count) * 8 + ids_bytes() + static_cast<std::size_t>(entries) * 8; }
+};
+
+// Four independent lanes, so the multiplies overlap.
+struct Hasher {
+    std::uint64_t lane[4] = {0x6a09e667f3bcc909ull, 0xbb67ae8584caa73bull, 0x3c6ef372fe94f82bull, 0xa54ff53a5f1d36f1ull};
+    unsigned next = 0;
+    void add(std::uint64_t v) noexcept { lane[next & 3] = mix(lane[next & 3], v); ++next; }
+    void add_bytes(const unsigned char* p, std::size_t n) noexcept {
+        std::size_t i = 0;
+        for (; i + 32 <= n; i += 32) {
+            std::uint64_t w[4];
+            std::memcpy(w, p + i, 32);
+            lane[0] = mix(lane[0], w[0]); lane[1] = mix(lane[1], w[1]);
+            lane[2] = mix(lane[2], w[2]); lane[3] = mix(lane[3], w[3]);
+        }
+        for (; i + 8 <= n; i += 8) { std::uint64_t w; std::memcpy(&w, p + i, 8); add(w); }
+        if (i < n) { std::uint64_t w = 0; std::memcpy(&w, p + i, n - i); add(w); }
+    }
+    std::uint64_t done() const noexcept {
+        const std::uint64_t h = mix(mix(mix(lane[0], lane[1]), lane[2]), lane[3]);
+        return h ? h : 1;
+    }
+};
+
+std::uint64_t hash_of(const Inputs& in) noexcept {
+    Hasher h;
+    h.add_bytes(reinterpret_cast<const unsigned char*>(in.header), sizeof in.header);
+    h.add_bytes(in.data, static_cast<std::size_t>(in.count) * 8);
+    h.add_bytes(in.ids, static_cast<std::size_t>(in.entries) * 4);
+    for (std::int32_t i = 0; i < in.entries; ++i) h.add(load<std::uint64_t>(reinterpret_cast<std::uintptr_t>(in.values) + i * in.stride));
+    return h.done();
+}
+
+// The entry holds exactly these inputs: every byte compared.
+bool same(const unsigned char* entry, const Inputs& in) noexcept {
+    if (std::memcmp(entry, in.header, sizeof in.header)) return false;
+    const unsigned char* at = entry + sizeof in.header;
+    const std::size_t vector_bytes = static_cast<std::size_t>(in.count) * 8;
+    if (std::memcmp(at, in.data, vector_bytes)) return false;
+    at += vector_bytes;
+    if (std::memcmp(at, in.ids, static_cast<std::size_t>(in.entries) * 4)) return false;
+    at += in.ids_bytes();
+    for (std::int32_t i = 0; i < in.entries; ++i, at += 8)
+        if (std::memcmp(at, in.values + i * in.stride, 8)) return false;
+    return true;
+}
+
+void store(unsigned char* entry, const Inputs& in, const unsigned char* outputs) noexcept {
+    std::memcpy(entry, in.header, sizeof in.header);
+    unsigned char* at = entry + sizeof in.header;
+    std::memcpy(at, in.data, static_cast<std::size_t>(in.count) * 8);
+    at += static_cast<std::size_t>(in.count) * 8;
+    std::memset(at, 0, in.ids_bytes());
+    std::memcpy(at, in.ids, static_cast<std::size_t>(in.entries) * 4);
+    at += in.ids_bytes();
+    for (std::int32_t i = 0; i < in.entries; ++i, at += 8) std::memcpy(at, in.values + i * in.stride, 8);
+    std::memcpy(at, outputs, static_cast<std::size_t>(in.count) * 8);
+}
 
 bool valid(std::uintptr_t category) noexcept {
     using Valid = bool (*)(std::uintptr_t);
@@ -69,40 +150,108 @@ bool valid(std::uintptr_t category) noexcept {
     return reinterpret_cast<Valid>(load<std::uintptr_t>(table + config.layout.valid_slot))(category);
 }
 
-// The modifier ids whose presence in the ship's list makes the step run a rule's trigger, for the rules of `kind` of the
-// category and of every parent the step visits. `ok` is false when the chain cannot be read (never answered from memory).
-const std::vector<std::int32_t>* rule_ids(std::uintptr_t category, int step, std::size_t kind,
-                                          const std::vector<std::int32_t>& resources, bool& ok) {
-    const std::uintptr_t key = category << 1 | static_cast<std::uintptr_t>(step);
-    for (const auto& c : memo.categories)
-        if (c.first == key) return &c.second;
-    if (memo.categories.size() >= category_limit) memo.categories.clear();
+// The per-category decision, made once per (category, step) the first time the game's economy uses it (its database
+// is loaded by then and fixed after): answered from memory only when neither the category nor any parent the step
+// visits has a rule of the kind the step consults. Such a rule is a triggered modifier (`triggered_upkeep_modifier` and
+// the like) whose trigger reads the ship's scope; the step runs it when the rule's modifier is in the ship's list, so a
+// category with one is refused and always runs the engine. Every decision is logged once.
+struct Decision { std::uintptr_t key; bool memo, cold_logged; };
+std::vector<Decision> decisions;           // shared, under decisions_lock
+SRWLOCK decisions_lock = SRWLOCK_INIT;
+constexpr std::size_t decisions_logged_limit = 256;
+std::size_t decisions_logged = 0;
+
+void category_name(std::uintptr_t category, char* out, std::size_t size) noexcept {
     const ResourceTableMemoLayout& l = config.layout;
-    std::vector<std::int32_t> ids;
+    const std::uintptr_t text = category + l.category_name;  // the engine's std::string: chars or pointer, size, capacity
+    const std::size_t length = load<std::size_t>(text + 0x10);
+    const std::size_t capacity = load<std::size_t>(text + 0x18);
+    const std::uintptr_t chars = capacity >= 16 ? load<std::uintptr_t>(text) : text;
+    std::size_t n = 0;
+    if (chars && length < 4096)
+        for (; n < length && n + 1 < size; ++n) {
+            const char c = load<char>(chars + n);
+            out[n] = c >= 32 && c < 127 ? c : '?';
+        }
+    out[n] = 0;
+}
+
+// Rules of the step's kind in the category and every parent the step visits; -1 when the chain cannot be read.
+int consulted_rules(std::uintptr_t category, std::size_t kind) noexcept {
+    const ResourceTableMemoLayout& l = config.layout;
+    int rules = 0;
     std::uintptr_t c = category;
     for (int depth = 0;; ++depth) {
-        if (depth == parent_limit) { ok = false; return nullptr; }
-        const std::uintptr_t list = c + l.rule_lists + kind * l.rule_list_stride;
-        const std::uintptr_t rules = load<std::uintptr_t>(list);
-        const std::int32_t count = load<std::int32_t>(list + l.rule_list_count);
-        for (std::int32_t i = 0; i < count; ++i) {
-            const std::uintptr_t rule = rules + static_cast<std::size_t>(i) * l.rule_stride;
-            ids.push_back(load<std::int32_t>(rule + l.rule_id));
-            const std::uintptr_t table = load<std::uintptr_t>(rule + l.rule_ids);
-            if (!table) continue;
-            for (std::int32_t index : resources) {
-                ids.push_back(load<std::int32_t>(table + static_cast<std::size_t>(index) * 8));
-                ids.push_back(load<std::int32_t>(table + static_cast<std::size_t>(index) * 8 + 4));
-            }
-        }
+        if (depth == parent_limit) return -1;
+        const std::int32_t count = load<std::int32_t>(c + l.rule_lists + kind * l.rule_list_stride + l.rule_list_count);
+        if (count < 0) return -1;
+        rules += count;
         c = load<std::uintptr_t>(c + l.category_parent);
         if (!c || !valid(c)) break;
     }
-    std::sort(ids.begin(), ids.end());
-    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
-    ids.erase(std::remove(ids.begin(), ids.end(), static_cast<std::int32_t>(l.no_modifier)), ids.end());
-    memo.categories.emplace_back(key, std::move(ids));
-    return &memo.categories.back().second;
+    return rules;
+}
+
+Local& category_local(std::uintptr_t category, int step) noexcept {
+    const std::uintptr_t key = category << 1 | static_cast<std::uintptr_t>(step);
+    for (auto& c : memo.categories)
+        if (c.key == key) return c;
+    if (memo.categories.size() >= category_limit) memo.categories.clear();
+    bool decided = false, answer = false;
+    AcquireSRWLockShared(&decisions_lock);
+    for (const Decision& d : decisions)
+        if (d.key == key) { decided = true; answer = d.memo; break; }
+    ReleaseSRWLockShared(&decisions_lock);
+    if (!decided) {
+        const ResourceTableMemoLayout& l = config.layout;
+        const int rules = valid(category) ? consulted_rules(category, step == 0 ? l.upkeep_kind : l.second_kind) : 0;
+        answer = rules == 0;
+        const char* table = step == 0 ? "upkeep table" : "second table";
+        AcquireSRWLockExclusive(&decisions_lock);
+        bool known = false;
+        for (const Decision& d : decisions)
+            if (d.key == key) { answer = d.memo; known = true; break; }
+        if (!known) {
+            decisions.push_back({key, answer, false});
+            if (decisions_logged < decisions_logged_limit) {
+                ++decisions_logged;
+                char name[96], line[256];
+                category_name(category, name, sizeof name);
+                if (answer)
+                    std::snprintf(line, sizeof line, "resource_table_memo: %s, category %s: answered from memory (no triggered rule)",
+                                  table, name);
+                else if (rules < 0)
+                    std::snprintf(line, sizeof line, "resource_table_memo: %s, category %s: refused (its parents cannot be read)",
+                                  table, name);
+                else
+                    std::snprintf(line, sizeof line,
+                                  "resource_table_memo: %s, category %s: refused, %d triggered rule(s) in it or its parents "
+                                  "can read the ship", table, name, rules);
+                emit(line);
+            }
+        }
+        ReleaseSRWLockExclusive(&decisions_lock);
+    }
+    memo.categories.push_back({key, answer, false, 0, 0});
+    return memo.categories.back();
+}
+
+// Logs, once per category and step, that a thread stopped remembering it for a low hit rate.
+void log_cold(std::uintptr_t category, int step, const Local& local) noexcept {
+    const std::uintptr_t key = category << 1 | static_cast<std::uintptr_t>(step);
+    bool first = false;
+    AcquireSRWLockExclusive(&decisions_lock);
+    for (Decision& d : decisions)
+        if (d.key == key && !d.cold_logged) { d.cold_logged = true; first = true; break; }
+    ReleaseSRWLockExclusive(&decisions_lock);
+    if (!first) return;
+    char name[96], line[256];
+    category_name(category, name, sizeof name);
+    std::snprintf(line, sizeof line,
+                  "resource_table_memo: %s, category %s: %u of %u answered from memory, under %u%%; the engine runs it "
+                  "until the next game", step == 0 ? "upkeep table" : "second table", name, local.hits, local.calls,
+                  cold_percent);
+    emit(line);
 }
 
 void count_window() noexcept {
@@ -113,7 +262,7 @@ void count_window() noexcept {
     const std::int32_t day = static_cast<std::int32_t>(key & 0xffffffff) - 1;
     if (!TryAcquireSRWLockExclusive(&window_lock)) return;
     const std::uint64_t now[4] = {calls.load(std::memory_order_relaxed), hits.load(std::memory_order_relaxed),
-                                  scripted.load(std::memory_order_relaxed), passed.load(std::memory_order_relaxed)};
+                                  refused.load(std::memory_order_relaxed), passed.load(std::memory_order_relaxed)};
     if (window_start < 0 || epoch != window_epoch || day < window_start) {
         window_start = day;
         window_epoch = epoch;
@@ -122,8 +271,8 @@ void count_window() noexcept {
         char line[256];
         const std::uint64_t c = now[0] - window_base[0], h = now[1] - window_base[1];
         std::snprintf(line, sizeof line,
-                      "resource_table_memo: %d days, %llu table steps, %llu answered from memory (%.1f%%), %llu ran a "
-                      "script, %llu outside the reviewed call sites",
+                      "resource_table_memo: %d days, %llu table steps, %llu answered from memory (%.1f%%), %llu in "
+                      "refused categories, %llu outside the reviewed call sites",
                       day - window_start, static_cast<unsigned long long>(c), static_cast<unsigned long long>(h),
                       c ? 100.0 * static_cast<double>(h) / static_cast<double>(c) : 0.0,
                       static_cast<unsigned long long>(now[2] - window_base[2]),
@@ -152,103 +301,71 @@ void step(int which, ModifierStep original, const void* expected_return, const v
         const std::uint64_t epoch = static_cast<std::uint64_t>(config.world.day_key(config.world.context)) >> 32;
         if (epoch != memo.epoch) { memo.clear(); memo.epoch = epoch; }
     }
-    // The inputs.
+    Local& local = category_local(reinterpret_cast<std::uintptr_t>(category), which);
+    if (!local.memo || local.cold) {
+        (local.memo ? cold : refused).fetch_add(1, std::memory_order_relaxed);
+        original(unused, category, scope, modifiers, multiplier, vector, scratch, breakdown);
+        count_window();
+        return;
+    }
+    // The inputs, where the engine keeps them.
     const std::uintptr_t descriptor = load<std::uintptr_t>(reinterpret_cast<std::uintptr_t>(vector));
-    const std::uintptr_t data = load<std::uintptr_t>(descriptor);
-    const std::int32_t count = load<std::int32_t>(descriptor + l.vector_count);
     const std::uintptr_t list = reinterpret_cast<std::uintptr_t>(modifiers);
-    const std::uintptr_t ids = load<std::uintptr_t>(list + l.list_ids);
-    const std::int32_t entries = load<std::int32_t>(list + l.list_count);
-    const std::uintptr_t values = load<std::uintptr_t>(list + l.list_values);
-    if (count < 0 || entries < 0 || count > 4096 || entries > 65536) {
+    Inputs in;
+    in.data = reinterpret_cast<const unsigned char*>(load<std::uintptr_t>(descriptor));
+    in.count = load<std::int32_t>(descriptor + l.vector_count);
+    in.ids = reinterpret_cast<const unsigned char*>(load<std::uintptr_t>(list + l.list_ids));
+    in.entries = load<std::int32_t>(list + l.list_count);
+    in.values = reinterpret_cast<const unsigned char*>(load<std::uintptr_t>(list + l.list_values));
+    in.stride = l.list_value_stride;
+    if (in.count < 0 || in.entries < 0 || in.count > 4096 || in.entries > 65536 || (in.count && !in.data) ||
+        (in.entries && (!in.ids || !in.values)) ||
+        in.key_bytes() + static_cast<std::size_t>(in.count) * 8 > arena_limit / 4) {
         passed.fetch_add(1, std::memory_order_relaxed);
         original(unused, category, scope, modifiers, multiplier, vector, scratch, breakdown);
         return;
     }
-    std::vector<std::uint64_t>& key = memo.key;
-    key.clear();
-    key.push_back(static_cast<std::uint64_t>(which));
-    key.push_back(reinterpret_cast<std::uintptr_t>(category));
-    key.push_back(static_cast<std::uint64_t>(multiplier));
-    key.push_back(static_cast<std::uint64_t>(*p.clamp));
-    key.push_back(static_cast<std::uint64_t>(count));
-    for (std::int32_t i = 0; i < count; ++i) key.push_back(load<std::uint64_t>(data + static_cast<std::size_t>(i) * 8));
-    key.push_back(static_cast<std::uint64_t>(entries));
-    for (std::int32_t i = 0; i < entries; i += 2) {
-        const std::uint64_t low = load<std::uint32_t>(ids + static_cast<std::size_t>(i) * 4);
-        const std::uint64_t high = i + 1 < entries ? load<std::uint32_t>(ids + static_cast<std::size_t>(i + 1) * 4) : 0;
-        key.push_back(low | high << 32);
-    }
-    for (std::int32_t i = 0; i < entries; ++i)
-        key.push_back(load<std::uint64_t>(values + static_cast<std::size_t>(i) * l.list_value_stride));
-    std::uint64_t hash = 0x6a09e667f3bcc909ull;
-    for (std::uint64_t w : key) hash = mix(hash, w);
-    if (!hash) hash = 1;
-    // Look it up: the full key is compared.
+    in.header[0] = static_cast<std::uint64_t>(which);
+    in.header[1] = reinterpret_cast<std::uintptr_t>(category);
+    in.header[2] = static_cast<std::uint64_t>(multiplier);
+    in.header[3] = static_cast<std::uint64_t>(*p.clamp);
+    in.header[4] = static_cast<std::uint64_t>(in.count) << 32 | static_cast<std::uint32_t>(in.entries);
+    const std::uint64_t hash = hash_of(in);
+    ++local.calls;
+    // Look it up: a hash only finds the candidate; every input is compared.
     std::size_t slot = hash & (slot_count - 1);
     for (;; slot = (slot + 1) & (slot_count - 1)) {
         if (!memo.slot_hash[slot]) break;
         if (memo.slot_hash[slot] != hash) continue;
-        const std::uint64_t* entry = memo.arena.data() + memo.slot_entry[slot];
-        if (entry[0] != key.size() || std::memcmp(entry + 1, key.data(), key.size() * 8)) continue;
-        const std::uint64_t* tail = entry + 1 + key.size();
-        if (tail[0]) {  // this input runs a rule's script: the engine's step
-            scripted.fetch_add(1, std::memory_order_relaxed);
-            original(unused, category, scope, modifiers, multiplier, vector, scratch, breakdown);
-        } else {
-            hits.fetch_add(1, std::memory_order_relaxed);
-            for (std::int32_t i = 0; i < count; ++i) {
-                std::uint64_t v = tail[2 + i];
-                std::memcpy(reinterpret_cast<void*>(data + static_cast<std::size_t>(i) * 8), &v, 8);
-            }
-        }
+        const unsigned char* entry = memo.arena.data() + memo.slot_entry[slot];
+        if (!same(entry, in)) continue;
+        hits.fetch_add(1, std::memory_order_relaxed);
+        ++local.hits;
+        std::memcpy(const_cast<unsigned char*>(in.data), entry + in.key_bytes(), static_cast<std::size_t>(in.count) * 8);
         count_window();
         return;
     }
-    // A miss: would the step run a script for this input?
+    // A miss: the engine's step, then its result remembered under the inputs as they were before it ran (the step writes
+    // the vector in place).
     misses.fetch_add(1, std::memory_order_relaxed);
-    bool runs_script = false;
-    {
-        std::vector<std::int32_t> resources;
-        const std::uintptr_t db = reinterpret_cast<std::uintptr_t>(*p.resource_db);
-        const std::uintptr_t table = db ? load<std::uintptr_t>(db + l.resource_db_list) : 0;
-        if (!table) {
-            runs_script = true;
-        } else {
-            for (std::int32_t i = 0; i < count; ++i)
-                resources.push_back(load<std::int32_t>(load<std::uintptr_t>(table + static_cast<std::size_t>(i) * 8) +
-                                                       l.resource_index));
-            bool ok = true;
-            const std::vector<std::int32_t>* consulted =
-                valid(reinterpret_cast<std::uintptr_t>(category))
-                    ? rule_ids(reinterpret_cast<std::uintptr_t>(category), which,
-                               which == 0 ? l.upkeep_kind : l.second_kind, resources, ok)
-                    : nullptr;
-            if (!ok) runs_script = true;
-            else if (consulted)
-                for (std::int32_t i = 0; i < entries && !runs_script; ++i)
-                    runs_script = std::binary_search(consulted->begin(), consulted->end(),
-                                                     load<std::int32_t>(ids + static_cast<std::size_t>(i) * 4));
-        }
-    }
+    memo.input.assign(in.data, in.data + static_cast<std::size_t>(in.count) * 8);
     original(unused, category, scope, modifiers, multiplier, vector, scratch, breakdown);
-    if (runs_script) scripted.fetch_add(1, std::memory_order_relaxed);
-    // Remember it (the outputs only when no script ran).
-    const std::size_t need = 1 + key.size() + 2 + (runs_script ? 0 : static_cast<std::size_t>(count));
+    if (local.calls >= cold_calls && static_cast<std::uint64_t>(local.hits) * 100 < static_cast<std::uint64_t>(local.calls) * cold_percent) {
+        local.cold = true;
+        log_cold(reinterpret_cast<std::uintptr_t>(category), which, local);
+        count_window();
+        return;
+    }
+    const std::size_t need = in.key_bytes() + static_cast<std::size_t>(in.count) * 8;
     if (memo.used + 1 > slot_limit || memo.arena.size() + need > arena_limit) {
-        const std::uint64_t epoch = memo.epoch;
-        memo.clear();
-        memo.epoch = epoch;
+        memo.clear_entries();
         slot = hash & (slot_count - 1);
-        while (memo.slot_hash[slot]) slot = (slot + 1) & (slot_count - 1);
     }
     const std::size_t at = memo.arena.size();
-    memo.arena.push_back(key.size());
-    memo.arena.insert(memo.arena.end(), key.begin(), key.end());
-    memo.arena.push_back(runs_script ? 1 : 0);
-    memo.arena.push_back(runs_script ? 0 : static_cast<std::uint64_t>(count));
-    if (!runs_script)
-        for (std::int32_t i = 0; i < count; ++i) memo.arena.push_back(load<std::uint64_t>(data + static_cast<std::size_t>(i) * 8));
+    memo.arena.resize(at + need);
+    Inputs before = in;
+    before.data = memo.input.data();
+    store(memo.arena.data() + at, before, in.data);
     memo.slot_hash[slot] = hash;
     memo.slot_entry[slot] = static_cast<std::uint32_t>(at);
     ++memo.used;
@@ -283,7 +400,8 @@ bool resource_table_memo_routines_match(const unsigned char* base, const Resourc
     return l.upkeep_return && l.second_return && l.resource_db && l.modifier_definitions && l.clamp && l.profiler_flag &&
            l.category_parent && l.rule_lists && l.rule_list_stride && l.rule_list_count && l.rule_stride && l.rule_ids &&
            l.rule_id && l.list_ids && l.list_count && l.list_values && l.list_value_stride && l.vector_count &&
-           l.resource_db_list && l.resource_index && l.valid_slot && l.no_modifier && l.upkeep_kind && l.second_kind;
+           l.resource_db_list && l.resource_index && l.valid_slot && l.no_modifier && l.upkeep_kind && l.second_kind &&
+           l.category_name;
 }
 
 void upkeep_step_entry(void* unused, void* category, void* scope, void* modifiers, std::int64_t multiplier, void* vector,
@@ -299,11 +417,12 @@ void second_step_entry(void* unused, void* category, void* scope, void* modifier
 }
 
 ResourceMemoTotals resource_table_memo_totals() noexcept {
-    return {calls.load(), hits.load(), misses.load(), scripted.load(), passed.load()};
+    return {calls.load(), hits.load(), misses.load(), refused.load(), cold.load(), passed.load()};
 }
 
 void forget_resource_table_memo() noexcept {
     memo.clear();
     memo.epoch = ~0ull;
+    memo.categories.clear();
 }
 }

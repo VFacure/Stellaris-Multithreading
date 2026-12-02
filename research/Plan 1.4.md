@@ -29,7 +29,7 @@ One million main-thread cycles a day is about 9.0 ms a month.
 | 4 | Per-fleet precompute in ship movement | O(k²) per fleet → O(k) | about 0.05 with the ceiling | exact if proven | medium | **dropped**: the split shows no fleet-wide part |
 | 5 | Cold-region hibernation (`lod_cold_regions`) | — | 0.1 to 0.25 | **SIM**, off by default | low | **built** (A/B pending) |
 | 6 | Battles on threads, per system, then a targeting index | O(a×b) → O(a×local b), on threads | 0.5 to 1.0 at war | exact if the capture's data proves it | high | **the capture is built** |
-| 7 | Resource table memo | O(ships) → O(distinct inputs) | 0.1 to 0.3 | exact: every input compared, script rules excluded | high | **built**, off by default (hit rate pending) |
+| 7 | Resource table memo | O(ships) → O(distinct inputs) | 0.1 to 0.3 | exact: every input compared, script rules excluded | high | **built**, on by default for categories without triggered rules; 40% hit-rate floor |
 | — | A worker-count setting | — | under 0.1 on a 4-core CPU | exact | low | optional |
 
 **Total** [I]: about 1.5 to 2.4 s of the 13.4 s month at peace from items 1, 2, 4 and 5, plus up to 0.15 from F1. During wars, item 6

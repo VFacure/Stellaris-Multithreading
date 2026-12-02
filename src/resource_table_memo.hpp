@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// Feature resource_table_memo (second mask word, bit 36; off by default): every economy update evaluates each ship's
+// Feature resource_table_memo (second mask word, bit 36; on by default): every economy update evaluates each ship's
 // upkeep table and its second table (research/Resource Table Memo.md). For each entry, after the table's script, the
 // engine applies the entry's economic category to the resource vector: the category's own modifiers and its parents',
 // read from the ship's modifier list. That step is 85% of the passes' time on the 61-mod save, and ships of one design in
@@ -13,12 +13,16 @@
 // call's, compared in full, never by hash alone:
 // - which step (upkeep or second table), the category (whose fields are fixed after the game's database loads), the
 //   multiplier, the clamp global, the input vector's values, and the ship's modifier ids and values;
-// - and only when the step runs no script: no rule of the category or of its parents that the step consults has its
-//   modifier id in the ship's list (a rule's trigger runs only then), the script profiler is off, and no tooltip
-//   breakdown is asked for.
+// - and only for a category whose triggered rules cannot run: decided once per category the first time the economy
+//   uses it, and logged. A category is answered from memory when neither it nor any parent the step visits has a rule
+//   of the kind the step consults (a triggered modifier, whose trigger reads the ship's scope); any other category,
+//   a mod's `triggered_upkeep_modifier` for one, always runs the engine. Never with the script profiler on or a tooltip
+//   breakdown asked for.
 // Calls from anywhere but the two reviewed per-ship call sites run the engine's step. The step's only writes are the
 // vector, which the memo replays, and the caller's scratch vector, which the caller never reads after the call.
-// Memory is per thread, at most 8 MiB, and is dropped when it fills and when another game is loaded. Multiplayer
+// Memory is per thread, at most 8 MiB, and is dropped when it fills and when another game is loaded. A miss costs more
+// than the engine's step alone, so a category that a thread answers from memory less than 40% of the time after 4,096
+// calls stops being remembered on that thread until the next game (logged once). Multiplayer
 // sessions run the engine alone.
 namespace smt {
 struct ResourceMemoWorld {
@@ -54,7 +58,9 @@ void second_step_entry(void* unused, void* category, void* scope, void* modifier
                        void* scratch, void* breakdown);
 
 struct ResourceMemoTotals {
-    std::uint64_t calls, hits, misses, scripted, passed;  // passed: another call site, a breakdown, the profiler, MP
+    // refused: a category with triggered rules; cold: a category this thread stopped remembering (hit rate under 40%);
+    // passed: another call site, a breakdown, the profiler, multiplayer.
+    std::uint64_t calls, hits, misses, refused, cold, passed;
 };
 ResourceMemoTotals resource_table_memo_totals() noexcept;
 // Drops the calling thread's memory (tests).

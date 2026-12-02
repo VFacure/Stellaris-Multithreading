@@ -83,6 +83,7 @@ LAYOUT = dict(
     rule_stride=0x138, rule_ids=0x48, rule_id=0x134, rule_trigger=0x58,
     list_ids=0x10, list_count=0x1c, list_values=0x38, list_value_stride=0x10,
     vector_count=0xc, resource_db_list=0x58, resource_index=0x8, valid_slot=0x8, no_modifier=0x25f,
+    category_name=0x20,  # the category's name, an std::string the rule routines hand to the script profiler
 )
 
 

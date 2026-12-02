@@ -650,7 +650,8 @@ struct ResourceTableMemoLayout {
     std::uintptr_t resource_db=0, modifier_definitions=0, clamp=0, all_categories=0, profiler_flag=0;
     std::size_t category_parent=0, rule_lists=0, rule_list_stride=0, rule_list_count=0, upkeep_kind=0, second_kind=0,
         rule_stride=0, rule_ids=0, rule_id=0, rule_trigger=0, list_ids=0, list_count=0, list_values=0,
-        list_value_stride=0, vector_count=0, resource_db_list=0, resource_index=0, valid_slot=0, no_modifier=0;
+        list_value_stride=0, vector_count=0, resource_db_list=0, resource_index=0, valid_slot=0, no_modifier=0,
+        category_name=0;
 };
 
 // Fleet hibernation (feature fleet_hibernate, second mask word; fleet_hibernate.hpp), proven by tools/fleet_hibernate.py:

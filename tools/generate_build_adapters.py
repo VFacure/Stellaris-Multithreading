@@ -2058,7 +2058,7 @@ RESOURCE_MEMO_PLACES = ('upkeep_return', 'second_return', 'resource_db', 'modifi
 RESOURCE_MEMO_LAYOUT = ('category_parent', 'rule_lists', 'rule_list_stride', 'rule_list_count', 'upkeep_kind',
                         'second_kind', 'rule_stride', 'rule_ids', 'rule_id', 'rule_trigger', 'list_ids', 'list_count',
                         'list_values', 'list_value_stride', 'vector_count', 'resource_db_list', 'resource_index',
-                        'valid_slot', 'no_modifier')
+                        'valid_slot', 'no_modifier', 'category_name')
 
 
 def check_resource_table_memo(build, r):
