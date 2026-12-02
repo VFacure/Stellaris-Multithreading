@@ -242,7 +242,7 @@ the test suite.
 | Ironman, achievements and multiplayer need their own evidence | `VERSION_MAINTENANCE.md` §5 |
 | AI builds equal; the open peace question | private `AI Fleet Audit 2026-12-02.md`; test: `ab_kit/PROTOCOL.md`. **TODO:** result |
 
-**Open items, all for the Star or the owner:**
+**Open items, for the maintainers:**
 1. A headline measurement on the final 4.6.1 build: a typical modded late game, with the project on and off.
 2. Publish public summaries of the 1.68x run and the zero-fleet experiment.
 3. The A/B difficulty result.

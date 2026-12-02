@@ -86,7 +86,7 @@ Each of these is cached after its first frame, but not ahead of it.
 - **F3. Build the fleet view's entries incrementally**, a slice of ships per frame, oldest first, with the same final
   layout. Only if the capture shows the entries, not the loads, dominate the selection frame.
 
-**The capture that settles it** (the Star, 4.6.1, the 61-mod save):
+**The capture that settles it** (a test session, 4.6.1, the 61-mod save):
 1. Start the sampler on the main thread at 1 ms (`smt_sample.exe <pid> 60 1 <file>`), paused.
 2. On a fixed schedule:
    - click five different fleets in the outliner, 3 s apart;

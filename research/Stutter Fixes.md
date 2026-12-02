@@ -93,12 +93,12 @@ same texture comes out whenever it loads.
   and the holder the close takes): each file opened once and in order, read whole, closed with an empty engine string;
   missing, empty and too-large files; a stop; and the byte limit.
 
-## The capture for the Star (4.6.1, the 61-mod save)
+## The capture for a test session (4.6.1, the 61-mod save)
 
 The aim is to tell loading apart from the fleet view's own build, and to measure the read-ahead.
 
 **Setup**
-1. Install build-melchior. Start the game once, load the save, click around for a minute, and quit. This first run
+1. Install the test build. Start the game once, load the save, click around for a minute, and quit. This first run
    writes `stellaris_mt_textures.log`.
 2. Before each measured run, start from a cold file cache: reboot, or empty the standby list (Sysinternals RAMMap,
    "Empty Standby List"). Otherwise both runs read from memory and look the same.
