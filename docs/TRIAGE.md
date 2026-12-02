@@ -1,0 +1,63 @@
+# Triaging a player's logs
+
+When a player reports a crash, a slow game or something odd, ask for the files beside `stellaris.exe`:
+
+- `stellaris_mt.log`: start-up, the active features, and the extension's own reports (the spam guard, the fleet
+  ceiling, the map end guard and the others);
+- `stellaris_mt_script.log` (and `stellaris_mt_script.previous.log`, if present): the script watch's reports;
+- `stellaris_mt_crash.log` and `stellaris_mt_crash.dmp`, if the game crashed.
+
+Then run, from the project folder:
+
+```
+python tools/triage_logs.py <the folder they sent, or the files>
+```
+
+It reads only those files (standard library only; it never starts the game) and prints a short report in plain
+words.
+
+## What the report says
+
+**Start-up.**
+- The loader's version, and whether the extension started.
+- When it did not start, why:
+  - the Stellaris version is not supported yet;
+  - the game executable was changed by another program (often another engine fix that also installs a
+    `winmm.dll`);
+  - the loader and the DLL are from different releases;
+  - the settings file could not be read.
+
+**Features.** How many are active, and which active ones are not the release defaults. `mimalloc_heap` being on is
+called out: it is off by default, because it was slower and it exposed engine bugs.
+
+**Crashes.** The faulting module and address, then where it is:
+- **in `stellaris_mt.dll`:** the extension's own code. Ask for the dump.
+- **in `stellaris.exe`, inside an engine routine the extension hooks or changes:** the routine is looked up in both
+  supported builds' reviewed manifests (`research/builds/*/manifest.json`), and the feature is named. That makes the
+  extension a suspect, not the proven cause, because some hooks exist to guard an engine routine against a known
+  engine bug. Ask for the dump, and suggest one try with that feature off.
+- **in `stellaris.exe`, outside every routine the extension touches:** most likely the game or a mod. Suggest one try
+  with the extension off (rename `winmm.dll`); if the crash goes away, ask for the dump.
+- **in another DLL:** another program loaded into the game (an overlay, a recorder, an antivirus).
+
+**Runaway loops (the spam guard).** Which loop was cut and for which empire or call site:
+- the ethics repair loop points at a mod that changes ethics;
+- the name and trait retry loops point at name-list and species mods.
+
+The game stays playable. The player can send the log to that mod's author.
+
+**The fleet ceiling.** How many countries reached 4,000 naval capacity, and how many warship orders were not queued.
+Setting `naval_capacity = 0` under `[fleet_ceiling]` turns it off.
+
+**Script cost.** The script watch's last report: the costliest events, scripted triggers and on_actions, and the mods
+behind them. A mod costing several milliseconds a game day on the main thread is worth reporting to its author. Logs
+from before 1.4 name no events.
+
+**What to do.** The list of actions the findings call for, each once.
+
+## Keeping it current
+
+- The tool reads the feature names from `src/smt_api.hpp` and the routines from the reviewed manifests, so a new
+  feature or a ported build is covered without changes.
+- A new log line worth reporting (a new guard, a new detector) needs a few lines in `main_findings`.
+- The list of features that are not release defaults (`NOT_DEFAULT`) follows `src/feature_names.hpp`.
