@@ -92,59 +92,55 @@ another idle fleet (34 systems).
 
 ## Hypotheses 2 and 5: idle fleets and per-fleet cost
 
-### F1. Exact fast path in the serial per-ship update (part of 2; not SIM)
+### F1. Exact fast path in the serial per-ship update: **not built, the proof is too large**
 
-- **What it changes.** The serial per-ship update `0xdaf860` / `0xdb1310`, called per ship from the daily update
-  (`0x2faff8` / `0x2fb798`), returns at once for a ship whose update is provably a no-op:
-  - not in combat (the fleet's participants and combat flag, the same test as `ship_exp_idle`);
-  - hull, armour and shields at their caps;
-  - regen rates all non-negative (the state `ai_ship_regen_weekly` already reads);
-  - nothing else in the routine due that day.
-- **Gain** [I]. Of the routine's 68 million, 20 are combat rules for ships in battle, which F1 never skips. Most ships
-  at peace are full, so 50 to 80% of the other 48: **0.2 to 0.4 s per month**.
-- **Risk.** Low if the proof holds; the routine's body must be mapped first.
-  - [E]: it calls `0xdafae0` before the repair core `0xdb1bf0` / `0xdb36a0`, and re-tests the ship's virtual
-    `+0x318` in between.
-  - So the build item maps `0xdafae0` and every write of `0xdaf860`, and gates only the branch that is a proven no-op.
-- **Test.** The `ship_daily_test` method: the engine's routines at their own RVAs in a fake image. Two worlds of ships
-  (full, damaged, draining, in combat) run 60 days hooked and unhooked, and every ship-day field must be equal.
+- **The plan.** Return at once from the serial per-ship update `0xdaf860` / `0xdb1310` for a ship whose update is a
+  provable no-op: out of combat, at its caps, with non-negative regen.
+- **What the build found** [E, 4.6.1].
+  - The routine calls seven routines (`0xdb1590`, `0x3af400`, `0xde2c90`, `0xdc2600`, `0xdb4710`, `0xdb18b0` and
+    `0xdc3930`), about 1,950 instructions. An owner check can tail-jump to `0xdca5e0`.
+  - Its repair core `0xdb36a0` alone is 1,062 instructions and about 40 callees. It is not a small add-and-clamp:
+    - it reads the repair amounts from nine modifier lookups every day;
+    - it tests dates (days since combat);
+    - it has a drain path that can destroy the ship.
+  - Proving every path a no-op for a full ship, on both builds, is out of reach for 1.3.
+- **Decision.** Not built as an exact feature. The repair core's cost on idle AI ships is taken by F2, which is a
+  setting and is allowed to change the simulation.
 
-### F2. Idle fleet hibernation (2; **SIM**)
+### F2. Idle AI fleets sleep (2; **SIM**): **built** (`fleet_hibernate`, second word, bit 29, on by default)
 
-- **What it changes.** A fleet that is idle sleeps: its per-ship daily work, auras and per-fleet micro step run once a
-  week, on the owner's weekday (the `weekly_ai` predicate's day). Idle means all of these:
-  - its movement state is idle and it holds no current order;
-  - it is not in combat, and no hostile fleet is in its system;
-  - its owner is at peace (the engine's own `is_at_war` test, as `ai_cadence_skip` uses);
-  - every ship is at its caps (F1's test).
-- **Who sleeps.** AI fleets only by default. The player's own fleets stay daily unless a second setting includes them:
-  the player watches their fleets, so hibernation applies only to work the player does not see.
-- **Wakes at once on:** any order, a war declared, a hostile entering the system, combat, damage, a merge or split,
-  or a change of owner.
-- **Gain** [I]. Six of seven days, for 45% of the ships, over the non-combat per-ship work (about 59), auras (28), the
-  non-combat per-fleet step (14) and idle movement overhead (about 20): about 47 million, **about 0.4 s per month (0.2
-  to 0.6)**.
-  - The per-ship parallel work is mostly the weapon loop, which idle fleets barely run.
-  - It overlaps F1, which takes the serial update, and B4, which takes the fleet combat check exactly for every fleet
-    out of combat.
-- **What changes in the simulation.** Triggered ship and fleet modifiers on sleeping fleets are re-evaluated weekly
-  instead of on the engine's stagger. Experience gains nothing (zero out of combat). Upkeep is not touched: it is the
-  economy's task graph, which runs as before.
-  - [I]: the visible risk is a mod's triggered ship modifier that should react within the week; the wake conditions
-    cover war and combat.
-- **Sites, 4.6.1.** The per-item routines of the daily ship tasks:
-  - 101: `0xdaf6e0` / `0xdb1190`;
-  - 102: `0xdb0620`, to map at build;
-  - 103: `0x2edab0` / `0x2ee140`;
-  - the per-fleet micro step `0xd75af0` / `0xd774e0`;
-  - the fleet own-state update `0xf4f830` / `0xf51390` (task 110).
+- **What it does.** A ship sleeps on a day when every one of these holds, each by the engine's own state:
+  - its fleet is a live fleet (the engine's fleet lookup) and is not in combat (the engine's combat test);
+  - its fleet has nothing to move: fleet movement's own early exit tests bit 9 of the fleet's flag word `+0x1268`
+    before any work (`0xf50736` / `0xf522ad`), and that bit is clear;
+  - the ship is at its hull, armor and shield caps;
+  - its owner is an AI empire at peace, on an off day of its week, in single player (`ai_cadence_skip`, the weekly
+    AI's predicate).
+- **What a sleeping ship skips** (both results are unused by their callers, checked on the instructions):
+  - task 101's daily self-update `0xdaf6e0` / `0xdb1190` (regen rates, drive cooldown flags, expired timed entries,
+    then experience);
+  - the repair core `0xdb1bf0` / `0xdb36a0`, only on the serial update's own call (return `0xdafa4a` / `0xdb14fa`).
 
-  The predicate is per fleet, fixed for the day, lock-free (like `ai_cadence_skip`), and computed once per fleet at
-  the start of the micro update.
-- **Test.**
-  - A fixture world with sleeping and waking fleets checks that every wake condition wakes on the same tick.
-  - An in-game A/B on the save above: 220 days with the setting on and off. Compare military power per AI, ships
-    lost, and the ship-modifier set on the idle fleets at day 220.
+  Both run on the owner's weekday, the day the weekly AI plans. So an order the AI gives a sleeping fleet meets ships
+  updated that same day.
+- **Wakes.** A move, combat, damage or a war breaks one of the conditions, so the ship runs that day. The player's ships
+  never sleep: the cadence predicate is false for any country a human controls. The player selecting an AI fleet changes
+  nothing visible, because a sleeping ship is at full strength.
+- **What can differ, up to six days, on a sleeping AI ship:** a drive cooldown flag or a timed entry that ends on an
+  off day ends on the weekday, and a new drain on a full ship starts on the weekday.
+- **Gain** [I]. The repair core is serial main-thread work inside the serial update's 68 million. The self-update runs on
+  the workers and shortens the per-ship pass the main thread waits on. Six days of seven, for the idle 45% of warships:
+  **about 0.1 to 0.25 s per month** on the save above.
+  - This is smaller than the plan's 0.4 s. The plan also counted the per-fleet step and auras, which the engine already
+    handles (B4, B5) or which would need far larger proofs.
+- **Proof.** `tools/fleet_hibernate.py` derives every address and field from both executables and checks that the
+  callers ignore both results. `tests/fleet_hibernate_test.cpp` runs on the engine's own bytes:
+  - it refuses a changed routine, a wrong return address, a different update and an impossible flag bit;
+  - it runs 504 ships through 42 days with daily wake events (a move, a battle, damage and a war);
+  - every ship-day must follow the policy exactly, the repair core may sleep only on the engine's call, and every AI
+    ship must run at least once a week.
+- **Measure in the game.** An A/B on the save above, 220 days with the setting on
+  and off, compares military power per AI and ships lost.
 
 ### F3. Weekly AI fleet re-evaluation (5): already built
 
@@ -152,21 +148,18 @@ another idle fleet (34 systems).
   planner `0x1cb0f70` / `0x1cb8670`). The AI dispatch fell from 236 to 166 million [E].
 - **What remains** is AI at war, which plans daily by design. Making that weekly when no hostile is near is **SIM** and
   touches war behaviour. Not proposed for 1.3.
-- **The one capture that would settle the rest** is below.
 
-### F4. Merge idle AI fleets (5; **SIM**)
+### F4. Merge idle AI fleets (5; **SIM**): **not built, the premise does not hold**
 
-- **What it changes.** Once a week, an AI empire at peace merges its idle fleets that share a system and a fleet type
-  into one.
-- **Gain** [I]. At most 137 fleets fewer (28% of fleets), times the non-combat per-fleet cost (about 106 million):
-  about 30 million, **about 0.15 to 0.3 s per month**.
-  - It also gives fewer map icons and outliner rows, which is frame work and not counted here.
-- **Risk.** Medium to high.
-  - No engine define steers AI merging: the defines map has no merge entry.
-  - The engine's own merge routine must be recovered and called on the main thread, at a point where no fleet list is
-    being walked.
-  - The AI may split the fleet again for its own missions.
-- **Rank: last.** Try it as an experiment once F1, B2 to B4 and F2 are built.
+- **What the build found** [E]. The engine merges fleets through a player command (`merge_fleets_command`, order
+  `FLEETORDER_MERGE`). The AI keeps its ships in fleet templates (`merge_fleet_template`).
+- **Why not.**
+  - A merge made from outside the AI breaks that mapping, and the AI rebuilds or splits its fleets again: churn, not
+    savings.
+  - Calling the command from outside the engine's command queue would need its structure and checks recovered, and
+    would write a change the game's command log never saw.
+  - The gain was at most 0.15 to 0.3 s a month, mostly frame work.
+- **Decision.** Not built.
 
 ## Hypotheses 3 and 4: same-design stats and battles
 
@@ -328,22 +321,23 @@ Ranked by exactness first, then by gain for the proof's size. Seconds are per ga
 
 | # | Candidate | s per month | SIM | Risk | Order of work |
 |---|---|---|---|---|---|
-| 1 | **F1** Exact fast path in the serial per-ship update | 0.2 to 0.4 | no (exact, if proven) | low to medium | Map `0xdafae0` and the routine's writes, then gate |
+| 1 | **F2** Idle AI fleets sleep (`fleet_hibernate`) | 0.1 to 0.25 | **SIM**, on by default (AI ships only) | medium | **Built in 1.3** |
 | 2 | **B2** Battles on worker threads, per system | 0.4 to 0.7 | — | — | **Not built:** the proof fails (`Combat Threads.md`) |
 | 3 | **B3** Target candidate lists shared per tick | 0.2 to 0.5 | — | — | **Not built:** the key must hold the firing ship (`Combat Threads.md`) |
-| 4 | **F2** Idle fleet hibernation (AI fleets) | 0.2 to 0.6 | **SIM**, off by default | medium | After B4 and F1, whose exact parts it builds on |
-| 5 | **F4** Merge idle AI fleets | 0.15 to 0.3 | **SIM**, off by default | medium to high | Experiment, last |
+| — | **F1** Exact fast path in the serial per-ship update | 0.2 to 0.4 | | | **Not built:** about 3,000 instructions to prove |
+| — | **F4** Merge idle AI fleets | 0.15 to 0.3 | | | **Not built:** the AI's fleet templates undo a merge |
 | — | **F3** Weekly AI fleet re-evaluation | already built (`weekly_ai`) | | | Nothing new for 1.3 |
 | — | **B1** Same-design stat cache | 0.07 | | | Not built: measured too small |
 | — | **B4** Fleets out of combat skip the fleet combat state | 0.006 | | | Dropped: the engine already skips them |
 | — | **B5** Ship auras per system on the workers | under 0.13 | | | Dropped: auras are already parallel |
 
-**Totals** [I]:
+**What 1.3 ships** [I]: one new feature, F2, about 0.1 to 0.25 s of the 13.4 s month on the save above. Every exact candidate fell on its proof or its premise:
 
-- **The exact candidates** (F1, B2 if exact, and B3) **save about 0.8 to 1.6 s of the 13.4 s month: 6 to 12%.**
-- **The SIM settings** (F2 and F4), if the player turns them on, add about 0.35 to 0.9 s.
-- Combat is most of it. **On a save at peace, combat is near zero:** of the exact candidates only F1 remains (0.2 to
-  0.4 s), plus the SIM settings if the player turns them on.
+- B2 and B3: virtual calls, global state, and candidates that depend on the firing ship;
+- B4 and B5: the engine already skips fleets out of combat, and already runs auras on the workers;
+- F1: about 3,000 instructions to prove.
+
+Combat stays the largest target (about 2 s a month); `Combat Threads.md` records what a later attempt needs.
 
 **What the plan does not touch** [E]. Movement is the largest single block (202 million, 1.8 s a month). The engine
 already returns early for idle ships and fleets (`Fleet Performance.md`, row 8), so the remainder is ships that are

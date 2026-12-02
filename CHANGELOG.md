@@ -3,6 +3,36 @@
 Versions start at 0.01. Each build handed over for a live test bumps the version by 0.01, and 1.0 is the official
 public release.
 
+## 1.3 (unreleased)
+
+- **Idle AI fleets sleep (`fleet_hibernate`, on by default).** A ship of an AI fleet skips its daily self-update and its
+  repair on the off days of its empire's week, and runs them on the empire's weekday, the day the weekly AI plans. It
+  sleeps only while all of these hold:
+  - its empire is at peace;
+  - its fleet has nothing to move (the engine's own test) and is not in combat;
+  - the ship is at full hull, armor and shields.
+
+  Anything that breaks one of these wakes the ship that same day. The player's ships never sleep.
+  - Measured on a 61-mod late-game save with about 14,700 warships: 45% of them sat idle with no orders.
+  - This changes the simulation slightly, so it is its own setting (`fleet_hibernate = off` turns it off). On a sleeping
+    AI ship, a drive cooldown or a timed effect that ends on an off day ends on the empire's weekday, up to six days
+    later.
+- **A crash fix: the engine's id sets keep their end marker (`map_end_guard`, on by default).**
+  - A new modded game crashed about 2 s after the first unpause, now and then: an engine task walked one of its small
+    hash sets past its end, through zeroed memory, into an unmapped page.
+  - These sets end in a marker slot that the engine writes itself, and its walks stop only there. That set's marker
+    had been overwritten. The memory allocator hands freed memory back faster than Windows does, so a late write into
+    freed memory is the likely cause.
+  - Before the task walks a set, a cleared marker is put back to the value the engine wrote. Nothing else changes, and
+    each repair gets a line in `stellaris_mt.log`. Details: `research/Map End Guard.md`.
+- **Researched and not built, on the evidence** (`research/Fleet Plan 1.3.md`):
+  - battles on worker threads, and shared target lists: combat reaches about 220 routines through virtual calls and
+    saves and restores global state, and each weapon's candidates depend on the firing ship;
+  - skipping the fleet combat check out of combat, and moving ship auras to the workers: the engine already does both;
+  - a same-design ship stat cache: about 0.07 s a game month to gain;
+  - a no-op fast path in the serial per-ship update: about 3,000 instructions to prove for a full-strength ship;
+  - merging idle AI fleets: the AI keeps its ships in fleet templates, so a merge from outside would be undone.
+
 ## 1.2 (unreleased)
 
 - **A fleet ceiling: no country can start a new warship once it uses 4,000 naval capacity or more** (`fleet_ceiling`,

@@ -1,0 +1,43 @@
+#pragma once
+#include "build_adapter.hpp"
+#include <cstdint>
+
+// Feature fleet_hibernate (second mask word, bit 29): idle AI fleets sleep (research/Fleet Plan 1.3.md, F2).
+//
+// A ship sleeps on a day when all of these hold, every one by the engine's own state:
+// - its fleet is a live fleet (the engine's fleet lookup, ship_daily.hpp) and is not in combat (the engine's test);
+// - its fleet has nothing to move: the bit of the fleet's flag word that fleet movement tests before it does any
+//   work is clear (tools/fleet_hibernate.py reads the offset and the bit);
+// - the ship is at its hull, armor and shield caps (ship_daily.hpp);
+// - its owner is an AI empire, at peace, on an off day of its week, in single player: ai_cadence_skip (weekly_ai.hpp).
+//
+// A sleeping ship skips two per-ship daily routines and runs them on its owner's weekday, the day the weekly AI plans:
+// - task 101's daily self-update (regen rates, drive cooldown flags, expired timed entries, then experience);
+// - the repair core, only on the serial per-ship update's own call (the return address is checked).
+// Neither result is read by its caller (tools/fleet_hibernate.py checks the instructions).
+//
+// This changes the simulation, so it is its own setting. What can differ on a sleeping AI ship, up to six days: a drive
+// cooldown flag or a timed modifier entry that ends on an off day ends on the weekday; a new drain on a full ship
+// starts on the weekday. Any move, combat, damage or war wakes the ship the same day, because each of those breaks
+// one of the conditions above. The player's ships never sleep: ai_cadence_skip is false for a country a human controls.
+namespace smt {
+bool fleet_hibernate_routines_match(const unsigned char* base, const ShipDailyLayout& ship_daily, const FleetHibernateLayout& layout) noexcept;
+// Binds the gate. ship_daily.hpp's configure_ship_daily must have bound the ship and fleet lookups first.
+void configure_fleet_hibernate(const unsigned char* base, const WeeklyAiLayout& weekly, const ShipDailyLayout& ship_daily,
+                               const FleetHibernateLayout& layout) noexcept;
+
+// The gate on one ship. Exposed for the tests.
+bool ship_sleeps(const unsigned char* ship) noexcept;
+bool fleet_moving(const unsigned char* fleet) noexcept;
+
+using SleepRoutine = std::uintptr_t (*)(void* ship);
+extern SleepRoutine original_sleep_update;
+extern SleepRoutine original_sleep_repair;
+std::uintptr_t sleep_update_entry(void* ship);
+std::uintptr_t sleep_repair_entry(void* ship);
+
+struct FleetHibernateTotals {
+    std::uint64_t update_skipped = 0, update_run = 0, repair_skipped = 0, repair_run = 0;
+};
+FleetHibernateTotals fleet_hibernate_totals() noexcept;
+}

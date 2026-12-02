@@ -44,6 +44,7 @@
 #include "fleet_ceiling.hpp"
 #include "script_watch.hpp"
 #include "script_watch_mods.hpp"
+#include "map_end_guard.hpp"
 #include "settings_file.hpp"
 #include "dll_files.hpp"
 #include "fleet_power_cache.hpp"
@@ -52,6 +53,7 @@
 #include "tooltip_cache.hpp"
 #include "cursor_path_cache.hpp"
 #include "ship_daily.hpp"
+#include "fleet_hibernate.hpp"
 #include "ai_mid_fixes.hpp"
 #include "ai_build_plan.hpp"
 #include "numeric_fixes.hpp"
@@ -318,6 +320,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Script watch: the event trigger and event run routines. Its day is the weekly AI's.
+    // Map end guard: the merge task's reviewed bytes and the layout the guard walks.
+    if((config.features2&smt::bit(smt::Feature2::map_end_guard)) && !smt::map_end_guard_matches(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     if((config.features2&smt::bit(smt::Feature2::script_watch)) &&
        (!build->weekly_ai.game_state_global_rva || !smt::script_watch_routines_match(base,*build))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
@@ -344,6 +350,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // Ship daily update: task 101's per-ship update, the experience and regen routines it reaches, the owner chain.
     if((config.features&(smt::ship_exp_idle|smt::ai_ship_regen_weekly)) && !smt::ship_daily_routines_match(base,build->ship_daily)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Fleet hibernation: the ship daily routines whose lookups it reuses, and its own update, serial update and repair core.
+    if((config.features2&smt::bit(smt::Feature2::fleet_hibernate)) && (!build->ship_daily.update.size || !smt::ship_daily_routines_match(base,build->ship_daily) ||
+       !smt::fleet_hibernate_routines_match(base,build->ship_daily,build->fleet_hibernate))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Logistics class cache: the class routine and the pass's driver, both hooked, and the kernel that holds the site.
@@ -383,7 +394,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Research cadence and the AI ship regen cadence ask the same predicate, so they share these
     // checks and the binding below.
     constexpr std::uint64_t cadence_features=smt::weekly_ai|smt::weekly_jobs|smt::research_cadence|smt::ai_ship_regen_weekly;
-    if((config.features&cadence_features) && (!build->multiplayer.routine.size ||
+    if(((config.features&cadence_features) || (config.features2&smt::bit(smt::Feature2::fleet_hibernate))) && (!build->multiplayer.routine.size ||
        !expected_routine(base,build->weekly_ai.country_update) || !expected_routine(base,build->weekly_ai.at_war_evaluator))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
@@ -626,7 +637,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
            MH_QueueEnableHook(define_readers[0])!=MH_OK || MH_QueueEnableHook(define_readers[1])!=MH_OK)
             return smt::hook_error;
     }
-    if(config.features&cadence_features) smt::configure_weekly_ai(base,build->weekly_ai);
+    if((config.features&cadence_features) || (config.features2&smt::bit(smt::Feature2::fleet_hibernate))) smt::configure_weekly_ai(base,build->weekly_ai);
     if(config.features&cadence_features) smt::enable_unmet_cadence((config.features&smt::ai_unmet_monthly)!=0);
     if(config.features&smt::weekly_jobs) {
         void* pass=base+build->weekly_jobs.daily_jobs.rva;
@@ -742,6 +753,16 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_event_trigger))!=MH_OK || MH_QueueEnableHook(trigger)!=MH_OK ||
            MH_CreateHook(run,reinterpret_cast<void*>(&smt::event_run_entry),
                          reinterpret_cast<void**>(&smt::original_event_run))!=MH_OK || MH_QueueEnableHook(run)!=MH_OK)
+            return smt::hook_error;
+    }
+    if(config.features2&smt::bit(smt::Feature2::map_end_guard)) {
+        // Before the engine walks an id set in the merge task, a 0 end marker gets back the 0xff its grow wrote.
+        const auto& g=build->map_end_guard.layout;
+        const std::uintptr_t image=reinterpret_cast<std::uintptr_t>(base);
+        smt::configure_map_end_guard({g.context,g.head,g.chain,g.stride,g.slots,g.mask,g.extra},image,image+build->image_size);
+        void* merge=base+build->map_end_guard.merge_task.rva;
+        if(MH_CreateHook(merge,reinterpret_cast<void*>(&smt::merge_task_entry),
+                         reinterpret_cast<void**>(&smt::original_merge_task))!=MH_OK || MH_QueueEnableHook(merge)!=MH_OK)
             return smt::hook_error;
     }
     if(config.features&smt::mimalloc_heap) {
@@ -979,8 +1000,19 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(loops>smt::spam_loop_capacity || !smt::prepare_mid_hooks(specs,loops,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
         ai_mid_count+=loops;
     }
-    if(config.features&(smt::ship_exp_idle|smt::ai_ship_regen_weekly)) {
+    if((config.features&(smt::ship_exp_idle|smt::ai_ship_regen_weekly)) || (config.features2&smt::bit(smt::Feature2::fleet_hibernate))) {
         smt::configure_ship_daily(base,build->weekly_ai,build->ship_daily,config.features);
+        if((config.features2&smt::bit(smt::Feature2::fleet_hibernate))) {
+            // Idle AI fleets sleep: task 101's update and the repair core on the serial update's call (fleet_hibernate.hpp).
+            smt::configure_fleet_hibernate(base,build->weekly_ai,build->ship_daily,build->fleet_hibernate);
+            void* update=base+build->fleet_hibernate.update.rva;
+            void* repair=base+build->fleet_hibernate.repair.rva;
+            if(MH_CreateHook(update,reinterpret_cast<void*>(&smt::sleep_update_entry),
+                             reinterpret_cast<void**>(&smt::original_sleep_update))!=MH_OK || MH_QueueEnableHook(update)!=MH_OK ||
+               MH_CreateHook(repair,reinterpret_cast<void*>(&smt::sleep_repair_entry),
+                             reinterpret_cast<void**>(&smt::original_sleep_repair))!=MH_OK || MH_QueueEnableHook(repair)!=MH_OK)
+                return smt::hook_error;
+        }
         if(config.features&smt::ship_exp_idle) {
             void* experience=base+build->ship_daily.experience.rva;
             if(MH_CreateHook(experience,reinterpret_cast<void*>(&smt::ship_experience_entry),

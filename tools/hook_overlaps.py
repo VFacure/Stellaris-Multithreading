@@ -60,6 +60,8 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("frame_day_batch",), "frame_day_batch.tick_runner"),
     # The spam guard: each guarded operation's entry and its per-pass routine.
     (("fleet_ceiling",), "fleet_ceiling.execute"),
+    (("script_watch",), "script_watch.event_trigger"), (("script_watch",), "script_watch.event_run"),
+    (("map_end_guard",), "map_end_guard.merge_task"),
     (("spam_guard",), "spam_guard.ethics_repair.entry"), (("spam_guard",), "spam_guard.ethics_repair.pass_routine"),
     (("mimalloc_heap",), "mimalloc_heap.malloc_base"), (("mimalloc_heap",), "mimalloc_heap.calloc_base"),
     (("mimalloc_heap",), "mimalloc_heap.realloc_base"), (("mimalloc_heap",), "mimalloc_heap.free_base"),
@@ -86,6 +88,8 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("galaxy_offscreen_skip",), "galaxy_offscreen_skip.prepare"),
     (("ship_exp_idle",), "ship_daily.experience"),
     (("ai_ship_regen_weekly",), "ship_daily.regen"),
+    (("fleet_hibernate",), "fleet_hibernate.update"),
+    (("fleet_hibernate",), "fleet_hibernate.repair"),
     (("logistics_class_cache",), "logistics_class_cache.class_routine"),
     (("logistics_class_cache",), "logistics_class_cache.driver"),
     (("path_day_cache", "cursor_eta_throttle", "route_line_throttle"), "path_cache.request"),

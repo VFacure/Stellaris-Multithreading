@@ -776,6 +776,18 @@
       "word": 2,
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
+    },
+    "fleet_hibernate": {
+      "bit": 536870912,
+      "word": 2,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "map_end_guard": {
+      "bit": 1073741824,
+      "word": 2,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
     }
   }
 }

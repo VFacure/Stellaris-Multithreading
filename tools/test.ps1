@@ -159,6 +159,8 @@ try {
     # Script watch: synthetic events, the report, the mod index and the overhead; the engine routines are proven by
     # tools\script_watch.py on each build (manifest check).
     Invoke-RecordedTest 'script watch: per-event runs and self time, the report every 30 game days by time and by runs with the mod of each event, a load restarting the window, the overhead, the mod index and the profiler fixture owners' "$out\script_watch_test.exe" @("$out", "$projectRoot\profiler\tests\fixtures\mods") 'script_watch'
+    # Map end guard: fixture from tools\map_end_guard.py --fixture (the engine's merge task).
+    Invoke-RecordedTest 'map end guard: the engine merge task on healthy sets, a set with no end marker faulting unguarded (the new-game crash) and merging exactly its ids through the guard' "$out\map_end_guard_test.exe" @($BuildId, "$FixtureDirectory\map_end_guard.bin") 'map_end_guard'
     # Spam guard retry loops: fixture from tools\spam_loops.py --fixture (the engine's four control runs and their routines).
     Invoke-RecordedTest 'spam guard retry loops: ten calls that run out trip a call site, cut to 2 tries through the engine''s exhaustion branch, lifted by a goal or a load; cut = off only observes; the engine''s four runs hooked equal plain' "$out\spam_loops_test.exe" @($BuildId, "$FixtureDirectory\spam_loops.bin") 'spam_guard'
     # Fleet ceiling: fixture from tools\fleet_ceiling.py --fixture (the queue command's execute and the buildable type functions).
@@ -184,6 +186,7 @@ try {
     Invoke-RecordedTest 'tooltip cache: the engine CString assign and reset behind the redirected provider calls, differential' "$out\tooltip_cache_test.exe" @($BuildId, "$FixtureDirectory\tooltip_cache.bin") 'tooltip_cache'
     Invoke-RecordedTest 'cursor path cache: the cursor and hover indicator CalcCanMoveTo answers, differential' "$out\cursor_path_cache_test.exe" @($BuildId, "$FixtureDirectory\cursor_path_cache.bin") 'cursor_path_cache'
     Invoke-RecordedTest 'ship daily: the engine per-ship update, experience and regen, plain and hooked, differential' "$out\ship_daily_test.exe" @($BuildId, "$FixtureDirectory\ship_daily.bin") 'ship_exp_idle'
+    Invoke-RecordedTest 'fleet hibernation: idle AI ships skip their daily update and repair on off days, every wake condition, engine bytes and call site' "$out\fleet_hibernate_test.exe" @($BuildId, "$FixtureDirectory\fleet_hibernate.bin") 'fleet_hibernate'
     # Fast save writer: fixture from tools\save_writer.py --fixture.
     Invoke-RecordedTest 'fast save writer: the engine writer routines, plain and hooked, over random save text' "$out\save_writer_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_fast_writer'
     # Save sections: the save split and the save watch, over the same fixture (the engine's writer routines).

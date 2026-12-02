@@ -601,6 +601,15 @@ struct FleetCeilingLayout {
     std::int64_t fixed_point_one=0;
 };
 
+// Fleet hibernation (feature fleet_hibernate, second mask word; fleet_hibernate.hpp), proven by tools/fleet_hibernate.py:
+// task 101's daily self-update (hooked; the ship daily layout's update), the serial per-ship update and the repair core
+// it calls (hooked on that call only), the return address after that call, and fleet movement's own "nothing to move"
+// test: the fleet's flag word offset and its bit. The ship and fleet lookups are the ship daily layout's.
+struct FleetHibernateLayout {
+    Routine update, serial_update, repair; std::uintptr_t repair_return=0;
+    std::size_t fleet_flags=0; std::uint32_t fleet_moving_bit=0;
+};
+
 struct BuildAdapter {
     const char* id;
     const char* game_label;
@@ -680,6 +689,11 @@ struct BuildAdapter {
     // routines, and where each finds the event's id string from its `this`; proven by tools/script_watch.py.
     struct { Routine event_trigger, event_run; std::ptrdiff_t trigger_name_offset=0, run_name_offset=0; } script_watch;
     FleetCeilingLayout fleet_ceiling;
+    FleetHibernateLayout fleet_hibernate;
+    // Map end guard (feature map_end_guard, second mask word; map_end_guard.hpp): the engine task that merges per-object
+    // id sets, and the offsets it walks them by; proven by tools/map_end_guard.py.
+    struct { Routine merge_task; struct { std::ptrdiff_t context=0, head=0, chain=0, stride=0, slots=0, mask=0, extra=0; } layout; }
+        map_end_guard;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

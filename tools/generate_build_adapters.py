@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, map_end_guard=2**30)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -1998,6 +1998,61 @@ def fleet_ceiling_literal(manifest, mask):
             f'{f["fallback_country_rva"]},' + sizes + ',{' + tokens + f'}},{f["fixed_point_one"]}}}')
 
 
+# Fleet hibernation (src/fleet_hibernate.hpp); tools/fleet_hibernate.py proves every value.
+FLEET_HIBERNATE_ROUTINES = ('update', 'serial_update', 'repair')
+
+
+def check_fleet_hibernate(build, h, mask):
+    name = f'{build}.fleet_hibernate'
+    if not mask & FEATURES['weekly_ai']:
+        raise SystemExit(f'{name}: needs weekly_ai qualified (its cadence predicate)')
+    if not mask & (FEATURES['ship_exp_idle'] | FEATURES['ai_ship_regen_weekly']):
+        raise SystemExit(f'{name}: needs the ship daily layout qualified (its ship and fleet lookups)')
+    for key in FLEET_HIBERNATE_ROUTINES:
+        r = h[key]
+        if not hexnum(r['rva'], f'{name}.{key}') or not isinstance(r['size'], int) or r['size'] <= 0 or \
+                not re.fullmatch(r'[0-9a-f]{64}', r['sha256']):
+            raise SystemExit(f'{name}.{key}: rva, size and sha256 required')
+    repair_return = hexnum(h['repair_return'], f'{name}.repair_return')
+    serial = int(h['serial_update']['rva'], 16)
+    if not serial < repair_return <= serial + h['serial_update']['size']:
+        raise SystemExit(f'{name}.repair_return: outside the serial update')
+    if not 0 < hexnum(h['fleet_flags'], f'{name}.fleet_flags') < 0x10000 or not 0 <= h['fleet_moving_bit'] < 32:
+        raise SystemExit(f'{name}: an implausible fleet flag word or bit')
+
+
+def fleet_hibernate_literal(manifest, mask):
+    if not mask & FEATURES['fleet_hibernate']:
+        return '{}'
+    h = manifest['fleet_hibernate']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return ('{' + ','.join(routine(h[k]) for k in FLEET_HIBERNATE_ROUTINES) +
+            f',{h["repair_return"]},{h["fleet_flags"]},{h["fleet_moving_bit"]}}}')
+
+
+# The map end guard (src/map_end_guard.hpp): the merge task and the record layout it walks; tools/map_end_guard.py
+# proves every value, and the DLL checks the same layout.
+MAP_END_LAYOUT = {'context': '0x30', 'head': '0x40', 'chain': '0x580', 'stride': 40, 'slots': '0x8', 'mask': '0x14',
+                  'extra': '0x18'}
+
+
+def check_map_end_guard(build, g):
+    name = f'{build}.map_end_guard'
+    check_routine(name + '.merge_task', g['merge_task'])
+    if g['layout'] != MAP_END_LAYOUT:
+        raise SystemExit(f'{name}: the layout the DLL reads is {MAP_END_LAYOUT}; review tools/map_end_guard.py')
+
+
+def map_end_guard_literal(manifest, mask):
+    if not mask & FEATURES['map_end_guard']:
+        return '{}'
+    g = manifest['map_end_guard']
+    r = g['merge_task']
+    layout = ','.join(str(int(MAP_END_LAYOUT[k], 16) if isinstance(MAP_END_LAYOUT[k], str) else MAP_END_LAYOUT[k])
+                      for k in ('context', 'head', 'chain', 'stride', 'slots', 'mask', 'extra'))
+    return '{' + f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}},' + '{' + layout + '}}'
+
+
 def economic_id_check_literal(manifest, mask):
     """{id_table_rva, id_count_rva}: the engine's live-id table the economic pass checks each item against (4.6.1+)."""
     economic = manifest['routines'].get('economic_container_pass', {})
@@ -2346,10 +2401,18 @@ def load(path):
         check_fleet_ceiling(build, manifest['fleet_ceiling'], mask)
     elif 'fleet_ceiling' in manifest:
         raise SystemExit(f'{build}: fleet ceiling data present while the feature is not qualified')
+    if mask & FEATURES['fleet_hibernate']:
+        check_fleet_hibernate(build, manifest['fleet_hibernate'], mask)
+    elif 'fleet_hibernate' in manifest:
+        raise SystemExit(f'{build}: fleet hibernation data present while the feature is not qualified')
     if mask & FEATURES['script_watch']:
         check_script_watch(build, manifest['script_watch'])
     elif 'script_watch' in manifest:
         raise SystemExit(f'{build}: script watch data present while the feature is not qualified')
+    if mask & FEATURES['map_end_guard']:
+        check_map_end_guard(build, manifest['map_end_guard'])
+    elif 'map_end_guard' in manifest:
+        raise SystemExit(f'{build}: map end guard data present while the feature is not qualified')
     # The freed-block guard lives inside the mimalloc heap hooks and hooks nothing of its own.
     if mask & FEATURES['freed_block_guard'] and not mask & FEATURES['mimalloc_heap']:
         raise SystemExit(f'{build}.freed_block_guard: needs mimalloc_heap qualified (it serves blocks inside its hooks)')
@@ -2527,7 +2590,9 @@ def adapter_header(manifest, mask):
               f'    {spam_guard_literal(manifest, mask)},',
               f'    {economic_id_check_literal(manifest, mask)},',
               f'    {script_watch_literal(manifest, mask)},',
-              f'    {fleet_ceiling_literal(manifest, mask)}',
+              f'    {fleet_ceiling_literal(manifest, mask)},',
+              f'    {fleet_hibernate_literal(manifest, mask)},',
+              f'    {map_end_guard_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

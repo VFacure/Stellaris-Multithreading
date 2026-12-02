@@ -134,6 +134,7 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `scripted_trigger_cache` | Inside one AI update, a scripted trigger asked again for the same target returns its first answer. | Mods' heavy triggers run once per update instead of many times. |
 | `ai_threat_day_cache` | The AI's system threat sums are kept for the day, for AI empires only. | Threat estimates stop being recomputed for every decision. |
 | `ai_ship_regen_weekly` | A full-strength AI ship out of combat refreshes its repair rates weekly. | Thousands of idle ships stop recomputing a rate they cannot use. |
+| `fleet_hibernate` | Idle AI fleets sleep: a full-strength ship of an AI fleet at peace, with nothing to move and out of combat, runs its daily update and repair on its empire's weekday. Any move, battle, damage or war wakes it that day; your ships never sleep. A drive cooldown or timed effect on such a ship can end up to six days late. | Big AI navies sitting in port stop costing a full update every day. |
 | `mega_afford_cache` | One AI megastructure placement search asks each affordability question once. | Cuts a search that repeated the same check for every candidate system. |
 | `fleet_intel_cache` | One fleet automation search answers intel lookups from tables built once. | Automated fleets search much less expensively. |
 | `income_target_rounds` | The AI's income target loop counts its later rounds instead of running them; the result is the engine's own. | Same answer, a fraction of the work. |
@@ -183,6 +184,7 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `ai_build_plan_keep`, `ai_build_plan_skip` | The AI's build plan lasts the month, and it passes over items it cannot order instead of stopping. |
 | `ai_survey_monthly` | AI science ships retry systems they could not survey every month instead of once a year. |
 | `numeric_resource_amount` | Resource totals above 2,147,483,647 no longer wrap round to negative. |
+| `map_end_guard` | Before an engine task walks its small id sets, a set whose end marker was overwritten gets it back, so the walk cannot run past the set (a crash in new modded games). Each repair is logged. |
 | `fleet_ceiling` | No country (an AI empire, you, a Fallen Empire, a crisis, anyone) can start a new warship once it uses 4,000 naval capacity or more. Ships it already has stay; science, construction and colony ships are never stopped. Set the number, or 0 for off, under `[fleet_ceiling]` in `stellaris_mt.ini`. Mods that hand the AI huge economies (for example a mod's "hard" AI difficulty) can otherwise build fleets that cost several seconds a month. |
 
 ### Finding the slow mod
