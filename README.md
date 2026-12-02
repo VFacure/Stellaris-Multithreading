@@ -150,6 +150,7 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `pop_jobs_single_pass` | The second of two back-to-back pop-job passes in the colony update is skipped. | The engine ran the same assignment twice in a row. |
 | `pop_jobs_node_batch` | Two forced modifier rebuilds after a pop promotion are left to the next reader. | Rebuilds happen once, when something actually needs them. |
 | `flag_simd`, `flag_expiry_skip` | Flag checks scan eight ids per step, and containers with no timed flag skip the daily flag update. | Flags are everywhere in scripts; both are pure savings. |
+| `modifier_scan` | Looking up a modifier's value on a ship, planet, pop or country checks four modifiers per step instead of one, with the same answer. | Heavily modded games carry long modifier lists, and fleet upkeep alone looks them up for every ship. |
 | `byte_compare`, `string_equal` | The engine's byte and string comparisons use vectorised code with the same results. | Faster string work everywhere (11 to 41% on string equality). |
 | `resource_scale`, `modifier_scratch`, `task_context` | Small engine helpers re-implemented with the same results and less overhead. | Hot routines called millions of times get cheaper. |
 | `combat_no_copy` | The ship update passes the combat table itself instead of copying it for every ship. | Large battles stop copying arrays per ship. |

@@ -41,6 +41,7 @@
     "script_watch",
     "map_end_guard",
     "combat_capture",
+    "modifier_scan",
     "resource_table_memo"
   ],
   "features": {

@@ -1740,6 +1740,12 @@
       "state": "standalone passed",
       "note": "4.6.0: Texture read-ahead: the texture files loaded on demand after a game state existed are listed beside the DLL; at the next start a background thread at low I/O priority reads them through the engine's own open, length, read and close, into a buffer it discards, so the engine's later read comes from the system file cache. Every texture load on the main thread is timed in stellaris_mt.log. Proven by tools/asset_read_ahead.py."
     },
+    "modifier_scan": {
+      "bit": 34359738368,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "4.6.0: The two modifier value lookups (the general one and the paired one that adds the mapped id's value) find a modifier id four ids per step with SSE2 instead of one, then read, cap and add exactly as the engine does; the paired one still calls the engine's map routine once. Serves every object that carries modifiers. Exact. Proven by tools/modifier_scan.py (listings equal the reviewed ones); tests/modifier_scan_test.cpp runs both engine routines plain and hooked."
+    },
     "resource_table_memo": {
       "bit": 68719476736,
       "word": 2,
@@ -43852,6 +43858,58 @@
     },
     "holder_offset": -17,
     "fifth_argument_offset": 127
+  },
+  "modifier_scan": {
+    "note": "The two modifier value lookups (tools/modifier_scan.py): each walks a container's 32-bit id array one id per step; the paired one adds the value of the id the map routine gives.",
+    "general": {
+      "rva": "0x2d3750",
+      "size": 155,
+      "sha256": "7c7f3e9da78c57046e5f65fdaea56b1c2f67025225e49de554bdbe2426568ce6",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x4e",
+          "target": "0x2a29cf0"
+        }
+      ]
+    },
+    "paired": {
+      "rva": "0xe40d40",
+      "size": 312,
+      "sha256": "eaf93ec844f9f2463c35c3c7a3c76a8110ad574911861391b160c54e292fff32",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x24",
+          "target": "0x2a29cf0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x59",
+          "target": "0xe43130"
+        },
+        {
+          "kind": "call",
+          "offset": "0xb7",
+          "target": "0xe43130"
+        },
+        {
+          "kind": "call",
+          "offset": "0xcd",
+          "target": "0xe43130"
+        }
+      ]
+    },
+    "type_table": "0x2a29cf0",
+    "map": "0xe43130",
+    "container_ids": 16,
+    "container_count": 28,
+    "container_values": 56,
+    "value_stride": 16,
+    "type_stride": 176,
+    "type_flags": 168,
+    "capped_bit": 5,
+    "cap": 100000
   },
   "resource_table_memo": {
     "upkeep_pass": {

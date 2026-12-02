@@ -49,6 +49,7 @@
 #include "isqrt_exact.hpp"
 #include "asset_read_ahead.hpp"
 #include "combat_capture.hpp"
+#include "modifier_scan.hpp"
 #include "settings_file.hpp"
 #include "dll_files.hpp"
 #include "fleet_power_cache.hpp"
@@ -345,6 +346,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Script watch: the event trigger and event run routines. Its day is the weekly AI's.
     // Map end guard: the merge task's reviewed bytes and the layout the guard walks.
     if((config.features2&smt::bit(smt::Feature2::combat_capture)) && !smt::combat_capture_matches(base,*build)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    if((config.features2&smt::bit(smt::Feature2::modifier_scan)) && !smt::modifier_scan_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     if((config.features2&smt::bit(smt::Feature2::map_end_guard)) && !smt::map_end_guard_matches(base,*build)) {
@@ -835,6 +839,18 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         void* step=base+c.step.rva;
         if(MH_CreateHook(step,reinterpret_cast<void*>(&smt::combat_step_entry),
                          reinterpret_cast<void**>(&smt::original_combat_step))!=MH_OK || MH_QueueEnableHook(step)!=MH_OK)
+            return smt::hook_error;
+    }
+    if(config.features2&smt::bit(smt::Feature2::modifier_scan)) {
+        // Both modifier value lookups answer four ids per step; the paired one still calls the engine's map routine.
+        const auto& s=build->modifier_scan;
+        smt::configure_modifier_scan(base,s);
+        void* general=base+s.general.rva;
+        void* paired=base+s.paired.rva;
+        if(MH_CreateHook(general,reinterpret_cast<void*>(&smt::general_lookup_entry),
+                         reinterpret_cast<void**>(&smt::original_general_lookup))!=MH_OK || MH_QueueEnableHook(general)!=MH_OK ||
+           MH_CreateHook(paired,reinterpret_cast<void*>(&smt::paired_lookup_entry),
+                         reinterpret_cast<void**>(&smt::original_paired_lookup))!=MH_OK || MH_QueueEnableHook(paired)!=MH_OK)
             return smt::hook_error;
     }
     if(config.features&smt::mimalloc_heap) {

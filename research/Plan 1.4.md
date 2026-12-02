@@ -72,6 +72,14 @@ From `Fleet Plan Next.md` (M1) and the fleet upkeep lane (`research/private/Plan
 - **Two lookups scan linearly.** The general modifier value lookup (4.6.1 `0x2d3f00`, 4.6.0 `0x2d3750`: 116 M cycles a day, 33 main) and its ship-size sibling below (109 M a day, 53 main).
 - **The upkeep link.** The fleet upkeep passes (energy, alloys, trade) spend most of their time in the general lookup, which is why upkeep grows faster than ships.
 - **Gain:** together about 225 M cycles a day, 86 on the main thread: **0.6 to 0.8 s a month**.
+- **Built first: `modifier_scan` (exact, on by default).** Both lookups find the id four at a time with SSE2 and then
+  read, cap and add exactly as the engine does; the paired one still calls the engine's map routine once.
+  `tools/modifier_scan.py` requires both listings to equal the reviewed ones on each build. It needs no writer
+  analysis and cannot go stale, because it reads the array afresh on every call.
+- **The O(1) index is the second step, and is held back until its writer census is done.** An index checked only
+  against the array's address and count cannot see an id replaced in place, and an index miss can only be confirmed
+  by a full scan. So the index is exact only once every writer of these arrays is listed and hooked. The census is
+  the next piece of this item; `modifier_scan` takes most of the gain meanwhile.
 - `0xe427f0` (4.6.0 `0xe40d40`) finds a modifier by id with a linear scan of the container's id array.
 - Its cost grew with exponent 1.92 against ships between two saves of the same mods (10 → 109 M cycles a day).
 - An id → slot index, built when the array changes and checked against the array's address and count, returns the same

@@ -77,7 +77,7 @@ FEATURE_SECTIONS = {
     'cursor_path_cache': ['cursor_path_cache', 'weekly_ai'], 'alloc_cache': ['alloc_cache'],
     'mimalloc_heap': ['mimalloc_heap'], 'freed_block_guard': ['mimalloc_heap'],
     'colony_monthly_batch': ['colony_monthly_batch'], 'ship_exp_idle': ['ship_daily', 'weekly_ai'],
-    'ai_ship_regen_weekly': ['ship_daily', 'weekly_ai'], 'fleet_hibernate': ['fleet_hibernate', 'ship_daily', 'weekly_ai'], 'map_end_guard': ['map_end_guard'], 'isqrt_exact': ['isqrt_exact'], 'resource_table_memo': ['resource_table_memo'], 'asset_read_ahead': ['asset_read_ahead'], 'script_watch': ['script_watch'], 'pop_jobs_node_batch': ['pop_jobs_node_batch', 'colony_monthly_batch'], 'combat_capture': ['combat_capture', 'combat_skip_empty'],
+    'ai_ship_regen_weekly': ['ship_daily', 'weekly_ai'], 'fleet_hibernate': ['fleet_hibernate', 'ship_daily', 'weekly_ai'], 'map_end_guard': ['map_end_guard'], 'isqrt_exact': ['isqrt_exact'], 'resource_table_memo': ['resource_table_memo'], 'asset_read_ahead': ['asset_read_ahead'], 'script_watch': ['script_watch'], 'pop_jobs_node_batch': ['pop_jobs_node_batch', 'colony_monthly_batch'], 'combat_capture': ['combat_capture', 'combat_skip_empty'], 'modifier_scan': ['modifier_scan'],
     'modifier_coalesce': ['modifier_cascade_gate', 'weekly_ai', 'game_epoch'], 'flag_simd': ['flag_scan'],
     'flag_expiry_skip': ['flag_scan'], 'ai_weight_cache': ['ai_weight_cache', 'weekly_ai'],
     'logistics_class_cache': ['logistics_class_cache', 'weekly_ai'],
@@ -109,7 +109,7 @@ FIXTURE_TOOLS = [
     ('colony_monthly_batch', 'B'), ('combat_skip_empty', 'A'), ('cursor_path_cache', 'A'), ('flag_scan', 'B'),
     ('fleet_intel_cache', 'A'), ('fleet_kernels', 'A'), ('fleet_power_cache', 'A'), ('fleet_reinforce_throttle', 'A'),
     ('fleet_upgrade_cache', 'A'), ('galaxy_offscreen', 'A'), ('heap_swap', 'A'), ('income_target_rounds', 'A'),
-    ('loader_start', 'B'), ('logistics_cache', 'A'), ('mega_afford_cache', 'A'), ('modifier_cascade_gate', 'B'),
+    ('loader_start', 'B'), ('logistics_cache', 'A'), ('mega_afford_cache', 'A'), ('modifier_cascade_gate', 'B'), ('modifier_scan', 'B'),
     ('numeric_fixes', 'A'), ('path_cache', 'A'), ('pop_jobs_node_batch', 'B'), ('pop_jobs_single_pass', 'B'),
     ('pulse_spread', 'A'), ('render_cap', 'A'), ('save_format', 'B'), ('save_writer', 'B'),
     ('scripted_trigger_cache', 'B'), ('ship_daily', 'A'), ('fleet_hibernate', 'A'), ('spam_guard', 'B'), ('spam_loops', 'B'), ('fleet_ceiling', 'B'), ('map_end_guard', 'A'), ('isqrt_sites', 'A'), ('asset_read_ahead', 'A'), ('threat_cache', 'A'),
@@ -604,7 +604,7 @@ CHECK_TOOLS = {'ai_cadence': ['--output', '{out}/ai_cadence_discovery.json'], 'a
                'ship_daily': ['--output', '{out}/ship_daily_verification.json'],
                'fleet_hibernate': ['--output', '{out}/fleet_hibernate_verification.json'],
                'map_end_guard': [], 'script_watch': [], 'isqrt_sites': ['--output', '{out}/isqrt_sites_discovery.json'], 'combat_capture': [],
-               'asset_read_ahead': ['--output', '{out}/asset_read_ahead_discovery.json'], 'resource_table_memo': []}
+               'asset_read_ahead': ['--output', '{out}/asset_read_ahead_discovery.json'], 'modifier_scan': [], 'resource_table_memo': []}
 SKIP_KEYS = {'note', 'notes', 'status', 'problems', 'executable_sha256', 'game_launched', 'evidence', 'caveat'}
 
 

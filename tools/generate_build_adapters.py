@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, resource_table_memo=2**36)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -2163,6 +2163,31 @@ def check_isqrt_exact(build, g):
         loops.add(loop)
 
 
+# The modifier value lookups (src/modifier_scan.hpp); tools/modifier_scan.py proves every value.
+MODIFIER_SCAN_LAYOUT = ('container_ids', 'container_count', 'container_values', 'value_stride', 'type_stride',
+                        'type_flags', 'capped_bit', 'cap')
+
+
+def check_modifier_scan(build, s):
+    name = f'{build}.modifier_scan'
+    for routine in ('general', 'paired'):
+        check_routine(f'{name}.{routine}', s[routine])
+    hexnum(s['type_table'], f'{name}.type_table')
+    hexnum(s['map'], f'{name}.map')
+    for key in MODIFIER_SCAN_LAYOUT:
+        if not isinstance(s[key], int) or s[key] < 0:
+            raise SystemExit(f'{name}.{key} must be a non-negative integer')
+
+
+def modifier_scan_literal(manifest, mask):
+    if not mask & FEATURES['modifier_scan']:
+        return '{}'
+    s = manifest['modifier_scan']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return ('{' + f'{routine(s["general"])},{routine(s["paired"])},{s["type_table"]},{s["map"]},' +
+            ','.join(str(s[key]) for key in MODIFIER_SCAN_LAYOUT) + '}')
+
+
 def isqrt_exact_literal(manifest, mask):
     if not mask & FEATURES['isqrt_exact']:
         return '{}'
@@ -2572,6 +2597,10 @@ def load(path):
         check_asset_read_ahead(build, manifest['asset_read_ahead'])
     elif 'asset_read_ahead' in manifest:
         raise SystemExit(f'{build}: texture read-ahead data present while the feature is not qualified')
+    if mask & FEATURES['modifier_scan']:
+        check_modifier_scan(build, manifest['modifier_scan'])
+    elif 'modifier_scan' in manifest:
+        raise SystemExit(f'{build}: modifier scan data present while the feature is not qualified')
     # The freed-block guard lives inside the mimalloc heap hooks and hooks nothing of its own.
     if mask & FEATURES['freed_block_guard'] and not mask & FEATURES['mimalloc_heap']:
         raise SystemExit(f'{build}.freed_block_guard: needs mimalloc_heap qualified (it serves blocks inside its hooks)')
@@ -2756,6 +2785,7 @@ def adapter_header(manifest, mask):
               f'    {isqrt_exact_literal(manifest, mask)},',
               f'    {combat},',
               f'    {asset_read_ahead_literal(manifest, mask)},',
+              f'    {modifier_scan_literal(manifest, mask)},',
               f'    {resource_table_memo_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'

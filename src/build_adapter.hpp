@@ -257,6 +257,17 @@ struct ColonyBatchLayout {
 // the instructions. Empty when the build does not offer it.
 struct PopJobsNodeLayout { Routine rebuild; Routine promotions; std::uintptr_t source_site=0, created_site=0; std::uint32_t call_length=0; };
 
+// Modifier value lookups (feature modifier_scan; modifier_scan.hpp): the general lookup (container, out, id) and the
+// paired one (owner, out, container, id), the type table global and the map routine the paired one calls (RVAs),
+// then the container's id array, count and value array, a value entry's stride, the type table's entry stride, flags
+// offset and capped bit, and the cap. tools/modifier_scan.py checks each against the reviewed listings.
+struct ModifierScanLayout {
+    Routine general; Routine paired;
+    std::uintptr_t type_table_rva=0, map_rva=0;
+    std::size_t container_ids=0, container_count=0, container_values=0, value_stride=0, type_stride=0, type_flags=0;
+    std::uint32_t capped_bit=0; std::int64_t cap=0;
+};
+
 // Flag scan (features flag_simd and flag_expiry_skip; flag_scan.hpp): the has-flag trigger's evaluator and the
 // flag container's daily update, each hooked by its own feature. Then the trigger's dynamic-flag quad word, its
 // 16-bit flag id and the table offset of its container virtual, and the container's id array, count and days array.
@@ -740,6 +751,9 @@ struct BuildAdapter {
     // step and the indirect call sites of the routines it reaches; proven by tools/combat_capture.py.
     struct { Routine step; const CombatSite* sites=nullptr; std::size_t site_count=0; } combat_capture;
     AssetReadAheadLayout asset_read_ahead;
+    // Modifier value lookups (feature modifier_scan, second mask word; modifier_scan.hpp): proven by
+    // tools/modifier_scan.py against the reviewed listings.
+    ModifierScanLayout modifier_scan;
     // Resource table memo (feature resource_table_memo, second mask word; resource_table_memo.hpp).
     ResourceTableMemoLayout resource_table_memo;
 };

@@ -5,6 +5,12 @@ public release.
 
 ## 1.4 (unreleased)
 
+- **Faster modifier lookups (`modifier_scan`, on by default, exact).** Ships, planets, pops and countries look up their
+  modifiers' values through two engine routines that check one modifier per step. Heavily modded games carry long
+  modifier lists, and fleet upkeep alone looks them up for every ship on every economy update. Both routines now check
+  four modifiers per step, then read, cap and add the value exactly as the engine does. A test runs the engine's own
+  routines against them on both supported builds. Details: `research/Plan 1.4.md`, item 2.
+
 - **The resource table memo (`resource_table_memo`, off by default).** Every economy update applies each ship's upkeep
   and second tables to its owner's budget. 85% of that time is one step, the economic category's modifiers read from
   the ship's modifier list. Ships of one design in one fleet usually repeat it exactly. The step's result is now

@@ -167,6 +167,8 @@ try {
     Invoke-RecordedTest 'exact square root: every square root loop of the build run at its own address against its thunk, every register and flag equal; the thunk exact below 2^24, on 10^8 random values and the edges; loop against thunk timed' "$out\isqrt_exact_test.exe" @($BuildId, "$FixtureDirectory\isqrt_exact.bin") 'isqrt_exact'
     # Combat capture: the diagnostic's trap, call emulation and write watch on generated code (all five site forms).
     Invoke-RecordedTest 'combat capture: five call site forms trap only inside the step, reach their targets and are logged; watched writes land and are logged' "$out\combat_capture_test.exe" @() 'combat_capture'
+    # Modifier value lookups: both engine routines, plain and hooked, over random and mutated containers (modifier_scan.bin).
+    Invoke-RecordedTest 'modifier scan: both engine modifier lookups, plain and hooked, equal over random, duplicate, absent, mapped and capped ids and mutated containers' "$out\modifier_scan_test.exe" @($BuildId, "$FixtureDirectory\modifier_scan.bin") 'modifier_scan'
     # Spam guard retry loops: fixture from tools\spam_loops.py --fixture (the engine's four control runs and their routines).
     Invoke-RecordedTest 'spam guard retry loops: ten calls that run out trip a call site, cut to 2 tries through the engine''s exhaustion branch, lifted by a goal or a load; cut = off only observes; the engine''s four runs hooked equal plain' "$out\spam_loops_test.exe" @($BuildId, "$FixtureDirectory\spam_loops.bin") 'spam_guard'
     # Fleet ceiling: fixture from tools\fleet_ceiling.py --fixture (the queue command's execute and the buildable type functions).

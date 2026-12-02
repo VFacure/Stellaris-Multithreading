@@ -65,6 +65,8 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("asset_read_ahead",), "asset_read_ahead.texture_load"),
     (("combat_capture",), "combat_capture.step"),
     (("resource_table_memo",), "resource_table_memo.upkeep_step"), (("resource_table_memo",), "resource_table_memo.second_step"),
+    (("modifier_scan",), "modifier_scan.general"),
+    (("modifier_scan",), "modifier_scan.paired"),
     (("spam_guard",), "spam_guard.ethics_repair.entry"), (("spam_guard",), "spam_guard.ethics_repair.pass_routine"),
     (("mimalloc_heap",), "mimalloc_heap.malloc_base"), (("mimalloc_heap",), "mimalloc_heap.calloc_base"),
     (("mimalloc_heap",), "mimalloc_heap.realloc_base"), (("mimalloc_heap",), "mimalloc_heap.free_base"),

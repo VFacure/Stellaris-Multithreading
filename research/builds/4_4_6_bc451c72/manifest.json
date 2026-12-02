@@ -813,6 +813,12 @@
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
     },
+    "modifier_scan": {
+      "bit": 34359738368,
+      "word": 2,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
     "resource_table_memo": {
       "bit": 68719476736,
       "word": 2,
