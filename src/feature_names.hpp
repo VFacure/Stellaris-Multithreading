@@ -42,9 +42,12 @@ inline constexpr FeatureSet evidence_gated_features=FeatureSet{Feature2::piece_r
 // Features a fresh install leaves off by the 1.4 release decision: render_cap (the player sees a capped frame rate),
 // define_tuning (it changes the game for the player's empire too, for a gain never measured), asset_read_ahead (an
 // unmeasured gain for an extra thread inside the engine's file system) and mimalloc_heap (measured about 11% slower on
-// a 61-mod save, and the engine bugs behind every load crash found so far surfaced under it). Each stays available in
-// the settings file.
-inline constexpr FeatureSet release_off_features=FeatureSet{render_cap|define_tuning|mimalloc_heap}|Feature2::asset_read_ahead;
+// a 61-mod save, and the engine bugs behind every load crash found so far surfaced under it), and piece_projects (a
+// race with the engine during new games: a situation ended on a split worker runs the engine's modifier cascade, which
+// grows an id set other threads write, and the Windows heap caught a double free). Each stays available in the settings
+// file.
+inline constexpr FeatureSet release_off_features=FeatureSet{render_cap|define_tuning|mimalloc_heap}|Feature2::asset_read_ahead|
+                                                 Feature2::piece_projects;
 // Features the settings file the installer writes does not list unless they are on: the developer tools and the
 // features still waiting for evidence. A player or a tester who adds one by hand still gets it: the reader accepts
 // every name in feature_names.

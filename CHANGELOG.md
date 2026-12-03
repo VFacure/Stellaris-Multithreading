@@ -30,6 +30,10 @@ All three are exact: the numbers are the engine's.
     live game confirms it. Off, the watch is the events-only watch of 1.3.
 
 - **Release defaults reviewed for risk.**
+  - `piece_projects` is off by default: a race with the engine during new games. Run on our worker threads, the
+    projects piece can end a situation, whose modifier changes reach a set the engine writes from other threads at
+    the same time. Under the Windows heap that showed as heap corruption in new games (3 crashes in 6 starts with it
+    on). It can still be turned on.
   - `render_cap` (you would see the capped frame rate), `define_tuning` (it changes the game for your empire too, for a
     gain not yet measured) and `asset_read_ahead` (its gain is not measured) now start off. Each can still be turned on.
   - `mimalloc_heap` now starts off too: measured on a 61-mod save from 2275, the game ran about 11% slower with it

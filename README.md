@@ -10,9 +10,9 @@ handful of engine operations that repeat for nothing are cut short. It changes n
 - **Stellaris 4.6.1 (Corona Borealis, 419c) and 4.6.0 (3d1a)**, the Steam Windows 64-bit builds. The exact executable is
   checked.
 - **Single player.** In a multiplayer session it switches every feature off by itself.
-- **On by default, nothing to configure.** Four settings start off: `render_cap` (you would see it), `define_tuning`
-  and `asset_read_ahead` (their gain is not measured yet), and `mimalloc_heap` (measured slower). Each can be turned
-  on in `stellaris_mt.ini`.
+- **On by default, nothing to configure.** Five settings start off: `render_cap` (you would see it), `define_tuning`
+  and `asset_read_ahead` (their gain is not measured yet), `mimalloc_heap` (measured slower) and `piece_projects` (a
+  race with the engine during new games). Each can be turned on in `stellaris_mt.ini`.
 
 **Find which mods slow your game:** [profiler/](profiler/) is a separate tool in this repository. It runs the game's own
 script profiler and ranks your mods, and their scripts, by the game time they cost.
@@ -118,7 +118,7 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | Setting | What it changes | How it helps |
 |---|---|---|
 | `research_split` | The AI empires' research speed is computed for all of them at once, on the worker threads, at the start of the day. | A daily cost that ran empire by empire on the main thread now runs in parallel. |
-| `piece_projects`, `piece_diplomacy` | Two whole pieces of each AI empire's daily update (special projects, diplomacy) run for every empire on the worker threads. | More of the daily update leaves the main thread. |
+| `piece_diplomacy` | A whole piece of each AI empire's daily update (diplomacy) runs for every empire on the worker threads. | More of the daily update leaves the main thread. |
 | `save_split` | The parts of a save that can be written independently are written in parallel and joined in order. | Saving and autosaving pause the game for less time; the save file is the same. |
 | `fleet_parallel_grain` | The ships' micro update hands one fleet per work item to the engine's thread pool. | The cores share the work evenly instead of one core getting a long run of big fleets. |
 | `economic_batch` | The economy's parallel loop runs through a wrapper that can tune its chunk size. | Lets the engine's own parallel economy pass balance better. |
@@ -163,6 +163,7 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `path_day_cache`, `path_keep_days` | AI fleet paths are kept for the day, then across days until something on the route changes (borders, hyperlanes, storms, relations). | Pathfinding for AI fleets, a big late-game cost, runs far less often. |
 | `alloc_cache` | Each thread keeps its last freed large blocks and hands them out again. | Fewer trips into the memory allocator, and the memory is still warm in the cache. |
 | `mimalloc_heap` | **Off by default.** The game's memory allocator is replaced by mimalloc for new blocks. | Measured about 11% slower on a 61-mod late game in 1.4 testing, and the engine bugs behind every load crash found so far showed up only with it, so it stays off. |
+| `piece_projects` | **Off by default.** The special projects piece of each AI empire's daily update runs for every empire on the worker threads. | A race with the engine during new games: a situation ended on a worker changes modifiers in a set the engine writes from other threads, and under the Windows heap new games crashed with heap corruption. |
 | `save_fast_writer`, `save_fast_format` | Save text and numbers are written by direct code instead of the generic runtime routines; the save is byte for byte the same. | Faster saves and autosaves. |
 | `define_tuning` | **Off by default.** Three engine settings get cheaper values in memory: how often triggered modifiers update, how often automated fleets search, and how readily pops change jobs. A mod that sets them keeps its values. | Less periodic work, with no file changed. |
 

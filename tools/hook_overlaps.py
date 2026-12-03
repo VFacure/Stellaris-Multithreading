@@ -34,7 +34,7 @@ INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
 EVIDENCE_GATED = {"piece_research", "piece_detection", "ships_monthly", "lod_cold_regions"}
 # Off in a fresh install by the 1.4 release decision (feature_names.hpp, release_off_features).
-RELEASE_OFF = {"render_cap", "define_tuning", "asset_read_ahead", "mimalloc_heap"}
+RELEASE_OFF = {"render_cap", "define_tuning", "asset_read_ahead", "mimalloc_heap", "piece_projects"}
 PROLOGUE = 16  # MinHook relocates up to the first instructions covering 5 bytes; 16 bounds any x64 prologue it copies.
 
 # The features that listen to the game epoch (extension.cpp's epoch_listeners; src/game_epoch.hpp).
