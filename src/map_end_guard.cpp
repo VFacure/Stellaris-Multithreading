@@ -8,6 +8,7 @@
 
 namespace smt {
 MergeTask original_merge_task = nullptr;
+void (*merge_task_observer)() = nullptr;
 
 namespace {
 MapEndLayout active{};
@@ -57,6 +58,7 @@ std::size_t guard_merge_task(void* task, std::uint32_t index, const MapEndLayout
 }
 
 std::uintptr_t merge_task_entry(void* task, void* index, void* r8, void* r9) {
+    if (const auto observe = merge_task_observer) observe();
     const auto item = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(index));   // the engine reads edx
     if (const std::size_t restored = guard_merge_task(task, item, active, image_lo, image_hi)) {
         const std::uint64_t before = repairs.fetch_add(restored, std::memory_order_relaxed);

@@ -38,6 +38,8 @@ All three are exact: the numbers are the engine's.
     installed only with `mimalloc_heap`, so turning the allocator off also dropped them. A new modded game then
     corrupted the Windows heap (a double free in one of the engine's id sets). Both now install whatever the heap, and
     a test checks it.
+    `stellaris_mt.log` shows them: a `race guards: installed` line at start, then a line every 30 game days with what
+    they did (trigger instances built under the lock, modifier links cleared, id set end markers repaired).
   - The developer tools and the features still waiting for in-game evidence are no longer listed in the settings file
     (they stay available to testers who add them by hand).
   - `stellaris_mt_script.log` is rotated at 5 MB into `stellaris_mt_script.previous.log`, so it no longer grows without

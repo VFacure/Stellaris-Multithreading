@@ -40,6 +40,9 @@ using MergeTask = std::uintptr_t (*)(void*, void*, void*, void*);
 extern MergeTask original_merge_task;
 // The detour: guards the item's tables, then runs the engine's task with its arguments unchanged.
 std::uintptr_t merge_task_entry(void* task, void* index, void* r8, void* r9);
+// Called at the start of each merge task item, on the engine's thread (the race guards' 30-day report uses it); null:
+// nothing.
+extern void (*merge_task_observer)();
 // The layout and the executable's address range, before the hook is enabled.
 void configure_map_end_guard(const MapEndLayout& layout, std::uintptr_t image_begin, std::uintptr_t image_end) noexcept;
 

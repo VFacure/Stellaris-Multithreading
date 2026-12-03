@@ -48,6 +48,15 @@ def problems(text: str) -> list[str]:
             found.append(f'{needle}: not inside if(heap_guards)')
         if any('mimalloc_heap' in c for c in conds):
             found.append(f'{needle}: inside a block that depends on mimalloc_heap')
+    # The multiplayer latch keeps the guard hooks on (it turns every other hook off).
+    latch = text[text.find('static bool latch_shut_down'):text.find('// The version of this DLL')]
+    for routine in ('heap.instance_build', 'heap.instance_release', 'heap.value_release'):
+        at = latch.find(routine)
+        if at < 0 or not any(c.strip() == 'heap_guards' for c in enclosing_conditions(latch, at)):
+            found.append(f'the latch does not keep {routine} under heap_guards')
+    # The 30-day report runs from the merge task.
+    if 'smt::merge_task_observer=&report_guards;' not in text:
+        found.append('the race guard report is not attached to the merge task')
     m = re.search(r'heap_guards=([^;]*);', text)
     if not m:
         found.append('heap_guards is never set')

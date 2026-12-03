@@ -47,6 +47,7 @@
 #include "script_watch_mods.hpp"
 #include "script_sampler.hpp"
 #include "map_end_guard.hpp"
+#include "guard_report.hpp"
 #include "isqrt_exact.hpp"
 #include "asset_read_ahead.hpp"
 #include "combat_capture.hpp"
@@ -159,6 +160,24 @@ static bool link_written=false;
 // guard engine races (instance_lock.hpp, modifier_links.hpp), not the allocator, so they are installed whenever the
 // build offers their routines with their reviewed bytes, whichever heap the game uses.
 static bool heap_guards=false;
+// Their report (guard_report.hpp): one line at start, then one every 30 game days, written from map_end_guard's merge
+// task on the engine's thread (one thread at a time). Not from the latch's thread: reading the game's day there could
+// meet a game state being freed.
+static smt::GuardReport guard_report;
+static SRWLOCK guard_report_lock=SRWLOCK_INIT;
+static unsigned char* guard_base=nullptr;
+static const smt::WeeklyAiLayout* guard_weekly=nullptr;
+static void report_guards() {
+    if(!guard_base || !guard_weekly || !guard_weekly->game_state_global_rva) return;
+    if(!TryAcquireSRWLockExclusive(&guard_report_lock)) return;
+    const auto lock=smt::instance_lock_counts();
+    const auto links=smt::modifier_link_counts();
+    const smt::GuardTotals now{lock.calls,lock.contended,lock.timeouts,links.passes,links.links,links.skipped,
+                               smt::map_end_repairs()};
+    char line[400];
+    if(guard_report.tick(smt::engine_day(guard_base,*guard_weekly),now,line,sizeof line)) smt::append_dll_log(line);
+    ReleaseSRWLockExclusive(&guard_report_lock);
+}
 
 static bool latch_shut_down(void*) {
     static bool hooks_off=false,defines_back=false,patches_back=false;
@@ -606,6 +625,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         }
         smt::arm_multiplayer_guard(base,build->multiplayer);
     }
+    // Nothing requested: the game runs untouched, the race guards included. They guard engine races our features open
+    // (the engine alone runs clean on the Windows heap), and "everything off" stays the vanilla baseline to compare with.
     if(!config.requested()) { InterlockedExchange(&initialization,0); return smt::ok; }
     HMODULE pinned;
     // The DLL stays resident until process exit. No unsafe hot-unload path.
@@ -865,6 +886,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         const auto& g=build->map_end_guard.layout;
         const std::uintptr_t image=reinterpret_cast<std::uintptr_t>(base);
         smt::configure_map_end_guard({g.context,g.head,g.chain,g.stride,g.slots,g.mask,g.extra},image,image+build->image_size);
+        guard_base=base;
+        guard_weekly=&build->weekly_ai;
+        smt::merge_task_observer=&report_guards;
         void* merge=base+build->map_end_guard.merge_task.rva;
         if(MH_CreateHook(merge,reinterpret_cast<void*>(&smt::merge_task_entry),
                          reinterpret_cast<void**>(&smt::original_merge_task))!=MH_OK || MH_QueueEnableHook(merge)!=MH_OK)
@@ -926,6 +950,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             return smt::hook_error;
         const smt::MidHookSpec link_spec=smt::modifier_links_pass_spec(base,heap);
         if(!smt::prepare_mid_hooks(&link_spec,1,&link_hook)) return smt::hook_error;
+    }
+    {
+        char line[200];
+        smt::guard_installed_line(heap_guards,heap_guards,(config.features2&smt::bit(smt::Feature2::map_end_guard))!=0,
+                                  line,sizeof line);
+        smt::append_dll_log(line);
     }
     if(config.features&smt::fleet_intel_cache) {
         const auto& intel=build->fleet_intel_cache;
