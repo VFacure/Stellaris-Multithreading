@@ -5,6 +5,7 @@
 #include "weekly_ai.hpp"
 #include <atomic>
 #include <cstring>
+#include "feature_activity.hpp"
 
 namespace smt {
 ThreatSum original_threat_sum = nullptr;
@@ -14,7 +15,7 @@ namespace {
 const unsigned char* image = nullptr;
 WeeklyAiLayout weekly{};
 ThreatCacheLayout bound{};
-std::atomic<std::uint64_t> hits{0}, misses{0};
+std::atomic<std::uint64_t> hits{0}, misses{0}, passed{0};
 
 template <class T> T load(const unsigned char* at) noexcept { T v; std::memcpy(&v, at, sizeof v); return v; }
 
@@ -66,8 +67,10 @@ void configure_threat_cache(const unsigned char* base, const WeeklyAiLayout& w, 
 
 std::int64_t* threat_sum(std::int64_t* out, void* system, void* country, std::int32_t mode, std::uintptr_t caller) {
     if (!image || !out || !system || !country || !reviewed_site(caller) || !parallel_work_allowed() ||
-        !country_is_ai(static_cast<const unsigned char*>(country), weekly))
+        !country_is_ai(static_cast<const unsigned char*>(country), weekly)) {
+        passed.fetch_add(1, std::memory_order_relaxed);
         return original_threat_sum(out, system, country, mode);
+    }
     const std::int64_t day = game_day_key(image, weekly);
     if (!day) return original_threat_sum(out, system, country, mode);
     const auto s = load<std::uint32_t>(static_cast<const unsigned char*>(system) + bound.system_id_offset);
@@ -94,4 +97,19 @@ std::size_t threat_cache_slot(std::uint32_t system_id, std::uint32_t country_id,
 
 std::uint64_t threat_cache_hits() noexcept { return hits.load(std::memory_order_relaxed); }
 std::uint64_t threat_cache_misses() noexcept { return misses.load(std::memory_order_relaxed); }
+}
+
+// The 30-day activity summary (feature_activity.hpp): the cache's own counts.
+namespace smt {
+namespace {
+void read_threat_activity(std::uint64_t (&out)[activity_slots]) noexcept {
+    out[0] = hits.load(std::memory_order_relaxed);
+    out[1] = misses.load(std::memory_order_relaxed);
+    out[2] = passed.load(std::memory_order_relaxed);
+}
+ActivityCounter threat_activity{"ai_threat_day_cache", Feature2::ai_threat_day_cache,
+                                {{activity_work, "answered from the day's memory"}, {activity_work, "computed and kept"},
+                                 {activity_declined, "another call site, a human country or multiplayer"}},
+                                &read_threat_activity};
+}
 }

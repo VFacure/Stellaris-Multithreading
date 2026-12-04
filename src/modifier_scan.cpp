@@ -2,6 +2,7 @@
 #include "build_guard.hpp"
 #include <cstring>
 #include <emmintrin.h>
+#include "feature_activity.hpp"
 
 namespace smt {
 GeneralLookup original_general_lookup = nullptr;
@@ -60,9 +61,19 @@ bool modifier_scan_routines_match(const unsigned char* base, const BuildAdapter&
            expected_code(base + s.paired.rva, s.paired.size, s.paired.sha256);
 }
 
+// The 30-day activity summary (feature_activity.hpp). Both detours answer every call the engine makes to its two
+// routines, so the evidence is that each routine's entry still leads to its detour, read at each summary: counting
+// on these paths, the hottest the DLL has, would cost a share of what the scan saves.
+namespace {
+ActivityCounter activity{"modifier_scan", Feature2::modifier_scan,
+                         {{activity_in_place, "single lookup answered here"}, {activity_in_place, "paired lookup answered here"}}};
+}
+
 void configure_modifier_scan(const unsigned char* base, const ModifierScanLayout& layout) noexcept {
     image = base;
     scan = layout;
+    activity.watch(0, base + layout.general.rva, reinterpret_cast<const void*>(&general_lookup_entry));
+    activity.watch(1, base + layout.paired.rva, reinterpret_cast<const void*>(&paired_lookup_entry));
 }
 
 std::int64_t* general_lookup_entry(const void* container, std::int64_t* out, std::int32_t id) {

@@ -88,19 +88,45 @@ the layout above holds on each build the tool accepts: 4.6.0 and 4.6.1. The tool
 - it has no breakdown;
 - the script profiler is off;
 - the game is single player;
-- its category was proven at its first use (below);
+- its category was proven at its first use, and, for a category with triggered rules, the ship's list holds none of
+  their modifier ids (below);
 - every input above equals a remembered call's: the step, the category, the multiplier, the clamp, the vector's
   values, and the ship's modifier ids and values. They are compared in full; a hash only finds the candidate.
 
 **The per-category decision.** It is made once per category and step, the first time the economy uses that category;
-the game's database is loaded by then and fixed after. A category is answered from memory only when neither it nor any
-parent the step visits has a rule of the kind that step consults (kind 2 for upkeep, kind 1 for the second table).
-- **Why that rule.** Such a rule is a triggered modifier (`triggered_upkeep_modifier` and its siblings in
+the game's database is loaded by then and fixed after. It looks at the rules of the kind that step consults (kind 2 for
+upkeep, kind 1 for the second table) in the category and every parent the step visits.
+- **Why the rules matter.** Such a rule is a triggered modifier (`triggered_upkeep_modifier` and its siblings in
   `common/economic_categories`). Its trigger reads the ship's scope, which is not among the inputs above.
-- **Refused categories always run the engine.** A mod that adds a triggered upkeep modifier to a ship category is one.
+- **When a trigger can run [E].** Only after one of its rule's modifier ids is found in the ship's list with a value
+  other than 0. A rule holds its own id (`+0x134`) and an id pair per resource (`+0x48`, eight bytes per resource
+  index). The category's own rules go through `0x463800` [`0x464180`] (the rule id) and `0x463ac0` [`0x464440`] (a
+  pair entry, the rule pass with the pair's first id, the add pass with its second). The parents' rules are checked
+  inline, in the parent pass [`0x462acf`, the rule id] and the add pass [`0x4631f7`, the second id]. Each scans the
+  ship's list for the id, reads its value (capped where the definition says so) and returns at once when the id is
+  absent or the value is 0. The trigger (`+0x58`, virtual slot +8) is called only past that point. The second step's
+  routines are the same instructions with kind 1 (`+0x128`, count `+0x134`) and the second table's flag bits.
+- **No triggered rule:** answered from memory.
+- **Triggered rules:** the decision reads, once, every modifier id they wait for: each rule's own id and its pair for
+  each resource the vector holds, at the indices the engine reads (the resource database's first `count` resources).
+  A call whose list holds none of them runs no trigger, so its step reads nothing outside the key, and it is the
+  memo's. A call whose list holds one runs the engine, and nothing is remembered.
+  - **The check runs on a miss alone.** The key holds the list's ids in full, so a remembered entry, stored only for a
+    list that held none, can only be found again by such a list.
+  - **Reading the ids.** Through `ReadProcessMemory`, so an unreadable field refuses the category instead of faulting.
+    A category whose ids cannot be read, or that holds a value that cannot be a modifier id, always runs the engine.
+  - **The counts.** The rule pass visits the resources by the vector's count, the add pass by the scratch vector's. The
+    ids were read for one count, so a call whose two counts differ from it runs the engine.
 - **Logging.** Every decision goes to `stellaris_mt.log` once, for example
-  `resource_table_memo: upkeep table, category ships: answered from memory (no triggered rule)` or
-  `... category mod_ships: refused, 2 triggered rule(s) in it or its parents can read the ship`.
+  `resource_table_memo: upkeep table, category ships: answered from memory (no triggered rule)`,
+  `... category ships: answered from memory when the ship's list holds none of the 37 modifier ids its 4 triggered
+  rule(s) wait for (they can read the ship)`, or
+  `... category mod_ships: refused, 2 triggered rule(s) in it or its parents can read the ship and their modifier ids
+  cannot be read`.
+- **Why it changed (2026-12-04).** The first version refused every category with a triggered rule. In the 63-mod,
+  800-star test (2200 to 2275), the playset's `ships`, `ship_components` and `ship_sections` categories each have 4
+  or 5 triggered rules, so 92% of the steps fell in refused categories and the memo answered 0.5% to 8%. In the
+  categories it could take, it answered 66% (early) to 98% (late) of calls from memory.
 
 **A floor on the hit rate.** A miss costs a little more than the engine's step alone (about 10%, below). So if a category
 is answered from memory less than 40% of the time on a thread after 4,096 calls, that thread stops remembering it until
@@ -115,8 +141,9 @@ it is dropped when full and when another game loads.
   stored under that.
 - **On a lookup**, the inputs are hashed and compared where the engine keeps them; they are copied only on a miss.
 
-**Log.** Every 30 game days, `stellaris_mt.log` gets a line: steps seen, the share answered from memory, the calls in
-refused categories, and the calls from elsewhere.
+**Log.** Every 30 game days, `stellaris_mt.log` gets a line: steps seen, the share answered from memory, the calls whose
+list held a triggered rule's modifier, the calls in refused categories, and the calls from elsewhere. The shared
+activity summary (`feature_activity.hpp`) prints the same totals.
 
 ## Tests
 
@@ -125,9 +152,10 @@ refused categories, and the calls from elsewhere.
 its loaded callee and anything else to a trap.
 
 **The world it builds:**
-- five categories: `ships` under `country`, and `lone`, all without triggered rules; `mod_ships`, with triggered
-  upkeep and second-table rules whose triggers read the scope (as a mod adds them); and `mod_child`, a plain category
-  under `mod_ships`;
+- six categories: `ships` under `country`, and `lone`, all without triggered rules; `mod_ships`, with triggered
+  upkeep and second-table rules whose triggers read the scope (as a mod adds them); `mod_child`, a plain category
+  under `mod_ships`; and `mod_broken`, whose rules have no id pairs to read (its flags keep the engine's steps away
+  from them);
 - 24 modifier list shapes, at equal content but different addresses;
 - random vectors and multipliers.
 
@@ -135,8 +163,12 @@ its loaded callee and anything else to a trap.
 1. **Plain.** 1,000 calls through a stand-in of the reviewed call site (500 inputs, then each again under another
    scope). Triggers run only in the modded categories, and only for lists holding a rule's modifier.
 2. **Hooked.** The same 1,000 calls behind the production hooks through MinHook. Every vector equals the plain run's.
-   Repeats in the three plain categories are answered from memory. Every call in `mod_ships` and `mod_child` is refused
-   and runs the engine. Each category's decision is logged once per step, the refusals with their rule count.
+   - Every call that runs a trigger in the plain run runs the same triggers behind the hooks: none is answered from
+     memory. Since the repeats run under another scope, a trigger answered from memory would also change the vector.
+   - Repeats are answered from memory, in `mod_ships` and `mod_child` too.
+   - At least one call has a rule's modifier in its list and runs the engine, and no more do than hold one.
+   - Every call in `mod_broken` is refused.
+   - Each category's decision is logged once per step: the modded ones with their rules' ids, `mod_broken` as refused.
 3. **Mutations.** 200 inputs with one value, one id or one vector element changed miss and equal the engine.
 4. **Bypasses.** A call from another site, and a call with the profiler flag raised, run the engine.
 5. **The floor.** 5,000 never-repeating calls in one category: the category goes cold after 4,096 calls, that is

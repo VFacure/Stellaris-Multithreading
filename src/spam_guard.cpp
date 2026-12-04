@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <utility>
+#include "feature_activity.hpp"
 
 namespace smt {
 namespace {
@@ -728,5 +729,27 @@ SpamOperation ethics_repair_operation(const EthicsRepairLayout& l, const std::in
     op.stop = &ethics_stop;
     op.skip_result = 0;
     return op;
+}
+}
+
+// The 30-day activity summary (feature_activity.hpp): every guarded operation's totals added up. The guard's job is to
+// watch; a trip is the rare case it exists for.
+namespace smt {
+namespace {
+void read_spam_activity(std::uint64_t (&out)[activity_slots]) noexcept {
+    for (std::size_t i = 0; i < spam_operation_capacity; ++i) {
+        const SpamTotals t = spam_totals(i);
+        out[0] += t.calls;
+        out[1] += t.trips;
+        out[2] += t.cut_calls;
+        out[3] += t.skipped;
+        out[4] += t.held_back;
+    }
+}
+ActivityCounter spam_activity{"spam_guard", Feature2::spam_guard,
+                              {{activity_work, "guarded calls watched"}, {activity_work, "trips"},
+                               {activity_work, "cut calls"}, {activity_work, "runs skipped"},
+                               {activity_other, "passes held back"}},
+                              &read_spam_activity};
 }
 }

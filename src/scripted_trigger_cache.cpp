@@ -6,6 +6,7 @@
 #include <cstring>
 #include <memory>
 #include <new>
+#include "feature_activity.hpp"
 
 namespace smt {
 ScriptedTriggerEvaluate original_scripted_trigger = nullptr;
@@ -97,5 +98,21 @@ bool scripted_trigger_entry(const void* trigger, void* scope) {
 ScriptedTriggerCounts scripted_trigger_counts() noexcept {
     const auto total = [](Counter counter) { return totals[counter].load(std::memory_order_relaxed) + pending[counter]; };
     return {total(remembered), total(evaluated), total(passed)};
+}
+}
+
+// The 30-day activity summary (feature_activity.hpp): the cache's own counts.
+namespace smt {
+namespace {
+void read_trigger_cache_activity(std::uint64_t (&out)[activity_slots]) noexcept {
+    const ScriptedTriggerCounts c = scripted_trigger_counts();
+    out[0] = c.remembered;
+    out[1] = c.evaluated;
+    out[2] = c.passed;
+}
+ActivityCounter trigger_cache_activity{"scripted_trigger_cache", Feature2::scripted_trigger_cache,
+                                       {{activity_work, "answered from memory"}, {activity_work, "evaluated and kept"},
+                                        {activity_declined, "scope without a key"}},
+                                       &read_trigger_cache_activity};
 }
 }

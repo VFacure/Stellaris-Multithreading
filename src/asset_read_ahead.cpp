@@ -9,6 +9,7 @@
 #include <cstring>
 #include <new>
 #include <unordered_set>
+#include "feature_activity.hpp"
 
 namespace smt {
 namespace {
@@ -24,6 +25,11 @@ SRWLOCK list_lock = SRWLOCK_INIT;
 std::vector<std::string>* start_paths = nullptr;
 std::unordered_set<std::string>* known = nullptr;
 volatile long started = 0;
+// The 30-day activity summary (feature_activity.hpp): files read ahead at start (none in the first session, which only
+// records), paths recorded for the next start, and the files it could not read.
+ActivityCounter activity{"asset_read_ahead", Feature2::asset_read_ahead,
+                         {{activity_work, "texture files read ahead"}, {activity_work, "paths recorded for the next start"},
+                          {activity_declined, "no longer found"}, {activity_declined, "too large"}}};
 volatile long stop_requested = 0;
 
 // Main-thread load times, summed per minute of wall clock.
@@ -40,6 +46,7 @@ void note_path(const char* path, std::size_t length) noexcept {
     AcquireSRWLockExclusive(&list_lock);
     try {
         if (known && known->size() < asset_list_limit && known->emplace(path, length).second) {
+            activity.add(1);
             char line[300];
             std::memcpy(line, path, length);
             line[length] = 0;
@@ -73,6 +80,9 @@ DWORD WINAPI read_ahead_thread(void*) {
     } catch (...) {
     }
     SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
+    activity.add(0, r.files);
+    activity.add(2, r.missing);
+    activity.add(3, r.skipped);
     char line[300];
     std::snprintf(line, sizeof line, "asset read-ahead: %zu of %zu texture files, %.1f MB in %.1f s on a background thread; %zu no longer "
                   "found, %zu too large%s%s", r.files, start_paths->size(), static_cast<double>(r.bytes) / 1048576.0,

@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include "feature_activity.hpp"
 
 namespace smt {
 MergeTask original_merge_task = nullptr;
@@ -14,6 +15,10 @@ namespace {
 MapEndLayout active{};
 std::uintptr_t image_lo = 0, image_hi = 0;
 std::atomic<std::uint64_t> repairs{0};
+// The 30-day activity summary (feature_activity.hpp): merge tasks checked, and end markers restored (the rare case the
+// guard exists for).
+ActivityCounter activity{"map_end_guard", Feature2::map_end_guard,
+                         {{activity_work, "merge tasks checked"}, {activity_work, "end markers restored"}}};
 constexpr std::uint64_t logged_repairs = 16;   // the first repairs get a line each; later ones only count
 constexpr std::size_t chain_limit = 1u << 20;  // a chain longer than this is not walked further
 
@@ -60,7 +65,9 @@ std::size_t guard_merge_task(void* task, std::uint32_t index, const MapEndLayout
 std::uintptr_t merge_task_entry(void* task, void* index, void* r8, void* r9) {
     if (const auto observe = merge_task_observer) observe();
     const auto item = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(index));   // the engine reads edx
+    activity.add(0);
     if (const std::size_t restored = guard_merge_task(task, item, active, image_lo, image_hi)) {
+        activity.add(1, restored);
         const std::uint64_t before = repairs.fetch_add(restored, std::memory_order_relaxed);
         if (before < logged_repairs) {
             char line[200];

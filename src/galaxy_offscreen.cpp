@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstring>
 #include <initializer_list>
+#include "feature_activity.hpp"
 
 namespace smt {
 GalaxyPrepare original_galaxy_prepare = nullptr;
@@ -171,4 +172,21 @@ std::uint64_t galaxy_offscreen_skipped() noexcept { return skipped.load(std::mem
 std::uint64_t galaxy_offscreen_refreshed() noexcept { return refreshed.load(std::memory_order_relaxed); }
 std::uint64_t galaxy_offscreen_updates_skipped() noexcept { return updates_skipped.load(std::memory_order_relaxed); }
 bool galaxy_offscreen_is_stale(const void* entry) noexcept { return find(reinterpret_cast<std::uintptr_t>(entry)) != nullptr; }
+}
+
+// The 30-day activity summary (feature_activity.hpp): map entries left alone off screen, and refreshed on return. All
+// zero while nobody looks at the galaxy map.
+namespace smt {
+namespace {
+void read_offscreen_activity(std::uint64_t (&out)[activity_slots]) noexcept {
+    out[0] = skipped.load(std::memory_order_relaxed);
+    out[1] = updates_skipped.load(std::memory_order_relaxed);
+    out[2] = refreshed.load(std::memory_order_relaxed);
+}
+ActivityCounter offscreen_activity{"galaxy_offscreen_skip", Feature2::galaxy_offscreen_skip,
+                                   {{activity_work, "entries not prepared off screen"},
+                                    {activity_work, "updates skipped off screen"},
+                                    {activity_other, "refreshed back on screen"}},
+                                   &read_offscreen_activity};
+}
 }

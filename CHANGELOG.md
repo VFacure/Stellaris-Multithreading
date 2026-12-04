@@ -87,6 +87,21 @@ All three are exact: the numbers are the engine's.
   - **When the lines appear.** They ride on the race guards' 30-day clock (`map_end_guard`, on by default). With that
     guard off, the log says so once.
   - **Proof.** `tests/feature_activity_test.cpp`; three source mutations of the line writer are caught.
+  - **The second word too.** Every second-word feature that is on by default has a line. Most read the totals the
+    feature already kept: the fleet hibernation, the spam guard, the script watch, the scripted trigger and threat
+    caches, the pulse spread, the fleet ceiling, the galaxy map skip, the save split and the resource memo. The frame
+    batch, the map end guard and the texture read-ahead count their own work. The square root and the resource-amount
+    fix report their patched sites in place, and the two modifier lookups that each window still jumps to the
+    extension.
+
+- **The save split says when it turns itself off (`save_split`).** The first save of each game session writes the
+  parallel sections both ways and compares them. On any difference the split turns off until the game restarts, and
+  until now it did so without a word. Now:
+  - that first save always leaves a line: `save_split: verified: ...` or `save_split: OFF until the game restarts: ...`,
+    with the number of sections that differed and the first one's name;
+  - each kind of save the split cannot take (a binary writer, the save token table not yet built and so on) is logged
+    once, with the reason;
+  - the activity line counts the saves split, the sections written on the workers, and the saves it left alone.
 
 - **Faster modifier lookups (`modifier_scan`, on by default, exact).** Ships, planets, pops and countries look up their
   modifiers' values through two engine routines that check one modifier per step. Heavily modded games carry long
@@ -98,9 +113,16 @@ All three are exact: the numbers are the engine's.
   and second tables to its owner's budget. 85% of that time is one step, which reads the economic category's modifiers
   from the ship's modifier list. Ships of one design in one fleet usually repeat that step exactly.
   - **What changes.** The step's result is now remembered per input. Every input the step reads is compared in full.
-  - **Which categories.** The memo serves only categories with no triggered modifier (whose trigger would read the
-    ship). This is decided per category and logged once. A mod's `triggered_upkeep_modifier` makes its category run
-    the engine every time.
+  - **Which categories.** All of them, ship categories with triggered modifiers included. A triggered modifier's
+    trigger reads the ship, but the engine runs it only when the ship's modifier list holds one of that rule's
+    modifier ids. So the first time a category is used, the ids its triggered rules wait for are read once and logged.
+    A ship whose list holds one of them runs the engine. Any other is answered from memory. A category whose rules
+    cannot be read runs the engine every time.
+    - **Why.** The first version refused every category with a triggered modifier. In a 63-mod, 800-star test that
+      left 92% of the steps to the engine: the `ships`, `ship_components` and `ship_sections` categories each carry 4
+      or 5 such rules, and the memo answered only 0.5% to 8% of the steps. No mod in that playset grants the modifiers
+      those rules wait for. The test runs every trigger-running call behind the hooks and checks it is never answered
+      from memory.
   - **A safety floor.** A category answered from memory under 40% of the time stops being remembered.
   - **The numbers.** A hit costs about a tenth of the step even after `modifier_scan`. On the 61-mod save at 2260,
     the two together save about 0.37 s a month at an 80% hit rate.

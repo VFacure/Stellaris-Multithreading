@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include "feature_activity.hpp"
 
 namespace smt {
 SleepRoutine original_sleep_update = nullptr;
@@ -219,5 +220,28 @@ void note_window() noexcept {
     }
     window_first = day; window_base = now;
 }
+}
+}
+
+// The 30-day activity summary (feature_activity.hpp): what the hibernation did, read from its own totals. A ship awake on
+// its owner's own day is the weekly cadence, not a decline; the other reasons are the chances it declined.
+namespace smt {
+namespace {
+void read_hibernate_activity(std::uint64_t (&out)[activity_slots]) noexcept {
+    const FleetHibernateTotals t = fleet_hibernate_totals();
+    out[0] = t.update_skipped;
+    out[1] = t.repair_skipped;
+    out[2] = t.reasons[static_cast<int>(SleepReason::owner_day)];
+    out[3] = t.reasons[static_cast<int>(SleepReason::moving)];
+    out[4] = t.reasons[static_cast<int>(SleepReason::combat)];
+    out[5] = t.reasons[static_cast<int>(SleepReason::damaged)];
+    out[6] = t.reasons[static_cast<int>(SleepReason::stale_fleet)];
+}
+ActivityCounter hibernate_activity{"fleet_hibernate", Feature2::fleet_hibernate,
+                                   {{activity_work, "ship-days asleep"}, {activity_work, "repairs skipped"},
+                                    {activity_other, "awake on the owner's own day"}, {activity_declined, "moving"},
+                                    {activity_declined, "in combat"}, {activity_declined, "damaged"},
+                                    {activity_declined, "stale fleet"}},
+                                   &read_hibernate_activity};
 }
 }

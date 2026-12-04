@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cstring>
 #include <initializer_list>
+#include "feature_activity.hpp"
 
 namespace smt {
 OnActionRunner original_on_action_runner = nullptr;
@@ -150,4 +151,18 @@ std::uintptr_t pulse_daily_callee_entry(void* object) {
 
 std::uint64_t pulses_held() noexcept { return held.load(std::memory_order_relaxed); }
 std::uint64_t pulses_fired() noexcept { return fired.load(std::memory_order_relaxed); }
+}
+
+// The 30-day activity summary (feature_activity.hpp): pulses moved off the first of the month or year, and fired on the
+// country's own day.
+namespace smt {
+namespace {
+void read_pulse_activity(std::uint64_t (&out)[activity_slots]) noexcept {
+    out[0] = held.load(std::memory_order_relaxed);
+    out[1] = fired.load(std::memory_order_relaxed);
+}
+ActivityCounter pulse_activity{"pulse_spread", Feature2::pulse_spread,
+                               {{activity_work, "pulses held off the first"}, {activity_work, "pulses fired on the own day"}},
+                               &read_pulse_activity};
+}
 }

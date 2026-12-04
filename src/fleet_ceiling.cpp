@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <cstdio>
 #include <cstring>
+#include "feature_activity.hpp"
 
 namespace smt {
 QueueAdd original_queue_add = nullptr;
@@ -228,5 +229,22 @@ void* queue_add_entry(void* queue, void* result, void* country_pointer, void** s
 FleetCeilingTotals fleet_ceiling_totals() noexcept {
     Locked guard;
     return state.totals;
+}
+}
+
+// The 30-day activity summary (feature_activity.hpp): the ceiling's own totals. It checks every ship order; a block is
+// the rare case it exists for.
+namespace smt {
+namespace {
+void read_ceiling_activity(std::uint64_t (&out)[activity_slots]) noexcept {
+    const FleetCeilingTotals t = fleet_ceiling_totals();
+    out[0] = t.military;
+    out[1] = t.blocked;
+    out[2] = t.civilian;
+}
+ActivityCounter ceiling_activity{"fleet_ceiling", Feature2::fleet_ceiling,
+                                 {{activity_work, "military ship orders checked"}, {activity_work, "blocked at the ceiling"},
+                                  {activity_other, "civilian orders"}},
+                                 &read_ceiling_activity};
 }
 }

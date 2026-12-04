@@ -6,6 +6,7 @@
 #include <intrin.h>
 #include <cstring>
 #include <initializer_list>
+#include "feature_activity.hpp"
 
 namespace smt {
 namespace {
@@ -14,6 +15,19 @@ constexpr std::uint64_t root_max = 3037000499ull;
 // Each site's patch images; prepare_isqrt_patches points the LivePatch entries at them.
 struct Images { std::uint8_t original[6]; std::uint8_t patched[6]; };
 Images images[isqrt_site_capacity];
+// The patched sites, for the 30-day activity summary (feature_activity.hpp): how many still hold their jump. The thunks
+// count nothing (they touch no memory), so the evidence is the patch itself, read at each summary.
+LivePatch prepared[isqrt_site_capacity];
+std::size_t prepared_count = 0;
+void read_isqrt_activity(std::uint64_t (&out)[activity_slots]) noexcept {
+    for (std::size_t i = 0; i < prepared_count; ++i) {
+        const LivePatch& p = prepared[i];
+        ++out[std::memcmp(p.at, p.patched, p.length) == 0 ? 0 : 1];
+    }
+}
+ActivityCounter activity{"isqrt_exact", Feature2::isqrt_exact,
+                         {{activity_in_place, "loop sites patched"}, {activity_missing, "loop sites not patched"}},
+                         &read_isqrt_activity};
 
 struct Emit {
     unsigned char* p;
@@ -116,12 +130,14 @@ std::size_t prepare_isqrt_patches(const unsigned char* base, const IsqrtLayout& 
         std::memcpy(images[i].patched + 1, &rel, 4);
         images[i].patched[5] = 0x90;
         out[i] = LivePatch{const_cast<unsigned char*>(base) + s.loop, 6, images[i].original, images[i].patched};
+        prepared[i] = out[i];
     }
     for (std::size_t i = 0; i < pages; ++i) {
         DWORD old;
         if (!VirtualProtect(code[i], 0x1000, PAGE_EXECUTE_READ, &old)) return 0;
         FlushInstructionCache(GetCurrentProcess(), code[i], 0x1000);
     }
+    prepared_count = layout.count;
     return layout.count;
 }
 }

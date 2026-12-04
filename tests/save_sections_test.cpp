@@ -365,6 +365,15 @@ static void* seen_writer = nullptr;
 static std::uintptr_t recording_write(void* object, void* writer) { seen_object = object; seen_writer = writer; return 0xabcdef; }
 static void* recording_vtable[2] = {nullptr, reinterpret_cast<void*>(&recording_write)};
 
+// The split's own log lines (the verifying save's outcome, each reason a save cannot be split), captured.
+static std::vector<std::string> split_lines;
+static void capture_split_line(const char* line) noexcept { split_lines.emplace_back(line); }
+static int split_lines_with(const char* a, const char* b = "") {
+    int n = 0;
+    for (const auto& line : split_lines) n += line.find(a) != std::string::npos && line.find(b) != std::string::npos;
+    return n;
+}
+
 int main(int argc, char** argv) {
     SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
     if (argc != 3 && argc != 4) return 2;
@@ -617,6 +626,7 @@ int main(int argc, char** argv) {
     local.save_sections.sections = sections;
     local.save_sections.section_count = model_sections;
     check(smt::configure_save_sections(base, local, smt::SaveSectionsMode::split), "the split's hooks are prepared");
+    smt::capture_save_split_log_for_tests(&capture_split_line);
     smt::original_gamestate_writer = &model_gamestate_writer;
     std::mt19937 random(2026);
     int saves = 0;
@@ -641,8 +651,12 @@ int main(int argc, char** argv) {
         }
         totals = smt::save_split_totals();
         check(totals.deferred == (parallel ? 3 * parallel : 0), "round " + std::to_string(round) + ": every parallel section was spliced");
+        check(totals.split_saves == (parallel ? 3u : 0u), "round " + std::to_string(round) + ": every split save is counted");
         check(live_storages == 0, "round " + std::to_string(round) + ": every private storage is released");
     }
+
+    check(split_lines_with("save_split: verified: the first save wrote ", "all matched") > 0 &&
+          split_lines_with("save_split: OFF") == 0, "a verifying save that matches is logged, and nothing turns the split off");
 
     // A parallel section whose text depends on what a later section writes: written late, it reads the later value. The
     // verifying save writes the serial text, sees the difference and turns the split off; the next saves stay serial.
@@ -650,6 +664,7 @@ int main(int argc, char** argv) {
     // to show, and why no section is parallel before its verdict.)
     {
         smt::reset_save_split_for_tests();
+        split_lines.clear();
         for (auto& s : sections) s.parallel = false;
         Save save = make_save(4242, model_sections);
         save.sections[12].bumps = true;
@@ -663,7 +678,11 @@ int main(int argc, char** argv) {
               "a dirty section: the verifying save finds exactly its difference and turns the split off");
         for (int again = 0; again < 2; ++again) check(run_save(save, true) == serial, "a dirty section: later saves are serial and equal");
         totals = smt::save_split_totals();
-        check(totals.deferred == 0 && totals.refused_sessions == 2, "a dirty section: nothing is spliced after the refusal");
+        check(totals.deferred == 0 && totals.refused_sessions == 2 && totals.off_saves == 2 && totals.unsplittable == 0,
+              "a dirty section: nothing is spliced after the refusal");
+        // The split turning itself off is loud: one line, with the count and the first section that differed.
+        check(split_lines.size() == 1 && split_lines_with("save_split: OFF until the game restarts", "and 1 differed (first: section)") == 1,
+              "a dirty section: the split turning itself off is logged once, with its reason");
         check(live_storages == 0, "a dirty section: every private storage is released");
     }
 
@@ -689,10 +708,16 @@ int main(int argc, char** argv) {
             ++refusals;
         }
     };
+    split_lines.clear();
     alone("a binary writer", [] {}, [] {}, true);
     alone("an unbuilt token table", [] { field<std::int32_t>(table, layout.lexer_built) = 0x10; }, [] { build_tokens(); });
     alone("a writer that points into itself", [] { self_pointing = true; }, [] { self_pointing = false; });
     alone("a file position before the end", [] { start_behind = true; }, [] { start_behind = false; });
+    // Each reason a save is turned away is logged (once per process; each `alone` case is two fresh processes).
+    for (const char* reason : {"(a binary writer)", "(the save token table not yet built)", "(a writer that points into itself)",
+                               "(a file position before the end of its buffer)"})
+        check(split_lines_with("save_split: a save it cannot take ", reason) == 2, std::string("the refusal is logged: ") + reason);
+    smt::capture_save_split_log_for_tests(nullptr);
 
     check(MH_DisableHook(MH_ALL_HOOKS) == MH_OK && MH_Uninitialize() == MH_OK, "unhooked");
     // The save watch, in a process of its own: the watch is bound once per process.

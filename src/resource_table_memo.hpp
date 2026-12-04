@@ -13,11 +13,12 @@
 // call's, compared in full, never by hash alone:
 // - which step (upkeep or second table), the category (whose fields are fixed after the game's database loads), the
 //   multiplier, the clamp global, the input vector's values, and the ship's modifier ids and values;
-// - and only for a category whose triggered rules cannot run: decided once per category the first time the economy
-//   uses it, and logged. A category is answered from memory when neither it nor any parent the step visits has a rule
-//   of the kind the step consults (a triggered modifier, whose trigger reads the ship's scope); any other category,
-//   a mod's `triggered_upkeep_modifier` for one, always runs the engine. Never with the script profiler on or a tooltip
-//   breakdown asked for.
+// - and only when no triggered rule can run. A category's rules of the kind the step consults (a triggered modifier,
+//   `triggered_upkeep_modifier` and the like, in it or in a parent the step visits) have triggers that read the ship's
+//   scope, but a trigger runs only after one of its rule's modifier ids is found in the ship's list. So the first time
+//   the economy uses a category, the ids its rules wait for are read once (logged); a call whose list holds one of them
+//   runs the engine, and any other is the memo's. A category whose rules cannot be read always runs the engine. Never
+//   with the script profiler on or a tooltip breakdown asked for.
 // Calls from anywhere but the two reviewed per-ship call sites run the engine's step. The step's only writes are the
 // vector, which the memo replays, and the caller's scratch vector, which the caller never reads after the call.
 // Memory is per thread, at most 8 MiB, and is dropped when it fills and when another game is loaded. A miss costs more
@@ -58,9 +59,10 @@ void second_step_entry(void* unused, void* category, void* scope, void* modifier
                        void* scratch, void* breakdown);
 
 struct ResourceMemoTotals {
-    // refused: a category with triggered rules; cold: a category this thread stopped remembering (hit rate under 40%);
-    // passed: another call site, a breakdown, the profiler, multiplayer.
-    std::uint64_t calls, hits, misses, refused, cold, passed;
+    // refused: a category with triggered rules whose modifier ids cannot be read; cold: a category this thread stopped
+    // remembering (hit rate under 40%); passed: another call site, a breakdown, the profiler, multiplayer; live: a call in
+    // a category with triggered rules whose list holds one of their modifier ids (a trigger may run: the engine's step).
+    std::uint64_t calls, hits, misses, refused, cold, passed, live;
 };
 ResourceMemoTotals resource_table_memo_totals() noexcept;
 // Drops the calling thread's memory (tests).

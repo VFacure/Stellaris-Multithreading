@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include "feature_activity.hpp"
 
 namespace smt {
 TickRunner original_tick_runner = nullptr;
@@ -25,6 +26,11 @@ FrameDayWorld world{};
 FrameClock clock_now = &qpc;
 std::uint64_t frequency = 0;
 std::atomic<std::uint64_t> rounds{0}, frames{0};
+// The 30-day activity summary (feature_activity.hpp): frames that ran their batches on toward the day boundary, the
+// rounds they added, and the frames stopped by the 100 ms budget.
+ActivityCounter activity{"frame_day_batch", Feature2::frame_day_batch,
+                         {{activity_work, "frames batched toward the day"}, {activity_work, "tick rounds added"},
+                          {activity_declined, "stopped by the 100 ms budget"}}};
 // The tick runner is called from the idler frame only, on the main thread; a nested call (none is known) passes through.
 thread_local bool inside = false;
 // GUI pass counts: written by the hook on the main thread only.
@@ -152,7 +158,10 @@ void tick_runner_entry(void* session) {
     if (added) {
         rounds.fetch_add(added, std::memory_order_relaxed);
         frames.fetch_add(1, std::memory_order_relaxed);
+        activity.add(0);
+        activity.add(1, added);
     }
+    if (budget_stop) activity.add(2);
     // This frame goes on to its GUI pass: count it against the day it ends on.
     const unsigned char* const end_state = *world.game_state;
     if (end_state == frame_state) day = read<std::int32_t>(end_state + layout.state_day_offset);

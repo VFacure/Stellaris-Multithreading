@@ -14,6 +14,7 @@
 #include <new>
 #include <unordered_map>
 #include <vector>
+#include "feature_activity.hpp"
 
 namespace smt {
 EventRoutine original_event_trigger = nullptr;
@@ -415,5 +416,23 @@ ScriptWatchTotals script_watch_totals() noexcept {
     out.events = seen.size();
     out.reports = reports.load();
     return out;
+}
+}
+
+// The 30-day activity summary (feature_activity.hpp): the watch's own totals.
+namespace smt {
+namespace {
+void read_script_watch_activity(std::uint64_t (&out)[activity_slots]) noexcept {
+    const ScriptWatchTotals t = script_watch_totals();
+    out[0] = t.trigger_runs;
+    out[1] = t.run_runs;
+    out[2] = t.reports;
+    out[3] = t.overflow_runs;
+}
+ActivityCounter script_watch_activity{"script_watch", Feature2::script_watch,
+                                      {{activity_work, "trigger checks timed"}, {activity_work, "event runs timed"},
+                                       {activity_work, "reports written"},
+                                       {activity_declined, "runs not named (every table slot taken)"}},
+                                      &read_script_watch_activity};
 }
 }

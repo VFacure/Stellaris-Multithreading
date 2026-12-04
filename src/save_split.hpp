@@ -73,7 +73,10 @@ void splice_sections(char* data, std::size_t size, const SpliceInsert* inserts, 
 struct SaveSplitTotals {
     std::uint64_t saves = 0;            // gamestate writer calls
     std::uint64_t sessions = 0;         // saves that met every condition above
-    std::uint64_t refused_sessions = 0; // saves that did not, and ran as without the feature
+    std::uint64_t refused_sessions = 0; // saves that did not, and ran as without the feature: off_saves + unsplittable
+    std::uint64_t off_saves = 0;        // of those, saves after the verifying save turned the split off
+    std::uint64_t unsplittable = 0;     // and saves the split cannot take (save_split.hpp's conditions); each reason logged once
+    std::uint64_t split_saves = 0;      // saves whose parallel sections were written on the workers and spliced
     std::uint64_t watched = 0;          // section calls inside a watch window
     std::uint64_t deferred = 0;         // sections written on the workers and spliced
     std::uint64_t verified = 0;         // sections written both ways in the verifying save
@@ -84,4 +87,7 @@ struct SaveSplitTotals {
 SaveSplitTotals save_split_totals() noexcept;
 // Tests: back to a fresh process (unverified, no totals). The DLL never calls it.
 void reset_save_split_for_tests() noexcept;
+// Tests: the split's lines (the verifying save's outcome, each reason a save cannot be split) go to `sink` instead of
+// stellaris_mt.log beside the module; nullptr puts them back. The DLL never calls it.
+void capture_save_split_log_for_tests(void (*sink)(const char* line) noexcept) noexcept;
 }

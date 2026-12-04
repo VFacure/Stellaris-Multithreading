@@ -3,7 +3,9 @@
 // vectors laid out as the manifest says. Plain first, then behind the production hooks through MinHook, called from a
 // stand-in of the reviewed call site. Every vector must equal the plain run's. Repeats in categories without triggered
 // rules must be answered from memory. A category with a triggered upkeep rule (as a mod adds one), or under a parent
-// with one, must be refused and run the engine, and each decision is logged once. Calls from another site must run the
+// with one, is answered from memory only for lists that hold none of its rules' modifier ids: a list that holds one runs
+// the engine, so every call that runs a trigger runs it behind the hooks too. A category whose rules cannot be read is
+// refused and runs the engine. Each decision is logged once. Calls from another site must run the
 // engine.
 // Usage: resource_table_memo_test.exe <build-id> <resource_table_memo.bin> [--benchmark]
 // --benchmark also times the engine's step plain, the step with the modifier_scan lookup in place of the engine's, a
@@ -331,8 +333,19 @@ int main(int argc, char** argv) {
     unsigned char* modded = make_category(sentinel, 4, "mod_ships", true, rule_ids);
     unsigned char* under_modded = make_category(modded, 5, "mod_child", false, rule_ids);
     check(!rule_ids.empty(), "the modded category has triggered rules");
-    unsigned char* categories[] = {country, ships, lone, modded, under_modded};
-    auto refused_category = [&](const unsigned char* c) { return c == modded || c == under_modded; };
+    // A category whose rules' id pairs cannot be read (no array): refused. Its flags keep the engine's steps away from its
+    // rules, as they do from a category that turns them off.
+    std::set<std::int32_t> broken_ids;
+    unsigned char* broken = make_category(sentinel, 6, "mod_broken", true, broken_ids);
+    put<std::uint32_t>(broken + 0x168, 0u);
+    for (const std::size_t kind : {L->upkeep_kind, L->second_kind}) {
+        const unsigned char* list = broken + L->rule_lists + kind * L->rule_list_stride;
+        unsigned char* rules = get<unsigned char*>(list);
+        for (std::int32_t r = 0; r < get<std::int32_t>(list + L->rule_list_count); ++r)
+            put<void*>(rules + r * rule_size + L->rule_ids, nullptr);
+    }
+    unsigned char* categories[] = {country, ships, lone, modded, under_modded, broken};
+    auto ruled_category = [&](const unsigned char* c) { return c == modded || c == under_modded; };
 
     // Inputs: lists draw ids 0..39; every sixth shape adds a rule's modifier id.
     struct Case { int step; unsigned char* category; List list; std::int64_t multiplier; std::vector<std::int64_t> vector;
@@ -351,7 +364,7 @@ int main(int argc, char** argv) {
     for (int k = 0; k < 500 && !benchmark; ++k) {
         Case c{};
         c.step = static_cast<int>(rng() % 2);
-        c.category = categories[rng() % 5];
+        c.category = categories[rng() % 6];
         const List& shape = shapes[rng() % shapes.size()];
         c.list = rng() % 2 ? shape : make_list(shape.ids, shape.values);  // equal content at another address
         c.multiplier = rng() % 3 ? 100000 : 50000 + static_cast<std::int64_t>(rng() % 150000);
@@ -379,13 +392,15 @@ int main(int argc, char** argv) {
         std::memcpy(out, v.data, resources * 8);
     };
 
-    // Plain: the engine alone. Triggers run only for a refused category's list that holds a rule's modifier.
+    // Plain: the engine alone. Triggers run only for a modded category's list that holds a rule's modifier.
     std::vector<std::vector<std::int64_t>> plain(cases.size(), std::vector<std::int64_t>(resources));
+    std::vector<long> plain_triggers(cases.size(), 0);
     long changed = 0, triggered_inputs = 0;
     for (std::size_t k = 0; k < cases.size(); ++k) {
         const long before = trigger_runs.load();
         run(cases[k], true, plain[k].data());
-        if (!refused_category(cases[k].category) || !cases[k].rule_modifier)
+        plain_triggers[k] = trigger_runs.load() - before;
+        if (!ruled_category(cases[k].category) || !cases[k].rule_modifier)
             check(trigger_runs.load() == before, "no trigger runs without a triggered rule's modifier");
         else
             triggered_inputs += trigger_runs.load() != before;
@@ -449,17 +464,28 @@ int main(int argc, char** argv) {
     check(MH_EnableHook(MH_ALL_HOOKS) == MH_OK, "enable hooks");
 
     std::vector<std::int64_t> out(resources);
+    std::uint64_t ruled_hits = 0;
     for (std::size_t k = 0; k < cases.size(); ++k) {
+        const long before = trigger_runs.load();
+        const std::uint64_t hits_before = smt::resource_table_memo_totals().hits;
         run(cases[k], true, out.data());
         check(out == plain[k], "a hooked step equals the engine's");
+        // A call whose step runs a trigger is never answered from memory: behind the hooks it runs the same triggers.
+        if (plain_triggers[k]) check(trigger_runs.load() - before == plain_triggers[k], "a call that runs a trigger runs the engine");
+        if (ruled_category(cases[k].category)) ruled_hits += smt::resource_table_memo_totals().hits - hits_before;
     }
     auto totals = smt::resource_table_memo_totals();
     if (!benchmark) {
-        std::size_t to_refuse = 0;
-        for (const Case& c : cases) to_refuse += refused_category(c.category);
+        std::size_t to_refuse = 0, may_run = 0;
+        for (const Case& c : cases) {
+            to_refuse += c.category == broken;
+            may_run += ruled_category(c.category) && c.rule_modifier;
+        }
         check(totals.calls == cases.size() && totals.passed == 0, "every call from the reviewed site is the memo's");
-        check(totals.refused == to_refuse, "every call in a category with triggered rules (or under one) runs the engine");
-        check(totals.hits > (cases.size() - to_refuse) / 3, "repeats are answered from memory");
+        check(totals.refused == to_refuse, "every call in a category whose rules cannot be read runs the engine");
+        check(totals.live > 0 && totals.live <= may_run, "a call whose list holds a rule's modifier runs the engine");
+        check(ruled_hits > 0, "repeats in a category with triggered rules are answered from memory");
+        check(totals.hits > (cases.size() - to_refuse - may_run) / 3, "repeats are answered from memory");
         // One decision line per (category, step), the refused ones naming the reason.
         auto logged = [&](const char* table, const char* name, const char* what) {
             int n = 0;
@@ -471,11 +497,15 @@ int main(int argc, char** argv) {
         for (const char* table : {"upkeep table", "second table"}) {
             check(logged(table, "ships", "answered from memory") == 1 && logged(table, "lone", "answered from memory") == 1,
                   "plain categories are logged once as answered from memory");
-            check(logged(table, "mod_ships", "refused, ") == 1 && logged(table, "mod_child", "refused, ") == 1,
-                  "the modded category and the one under it are logged once as refused");
+            check(logged(table, "mod_ships", "answered from memory when the ship's list holds none") == 1 &&
+                  logged(table, "mod_child", "answered from memory when the ship's list holds none") == 1,
+                  "the modded category and the one under it are logged once, with their rules' modifier ids");
+            check(logged(table, "mod_broken", "refused, ") == 1, "a category whose rules cannot be read is logged once as refused");
         }
-        std::printf("resource_table_memo_test: %zu calls, %llu answered from memory, %llu misses, %llu refused (triggered rules)\n",
-                    cases.size(), static_cast<unsigned long long>(totals.hits), static_cast<unsigned long long>(totals.misses),
+        std::printf("resource_table_memo_test: %zu calls, %llu answered from memory (%llu in categories with triggered rules), "
+                    "%llu misses, %llu with a rule's modifier in the list, %llu refused (rules unreadable)\n",
+                    cases.size(), static_cast<unsigned long long>(totals.hits), static_cast<unsigned long long>(ruled_hits),
+                    static_cast<unsigned long long>(totals.misses), static_cast<unsigned long long>(totals.live),
                     static_cast<unsigned long long>(totals.refused));
         for (const auto& line : log_lines) std::printf("  log: %s\n", line.c_str());
 
