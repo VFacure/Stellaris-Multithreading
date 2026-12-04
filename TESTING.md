@@ -291,8 +291,9 @@ with it off at the same paused moment.
 
 ## Second-word bit 2: the research split
 
-`research_split` is on by default. Once a game day, at the first empire's research update, the AI empires' research
-speed modifiers are computed on worker threads; the rest of the day's research runs as before. In the profile,
+`research_split` is off by default since 1.4: with `research_cadence` recomputing AI research speed weekly, it saved
+almost nothing (at most 0.001 s a game month). Turned on, once a game day, at the first empire's research update, the
+AI empires' research speed modifiers are computed on worker threads; the rest of the day's research runs as before. In the profile,
 expect the research update to cost less on days many AI empires compute (wars, and each empire's own weekday), and
 one short burst of worker activity at the start of each day. A run that the safety net discards is computed again at
 once on the main thread, so discards cost time, never a wrong value. The DLL keeps the counts: `SMT_ResearchSplitCounts`
@@ -302,8 +303,14 @@ should watch for a stutter at the change of day and for any error popup.
 ## Second-word bits 2 to 6: the country pieces and ships monthly
 
 `piece_research`, `piece_detection` and `ships_monthly` are off by default and stay off until the A3 sitting reads clean
-for their piece (`research/A3 Diagnostic Run.md`, *Reading the result*). `piece_projects` and `piece_diplomacy` are on
-by default: their verdicts read clean in the sitting of 2026-11-27 (`research/Sitting 2026-11-27.md`). Turned on,
+for their piece (`research/A3 Diagnostic Run.md`, *Reading the result*). `piece_projects` and `piece_diplomacy` read
+clean in the sitting of 2026-11-27 (`research/Sitting 2026-11-27.md`), but are off by default since 1.4:
+- `piece_projects` races the engine during new games. A situation that ends on a worker sends modifier changes into a
+  set the engine writes from other threads, and under the Windows heap that corrupted the heap.
+- `piece_diplomacy` can reach the same engine path when a federation law vote passes, and it has no mid-game time on
+  the Windows heap behind it.
+
+That sitting, like every long run before 1.4, ran with `mimalloc_heap` on, which hides such a race. Turned on,
 a piece runs for every AI empire on worker threads at its first call of the day, and ships monthly runs every fleet's
 monthly work on the safety net. In the profile, expect one burst of worker activity per piece at the start of each day
 (for ships, of each month), and a shorter country loop. `SMT_CountryPieceCounts` and `SMT_ShipsMonthlyCounts` report

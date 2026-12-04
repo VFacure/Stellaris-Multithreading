@@ -108,6 +108,9 @@ Each is one line in `stellaris_mt.ini`; set it to `on` to use it.
 | `define_tuning` | Three engine settings get cheaper values in memory (how often triggered modifiers update, how often automated fleets search, how readily pops change jobs). | It changes the game for your empire too, and its gain was estimated, not measured. |
 | `asset_read_ahead` | Re-reads the textures loaded in earlier sessions on a background thread at the next start. | Its gain is not measured. |
 | `mimalloc_heap` | Replaces the game's memory allocator for new blocks. | Measured about 11% slower on a 61-mod save (376.5 against 334.0 ms per game day), and the engine bugs behind every load crash found in testing showed up under it (`CHANGELOG.md`, 1.4). |
+| `piece_projects` | Runs each AI empire's special projects and situations on the worker threads. | A race with the engine during new games: a situation that ends on a worker sends modifier changes into a set the engine writes from other threads. Under the Windows heap that corrupted the heap (3 crashes in 6 new-game starts with it on). |
+| `piece_diplomacy` | Runs each AI empire's diplomacy piece (federation law votes, incoming transmissions) on the worker threads. | It can reach the same engine path when a federation law vote passes, and it has not been tested mid-game on the Windows heap. |
+| `research_split` | Computes the AI empires' research speed on the worker threads at the start of each day. | No measurable gain: research speed is already recomputed weekly, so it saves at most 0.001 s a game month. |
 
 **The AI stays as hard.** **TODO:** state the result of the A/B war-and-peace test (`research/private/ab_kit/PROTOCOL.md`)
 before launch.

@@ -68,11 +68,15 @@ Please send:
 
 ## What it does
 
-All of it is on by default.
+All of it is on by default, except what says "off by default" below. Each one is a line under `[features]` in
+`stellaris_mt.ini`.
 
 **More work on more cores**
-- The AI empires' research speed is computed for all of them at once, on your other cores, at the start of each day.
-  A safety net checks every result: anything that would touch shared game state is thrown away and redone the normal way.
+- Off by default (`research_split`): the AI empires' research speed is computed for all of them at once, on your other
+  cores, at the start of each day. It saves almost nothing now that research speed is recomputed weekly.
+- Off by default (`piece_projects`, `piece_diplomacy`): whole pieces of each AI empire's day (special projects and
+  situations; diplomacy) run on your other cores. They race the engine in ways that can corrupt the game's memory, so
+  they stay off until that is fixed.
 
 **The AI thinks less often**
 - Each AI empire plans once a week, on its own day of the week, instead of every day. An empire at war still plans
