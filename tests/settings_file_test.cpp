@@ -33,22 +33,31 @@ int main() {
           smt::default_features(smt::every_feature)==(startable&~smt::observer_features&~smt::evidence_gated_features&
                                                       ~smt::release_off_features),
           "defaults are every offered feature but the observers, the injector-only, the evidence-gated and the release-off ones");
-    check(smt::FeatureSet(smt::render_cap)&smt::release_off_features && smt::FeatureSet(smt::define_tuning)&smt::release_off_features &&
-          smt::FeatureSet(smt::Feature2::asset_read_ahead)&smt::release_off_features && smt::FeatureSet(smt::mimalloc_heap)&smt::release_off_features &&
-          smt::FeatureSet(smt::Feature2::piece_projects)&smt::release_off_features &&
-          smt::FeatureSet(smt::Feature2::research_split)&smt::release_off_features &&
-          smt::FeatureSet(smt::Feature2::piece_diplomacy)&smt::release_off_features,
-          "render_cap, define_tuning, asset_read_ahead, mimalloc_heap, piece_projects, research_split and piece_diplomacy are off in a fresh install");
+    const smt::FeatureSet three_pieces=smt::FeatureSet{smt::Feature2::piece_projects}|smt::Feature2::research_split|
+                                       smt::Feature2::piece_diplomacy;
+    check(smt::release_off_features==three_pieces,
+          "the release-off features are exactly piece_projects, research_split and piece_diplomacy");
+    // 1.4 adds to 1.3 and turns off nothing else: every feature 1.3's installer started (its stellaris_mt.log, settings
+    // line) starts in 1.4 too, but the three pieces.
+    const smt::FeatureSet started_by_1_3{0xf0ff3fff7ffff16full,0x7c027de0001aull};
+    check((started_by_1_3&~three_pieces&smt::default_features(smt::every_feature))==(started_by_1_3&~three_pieces),
+          "every feature 1.3 started is on in a fresh 1.4 install, but the three pieces");
+    const smt::FeatureSet restored=smt::FeatureSet{smt::render_cap|smt::define_tuning|smt::mimalloc_heap}|
+                                   smt::Feature2::asset_read_ahead;
+    check((smt::default_features(smt::every_feature)&restored)==restored,
+          "render_cap, define_tuning, mimalloc_heap and asset_read_ahead are on in a fresh install");
     // The written file lists a developer or unvalidated feature only when it is on; the reader still takes its name.
     {
         const auto fresh=smt::render_settings(smt::every_feature,smt::default_features(smt::every_feature),"9.99");
         for(const auto& feature:smt::feature_names)
             if(feature.bit&smt::unlisted_features)
                 check(fresh.find(std::string(feature.name)+" = ")==std::string::npos,std::string(feature.name)+" is not listed when off");
-        check(fresh.find("render_cap = off")!=std::string::npos && fresh.find("asset_read_ahead = off")!=std::string::npos &&
-              fresh.find("piece_projects = off")!=std::string::npos && fresh.find("research_split = off")!=std::string::npos &&
+        check(fresh.find("piece_projects = off")!=std::string::npos && fresh.find("research_split = off")!=std::string::npos &&
               fresh.find("piece_diplomacy = off")!=std::string::npos,
               "release-off features are listed, off");
+        check(fresh.find("render_cap = on")!=std::string::npos && fresh.find("define_tuning = on")!=std::string::npos &&
+              fresh.find("mimalloc_heap = on")!=std::string::npos && fresh.find("asset_read_ahead = on")!=std::string::npos,
+              "render_cap, define_tuning, mimalloc_heap and asset_read_ahead are listed, on");
         const auto by_hand=smt::parse_settings("[features]\ntask_trace = on\n");
         check(by_hand.valid && (by_hand.enabled&smt::task_trace),"an unlisted feature added by hand is read");
     }
@@ -183,17 +192,20 @@ int main() {
           "an invalid file gives the defaults");
     check(!(smt::merged_choices(player,smt::every_feature&~smt::FeatureSet(smt::task_trace))&smt::task_trace),"a choice the build no longer offers is dropped");
     // The safety reset: a file from before 1.4 (or without the installer's version line) takes the 1.4 default for the
-    // split pieces and the allocator, whatever it said; a 1.4 file keeps the player's choice; the rest is kept as before.
+    // split pieces, whatever it said; a 1.4 file keeps the player's choice; the rest is kept as before.
     {
-        const smt::FeatureSet risky=smt::FeatureSet{smt::mimalloc_heap}|smt::Feature2::piece_projects|
-                                    smt::Feature2::research_split|smt::Feature2::piece_diplomacy;
-        const char* all_on="[features]\nmimalloc_heap = on\npiece_projects = on\nresearch_split = on\npiece_diplomacy = on\nweekly_ai = off\n";
+        const smt::FeatureSet risky=three_pieces;
+        const char* all_on="[features]\nmimalloc_heap = on\nrender_cap = on\ndefine_tuning = on\npiece_projects = on\n"
+                           "research_split = on\npiece_diplomacy = on\nweekly_ai = off\n";
         const auto old13=smt::parse_settings(std::string("; Stellaris Multithreading 1.3. The game reads this file when it starts.\n")+all_on);
         check(old13.valid && old13.version=="1.3","the version line is read");
         const auto from13=smt::merged_choices(old13,smt::every_feature);
-        check(!(from13&risky),"a 1.3 file's split pieces and allocator are set back to the 1.4 default (off)");
+        check(!(from13&risky),"a 1.3 file's split pieces are set back to the 1.4 default (off)");
         check(!(from13&smt::weekly_ai) && (from13&smt::tick_batch),"a 1.3 file's other choices are kept");
-        check(smt::safety_reset_applied(old13,smt::every_feature)==risky,"the reset names the four features it turned off");
+        check((from13&smt::mimalloc_heap) && (from13&smt::render_cap) && (from13&smt::define_tuning) &&
+              (from13&smt::Feature2::asset_read_ahead),
+              "a 1.3 file keeps mimalloc_heap, render_cap and define_tuning on, and asset_read_ahead (new) takes its default, on");
+        check(smt::safety_reset_applied(old13,smt::every_feature)==risky,"the reset names the three pieces it turned off");
         const auto nameless=smt::parse_settings(all_on);
         check(nameless.version.empty() && !(smt::merged_choices(nameless,smt::every_feature)&risky),
               "a file without the version line is treated as from before 1.4");

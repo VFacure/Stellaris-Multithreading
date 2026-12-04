@@ -11,7 +11,8 @@ public release.
 - each ship's upkeep tables reuse their result when the inputs repeat (`resource_table_memo`).
 
 All three are exact: the numbers are the engine's.
-- **Defaults.** Anything the player could see, or that has not been measured, starts off (below).
+- **Defaults.** 1.4 adds to 1.3: everything 1.3 ran stays on, and 1.4's own additions start on. Only the three
+  split pieces `piece_projects`, `research_split` and `piece_diplomacy` start off (below).
 - **The fleet ceiling stays on at 4,000 naval capacity.** It binds the player too. `naval_capacity = 0` under
   `[fleet_ceiling]` in `stellaris_mt.ini` turns it off.
 - **Any feature can be turned off with one line** under `[features]` in `stellaris_mt.ini`, for example
@@ -42,14 +43,23 @@ All three are exact: the numbers are the engine's.
 
     Both can still be turned on.
   - **An upgrade applies these defaults too.** The installer keeps your earlier choices, but a settings file from
-    before 1.4 named `piece_projects`, `piece_diplomacy`, `research_split` and `mimalloc_heap` all on. Upgrading from
-    such a file now sets those four to their 1.4 default (off) and says so; turn one back on by hand if you want it.
-  - `render_cap` (you would see the capped frame rate), `define_tuning` (it changes the game for your empire too, for a
-    gain not yet measured) and `asset_read_ahead` (its gain is not measured) now start off. Each can still be turned on.
-  - `mimalloc_heap` now starts off too: measured on a 61-mod save from 2275, the game ran about 11% slower with it
-    (376.5 against 334.0 ms per game day), and the engine bugs behind every load crash found so far showed up under it.
-  - **The engine race guards no longer depend on it.** The trigger instance lock and the modifier link fix used to be
-    installed only with `mimalloc_heap`, so turning the allocator off also dropped them. A new modded game then
+    before 1.4 named `piece_projects`, `piece_diplomacy` and `research_split` on. Upgrading from such a file now sets
+    those three to their 1.4 default (off) and says so; turn one back on by hand if you want it.
+  - **Everything else of 1.3 stays on.** `render_cap`, `define_tuning` and `mimalloc_heap` were on in 1.3 and stay on
+    in 1.4, and `asset_read_ahead`, new in 1.4, starts on as well. An upgrade from 1.3 keeps them as your file had them.
+  - **What happened to them during 1.4 testing.** Builds of 1.4 before its release turned these four off by default:
+    `render_cap` because you see the capped frame rate, `define_tuning` because it changes the game for your empire too,
+    for a gain that was estimated and never measured, and `asset_read_ahead` because its gain was not measured. That
+    took away part of 1.3, which 1.4 is meant to build on, so all four are on again.
+    - `mimalloc_heap` was turned off after one measurement on a 61-mod save from 2275: about 11% slower with it (376.5
+      against 334.0 ms per game day, one run each). The engine bugs behind every load crash found so far had also
+      shown up under it.
+    - A large-galaxy test of that build (800 stars, 15 AI empires, 63 mods, 2200 to 2275) then ran only about 1.2
+      times as fast as the game without the extension. An earlier test of 1.0, on another save, had measured about 1.7
+      times.
+    - `mimalloc_heap` is back on. The race guards below no longer depend on it either way.
+  - **The engine race guards no longer depend on `mimalloc_heap`.** The trigger instance lock and the modifier link
+    fix used to be installed only with it, so turning the allocator off also dropped them. A new modded game then
     corrupted the Windows heap (a double free in one of the engine's id sets). Both now install whatever the heap, and
     a test checks it.
     `stellaris_mt.log` shows them: a `race guards: installed` line at start, then a line every 30 game days with what

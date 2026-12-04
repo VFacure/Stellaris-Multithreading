@@ -336,7 +336,7 @@ Result install(const Environment& environment, const Payload& payload, bool repl
         for(const auto& feature:feature_names)
             if(reset&feature.bit) { if(!names.empty()) names+=", "; names+=feature.name; }
         result.lines.push_back(L"Your settings were from before 1.4: "+wide(names)+L" now start off (a race with the engine, or "
-                               L"slower). Turn one back on in stellaris_mt.ini if you want it.");
+                               L"no measurable gain). Turn one back on in stellaris_mt.ini if you want it.");
     }
     result.lines.push_back(L"Features on: "+std::to_wstring(on)+L" of "+std::to_wstring(total)+L" (stellaris_mt.ini).");
     if(upgrading) result.lines.push_back(L"Version "+wide(current.version)+L" is kept; the rollback command restores it.");

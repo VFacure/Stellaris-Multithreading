@@ -80,8 +80,9 @@ save, before quoting any figure.
   in its log which mod a costly event comes from.
 - **It never changes your saves.** Saves made with it load without it, and the other way round. (`README.md`, "Safety")
 - **It never runs in multiplayer.** In a multiplayer session it switches itself off (see the FAQ).
-- **It never changes what you see.** `render_cap`, off by default, can cap the map at 10 frames a second while the game
-  runs, for players who prefer speed to a smooth map: set `render_cap = on` in `stellaris_mt.ini`.
+- **It changes one thing you see.** `render_cap`, on by default, draws the map at most 10 frames a second while the
+  game runs, so more of each second goes to the simulation. Paused, in menus and while loading it draws at full speed.
+  Players who prefer a smooth map set `render_cap = off` in `stellaris_mt.ini`.
 
 #### What changes the game itself, and how to turn each off
 
@@ -96,6 +97,7 @@ one line in `stellaris_mt.ini`, next to `stellaris.exe`. Change `on` to `off` an
 | `ai_unmet_monthly` | An AI empire that has met no human player plans once a month. | Far-away empires stop costing a planning pass every week. | `ai_unmet_monthly = off` |
 | `weekly_jobs`, `research_cadence`, `ai_ship_regen_weekly` | AI colonies reassign jobs, AI research speed is recomputed, and idle full-strength AI ships refresh their repair rates on the empire's weekday. | Daily recalculations a seventh as often for the AI. | the same name `= off` |
 | `pulse_spread` | AI empires' monthly and yearly pulse events fire on each empire's own day instead of all on the 1st. Each still fires once. | No spike on the first of the month. | `pulse_spread = off` |
+| `define_tuning` | Three engine settings get cheaper values in memory, for every empire, yours included: triggered modifiers update every 10 days instead of 5, automated fleets search for work every 60 days instead of 30, and pops change jobs at a slightly higher threshold. A mod that sets them keeps its values. | Less periodic work, with no file changed. (`research/Defines Quick Wins.md`) | `define_tuning = off` |
 | The AI fixes: `ai_colony_ships`, `ai_construction_ships`, `ai_boss_threat_floor`, `ai_opportunist_wars`, `ai_war_plan_check`, `ai_war_distance`, `ai_build_plan_keep`, `ai_build_plan_skip`, `ai_survey_monthly` | Fixes to how the AI weighs colony and construction ships, hostile bosses and wars, keeps its build plan, and surveys. | The AI makes better use of what it has. (`README.md`, "AI and engine fixes") | each name `= off` |
 
 #### Off by default, and why
@@ -104,10 +106,6 @@ Each is one line in `stellaris_mt.ini`; set it to `on` to use it.
 
 | Setting | What it does | Why it starts off |
 |---|---|---|
-| `render_cap` | Draws the map at most 10 times a second while the game runs. | You would see it. |
-| `define_tuning` | Three engine settings get cheaper values in memory (how often triggered modifiers update, how often automated fleets search, how readily pops change jobs). | It changes the game for your empire too, and its gain was estimated, not measured. |
-| `asset_read_ahead` | Re-reads the textures loaded in earlier sessions on a background thread at the next start. | Its gain is not measured. |
-| `mimalloc_heap` | Replaces the game's memory allocator for new blocks. | Measured about 11% slower on a 61-mod save (376.5 against 334.0 ms per game day), and the engine bugs behind every load crash found in testing showed up under it (`CHANGELOG.md`, 1.4). |
 | `piece_projects` | Runs each AI empire's special projects and situations on the worker threads. | A race with the engine during new games: a situation that ends on a worker sends modifier changes into a set the engine writes from other threads. Under the Windows heap that corrupted the heap (3 crashes in 6 new-game starts with it on). |
 | `piece_diplomacy` | Runs each AI empire's diplomacy piece (federation law votes, incoming transmissions) on the worker threads. | It can reach the same engine path when a federation law vote passes, and it has not been tested mid-game on the Windows heap. |
 | `research_split` | Computes the AI empires' research speed on the worker threads at the start of each day. | No measurable gain: research speed is already recomputed weekly, so it saves at most 0.001 s a game month. |

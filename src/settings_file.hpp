@@ -71,7 +71,8 @@ std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_
 // The choices an upgrade keeps: a valid existing file's values for the features it names, the defaults for features it
 // does not name (new in this version). An invalid or missing file gives the defaults.
 // A file written before 1.4 (its version line older, or none) also takes the 1.4 defaults for the safety reset features
-// (feature_names.hpp): an older install named them all on, and 1.4 turned them off for crash safety and speed.
+// (feature_names.hpp): an older install named the three split pieces on, and 1.4 turned them off for a race with the
+// engine.
 FeatureSet merged_choices(const Settings& existing, FeatureSet offered);
 // The safety reset features merged_choices set back to their default for this file (for the installer's report).
 FeatureSet safety_reset_applied(const Settings& existing, FeatureSet offered);

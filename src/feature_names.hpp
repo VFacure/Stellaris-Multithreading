@@ -39,22 +39,17 @@ inline constexpr FeatureSet injector_only_features=Feature2::country_write_watch
 inline constexpr FeatureSet evidence_gated_features=FeatureSet{Feature2::piece_research}|Feature2::piece_detection|
                                                     Feature2::ships_monthly|  // a fleet's ships: the A3 evidence
                                                     Feature2::lod_cold_regions;  // reaches countries at war: its A/B
-// Features a fresh install leaves off by the 1.4 release decision: render_cap (the player sees a capped frame rate),
-// define_tuning (it changes the game for the player's empire too, for a gain never measured), asset_read_ahead (an
-// unmeasured gain for an extra thread inside the engine's file system) and mimalloc_heap (measured about 11% slower on
-// a 61-mod save, and the engine bugs behind every load crash found so far surfaced under it), and piece_projects (a
-// race with the engine during new games: a situation ended on a split worker runs the engine's modifier cascade, which
-// grows an id set other threads write, and the Windows heap caught a double free). Each stays available in the settings
-// file.
+// Features a fresh install leaves off by the 1.4 release decision, the only features on in 1.3 that 1.4 turns off:
+// piece_projects (a race with the engine during new games: a situation ended on a split worker runs the engine's
+// modifier cascade, which grows an id set other threads write, and the Windows heap caught a double free),
 // research_split (no measurable gain: research_cadence already computes the modifier weekly) and piece_diplomacy
-// (unproven against the same race: federation law votes reach the engine's modifier cascade) are off too.
-inline constexpr FeatureSet release_off_features=FeatureSet{render_cap|define_tuning|mimalloc_heap}|Feature2::asset_read_ahead|
-                                                 Feature2::piece_projects|Feature2::research_split|Feature2::piece_diplomacy;
+// (unproven against the same race: federation law votes reach the engine's modifier cascade). Each stays available in
+// the settings file. Every other feature of 1.3 stays on, and 1.4's own additions start on too.
+inline constexpr FeatureSet release_off_features=FeatureSet{Feature2::piece_projects}|Feature2::research_split|
+                                                 Feature2::piece_diplomacy;
 // Features an upgrade from a settings file written before 1.4 sets back to the 1.4 default (off), whatever the old file
-// said: the three split pieces turned off for a race with the engine, and the allocator measured slower and behind the
-// past load crashes. A 1.4 file keeps the player's choice for them.
-inline constexpr FeatureSet safety_reset_features=FeatureSet{mimalloc_heap}|Feature2::piece_projects|
-                                                  Feature2::research_split|Feature2::piece_diplomacy;
+// said: the three split pieces, turned off for a race with the engine. A 1.4 file keeps the player's choice for them.
+inline constexpr FeatureSet safety_reset_features=release_off_features;
 // Features the settings file the installer writes does not list unless they are on: the developer tools and the
 // features still waiting for evidence. A player or a tester who adds one by hand still gets it: the reader accepts
 // every name in feature_names.

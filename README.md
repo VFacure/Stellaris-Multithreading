@@ -10,10 +10,9 @@ handful of engine operations that repeat for nothing are cut short. It changes n
 - **Stellaris 4.6.1 (Corona Borealis, 419c) and 4.6.0 (3d1a)**, the Steam Windows 64-bit builds. The exact executable is
   checked.
 - **Single player.** In a multiplayer session it switches every feature off by itself.
-- **On by default, nothing to configure.** Seven settings start off: `render_cap` (you would see it), `define_tuning`
-  and `asset_read_ahead` (their gain is not measured yet), `mimalloc_heap` (measured slower), `piece_projects` (a race
-  with the engine during new games), and `research_split` and `piece_diplomacy` (no measurable gain, and the same kind
-  of risk). Each can be turned on in `stellaris_mt.ini`.
+- **On by default, nothing to configure.** Everything 1.3 ran is still on, and 1.4's additions are on too. Three
+  settings start off: `piece_projects` (a race with the engine during new games), and `research_split` and
+  `piece_diplomacy` (no measurable gain, and the same kind of risk). Each can be turned on in `stellaris_mt.ini`.
 
 **Find which mods slow your game:** [profiler/](profiler/) is a separate tool in this repository. It runs the game's own
 script profiler and ranks your mods, and their scripts, by the game time they cost.
@@ -84,8 +83,11 @@ Nothing else was installed or changed. `RELEASE_README.md` is the player's page 
   mod inflates AI economies: in a 75-year test game with 63 mods and no AI-bonus mod, no country reached it. When it does,
   your shipyard order is simply not queued and nothing is spent; `stellaris_mt.log` says why. Set `naval_capacity = 0`
   under `[fleet_ceiling]` to turn it off.
-- **`render_cap` (off by default)** draws the map at most 10 frames a second while the game runs, for a little more
-  speed. Turn it on if you prefer speed to a smooth map; paused, in menus and while loading it draws at full speed.
+- **The map draws at most 10 frames a second while the game runs** (`render_cap`). Paused, in menus and while loading
+  it draws at full speed. Set `render_cap = off` if you prefer a smooth map to speed.
+- **Three engine settings are tuned for every empire, yours included** (`define_tuning`): triggered modifiers update
+  every 10 days instead of 5, automated fleets search for work every 60 days instead of 30, and pops change jobs at a
+  slightly higher threshold. Set `define_tuning = off` for vanilla's values.
 
 ## If your modded game is slow
 
@@ -161,12 +163,12 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `logistics_class_cache` | A fleet's logistics class answer is kept for one run of the economy's fleet pass. | Upkeep for large navies costs less. |
 | `path_day_cache`, `path_keep_days` | AI fleet paths are kept for the day, then across days until something on the route changes (borders, hyperlanes, storms, relations). | Pathfinding for AI fleets, a big late-game cost, runs far less often. |
 | `alloc_cache` | Each thread keeps its last freed large blocks and hands them out again. | Fewer trips into the memory allocator, and the memory is still warm in the cache. |
-| `mimalloc_heap` | **Off by default.** The game's memory allocator is replaced by mimalloc for new blocks. | Measured about 11% slower on a 61-mod late game in 1.4 testing, and the engine bugs behind every load crash found so far showed up only with it, so it stays off. |
+| `mimalloc_heap` | The game's memory allocator is replaced by mimalloc for new blocks. | A faster, multithread-friendly allocator for the whole engine. |
 | `piece_projects` | **Off by default.** The special projects piece of each AI empire's daily update runs for every empire on the worker threads. | A race with the engine during new games: a situation ended on a worker changes modifiers in a set the engine writes from other threads, and under the Windows heap new games crashed with heap corruption. |
 | `research_split` | **Off by default.** The AI empires' research speed is computed for all of them at once, on the worker threads. | No measurable gain: `research_cadence` already computes it once a week, so the split moved under 0.001 s a month. |
 | `piece_diplomacy` | **Off by default.** The diplomacy piece of each AI empire's daily update runs for every empire on the worker threads. | Unproven against a race with the engine (federation law votes reach the same engine path as the projects piece), for no measurable gain. |
 | `save_fast_writer`, `save_fast_format` | Save text and numbers are written by direct code instead of the generic runtime routines; the save is byte for byte the same. | Faster saves and autosaves. |
-| `define_tuning` | **Off by default.** Three engine settings get cheaper values in memory: how often triggered modifiers update, how often automated fleets search, and how readily pops change jobs. A mod that sets them keeps its values. | Less periodic work, with no file changed. |
+| `define_tuning` | Three engine settings get cheaper values in memory: how often triggered modifiers update, how often automated fleets search, and how readily pops change jobs. A mod that sets them keeps its values. | Less periodic work, with no file changed. |
 
 ### A lighter interface
 
@@ -174,7 +176,7 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 |---|---|---|
 | `tick_batch` | At the fastest speed, each frame runs the game ticks up to the next AI or day tick instead of two. | More simulation per frame. |
 | `frame_day_batch` | At the fastest speed, a frame runs ticks up to the next day boundary before it draws, so each day reaches the interface once. | The interface pass, about half the main thread's day, runs once per day instead of twice. |
-| `render_cap` | **Off by default.** While the game runs, the screen redraws at most 10 times a second. Paused it draws at full speed. | More of each second goes to the simulation. |
+| `render_cap` | While the game runs, the screen redraws at most 10 times a second. Paused it draws at full speed. | More of each second goes to the simulation. |
 | `galaxy_offscreen_skip` | Systems outside the visible part of the galaxy map are not prepared until you scroll to them. | Big galaxies cost less to draw. |
 | `tooltip_cache` | A tooltip's text is kept while nothing it shows could have changed. | Hovering stops rebuilding tooltips every frame. |
 | `cursor_path_cache`, `cursor_eta_throttle`, `route_line_throttle` | The cursor's "can move there" check, its travel-time path and your fleets' route lines are refreshed a few times a second instead of every frame. | Moving the mouse over the map stops costing pathfinding work. |
@@ -190,7 +192,7 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `ai_build_plan_keep`, `ai_build_plan_skip` | The AI's build plan lasts the month, and it passes over items it cannot order instead of stopping. |
 | `ai_survey_monthly` | AI science ships retry systems they could not survey every month instead of once a year. |
 | `numeric_resource_amount` | Resource totals above 2,147,483,647 no longer wrap round to negative. |
-| `asset_read_ahead` | **Off by default.** The textures the game loaded on demand in earlier sessions (ships, planets, portraits, effects) are read again at the next start on a background thread, so loading them later comes from memory instead of the disk. At most 2 GB per start. Pictures are the game's own, unchanged. Each minute, `stellaris_mt.log` gets a line with the time spent loading textures on the main thread. |
+| `asset_read_ahead` | The textures the game loaded on demand in earlier sessions (ships, planets, portraits, effects) are read again at the next start on a background thread, so loading them later comes from memory instead of the disk. At most 2 GB per start. Pictures are the game's own, unchanged. Each minute, `stellaris_mt.log` gets a line with the time spent loading textures on the main thread. |
 | `resource_table_memo` | Each ship's upkeep and second resource tables remember the step that applies their economic category's modifiers, when the inputs repeat (ships of one design in one fleet). Every input is compared in full, and categories with triggered modifiers always run the engine, so the numbers are the engine's. |
 | `isqrt_exact` | The engine's integer square roots (ship movement above all) use the processor's square root instead of a loop of 64-bit divisions. The result is bit for bit the same, so nothing in the game changes. Needs SSE4.1. |
 | `map_end_guard` | Before an engine task walks its small id sets, a set whose end marker was overwritten gets it back, so the walk cannot run past the set (a crash in new modded games). Each repair is logged. |

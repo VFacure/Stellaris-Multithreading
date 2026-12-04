@@ -154,7 +154,7 @@ def main() -> int:
     cases += 3
 
     # Mutations are checked with what a player can run: the release defaults plus the features the release leaves off
-    # but keeps in the settings file (render_cap, mimalloc_heap and the rest), so faults in their hooks and writes are
+    # but keeps in the settings file (the three split pieces), so faults in their hooks and writes are
     # still caught. (Every feature at once would bring in the injector-only write watch, whose heap fence the check
     # reports as a refused pair instead.)
     def mutated(edit) -> list[str]:
