@@ -21,9 +21,12 @@ folder that opens when you right-click Stellaris and choose **Manage → Browse 
 |---|---|
 | `winmm.dll` | The loader. Windows loads it with the game, and it starts the speed-up. |
 | `stellaris_mt.dll` | The speed-up itself. |
-| `stellaris_mt.ini` | The settings. The speed-ups are on. You don't need to change anything. |
+| `stellaris_mt.ini` | The settings. The safe speed-ups are on. You don't need to change anything. |
 
 Then start Stellaris the way you always do.
+
+**Updating from an earlier version?** Replace all three files, `stellaris_mt.ini` included. An older settings file
+keeps features on that this version turns off for safety, and a settings file always keeps what it names.
 
 ### Windows Defender
 
