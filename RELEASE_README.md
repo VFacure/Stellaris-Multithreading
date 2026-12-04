@@ -25,8 +25,9 @@ folder that opens when you right-click Stellaris and choose **Manage → Browse 
 
 Then start Stellaris the way you always do.
 
-**Updating from an earlier version?** Replace all three files, `stellaris_mt.ini` included. An older settings file
-keeps features on that this version turns off for safety, and a settings file always keeps what it names.
+**Updating from an earlier version?** The installer keeps your choices but turns off, and names, the features this
+version turns off for safety. If you update by hand, replace all three files, `stellaris_mt.ini` included: an older
+settings file keeps those features on, because the game does what the file says.
 
 ### Windows Defender
 
