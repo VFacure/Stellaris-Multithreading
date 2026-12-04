@@ -14,7 +14,7 @@ them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which t
 `smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every
 feature at once, install without a double detour or an overlapping write.
 
-On 4.6.0 (4_6_0_6b23d65a) 68 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
+On 4.6.0 (4_6_0_6b23d65a) 66 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
 bit is the power of two inside its word. The lane column names the work lane that built the feature. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
@@ -75,10 +75,10 @@ bit is the power of two inside its word. The lane column names the work lane tha
 | `ai_build_plan_keep` | 1 | 62 | on | lane 3 | standalone passed | disabled | `ai_build_plan_test` | The AI build plan (ai_build_plan.hpp; from stellaris-engine-fixes, Anodarai, MIT): the plan the monthly update makes lasts the month, and items whose colony cannot build now wai... |
 | `ai_build_plan_skip` | 1 | 63 | on | lane 3 | standalone passed | disabled | `ai_build_plan_test` | The weekly walk passes over an item it cannot order instead of stopping there. |
 | `country_write_watch` | 2 | 0 | off (injector only) | lane 1 | standalone passed | disabled | `country_write_watch_test` | Diagnostic for the country split: while a chosen subtree of one country's daily update runs, every other country and the listed shared globals are write-protected, and each acce... |
-| `research_split` | 2 | 1 | on | lane 1 | standalone passed | disabled | `country_safety_net_test`, `country_safety_net_test` | The research speed modifiers of the AI empires that compute them today are computed in parallel at the start of the day, on the safety net: every country object and the watched... |
+| `research_split` | 2 | 1 | off (release default) | lane 1 | standalone passed | disabled | `country_safety_net_test`, `country_safety_net_test` | The research speed modifiers of the AI empires that compute them today are computed in parallel at the start of the day, on the safety net: every country object and the watched... |
 | `piece_research` | 2 | 2 | off (waits for the A3 sitting) | lane 1 | standalone passed | disabled | `country_pieces_test` | One whole piece of the country daily update runs for every AI empire on the worker pool at the start of the day, with each empire's own random stream, its own null message and i... |
 | `piece_projects` | 2 | 3 | off (release default) | lane 1 | standalone passed | disabled | `country_pieces_test` | Second mask word, bit 3 (A7 option 1). |
-| `piece_diplomacy` | 2 | 4 | on | lane 1 | standalone passed | disabled | `country_pieces_test` | Second mask word, bit 4 (A7 option 1). |
+| `piece_diplomacy` | 2 | 4 | off (release default) | lane 1 | standalone passed | disabled | `country_pieces_test` | Second mask word, bit 4 (A7 option 1). |
 | `piece_detection` | 2 | 5 | off (waits for the A3 sitting) | lane 1 | standalone passed | disabled | `country_pieces_test` | Second mask word, bit 5 (A7 option 1). |
 | `ships_monthly` | 2 | 6 | off (waits for the A3 sitting) | lane 1 | standalone passed | disabled | `ships_monthly_test` | CGameState::MonthlyUpdate's per-fleet work runs on the safety net, one run per fleet, each fleet its run's own range on the sub-page fence; off by default until the A3 evidence... |
 | `galaxy_offscreen_skip` | 2 | 21 | on | lane 2 | standalone passed | disabled | `galaxy_offscreen_test` | A galaxy map system entry that is due but projects outside the viewport is neither prepared nor updated; it is refreshed with the engine's own refresh byte when it comes back on... |

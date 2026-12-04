@@ -34,6 +34,16 @@ All three are exact: the numbers are the engine's.
     projects piece can end a situation, whose modifier changes reach a set the engine writes from other threads at
     the same time. Under the Windows heap that showed as heap corruption in new games (3 crashes in 6 starts with it
     on). It can still be turned on.
+  - `research_split` and `piece_diplomacy` are off by default too:
+    - **`research_split`:** no measurable gain. `research_cadence` already computes the research modifier once a week,
+      so the split moved under 0.001 s of a game month.
+    - **`piece_diplomacy`:** unproven against a race with the engine. Federation law votes reach the same engine path
+      as the projects piece, and it showed no measurable gain either.
+
+    Both can still be turned on.
+  - **An upgrade applies these defaults too.** The installer keeps your earlier choices, but a settings file from
+    before 1.4 named `piece_projects`, `piece_diplomacy`, `research_split` and `mimalloc_heap` all on. Upgrading from
+    such a file now sets those four to their 1.4 default (off) and says so; turn one back on by hand if you want it.
   - `render_cap` (you would see the capped frame rate), `define_tuning` (it changes the game for your empire too, for a
     gain not yet measured) and `asset_read_ahead` (its gain is not measured) now start off. Each can still be turned on.
   - `mimalloc_heap` now starts off too: measured on a 61-mod save from 2275, the game ran about 11% slower with it

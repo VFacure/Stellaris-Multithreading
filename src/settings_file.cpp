@@ -34,6 +34,13 @@ Settings parse_settings(std::string_view text) {
         std::string_view line=trim(text.substr(0,end));
         text=end==std::string_view::npos?std::string_view{}:text.substr(end+1);
         ++number;
+        if(number==1 && line.starts_with("; Stellaris Multithreading ")) {
+            auto rest=line.substr(std::string_view("; Stellaris Multithreading ").size());
+            const auto stop=rest.find_first_not_of("0123456789.");
+            rest=rest.substr(0,stop==std::string_view::npos?rest.size():stop);
+            while(!rest.empty() && rest.back()=='.') rest.remove_suffix(1);
+            settings.version=std::string(rest);
+        }
         if(line.empty() || line.front()==';' || line.front()=='#') continue;
         if(line.front()=='[') {
             if(line=="[features]") section=Section::features;
@@ -171,9 +178,29 @@ std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_
     return file;
 }
 
+namespace {
+// True when `version` ("1.3", "1.10", "0.42") is older than 1.4, or empty (a file without the installer's line).
+bool before_1_4(const std::string& version) {
+    if(version.empty()) return true;
+    unsigned major=0,minor=0;
+    std::size_t i=0;
+    while(i<version.size() && version[i]>='0' && version[i]<='9') major=major*10+static_cast<unsigned>(version[i++]-'0');
+    if(i<version.size() && version[i]=='.') ++i;
+    while(i<version.size() && version[i]>='0' && version[i]<='9') minor=minor*10+static_cast<unsigned>(version[i++]-'0');
+    return major<1 || (major==1 && minor<4);
+}
+}
+
+FeatureSet safety_reset_applied(const Settings& existing, FeatureSet offered) {
+    if(!existing.valid || !before_1_4(existing.version)) return {};
+    return existing.enabled&existing.named&safety_reset_features&offered&~default_features(offered);
+}
+
 FeatureSet merged_choices(const Settings& existing, FeatureSet offered) {
     const auto defaults=default_features(offered);
     if(!existing.valid) return defaults;
-    return ((existing.enabled&existing.named)|(defaults&~existing.named))&offered&~injector_only_features;
+    FeatureSet kept=existing.named;
+    if(before_1_4(existing.version)) kept=kept&~safety_reset_features;
+    return ((existing.enabled&kept)|(defaults&~kept))&offered&~injector_only_features;
 }
 }

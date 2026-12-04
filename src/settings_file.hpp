@@ -55,6 +55,7 @@ struct Settings {
     SpamGuardSettings spam;    // [spam_guard], the defaults where a key is absent
     ScriptWatchSettings watch; // [script_watch], the defaults where a key is absent
     FleetCeilingSettings fleet; // [fleet_ceiling], the default where the key is absent
+    std::string version;       // from the installer's first line, "; Stellaris Multithreading <version>."; empty if none
     std::size_t error_line=0;  // 1-based line of the first error; 0 when valid, or when the file is empty
     std::string error;         // what is wrong with that line
 };
@@ -69,5 +70,9 @@ std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_
 
 // The choices an upgrade keeps: a valid existing file's values for the features it names, the defaults for features it
 // does not name (new in this version). An invalid or missing file gives the defaults.
+// A file written before 1.4 (its version line older, or none) also takes the 1.4 defaults for the safety reset features
+// (feature_names.hpp): an older install named them all on, and 1.4 turned them off for crash safety and speed.
 FeatureSet merged_choices(const Settings& existing, FeatureSet offered);
+// The safety reset features merged_choices set back to their default for this file (for the installer's report).
+FeatureSet safety_reset_applied(const Settings& existing, FeatureSet offered);
 }

@@ -35,8 +35,10 @@ int main() {
           "defaults are every offered feature but the observers, the injector-only, the evidence-gated and the release-off ones");
     check(smt::FeatureSet(smt::render_cap)&smt::release_off_features && smt::FeatureSet(smt::define_tuning)&smt::release_off_features &&
           smt::FeatureSet(smt::Feature2::asset_read_ahead)&smt::release_off_features && smt::FeatureSet(smt::mimalloc_heap)&smt::release_off_features &&
-          smt::FeatureSet(smt::Feature2::piece_projects)&smt::release_off_features,
-          "render_cap, define_tuning, asset_read_ahead, mimalloc_heap and piece_projects are off in a fresh install");
+          smt::FeatureSet(smt::Feature2::piece_projects)&smt::release_off_features &&
+          smt::FeatureSet(smt::Feature2::research_split)&smt::release_off_features &&
+          smt::FeatureSet(smt::Feature2::piece_diplomacy)&smt::release_off_features,
+          "render_cap, define_tuning, asset_read_ahead, mimalloc_heap, piece_projects, research_split and piece_diplomacy are off in a fresh install");
     // The written file lists a developer or unvalidated feature only when it is on; the reader still takes its name.
     {
         const auto fresh=smt::render_settings(smt::every_feature,smt::default_features(smt::every_feature),"9.99");
@@ -44,7 +46,8 @@ int main() {
             if(feature.bit&smt::unlisted_features)
                 check(fresh.find(std::string(feature.name)+" = ")==std::string::npos,std::string(feature.name)+" is not listed when off");
         check(fresh.find("render_cap = off")!=std::string::npos && fresh.find("asset_read_ahead = off")!=std::string::npos &&
-              fresh.find("piece_projects = off")!=std::string::npos,
+              fresh.find("piece_projects = off")!=std::string::npos && fresh.find("research_split = off")!=std::string::npos &&
+              fresh.find("piece_diplomacy = off")!=std::string::npos,
               "release-off features are listed, off");
         const auto by_hand=smt::parse_settings("[features]\ntask_trace = on\n");
         check(by_hand.valid && (by_hand.enabled&smt::task_trace),"an unlisted feature added by hand is read");
@@ -179,6 +182,29 @@ int main() {
     check(smt::merged_choices(smt::parse_settings("[features]\nnope = on\n"),smt::every_feature)==smt::default_features(smt::every_feature),
           "an invalid file gives the defaults");
     check(!(smt::merged_choices(player,smt::every_feature&~smt::FeatureSet(smt::task_trace))&smt::task_trace),"a choice the build no longer offers is dropped");
+    // The safety reset: a file from before 1.4 (or without the installer's version line) takes the 1.4 default for the
+    // split pieces and the allocator, whatever it said; a 1.4 file keeps the player's choice; the rest is kept as before.
+    {
+        const smt::FeatureSet risky=smt::FeatureSet{smt::mimalloc_heap}|smt::Feature2::piece_projects|
+                                    smt::Feature2::research_split|smt::Feature2::piece_diplomacy;
+        const char* all_on="[features]\nmimalloc_heap = on\npiece_projects = on\nresearch_split = on\npiece_diplomacy = on\nweekly_ai = off\n";
+        const auto old13=smt::parse_settings(std::string("; Stellaris Multithreading 1.3. The game reads this file when it starts.\n")+all_on);
+        check(old13.valid && old13.version=="1.3","the version line is read");
+        const auto from13=smt::merged_choices(old13,smt::every_feature);
+        check(!(from13&risky),"a 1.3 file's split pieces and allocator are set back to the 1.4 default (off)");
+        check(!(from13&smt::weekly_ai) && (from13&smt::tick_batch),"a 1.3 file's other choices are kept");
+        check(smt::safety_reset_applied(old13,smt::every_feature)==risky,"the reset names the four features it turned off");
+        const auto nameless=smt::parse_settings(all_on);
+        check(nameless.version.empty() && !(smt::merged_choices(nameless,smt::every_feature)&risky),
+              "a file without the version line is treated as from before 1.4");
+        const auto own14=smt::parse_settings(std::string("; Stellaris Multithreading 1.4. The game reads this file when it starts.\n")+all_on);
+        check((smt::merged_choices(own14,smt::every_feature)&risky)==risky && !smt::safety_reset_applied(own14,smt::every_feature),
+              "a 1.4 file keeps the player's choice for them");
+        const auto later=smt::parse_settings(std::string("; Stellaris Multithreading 1.10.\n")+all_on);
+        check(later.version=="1.10" && (smt::merged_choices(later,smt::every_feature)&risky)==risky,"1.10 is after 1.4");
+        const auto old12=smt::parse_settings(std::string("; Stellaris Multithreading 1.2.\n[features]\npiece_projects = off\n"));
+        check(!smt::safety_reset_applied(old12,smt::every_feature),"a feature already off is not reported as reset");
+    }
 
     if(failures) return 1;
     std::printf("settings file: %zu feature names, %zu refusals, %zu spam guard refusals, round trips and upgrades passed\n",
