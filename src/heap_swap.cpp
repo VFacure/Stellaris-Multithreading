@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "heap_swap.hpp"
+#include "feature_activity.hpp"
 #include "block_guard.hpp"
 #include "build_guard.hpp"
 #include "mimalloc.h"
@@ -303,4 +304,22 @@ void heap_swap_watch(HeapReport report, HeapFault fault) noexcept {
 std::uint64_t heap_swap_corruptions() noexcept { return corruptions.load(std::memory_order_relaxed); }
 
 bool heap_swap_checks_free_lists() noexcept { return smt_mimalloc_free_list_checks!=0; }
+}
+
+// The activity summary (feature_activity.hpp). Every allocation is the hot path, so none is counted: slots 0 and 1 are
+// the allocation and free detours, watched by extension.cpp (live, every new block is mimalloc's); the old heap's
+// blocks freed on the old heap and the corruptions reported are read from the counts above.
+namespace smt {
+namespace {
+void read_heap_activity(std::uint64_t (&t)[activity_slots]) noexcept {
+    t[2] = heap_swap_foreign_frees();
+    t[3] = heap_swap_corruptions();
+}
+}
+ActivityCounter heap_activity{"mimalloc_heap", mimalloc_heap,
+                              {{activity_in_place, "allocation detour live"},
+                               {activity_in_place, "free detour live"},
+                               {activity_other, "old-heap blocks freed on the old heap"},
+                               {activity_other, "heap corruptions reported"}},
+                              &read_heap_activity};
 }

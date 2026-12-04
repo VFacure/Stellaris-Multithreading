@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include "build_adapter.hpp"
+#include "feature_activity.hpp"
 
 namespace smt {
 // Private ABI: slot zero and the layout offsets come from the build adapter of
@@ -29,4 +30,6 @@ inline void* task_context_with_tls(void* manager,const void* tls,TaskContextGett
 extern TaskContextGetter original_task_context;
 extern TaskContextLayout task_context_layout;
 void* task_context_entry(void* manager);
+// Its activity counter (feature_activity.hpp); extension.cpp watches its detour.
+extern ActivityCounter task_context_activity;
 }

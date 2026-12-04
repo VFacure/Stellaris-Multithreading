@@ -1,4 +1,5 @@
 #include "define_tuning.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <atomic>
 #include <cstring>
@@ -115,5 +116,27 @@ std::uintptr_t fixed64_reader_entry(void* reader, const char* section, const cha
     const auto result = original_fixed64_reader(reader, section, key, destination);
     tune_destination(DefineKind::fixed64, destination);
     return result;
+}
+}
+
+// The activity summary (feature_activity.hpp): how many reviewed defines hold their tuned value now, how many do not
+// (the engine has not read them yet, or a later read was not tuned), and the tuning writes made.
+namespace smt {
+namespace {
+void read_define_activity(std::uint64_t (&t)[activity_slots]) noexcept {
+    for (std::size_t i = 0; image_base && i < table_count; ++i) {
+        void* global = image_base + table[i].global_rva;
+        const std::int64_t now = table[i].kind == DefineKind::int32
+                                     ? std::atomic_ref<std::int32_t>(*static_cast<std::int32_t*>(global)).load(std::memory_order_relaxed)
+                                     : std::atomic_ref<std::int64_t>(*static_cast<std::int64_t*>(global)).load(std::memory_order_relaxed);
+        ++t[now == table[i].tuned ? 0 : 1];
+    }
+    t[2] = tuned_define_writes();
+}
+ActivityCounter define_activity{"define_tuning", define_tuning,
+                                {{activity_in_place, "defines at their tuned value"},
+                                 {activity_missing, "defines not tuned"},
+                                 {activity_other, "tuning writes"}},
+                                &read_define_activity};
 }
 }

@@ -137,4 +137,15 @@ bool apply_code_patches(unsigned char* base, const BuildAdapter& build, std::uin
 }
 
 std::uint32_t code_patch_thread_conflicts() noexcept { return thread_conflicts.load(std::memory_order_relaxed); }
+
+PatchSites code_patch_sites(const unsigned char* base, const BuildAdapter& build, std::uint64_t feature) noexcept {
+    PatchSites sites;
+    for (std::size_t i = 0; i < build.code_patch_count; ++i) {
+        const auto& patch = build.code_patches[i];
+        if (patch.feature != feature || !site_in_routine(patch)) continue;
+        if (std::memcmp(base + patch.site, patch.patched, patch.length) == 0) ++sites.patched;
+        else ++sites.other;
+    }
+    return sites;
+}
 }

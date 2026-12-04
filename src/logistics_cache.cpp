@@ -1,4 +1,5 @@
 #include "logistics_cache.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <cstring>
 
@@ -70,13 +71,22 @@ std::size_t slot_of(const unsigned char* a, const unsigned char* b) noexcept {
     return static_cast<std::size_t>(x >> 56) % slots;
 }
 
+// The activity summary (feature_activity.hpp): the same four counts as the per-thread ones above, for every thread.
+ActivityCounter logistics_activity{"logistics_class_cache", logistics_class_cache,
+                                   {{activity_work, "answered from the pass's cache"},
+                                    {activity_work, "docked fleets answered from the global"},
+                                    {activity_other, "computed and kept"},
+                                    {activity_declined, "left to the engine (another caller)"}}};
+
 __attribute__((noinline)) std::uint64_t* classify(unsigned char* fleet, std::uint64_t* out, std::uintptr_t from) {
     if (from != site) {
         ++counts.passed;
+        logistics_activity.add(3);
         return original_logistics_class(fleet, out);
     }
     if (docked(fleet)) {
         ++counts.docked;
+        logistics_activity.add(1);
         *out = load<std::uint64_t>(image + bound.docked_global_rva);
         return out;
     }
@@ -94,10 +104,12 @@ __attribute__((noinline)) std::uint64_t* classify(unsigned char* fleet, std::uin
     Entry& entry = cache[slot_of(system_owner, fleet_owner)];
     if (entry.generation == generation && entry.system_owner == system_owner && entry.fleet_owner == fleet_owner) {
         ++counts.hits;
+        logistics_activity.add(0);
         *out = entry.value;
         return out;
     }
     ++counts.misses;
+    logistics_activity.add(2);
     std::uint64_t* result = original_logistics_class(fleet, out);
     entry = Entry{generation, system_owner, fleet_owner, *result};
     return result;

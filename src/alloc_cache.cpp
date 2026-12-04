@@ -1,4 +1,5 @@
 #include "alloc_cache.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <windows.h>
 #include <atomic>
@@ -235,4 +236,23 @@ AllocCacheCounts alloc_cache_counts() noexcept {
             rejects.load(std::memory_order_relaxed), untracked.load(std::memory_order_relaxed),
             now > 0 ? static_cast<std::uint64_t>(now) : 0};
 }
+}
+
+// The activity summary's view of the counts above (feature_activity.hpp).
+namespace {
+void read_alloc_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    const smt::AllocCacheCounts c = smt::alloc_cache_counts();
+    t[0] = c.hits;
+    t[1] = c.misses;
+    t[2] = c.evictions;
+    t[3] = c.rejects;
+    t[4] = c.untracked;
+}
+smt::ActivityCounter alloc_activity{"alloc_cache", smt::alloc_cache,
+                                    {{smt::activity_work, "big blocks from a thread's cache"},
+                                     {smt::activity_other, "to the allocator"},
+                                     {smt::activity_other, "evicted"},
+                                     {smt::activity_declined, "not kept: smaller than recorded"},
+                                     {smt::activity_declined, "not kept: not recorded"}},
+                                    &read_alloc_activity};
 }

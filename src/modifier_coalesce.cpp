@@ -1,4 +1,5 @@
 #include "modifier_coalesce.hpp"
+#include "feature_activity.hpp"
 #include "game_epoch.hpp"
 #include "modifier_cascade_gate.hpp"
 #include "weekly_ai.hpp"
@@ -129,4 +130,19 @@ CoalesceCounts coalesce_counts() noexcept {
     return {deferred_count.load(std::memory_order_relaxed), settled_count.load(std::memory_order_relaxed),
             caught_up_count.load(std::memory_order_relaxed)};
 }
+}
+
+// The activity summary's view of the counts above (feature_activity.hpp).
+namespace {
+void read_coalesce_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    const smt::CoalesceCounts c = smt::coalesce_counts();
+    t[0] = c.deferred;
+    t[1] = c.settled;
+    t[2] = c.caught_up;
+}
+smt::ActivityCounter coalesce_activity{"modifier_coalesce", smt::modifier_coalesce,
+                                       {{smt::activity_work, "invalidations left to today's rebuild"},
+                                        {smt::activity_other, "first rebuilds of the day"},
+                                        {smt::activity_other, "children caught up"}},
+                                       &read_coalesce_activity};
 }

@@ -1,4 +1,5 @@
 #include "combat_skip_empty.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <windows.h>
 #include <algorithm>
@@ -52,12 +53,26 @@ bool combat_participants_empty(const unsigned char* value, const CombatSkipEmpty
     return field == 0;
 }
 
+namespace {
+// The activity summary (feature_activity.hpp): empty entries not inserted, entries passed to the engine, and inserts on
+// a thread other than the one the skip follows (slots 0 and 1 are read from the counts below).
+void read_combat_activity(std::uint64_t (&t)[activity_slots]) noexcept;
+ActivityCounter combat_activity{"combat_skip_empty", combat_skip_empty,
+                                {{activity_work, "empty entries not inserted"},
+                                 {activity_other, "entries inserted"},
+                                 {activity_declined, "left to the engine (another thread)"}},
+                                &read_combat_activity};
+}
+
 CombatInsertResult* combat_insert_entry(void* map, CombatInsertResult* out, std::uint32_t hash, const std::uint32_t* id,
                                         const unsigned char* value) {
     const DWORD self = GetCurrentThreadId();
     DWORD owner = owner_thread.load(std::memory_order_relaxed);
     if (!owner && owner_thread.compare_exchange_strong(owner, self)) owner = self;
-    if (owner != self) return original_combat_insert(map, out, hash, id, value);
+    if (owner != self) {
+        combat_activity.add(2);
+        return original_combat_insert(map, out, hash, id, value);
+    }
     if (*entry_count == 0) passed_ids.clear();  // the micro update emptied the map: a new tick
     if (combat_participants_empty(value, layout_in_use) &&
         std::find(passed_ids.begin(), passed_ids.end(), *id) == passed_ids.end()) {
@@ -73,4 +88,13 @@ CombatInsertResult* combat_insert_entry(void* map, CombatInsertResult* out, std:
 
 std::uint64_t combat_inserts_skipped() noexcept { return skipped.load(std::memory_order_relaxed); }
 std::uint64_t combat_inserts_passed() noexcept { return passed.load(std::memory_order_relaxed); }
+}
+
+namespace smt {
+namespace {
+void read_combat_activity(std::uint64_t (&t)[activity_slots]) noexcept {
+    t[0] = combat_inserts_skipped();
+    t[1] = combat_inserts_passed();
+}
+}
 }

@@ -1,4 +1,5 @@
 #include "fleet_upgrade_cache.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include "weekly_ai.hpp"
 #define WIN32_LEAN_AND_MEAN
@@ -111,4 +112,19 @@ bool can_afford_upgrade_entry(const void* fleet, void* reason) {
 std::uint64_t fleet_upgrade_cache_kept() noexcept { return kept.load(std::memory_order_relaxed); }
 std::uint64_t fleet_upgrade_cache_computed() noexcept { return computed.load(std::memory_order_relaxed); }
 std::uint64_t fleet_upgrade_cache_passed() noexcept { return passed.load(std::memory_order_relaxed); }
+}
+
+// The activity summary's view of the counts above (feature_activity.hpp). A GUI answer: in a run without a player at
+// the mouse it has few chances.
+namespace {
+void read_fleet_upgrade_cache_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    t[0] = smt::fleet_upgrade_cache_kept();
+    t[1] = smt::fleet_upgrade_cache_computed();
+    t[2] = smt::fleet_upgrade_cache_passed();
+}
+smt::ActivityCounter fleet_upgrade_cache_activity{"fleet_upgrade_cache", smt::fleet_upgrade_cache,
+                                    {{smt::activity_work, "upgrade affordability answers kept"},
+                                     {smt::activity_other, "computed and kept"},
+                                     {smt::activity_declined, "left to the engine (not a cacheable call)"}},
+                                    &read_fleet_upgrade_cache_activity};
 }

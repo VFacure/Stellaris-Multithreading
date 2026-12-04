@@ -1,4 +1,5 @@
 #include "cursor_path_cache.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include "weekly_ai.hpp"
 #define WIN32_LEAN_AND_MEAN
@@ -70,4 +71,19 @@ bool calc_can_move_to_entry(const void* manager, const void* target, void* ai_ca
 std::uint64_t cursor_path_cache_kept() noexcept { return kept.load(std::memory_order_relaxed); }
 std::uint64_t cursor_path_cache_computed() noexcept { return computed.load(std::memory_order_relaxed); }
 std::uint64_t cursor_path_cache_passed() noexcept { return passed.load(std::memory_order_relaxed); }
+}
+
+// The activity summary's view of the counts above (feature_activity.hpp). A GUI answer: in a run without a player at
+// the mouse it has few chances.
+namespace {
+void read_cursor_path_cache_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    t[0] = smt::cursor_path_cache_kept();
+    t[1] = smt::cursor_path_cache_computed();
+    t[2] = smt::cursor_path_cache_passed();
+}
+smt::ActivityCounter cursor_path_cache_activity{"cursor_path_cache", smt::cursor_path_cache,
+                                    {{smt::activity_work, "can-move answers kept"},
+                                     {smt::activity_other, "computed and kept"},
+                                     {smt::activity_declined, "left to the engine (not a cacheable call)"}},
+                                    &read_cursor_path_cache_activity};
 }

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include "build_adapter.hpp"
+#include "feature_activity.hpp"
 
 namespace smt {
 using ModifierScratchGetter=void*(*)(void* descriptor);
@@ -30,4 +31,6 @@ inline bool cached_modifier_scratch(const void* tls,const void* descriptor,const
 extern ModifierScratchGetter original_modifier_scratch;
 extern ModifierScratchLayout modifier_scratch_layout;
 void* modifier_scratch_entry(void* descriptor);
+// Its activity counter (feature_activity.hpp); extension.cpp watches its detour.
+extern ActivityCounter modifier_scratch_activity;
 }

@@ -1,4 +1,5 @@
 #include "modifier_cascade_gate.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <windows.h>
 #include <atomic>
@@ -169,4 +170,21 @@ CascadeGateCounts cascade_gate_counts() noexcept {
             suppressed.load(std::memory_order_relaxed), dropped.load(std::memory_order_relaxed),
             undecided.load(std::memory_order_relaxed)};
 }
+}
+
+// The activity summary's view of the counts above (feature_activity.hpp).
+namespace {
+void read_gate_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    const smt::CascadeGateCounts c = smt::cascade_gate_counts();
+    t[0] = c.suppressed;
+    t[1] = c.dropped;
+    t[2] = c.released;
+    t[3] = c.undecided;
+}
+smt::ActivityCounter gate_activity{"modifier_cascade_gate", smt::modifier_cascade_gate,
+                                   {{smt::activity_work, "cascades suppressed (same content)"},
+                                    {smt::activity_work, "own-rebuild cascades dropped"},
+                                    {smt::activity_other, "released (content changed)"},
+                                    {smt::activity_declined, "left to the engine (lock taken or unreadable)"}},
+                                   &read_gate_activity};
 }

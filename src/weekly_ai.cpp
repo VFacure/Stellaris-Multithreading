@@ -1,4 +1,5 @@
 #include "weekly_ai.hpp"
+#include "feature_activity.hpp"
 #include "parallel_guard.hpp"
 #include <atomic>
 #include <mutex>
@@ -126,6 +127,30 @@ void configure_weekly_ai(const unsigned char* base,const WeeklyAiLayout& layout)
 std::uint64_t weekly_ai_skipped() noexcept { return skipped.load(std::memory_order_relaxed); }
 std::uint64_t weekly_ai_passed() noexcept { return passed.load(std::memory_order_relaxed); }
 
+namespace {
+// The activity summary (feature_activity.hpp). weekly_ai: planning days skipped, and why a country AI planned. The
+// reasons are worked out only on a day it plans, which runs the engine's whole planner anyway.
+ActivityCounter weekly_activity{"weekly_ai", weekly_ai,
+                                {{activity_work, "planning days skipped"},
+                                 {activity_declined, "planned: its own day"},
+                                 {activity_declined, "planned: a human's"},
+                                 {activity_declined, "planned: at war"},
+                                 {activity_declined, "planned: no country or multiplayer"}}};
+// ai_unmet_monthly: the skips the monthly cadence added on a day the weekly one would have planned, and the AI planning
+// days kept weekly because the empire has met a human (in observer play every AI counts as met).
+ActivityCounter unmet_activity{"ai_unmet_monthly", ai_unmet_monthly,
+                               {{activity_work, "planning days skipped beyond the week (unmet)"},
+                                {activity_declined, "planned weekly: met a human"}}};
+
+void count_planned(const unsigned char* country) noexcept {
+    if(!country || !parallel_work_allowed()) { weekly_activity.add(4); return; }
+    if(!country_is_ai(country,bound)) { weekly_activity.add(2); return; }
+    if(country_at_war(country,bound)) { weekly_activity.add(3); return; }
+    weekly_activity.add(1);
+    if(unmet_enabled && ai_cadence_days(country)==bound.cadence_days) unmet_activity.add(1);
+}
+}
+
 std::uintptr_t ai_planner_entry(void* ai) {
     const auto* object=static_cast<const unsigned char*>(ai);
     // Only a country AI is gated; the base planner may serve other AI classes, which run as before.
@@ -133,6 +158,10 @@ std::uintptr_t ai_planner_entry(void* ai) {
         const auto* country=country_by_id(image,bound,load<std::uint32_t>(object+bound.ai_country_offset));
         if(ai_cadence_skip(country)) {
             skipped.fetch_add(1,std::memory_order_relaxed);
+            weekly_activity.add(0);
+            if(unmet_enabled && cadence_day(load<std::uint32_t>(country+bound.country_id_offset),engine_day(image,bound),
+                                            bound.cadence_days))
+                unmet_activity.add(0);
             // The planner's last work, which the engine does every day: its week, month and year counters.
             auto* core=static_cast<unsigned char*>(ai);
             for(const auto& counter:bound.counters) {
@@ -146,6 +175,7 @@ std::uintptr_t ai_planner_entry(void* ai) {
             // The value the country update returns when it does not plan today; every caller ignores it.
             return 1;
         }
+        count_planned(country);
     }
     passed.fetch_add(1,std::memory_order_relaxed);
     return original_ai_planner(ai);

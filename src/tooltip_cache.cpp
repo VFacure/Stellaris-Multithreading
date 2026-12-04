@@ -1,4 +1,5 @@
 #include "tooltip_cache.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include "weekly_ai.hpp"
 #define WIN32_LEAN_AND_MEAN
@@ -191,4 +192,19 @@ bool prepare_tooltip_redirects(unsigned char* handler_site, unsigned char* idler
 std::uint64_t tooltip_cache_kept() noexcept { return kept.load(std::memory_order_relaxed); }
 std::uint64_t tooltip_cache_computed() noexcept { return computed.load(std::memory_order_relaxed); }
 std::uint64_t tooltip_cache_passed() noexcept { return passed.load(std::memory_order_relaxed); }
+}
+
+// The activity summary's view of the counts above (feature_activity.hpp). A GUI answer: in a run without a player at
+// the mouse it has few chances.
+namespace {
+void read_tooltip_cache_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    t[0] = smt::tooltip_cache_kept();
+    t[1] = smt::tooltip_cache_computed();
+    t[2] = smt::tooltip_cache_passed();
+}
+smt::ActivityCounter tooltip_cache_activity{"tooltip_cache", smt::tooltip_cache,
+                                    {{smt::activity_work, "tooltips kept"},
+                                     {smt::activity_other, "built and kept"},
+                                     {smt::activity_declined, "left to the engine (input moved, or not cacheable)"}},
+                                    &read_tooltip_cache_activity};
 }

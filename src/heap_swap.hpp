@@ -1,5 +1,6 @@
 #pragma once
 #include "build_adapter.hpp"
+#include "feature_activity.hpp"
 #include <cstddef>
 #include <cstdint>
 
@@ -57,6 +58,8 @@ using HeapFault = void (*)(std::uintptr_t block);
 void heap_swap_watch(HeapReport report, HeapFault fault) noexcept;
 // Corrupted free list entries (and other EFAULT errors) mimalloc reported since heap_swap_watch.
 std::uint64_t heap_swap_corruptions() noexcept;
+// Its activity counter (feature_activity.hpp); extension.cpp watches the allocation and free detours.
+extern ActivityCounter heap_activity;
 // True when this mimalloc checks its free lists (MI_ENCODE_FREELIST).
 bool heap_swap_checks_free_lists() noexcept;
 

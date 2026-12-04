@@ -1,4 +1,5 @@
 #include "ai_weight_cache.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <atomic>
 #include <cstring>
@@ -157,4 +158,21 @@ AiWeightCounts ai_weight_counts() noexcept {
     const auto total = [](Counter counter) { return totals[counter].load(std::memory_order_relaxed) + pending[counter]; };
     return {total(updates), total(remembered), total(evaluated), total(passed)};
 }
+}
+
+// The activity summary's view of the counts above (feature_activity.hpp).
+namespace {
+void read_weight_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    const smt::AiWeightCounts c = smt::ai_weight_counts();
+    t[0] = c.remembered;
+    t[1] = c.updates;
+    t[2] = c.evaluated;
+    t[3] = c.passed;
+}
+smt::ActivityCounter weight_activity{"ai_weight_cache", smt::ai_weight_cache,
+                                     {{smt::activity_work, "answered from memory"},
+                                      {smt::activity_other, "AI updates"},
+                                      {smt::activity_other, "evaluated and kept"},
+                                      {smt::activity_declined, "left to the engine (targets, parameters, not a plain scope)"}},
+                                     &read_weight_activity};
 }

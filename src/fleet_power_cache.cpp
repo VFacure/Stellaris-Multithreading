@@ -1,4 +1,5 @@
 #include "fleet_power_cache.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include "gui_cache.hpp"
 #include "weekly_ai.hpp"
@@ -91,4 +92,19 @@ std::int64_t* calc_military_power_entry(const void* fleet, std::int64_t* out, st
 std::uint64_t fleet_power_cache_kept() noexcept { return kept.load(std::memory_order_relaxed); }
 std::uint64_t fleet_power_cache_computed() noexcept { return computed.load(std::memory_order_relaxed); }
 std::uint64_t fleet_power_cache_passed() noexcept { return passed.load(std::memory_order_relaxed); }
+}
+
+// The activity summary's view of the counts above (feature_activity.hpp). A GUI answer: in a run without a player at
+// the mouse it has few chances.
+namespace {
+void read_fleet_power_cache_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    t[0] = smt::fleet_power_cache_kept();
+    t[1] = smt::fleet_power_cache_computed();
+    t[2] = smt::fleet_power_cache_passed();
+}
+smt::ActivityCounter fleet_power_cache_activity{"fleet_power_cache", smt::fleet_power_cache,
+                                    {{smt::activity_work, "fleet power answers kept"},
+                                     {smt::activity_other, "computed and kept"},
+                                     {smt::activity_declined, "left to the engine (not a cacheable call)"}},
+                                    &read_fleet_power_cache_activity};
 }

@@ -1,4 +1,5 @@
 #include "render_cap.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <windows.h>
 #include <atomic>
@@ -69,4 +70,16 @@ void micro_update_entry(void* a, void* b, void* c, void* d) {
 
 std::uint64_t render_cap_drawn() noexcept { return drawn.load(std::memory_order_relaxed); }
 std::uint64_t render_cap_dropped() noexcept { return dropped.load(std::memory_order_relaxed); }
+}
+
+// The activity summary's view of the counts above (feature_activity.hpp).
+namespace {
+void read_render_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    t[0] = smt::render_cap_dropped();
+    t[1] = smt::render_cap_drawn();
+}
+smt::ActivityCounter render_activity{"render_cap", smt::render_cap,
+                                     {{smt::activity_work, "frames not drawn while the game ran"},
+                                      {smt::activity_other, "frames drawn"}},
+                                     &read_render_activity};
 }

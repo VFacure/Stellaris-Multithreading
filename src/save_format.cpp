@@ -1,4 +1,5 @@
 #include "save_format.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <cstdarg>
 #include <cstring>
@@ -144,6 +145,19 @@ int configure_save_format(const unsigned char* base, const SaveFormatLayout& lay
     return matched;
 }
 
+namespace {
+// The activity summary (feature_activity.hpp): numbers written by the integer code, formats left to the runtime, and
+// how many of the formats matched the runtime at start-up (each one is used only then).
+void read_format_activity(std::uint64_t (&t)[activity_slots]) noexcept {
+    for (bool ok : in_use) t[2] += ok;
+}
+ActivityCounter format_activity{"save_fast_format", save_fast_format,
+                                {{activity_work, "numbers formatted by integer code"},
+                                 {activity_declined, "left to the runtime"},
+                                 {activity_in_place, "formats matched at start-up"}},
+                                &read_format_activity};
+}
+
 int sprintf_entry(char* buffer, const char* format, ...) {
     va_list arguments;
     va_start(arguments, format);
@@ -157,7 +171,12 @@ int sprintf_entry(char* buffer, const char* format, ...) {
             buffer[length] = 0;
         }
     }
-    if (length < 0) length = ask_runtime(sprintf_option, buffer, static_cast<std::size_t>(-1), format, arguments);
+    if (length < 0) {
+        format_activity.add(1);
+        length = ask_runtime(sprintf_option, buffer, static_cast<std::size_t>(-1), format, arguments);
+    } else {
+        format_activity.add(0);
+    }
     va_end(arguments);
     return length;
 }
@@ -177,7 +196,12 @@ int snprintf_entry(char* buffer, std::size_t count, const char* format, ...) {
             buffer[kept] = 0;
         }
     }
-    if (length < 0) length = ask_runtime(snprintf_option, buffer, count, format, arguments);
+    if (length < 0) {
+        format_activity.add(1);
+        length = ask_runtime(snprintf_option, buffer, count, format, arguments);
+    } else {
+        format_activity.add(0);
+    }
     va_end(arguments);
     return length;
 }

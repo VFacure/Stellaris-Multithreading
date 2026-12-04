@@ -70,6 +70,24 @@ All three are exact: the numbers are the engine's.
     limit across sessions.
   - `fleet_ceiling` stays on: it only binds when a mod inflates AI economies.
 
+- **Every feature shows its work in `stellaris_mt.log`.** A feature switched on is not proof that it does anything,
+  so every 30 game days the log now has one `activity` line per active feature. Each line lists:
+  - what the feature did: hits, skips, answers from memory, batches, items held;
+  - what it saved nothing on: a cache miss, for example;
+  - each chance it left to the engine, with the reason and its share.
+
+  A window with no work reads `NO WORK`. A start line counts the active features, and a line names any active feature
+  without a counter, so nothing can be silently idle.
+  - **Hot paths stay fast.** On paths the engine calls millions of times a day, each thread counts in its own cache
+    line, without a lock. The comparator, the string equality, the resource scaler, the two getters and the heap detours
+    answer every call, so they are not counted per call. Each window checks instead that the game's routine still jumps
+    to the extension.
+  - **Code patches and defines.** Code patches report how many of their sites are in place, and `define_tuning` how many
+    defines hold their tuned value.
+  - **When the lines appear.** They ride on the race guards' 30-day clock (`map_end_guard`, on by default). With that
+    guard off, the log says so once.
+  - **Proof.** `tests/feature_activity_test.cpp`; three source mutations of the line writer are caught.
+
 - **Faster modifier lookups (`modifier_scan`, on by default, exact).** Ships, planets, pops and countries look up their
   modifiers' values through two engine routines that check one modifier per step. Heavily modded games carry long
   modifier lists, and fleet upkeep alone looks them up for every ship on every economy update. Both routines now check

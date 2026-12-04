@@ -269,6 +269,7 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     # The long-run watcher: rows, autosave copies, the stop date, the exit code and the files collected, on a stand-in game.
     Invoke-RecordedTest 'run watcher: rows every interval, autosaves copied before rotation, stop date, exit code, logs and dumps collected' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_run_watch.py")
     Invoke-RecordedTest 'race guard report: one line at start, then one every 30 game days with the window counts' "$out\guard_report_test.exe" @()
+    Invoke-RecordedTest 'feature activity: per-feature counters and a line per active feature every 30 game days' "$out\feature_activity_test.exe" @()
     # A8, first half: the AI, message and save facts research\Main Thread Offload.md rests on (tools\main_thread_offload.py).
     Invoke-RecordedTest 'A8 main-thread map: AI updates on the job system, AI messages discarded, the save sections listed' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_main_thread_offload.py")
     # Delivery (I4): the settings file, the multiplayer latch, the installer on fake game folders, the loader in a

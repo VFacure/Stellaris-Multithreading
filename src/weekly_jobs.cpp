@@ -1,4 +1,5 @@
 #include "weekly_jobs.hpp"
+#include "feature_activity.hpp"
 #include "weekly_ai.hpp"
 #include <atomic>
 #include <cstring>
@@ -93,4 +94,17 @@ void daily_jobs_entry(void* manager,std::uintptr_t flag,void* date) {
     std::memcpy(stand_in+bound.manager_count_offset,&size,sizeof size);
     original_daily_jobs(stand_in,flag,date);
 }
+}
+
+// The activity summary's view of the counts above (feature_activity.hpp): colonies whose job pass waited for their
+// owner's weekday, and those that ran it today.
+namespace {
+void read_jobs_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    t[0] = smt::weekly_jobs_held();
+    t[1] = smt::weekly_jobs_passed();
+}
+smt::ActivityCounter jobs_activity{"weekly_jobs", smt::weekly_jobs,
+                                   {{smt::activity_work, "colony job passes held to the weekday"},
+                                    {smt::activity_declined, "ran today (the owner's day, a human's, at war)"}},
+                                   &read_jobs_activity};
 }

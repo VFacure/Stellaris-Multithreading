@@ -1,4 +1,5 @@
 #include "tick_batch.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <atomic>
 #include <cstring>
@@ -50,6 +51,16 @@ std::int32_t tick_batch_size(float turn_time, bool multiplayer, std::int32_t per
     return tick < ai_tick ? ai_tick - tick : day_ticks - tick;           // up to and including the next AI or day tick
 }
 
+namespace {
+// The activity summary (feature_activity.hpp): frames that queued a batch of ticks, and the frames that did not. A frame
+// without a game is not counted: that path jumps to the engine with its registers as they were (the engine returns its
+// answer in al only, and a test compares the whole register), and it says nothing about the feature's work.
+ActivityCounter tick_activity{"tick_batch", tick_batch,
+                              {{activity_work, "frames that queued a batch"},
+                               {activity_declined, "not the fastest speed, or multiplayer"},
+                               {activity_other, "batch asked, no tick due"}}};
+}
+
 std::uint64_t check_tick_entry(void* idler, float frame_seconds) {
     const auto* self = static_cast<const unsigned char*>(idler);
     const unsigned char* state = *game_state;
@@ -60,13 +71,21 @@ std::uint64_t check_tick_entry(void* idler, float frame_seconds) {
                                                read<std::int32_t>(state + layout_in_use.state_tick_offset),
                                                static_cast<std::int32_t>(layout_in_use.ai_tick),
                                                static_cast<std::int32_t>(layout_in_use.day_ticks));
-    if (!batch) return original_check_tick(idler, frame_seconds);
+    if (!batch) {
+        tick_activity.add(1);
+        return original_check_tick(idler, frame_seconds);
+    }
     // CheckTick reads the define once, on this thread; nothing else reads it. It goes back right after the call.
     const std::int32_t defined = *commands_per_turn;
     *commands_per_turn = batch;
     const std::uint64_t queued = original_check_tick(idler, frame_seconds);
     *commands_per_turn = defined;
-    if (queued & 0xff) batches.fetch_add(1, std::memory_order_relaxed);
+    if (queued & 0xff) {
+        batches.fetch_add(1, std::memory_order_relaxed);
+        tick_activity.add(0);
+    } else {
+        tick_activity.add(2);
+    }
     return queued;
 }
 

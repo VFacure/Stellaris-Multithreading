@@ -48,6 +48,7 @@
 #include "script_sampler.hpp"
 #include "map_end_guard.hpp"
 #include "guard_report.hpp"
+#include "feature_activity.hpp"
 #include "isqrt_exact.hpp"
 #include "asset_read_ahead.hpp"
 #include "combat_capture.hpp"
@@ -164,6 +165,31 @@ static bool heap_guards=false;
 // task on the engine's thread (one thread at a time). Not from the latch's thread: reading the game's day there could
 // meet a game state being freed.
 static smt::GuardReport guard_report;
+// The per-feature activity summary, under the same lock and from the same task (feature_activity.hpp).
+static smt::ActivitySummary activity_summary;
+// The features whose work is engine code they rewrote report what is in place now. The kernels and the resource scaler
+// answer every call through a detour that has no other path; counting each call would cost a share of the kernel's own
+// time, so the summary watches the detour instead. The code patches report their sites.
+static smt::ActivityCounter compare_activity{"byte_compare",smt::byte_compare,{{smt::activity_in_place,"detour live"}}};
+static smt::ActivityCounter equal_activity{"string_equal",smt::string_equal,{{smt::activity_in_place,"detour live"}}};
+static smt::ActivityCounter scale_activity{"resource_scale",smt::resource_scale,{{smt::activity_in_place,"detour live"}}};
+static const unsigned char* patch_base=nullptr;
+static const smt::BuildAdapter* patch_build=nullptr;
+template<std::uint64_t Bit> static void read_patch_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    if(!patch_base || !patch_build) return;
+    const smt::PatchSites sites=smt::code_patch_sites(patch_base,*patch_build,Bit);
+    t[0]=sites.patched;
+    t[1]=sites.other;
+}
+#define SMT_PATCH_ACTIVITY(feature) \
+    static smt::ActivityCounter feature##_activity{#feature,smt::feature, \
+        {{smt::activity_in_place,"patch sites in place"},{smt::activity_missing,"patch sites not in place"}}, \
+        &read_patch_activity<smt::feature>}
+SMT_PATCH_ACTIVITY(fleet_parallel_grain);
+SMT_PATCH_ACTIVITY(combat_no_copy);
+SMT_PATCH_ACTIVITY(ai_war_distance);
+SMT_PATCH_ACTIVITY(ai_survey_monthly);
+#undef SMT_PATCH_ACTIVITY
 static SRWLOCK guard_report_lock=SRWLOCK_INIT;
 static unsigned char* guard_base=nullptr;
 static const smt::WeeklyAiLayout* guard_weekly=nullptr;
@@ -175,7 +201,12 @@ static void report_guards() {
     const smt::GuardTotals now{lock.calls,lock.contended,lock.timeouts,links.passes,links.links,links.skipped,
                                smt::map_end_repairs()};
     char line[400];
-    if(guard_report.tick(smt::engine_day(guard_base,*guard_weekly),now,line,sizeof line)) smt::append_dll_log(line);
+    const std::int32_t day=smt::engine_day(guard_base,*guard_weekly);
+    if(guard_report.tick(day,now,line,sizeof line)) smt::append_dll_log(line);
+    // The per-feature activity summary (feature_activity.hpp) keeps the same 30-day clock.
+    const smt::FeatureSet active{static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features,0,0)),
+                                 static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features2,0,0))};
+    activity_summary.tick(day,active,&smt::append_dll_log);
     ReleaseSRWLockExclusive(&guard_report_lock);
 }
 
@@ -702,6 +733,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features&smt::task_context) && MH_QueueEnableHook(context)!=MH_OK) return smt::hook_error;
     if((config.features&smt::modifier_scratch) && MH_QueueEnableHook(scratch)!=MH_OK)return smt::hook_error;
     if((config.features&smt::resource_scale) && MH_QueueEnableHook(resources)!=MH_OK)return smt::hook_error;
+    // The activity summary watches these detours (feature_activity.hpp); a counter whose bit is off writes nothing.
+    compare_activity.watch(0,compare,reinterpret_cast<const void*>(&smt::compare_bytes));
+    equal_activity.watch(0,equality,reinterpret_cast<const void*>(&smt::equal_strings));
+    scale_activity.watch(0,resources,reinterpret_cast<const void*>(&smt::scale_resources));
+    smt::task_context_activity.watch(0,context,reinterpret_cast<const void*>(&smt::task_context_entry));
+    smt::modifier_scratch_activity.watch(0,scratch,reinterpret_cast<const void*>(&smt::modifier_scratch_entry));
+    patch_base=base;
+    patch_build=build;
     void* define_readers[]={base+build->define_readers.int32.rva,base+build->define_readers.fixed64.rva};
     if(config.features&smt::define_tuning) {
         smt::configure_define_tuning(base,build->defines,build->define_count);
@@ -930,6 +969,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         for(const auto& hook:heap_hooks)
             if(MH_CreateHook(base+hook.routine->rva,hook.entry,hook.original)!=MH_OK || MH_QueueEnableHook(base+hook.routine->rva)!=MH_OK)
                 return smt::hook_error;
+        smt::heap_activity.watch(0,base+heap.malloc_base.rva,heap_hooks[0].entry);
+        smt::heap_activity.watch(1,base+heap.free_base.rva,heap_hooks[3].entry);
     }
     if(heap_guards) {
         const auto& heap=build->mimalloc_heap;
@@ -1537,6 +1578,15 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(config.features&smt::define_tuning) smt::tune_loaded_defines();
     InterlockedExchange64(&active_features,static_cast<LONG64>(config.features&~declined));
     InterlockedExchange64(&active_features2,static_cast<LONG64>(config.features2&~declined2));
+    {
+        // The activity summary's first line: which active features have a counter (feature_activity.hpp). Its 30-day
+        // lines come from map_end_guard's merge task, so without that guard there are none, and the line says so.
+        char line[700];
+        smt::ActivitySummary::start_line({config.features&~declined,config.features2&~declined2},line,sizeof line);
+        smt::append_dll_log(line);
+        if(!(config.features2&~declined2&smt::bit(smt::Feature2::map_end_guard)))
+            smt::append_dll_log("activity: no 30-day lines: they run on map_end_guard's merge task, which is off");
+    }
     InterlockedExchange(&initialization,2);
     // Single-player for the rest of the process: a multiplayer session opened later turns every feature off. A build
     // without the guard keeps its old behaviour; the installer only accepts builds that have it.

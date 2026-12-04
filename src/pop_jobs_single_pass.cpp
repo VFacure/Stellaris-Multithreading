@@ -1,4 +1,5 @@
 #include "pop_jobs_single_pass.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <initializer_list>
 
@@ -23,11 +24,22 @@ void configure_pop_jobs_single_pass(const unsigned char* base, const PopJobsPass
     second_returns[1] = image + layout.daily_second_call + layout.call_length;
 }
 
+namespace {
+// The activity summary (feature_activity.hpp): second pop-job passes skipped, and the other calls (the first pass, and
+// every other caller) run by the engine.
+ActivityCounter pop_pass_activity{"pop_jobs_single_pass", pop_jobs_single_pass,
+                                  {{activity_work, "second passes skipped"}, {activity_other, "passes run"}}};
+}
+
 std::uint64_t update_pop_jobs_entry(void* a, void* b, void* c, void* d, std::uint64_t e, std::uint64_t f, std::uint64_t g,
                                     std::uint64_t h) {
     // The hook is entered by a jump, so this is the engine caller's return address.
     const auto caller = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
-    if (caller == second_returns[0] || caller == second_returns[1]) return 0;
+    if (caller == second_returns[0] || caller == second_returns[1]) {
+        pop_pass_activity.add(0);
+        return 0;
+    }
+    pop_pass_activity.add(1);
     return original_update_pop_jobs(a, b, c, d, e, f, g, h);
 }
 }

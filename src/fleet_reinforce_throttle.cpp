@@ -1,4 +1,5 @@
 #include "fleet_reinforce_throttle.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include "gui_cache.hpp"
 #define WIN32_LEAN_AND_MEAN
@@ -64,4 +65,17 @@ std::uint64_t grid_update_entry(void* controller, void* templates, void* window,
 
 std::uint64_t fleet_reinforce_throttle_held() noexcept { return held.load(std::memory_order_relaxed); }
 std::uint64_t fleet_reinforce_throttle_passed() noexcept { return passed.load(std::memory_order_relaxed); }
+}
+
+// The activity summary's view of the counts above (feature_activity.hpp). A GUI pass: it runs only while the fleet
+// manager's window is open.
+namespace {
+void read_reinforce_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    t[0] = smt::fleet_reinforce_throttle_held();
+    t[1] = smt::fleet_reinforce_throttle_passed();
+}
+smt::ActivityCounter reinforce_activity{"fleet_reinforce_throttle", smt::fleet_reinforce_throttle,
+                                        {{smt::activity_work, "reinforcement passes held"},
+                                         {smt::activity_other, "passes run (once a second)"}},
+                                        &read_reinforce_activity};
 }

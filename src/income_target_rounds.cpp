@@ -1,4 +1,5 @@
 #include "income_target_rounds.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <atomic>
 #include <climits>
@@ -85,6 +86,17 @@ std::int64_t income_target_count(const std::int64_t* t0, const std::int64_t* r, 
     return static_cast<std::int64_t>(best);
 }
 
+namespace {
+// The activity summary (feature_activity.hpp): loops shortened and rounds not run, and the loops that ran on (no
+// closed form, or the next round is the last). Slots 0 and 1 are read from the counts below.
+void read_income_activity(std::uint64_t (&t)[activity_slots]) noexcept;
+ActivityCounter income_activity{"income_target_rounds", income_target_rounds,
+                                {{activity_work, "loops shortened"},
+                                 {activity_work, "rounds counted, not run"},
+                                 {activity_declined, "loops run on"}},
+                                &read_income_activity};
+}
+
 int income_target_round(void* total_table, void* target_table, int round, std::uintptr_t frame) noexcept {
     // Records of deeper frames belong to calls that returned; a record of this frame at round 0 is a new loop there.
     while(depth>0 && (loops[depth-1].frame<frame || (round==0 && loops[depth-1].frame==frame))) --depth;
@@ -109,7 +121,10 @@ int income_target_round(void* total_table, void* target_table, int round, std::u
         r[i]=static_cast<std::int64_t>(added);
     }
     const std::int64_t k=income_target_count(loop.t0,r,target,n,round);
-    if(k<0 || k==round+1) return round;
+    if(k<0 || k==round+1) {
+        income_activity.add(2);
+        return round;
+    }
     // Every value is computed before the table changes (income_target_count proved they fit).
     for(int i=0;i<n;++i) total[i]=loop.t0[i]+r[i]*(k-1);
     shortened.fetch_add(1,std::memory_order_relaxed);
@@ -136,4 +151,13 @@ void configure_income_target_rounds(unsigned char* base, const IncomeTargetLayou
 
 std::uint64_t income_target_loops_shortened() noexcept { return shortened.load(std::memory_order_relaxed); }
 std::uint64_t income_target_rounds_skipped() noexcept { return skipped.load(std::memory_order_relaxed); }
+}
+
+namespace smt {
+namespace {
+void read_income_activity(std::uint64_t (&t)[activity_slots]) noexcept {
+    t[0] = income_target_loops_shortened();
+    t[1] = income_target_rounds_skipped();
+}
+}
 }

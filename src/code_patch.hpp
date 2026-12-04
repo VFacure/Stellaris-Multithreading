@@ -25,6 +25,11 @@ bool apply_code_patches(unsigned char* base, const BuildAdapter& build, std::uin
 // How many patch writes were refused because another thread was inside a patched range (tests and diagnostics).
 std::uint32_t code_patch_thread_conflicts() noexcept;
 
+// How many of one feature's reviewed patch sites hold its patched bytes now, and how many hold anything else: the
+// activity summary's evidence that a patch is still in the engine's code (feature_activity.hpp).
+struct PatchSites { std::uint32_t patched = 0, other = 0; };
+PatchSites code_patch_sites(const unsigned char* base, const BuildAdapter& build, std::uint64_t feature) noexcept;
+
 // A patch at an absolute address whose bytes are known only at start-up (call_redirect.hpp builds them). Written by
 // the same rules as the reviewed patches: every other thread suspended, none inside a patched range, all or nothing.
 struct LivePatch { unsigned char* at; std::uint32_t length; const std::uint8_t* original; const std::uint8_t* patched; };

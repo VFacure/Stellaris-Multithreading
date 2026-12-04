@@ -1,4 +1,5 @@
 #include "flag_scan.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <atomic>
 #include <cstring>
@@ -100,4 +101,26 @@ FlagScanCounts flag_scan_counts() noexcept {
     const auto total = [](Counter counter) { return totals[counter].load(std::memory_order_relaxed) + pending[counter]; };
     return {total(answered), total(dynamic), total(skipped), total(updated)};
 }
+}
+
+// The activity summary's view of the counts above (feature_activity.hpp).
+namespace {
+void read_simd_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    const smt::FlagScanCounts c = smt::flag_scan_counts();
+    t[0] = c.answered;
+    t[1] = c.dynamic;
+}
+void read_expiry_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    const smt::FlagScanCounts c = smt::flag_scan_counts();
+    t[0] = c.skipped;
+    t[1] = c.updated;
+}
+smt::ActivityCounter simd_activity{"flag_simd", smt::flag_simd,
+                                   {{smt::activity_work, "has-flag answers"},
+                                    {smt::activity_declined, "left to the engine (dynamic flag or no container)"}},
+                                   &read_simd_activity};
+smt::ActivityCounter expiry_activity{"flag_expiry_skip", smt::flag_expiry_skip,
+                                     {{smt::activity_work, "daily flag updates skipped"},
+                                      {smt::activity_declined, "updated (a timed flag)"}},
+                                     &read_expiry_activity};
 }

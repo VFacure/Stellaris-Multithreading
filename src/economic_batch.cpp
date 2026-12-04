@@ -1,4 +1,5 @@
 #include "economic_batch.hpp"
+#include "feature_activity.hpp"
 #include <algorithm>
 #include <climits>
 #include <cstddef>
@@ -10,6 +11,12 @@ EconomicBatchPolicy economic_policy{};
 template<class T> static T field(const void* object,std::size_t offset) {
     T out; std::memcpy(&out,static_cast<const std::byte*>(object)+offset,sizeof(out));return out;
 }
+namespace {
+// The activity summary (feature_activity.hpp): economic worksets run in batches, and those left to the engine.
+ActivityCounter economic_activity{"economic_batch", economic_batch,
+                                  {{activity_work, "economic worksets batched"},
+                                   {activity_declined, "left to the engine (chunk or size out of range)"}}};
+}
 void economic_batch_entry(void* callable) {
     const auto* state=field<const std::byte*>(callable,8);
     const auto chunk=field<std::int32_t>(state,32);
@@ -17,8 +24,10 @@ void economic_batch_entry(void* callable) {
     // Preserve the original production selection policy. This is not pointer
     // validation, and it does not make arbitrary native worksets safe to run.
     if(chunk<=0 || chunk>(1<<20) || total<0 || total>INT_MAX-(1<<24)) {
+        economic_activity.add(1);
         original_economic(callable);return;
     }
+    economic_activity.add(0);
     run_economic_container_batch(callable,economic_policy);
 }
 void run_economic_container_batch(void* callable,const EconomicBatchPolicy& policy) {

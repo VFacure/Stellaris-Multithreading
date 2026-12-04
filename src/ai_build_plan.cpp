@@ -1,4 +1,5 @@
 #include "ai_build_plan.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include "smt_api.hpp"
 #include <atomic>
@@ -137,14 +138,30 @@ void plan_keep_handler(MidContext& c) noexcept {
     kept.fetch_add(static_cast<std::uint64_t>(left), std::memory_order_relaxed);
 }
 
+namespace {
+// The activity summary (feature_activity.hpp). ai_build_plan_keep: plan items kept at the walk's end and blocked items
+// moved behind the rest, over the walks (read from the counts below). ai_build_plan_skip: items passed over, and items
+// the walk could order.
+void read_keep_activity(std::uint64_t (&t)[activity_slots]) noexcept;
+ActivityCounter keep_activity{"ai_build_plan_keep", ai_build_plan_keep,
+                              {{activity_work, "plan items kept for the month"},
+                               {activity_work, "blocked items moved to the end"},
+                               {activity_other, "plan walks"}},
+                              &read_keep_activity};
+ActivityCounter skip_activity{"ai_build_plan_skip", ai_build_plan_skip,
+                              {{activity_work, "items passed over"}, {activity_other, "items the walk could order"}}};
+}
+
 // The run: je end (the item check failed when ZF is set). Continuation 1 is the loop's continue.
 void plan_skip_handler(MidContext& c) noexcept {
     constexpr std::uint64_t zero_flag = 0x40;
     if (c.rflags & zero_flag) {
         c.continuation = 1;
         skipped.fetch_add(1, std::memory_order_relaxed);
+        skip_activity.add(0);
     } else {
         c.continuation = 0;
+        skip_activity.add(1);
     }
 }
 
@@ -152,4 +169,14 @@ std::uint64_t plan_walks() noexcept { return walks.load(std::memory_order_relaxe
 std::uint64_t plan_items_deferred() noexcept { return deferred.load(std::memory_order_relaxed); }
 std::uint64_t plan_items_kept() noexcept { return kept.load(std::memory_order_relaxed); }
 std::uint64_t plan_items_skipped() noexcept { return skipped.load(std::memory_order_relaxed); }
+}
+
+namespace smt {
+namespace {
+void read_keep_activity(std::uint64_t (&t)[activity_slots]) noexcept {
+    t[0] = plan_items_kept();
+    t[1] = plan_items_deferred();
+    t[2] = plan_walks();
+}
+}
 }

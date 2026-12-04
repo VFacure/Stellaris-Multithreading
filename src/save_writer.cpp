@@ -1,4 +1,5 @@
 #include "save_writer.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <cstring>
 #include <initializer_list>
@@ -100,14 +101,24 @@ void configure_save_writer(const unsigned char* base, const SaveWriterLayout& re
     lexer_table = reinterpret_cast<LexerTable>(const_cast<unsigned char*>(base) + reviewed.lexer_table.rva);
 }
 
+namespace {
+// The activity summary (feature_activity.hpp): writes appended straight into the memory file, and writes left to the
+// engine's own routine (no room, an escape, a binary file).
+ActivityCounter save_writer_activity{"save_fast_writer", save_fast_writer,
+                                     {{activity_work, "save writes appended in place"},
+                                      {activity_declined, "left to the engine"}}};
+}
+
 void write_data_entry(void* file, const void* data, std::int32_t count) {
     if (count > 0) {
         if (char* at = room_at_end(file, static_cast<std::uint64_t>(count))) {
             std::memcpy(at, data, static_cast<std::size_t>(count));
             advance(file, static_cast<std::uint64_t>(count));
+            save_writer_activity.add(0);
             return;
         }
     }
+    save_writer_activity.add(1);
     original_write_data(file, data, count);
 }
 
@@ -118,8 +129,10 @@ void write_token_entry(void* writer, std::int32_t id) {
             if (char* at = room_at_end(file, text.length)) {
                 std::memcpy(at, text.data, text.length);
                 advance(file, text.length);
+                save_writer_activity.add(0);
                 return;
             }
+    save_writer_activity.add(1);
     original_write_token(writer, id);
 }
 
@@ -133,9 +146,11 @@ void write_indent_entry(void* writer) {
                 if (tab.length == 1) std::memset(at, tab.data[0], total);
                 else for (std::int32_t i = 0; i < depth; ++i) std::memcpy(at + i * tab.length, tab.data, tab.length);
                 advance(file, total);
+                save_writer_activity.add(0);
                 return;
             }
         }
+    save_writer_activity.add(1);
     original_write_indent(writer);
 }
 
@@ -145,9 +160,11 @@ void write_key_entry(void* writer, const void* string) {
         if (char* at = room_at_end(file, key.length)) {
             std::memcpy(at, key.data, key.length);
             advance(file, key.length);
+            save_writer_activity.add(0);
             return;
         }
     }
+    save_writer_activity.add(1);
     original_write_key(writer, string);
 }
 
@@ -174,10 +191,12 @@ void write_string_entry(void* writer, const char* text, std::uint8_t no_end_of_l
                 if (!unquoted) *at++ = '"';
                 if (end.length) std::memcpy(at, end.data, end.length);
                 advance(file, total);
+                save_writer_activity.add(0);
                 return;
             }
         }
     }
+    save_writer_activity.add(1);
     original_write_string(writer, text, no_end_of_line, unquoted);
 }
 }

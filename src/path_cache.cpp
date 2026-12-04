@@ -1,4 +1,5 @@
 #include "path_cache.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include "gui_cache.hpp"
 #include "weekly_ai.hpp"
@@ -339,6 +340,23 @@ Verdict make_key(const unsigned char* from, const unsigned char* to, const void*
 
 std::size_t slot_of(const Key& key) noexcept { return static_cast<std::size_t>(hash(&key, sizeof key) >> (64 - slot_bits)); }
 
+// The activity summary (feature_activity.hpp), for all four features of this file, from every thread.
+ActivityCounter day_activity{"path_day_cache", path_day_cache,
+                             {{activity_work, "paths served from the cache"},
+                              {activity_other, "computed and kept"},
+                              {activity_other, "computed, too long to keep"},
+                              {activity_declined, "a human's fleet"},
+                              {activity_declined, "not cacheable"}}};
+ActivityCounter keep_activity{"path_keep_days", Feature2::path_keep_days,
+                              {{activity_work, "paths served from an earlier day"},
+                               {activity_other, "lasting searches that read live fleets (kept for the day)"}}};
+ActivityCounter eta_activity{"cursor_eta_throttle", cursor_eta_throttle,
+                             {{activity_work, "ETA paths drawn again"},
+                              {activity_other, "computed and kept"},
+                              {activity_declined, "not the GUI thread, or no fleet"}}};
+ActivityCounter route_activity{"route_line_throttle", Feature2::route_line_throttle,
+                               {{activity_work, "route lines drawn again"}, {activity_other, "computed and kept"}}};
+
 void day_cached(unsigned char* out, const unsigned char* from, const unsigned char* to, const void* via, void* fleet, std::int32_t mode) {
     Key key;
     std::int32_t day = 0;
@@ -346,19 +364,25 @@ void day_cached(unsigned char* out, const unsigned char* from, const unsigned ch
     const Verdict verdict = make_key(from, to, via, fleet, mode, key, day, lasting);
     if (verdict != Verdict::keep) {
         ++(verdict == Verdict::human ? counts.human : counts.passed);
+        day_activity.add(verdict == Verdict::human ? 3 : 4);
         original_path_request(out, from, to, via, fleet, mode);
         return;
     }
     Table* t = thread_table();
     if (!t) {
         ++counts.passed;
+        day_activity.add(4);
         original_path_request(out, from, to, via, fleet, mode);
         return;
     }
     Entry& entry = t->slots[slot_of(key)];
     if (entry.valid && !std::memcmp(&entry.key, &key, sizeof key) && (entry.day == lasting_day || entry.day == day)) {
         ++counts.hits;
-        if (entry.day == lasting_day) ++counts.carried;
+        day_activity.add(0);
+        if (entry.day == lasting_day) {
+            ++counts.carried;
+            keep_activity.add(0);
+        }
         write_back(out, entry.path);
         return;
     }
@@ -371,10 +395,15 @@ void day_cached(unsigned char* out, const unsigned char* from, const unsigned ch
     const std::int32_t count = out_count(out);
     if (count < 0 || static_cast<std::uint32_t>(count) > bound.max_waypoints) {
         ++counts.oversize;
+        day_activity.add(2);
         return;
     }
     ++counts.misses;
-    if (lasting && reached_live) ++counts.tainted;
+    day_activity.add(1);
+    if (lasting && reached_live) {
+        ++counts.tainted;
+        keep_activity.add(1);
+    }
     entry.valid = false;
     if (keep(entry.path, out_waypoints(out), static_cast<std::uint32_t>(count))) {
         entry.key = key;
@@ -386,6 +415,7 @@ void day_cached(unsigned char* out, const unsigned char* from, const unsigned ch
 void eta_throttled(unsigned char* out, const unsigned char* from, const unsigned char* to, const void* via, void* fleet, std::int32_t mode) {
     if (!fleet || !to || !on_gui_thread()) {
         ++counts.passed;
+        eta_activity.add(2);
         original_path_request(out, from, to, via, fleet, mode);
         return;
     }
@@ -395,11 +425,13 @@ void eta_throttled(unsigned char* out, const unsigned char* from, const unsigned
     EtaEntry& entry = eta_table[hash(&key, sizeof key) % eta_slots];
     if (entry.valid && !std::memcmp(&entry.key, &key, sizeof key) && now >= entry.built && now - entry.built < bound.eta_max_age_ms) {
         ++eta_kept;
+        eta_activity.add(0);
         write_back(out, entry.path);
         return;
     }
     original_path_request(out, from, to, via, fleet, mode);
     ++eta_computed;
+    eta_activity.add(1);
     const std::int32_t count = out_count(out);
     entry.valid = false;
     if (count >= 0 && static_cast<std::uint32_t>(count) <= bound.max_waypoints &&
@@ -439,12 +471,14 @@ void route_throttled(unsigned char* out, const unsigned char* from, const unsign
     RouteEntry& entry = route_table[hash(&key, sizeof key) % route_slots];
     if (entry.valid && !std::memcmp(&entry.key, &key, sizeof key) && now >= entry.built && now - entry.built < bound.eta_max_age_ms) {
         ++route_kept;
+        route_activity.add(0);
         write_back(out, entry.path);
         return;
     }
     ++counts.human;
     original_path_request(out, from, to, via, fleet, mode);
     ++route_computed;
+    route_activity.add(1);
     const std::int32_t count = out_count(out);
     entry.valid = false;
     if (count >= 0 && static_cast<std::uint32_t>(count) <= bound.max_waypoints &&

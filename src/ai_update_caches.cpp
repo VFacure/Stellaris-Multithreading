@@ -1,4 +1,5 @@
 #include "ai_update_caches.hpp"
+#include "feature_activity.hpp"
 #include "ai_weight_cache.hpp"
 #include "build_guard.hpp"
 #include <atomic>
@@ -136,4 +137,30 @@ AiUpdateCacheCounts ai_update_cache_counts() noexcept {
     return {total(rules_remembered), total(rules_evaluated), total(rules_passed),
             total(opinions_remembered), total(opinions_evaluated), total(opinions_passed)};
 }
+}
+
+// The activity summary's view of the counts above (feature_activity.hpp).
+namespace {
+void read_rule_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    const smt::AiUpdateCacheCounts c = smt::ai_update_cache_counts();
+    t[0] = c.rules_remembered;
+    t[1] = c.rules_evaluated;
+    t[2] = c.rules_passed;
+}
+void read_opinion_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    const smt::AiUpdateCacheCounts c = smt::ai_update_cache_counts();
+    t[0] = c.opinions_remembered;
+    t[1] = c.opinions_evaluated;
+    t[2] = c.opinions_passed;
+}
+smt::ActivityCounter rule_activity{"rule_cache", smt::rule_cache,
+                                   {{smt::activity_work, "answered from memory"},
+                                    {smt::activity_other, "evaluated and kept"},
+                                    {smt::activity_declined, "left to the engine (a reason asked, or no scope key)"}},
+                                   &read_rule_activity};
+smt::ActivityCounter opinion_activity{"opinion_cache", smt::opinion_cache,
+                                      {{smt::activity_work, "answered from memory"},
+                                       {smt::activity_other, "computed and kept"},
+                                       {smt::activity_declined, "left to the engine (a reason asked)"}},
+                                      &read_opinion_activity};
 }

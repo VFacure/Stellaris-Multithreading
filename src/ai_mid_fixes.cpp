@@ -1,4 +1,5 @@
 #include "ai_mid_fixes.hpp"
+#include "feature_activity.hpp"
 #include "game_epoch.hpp"
 #include "build_guard.hpp"
 #include "smt_api.hpp"
@@ -128,6 +129,26 @@ std::size_t ai_mid_fix_specs(unsigned char* base, const AiMidFixesLayout& l, std
     return n;
 }
 
+namespace {
+// The activity summary (feature_activity.hpp): each fix's work, and the chances it had (its site ran).
+ActivityCounter colony_activity{"ai_colony_ships", ai_colony_ships,
+                                {{activity_work, "idle colony ships not counted"},
+                                 {activity_other, "colony ship counts checked"}}};
+ActivityCounter construction_activity{"ai_construction_ships", ai_construction_ships,
+                                      {{activity_work, "station searches with a smaller penalty"},
+                                       {activity_other, "station searches"}}};
+ActivityCounter boss_activity{"ai_boss_threat_floor", ai_boss_threat_floor,
+                              {{activity_work, "boss estimates raised to the fleet power"},
+                               {activity_other, "boss estimates checked"}}};
+ActivityCounter opportunist_activity{"ai_opportunist_wars", ai_opportunist_wars,
+                                     {{activity_work, "weighings with the target's enemies counted"},
+                                      {activity_other, "weighings with nothing to add (not an opportunist, no war)"}}};
+ActivityCounter war_plan_activity{"ai_war_plan_check", ai_war_plan_check,
+                                  {{activity_work, "war plans scored 0 (declaring not possible)"},
+                                   {activity_work, "strategic refreshes asked"},
+                                   {activity_other, "war scores checked"}}};
+}
+
 // The run: mov eax,[rdi+ships] (rdi the colony fleet). Flags are not touched, as by the mov.
 void colony_idle_handler(MidContext& c) noexcept {
     const auto* fleet = reinterpret_cast<const unsigned char*>(c.gpr[MidContext::rdi]);
@@ -135,10 +156,12 @@ void colony_idle_handler(MidContext& c) noexcept {
     c.gpr[MidContext::rax] = ships;
     const std::int32_t day = engine_day(image, weekly);
     if (day < 0 || !ships) return;
+    colony_activity.add(1);
     try {
         if (colony_spans.seen(load<std::uint32_t>(fleet + bound.fleet_id_offset), day, colony_idle_gap) >= colony_idle_days) {
             c.gpr[MidContext::rax] = 0;
             released.fetch_add(1, std::memory_order_relaxed);
+            colony_activity.add(0);
         }
     } catch (...) {}  // no memory for the span: the engine's count
 }
@@ -151,7 +174,12 @@ void station_penalty_handler(MidContext& c) noexcept { c.gpr[MidContext::r8] = s
 void boss_threat_handler(MidContext& c) noexcept {
     auto estimate = static_cast<std::int64_t>(c.gpr[MidContext::rax]);
     const auto cached = load<std::int64_t>(reinterpret_cast<const unsigned char*>(c.gpr[MidContext::rbx]) + bound.cached_power_offset);
-    if (estimate < cached) { estimate = cached; raised.fetch_add(1, std::memory_order_relaxed); }
+    boss_activity.add(1);
+    if (estimate < cached) {
+        estimate = cached;
+        raised.fetch_add(1, std::memory_order_relaxed);
+        boss_activity.add(0);
+    }
     c.gpr[MidContext::rax] = static_cast<std::uint64_t>(estimate);
     std::memcpy(reinterpret_cast<unsigned char*>(c.gpr[MidContext::r14]), &estimate, sizeof estimate);
 }
@@ -211,7 +239,11 @@ void opportunist_handler(MidContext& c) noexcept {
     const auto* target = load<const unsigned char*>(reinterpret_cast<const unsigned char*>(c.gpr[MidContext::rbp]) + bound.target_slot);
     c.gpr[MidContext::r11] = reinterpret_cast<std::uint64_t>(target);
     const auto* our = reinterpret_cast<const unsigned char*>(c.gpr[MidContext::r14]);
-    if (our && target) c.gpr[MidContext::rdi] += static_cast<std::uint64_t>(opportunist_power(our, target));
+    if (our && target) {
+        const std::int64_t added = opportunist_power(our, target);
+        c.gpr[MidContext::rdi] += static_cast<std::uint64_t>(added);
+        opportunist_activity.add(added ? 0 : 1);
+    }
 }
 
 // The run: xor eax,[rdi+flags] ; and eax,preparing ; xor [rdi+flags],eax (eax: the wanted bit, rdi: the AI). The
@@ -224,6 +256,7 @@ void war_refresh_handler(MidContext& c) noexcept {
     if ((changed & bound.preparing_bit) && !(after & bound.preparing_bit) && !(after & bound.need_refresh_bit)) {
         after |= bound.need_refresh_bit;
         refreshes.fetch_add(1, std::memory_order_relaxed);
+        war_plan_activity.add(1);
     }
     std::memcpy(flags, &after, sizeof after);
     c.gpr[MidContext::rax] = changed;
@@ -246,7 +279,12 @@ std::int64_t* war_score_entry(void* minister, std::int64_t* score, const unsigne
     reinterpret_cast<Init>(at(bound.action_init))(action, attacker, defender);
     const bool possible = reinterpret_cast<Possible>(at(bound.action_possible))(action, nullptr);
     reinterpret_cast<Destroy>(at(bound.action_destroy))(action, 1);
-    if (!possible) { *score = 0; refused.fetch_add(1, std::memory_order_relaxed); }
+    war_plan_activity.add(2);
+    if (!possible) {
+        *score = 0;
+        refused.fetch_add(1, std::memory_order_relaxed);
+        war_plan_activity.add(0);
+    }
     return result;
 }
 
@@ -261,7 +299,11 @@ std::uint64_t build_station_entry(void* minister, void* fleet, void* a3, std::ui
     penalty_quarters = quarters;
     const std::uint64_t found = original_build_station(minister, fleet, a3, a4, a5, a6);
     penalty_quarters = before;
-    if (quarters < 4) widened.fetch_add(1, std::memory_order_relaxed);
+    construction_activity.add(1);
+    if (quarters < 4) {
+        widened.fetch_add(1, std::memory_order_relaxed);
+        construction_activity.add(0);
+    }
     else if (found & 0xff) try { construction_spans.forget(id); } catch (...) {}  // work at the engine's own range
     return found;
 }

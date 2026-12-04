@@ -1,4 +1,5 @@
 #include "ship_daily.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include "smt_api.hpp"
 #include "weekly_ai.hpp"
@@ -117,4 +118,24 @@ std::uint64_t ship_exp_skipped() noexcept { return exp_skipped.load(std::memory_
 std::uint64_t ship_exp_passed() noexcept { return exp_passed.load(std::memory_order_relaxed); }
 std::uint64_t ship_regen_skipped() noexcept { return regen_skipped.load(std::memory_order_relaxed); }
 std::uint64_t ship_regen_passed() noexcept { return regen_passed.load(std::memory_order_relaxed); }
+}
+
+// The activity summary's view of the counts above (feature_activity.hpp).
+namespace {
+void read_exp_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    t[0] = smt::ship_exp_skipped();
+    t[1] = smt::ship_exp_passed();
+}
+void read_regen_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    t[0] = smt::ship_regen_skipped();
+    t[1] = smt::ship_regen_passed();
+}
+smt::ActivityCounter exp_activity{"ship_exp_idle", smt::ship_exp_idle,
+                                  {{smt::activity_work, "ship-days without an experience gain, returned at once"},
+                                   {smt::activity_declined, "run by the engine (in combat, with a gain)"}},
+                                  &read_exp_activity};
+smt::ActivityCounter regen_activity{"ai_ship_regen_weekly", smt::ai_ship_regen_weekly,
+                                    {{smt::activity_work, "regen recomputations held to the weekday"},
+                                     {smt::activity_declined, "run by the engine (damaged, combat, the weekday, a human's)"}},
+                                    &read_regen_activity};
 }

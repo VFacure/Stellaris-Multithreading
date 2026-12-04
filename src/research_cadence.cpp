@@ -1,4 +1,5 @@
 #include "research_cadence.hpp"
+#include "feature_activity.hpp"
 #include "game_epoch.hpp"
 #include "weekly_ai.hpp"
 #include <atomic>
@@ -7,6 +8,17 @@
 #include <unordered_map>
 
 namespace smt {
+namespace {
+// The activity summary (feature_activity.hpp): values kept from an earlier day of the week, values computed, and the
+// calls left to the engine before the cache was asked. Slots 0 and 1 are read from the counts below.
+void read_research_activity(std::uint64_t (&t)[activity_slots]) noexcept;
+ActivityCounter research_activity{"research_cadence", research_cadence,
+                                  {{activity_work, "values reused from earlier in the week"},
+                                   {activity_other, "computed (the empire's day, a human, a war)"},
+                                   {activity_declined, "left to the engine (a breakdown asked, or an unknown category)"},
+                                   {activity_declined, "left to the engine (not its country's own status)"}},
+                                  &read_research_activity};
+}
 ResearchModifier original_research_modifier=nullptr;
 namespace {
 constexpr std::size_t maximum_categories=3;
@@ -59,13 +71,17 @@ std::uint64_t research_cadence_computed() noexcept { return computed.load(std::m
 
 std::int64_t* research_modifier_entry(void* status,std::int64_t* out,std::uint8_t category,void* breakdown) {
     const auto* object=static_cast<const unsigned char*>(status);
-    if(!image || !object || !out || breakdown || category>=bound.categories || category>=maximum_categories)
+    if(!image || !object || !out || breakdown || category>=bound.categories || category>=maximum_categories) {
+        research_activity.add(2);
         return original_research_modifier(status,out,category,breakdown);
+    }
     // Only the status embedded in its own country is cached: its owner pointer must lead back to it.
     const auto* country=load<const unsigned char*>(object+bound.owner_offset);
     const std::int32_t today=engine_day(image,weekly);
-    if(!country || country+bound.status_offset!=object || today<0)
+    if(!country || country+bound.status_offset!=object || today<0) {
+        research_activity.add(3);
         return original_research_modifier(status,out,category,breakdown);
+    }
     const std::uint32_t id=load<std::uint32_t>(country+weekly.country_id_offset);
     if(hold_off_days && ai_cadence_skip(country)) {
         std::lock_guard<std::mutex> lock(guard);
@@ -93,5 +109,14 @@ std::int64_t* research_modifier_entry(void* status,std::int64_t* out,std::uint8_
     entry.day[category]=today;
     entry.value[category]=*result;
     return result;
+}
+}
+
+namespace smt {
+namespace {
+void read_research_activity(std::uint64_t (&t)[activity_slots]) noexcept {
+    t[0] = research_cadence_reused();
+    t[1] = research_cadence_computed();
+}
 }
 }

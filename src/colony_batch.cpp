@@ -1,4 +1,5 @@
 #include "colony_batch.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <atomic>
 #include <cstring>
@@ -170,4 +171,28 @@ ColonyBatchCounts colony_batch_counts() noexcept {
             frozen_rebuilds.load(std::memory_order_relaxed), cached_skipped.load(std::memory_order_relaxed),
             flushes_held.load(std::memory_order_relaxed)};
 }
+}
+
+// The activity summary's view of the counts above (feature_activity.hpp). The monthly batch freezes the colony's node
+// (later rebuilds dropped), holds the flushes and leaves the recomputations to the end; the node batch skips the two
+// rebuilds a promotion forces.
+namespace {
+void read_colony_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    const smt::ColonyBatchCounts c = smt::colony_batch_counts();
+    t[0] = c.passes;
+    t[1] = c.frozen_rebuilds;
+    t[2] = c.flushes_held;
+    t[3] = c.cached_skipped;
+    t[4] = c.refreshed;
+}
+void read_node_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept { t[0] = smt::pop_jobs_node_skipped(); }
+smt::ActivityCounter colony_activity{"colony_monthly_batch", smt::colony_monthly_batch,
+                                     {{smt::activity_work, "colony passes batched"},
+                                      {smt::activity_work, "frozen-node rebuilds dropped"},
+                                      {smt::activity_work, "flushes held"},
+                                      {smt::activity_work, "recomputations left to the end"},
+                                      {smt::activity_other, "passes ended with the one refresh"}},
+                                     &read_colony_activity};
+smt::ActivityCounter node_activity{"pop_jobs_node_batch", smt::pop_jobs_node_batch,
+                                   {{smt::activity_work, "promotion rebuilds skipped"}}, &read_node_activity};
 }

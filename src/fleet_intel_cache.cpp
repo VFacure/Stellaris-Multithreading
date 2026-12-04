@@ -1,4 +1,5 @@
 #include "fleet_intel_cache.hpp"
+#include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <atomic>
 #include <cstring>
@@ -147,4 +148,16 @@ void configure_fleet_intel_cache(const FleetIntelLayout& layout, const FleetInte
 
 std::uint64_t fleet_intel_cached_answers() noexcept { return cached.load(std::memory_order_relaxed); }
 std::uint64_t fleet_intel_searches() noexcept { return searches.load(std::memory_order_relaxed); }
+}
+
+// The activity summary's view of the counts above (feature_activity.hpp).
+namespace {
+void read_intel_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
+    t[0] = smt::fleet_intel_cached_answers();
+    t[1] = smt::fleet_intel_searches();
+}
+smt::ActivityCounter intel_activity{"fleet_intel_cache", smt::fleet_intel_cache,
+                                    {{smt::activity_work, "intel lookups answered from the tables"},
+                                     {smt::activity_other, "fleet automation searches"}},
+                                    &read_intel_activity};
 }
