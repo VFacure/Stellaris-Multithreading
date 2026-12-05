@@ -44,8 +44,9 @@ subsystem (the reader imports it; the manifests must agree with it).
 - **Tail calls.** `tick` is also reached by one tail call. Its entry is free, so an entry span covers it.
 - **The frame.** The main thread's time outside `tick` is the frame: the GUI, the draw, the input and the idle loop.
   - The idler frame and its per-frame slot run only a few times a game day at the fastest speed (`tick_batch` counts
-    about 7 late in an 800-star game). The draw runs once per drawn frame. All three are spans: `frame`, `frame/gui`,
-    `frame/draw`.
+    about 7 late in an 800-star game). The draw runs once per drawn frame. All three are spans: `frame/idler`,
+    `frame/gui`, `frame/draw`. No phase is named `outside`, `total`, `cpu`, `wait`, `clock`, `day` or `frame`: the
+    first six are the clock's own CSV columns (`outside` is the time with no span open).
   - `RenderFrame` itself (4.6.1 `0x2e7760`) must not be spanned. The tick asks it from its render-if-due points
     (inside the daily, monthly and micro updates) about 225,000 times a game day, and `render_cap` turns almost all of
     them away. Its draw, `frame/draw`, runs only when a frame is drawn, inside the tick or inside the frame.
@@ -77,7 +78,7 @@ subsystem (the reader imports it; the manifests must agree with it).
 | `fleets/paths` | fleets, movement and pathing | `0xf4ac70` | `0xf49110` | 12 | cursor_eta_throttle, path_day_cache, route_line_throttle | 1,000 | A general path request |
 | `textures` | texture loads | `0x1e97530` | `0x1e8fe30` | 1 | asset_read_ahead | 50 | A texture loaded on the main thread |
 | `save` | saving | `0x2e1430` | `0x2e0c80` | 0 | country_write_watch, save_split | 1 | The gamestate writer |
-| `frame` | GUI and outliner | `0x3ceca0` | `0x3ce320` | 0 | | 10 | The in-game idler's frame (through its vtable) |
+| `frame/idler` | GUI and outliner | `0x3ceca0` | `0x3ce320` | 0 | | 10 | The in-game idler's frame (through its vtable) |
 | `frame/gui` | GUI and outliner | `0xa33b20` | `0xa321e0` | 0 | | 10 | The per-frame slot: map scene objects, outliner, windows |
 | `frame/draw` | drawing | `0x1c05f50` | `0x1bfe850` | 2 (+1 tail) | | 50 | The framework's draw of one frame (the GPU hand-off) |
 

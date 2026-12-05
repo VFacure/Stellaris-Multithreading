@@ -760,7 +760,7 @@ inline constexpr PhaseEntry build_4_6_1_9b78ebc2_phases[]={
     {"fleets/paths","fleets, movement and pathing",{0xf4ac70,1336,"c9f0444d79547ef52cc204e6ee65b973d402745d668ee29073756cdc5eff3f6a"},build_4_6_1_9b78ebc2_phase_sites_15,12,"cursor_eta_throttle, path_day_cache, route_line_throttle",1000},
     {"textures","texture loads",{0x1e97530,940,"7bcdb0e2825a5980b66e74607690a024de32dbf5d830a4e32ea2671b22fdc50c"},build_4_6_1_9b78ebc2_phase_sites_16,1,"asset_read_ahead",50},
     {"save","saving",{0x2e1430,11210,"b5f0f774c63c13abd3818846f436aad83106759c9140402aa580b856a4f66ee6"},nullptr,0,"country_write_watch, save_split",1},
-    {"frame","GUI and outliner",{0x3ceca0,4717,"b05e64b87a6b9b47bf7b5e3c5c68ff1de1f830098704a6bd7ec4af8dc37aa682"},nullptr,0,"",10},
+    {"frame/idler","GUI and outliner",{0x3ceca0,4717,"b05e64b87a6b9b47bf7b5e3c5c68ff1de1f830098704a6bd7ec4af8dc37aa682"},nullptr,0,"",10},
     {"frame/gui","GUI and outliner",{0xa33b20,3589,"d522872f78702b1d5ac28358307b5022fc0a9e0ba1c5f30bc3d520ad109cf145"},nullptr,0,"",10},
     {"frame/draw","drawing",{0x1c05f50,829,"2636cbb2e968b35dca1abe56c42760df996dae2cf988b37ae07ff2f0f577b023"},build_4_6_1_9b78ebc2_phase_sites_20,2,"",50},
 };

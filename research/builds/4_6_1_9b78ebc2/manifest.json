@@ -45759,7 +45759,7 @@
         "note": "The gamestate writer; reached only through a pointer (no direct call), so it is timed from inside its owner's detour."
       },
       {
-        "name": "frame",
+        "name": "frame/idler",
         "subsystem": "GUI and outliner",
         "routine": {
           "rva": "0x3ceca0",

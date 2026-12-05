@@ -20,7 +20,7 @@ hash-checked too). Each phase is found from routines the manifest already review
   update's direct callees (its parallel-for launchers), and by more than twice as many as any other routine.
 - modifiers/flush, script/events, fleets/paths, textures, save: colony_monthly_batch.flush,
   script_watch.event_trigger, path_cache.request, asset_read_ahead.texture_load and save_sections.writer.
-- frame, frame/gui: the in-game idler's frame and its per-frame slot (frame_day_batch.idler_frame, .per_frame), both
+- frame/idler, frame/gui: the in-game idler's frame and its per-frame slot (frame_day_batch.idler_frame, .per_frame), both
   reached through the idler's vtable only.
 - frame/draw: the one routine RenderFrame (render_cap.render_frame) calls: the framework's draw of a frame, run once per
   drawn frame. RenderFrame itself is not a phase: the tick asks it about 225,000 times a game day whether a frame is due.
@@ -47,9 +47,11 @@ SUBSYSTEM_OF = {
     'day/galactic_community': 'countries and diplomacy', 'tick/month': 'other', 'tick/year': 'other',
     'parallel_for': 'worker waits', 'modifiers/flush': 'modifiers and their cascade',
     'script/events': 'scripts, triggers and events', 'fleets/paths': 'fleets, movement and pathing',
-    'textures': 'texture loads', 'save': 'saving', 'frame': 'GUI and outliner', 'frame/gui': 'GUI and outliner',
-    'frame/draw': 'drawing',
+    'textures': 'texture loads', 'save': 'saving', 'frame/idler': 'GUI and outliner', 'frame/gui': 'GUI and outliner',
+    'frame/draw': 'drawing', 'frame': 'GUI and outliner',
 }
+# Columns the clock's CSV writes for itself (outside: time with no span open), and `frame`: no phase may take one.
+RESERVED = ('outside', 'total', 'cpu', 'wait', 'clock', 'day', 'frame')
 
 DEFAULT_EXE = r'D:\SteamLibrary\steamapps\common\Stellaris\stellaris.exe'
 # Phase -> the manifest routine it is (dotted path), for the phases that are reviewed routines already.
@@ -67,13 +69,13 @@ REVIEWED = {
     'fleets/paths': 'path_cache.request',
     'textures': 'asset_read_ahead.texture_load',
     'save': 'save_sections.writer',
-    'frame': 'frame_day_batch.idler_frame',
+    'frame/idler': 'frame_day_batch.idler_frame',
     'frame/gui': 'frame_day_batch.per_frame',
 }
 SOURCE_FILES = {'day/fleets': 'fleet.cpp', 'day/wars': 'war.cpp', 'day/galactic_community': 'galactic_community.cpp'}
 ORDER = ('tick', 'tick/micro', 'tick/ai', 'tick/day', 'day/countries', 'day/country_pulses', 'day/jobs', 'day/fleets',
          'day/wars', 'day/galactic_community', 'tick/month', 'tick/year', 'parallel_for', 'modifiers/flush',
-         'script/events', 'fleets/paths', 'textures', 'save', 'frame', 'frame/gui', 'frame/draw')
+         'script/events', 'fleets/paths', 'textures', 'save', 'frame/idler', 'frame/gui', 'frame/draw')
 LAUNCHERS = 16
 MAGIC = b'SMTPHM01'
 
@@ -228,6 +230,8 @@ def verify(binary, manifest):
         raise SystemExit(f'{manifest["build_id"]} has no phase_map section')
     discovered = {p['name']: p for p in discover(binary, manifest)}
     names = [p['name'] for p in section['phases']]
+    if set(names) & set(RESERVED):
+        raise SystemExit(f'phase_map: {sorted(set(names) & set(RESERVED))} are columns the clock writes for itself')
     if names != list(ORDER):
         raise SystemExit(f'phase_map: the phases must be {list(ORDER)} in that order')
     for phase in section['phases']:

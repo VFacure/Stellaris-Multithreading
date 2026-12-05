@@ -5,7 +5,7 @@
 // The fixture is written by tools/phase_map.py --fixture from the reviewed manifest: every phase routine and every
 // site's caller, with its bytes. The test fails unless:
 //   - the build carries the clock's 21 phases, in order, with unique names (the reader's columns are the same on every
-//     build);
+//     build), none of them a column the clock writes for itself (outside, total, cpu, wait, clock, day) or `frame`;
 //   - every phase routine and every site's caller is in the fixture and matches its reviewed size and SHA-256;
 //   - every site lies inside its caller, and holds `call rel32` (E8) to its phase's routine;
 //   - every phase has a subsystem, a positive daily call estimate, and a span place: an entry no feature detours, or at
@@ -33,7 +33,9 @@ namespace {
 const char* const expected_phases[] = {
     "tick", "tick/micro", "tick/ai", "tick/day", "day/countries", "day/country_pulses", "day/jobs", "day/fleets",
     "day/wars", "day/galactic_community", "tick/month", "tick/year", "parallel_for", "modifiers/flush", "script/events",
-    "fleets/paths", "textures", "save", "frame", "frame/gui", "frame/draw"};
+    "fleets/paths", "textures", "save", "frame/idler", "frame/gui", "frame/draw"};
+// The clock's own CSV columns, and `frame`; no phase may take one of these names.
+const char* const reserved_names[] = {"outside", "total", "cpu", "wait", "clock", "day", "frame"};
 constexpr std::uint64_t span_budget_per_day = 20000;
 
 std::map<std::uintptr_t, std::vector<unsigned char>> read_fixture(const char* path) {
@@ -85,6 +87,8 @@ int main(int argc, char** argv) {
         const smt::PhaseEntry& phase = map.phases[i];
         check(phase.name && !std::strcmp(phase.name, expected_phases[i]), "the phases come in the clock's order");
         check(names.insert(phase.name).second, "phase names are unique");
+        for (const char* reserved : reserved_names)
+            check(std::strcmp(phase.name, reserved) != 0, "no phase takes a name the clock's CSV writes for itself");
         check(phase.subsystem && *phase.subsystem, "every phase names its subsystem");
         check(phase.entry_owner != nullptr, "entry_owner is a string, empty when nothing hooks the entry");
         check(phase.calls_per_day > 0, "every phase has a daily call estimate");
