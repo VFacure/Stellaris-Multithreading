@@ -1,4 +1,5 @@
 #include "ship_daily.hpp"
+#include "engine_caller.hpp"
 #include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include "smt_api.hpp"
@@ -111,7 +112,7 @@ std::uintptr_t ship_experience_entry(void* ship) {
 }
 
 std::uintptr_t ship_regen_entry(void* ship) {
-    return regen(ship, reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)));
+    return regen(ship, reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0))));
 }
 
 std::uint64_t ship_exp_skipped() noexcept { return exp_skipped.load(std::memory_order_relaxed); }

@@ -1,4 +1,5 @@
 #include "cursor_path_cache.hpp"
+#include "engine_caller.hpp"
 #include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include "weekly_ai.hpp"
@@ -67,7 +68,7 @@ void configure_cursor_path_cache(const unsigned char* base, const WeeklyAiLayout
 }
 
 bool calc_can_move_to_entry(const void* manager, const void* target, void* ai_cache, void* reason) {
-    return answer(manager, target, ai_cache, reason, reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)));
+    return answer(manager, target, ai_cache, reason, reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0))));
 }
 
 std::uint64_t cursor_path_cache_kept() noexcept { return kept.load(std::memory_order_relaxed); }

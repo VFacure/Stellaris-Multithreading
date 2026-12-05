@@ -1,4 +1,5 @@
 #include "fleet_upgrade_cache.hpp"
+#include "engine_caller.hpp"
 #include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include "weekly_ai.hpp"
@@ -106,7 +107,7 @@ void configure_fleet_upgrade_cache(const unsigned char* base, const WeeklyAiLayo
 }
 
 bool can_afford_upgrade_entry(const void* fleet, void* reason) {
-    return answer(fleet, reason, reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)));
+    return answer(fleet, reason, reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0))));
 }
 
 std::uint64_t fleet_upgrade_cache_kept() noexcept { return kept.load(std::memory_order_relaxed); }

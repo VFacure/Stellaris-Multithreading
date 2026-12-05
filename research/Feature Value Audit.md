@@ -4,7 +4,8 @@ Which of the 70 features that are on by default buy enough main-thread time to p
 2026-12-05 for the owner's question: every feature is surgery on the engine, re-signed at every game update, so each one
 must save at least about 0.5 ms a late-game day (`docs/DIRECTION.md`), unless it is a guard.
 
-**Status: first pass, before the bench.** The work counts are measured. The savings are estimates, and most are low
+**Status: first pass, before the bench; section 5 sorts the features that were on and idle in bench run B (the canon
+save).** The work counts are measured. The savings are estimates, and most are low
 confidence, because no per-feature saving has been measured in the game yet. The ablation bursts in section 3 decide.
 Nothing is cut until the Star confirms a group with a burst. Each cut is then its own commit: the feature removed, its
 bit kept reserved, and the suites green on both builds.
@@ -61,7 +62,7 @@ Verdicts:
 | `cursor_path_cache` | player | n/a | - | KEEP (player) | 1 | 5 | 94 | As above. |
 | `define_tuning` | speed | unknown | low | ablate | 2 | 0 | 143 | Three defines in memory; the triggered-modifier delay halves a daily re-evaluation. |
 | `economic_batch` | speed | <0.1 | medium | CUT | 1 | 0 | 79 | 0.1 worksets a day. |
-| `flag_expiry_skip` | speed | 0.2 to 2 | low | ablate | 1 | 0 | 131 | 18.9 daily flag updates skipped a day. |
+| `flag_expiry_skip` | speed | <0.1 | medium | CUT | 1 | 0 | 131 | 18.9 daily flag updates skipped a day in run C; 1.6 a day against 36,000 updated in run B (section 5). |
 | `flag_simd` | speed | 2 to 8 | low | KEEP (likely) | 1 | 0 | 131 | 83,678 has-flag answers a day at 20 to 100 ns saved each. |
 | `fleet_ceiling` | guard | n/a | - | KEEP (guard) | 3 | 7 | 240 | Caps runaway modded fleets at 4,000 naval capacity. |
 | `fleet_hibernate` | speed | 3 to 30 | low | MERGE (idle ships) | 2 | 3 | 240 | 1,555 ship-days asleep a day. |
@@ -70,8 +71,8 @@ Verdicts:
 | `fleet_power_cache` | player | n/a | - | KEEP (player) | 1 | 39 | 110 | GUI fleet power (its AI calls are not cacheable). |
 | `fleet_reinforce_throttle` | player | n/a | - | KEEP (player) | 1 | 3 | 82 | GUI reinforce panel. |
 | `fleet_upgrade_cache` | player | n/a | - | KEEP (player) | 1 | 4 | 123 | GUI fleet window. |
-| `frame_day_batch` | speed | unknown | low | MERGE (frame pacing) | 1 | 4 | 236 | 0.3 frames a day batched toward the day. |
-| `galaxy_offscreen_skip` | speed | 0 in run C | low | FIX or CUT after the bench | 1 | 6 | 189 | Skipped in 1 of 749 windows; the new counters tell why (research/Phase Clock.md). |
+| `frame_day_batch` | speed | 0 late | high | CUT | 1 | 4 | 236 | 0.3 frames a day batched toward the day; one in run B, where it stopped on its 100 ms budget every day (section 5). |
+| `galaxy_offscreen_skip` | speed | 0 in the bench view | high | judge with the galaxy map open | 1 | 6 | 189 | The bench camera never shows the galaxy map: its routines are in no sample of runs A and B (section 5). |
 | `income_target_rounds` | speed | <0.1 | medium | CUT | 1 | 2 | 152 | Rounds shortened: 0.0 a day late. |
 | `isqrt_exact` | speed | 5 to 13 | medium | KEEP | 0 | 62 | 142 | Projection: about 47 M cycles a day on the main thread on a 61-mod save (Exact Square Root.md); exact. |
 | `logistics_class_cache` | speed | 0.5 to 13 | low | ablate | 2 | 4 | 142 | 131 answers a day. |
@@ -84,11 +85,11 @@ Verdicts:
 | `modifier_scratch` | speed | unknown | low | ablate | 1 | 0 | 46 | Hot-path replacement. |
 | `numeric_resource_amount` | guard | n/a | - | KEEP (fix) | 0 | 0 | 48 | Exact resource amounts (a correctness fix). |
 | `opinion_cache` | speed | <0.2 | medium | CUT | 2 | 0 | 174 | 11.7 answers a day, each a short opinion sum. |
-| `path_day_cache` | speed | 2 to 35 | low | KEEP (likely) | 3 | 0 | 554 | 18.7 full paths served a day at 0.1 to 2 ms each. |
-| `path_keep_days` | speed | 0 | high | CUT | 15 | 0 | 554 | No path served from an earlier day in a year of run C; 15 hooked routines to re-sign. |
+| `path_day_cache` | speed | about 0.3 on BENCH_2368 (2 samples) | low | re-judge after the relay fix | 3 | 0 | 554 | 18.7 full paths served a day in run C. Blind behind the clock's relay in run B; there the whole request is about 0.3 ms a day (section 5). |
+| `path_keep_days` | speed | 0 | high | CUT | 15 | 0 | 554 | No path served from an earlier day in a year of run C, beside 562 same-day hits a window; every key holds the path epoch, which owner changes move (section 5). 15 hooked routines to re-sign. |
 | `pop_jobs_node_batch` | speed | <0.3 | medium | CUT | 1 | 2 | 193 | 2.3 rebuilds skipped a day. |
 | `pop_jobs_single_pass` | speed | 0 | high | CUT | 1 | 0 | 46 | No second pass skipped in a year of run C. |
-| `pulse_spread` | stutter | n/a | - | judge by the month-start spike | 2 | 13 | 166 | Spreads pulses off the first of the month; 1.2 a day. |
+| `pulse_spread` | stutter | n/a | - | judge by the month-start spike | 2 | 13 | 166 | Spreads pulses off the first of the month; 1.2 a day. Lost the pulses it held in every clock-on run until the relay fix (section 5). |
 | `render_cap` | speed | large | medium | KEEP | 2 | 2 | 91 | 205,262 frames not drawn a day; the frame is 15% of the main thread with it on. |
 | `research_cadence` | speed | 0 | high | CUT (its hook stays for research_split) | 3 | 3 | 119 | Proven: the engine computes research once a month. |
 | `resource_scale` | speed | unknown | low | ablate | 1 | 0 | 1456 | Hot-path replacement. |
@@ -157,3 +158,75 @@ Not in the bursts:
   The bursts above are coarser and cheaper.
 - **The cuts.** A confirmed group becomes one commit per feature: the bit kept reserved, the activity counter and
   manifest section removed, and the suites green on both builds.
+
+## 5. Enabled but idle on the canon save (bench run B)
+
+Bench run B: 1.4.1 with every default feature on and `phase_clock = on`, on BENCH_2368 (the 4.6.1 observer game at
+2368, 400 stars), 20 activity windows of 30 days (2368.01.01 to 2369.08). 27 features wrote `NO WORK` in at least one
+window. Each is sorted three ways (owner's rule: a feature that is on and does nothing is a defect):
+- **Broken:** the engine reaches the work, but the feature does not do it. Fixed.
+- **Expected:** the work it saves does not happen in an observer bench (a player at the mouse, a view, a load, a save,
+  a guard's trigger, an AI situation).
+- **Worthless:** under 0.5 ms a late-game day even when working. Proposed for cutting; each cut needs the Star's burst.
+
+Sample counts are from run B's 120 s capture (`sample.jsonl`): the main thread gets about 31 samples a second, so one
+main-thread sample is about 0.13 ms a game day (491 ms a day).
+
+### The cause behind the broken ones: the clock's relay hid the engine caller
+
+The clock times a phase whose entry a feature owns by redirecting each engine call site of that routine through its
+relay (`research/Phase Clock.md`). The feature's detour is then called by the relay, so `__builtin_return_address(0)`
+is the relay's return point and never one of the engine sites the feature acts for. Run B's samples show
+`path_request_entry` and `serve` under `smt_phase_relay` at the `fleets/paths` sites. Every feature that picks its
+work by its caller and hooks a routine the clock redirects went blind wherever the clock was on with it (run B):
+- `pulse_spread`: in run B it held 11 monthly pulses a month off the first and fired **none** on the empire's own day
+  (run C, 1.4 without the clock: 17 held, 19 fired). Those AI pulses were lost, a simulation change the bench must not
+  carry. Its daily fire is behind the `day/country_pulses` site.
+- `path_day_cache`: 0 served and 0 declined in all 20 windows (run C: 562 served a window). `path_keep_days`,
+  `cursor_eta_throttle` and `route_line_throttle` sit behind the same sites.
+
+The fix: the relay records the engine caller per thread, and every caller read in `src/` goes through `engine_caller`
+(`src/engine_caller.hpp`, `tests/engine_caller_test.cpp`, `tests/test_engine_caller.py`). The other caller readers
+(`colony_monthly_batch`, `pop_jobs_single_pass`, `spam_guard`, `resource_table_memo` and the rest) hook routines the
+clock does not redirect, and did their work in run B.
+
+### The table
+
+| Feature | Idle windows | Verdict | Why |
+|---|---:|---|---|
+| `pulse_spread` | 1 of 20 | broken, fixed | Held 11 pulses a month and fired none behind the clock's relay; the idle window is the load. |
+| `path_day_cache` | 20 | broken, fixed | Blind behind the relay. On this save the whole path request is in 2 of 3,772 main-thread samples (about 0.3 ms a day), so even working it is likely under the line here (2 samples: under about 1 ms a day at 95%); run C (800 stars) asked 65 paths a day. Re-judge on the next bench. |
+| `cursor_eta_throttle` | 20 | expected (player) | The ETA under the mouse; also behind the relay, fixed with it. |
+| `route_line_throttle` | 20 | expected (player) | A selected fleet's route line; also behind the relay, fixed with it. |
+| `cursor_path_cache` | 20 | expected (player) | GUI can-move answers for the cursor; 0 GUI calls in observer play. |
+| `fleet_reinforce_throttle` | 20 | expected (player) | The reinforcement panel is never open. |
+| `fleet_upgrade_cache` | 20 | expected (player) | The fleet window is never open (27 calls in the year, none cacheable). |
+| `galaxy_offscreen_skip` | 20 | expected (view) | The bench camera never shows the galaxy map: its prepare and update routines are in 0 of 59,847 samples of run B and 0 of 55,112 of run A (vanilla code). Judge it in a burst with the galaxy map open. |
+| `ai_boss_threat_floor` | 20 | expected (AI fix) | 0 boss estimates checked: no AI weighed a boss's threat this year. |
+| `ai_opportunist_wars` | 20 | expected (AI fix) | One weighing in the whole year, and no opportunist with a war to join. |
+| `ai_war_plan_check` | 19 | expected (AI fix) | Acts when an AI plans a war; one plan in the year. |
+| `ai_colony_ships` | 6 | expected (AI fix) | Few colony ships this late; worked in 14 windows. |
+| `ai_construction_ships` | 2 | expected (AI fix) | Worked in 18 windows. |
+| `spam_guard` | 19 | expected (guard) | Nothing repeated without progress (idle in 16 of 20 windows of run C too). |
+| `asset_read_ahead` | 19 | expected (load) | Read 597 of 599 textures at start-up; it records paths only in the first window. |
+| `save_split` | 17 | expected (save) | Works only while saving. |
+| `colony_monthly_batch` | 1 | expected | The load window; 224 colony passes batched in each other window. |
+| `phase_clock` | 20 | broken, fixed elsewhere | Its thunk pages were not executable when the detours were made (the clock's own fix). |
+| `path_keep_days` | 20 | worthless, CUT | 0 paths from an earlier day in a full year of run C, beside 562 same-day hits a window. Every key holds the path epoch, which the owner-change handler (on run B's stacks), the table builder and storms move, so no path outlives its day. 15 hooked routines. |
+| `fleet_intel_cache` | 20 | worthless, CUT | 4.6's automation searches never call the lookup: 0 lookups beside about 1,200 to 2,500 searches a window (DECISIONS.md, raised 2026-12-04). |
+| `research_cadence` | 20 | worthless, CUT | 4.6 computes research once a month: 144 computed and 0 reused a window. Its hook stays for `research_split` (DECISIONS.md). |
+| `frame_day_batch` | 19 | worthless late, CUT | It stopped on its 100 ms budget every day (one round added in the year): with `tick_batch`, a late day's first batch already takes about half a 491 ms day. A larger budget would slow the GUI, which `docs/DIRECTION.md` puts above speed. |
+| `income_target_rounds` | 15 | worthless, CUT | One income loop a window; it shortened 4 in the year. |
+| `alloc_cache` | 10 | worthless, CUT | 5.5 big blocks a window. |
+| `flag_expiry_skip` | 5 | worthless, CUT | 1.6 daily flag updates skipped a day, against 36,000 updated. |
+| `opinion_cache` | 2 | worthless, CUT | 8 answers a day. |
+| `pop_jobs_single_pass` | 1 | worthless, CUT | About one second pass skipped a window. |
+
+### What it says about the 40 ms a day
+
+- **No idle feature holds it on this save.** The broken ones were worth correctness (`pulse_spread`) and honest
+  measurement, not time: the path request they would cache costs about 0.3 ms a day on BENCH_2368.
+- **The cut list frees upkeep, not time:** 10 features and about 30 hooked routines to re-sign at each game update. The
+  Star's ablation group 2 (section 3) is the burst that confirms it; add `frame_day_batch` and `flag_expiry_skip`.
+- **The time is in the busy features and in the engine work no feature touches.** The clock's subsystem split, once
+  it times days in the game, is the map for the 40 ms.

@@ -1,4 +1,5 @@
 #include "pop_jobs_single_pass.hpp"
+#include "engine_caller.hpp"
 #include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <initializer_list>
@@ -34,7 +35,7 @@ ActivityCounter pop_pass_activity{"pop_jobs_single_pass", pop_jobs_single_pass,
 std::uint64_t update_pop_jobs_entry(void* a, void* b, void* c, void* d, std::uint64_t e, std::uint64_t f, std::uint64_t g,
                                     std::uint64_t h) {
     // The hook is entered by a jump, so this is the engine caller's return address.
-    const auto caller = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
+    const auto caller = reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0)));
     if (caller == second_returns[0] || caller == second_returns[1]) {
         pop_pass_activity.add(0);
         return 0;

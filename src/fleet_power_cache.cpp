@@ -1,4 +1,5 @@
 #include "fleet_power_cache.hpp"
+#include "engine_caller.hpp"
 #include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include "gui_cache.hpp"
@@ -88,7 +89,7 @@ void configure_fleet_power_cache(const unsigned char* base, const WeeklyAiLayout
 }
 
 std::int64_t* calc_military_power_entry(const void* fleet, std::int64_t* out, std::uint64_t type, std::uint64_t cached) {
-    return answer(fleet, out, type, cached, reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)));
+    return answer(fleet, out, type, cached, reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0))));
 }
 
 std::uint64_t fleet_power_cache_kept() noexcept { return kept.load(std::memory_order_relaxed); }

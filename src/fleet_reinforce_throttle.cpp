@@ -1,4 +1,5 @@
 #include "fleet_reinforce_throttle.hpp"
+#include "engine_caller.hpp"
 #include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include "gui_cache.hpp"
@@ -60,7 +61,7 @@ void configure_fleet_reinforce_throttle(const unsigned char* base, const Reinfor
 }
 
 std::uint64_t grid_update_entry(void* controller, void* templates, void* window, void* grid) {
-    return answer(controller, templates, window, grid, reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)));
+    return answer(controller, templates, window, grid, reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0))));
 }
 
 std::uint64_t fleet_reinforce_throttle_held() noexcept { return held.load(std::memory_order_relaxed); }

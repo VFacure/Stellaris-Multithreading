@@ -1,4 +1,5 @@
 #include "fleet_hibernate.hpp"
+#include "engine_caller.hpp"
 #include "build_guard.hpp"
 #include "dll_files.hpp"
 #include "game_epoch.hpp"
@@ -158,7 +159,7 @@ std::uintptr_t sleep_update_entry(void* ship) {
 }
 
 std::uintptr_t sleep_repair_entry(void* ship) {
-    return repair(ship, reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)));
+    return repair(ship, reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0))));
 }
 
 FleetHibernateTotals fleet_hibernate_totals() noexcept {

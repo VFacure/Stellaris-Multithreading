@@ -23,6 +23,15 @@ All three are exact: the numbers are the engine's.
   installed or stayed off and why, the guards, the clock's phases, the first activity line. The loader now shares
   the file and only appends to it, so those lines are in the log again, between its settings and status lines.
 
+- **Features see their real engine caller while the subsystem clock runs (`phase_clock`).** The clock times a
+  routine a feature hooks by sending each of its engine calls through the clock's relay. The features that act only
+  for chosen engine callers then saw the relay instead, and in every run with `phase_clock = on`:
+  - `pulse_spread` moved AI empires' monthly and yearly pulses off the first of the month, then never fired them on
+    the empire's own day, so those pulses were lost;
+  - `path_day_cache` did nothing, nor did the player's `cursor_eta_throttle` and `route_line_throttle`.
+  The relay now records the engine caller for its thread, and every feature reads its caller through
+  `engine_caller`. With the clock off (the default) nothing changes.
+
 - **The script watch names events, and sees past them (`script_watch`).**
   - Every report named its events "(unnamed)" on 4.6: the event's id is the engine's own string type, and the watch
     read it at the wrong place. Each event, and its mod, is named again.

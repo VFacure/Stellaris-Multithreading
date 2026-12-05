@@ -1,4 +1,5 @@
 #include "threat_cache.hpp"
+#include "engine_caller.hpp"
 #include "build_guard.hpp"
 #include "game_epoch.hpp"
 #include "parallel_guard.hpp"
@@ -88,7 +89,7 @@ std::int64_t* threat_sum(std::int64_t* out, void* system, void* country, std::in
 }
 
 std::int64_t* threat_sum_entry(std::int64_t* out, void* system, void* country, std::int32_t mode) {
-    return threat_sum(out, system, country, mode, reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)));
+    return threat_sum(out, system, country, mode, reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0))));
 }
 
 std::size_t threat_cache_slot(std::uint32_t system_id, std::uint32_t country_id, std::int32_t mode) noexcept {

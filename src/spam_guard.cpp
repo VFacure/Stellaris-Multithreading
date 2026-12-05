@@ -1,4 +1,5 @@
 #include "spam_guard.hpp"
+#include "engine_caller.hpp"
 #include "build_guard.hpp"
 #include "dll_files.hpp"
 #include <windows.h>
@@ -209,13 +210,13 @@ void lift(std::size_t op, Record& r, std::int32_t day, const char* why) noexcept
 
 template<std::size_t I> __attribute__((noinline)) std::uintptr_t entry_detour(std::uintptr_t a, std::uintptr_t b,
                                                                              std::uintptr_t c, std::uintptr_t d) {
-    if (__builtin_return_address(0) != slots[I].entry_resume) return slots[I].entry_original(a, b, c, d);
+    if (smt::engine_caller(__builtin_return_address(0)) != slots[I].entry_resume) return slots[I].entry_original(a, b, c, d);
     return spam_govern_call(I, SpamArgs{a, b, c, d});
 }
 template<std::size_t I> __attribute__((noinline)) std::uintptr_t pass_detour(std::uintptr_t a, std::uintptr_t b,
                                                                             std::uintptr_t c, std::uintptr_t d) {
     const std::uintptr_t result = slots[I].pass_original(a, b, c, d);
-    if (__builtin_return_address(0) != slots[I].pass_resume) return result;
+    if (smt::engine_caller(__builtin_return_address(0)) != slots[I].pass_resume) return result;
     return spam_govern_pass(I, result);
 }
 template<std::size_t... I> constexpr auto entry_table(std::index_sequence<I...>) { return std::array<SpamRoutine, sizeof...(I)>{&entry_detour<I>...}; }

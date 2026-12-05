@@ -1,4 +1,5 @@
 #include "logistics_cache.hpp"
+#include "engine_caller.hpp"
 #include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <cstring>
@@ -137,7 +138,7 @@ void configure_logistics_cache(const unsigned char* base, const WeeklyAiLayout& 
 }
 
 std::uint64_t* logistics_class_entry(void* fleet, std::uint64_t* out) {
-    return classify(static_cast<unsigned char*>(fleet), out, reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)));
+    return classify(static_cast<unsigned char*>(fleet), out, reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0))));
 }
 
 LogisticsCounts logistics_thread_counts() noexcept {

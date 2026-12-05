@@ -1,4 +1,5 @@
 #include "pulse_spread.hpp"
+#include "engine_caller.hpp"
 #include "build_guard.hpp"
 #include "script_mark.hpp"
 #include "parallel_guard.hpp"
@@ -127,7 +128,7 @@ std::uint32_t fire_due_pulses(unsigned char* country) noexcept {
 }
 
 bool on_action_runner_entry(void* unused, void* on_action, void* scope, std::uint32_t mode, void* extra) {
-    const auto caller = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
+    const auto caller = reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0)));
     if (image) {
         const std::uintptr_t rva = caller - reinterpret_cast<std::uintptr_t>(image);
         const bool monthly = rva == bound.monthly.resume, yearly = rva == bound.yearly.resume;
@@ -142,7 +143,7 @@ bool on_action_runner_entry(void* unused, void* on_action, void* scope, std::uin
 }
 
 std::uintptr_t pulse_daily_callee_entry(void* object) {
-    const auto caller = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
+    const auto caller = reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0)));
     const std::uintptr_t result = original_pulse_daily_callee(object);
     if (image && object && caller - reinterpret_cast<std::uintptr_t>(image) == bound.daily.resume)
         fire_due_pulses(static_cast<unsigned char*>(object) - bound.daily_argument_offset);

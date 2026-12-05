@@ -250,6 +250,8 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.
     Invoke-RecordedTest 'phase clock core: the relay forwards arguments, results and exceptions; each day adds up exactly and matches the thread CPU; a late-game day of spans costs under 0.5 percent' "$out\phase_clock_test.exe" @("$out") 'phase_clock'
     Invoke-RecordedTest 'phase clock: spans add up to the wall time and CPU of each day, the relay forwards arguments and exceptions, a day of spans costs under 0.5 percent; the reader reads the files the clock writes' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_subsystem_clock.py", "$out\phase_clock_test.exe")
+    Invoke-RecordedTest 'engine caller: a detour behind the clock relay sees the engine call site, through nested relays and on each thread apart' "$out\engine_caller_test.exe" @()
+    Invoke-RecordedTest 'engine caller rule: every detour reads its caller through engine_caller, so the clock relay cannot blind it' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_engine_caller.py")
     Invoke-RecordedTest 'trace protocol, overlap analysis and owned-process capture' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_task_trace.py", "$out\task_trace_test.exe")
     # The one-sitting kit (I7): a dry run against a stand-in game and injector; never the real game.
     Invoke-RecordedTest 'owner sitting kit: dry sitting on a stand-in game, exact day windows, injections, the player install through the loader, restore verified by hash' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_owner_sitting.py", $out)

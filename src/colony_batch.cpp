@@ -1,4 +1,5 @@
 #include "colony_batch.hpp"
+#include "engine_caller.hpp"
 #include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <atomic>
@@ -82,7 +83,7 @@ void configure_colony_batch(const unsigned char* base, const ColonyBatchLayout& 
 
 void node_rebuild_entry(void* node) {
     // The hook is entered by a jump, so this is the engine caller's return address.
-    const auto caller = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
+    const auto caller = reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0)));
     if (caller == job_returns[0] || caller == job_returns[1]) {
         job_rebuilds_skipped.fetch_add(1, std::memory_order_relaxed);
         return;
@@ -101,7 +102,7 @@ void node_rebuild_entry(void* node) {
 std::uint64_t colony_cached_values_entry(void* colony, void* modifier) {
     Pass& running = pass;
     if (running.colony == colony &&
-        listed(cached_returns, cached_return_count, reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)))) {
+        listed(cached_returns, cached_return_count, reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0))))) {
         running.refresh_owed = true;
         cached_skipped.fetch_add(1, std::memory_order_relaxed);
         return 0;  // "nothing changed": the invalidation that would follow is made once, when the pass ends

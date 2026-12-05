@@ -1,4 +1,5 @@
 #include "modifier_cascade_gate.hpp"
+#include "engine_caller.hpp"
 #include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include <windows.h>
@@ -128,7 +129,7 @@ void invalidate_children_entry(void* node, std::uint32_t categories) {
         return;
     }
     // The hook is entered by a jump, so this is the engine caller's return address.
-    const auto caller = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0));
+    const auto caller = reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0)));
     const std::size_t site = held_site_index(caller);
     if (categories != every_category || site == held_return_count) return original_invalidate_children(node, categories);
     const CascadeCoalescer* coalescer = cascade_gate_coalescer;

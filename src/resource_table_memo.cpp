@@ -1,4 +1,5 @@
 #include "resource_table_memo.hpp"
+#include "engine_caller.hpp"
 #include "build_guard.hpp"
 #include "dll_files.hpp"
 #include "feature_activity.hpp"
@@ -553,13 +554,13 @@ bool resource_table_memo_routines_match(const unsigned char* base, const Resourc
 
 void upkeep_step_entry(void* unused, void* category, void* scope, void* modifiers, std::int64_t multiplier, void* vector,
                        void* scratch, void* breakdown) {
-    step(0, original_upkeep_step, config.places.upkeep_return, __builtin_return_address(0), unused, category, scope,
+    step(0, original_upkeep_step, config.places.upkeep_return, smt::engine_caller(__builtin_return_address(0)), unused, category, scope,
          modifiers, multiplier, vector, scratch, breakdown);
 }
 
 void second_step_entry(void* unused, void* category, void* scope, void* modifiers, std::int64_t multiplier, void* vector,
                        void* scratch, void* breakdown) {
-    step(1, original_second_step, config.places.second_return, __builtin_return_address(0), unused, category, scope,
+    step(1, original_second_step, config.places.second_return, smt::engine_caller(__builtin_return_address(0)), unused, category, scope,
          modifiers, multiplier, vector, scratch, breakdown);
 }
 

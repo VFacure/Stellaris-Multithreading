@@ -1,4 +1,5 @@
 #include "path_cache.hpp"
+#include "engine_caller.hpp"
 #include "feature_activity.hpp"
 #include "build_guard.hpp"
 #include "gui_cache.hpp"
@@ -578,7 +579,7 @@ bool configure_path_cache(const unsigned char* base, const WeeklyAiLayout& weekl
 }
 
 void path_request_entry(void* out, const void* from, const void* to, const void* via, void* fleet, std::int32_t mode) {
-    serve(out, from, to, via, fleet, mode, reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)));
+    serve(out, from, to, via, fleet, mode, reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0))));
 }
 
 PathCounts path_cache_thread_counts() noexcept {

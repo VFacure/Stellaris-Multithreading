@@ -166,6 +166,15 @@ phase:
   function with unwind data, so an exception or a stack walk passes through it. It saves the argument registers, opens
   the span, copies twelve stack-argument slots under a fresh shadow space, calls the routine, closes the span, and
   returns rax and xmm0.
+- **The caller a feature sees.** A feature that owns a phase's entry is reached through the relay, so its return
+  address is the relay's. The path cache and the pulse spread pick their work by their engine caller, so in 1.4.1
+  they did nothing behind the relay (bench run B: `path_day_cache` 0, `pulse_spread` held pulses and fired none).
+  - Around its call of the routine, the relay records for its thread the engine return address it was called from
+    (`smt_phase_caller_swap`), and restores the one recorded before when the routine returns.
+  - `engine_caller` (`src/engine_caller.hpp`) turns the relay's return point into that engine site; any other
+    address is returned as it is. Every caller a detour reads in `src/` goes through it.
+  - Proof: `tests/engine_caller_test.cpp` drives the real relay and detour library, directly, through nested relays
+    and on two threads at once. `tests/test_engine_caller.py` fails on a caller read without `engine_caller`.
 
 **Accounting.**
 - **Main thread only.** The main thread is the one that first enters `tick`. On any other thread a span costs one
