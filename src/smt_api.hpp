@@ -46,9 +46,6 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     // While a colony's monthly pass runs, its modifier node is frozen and the modifier flush is held; the
     // refreshes the pass forces are made once, when it ends (colony_batch.hpp; from stellaris-perf).
     colony_monthly_batch = 1ull<<33,
-    // The two modifier rebuilds the pop-job assignment forces for every pop group a promotion creates are
-    // skipped; the nodes are rebuilt by their next reader (colony_batch.hpp; from stellaris-perf).
-    pop_jobs_node_batch = 1ull<<35,
     // A has-flag trigger's scan of the flag id array runs eight ids per step (flag_scan.hpp; from
     // stellaris-perf).
     flag_simd = 1ull<<36,
@@ -131,7 +128,7 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     ai_build_plan_keep = 1ull << 62,
     // the weekly walk passes over an item it cannot order instead of stopping there.
     ai_build_plan_skip = 1ull << 63 };
-constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|save_fast_format|modifier_cascade_gate|colony_monthly_batch|pop_jobs_node_batch|flag_simd|flag_expiry_skip|ai_weight_cache|rule_cache|opinion_cache|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly|ai_war_distance|ai_survey_monthly|modifier_coalesce|logistics_class_cache|path_day_cache|cursor_eta_throttle|ai_unmet_monthly|ai_colony_ships|ai_construction_ships|ai_boss_threat_floor|ai_opportunist_wars|ai_war_plan_check|ai_build_plan_keep|ai_build_plan_skip;
+constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|save_fast_format|modifier_cascade_gate|colony_monthly_batch|flag_simd|flag_expiry_skip|ai_weight_cache|rule_cache|opinion_cache|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly|ai_war_distance|ai_survey_monthly|modifier_coalesce|logistics_class_cache|path_day_cache|cursor_eta_throttle|ai_unmet_monthly|ai_colony_ships|ai_construction_ships|ai_boss_threat_floor|ai_opportunist_wars|ai_war_plan_check|ai_build_plan_keep|ai_build_plan_skip;
 // The second mask word. A scoped enum, so a bit of this word is never mistaken for the same bit of the first: write
 // `Feature2::name` where a FeatureSet is wanted, and `bit(Feature2::name)` against a raw second word.
 // Ranges by work lane: 0-20, 21-41, 42-62.
@@ -296,6 +293,7 @@ constexpr std::uint64_t retired_features=0
     |1ull<<30  // income_target_rounds
     |1ull<<20  // pop_jobs_single_pass
     |1ull<<32  // alloc_cache
+    |1ull<<35  // pop_jobs_node_batch
     ;
 constexpr std::uint64_t retired_features2=0
     ;

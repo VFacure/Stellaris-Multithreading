@@ -239,12 +239,6 @@ struct ColonyBatchLayout {
     const GuiCallSite* group_sites=nullptr; std::size_t group_site_count=0;
 };
 
-// Pop-job node batch (feature pop_jobs_node_batch; colony_batch.hpp): the node rebuild routine, hooked, and
-// the job assignment's promotion routine, which holds the two rebuild calls the feature skips: the source pop group's
-// node, then the node of the pop group the promotion created. tools/pop_jobs_node_batch.py checks both sites against
-// the instructions. Empty when the build does not offer it.
-struct PopJobsNodeLayout { Routine rebuild; Routine promotions; std::uintptr_t source_site=0, created_site=0; std::uint32_t call_length=0; };
-
 // Modifier value lookups (feature modifier_scan; modifier_scan.hpp): the general lookup (container, out, id) and the
 // paired one (owner, out, container, id), the type table global and the map routine the paired one calls (RVAs),
 // then the container's id array, count and value array, a value entry's stride, the type table's entry stride, flags
@@ -767,7 +761,6 @@ struct BuildAdapter {
     CursorPathCacheLayout cursor_path_cache;
     CascadeGateLayout modifier_cascade_gate;
     ColonyBatchLayout colony_monthly_batch;
-    PopJobsNodeLayout pop_jobs_node_batch;
     ShipDailyLayout ship_daily;
     FlagScanLayout flag_scan;
     AiWeightLayout ai_weight_cache;

@@ -667,10 +667,6 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features&smt::colony_monthly_batch) && !smt::colony_batch_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Pop-job node batch: the rebuild routine it hooks and the promotion routine that holds its two sites.
-    if((config.features&smt::pop_jobs_node_batch) && !smt::pop_jobs_node_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
-    }
     // AI weight cache: the weight factor routine and the country AI update, which it hooks, and the scope
     // constructor its scope layout was read from.
     // The country AI update window serves the AI weight cache, the rule cache and the opinion cache: the
@@ -1531,14 +1527,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_update_flags))!=MH_OK || MH_QueueEnableHook(update)!=MH_OK)
             return smt::hook_error;
     }
-    // The node rebuild hook serves the colony batch and the pop-job node batch; both name the same routine.
-    constexpr std::uint64_t rebuild_features=smt::colony_monthly_batch|smt::pop_jobs_node_batch;
-    if(config.features&rebuild_features) {
-        const bool jobs=(config.features&smt::pop_jobs_node_batch)!=0;
-        void* rebuild=base+(jobs?build->pop_jobs_node_batch.rebuild.rva:build->colony_monthly_batch.rebuild.rva);
-        if(jobs && (config.features&smt::colony_monthly_batch) && rebuild!=base+build->colony_monthly_batch.rebuild.rva)
-            return smt::hook_error;
-        if(jobs) smt::configure_pop_jobs_node_batch(base,build->pop_jobs_node_batch);
+    // The colony batch's node rebuild hook.
+    if(config.features&smt::colony_monthly_batch) {
+        void* rebuild=base+build->colony_monthly_batch.rebuild.rva;
         if(MH_CreateHook(rebuild,reinterpret_cast<void*>(&smt::node_rebuild_entry),
                          reinterpret_cast<void**>(&smt::original_node_rebuild))!=MH_OK || MH_QueueEnableHook(rebuild)!=MH_OK)
             return smt::hook_error;

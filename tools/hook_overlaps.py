@@ -130,7 +130,7 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("flag_simd",), "flag_scan.has_flag"),
     (("flag_expiry_skip",), "flag_scan.update_flags"),
     # One node rebuild hook for both batches (extension.cpp refuses them if their manifests ever name two routines).
-    (("colony_monthly_batch", "pop_jobs_node_batch"), "colony_monthly_batch.rebuild"),
+    (("colony_monthly_batch",), "colony_monthly_batch.rebuild"),
     (("colony_monthly_batch",), "colony_monthly_batch.monthly_pass"),
     (("colony_monthly_batch",), "colony_monthly_batch.cached_values"),
     # The flush: the colony batch's hook, or with the task trace on, the trace's observer runs the batch's entry.

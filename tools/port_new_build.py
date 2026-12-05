@@ -79,7 +79,7 @@ FEATURE_SECTIONS = {
     'colony_monthly_batch': ['colony_monthly_batch'], 'ship_exp_idle': ['ship_daily', 'weekly_ai'],
     'ai_ship_regen_weekly': ['ship_daily', 'weekly_ai'], 'fleet_hibernate': ['fleet_hibernate', 'ship_daily', 'weekly_ai'],
     # Cold regions read the logistics layout's fleet -> system -> owner chain, inside fleet_hibernate.
-    'lod_cold_regions': ['logistics_class_cache', 'fleet_hibernate', 'ship_daily', 'weekly_ai'], 'map_end_guard': ['map_end_guard'], 'isqrt_exact': ['isqrt_exact'], 'resource_table_memo': ['resource_table_memo'], 'asset_read_ahead': ['asset_read_ahead'], 'script_watch': ['script_watch'], 'pop_jobs_node_batch': ['pop_jobs_node_batch', 'colony_monthly_batch'], 'combat_capture': ['combat_capture', 'combat_skip_empty'], 'modifier_scan': ['modifier_scan'],
+    'lod_cold_regions': ['logistics_class_cache', 'fleet_hibernate', 'ship_daily', 'weekly_ai'], 'map_end_guard': ['map_end_guard'], 'isqrt_exact': ['isqrt_exact'], 'resource_table_memo': ['resource_table_memo'], 'asset_read_ahead': ['asset_read_ahead'], 'script_watch': ['script_watch'], 'combat_capture': ['combat_capture', 'combat_skip_empty'], 'modifier_scan': ['modifier_scan'],
     # War fronts read the ship daily layout's fleet registry and combat record and the logistics layout's system chain.
     'war_front_cadence': ['weekly_ai', 'ship_daily', 'logistics_class_cache'],
     'modifier_coalesce': ['modifier_cascade_gate', 'weekly_ai', 'game_epoch'], 'flag_simd': ['flag_scan'],
@@ -120,7 +120,7 @@ FIXTURE_TOOLS = [
     ('fleet_upgrade_cache', 'A'), ('galaxy_offscreen', 'A'), ('heap_swap', 'A'),
     ('loader_start', 'B'), ('logistics_cache', 'A'), ('mega_afford_cache', 'A'), ('modifier_cascade_gate', 'B'), ('modifier_scan', 'B'),
     ('resource_table_memo', 'B'),
-    ('numeric_fixes', 'A'), ('path_cache', 'A'), ('pop_jobs_node_batch', 'B'),
+    ('numeric_fixes', 'A'), ('path_cache', 'A'),
     ('pulse_spread', 'A'), ('render_cap', 'A'), ('save_format', 'B'), ('save_writer', 'B'),
     ('scripted_trigger_cache', 'B'), ('ai_decisions_weekly', 'B'), ('ship_daily', 'A'), ('fleet_hibernate', 'A'), ('spam_guard', 'B'), ('spam_loops', 'B'), ('fleet_ceiling', 'B'), ('map_end_guard', 'A'), ('isqrt_sites', 'A'), ('asset_read_ahead', 'A'), ('threat_cache', 'A'),
     ('tick_batch', 'A'), ('tooltip_cache', 'A'), ('strike_craft_speed', 'A'), ('planet_icon_resources', 'A'), ('ship_step_skip', 'A'), ('aura_apply_skip', 'A'),
@@ -608,7 +608,7 @@ DISCOVERY_SECTION = {'ai_code_patches': 'code_patches', 'fleet_kernels': 'fleet_
 CHECK_TOOLS = {'ai_cadence': ['--output', '{out}/ai_cadence_discovery.json'], 'ai_update_caches': [], 'ai_weight_cache': [],
                'ai_decisions_weekly': [], 'engine_task_threads': [], 'colony_monthly_batch': [], 'flag_scan': [], 'frame_day_batch': [], 'game_epoch': [],
                'modifier_cascade_gate': [], 'modifier_coalesce': ['--output', '{out}/modifier_coalesce_discovery.json'],
-               'pop_jobs_node_batch': [], 'save_format': [], 'save_sections': [],
+               'save_format': [], 'save_sections': [],
                'save_writer': [], 'spam_guard': [], 'spam_loops': [], 'fleet_ceiling': [], 'split_enablers': [], 'ships_monthly': [], 'verify_research_cadence': [],
                'country_write_watch': [], 'logistics_cache': ['--output', '{out}/logistics_cache_verification.json'],
                'path_cache': ['--output', '{out}/path_cache_verification.json'],

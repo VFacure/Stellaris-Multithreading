@@ -236,9 +236,6 @@ if ($LASTEXITCODE -ne 0) { throw 'Modifier cascade gate test build failed' }
 # Colony monthly batch: the engine's rebuild, clear, invalidate and site routines around the hooks (feature colony_monthly_batch).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$projectRoot\tests" -I "$minhook\include" "$projectRoot\tests\colony_batch_test.cpp" "$projectRoot\src\colony_batch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\colony_batch_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Colony monthly batch test build failed' }
-# Pop-job node batch: the engine's promotion code and rebuild routine around the hook (feature pop_jobs_node_batch).
-& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$projectRoot\tests" -I "$minhook\include" "$projectRoot\tests\pop_jobs_node_batch_test.cpp" "$projectRoot\src\colony_batch.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\pop_jobs_node_batch_test.exe"
-if ($LASTEXITCODE -ne 0) { throw 'Pop-job node batch test build failed' }
 # Flag scan: the engine's has-flag evaluator and daily flag update, plain and behind the hooks (features flag_simd, flag_expiry_skip).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$projectRoot\tests" -I "$minhook\include" "$projectRoot\tests\flag_scan_test.cpp" "$projectRoot\src\flag_scan.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\flag_scan_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Flag scan test build failed' }

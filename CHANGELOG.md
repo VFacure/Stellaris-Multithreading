@@ -86,6 +86,7 @@ All three are exact: the numbers are the engine's.
   - `income_target_rounds`
   - `pop_jobs_single_pass`
   - `alloc_cache`
+  - `pop_jobs_node_batch`
 
 - **The log keeps the extension's start-up lines.** While the game started, the loader held `stellaris_mt.log` so
   that nothing else could write to it, and every line the extension wrote as it started was lost: which features

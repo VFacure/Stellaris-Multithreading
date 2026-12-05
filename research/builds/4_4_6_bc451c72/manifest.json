@@ -559,11 +559,6 @@
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
     },
-    "pop_jobs_node_batch": {
-      "bit": 34359738368,
-      "state": "disabled",
-      "note": "Not recovered on 4.4.6."
-    },
     "modifier_coalesce": {
       "bit": 2251799813685248,
       "state": "disabled",

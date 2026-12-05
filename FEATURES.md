@@ -14,7 +14,7 @@ them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which t
 `smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every
 feature at once, install without a double detour or an overlapping write.
 
-On 4.6.0 (4_6_0_6b23d65a) 69 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
+On 4.6.0 (4_6_0_6b23d65a) 68 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
 bit is the power of two inside its word. The lane column names the work lane that built the feature. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
@@ -47,7 +47,6 @@ bit is the power of two inside its word. The lane column names the work lane tha
 | `tick_batch` | 1 | 28 | on | lane 3 | standalone passed | disabled | `tick_batch_test` | At the fastest speed, a frame queues the ticks up to the next AI or day tick instead of 2 (tick_batch.hpp; from stellaris-engine-fixes by Anodarai, MIT). |
 | `colony_monthly_batch` | 1 | 33 | on | lane 1 | standalone passed | disabled | `colony_batch_test` | While a colony's monthly pass runs, its modifier node is frozen and the modifier flush is held; the refreshes the pass forces are made once, when it ends (colony_batch.hpp; from... |
 | `rule_cache` | 1 | 34 | on | lane 1 | standalone passed | disabled | `ai_update_caches_test` | Inside one country's AI update, a scripted game rule asked without a reason is evaluated once per rule and scope (ai_update_caches.hpp; from stellaris-perf). |
-| `pop_jobs_node_batch` | 1 | 35 | on | lane 1 | standalone passed | disabled | `pop_jobs_node_batch_test` | The two modifier rebuilds the pop-job assignment forces for every pop group a promotion creates are skipped; the nodes are rebuilt by their next reader (colony_batch.hpp; from s... |
 | `flag_simd` | 1 | 36 | on | lane 1 | standalone passed | disabled | `flag_scan_test` | A has-flag trigger's scan of the flag id array runs eight ids per step (flag_scan.hpp; from stellaris-perf). |
 | `flag_expiry_skip` | 1 | 37 | on | lane 1 | standalone passed | disabled | `flag_scan_test` | A flag container with no timed flag is not handed to the engine's daily flag update (flag_scan.hpp; from stellaris-perf). |
 | `ai_weight_cache` | 1 | 38 | on | lane 1 | standalone passed | disabled | `ai_weight_cache_test` | Inside one country's AI update, a scripted weight's factor is evaluated once per weight and scope and remembered for the rest of that update (ai_weight_cache.hpp; from stellaris... |

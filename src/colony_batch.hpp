@@ -54,22 +54,6 @@ std::uint64_t colony_cached_values_entry(void* colony, void* modifier);
 std::uint64_t colony_monthly_pass_entry(void* colony, void* demography, void* randoms, void* unused);
 void modifier_flush_entry(void* manager);
 
-// Feature pop_jobs_node_batch (adopted from stellaris-perf by Yidhar, MIT: pop_jobs_node_batch, their default
-// mode). When the pop-job assignment promotes pops into a pop group it had to create, the engine rebuilds the source
-// group's node and the new group's node at once. Each of those rebuilds the colony's and the planet's node first.
-// With this feature the two rebuild calls at the reviewed sites are skipped. The nodes stay dirty, and their next
-// reader rebuilds them, as it does for any node the engine invalidates.
-//
-// It shares the node rebuild hook with the colony batch: a call that returns to one of the two reviewed sites is
-// dropped, whatever the thread; every other call is untouched by this feature.
-//
-// True when the rebuild routine and the routine that holds both sites have their reviewed bytes.
-bool pop_jobs_node_routines_match(const unsigned char* base, const BuildAdapter& build) noexcept;
-// Binds the two sites to the running image. Call once, before the rebuild hook is enabled.
-void configure_pop_jobs_node_batch(const unsigned char* base, const PopJobsNodeLayout& layout) noexcept;
-// Rebuild calls skipped at the two sites since start-up.
-std::uint64_t pop_jobs_node_skipped() noexcept;
-
 // What the batch did since start-up.
 struct ColonyBatchCounts {
     std::uint64_t passes;           // colony passes run with the batch

@@ -226,8 +226,6 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'modifier cascade gate: the engine rebuild and site routines, cascades only on changed content' "$out\modifier_cascade_gate_test.exe" @($BuildId, "$FixtureDirectory\modifier_cascade_gate.bin") 'modifier_cascade_gate'
     # Colony monthly batch: fixture from tools\colony_monthly_batch.py --fixture.
     Invoke-RecordedTest 'colony monthly batch: the engine rebuild, clear, invalidate and site routines, passes plain and hooked against a model' "$out\colony_batch_test.exe" @($BuildId, "$FixtureDirectory\colony_monthly_batch.bin") 'colony_monthly_batch'
-    # Pop-job node batch: fixture from tools\pop_jobs_node_batch.py --fixture.
-    Invoke-RecordedTest 'pop-job node batch: the engine promotion code, two forced rebuilds plain and none hooked' "$out\pop_jobs_node_batch_test.exe" @($BuildId, "$FixtureDirectory\pop_jobs_node_batch.bin") 'pop_jobs_node_batch'
     # Flag scan: fixture from tools\flag_scan.py --fixture.
     Invoke-RecordedTest 'flag scan: the engine has-flag evaluator and daily flag update, plain and hooked, differential' "$out\flag_scan_test.exe" @($BuildId, "$FixtureDirectory\flag_scan.bin") 'flag_simd'
     # Logistics class cache: fixture from tools\logistics_cache.py --fixture.
