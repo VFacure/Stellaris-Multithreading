@@ -82,6 +82,9 @@ health figures (economy, pops, systems, wars, fleets, battles) unchanged within 
 | 12 | Trim and harden: fewer, bigger features; each one maintainable at the next game update | upkeep | Continuous |
 
 ## How we keep ourselves honest
+- At the fastest speed the game runs its main thread flat out, so it reads about 98% busy whatever we do; that figure is
+  not a target (owner, 2026-12-05). The targets are milliseconds per game day and how much of the work runs on the
+  other cores: report the game's CPU use and the per-thread figures beside ms per day in every bench.
 - One canon save, one year per run, a quiet machine, the same settings: `research/private/bench/RUNS.md`.
 - The clock shows where every main-thread millisecond went, for vanilla and for us. A step whose subsystem did not
   move did not work, whatever the total says.
