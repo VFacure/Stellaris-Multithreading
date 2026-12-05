@@ -543,6 +543,20 @@ struct AuraApplySkipLayout {
     std::uintptr_t list_count_global_rva=0, list_global_rva=0, result_table_global_rva=0;
 };
 
+// Planet icon resources (feature planet_icon_resources; planet_icon_resources.hpp): the planet icons' update helper
+// and the icon's resources routine (hash-checked); the four runs the mid-routine hooks replace, each with its routine;
+// where each run resumes (the loop and the exit after the fork run, the loop's next step and the exit after the end
+// run, the call or the instruction after it after the serve run, the next call after the check run); and the icon's
+// vtable, the planet table, the viewing country's holder and getter, the country table and the tables' allocator
+// vtable. tools/planet_icon_resources.py proves every value. Empty when not offered.
+struct PlanetIconResourcesLayout {
+    Routine helper, resources;
+    MidSite fork, end, serve, check;
+    std::uintptr_t loop=0, exit=0, end_loop=0, call=0, after_call=0, check_resume=0;
+    std::uintptr_t entry_vtable_rva=0, planet_table_global_rva=0, viewer_global_rva=0, viewer_getter_rva=0,
+        country_table_global_rva=0, table_allocator_vtable_rva=0;
+};
+
 // Galaxy map off-screen skip (feature galaxy_offscreen_skip; galaxy_offscreen.hpp): the system entry's prepare
 // (hooked) and update (its stagger run is a mid-routine hook, with the continuation when due and the skip to its
 // epilogue), the engine's on-screen routine the camera fields were read from, and the direction and projection routines
@@ -824,6 +838,8 @@ struct BuildAdapter {
     ShipStepSkipLayout ship_step_skip;
     // Aura apply skip (feature aura_apply_skip, second mask word; aura_apply_skip.hpp).
     AuraApplySkipLayout aura_apply_skip;
+    // Planet icon resources (feature planet_icon_resources, second mask word; planet_icon_resources.hpp).
+    PlanetIconResourcesLayout planet_icon_resources;
     // The subsystem clock's phase map (PhaseMapLayout above).
     PhaseMapLayout phase_map;
     // AI decisions weekly (AiDecisionsLayout above).

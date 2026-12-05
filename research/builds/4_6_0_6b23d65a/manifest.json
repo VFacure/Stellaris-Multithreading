@@ -1776,6 +1776,12 @@
       "state": "standalone passed",
       "note": "Second mask word, bit 50. The strike craft manager (0x91ba80) runs a serial loop over every strike craft and missile each micro update and calls the per-craft update (0x9188e0) for each; the update opens by computing the craft's top speed from its ship's modifier container, its type and the modifier definitions. The worker pool computes that speed for every craft before the loop (the prepare run 0x91bacc), and the update takes it from a table at its serve run 0x918990; a craft in range of its target (the hit run 0x918d7e) or a removed craft ends the table's use for the pass; engine-checked passes compare the engine's speed with the table's at the check run 0x918c3c. Off by default until its first bench. Proof: tests/strike_craft_speed_test.cpp, discovery: tools/strike_craft_speed.py."
     },
+    "planet_icon_resources": {
+      "bit": 2251799813685248,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 51. 4.6.0: the planet icons' update helper (0x17752d0) and the icon's resources routine (0x1799cd0), the same shapes as on 4.6.1; the fork run 0x1775482, the end run 0x17754a7, the serve run 0x179a09a, the check run 0x179a0ae. Off by default until its first bench. Proof: tests/planet_icon_resources_test.cpp, discovery: tools/planet_icon_resources.py."
+    },
     "ship_step_skip": {
       "bit": 4503599627370496,
       "word": 2,
@@ -48713,5 +48719,211 @@
     "loop": "0xeaadc4",
     "apply_call": "0xeaade2",
     "after_apply": "0xeaadee"
+  },
+  "planet_icon_resources": {
+    "helper": {
+      "rva": "0x17752d0",
+      "size": 487,
+      "sha256": "24deac48a01f227176a4bd58800752af03756610b5b6337c7aa4a54c8bc083b5",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x79",
+          "target": "0x297320"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x123",
+          "target": "0x382ff90"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1ad",
+          "target": "0x1777990"
+        }
+      ]
+    },
+    "resources": {
+      "rva": "0x1799cd0",
+      "size": 1762,
+      "sha256": "a5b088eb00a4625847548b2b908cf1a7db9076b86f8a10223dcb0b58073ea1a3",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x2e",
+          "target": "0x33410d0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x67",
+          "target": "0x333ec20"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x6e",
+          "target": "0x3340908"
+        },
+        {
+          "kind": "call",
+          "offset": "0x75",
+          "target": "0x302220"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x7d",
+          "target": "0x3341140"
+        },
+        {
+          "kind": "call",
+          "offset": "0xa4",
+          "target": "0x7e6130"
+        },
+        {
+          "kind": "call",
+          "offset": "0xb3",
+          "target": "0x7e9b90"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x119",
+          "target": "0x333e858"
+        },
+        {
+          "kind": "call",
+          "offset": "0x148",
+          "target": "0x21dafd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x18f",
+          "target": "0x25212c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1e1",
+          "target": "0x21dafd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x21c",
+          "target": "0x25212c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x260",
+          "target": "0x21dafd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x2a2",
+          "target": "0x25212c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2f5",
+          "target": "0x21dafd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x32c",
+          "target": "0x25212c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x3e5",
+          "target": "0x9aedf0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x50d",
+          "target": "0x2d7f20"
+        },
+        {
+          "kind": "call",
+          "offset": "0x522",
+          "target": "0x21dcc30"
+        },
+        {
+          "kind": "call",
+          "offset": "0x558",
+          "target": "0x2d7f20"
+        },
+        {
+          "kind": "call",
+          "offset": "0x56d",
+          "target": "0x21dcc30"
+        },
+        {
+          "kind": "call",
+          "offset": "0x59a",
+          "target": "0x2d7f20"
+        },
+        {
+          "kind": "call",
+          "offset": "0x5af",
+          "target": "0x21dcc30"
+        },
+        {
+          "kind": "call",
+          "offset": "0x5d8",
+          "target": "0x2d7f20"
+        },
+        {
+          "kind": "call",
+          "offset": "0x5ed",
+          "target": "0x21dcc30"
+        },
+        {
+          "kind": "call",
+          "offset": "0x637",
+          "target": "0x17a7b70"
+        },
+        {
+          "kind": "call",
+          "offset": "0x678",
+          "target": "0x17a6e90"
+        }
+      ]
+    },
+    "shape": {
+      "helper": "e24e47e554133baea1fa0b317e4061dd9a019df6aad2cdd94ca05fe580b8e4bd",
+      "resources": "4c15977aa45791b8ffc97ceaed513c1d21a8eec3c755da787ca1305f46fcd39f"
+    },
+    "constructor": "0x1797550",
+    "maker": "0x17725f0",
+    "tail_jump": "0x177298e",
+    "entry_vtable": "0x2657f68",
+    "update": "0x1798a60",
+    "planet_table_global": "0x33410d0",
+    "viewer_global": "0x3340908",
+    "viewer_getter": "0x302220",
+    "country_table_global": "0x333e858",
+    "table_allocator_vtable": "0x25212c0",
+    "fork": {
+      "site": "0x1775482",
+      "length": 9,
+      "original": "48635d144885db7e24"
+    },
+    "end": {
+      "site": "0x17754a7",
+      "length": 8,
+      "original": "48ffc6483bf37ce1"
+    },
+    "serve": {
+      "site": "0x179a09a",
+      "length": 14,
+      "original": "4c8d85a8000000498bd6498d4d20"
+    },
+    "check": {
+      "site": "0x179a0ae",
+      "length": 7,
+      "original": "488d5500498bce"
+    },
+    "loop": "0x177548b",
+    "exit": "0x17754af",
+    "end_loop": "0x1775490",
+    "call": "0x179a0a8",
+    "after_call": "0x179a0ae",
+    "check_resume": "0x179a0b5"
   }
 }

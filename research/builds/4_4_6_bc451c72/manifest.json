@@ -849,6 +849,12 @@
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
     },
+    "planet_icon_resources": {
+      "bit": 2251799813685248,
+      "word": 2,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
     "ship_step_skip": {
       "bit": 4503599627370496,
       "word": 2,

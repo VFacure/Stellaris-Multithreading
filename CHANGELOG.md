@@ -55,6 +55,15 @@ All three are exact: the numbers are the engine's.
   the day on the canon late-game save. The first passes, and one in 64 after them, let the engine run every apply
   and compare. It starts off until its first bench; `aura_apply_skip = on` under `[features]` turns it on.
 
+- **The system view's planet icons (`planet_icon_resources`, off by default).** Every drawn frame, each planet icon
+  of the shown system asks its planet for three tables: what each deposit yields, for every country. That is every
+  deposit times every country, every frame: about 3 ms a game day on the canon save's system view, 12 ms with no
+  frame cap. The tables are now computed on the worker threads before the icons' update loop, and each icon takes
+  its planet's. They are the engine's own: the first passes, and one in 64 after them, let the engine compute and
+  compare. Where the rest of the frame's time goes, and why the draw stays on the main thread:
+  `research/Offload Framework.md`. It starts off until its first bench; `planet_icon_resources = on` under
+  `[features]` turns it on.
+
 - **The log keeps the extension's start-up lines.** While the game started, the loader held `stellaris_mt.log` so
   that nothing else could write to it, and every line the extension wrote as it started was lost: which features
   installed or stayed off and why, the guards, the clock's phases, the first activity line. The loader now shares

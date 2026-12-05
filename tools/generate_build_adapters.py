@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, ship_step_skip=2**52, aura_apply_skip=2**53)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -41,7 +41,7 @@ if len(set(FEATURES.values())) != len(FEATURES) or any(
 NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'string_equal'],
              economic_batch=['economic_container_pass'], task_context=['task_context_getter'],
              task_trace=['economic_container_pass'], modifier_scratch=['modifier_scratch_getter'],
-             resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[], strike_craft_speed=[], ship_step_skip=[], aura_apply_skip=[],
+             resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[], strike_craft_speed=[], planet_icon_resources=[], ship_step_skip=[], aura_apply_skip=[],
              fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[],
              combat_skip_empty=[], fleet_power_cache=[],
              mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], ai_war_plan_check=[], logistics_class_cache=[], path_day_cache=[], cursor_eta_throttle=[], ai_build_plan_keep=[], ai_build_plan_skip=[])
@@ -2214,6 +2214,41 @@ def strike_craft_speed_literal(manifest, mask):
                            [s[k] for k in STRIKE_POINTS + STRIKE_GLOBALS]) + '}')
 
 
+# Planet icon resources (src/planet_icon_resources.hpp); tools/planet_icon_resources.py proves every value.
+PLANET_RUNS = (('fork', 'helper'), ('end', 'helper'), ('serve', 'resources'), ('check', 'resources'))
+PLANET_POINTS = ('loop', 'exit', 'end_loop', 'call', 'after_call', 'check_resume')
+PLANET_GLOBALS = ('entry_vtable', 'planet_table_global', 'viewer_global', 'viewer_getter', 'country_table_global',
+                  'table_allocator_vtable')
+
+
+def check_planet_icon_resources(build, s):
+    name = f'{build}.planet_icon_resources'
+    for key in ('helper', 'resources'):
+        check_routine(f'{name}.{key}', s[key])
+    for key in PLANET_POINTS + PLANET_GLOBALS:
+        hexnum(s[key], f'{name}.{key}')
+    for key, owner in PLANET_RUNS:
+        start = int(s[owner]['rva'], 16)
+        site, original = hexnum(s[key]['site'], f'{name}.{key}.site'), bytes.fromhex(s[key]['original'])
+        if s[key]['length'] != len(original) or not 5 <= len(original) <= 16 or \
+                not start <= site <= start + s[owner]['size'] - len(original):
+            raise SystemExit(f'{name}.{key}: 5 to 16 reviewed bytes inside the {owner}')
+
+
+def planet_icon_resources_literal(manifest, mask):
+    if not mask & FEATURES['planet_icon_resources']:
+        return '{}'
+    s = manifest['planet_icon_resources']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+
+    def run(key, owner):
+        original = bytes.fromhex(s[key]['original'])
+        return ('{' + routine(s[owner]) + f',{s[key]["site"]},{len(original)},{{' +
+                ','.join(f'0x{b:02x}' for b in original) + '}}')
+    return ('{' + ','.join([routine(s['helper']), routine(s['resources'])] + [run(k, o) for k, o in PLANET_RUNS] +
+                           [s[k] for k in PLANET_POINTS + PLANET_GLOBALS]) + '}')
+
+
 def resource_table_memo_literal(manifest, mask):
     if not mask & FEATURES['resource_table_memo']:
         return '{}'
@@ -2802,6 +2837,10 @@ def load(path):
         check_aura_apply_skip(build, manifest['aura_apply_skip'])
     elif 'aura_apply_skip' in manifest:
         raise SystemExit(f'{build}: aura apply skip data present while the feature is not qualified')
+    if mask & FEATURES['planet_icon_resources']:
+        check_planet_icon_resources(build, manifest['planet_icon_resources'])
+    elif 'planet_icon_resources' in manifest:
+        raise SystemExit(f'{build}: planet icon resources data present while the feature is not qualified')
     if mask & FEATURES['combat_capture']:
         check_combat_capture(build, manifest['combat_capture'])
     elif 'combat_capture' in manifest:
@@ -3011,6 +3050,7 @@ def adapter_header(manifest, mask):
               f'    {strike_craft_speed_literal(manifest, mask)},',
               f'    {ship_step_skip_literal(manifest, mask)},',
               f'    {aura_apply_skip_literal(manifest, mask)},',
+              f'    {planet_icon_resources_literal(manifest, mask)},',
               f'    {phase_map},',
               f'    {ai_decisions_literal(manifest, mask)}',
               '};', '}']

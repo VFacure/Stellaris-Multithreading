@@ -100,7 +100,7 @@ FEATURE_SECTIONS = {
     # watch's reviewed country vtable.
     'ai_decisions_weekly': ['ai_decisions_weekly', 'weekly_ai', 'country_write_watch'],
     'galaxy_offscreen_skip': ['galaxy_offscreen_skip'], 'save_split': ['save_sections', 'save_writer'],
-    'strike_craft_speed': ['strike_craft_speed'], 'ship_step_skip': ['ship_step_skip'], 'aura_apply_skip': ['aura_apply_skip'],
+    'strike_craft_speed': ['strike_craft_speed'], 'planet_icon_resources': ['planet_icon_resources'], 'ship_step_skip': ['ship_step_skip'], 'aura_apply_skip': ['aura_apply_skip'],
     'piece_research': ['research_cadence', 'split_enablers', 'weekly_ai', 'game_epoch'],
     'piece_projects': ['country_write_watch', 'split_enablers', 'weekly_ai', 'game_epoch'],
     'piece_diplomacy': ['country_write_watch', 'split_enablers', 'weekly_ai', 'game_epoch'],
@@ -122,7 +122,7 @@ FIXTURE_TOOLS = [
     ('numeric_fixes', 'A'), ('path_cache', 'A'), ('pop_jobs_node_batch', 'B'), ('pop_jobs_single_pass', 'B'),
     ('pulse_spread', 'A'), ('render_cap', 'A'), ('save_format', 'B'), ('save_writer', 'B'),
     ('scripted_trigger_cache', 'B'), ('ai_decisions_weekly', 'B'), ('ship_daily', 'A'), ('fleet_hibernate', 'A'), ('spam_guard', 'B'), ('spam_loops', 'B'), ('fleet_ceiling', 'B'), ('map_end_guard', 'A'), ('isqrt_sites', 'A'), ('asset_read_ahead', 'A'), ('threat_cache', 'A'),
-    ('tick_batch', 'A'), ('tooltip_cache', 'A'), ('strike_craft_speed', 'A'), ('ship_step_skip', 'A'), ('aura_apply_skip', 'A'),
+    ('tick_batch', 'A'), ('tooltip_cache', 'A'), ('strike_craft_speed', 'A'), ('planet_icon_resources', 'A'), ('ship_step_skip', 'A'), ('aura_apply_skip', 'A'),
 ]
 # Fixture writers with their own command line: (tool, arguments; {exe}, {manifest} and {out} are filled in).
 OTHER_FIXTURES = [
@@ -598,7 +598,7 @@ def apply_review(build_id: str, exe: Path, report: dict) -> None:
 DISCOVERY_TOOLS = ['ai_build_plan', 'ai_code_patches', 'ai_mid_fixes', 'code_patches', 'combat_skip_empty',
                    'cursor_path_cache', 'fleet_intel_cache', 'fleet_kernels', 'fleet_power_cache', 'fleet_reinforce_throttle',
                    'fleet_upgrade_cache', 'galaxy_offscreen', 'heap_swap', 'income_target_rounds', 'mega_afford_cache',
-                   'numeric_fixes', 'pulse_spread', 'render_cap', 'scripted_trigger_cache', 'ship_step_skip', 'aura_apply_skip', 'strike_craft_speed', 'threat_cache',
+                   'numeric_fixes', 'pulse_spread', 'render_cap', 'scripted_trigger_cache', 'ship_step_skip', 'aura_apply_skip', 'strike_craft_speed', 'planet_icon_resources', 'threat_cache',
                    'tick_batch', 'tooltip_cache']
 DISCOVERY_SECTION = {'ai_code_patches': 'code_patches', 'fleet_kernels': 'fleet_trace', 'galaxy_offscreen': 'galaxy_offscreen_skip',
                      'heap_swap': 'mimalloc_heap', 'threat_cache': 'ai_threat_day_cache'}

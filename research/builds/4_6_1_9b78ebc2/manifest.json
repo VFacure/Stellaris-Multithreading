@@ -1798,6 +1798,12 @@
       "state": "standalone passed",
       "note": "Second mask word, bit 50. The strike craft manager (0x91d070) runs a serial loop over every strike craft and missile each micro update and calls the per-craft update (0x919ed0) for each; the update opens by computing the craft's top speed from its ship's modifier container, its type and the modifier definitions. The worker pool computes that speed for every craft before the loop (the prepare run 0x91d0bc), and the update takes it from a table at its serve run 0x919f80; a craft in range of its target (the hit run 0x91a36e) or a removed craft ends the table's use for the pass; engine-checked passes compare the engine's speed with the table's at the check run 0x91a22c. Off by default until its first bench. Proof: tests/strike_craft_speed_test.cpp, discovery: tools/strike_craft_speed.py."
     },
+    "planet_icon_resources": {
+      "bit": 2251799813685248,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 51. In the system view the planet icons' update helper (0x1777fa0) runs a serial loop that calls each shown icon's update; the update's resources routine (0x179c9a0) calls the planet's resource virtual (+0xc8 on its +0x20 subobject) into three per-country tables, every deposit times every country, every frame. The worker pool computes those tables before the loop (the fork run 0x1778152), and the call takes them at the serve run 0x179cd6a; the end run 0x1778177 ends the pass; engine-checked passes compare the engine's tables at the check run 0x179cd7e. Off by default until its first bench. Proof: tests/planet_icon_resources_test.cpp, discovery: tools/planet_icon_resources.py."
+    },
     "ship_step_skip": {
       "bit": 4503599627370496,
       "word": 2,
@@ -48779,5 +48785,211 @@
     "loop": "0xeac874",
     "apply_call": "0xeac892",
     "after_apply": "0xeac89e"
+  },
+  "planet_icon_resources": {
+    "helper": {
+      "rva": "0x1777fa0",
+      "size": 487,
+      "sha256": "30454a8d6e8d1aee286edc89e6464b921f10b797111ab164da43c5a9e4579ceb",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x79",
+          "target": "0x297ad0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x123",
+          "target": "0x383c4b0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1ad",
+          "target": "0x177a660"
+        }
+      ]
+    },
+    "resources": {
+      "rva": "0x179c9a0",
+      "size": 1762,
+      "sha256": "e5c5dcfc8290ff3a912e07f54d5a12504642c68d0075a47ea8a9220f3943a6a8",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x2e",
+          "target": "0x334d160"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x67",
+          "target": "0x334acb8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x6e",
+          "target": "0x334c990"
+        },
+        {
+          "kind": "call",
+          "offset": "0x75",
+          "target": "0x3029c0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x7d",
+          "target": "0x334d1d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0xa4",
+          "target": "0x7e7800"
+        },
+        {
+          "kind": "call",
+          "offset": "0xb3",
+          "target": "0x7eb260"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x119",
+          "target": "0x334a8b8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x148",
+          "target": "0x21e38c0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x18f",
+          "target": "0x252b370"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1e1",
+          "target": "0x21e38c0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x21c",
+          "target": "0x252b370"
+        },
+        {
+          "kind": "call",
+          "offset": "0x260",
+          "target": "0x21e38c0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x2a2",
+          "target": "0x252b370"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2f5",
+          "target": "0x21e38c0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x32c",
+          "target": "0x252b370"
+        },
+        {
+          "kind": "call",
+          "offset": "0x3e5",
+          "target": "0x9b0730"
+        },
+        {
+          "kind": "call",
+          "offset": "0x50d",
+          "target": "0x2d86d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x522",
+          "target": "0x21e5520"
+        },
+        {
+          "kind": "call",
+          "offset": "0x558",
+          "target": "0x2d86d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x56d",
+          "target": "0x21e5520"
+        },
+        {
+          "kind": "call",
+          "offset": "0x59a",
+          "target": "0x2d86d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x5af",
+          "target": "0x21e5520"
+        },
+        {
+          "kind": "call",
+          "offset": "0x5d8",
+          "target": "0x2d86d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x5ed",
+          "target": "0x21e5520"
+        },
+        {
+          "kind": "call",
+          "offset": "0x637",
+          "target": "0x17aa840"
+        },
+        {
+          "kind": "call",
+          "offset": "0x678",
+          "target": "0x17a9b60"
+        }
+      ]
+    },
+    "shape": {
+      "helper": "e24e47e554133baea1fa0b317e4061dd9a019df6aad2cdd94ca05fe580b8e4bd",
+      "resources": "4c15977aa45791b8ffc97ceaed513c1d21a8eec3c755da787ca1305f46fcd39f"
+    },
+    "constructor": "0x179a220",
+    "maker": "0x17752c0",
+    "tail_jump": "0x177565e",
+    "entry_vtable": "0x2662078",
+    "update": "0x179b730",
+    "planet_table_global": "0x334d160",
+    "viewer_global": "0x334c990",
+    "viewer_getter": "0x3029c0",
+    "country_table_global": "0x334a8b8",
+    "table_allocator_vtable": "0x252b370",
+    "fork": {
+      "site": "0x1778152",
+      "length": 9,
+      "original": "48635d144885db7e24"
+    },
+    "end": {
+      "site": "0x1778177",
+      "length": 8,
+      "original": "48ffc6483bf37ce1"
+    },
+    "serve": {
+      "site": "0x179cd6a",
+      "length": 14,
+      "original": "4c8d85a8000000498bd6498d4d20"
+    },
+    "check": {
+      "site": "0x179cd7e",
+      "length": 7,
+      "original": "488d5500498bce"
+    },
+    "loop": "0x177815b",
+    "exit": "0x177817f",
+    "end_loop": "0x1778160",
+    "call": "0x179cd78",
+    "after_call": "0x179cd7e",
+    "check_resume": "0x179cd85"
   }
 }

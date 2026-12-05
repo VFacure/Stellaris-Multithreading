@@ -79,6 +79,7 @@
 #include "strike_craft_speed.hpp"
 #include "ship_step_skip.hpp"
 #include "aura_apply_skip.hpp"
+#include "planet_icon_resources.hpp"
 #include "multiplayer_latch.hpp"
 #include "income_target_rounds.hpp"
 #include "fleet_intel_cache.hpp"
@@ -147,9 +148,10 @@ static bool tooltip_redirected=false;
 // The mid-routine AI fixes (ai_mid_fixes.hpp, then ai_build_plan.hpp's two runs after them), then the galaxy
 // map update's run (galaxy_offscreen.hpp), then the strike craft speed's five runs (strike_craft_speed.hpp), then the
 // ship step skip's two runs (ship_step_skip.hpp), then the aura apply skip's two runs (aura_apply_skip.hpp), then
-// the spam guard's retry loop runs (spam_guard.hpp): their prepared runs, and whether they are written.
+// the planet icon resources' four runs (planet_icon_resources.hpp), then the spam guard's retry loop runs
+// (spam_guard.hpp): their prepared runs, and whether they are written.
 static smt::MidHook ai_mid_hooks[9+smt::strike_craft_speed_runs+smt::ship_step_skip_runs+smt::aura_apply_skip_runs+
-                                 smt::spam_loop_capacity];
+                                 smt::planet_icon_resources_runs+smt::spam_loop_capacity];
 static std::size_t ai_mid_count=0;
 static bool ai_mid_written=false;
 constexpr std::uint64_t ai_mid_features=smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars|smt::ai_war_plan_check;
@@ -525,6 +527,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Aura apply skip: the aura dispatcher, the apply, the hash and its inner routine, and the two runs in the loop.
     if((config.features2&smt::bit(smt::Feature2::aura_apply_skip)) &&
        !smt::aura_apply_skip_routines_match(base,build->aura_apply_skip)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Planet icon resources: the icons' update helper, the icon's resources routine and the four runs inside them.
+    if((config.features2&smt::bit(smt::Feature2::planet_icon_resources)) &&
+       !smt::planet_icon_resources_routines_match(base,build->planet_icon_resources)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     if((config.features&smt::fleet_trace) && !smt::fleet_kernels_match(base,*build)) {
@@ -1299,6 +1306,17 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_aura_apply_skip(base,build->aura_apply_skip);
         smt::MidHookSpec specs[smt::aura_apply_skip_runs];
         const std::size_t runs=smt::aura_apply_skip_specs(base,build->aura_apply_skip,specs);
+        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
+        ai_mid_count+=runs;
+    }
+    if(config.features2&smt::bit(smt::Feature2::planet_icon_resources)) {
+        // The GUI's offload: the worker pool (started once for every offload), then the helper's and the resources
+        // routine's runs, written with the other runs.
+        smt::set_offload_log(&smt::append_dll_log);
+        smt::start_offload(0);
+        smt::configure_planet_icon_resources(base,build->planet_icon_resources);
+        smt::MidHookSpec specs[smt::planet_icon_resources_runs];
+        const std::size_t runs=smt::planet_icon_resources_specs(base,build->planet_icon_resources,specs);
         if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
         ai_mid_count+=runs;
     }

@@ -611,10 +611,31 @@ prepare, slot 2), then updates every shown entry (`+0x8c`) serially (slot 3).
 
 | # | Part | Frees, ms a day, run B (A) | Exact | First proof |
 |---|---|---:|---|---|
-| 1 | The planet icons' resource tables | about 2 (9) | yes | decode the tables; the check against the engine's call, table by table |
-| 2 | The other icon kind's game reads (`0x17776e0`) | up to 1.5 (3.5) | to decode | decode `0xea0b60` and `0xea04e0` |
+| 1 | The planet icons' resource tables | about 2 (9) | yes | **built:** `planet_icon_resources` (below) |
+| — | The other icon kind (`0x17776e0`) | 0 | | its game call `0xea0b60` only turns an object's fixed-point position into the icon's floats: nothing to move |
 | — | The ships' graphics | 0 for now | | it writes entities and sounds; decode first |
 | — | The widget update, the draw, Present | 0 | | the device's thread, or widgets |
+
+### The planet icons, built: `planet_icon_resources`
+
+Second word, bit 51, off by default until its first bench (`planet_icon_resources = on` under `[features]`).
+
+- **Four runs.** The fork (helper `+0x1b2`) computes, on the framework's items shape, the three tables of every planet
+  whose icon reached the call in the previous loop; the serve run (resources `+0x3ca`) fills the routine's tables from
+  that pass and skips the call; the check run (`+0x3de`) compares them on engine-checked passes; the end run
+  (`+0x1d7`) ends the pass at the loop's last step. A pass needs four planets: below that the fork costs more than it
+  saves, and the framework would step the site aside for the session.
+- **What is served.** Only a result for the same planet object and id, the same viewing country and the same country
+  count, into tables whose two counts are that count. Anything else is the engine's call.
+- **The checks.** The framework's checked passes compare the workers with a serial run of the same compute. The
+  feature's own engine-checked passes (the first 32, then one in 64) let the engine call and compare all three tables;
+  a difference ends the feature for the session with a log line.
+- **Proof.** `tools/planet_icon_resources.py` finds both routines from the `planet_map_icon` string on 4.6.0 and
+  4.6.1 (the same shapes) and proves the four runs. `tests/planet_icon_resources_test.cpp` runs both routines for
+  real in a fake image over a model system view (planets the viewer can and cannot see, icons hidden and shown, a new
+  planet, an update outside the loop, a country born between passes and one inside a loop, a new viewing country).
+  Every pass behind the hooks ends in the engine's state: serving, all engine-checked, one planet, and under
+  sabotage, where the check ends the feature. Source mutants: see the commit.
 
 **What this does not cover.** These are the system view's numbers. The galaxy view's own heavy work, its system entries,
 already runs on the workers (`galaxy_offscreen_skip`). A capture with the camera on the galaxy map, and one with the
