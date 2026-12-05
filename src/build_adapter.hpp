@@ -698,6 +698,16 @@ struct PhaseMapLayout { const PhaseEntry* phases=nullptr; std::size_t count=0; }
 // call instruction); proven by tools/ai_decisions_weekly.py.
 struct AiDecisionsLayout { Routine planner; Routine country_of; std::uintptr_t call_site=0; };
 
+// Fleet prefetch (feature fleet_prefetch, second mask word; fleet_prefetch.hpp): the micro update and the movement
+// routine, each holding one redirected call, and the two routines they call there, the per-fleet micro step and the
+// movement apply (hash-checked); the two call sites; and the globals the micro update's loop reads: the fleet id
+// list and the fleet table. tools/fleet_prefetch.py proves every value. Empty when not offered.
+struct FleetPrefetchLayout {
+    Routine micro, step, movement, apply;
+    std::uintptr_t step_call=0, apply_call=0;
+    std::uintptr_t fleet_list_global_rva=0, fleet_table_global_rva=0;
+};
+
 // Engine task threads (feature engine_task_threads, second mask word; engine_task_threads.hpp): the job system's
 // start-up spawn routine (hooked), the routine it hands the new pool to, which stores it in the pool global, and the
 // routine that sets one priority group's worker count (pool, count, group); the normal group's code, its count's offset
@@ -826,6 +836,8 @@ struct BuildAdapter {
     PassGrainLayout pass_grain;
     // Strike craft skip (feature strike_craft_skip, second mask word; strike_craft_speed.hpp).
     StrikeCraftSkipLayout strike_craft_skip;
+    // Fleet prefetch (FleetPrefetchLayout above).
+    FleetPrefetchLayout fleet_prefetch;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

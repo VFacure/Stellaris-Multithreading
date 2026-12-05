@@ -64,6 +64,18 @@ All three are exact: the numbers are the engine's.
   them, let the engine run every update and compare. It needs `strike_craft_speed` and starts off until its first
   bench; `strike_craft_skip = on` under `[features]` turns it on.
 
+- **The micro update's two fleet loops ask for each fleet's memory ahead (`fleet_prefetch`, off by default).** Ten
+  times a game day, the movement loop and the loop that steps every fleet visit each of the 2,634 fleets of the
+  canon late-game save in turn on the main thread, and mostly wait for its memory: about 5 ms of the day in the
+  movement loop alone, most of it on fleets that are not moving. Their calls now pass through a small relay that asks
+  for the memory the engine will read a few fleets later and then hands the call over unchanged, so both loops
+  compute exactly what they did. Handing these fleets to the worker threads would not be exact: a fleet arriving in
+  a system runs the game's on-actions in the middle of the loop, and those can change any later fleet. It starts off
+  until its first bench; `fleet_prefetch = on` under `[features]` turns it on.
+- **The engine's low-priority workers stay as they are.** They write autosaves and build the map's border textures,
+  and on the canon save the main thread never waits for them, so growing them as `engine_task_threads` grows the
+  main group would gain nothing (`research/Offload Framework.md`, *Other pools sized from the cores*).
+
 - **The engine's own parallel passes can use every hardware thread (`engine_task_threads`, on by default).** The
   engine sizes its worker pool from the processor's physical cores, so on a processor with two threads per core half
   of them never take part in its parallel passes: 4 of 8 threads on the reference machine. More than half of the

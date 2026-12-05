@@ -76,6 +76,7 @@
 #include "strike_craft_speed.hpp"
 #include "ship_step_skip.hpp"
 #include "aura_apply_skip.hpp"
+#include "fleet_prefetch.hpp"
 #include "engine_task_threads.hpp"
 #include "pass_grain.hpp"
 #include "planet_icon_resources.hpp"
@@ -139,9 +140,11 @@ static smt::MultiplayerState latch_read(void*) { return smt::armed_multiplayer_s
 // Every hook off, every tuned define back to vanilla, every code patch reverted, in that order. Disabling the hooks
 // first stops the define reader hooks from tuning again. A patch revert that meets a thread inside its range is
 // retried at the next poll; the steps already done are not repeated.
-// The tooltip cache's two redirected provider calls (tooltip_cache.hpp), once written.
-static smt::CallRedirect tooltip_redirects[2];
-static bool tooltip_redirected=false;
+// The redirected calls: the tooltip cache's two (tooltip_cache.hpp), then the fleet prefetch's two
+// (fleet_prefetch.hpp). Written together, put back together.
+static smt::CallRedirect call_redirects[2+smt::fleet_prefetch_sites];
+static std::size_t call_redirect_count=0;
+static bool calls_redirected=false;
 // The mid-routine AI fixes (ai_mid_fixes.hpp, then ai_build_plan.hpp's two runs after them), then the galaxy
 // map update's run (galaxy_offscreen.hpp), then the strike craft speed's five runs and the skip's one
 // (strike_craft_speed.hpp), then the ship step skip's two runs (ship_step_skip.hpp), then the aura apply skip's two
@@ -266,7 +269,7 @@ static bool latch_shut_down(void*) {
         for(std::size_t i=0;i<latch_build->code_patch_count;++i) patched|=latch_build->code_patches[i].feature;
         patched&=active;
         patches_back=(!patched || smt::apply_code_patches(latch_base,*latch_build,patched,true)) &&
-                     (!tooltip_redirected || smt::apply_call_redirects(tooltip_redirects,2,true)) &&
+                     (!calls_redirected || smt::apply_call_redirects(call_redirects,call_redirect_count,true)) &&
                      (!ai_mid_written || smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true)) &&
                      (!numeric_written || smt::apply_live_patches(numeric_patches,numeric_count,true)) &&
                      (!isqrt_written || smt::apply_live_patches(isqrt_patches,isqrt_count,true)) &&
@@ -518,6 +521,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Ship step skip: the micro update, the per-ship step and the two runs in the micro update's per-ship loop.
     if((config.features2&smt::bit(smt::Feature2::ship_step_skip)) &&
        !smt::ship_step_skip_routines_match(base,build->ship_step_skip)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Fleet prefetch: the micro update, the movement routine, the micro step and the movement apply, and the two calls.
+    if((config.features2&smt::bit(smt::Feature2::fleet_prefetch)) &&
+       !smt::fleet_prefetch_routines_match(base,build->fleet_prefetch)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Aura apply skip: the aura dispatcher, the apply, the hash and its inner routine, and the two runs in the loop.
@@ -1587,23 +1595,32 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(config.features&smt::tooltip_cache) {
         const auto& tooltip=build->tooltip_cache;
         smt::configure_tooltip_cache(base,build->weekly_ai,tooltip);
-        if(!smt::prepare_tooltip_redirects(base+tooltip.handler_site,base+tooltip.idler_site,tooltip,tooltip_redirects))
+        if(!smt::prepare_tooltip_redirects(base+tooltip.handler_site,base+tooltip.idler_site,tooltip,call_redirects))
             return smt::hook_error;
+        call_redirect_count=2;
     }
     // Written with every other thread suspended and outside the patched bytes; nothing is hooked yet if this fails.
     if((config.features&patch_features) && !smt::apply_code_patches(base,*build,config.features&patch_features))
         return smt::hook_error;
-    if(config.features&smt::tooltip_cache) {
-        if(!smt::apply_call_redirects(tooltip_redirects,2)) {
+    // The fleet prefetch's relays: two direct calls redirected, written with the tooltip cache's.
+    if(config.features2&smt::bit(smt::Feature2::fleet_prefetch)) {
+        smt::configure_fleet_prefetch(base,build->fleet_prefetch);
+        smt::CallRedirect made[smt::fleet_prefetch_sites];
+        const std::size_t sites=smt::prepare_fleet_prefetch(base,build->fleet_prefetch,made);
+        if(!sites) return smt::hook_error;
+        for(std::size_t i=0;i<sites;++i) call_redirects[call_redirect_count++]=made[i];
+    }
+    if(call_redirect_count) {
+        if(!smt::apply_call_redirects(call_redirects,call_redirect_count)) {
             if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
             return smt::hook_error;
         }
-        tooltip_redirected=true;
+        calls_redirected=true;
     }
     if(ai_mid_count) {
         if(!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count)) {
             if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
-            if(tooltip_redirected) tooltip_redirected=!smt::apply_call_redirects(tooltip_redirects,2,true);
+            if(calls_redirected) calls_redirected=!smt::apply_call_redirects(call_redirects,call_redirect_count,true);
             return smt::hook_error;
         }
         ai_mid_written=true;
@@ -1611,7 +1628,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(heap_guards) {
         if(!smt::apply_mid_hooks(&link_hook,1)) {
             if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
-            if(tooltip_redirected) tooltip_redirected=!smt::apply_call_redirects(tooltip_redirects,2,true);
+            if(calls_redirected) calls_redirected=!smt::apply_call_redirects(call_redirects,call_redirect_count,true);
             if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
             return smt::hook_error;
         }
@@ -1621,7 +1638,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(numeric_count) {
         if(!smt::apply_live_patches(numeric_patches,numeric_count)) {
             if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
-            if(tooltip_redirected) tooltip_redirected=!smt::apply_call_redirects(tooltip_redirects,2,true);
+            if(calls_redirected) calls_redirected=!smt::apply_call_redirects(call_redirects,call_redirect_count,true);
             if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
             if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
             return smt::hook_error;
@@ -1634,7 +1651,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         isqrt_count=smt::prepare_isqrt_patches(base,build->isqrt_exact,isqrt_patches,smt::isqrt_site_capacity);
         if(!isqrt_count || !smt::apply_live_patches(isqrt_patches,isqrt_count)) {
             if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
-            if(tooltip_redirected) tooltip_redirected=!smt::apply_call_redirects(tooltip_redirects,2,true);
+            if(calls_redirected) calls_redirected=!smt::apply_call_redirects(call_redirects,call_redirect_count,true);
             if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
             if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
             if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
@@ -1645,7 +1662,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(save_splitting || save_watching) {
         if(!smt::apply_save_sections()) {
             if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
-            if(tooltip_redirected) tooltip_redirected=!smt::apply_call_redirects(tooltip_redirects,2,true);
+            if(calls_redirected) calls_redirected=!smt::apply_call_redirects(call_redirects,call_redirect_count,true);
             if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
             if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
             if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
@@ -1673,7 +1690,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         // Caller must treat this process as unqualified and restart it.
         MH_DisableHook(MH_ALL_HOOKS);
         if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
-        if(tooltip_redirected) tooltip_redirected=!smt::apply_call_redirects(tooltip_redirects,2,true);
+        if(calls_redirected) calls_redirected=!smt::apply_call_redirects(call_redirects,call_redirect_count,true);
         if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
         if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
         if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);

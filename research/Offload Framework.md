@@ -329,7 +329,7 @@ phase clock's first run replaces these figures.
 | 1 | Strike craft: serve the table after a hit. Built (*The pilot*, After a hit); its bench is still to run | Items | up to 10 more | Bench it against run G |
 | 2 | Strike craft: the manager's own loop (the craft lookup and the dead-craft test, about 5% of the main thread). Built (*The manager's loop: `strike_craft_skip`*); its bench is still to run | Items | 15 to 20 | Bench it against run I |
 | 3 | Frames drawn inside the tick (`0x2e7760`). **Decoded: not buildable, and nothing else in it pays** (*Frames drawn inside the tick, decoded*) | none | 0 | |
-| 4 | Fleet movement's serial part (`0xf4ea20`) and the per-fleet micro step (`0xd774e0`) | Items | 10 to 15 | Mark the first write to another fleet in each |
+| 4 | Fleet movement's serial part (`0xf4ea20`) and the per-fleet micro step (`0xd774e0`). **Decoded: neither can hand its fleets to the workers exactly; their memory waits are prefetched instead (`fleet_prefetch`, built)** (*Item 4, decoded*) | none; a relay | 4 to 4.5, its bench | Bench `fleet_prefetch = on` |
 | 5 | The three daily-update helpers (`0x348c00`, `0x349c40`, `0x34a300`) | Items | 10 to 15 | Decode one; they share a shape |
 | 6 | `CCountry::DailyUpdate` pieces that only read | Items, behind the write fence | 5 to 8 | The country split and the safety net already carry messages, script and random draws |
 | 7 | The per-ship target check (`0xdb578c`) and the aura dispatcher's apply (`0xeac510`) | Items | 5 to 10 | The capture named in `research/Combat Threads.md` |
@@ -541,6 +541,54 @@ on which nothing is skipped and the main thread compares the workers' entry agai
   fleets that go on (`0xd6fad0` and the engagement list), and the loop's own fleet reads are 1.7 ms.
 - The same pattern as the two built (decide on the workers, skip the call) frees about 1 to 2 ms.
 - The fleets that go on stay serial until the writes of `0xe8da70`, `0xe96690`, `0xe91720` and `0xe92c00` are decoded.
+
+### Item 4, decoded: fleet movement's serial part and the micro step (run I)
+
+What ranked item 4 holds on the main thread in run I (1.4.4, every offload on), where each routine first reaches
+another fleet, and what was built. Source: run I's `sample.jsonl` (the main thread; every caller of the job runner
+counted as a pass), the instructions on 4.6.1, and the canon save's fleets from its `gamestate`. Scripts in
+`research/private/c152/`.
+
+**Result.** The two routines hold 10.6 ms a day of serial main-thread time (11.7 in run J, 1.4.5: 5.1 and 6.6), and
+neither can hand its fleets to the worker pool and stay exact. What the main thread mostly does in them is wait for
+memory, so `fleet_prefetch` takes the wait away instead: each loop's call goes through a relay that asks for the
+lines the engine reads a few fleets later.
+
+| Part | ms a day (run I) | What it is |
+|---|---:|---|
+| Movement apply loop, `0xf51000` per fleet | 5.0 | The fleet check `0xd90aa0` 2.2 (1.85 of it the stall on the fleet's flags line), the reset of the record's arrival entry 1.5, the record's own load 0.5, the moving fleets' state step 0.8 |
+| Micro step `0xd774e0` | 5.6 | The fleet's combat part `0xe8e080` and its tail call 5.0: for a fleet in combat, its ships' positions against the engaged fleets and modifier lookups; the rest under 0.3 each |
+| Loop 3's own reads (`0x2eea90`) | about 1.9 | Each fleet's slot, id, combat part and flags, before the micro step |
+
+**Where each first reaches another fleet.**
+- **The movement apply.** Its short path (the check, then the reset of the record's arrival entry at `+0x188`)
+  touches only the fleet's record, and 2,546 of the save's 2,634 fleets take it (`move_idle`); 88 move. A moving
+  fleet's state step `0xf4f790` reaches `0x964d50` and "ship enters a system" `0x970720` on arrival, which fires
+  `on_entering_system_first_time`; the arrival `0xf59920`, the next leg `0xe340c0` and the missing-in-action path
+  `0xd910d0` write the fleet's place and orders. An on-action's script can change any later fleet of the same loop,
+  so a decision a worker took before the loop can be stale at its call. Serving decisions only until the first
+  moving fleet saves nothing: the first of the 88 is the seventh fleet.
+- **The micro step.** For a fleet in combat, `0xe8e080` first removes the engagements that ended (`0xe8da70`,
+  `0xe96690`), then moves its ships against the engaged fleets' positions, which those fleets' own steps change
+  later in the same loop. The order update (the front order's virtual `+0x40`) is every order type. Item 5 of
+  *The order of the offloads* above stands: not provable statically.
+
+**Built: `fleet_prefetch` (second word, bit 57; `src/fleet_prefetch.hpp`).**
+- The movement loop's call of the apply (4.6.1 `0xf4ec18`) and loop 3's call of the micro step (`0x2ef078`) are
+  redirected to a relay (`src/fleet_prefetch_relay.S`). The relay saves rcx, rdx, r8, r9 and xmm0 to xmm3, asks for
+  lines, restores them and jumps to the engine's routine, which starts with the loop's registers, stack and return
+  address.
+- What it asks for: in the movement loop, the record twice the distance (4) ahead, and the flags, ship counts, kind
+  and owner of the fleet of the record at the distance; in loop 3, the fleet at the distance (from the loop's id
+  list and the fleet table): its id, ship count, combat part, orders and flags.
+- A prefetch changes no memory and never faults. The relay's own loads are the loop's array or list, the table's
+  slot and a record's fleet pointer, which the engine reads a few fleets later.
+- `tools/fleet_prefetch.py` proves on both builds the routines' shapes, the instructions the relays rely on, and that
+  nothing in either loop body writes the index, count or frame register. `tests/fleet_prefetch_test.cpp` runs both
+  real loops in a fake image, alone and through the relays: the same calls with the same registers, xmm0, return
+  address and stack, exactly the named lines asked for, and nothing read past the arrays.
+- Expected: most of the stalls, about 3 ms a day in the movement loop and 1 to 1.5 in loop 3. Off by default until
+  its bench, which reads the clock's `tick/micro` and the activity line (fleets read ahead).
 
 ## GUI and render preparation, decoded
 
@@ -867,13 +915,19 @@ own random stream (`src/country_rng.*`). It is not a read-only piece behind the 
   other routine asks for the thread count: the hardware-thread query (`0x21df718`, `GetNativeSystemInfo`) has the core
   query as its only caller, and the processor-description routines it uses also serve the start-up log
   ("CPU Physical Cores"), telemetry (`cpucount`), the timer dump and the crash report.
-- **The job pool's two other groups.** The spawn adds the same count less two to the below-normal group as to the
-  normal one, after the pool's constructor (`0x1cfb830`) seeds each group; the above-normal group keeps the
-  constructor's workers. The console command resizes the normal group and then the below-normal one, so the engine
-  treats both as "the task thread count". `engine_task_threads` grows only the normal group, the one every parallel
-  pass sizes its tasks from. Growing the below-normal group is the same lever, but it pays only where the main thread
-  waits on that group's work, and what runs there is not traced yet. A bench's samples can answer it: a main-thread
-  wait whose task runs on a below-normal worker.
+- **The job pool's two other groups.** The pool's constructor (`0x1cfb830`) starts two normal and two below-normal
+  workers (named "N" and "BN"; none above normal), and the spawn adds the same count less two to each of those two
+  groups: 3 and 3 on the reference machine. The console command resizes the normal group and then the below-normal
+  one, so the engine treats both as "the task thread count". `engine_task_threads` grows only the normal group, the
+  one every parallel pass sizes its tasks from.
+- **The below-normal group is not on the main thread's path (run I).** A worker takes tasks only from its own group's
+  queue (`0x1cfcaa0`, the group's code at the worker's `+0x4c`), so the three below-normal threads of run I are
+  told apart from the seven normal ones by what they run. They ran a task in 135 of about 7,700 samples (one thread
+  5%, the other two almost never): the autosave writer (`0xb82260`, `save_game_task.cpp`), the map's SDF data
+  textures (`0x1517980`) and `0x15f6740`. Of the main thread's waits, about 60 ms a day in task waits and kernel
+  waits, two samples (0.7 ms a day) fall within 20 ms of a below-normal task, both inside normal-group passes that
+  their own workers were finishing. The main thread does not wait for that group, so growing it gains nothing on
+  this save, and it is not built. Script: `research/private/c152/bn_corr.py`.
 - **The renderer's per-thread contexts.** The D3D11 device keeps one 0x2b0-byte context per count of the core query: 4
   on the reference machine. Context 0 holds the immediate context and the others each hold a deferred context the
   device creates. Only the device's creation indexes them by stride; the rest of the renderer reaches a context by

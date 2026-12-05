@@ -97,6 +97,7 @@ int main() {
         check((build->strike_craft_skip.lookup.size!=0)==((build->features2&smt::bit(smt::Feature2::strike_craft_skip))!=0),"strike craft lookup iff offered");
         check((build->ship_step_skip.step.size!=0)==((build->features2&smt::bit(smt::Feature2::ship_step_skip))!=0),"ship step iff offered");
         check((build->aura_apply_skip.apply.size!=0)==((build->features2&smt::bit(smt::Feature2::aura_apply_skip))!=0),"aura apply iff offered");
+        check((build->fleet_prefetch.apply.size!=0)==((build->features2&smt::bit(smt::Feature2::fleet_prefetch))!=0),"fleet prefetch apply iff offered");
         check((build->planet_icon_resources.helper.size!=0)==((build->features2&smt::bit(smt::Feature2::planet_icon_resources))!=0),"planet icon helper iff offered");
         for(std::size_t i=0;i<build->trace_target_count;++i)check(build->trace_targets[i].id==i+1,"trace ids are 1..7 in order");
         std::size_t forwarded=0;

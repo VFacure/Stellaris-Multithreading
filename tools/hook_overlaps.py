@@ -34,7 +34,7 @@ QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "perfor
 OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "combat_capture", "phase_clock"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
-EVIDENCE_GATED = {"strike_craft_skip", "piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "pass_grain"}
+EVIDENCE_GATED = {"strike_craft_skip", "piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "pass_grain", "fleet_prefetch"}
 # Off in a fresh install by the 1.4 release decision (feature_names.hpp, release_off_features).
 RELEASE_OFF = {"piece_projects", "research_split", "piece_diplomacy"}
 # What profile_only starts (feature_names.hpp, profile_features): the measurement alone. With nothing else on, the race
@@ -215,6 +215,9 @@ WRITES: list[tuple[str, str, int | None]] = [
     # Call redirects: `call [rax+disp32]` is six bytes.
     ("tooltip_cache", "tooltip_cache.handler_site", 6),
     ("tooltip_cache", "tooltip_cache.idler_site", 6),
+    # The fleet prefetch's redirected direct calls: `call rel32` is five bytes (fleet_prefetch.hpp).
+    ("fleet_prefetch", "fleet_prefetch.step_call", 5),
+    ("fleet_prefetch", "fleet_prefetch.apply_call", 5),
 ]
 
 
@@ -227,6 +230,8 @@ WRITES: list[tuple[str, str, int | None]] = [
 CLOCK_COVERED = {
     "ship_step_skip": "its two runs, inside tick/micro's routine, written through its own specs",
     "aura_apply_skip": "its two runs, inside a caller of parallel_for, written through its own specs",
+    "fleet_prefetch": "its redirected micro step call, inside tick/micro's routine, written through its own preparation "
+                      "and the redirect writer",
 }
 
 

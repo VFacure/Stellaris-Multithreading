@@ -41,7 +41,7 @@ def main() -> None:
                                                        "asset_read_ahead.cpp", "script_sampler.cpp"} or set(notes["threads"]["std_thread"]) != {"parallel_pool.cpp"}:
         fail("the thread inventory is not the latch's watcher, the pool's workers, the world stop's watchdog, the crash "
              "dump thread, the script watch's mod index thread, the texture read-ahead and the script sampler")
-    if sorted(notes["pages_freed_only_while_preparing"]) != ["call_redirect.cpp:prepare_call_redirects", "mid_hook.cpp:prepare_mid_hooks"]:
+    if sorted(notes["pages_freed_only_while_preparing"]) != ["call_redirect.cpp:prepare_relays", "mid_hook.cpp:prepare_mid_hooks"]:
         fail("the executable pages freed while preparing are not the two known ones")
     if not all(notes["change_kinds"].values()) or notes["detours"]["applied"] < 1:
         fail("the audit did not see every change kind and the detour application")
@@ -58,7 +58,7 @@ def main() -> None:
         ("a free inside an apply function", mutate(sources, "call_redirect.cpp", "bool apply_call_redirects(const CallRedirect* redirects, std::size_t count, bool restore) noexcept {",
                                                   "bool apply_call_redirects(const CallRedirect* redirects, std::size_t count, bool restore) noexcept {\n    VirtualFree(nullptr, 0, MEM_RELEASE);")),
         ("a shutdown that keeps the code patches", mutate(sources, ext, "smt::apply_code_patches(latch_base,*latch_build,patched,true)", "true")),
-        ("a shutdown that keeps the call redirects", mutate(sources, ext, "(!tooltip_redirected || smt::apply_call_redirects(tooltip_redirects,2,true))", "true")),
+        ("a shutdown that keeps the call redirects", mutate(sources, ext, "(!calls_redirected || smt::apply_call_redirects(call_redirects,call_redirect_count,true))", "true")),
         ("a shutdown that keeps the mid hooks", mutate(sources, ext, "(!ai_mid_written || smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true))", "true")),
         ("a shutdown that keeps the live patches", mutate(sources, ext, "(!numeric_written || smt::apply_live_patches(numeric_patches,numeric_count,true))", "true")),
         ("a shutdown that keeps the square root jumps", mutate(sources, ext, "(!isqrt_written || smt::apply_live_patches(isqrt_patches,isqrt_count,true))", "true")),

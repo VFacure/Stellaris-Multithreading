@@ -246,7 +246,8 @@ sink writes beside the DLL through `src/dll_files.cpp`.
   - With `tick`'s routine changed, the clock declines, says why, and leaves no detour and no site behind.
   - With the reviewed code, every phase with a span place is armed, and every entry and site is in place.
   - With every feature that writes inside the fixture's routines turned on by its real writer (the code patches there,
-    and `ship_step_skip`'s and `aura_apply_skip`'s runs through their own specs), every phase with a span place is
+    `ship_step_skip`'s and `aura_apply_skip`'s runs through their own specs, and `fleet_prefetch`'s redirected calls
+    through its own preparation), every phase with a span place is
     still armed, no site is left out, and everything goes back to the reviewed bytes on restore.
   - Beside them: a byte not ours in `tick/micro` leaves it out; a range of ours in `modifiers/flush` that someone else
     changed leaves it out; a range of ours on `tick/year`'s entry moves it to its call site; a range of ours on a call

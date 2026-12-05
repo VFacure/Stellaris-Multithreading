@@ -56,14 +56,16 @@ bool is_indirect_call(const unsigned char* site, std::uint32_t slot_offset) noex
     return site[0] == 0xff && site[1] == 0x90 && displacement == slot_offset;
 }
 
-bool prepare_call_redirects(const CallSiteTarget* targets, std::size_t count, CallRedirect* out) noexcept {
-    if (!count || count * relay_size > page_size) return false;
-    for (std::size_t i = 0; i < count; ++i)
-        if (!targets[i].site || !targets[i].function || !is_indirect_call(targets[i].site, targets[i].slot_offset)) return false;
-    unsigned char* page = allocate_code_page_near(reinterpret_cast<std::uintptr_t>(targets[0].site));
+namespace {
+// One relay page for `count` sites: the relay `jmp qword ptr [rip] ; dq function` per site, and each site's before and
+// after images, `length` bytes each: `call rel32` to its relay, then a `nop` for a six-byte site. Every site must lie
+// within reach of the whole page.
+struct Relay { unsigned char* site; const void* function; };
+bool prepare_relays(const Relay* relays, std::size_t count, std::uint32_t length, CallRedirect* out) noexcept {
+    unsigned char* page = allocate_code_page_near(reinterpret_cast<std::uintptr_t>(relays[0].site));
     if (!page) return false;
     for (std::size_t i = 0; i < count; ++i) {
-        const auto from = reinterpret_cast<std::uintptr_t>(targets[i].site) + 5;
+        const auto from = reinterpret_cast<std::uintptr_t>(relays[i].site) + 5;
         if (!within(from, reinterpret_cast<std::uintptr_t>(page)) || !within(from, reinterpret_cast<std::uintptr_t>(page) + page_size)) {
             VirtualFree(page, 0, MEM_RELEASE);
             return false;
@@ -73,14 +75,16 @@ bool prepare_call_redirects(const CallSiteTarget* targets, std::size_t count, Ca
         unsigned char* relay = page + i * relay_size;
         static constexpr std::uint8_t jump[6] = {0xff, 0x25, 0, 0, 0, 0};    // jmp qword ptr [rip + 0]
         std::memcpy(relay, jump, sizeof jump);
-        std::memcpy(relay + sizeof jump, &targets[i].function, sizeof(void*));
+        std::memcpy(relay + sizeof jump, &relays[i].function, sizeof(void*));
         auto& redirect = out[i];
-        redirect.site = targets[i].site;
-        std::memcpy(redirect.original, targets[i].site, call_redirect_length);
-        const auto rel = static_cast<std::int32_t>(reinterpret_cast<std::uintptr_t>(relay) - (reinterpret_cast<std::uintptr_t>(targets[i].site) + 5));
+        redirect = CallRedirect{};
+        redirect.site = relays[i].site;
+        redirect.length = length;
+        std::memcpy(redirect.original, relays[i].site, length);
+        const auto rel = static_cast<std::int32_t>(reinterpret_cast<std::uintptr_t>(relay) - (reinterpret_cast<std::uintptr_t>(relays[i].site) + 5));
         redirect.patched[0] = 0xe8;                                           // call rel32
         std::memcpy(redirect.patched + 1, &rel, 4);
-        redirect.patched[5] = 0x90;                                           // nop: the next instruction starts where it did
+        if (length > 5) redirect.patched[5] = 0x90;                           // nop: the next instruction starts where it did
     }
     DWORD old;
     if (!VirtualProtect(page, page_size, PAGE_EXECUTE_READ, &old) || !FlushInstructionCache(GetCurrentProcess(), page, page_size)) {
@@ -89,12 +93,42 @@ bool prepare_call_redirects(const CallSiteTarget* targets, std::size_t count, Ca
     }
     return true;
 }
+}
+
+bool prepare_call_redirects(const CallSiteTarget* targets, std::size_t count, CallRedirect* out) noexcept {
+    constexpr std::size_t most = page_size / relay_size;
+    if (!count || count > most) return false;
+    Relay relays[most];
+    for (std::size_t i = 0; i < count; ++i) {
+        if (!targets[i].site || !targets[i].function || !is_indirect_call(targets[i].site, targets[i].slot_offset)) return false;
+        relays[i] = {targets[i].site, targets[i].function};
+    }
+    return prepare_relays(relays, count, call_redirect_length, out);
+}
+
+bool is_direct_call(const unsigned char* site, const void* callee) noexcept {
+    std::int32_t rel;
+    std::memcpy(&rel, site + 1, 4);
+    return site[0] == 0xe8 && site + 5 + rel == static_cast<const unsigned char*>(callee);
+}
+
+bool prepare_direct_call_redirects(const DirectCallTarget* targets, std::size_t count, CallRedirect* out) noexcept {
+    constexpr std::size_t most = page_size / relay_size;
+    if (!count || count > most) return false;
+    Relay relays[most];
+    for (std::size_t i = 0; i < count; ++i) {
+        if (!targets[i].site || !targets[i].function || !targets[i].callee || !is_direct_call(targets[i].site, targets[i].callee))
+            return false;
+        relays[i] = {targets[i].site, targets[i].function};
+    }
+    return prepare_relays(relays, count, direct_call_length, out);
+}
 
 bool apply_call_redirects(const CallRedirect* redirects, std::size_t count, bool restore) noexcept {
     LivePatch patches[page_size / relay_size];
     if (count > sizeof patches / sizeof patches[0]) return false;
     for (std::size_t i = 0; i < count; ++i)
-        patches[i] = {redirects[i].site, call_redirect_length, redirects[i].original, redirects[i].patched};
+        patches[i] = {redirects[i].site, redirects[i].length, redirects[i].original, redirects[i].patched};
     return apply_live_patches(patches, count, restore);
 }
 }

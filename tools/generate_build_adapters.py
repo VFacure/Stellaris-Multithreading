@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, pass_grain=2**56, strike_craft_skip=2**55)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, pass_grain=2**56, strike_craft_skip=2**55, fleet_prefetch=2**57)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -2135,6 +2135,31 @@ def strike_craft_skip_literal(manifest, mask):
     return '{' + ','.join([routine(s[k]) for k in STRIKE_SKIP_ROUTINES] + [head] + [s[k] for k in STRIKE_SKIP_POINTS]) + '}'
 
 
+# Fleet prefetch (src/fleet_prefetch.hpp); tools/fleet_prefetch.py proves every value.
+FLEET_PREFETCH_ROUTINES = ('micro', 'step', 'movement', 'apply')
+FLEET_PREFETCH_POINTS = ('step_call', 'apply_call', 'fleet_list_global', 'fleet_table_global')
+
+
+def check_fleet_prefetch(build, s):
+    name = f'{build}.fleet_prefetch'
+    for key in FLEET_PREFETCH_ROUTINES:
+        check_routine(f'{name}.{key}', s[key])
+    for key in FLEET_PREFETCH_POINTS:
+        hexnum(s[key], f'{name}.{key}')
+    for call, holder in (('step_call', 'micro'), ('apply_call', 'movement')):
+        start, site = int(s[holder]['rva'], 16), int(s[call], 16)
+        if not start <= site <= start + s[holder]['size'] - 5:
+            raise SystemExit(f'{name}.{call}: a five-byte call inside the {holder}')
+
+
+def fleet_prefetch_literal(manifest, mask):
+    if not mask & FEATURES['fleet_prefetch']:
+        return '{}'
+    s = manifest['fleet_prefetch']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return '{' + ','.join([routine(s[k]) for k in FLEET_PREFETCH_ROUTINES] + [s[k] for k in FLEET_PREFETCH_POINTS]) + '}'
+
+
 # Planet icon resources (src/planet_icon_resources.hpp); tools/planet_icon_resources.py proves every value.
 PLANET_RUNS = (('fork', 'helper'), ('end', 'helper'), ('serve', 'resources'), ('check', 'resources'))
 PLANET_POINTS = ('loop', 'exit', 'end_loop', 'call', 'after_call', 'check_resume')
@@ -2730,6 +2755,10 @@ def load(path):
         check_aura_apply_skip(build, manifest['aura_apply_skip'])
     elif 'aura_apply_skip' in manifest:
         raise SystemExit(f'{build}: aura apply skip data present while the feature is not qualified')
+    if mask & FEATURES['fleet_prefetch']:
+        check_fleet_prefetch(build, manifest['fleet_prefetch'])
+    elif 'fleet_prefetch' in manifest:
+        raise SystemExit(f'{build}: fleet prefetch data present while the feature is not qualified')
     if mask & FEATURES['planet_icon_resources']:
         check_planet_icon_resources(build, manifest['planet_icon_resources'])
     elif 'planet_icon_resources' in manifest:
@@ -2935,7 +2964,8 @@ def adapter_header(manifest, mask):
               f'    {ai_decisions_literal(manifest, mask)},',
               f'    {engine_task_threads_literal(manifest, mask)},',
               f'    {grain},',
-              f'    {strike_craft_skip_literal(manifest, mask)}',
+              f'    {strike_craft_skip_literal(manifest, mask)},',
+              f'    {fleet_prefetch_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

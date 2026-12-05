@@ -14,7 +14,8 @@
 //   - the sites go back to their reviewed bytes on restore;
 //   - with every feature that writes inside a phase routine or a site's caller turned on as SMT_Initialize turns it on
 //     (the reviewed code patches through the patch writer; ship_step_skip's and aura_apply_skip's runs through their own
-//     specs and the mid-hook writer), every phase with a span place is still armed and no site is left out: the clock
+//     specs and the mid-hook writer; fleet_prefetch's redirected calls through its own preparation and the redirect
+//     writer), every phase with a span place is still armed and no site is left out: the clock
 //     reads those routines beneath this DLL's own ranges (code_patch.hpp). tools/hook_overlaps.py fails when another
 //     feature writes there (CLOCK_COVERED), so this list cannot fall behind;
 //   - beside them, a byte that is not ours still leaves its phase out (one in tick/micro outside our runs; one inside a
@@ -26,6 +27,7 @@
 #include "aura_apply_skip.hpp"
 #include "build_adapter.hpp"
 #include "code_patch.hpp"
+#include "fleet_prefetch.hpp"
 #include "mid_hook.hpp"
 #include "phase_clock.hpp"
 #include "phase_clock_install.hpp"
@@ -135,6 +137,8 @@ struct FeaturesOn {
     std::vector<smt::LivePatch> patches;      // the reviewed code patches
     smt::MidHook hooks[smt::ship_step_skip_runs + smt::aura_apply_skip_runs]{};
     std::size_t hook_count = 0;
+    smt::CallRedirect redirects[smt::fleet_prefetch_sites]{};   // fleet_prefetch's two redirected calls
+    std::size_t redirect_count = 0;
     std::uint32_t aura_dispatcher = 0;        // the routine holding aura_apply_skip's runs
     std::set<std::uint32_t> holders;          // every routine holding a range
     std::string names;
@@ -178,6 +182,19 @@ FeaturesOn turn_on_features(unsigned char* base, const smt::BuildAdapter& build)
     check(smt::prepare_mid_hooks(specs.data(), specs.size(), on.hooks) && smt::apply_mid_hooks(on.hooks, specs.size()),
           "the mid-routine runs are written");
     on.hook_count = specs.size();
+    const smt::FleetPrefetchLayout& prefetch = build.fleet_prefetch;
+    if (prefetch.micro.size && holder(prefetch.step_call, smt::direct_call_length) == prefetch.micro.rva &&
+        holder(prefetch.apply_call, smt::direct_call_length) == prefetch.movement.rva) {
+        smt::configure_fleet_prefetch(base, prefetch);
+        on.redirect_count = smt::prepare_fleet_prefetch(base, prefetch, on.redirects);
+        check(on.redirect_count == smt::fleet_prefetch_sites && smt::apply_call_redirects(on.redirects, on.redirect_count),
+              "the fleet prefetch's calls are redirected");
+        on.holders.insert(prefetch.micro.rva);
+        on.holders.insert(prefetch.movement.rva);
+        name("fleet_prefetch");
+    }
+    check(on.redirect_count == smt::fleet_prefetch_sites || !prefetch.micro.size,
+          "the fleet prefetch's calls lie inside the fixture's routines on this build");
     return on;
 }
 
@@ -296,6 +313,7 @@ int main(int argc, char** argv) {
         check(MH_ApplyQueued() == MH_OK && smt::apply_phase_clock_sites(), "the entries and sites are written beside the features");
         check(smt::apply_phase_clock_sites(true), "the sites are restored");
         check(smt::apply_mid_hooks(features.hooks, features.hook_count, true) &&
+                  (!features.redirect_count || smt::apply_call_redirects(features.redirects, features.redirect_count, true)) &&
                   (features.patches.empty() || smt::apply_live_patches(features.patches.data(), features.patches.size(), true)),
               "the features' ranges are restored");
         check(smt::our_ranges_in(base, image_size) == 0, "no range of this image stays recorded once restored");
