@@ -23,6 +23,10 @@ inline constexpr FeatureName feature_names[]={
     {"cursor_path_cache",cursor_path_cache},{"ship_exp_idle",ship_exp_idle},{"ai_ship_regen_weekly",ai_ship_regen_weekly},{"logistics_class_cache",logistics_class_cache},{"path_day_cache",path_day_cache},{"cursor_eta_throttle",cursor_eta_throttle},
     {"ai_war_distance",ai_war_distance},{"ai_survey_monthly",ai_survey_monthly},{"modifier_coalesce",modifier_coalesce},{"ai_unmet_monthly",ai_unmet_monthly},{"ai_colony_ships",ai_colony_ships},{"ai_construction_ships",ai_construction_ships},{"ai_boss_threat_floor",ai_boss_threat_floor},{"ai_opportunist_wars",ai_opportunist_wars},{"ai_war_plan_check",ai_war_plan_check},{"ai_build_plan_keep",ai_build_plan_keep},{"ai_build_plan_skip",ai_build_plan_skip}};
 
+// What `profile_only = on` (settings_file.hpp) starts, whatever the [features] lines say: the measurement alone, so the
+// engine runs its own code paths (the bench baseline). Each member is an observer that changes nothing in the game.
+// With no member, profile-only starts nothing and the game runs untouched.
+inline constexpr FeatureSet profile_features{};
 // Features that only observe (timing spans for the profiling kit, and the freed-block guard's log of stale accesses).
 // They change nothing in the game and cost time, so a fresh install leaves them off; every other feature the build
 // offers starts on.

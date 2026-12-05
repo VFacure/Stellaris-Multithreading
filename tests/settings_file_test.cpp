@@ -217,6 +217,22 @@ int main() {
         const auto old12=smt::parse_settings(std::string("; Stellaris Multithreading 1.2.\n[features]\npiece_projects = off\n"));
         check(!smt::safety_reset_applied(old12,smt::every_feature),"a feature already off is not reported as reset");
     }
+    // profile_only: one line in [features] starts the measurement alone (profile_features), whatever the other lines say.
+    {
+        const auto profile=smt::parse_settings("[features]\nweekly_ai = on\nprofile_only = on\nfleet_hibernate = on\n");
+        check(profile.valid && profile.profile_only && smt::started_features(profile)==smt::profile_features,
+              "profile_only = on starts exactly the measurement, whatever the other lines say");
+        const auto plain=smt::parse_settings("[features]\nweekly_ai = on\nprofile_only = off\n");
+        check(plain.valid && !plain.profile_only && smt::started_features(plain)==smt::FeatureSet(smt::weekly_ai),
+              "profile_only = off starts the features set on");
+        const auto absent=smt::parse_settings("[features]\nweekly_ai = on\n");
+        check(absent.valid && !absent.profile_only && smt::started_features(absent)==absent.enabled,
+              "without profile_only the features set on start");
+        for(const char* refused:{"[features]\nprofile_only = on\nprofile_only = on\n","[features]\nprofile_only = yes\n",
+                                 "[spam_guard]\nprofile_only = on\n"})
+            check(!smt::parse_settings(refused).valid,std::string("profile_only refused: ")+refused);
+        check(!(smt::profile_features&~smt::observer_features),"every profile feature is an observer: it changes nothing in the game");
+    }
 
     if(failures) return 1;
     std::printf("settings file: %zu feature names, %zu refusals, %zu spam guard refusals, round trips and upgrades passed\n",

@@ -137,7 +137,7 @@ The A/B test:
    - `tools/game_facts.py extract` then `compare`, with `--baseline` runs of one setting. It flags a ratio of AI
      military, economy or tech power outside the spread the baseline runs show between themselves.
    - `tools/war_table.py compare` lines up every war: start, end and exhaustion.
-   - `tools/bench_report.py` gives the speed of each run, with the same difficulty flags.
+   - `tools/long_run_report.py` gives the speed of each run, with the same difficulty flags.
 4. **Decide.** A feature whose runs fall outside the baseline spread stays off by default until a fix reads clean. Write
    the result into the CHANGELOG entry that changes the default.
 

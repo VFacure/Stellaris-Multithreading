@@ -24,7 +24,7 @@ Settings parse_settings(std::string_view text) {
     constexpr std::string_view bom="\xEF\xBB\xBF";  // Notepad may save one
     if(text.starts_with(bom)) text.remove_prefix(bom.size());
     enum class Section { none, features, spam, watch, fleet } section=Section::none;
-    bool fleet_named=false;
+    bool fleet_named=false, profile_named=false;
     bool spam_named[std::size(spam_guard_ranges)]{};
     bool switch_named[std::size(spam_guard_switches)]{};
     bool watch_named[std::size(script_watch_ranges)]{};
@@ -118,6 +118,13 @@ Settings parse_settings(std::string_view text) {
             settings.watch.*range.field=static_cast<std::uint32_t>(whole);
             continue;
         }
+        if(name=="profile_only") {
+            if(profile_named) return refuse(settings,number,"'profile_only' is listed twice");
+            if(value!="on" && value!="off") return refuse(settings,number,"value for 'profile_only' must be on or off");
+            profile_named=true;
+            settings.profile_only=value=="on";
+            continue;
+        }
         FeatureSet bit;
         for(const auto& feature:feature_names) if(feature.name==name) bit=feature.bit;
         if(!bit) return refuse(settings,number,"unknown feature '"+std::string(name)+"'");
@@ -129,6 +136,10 @@ Settings parse_settings(std::string_view text) {
     }
     settings.valid=true;
     return settings;
+}
+
+FeatureSet started_features(const Settings& settings) noexcept {
+    return settings.profile_only?profile_features:settings.enabled;
 }
 
 std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_view version, const SpamGuardSettings& spam,

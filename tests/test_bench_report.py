@@ -1,0 +1,150 @@
+"""tools/bench_report.py on two synthetic bench runs whose every figure is known.
+
+Usage: test_bench_report.py
+
+Run B (the extension) and run A (the baseline) each hold a year of watch rows, a thread CSV, a phase clock CSV in the
+format tools/subsystem_clock.py reads, and a log with activity lines. The report must give: ms per game day over the
+measured days only (the warm-up dropped), the clock's wall, CPU, waiting and own cost, each subsystem's ms per game day
+and share of the day with the frame and the part no phase covers, the deltas against A, the distance to the budget,
+the top 5 by cost and by gain, each phase with its calls, the features' work over the measured days (labels with
+commas and digits), and "missing" where a file, a day or a phase is absent, never 0.
+"""
+from __future__ import annotations
+
+import io
+import sys
+import tempfile
+from contextlib import redirect_stdout
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import bench_report as br  # noqa: E402
+
+START = br.day_of_date("2377.01.22")
+DAYS = 360
+PAUSED = 200  # a day the clock did not see: no row
+PHASES = {"tick": "tick", "day/countries": "countries and diplomacy", "day/jobs": "pops and jobs",
+          "modifiers/flush": "modifiers", "day/fleets": "fleets and movement", "fleets/paths": "fleets and movement",
+          "textures": "texture loads"}
+
+
+def fail(message: str) -> None:
+    print(f"FAIL: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def check(ok: bool, message: str) -> None:
+    if not ok:
+        fail(message)
+
+
+def write_run(folder: Path, warm_ms: float, ms_per_day: float, us: dict[str, int | None], day_us: dict[str, int],
+              activity: list[str]) -> None:
+    (folder / "watch").mkdir(parents=True)
+    rows = ["wall_time,seconds,date,date_source,newest_autosave,cpu_percent,working_set_mb,private_mb,responding",
+            "2026-12-04T22:00:00,0,-1.12.25,memory,,,6000,13000,yes"]
+    seconds = 0.0
+    for d in range(DAYS + 1):
+        if d:
+            seconds += (warm_ms if d <= 60 else ms_per_day) / 1000.0
+        rows.append(f"2026-12-04T22:00:00,{seconds:.3f},{br.date_of_day(START + d)},memory,,100,6000,13000,yes")
+    (folder / "watch" / "watch.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    (folder / "threads.csv").write_text("time,total_pct,t1,t2,t3,t4,above50,above10,t1_id\n"
+                                        "22:00:10,150.0,98.0,20.0,10.0,5.0,1,3,100\n"
+                                        "22:00:20,170.0,99.0,30.0,10.0,5.0,1,3,100\n"
+                                        "22:00:30,190.0,97.0,40.0,10.0,5.0,1,3,100\n", encoding="utf-8")
+    header = ["day"] + [f"{p}_us" for p in PHASES] + [f"{k}_us" for k in day_us] + [f"{p}_calls" for p in PHASES]
+    lines = ["# phase_clock 1; phases: " + ";".join(f"{p}={s}" for p, s in PHASES.items()), ",".join(header)]
+    for d in range(DAYS + 1):
+        if d == PAUSED:
+            continue
+        scale = 10 if d < 60 else 1  # a warm-up day costs ten times as much: it must not count
+        values = ["" if us[p] is None else str(us[p] * scale) for p in PHASES] + [str(v * scale) for v in day_us.values()]
+        values += ["" if us[p] is None else "24" for p in PHASES]
+        lines.append(",".join([str(START + d)] + values))
+    (folder / "stellaris_mt_clock.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (folder / "stellaris_mt.log").write_text("\n".join(activity) + "\n", encoding="utf-8")
+
+
+def main() -> int:
+    first = START + 60
+    with tempfile.TemporaryDirectory() as temp:
+        a, b = Path(temp) / "A", Path(temp) / "B"
+        write_run(a, 900.0, 300.0,
+                  {"tick": 20000, "day/countries": 60000, "day/jobs": 40000, "modifiers/flush": 30000,
+                   "day/fleets": 12000, "fleets/paths": 8000, "textures": 5000},
+                  {"frame": 15000, "total": 200000, "cpu": 170000, "wait": 30000, "clock": 600}, [])
+        log_b = [
+            f"activity weekly_ai days {first - 30}-{first - 1} (30): planning days skipped 999; declined: planned: its own day 5 (1.0%)",
+            f"activity weekly_ai days {first}-{first + 29} (30): planning days skipped 700; declined: planned: its own day 100 (12.5%)",
+            f"activity weekly_ai days {first + 30}-{first + 59} (30): planning days skipped 800; declined: planned: its own day 100 (11.1%)",
+            f"activity war_front_cadence days {first}-{first + 29} (30): at war, kept weekly (no front) 120; declined: at war, "
+            f"daily (a front in the last 30 days) 30 (20.0%)",
+            f"activity flag_simd days {first}-{first + 29} (30): NO WORK: scans 0; declined: short array 9 (100.0%)",
+            "an unrelated line, activity nothing",
+        ]
+        write_run(b, 600.0, 200.0,
+                  {"tick": 15000, "day/countries": 30000, "day/jobs": 35000, "modifiers/flush": 30000,
+                   "day/fleets": 6000, "fleets/paths": 4000, "textures": None},
+                  {"frame": 10000, "total": 140000, "cpu": 120000, "wait": 20000, "clock": 700}, log_b)
+
+        run_b = br.read_run(b, 60)
+        check(run_b.first_day == first and run_b.last_day == START + DAYS, "the measured days start after the warm-up")
+        check(abs(run_b.ms_per_day - 200.0) < 0.01, f"ms per game day over the measured days only: {run_b.ms_per_day}")
+        check(run_b.clock_days == DAYS - 60, f"every measured clock day is read once, the paused one absent: {run_b.clock_days}")
+        check(run_b.parts["texture loads"] is None, "a phase the clock did not arm is missing, not 0")
+        check(run_b.phases["day/fleets"] == ("fleets and movement", 6.0, 24.0), f"a phase's ms and calls: {run_b.phases['day/fleets']}")
+        check(run_b.activity == {"weekly_ai": 1500, "war_front_cadence": 120, "flag_simd": 0},
+              f"work counts only measured windows, labels with commas and digits keep their count: {run_b.activity}")
+        check(any("did not arm: textures" in p for p in run_b.problems) and any("300 of the 301" in p for p in run_b.problems),
+              f"the unarmed phase and the paused day are reported: {run_b.problems}")
+
+        budget = Path(temp) / "budget.json"
+        budget.write_text('{"total": 130, "countries and diplomacy": 25, "pops and jobs": 20}', encoding="utf-8")
+        with redirect_stdout(io.StringIO()):
+            code = br.main([str(b), "--vs", str(a), "--budget", str(budget)])
+        check(code == 0, "the report runs")
+        text = (b / "REPORT.md").read_text(encoding="utf-8")
+        for want in ("| ms per game day (wall) | 200.0 | 300.0 | -100.0 (-33.3%) |",
+                     "| main thread ms per game day (clock) | 140.0 | 200.0 | -60.0 (-30.0%) |",
+                     "| of which CPU | 120.0 | 170.0 | -50.0 (-29.4%) |",
+                     "| of which waiting (mostly on the workers) | 20.0 | 30.0 | -10.0 (-33.3%) |",
+                     "| the clock's own cost | 0.7 | 0.6 | +0.1 (+16.7%) |",
+                     "The clock's own cost is 0.5% of the main thread's day.",
+                     "| countries and diplomacy | 30.0 | 21.4% | 60.0 | -30.0 | 25.0 | +5.0 |",
+                     "| pops and jobs | 35.0 | 25.0% | 40.0 | -5.0 | 20.0 | +15.0 |",
+                     "| frame | 10.0 | 7.1% | 15.0 | -5.0 | missing | missing |",
+                     f"| {br.OTHER} | 10.0 | 7.1% | 10.0 | +0.0 | missing | missing |",
+                     "| texture loads | missing | missing | 5.0 | missing | missing | missing |",
+                     "Top 5 by cost: pops and jobs 35.0 ms; countries and diplomacy 30.0 ms; modifiers 30.0 ms; tick 15.0 ms; "
+                     "fleets and movement 10.0 ms.",
+                     "Top 5 by gain against A: countries and diplomacy -30.0 ms; fleets and movement -10.0 ms; frame -5.0 ms; "
+                     "pops and jobs -5.0 ms; tick -5.0 ms.",
+                     "| day/fleets | fleets and movement | 6.0 | 24 | 4.3% | -6.0 |",
+                     "| textures | texture loads | missing | missing | missing | missing |",
+                     "| weekly_ai | 1500 |", "| flag_simd | NO WORK |", "| budget, ms per game day | 130.0 |"):
+            check(want in text, f"REPORT.md lacks: {want}")
+
+        # Missing files read "missing", never 0; a clock file without its header line is refused by name.
+        empty = Path(temp) / "C"
+        empty.mkdir()
+        with redirect_stdout(io.StringIO()):
+            code = br.main([str(empty)])
+        check(code == 0, "a run with no files still reports")
+        text = (empty / "REPORT.md").read_text(encoding="utf-8")
+        check("| ms per game day (wall) | missing |" in text and "No phase clock data" in text and "no threads.csv" in text and
+              "no watch/watch.csv" in text, "absent data reads missing")
+        bad = Path(temp) / "D"
+        write_run(bad, 600.0, 200.0, {p: 1000 for p in PHASES}, {"total": 9000}, [])
+        clock = bad / "stellaris_mt_clock.csv"
+        clock.write_text("\n".join(clock.read_text(encoding="utf-8").splitlines()[1:]) + "\n", encoding="utf-8")
+        check(any("not a phase_clock header" in p for p in br.read_run(bad, 60).problems), "a clock file without its header is reported")
+        check(br.main([str(Path(temp) / "nothing")]) == 2, "a run that is not a folder is refused")
+    print("bench report: ms per game day after the warm-up, the clock's day, subsystems with the frame and the part no phase "
+          "covers, deltas, budget, top 5, phases with calls, activity work and missing data, from two synthetic runs")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

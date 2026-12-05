@@ -53,6 +53,7 @@
 #include "asset_read_ahead.hpp"
 #include "combat_capture.hpp"
 #include "modifier_scan.hpp"
+#include "feature_names.hpp"
 #include "settings_file.hpp"
 #include "dll_files.hpp"
 #include "fleet_power_cache.hpp"
@@ -80,6 +81,7 @@
 #include "instance_lock.hpp"
 #include "modifier_links.hpp"
 #include "crash_dump.hpp"
+#include <cstdio>
 #include <cstring>
 #include <initializer_list>
 
@@ -374,6 +376,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                     expected_routine(base,heap.instance_release) && expected_routine(base,heap.value_release) &&
                     expected_routine(base,heap.link_pass.routine);
     }
+    // Profile only: with no feature but the measurement (profile_features) the engine runs its own code, so the race
+    // guards stay out too, as with nothing requested. The bench baseline is the vanilla game plus the measurement.
+    const bool behaviour=static_cast<bool>(config.requested()&~smt::profile_features);
+    if(!behaviour) heap_guards=false;
     // Fleet intel cache: the intel lookup and the fleet automation searches, all hooked.
     if((config.features&smt::fleet_intel_cache) && !smt::fleet_intel_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
@@ -997,6 +1003,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::guard_installed_line(heap_guards,heap_guards,(config.features2&smt::bit(smt::Feature2::map_end_guard))!=0,
                                   line,sizeof line);
         smt::append_dll_log(line);
+        if(!behaviour) {
+            std::snprintf(line,sizeof line,"profile only: the measurement alone (features 0x%llx, second word 0x%llx); no "
+                          "behaviour feature, race guard, game-epoch hook or code patch is installed",
+                          static_cast<unsigned long long>(config.features),static_cast<unsigned long long>(config.features2));
+            smt::append_dll_log(line);
+        }
     }
     if(config.features&smt::fleet_intel_cache) {
         const auto& intel=build->fleet_intel_cache;

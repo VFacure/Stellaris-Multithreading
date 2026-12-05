@@ -35,6 +35,9 @@ INJECTOR_ONLY = {"country_write_watch"}
 EVIDENCE_GATED = {"piece_research", "piece_detection", "ships_monthly", "lod_cold_regions"}
 # Off in a fresh install by the 1.4 release decision (feature_names.hpp, release_off_features).
 RELEASE_OFF = {"piece_projects", "research_split", "piece_diplomacy"}
+# What profile_only starts (feature_names.hpp, profile_features): the measurement alone. With nothing else on, the race
+# guards stay out too (extension.cpp, `behaviour`).
+PROFILE: set[str] = set()
 PROLOGUE = 16  # MinHook relocates up to the first instructions covering 5 bytes; 16 bounds any x64 prologue it copies.
 
 # The features that listen to the game epoch (extension.cpp's epoch_listeners; src/game_epoch.hpp).
@@ -74,7 +77,7 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("mimalloc_heap",), "mimalloc_heap.realloc_base"), (("mimalloc_heap",), "mimalloc_heap.free_base"),
     (("mimalloc_heap",), "mimalloc_heap.msize_base"),
     # The engine race guards (trigger instance lock, modifier links): installed whenever the build offers them,
-    # whichever heap the game uses (`heap_guards`, always active).
+    # whichever heap the game uses, with any feature but the measurement (`heap_guards`).
     (("heap_guards",), "mimalloc_heap.instance_build"), (("heap_guards",), "mimalloc_heap.instance_release"),
     (("heap_guards",), "mimalloc_heap.value_release"),
     (("fleet_intel_cache",), "fleet_intel_cache.lookup"), (("fleet_intel_cache",), "fleet_intel_cache.searches[*]"),
@@ -284,7 +287,9 @@ def unmapped_writes(manifest: dict) -> list[str]:
 
 
 def check(manifest: dict, active: set[str]) -> dict:
-    active = set(active) | {"heap_guards"}   # installed whatever the features (extension.cpp heap_guards)
+    active = set(active)
+    if active - PROFILE:
+        active.add("heap_guards")   # with any feature but the measurement (extension.cpp heap_guards, `behaviour`)
     problems, refused, shared, notes = [], [], [], []
     hooks: dict[int, list[tuple[tuple[str, ...], str]]] = {}
     sizes: dict[int, int] = {}
@@ -344,7 +349,9 @@ def check(manifest: dict, active: set[str]) -> dict:
                              f"{hex(site - rva)} past its entry")
     for name in unmapped_writes(manifest):
         problems.append(f"{name} holds a written range this check does not map; add it to WRITES")
+    installed = sorted({f for entries in hooks.values() for on, _ in entries for f in on} | {r[2] for r in ranges})
     return {"build_id": manifest["build_id"], "features": sorted(active), "hooks": len(hooks), "writes": len(ranges),
+            "installed": installed,
             "shared_hooks": shared, "refused_pairs": refused, "stacked_writes": notes, "problems": problems}
 
 

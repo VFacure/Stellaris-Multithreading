@@ -1,359 +1,337 @@
-"""One benchmark run, reported in plain words: speed against earlier runs, difficulty flags, crashes and the mod's logs.
+"""One bench burst, per subsystem: where the main thread's time went each game day, against another run and the budget.
 
-    python tools/bench_report.py <label> [--baseline LABEL ...] [--facts-against LABEL] [--runs DIR] [--crashes DIR]
-                                 [--log FILE] [--script-log FILE] [--no-facts]
+    python tools/bench_report.py <run dir> [--vs <run dir>] [--budget <budget.json>] [--warmup-days 60]
 
-A run is a folder of timing files beside `saves/<label>/` (by default `research/private/final_test`):
-- `<label>_saves.csv`, written by save_timer.py: one row per autosave with its wall seconds and game days since the
-  previous one; or
-- `<label>_years.csv`, written by year_logger.py: one row per game year with its wall milliseconds and game days.
+A run folder is what research/private/bench/burst.sh leaves in bench/runs/<label>/:
+- watch/watch.csv (tools/run_watch.py): the in-game date every few seconds. Milliseconds per game day come from it,
+  after the warm-up days that follow the first date read; the measured days bound every other figure.
+- threads.csv (bench/thread_sampler.ps1): per-thread CPU. The busiest thread's median says whether one thread is pegged.
+- stellaris_mt_clock.csv: the phase clock's daily file, read only through tools/subsystem_clock.py, whose docstring
+  holds its format.
+- stellaris_mt.log: every feature's 30-day activity lines.
 
-What it prints:
-1. **Speed.** Milliseconds per game day by decade, and the wall minutes timed, for the run and each baseline, with the
-   run's ratio to each. The defaults are 1.0 (`aging_2200_2275`), 1.2 (`v12_cap_2200_2275`) and 1.3
-   (`v13b_clean_2200_2275`).
-2. **Difficulty.** The AI's yearly macro facts (tools/game_facts.py, one save a year) against one reference run, and
-   only the years and figures outside the normal spread. The spread is the one two runs from the same save showed
-   with only a script fix between them (`research/private/Game Facts 2026-12-02.md`): it is the honest game-to-game
-   noise measured so far. Each run's yearly summary is kept beside its saves (`<label>_facts_summary.csv`), so the
-   saves are read once.
-3. **Crashes.** New folders in the game's crash folder during the run's timed window.
-4. **The mod's logs.** From `<label>_stellaris_mt.log` and `<label>_stellaris_mt_script.log` beside the timing file
-   (or --log / --script-log):
-   - the fleet ceiling's first stops and its total stopped orders;
-   - fleet hibernation's last 30-day line;
-   - spam guard trips;
-   - the script watch's last report: its top rows and the mods that own them.
+What it prints, and writes to <run dir>/REPORT.md:
+1. The run: ms per game day (wall), the main thread's day by the clock (wall, CPU, waiting), the clock's own cost, the
+   busiest thread and the whole process, each against --vs.
+2. Per subsystem, by cost: ms per game day, share of the main thread's day, the delta against --vs, and the distance
+   to the budget (--budget: a JSON object of subsystem -> ms per game day, `total` for the whole day). The frame is a
+   row; time the clock's day holds outside every phase and the frame reads `other (no span)`. Then the top 5 by cost,
+   and with --vs the top 5 by gain.
+3. Per phase: its subsystem, ms and calls per game day, its share and its delta.
+4. The features' work over the measured days, from their activity lines.
+A figure that is missing reads "missing", never 0: a file, a day or a phase the clock did not arm.
 
-Standard library only (and tools/game_facts.py). It reads files and writes nothing but the facts summaries; it never
-starts or touches the game.
+Standard library only. It reads the run's files and writes REPORT.md; it never starts or touches the game.
 """
+from __future__ import annotations
+
 import argparse
 import csv
+import json
 import re
 import statistics
 import sys
-from collections import Counter, defaultdict
-from datetime import datetime, timedelta
+from dataclasses import dataclass, field
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / 'tools'))
-import game_facts  # noqa: E402
+import subsystem_clock
 
-RUNS = ROOT / 'research' / 'private' / 'final_test'
-CRASHES = Path.home() / 'Documents' / 'Paradox Interactive' / 'Stellaris' / 'crashes'
-BASELINES = {'aging_2200_2275': '1.0', 'v12_cap_2200_2275': '1.2', 'v13b_clean_2200_2275': '1.3'}
-FACTS_AGAINST = 'v13b_clean_2200_2275'
-# The ratio band (run / reference) inside which a yearly AI figure counts as game-to-game noise: the A/B spread of
-# two runs from one save that differed only by a script fix. Outside it, the figure is flagged.
-NOISE = {
-    'ai_median_military_power': (0.48, 2.08), 'ai_total_military_power': (0.83, 1.21),
-    'ai_median_economy_power': (0.91, 1.10), 'ai_total_economy_power': (0.91, 1.10),
-    'ai_median_tech_power': (0.98, 1.02), 'ai_median_technologies': (0.98, 1.02),
-    'ai_median_net_research': (0.85, 1.18), 'ai_total_used_naval_capacity': (0.79, 1.27),
-    'ai_median_net_alloys': (0.5, 2.0), 'ai_median_net_energy': (0.5, 2.0),
-}
-WORDS = {
-    'ai_median_military_power': 'median AI military power', 'ai_total_military_power': 'total AI military power',
-    'ai_median_economy_power': 'median AI economy power', 'ai_total_economy_power': 'total AI economy power',
-    'ai_median_tech_power': 'median AI tech power', 'ai_median_technologies': 'median AI technologies',
-    'ai_median_net_research': 'median AI research', 'ai_total_used_naval_capacity': 'AI naval capacity in use',
-    'ai_median_net_alloys': 'median AI alloy income', 'ai_median_net_energy': 'median AI energy income',
-}
-DAY0 = 792000   # the engine's day number of 2200.01.01 (360-day years)
+CLOCK_FILE = "stellaris_mt_clock.csv"
+OTHER = "other (no span)"
+# subsystem_clock.per_subsystem's own rows that are not a part of the day: the waiting overlaps the phases, and the
+# clock's cost is reported on its own.
+NOT_PARTS = ("waiting", "clock")
+TOP = 5
+ACTIVITY = re.compile(r"^activity (\S+) days (-?\d+)-(-?\d+) \((\d+)\): (.*)$")
+ITEM = re.compile(r"(.+?) (\d+)(?: now)?(?:, |$)")
 
 
-# ---- Timing ----------------------------------------------------------------------------------------------------------
-class Timing:
-    """A run's timed intervals: (game year at the interval's end, wall seconds, game days), and its wall window."""
-    def __init__(self, label: str, intervals: list, start=None, end=None, source=''):
-        self.label, self.intervals, self.start, self.end, self.source = label, intervals, start, end, source
-
-    def by_decade(self) -> dict:
-        wall, days = defaultdict(float), defaultdict(float)
-        for year, seconds, game_days in self.intervals:
-            wall[year // 10 * 10] += seconds
-            days[year // 10 * 10] += game_days
-        return {d: 1000.0 * wall[d] / days[d] for d in wall if days[d] > 0}
-
-    def total(self):
-        seconds = sum(s for _, s, _ in self.intervals)
-        game_days = sum(d for _, _, d in self.intervals)
-        return seconds, game_days
-
-
-def read_timing(runs: Path, label: str) -> Timing | None:
-    saves, years = runs / f'{label}_saves.csv', runs / f'{label}_years.csv'
-    if saves.exists():
-        intervals, stamps = [], []
-        for r in csv.DictReader(open(saves, encoding='utf-8')):
-            stamps.append(datetime.fromisoformat(r['wall_time']))
-            if not r['wall_s'] or not r['game_days']:
-                continue
-            intervals.append((int(r['date'][:4]), float(r['wall_s']), float(r['game_days'])))
-        return Timing(label, intervals, min(stamps) if stamps else None, max(stamps) if stamps else None, saves.name)
-    if years.exists():
-        intervals = [(int(r['year']), float(r['wall_ms']) / 1000.0, float(r['days_seen']))
-                     for r in csv.DictReader(open(years, encoding='utf-8')) if r['days_seen'] and float(r['days_seen']) > 0]
-        return Timing(label, intervals, source=years.name)
-    return None
-
-
-def speed_section(run: Timing, baselines: list) -> list[str]:
-    out = ['## Speed (milliseconds per game day; lower is faster)', '']
-    columns = [run] + baselines
-    decades = sorted(set().union(*(t.by_decade() for t in columns)))
-    head = f'{"decade":<8}' + ''.join(f'{t.label[:24]:>26}' for t in columns)
-    out += [head, '-' * len(head)]
-    for d in decades:
-        cells = []
-        mine = run.by_decade().get(d)
-        for t in columns:
-            v = t.by_decade().get(d)
-            if v is None:
-                cells.append(f'{"-":>26}')
-            elif t is run or mine is None:
-                cells.append(f'{v:>26.1f}')
-            else:
-                cells.append(f'{f"{v:.1f} (run x{v / mine:.2f})":>26}')
-        out.append(f'{d}s'.ljust(8) + ''.join(cells))
-    out.append('')
-    seconds, days = run.total()
-    out.append(f'{run.label}: {seconds / 60:.1f} wall minutes timed over {days:.0f} game days '
-               f'({1000 * seconds / days:.1f} ms a day on average).' if days else f'{run.label}: nothing timed.')
-    for t in baselines:
-        s, d = t.total()
-        common = sorted(set(t.by_decade()) & set(run.by_decade()))
-        if not common:
-            out.append(f'{t.label}: no decade in common with the run.')
-            continue
-        # Time over the decades both runs timed, weighted by the run's own game days in each.
-        weights = defaultdict(float)
-        for year, _, game_days in run.intervals:
-            weights[year // 10 * 10] += game_days
-        mine = sum(run.by_decade()[x] * weights[x] for x in common)
-        theirs = sum(t.by_decade()[x] * weights[x] for x in common)
-        verdict = f'the run is {theirs / mine:.2f}x as fast' if mine else 'no comparison'
-        out.append(f'{t.label} ({BASELINES.get(t.label, "baseline")}): {s / 60:.1f} wall minutes over {d:.0f} game days; '
-                   f'over the decades both timed ({common[0]}s-{common[-1]}s), {verdict}.')
-    out.append('"x" in a baseline cell is that baseline\'s ms a day divided by the run\'s: above 1, the run is faster.')
-    return out
-
-
-# ---- Difficulty ------------------------------------------------------------------------------------------------------
-def facts_summary(runs: Path, label: str, log) -> Path | None:
-    """The run's yearly AI summary (one save a year), built once and kept beside the timing files."""
-    cached = runs / f'{label}_facts_summary.csv'
-    folder = runs / 'saves' / label
-    if cached.exists() and (not folder.exists() or cached.stat().st_mtime >= max((p.stat().st_mtime for p in folder.glob('*.sav')), default=0)):
-        return cached
-    if not folder.exists():
+def day_of_date(text: str) -> int | None:
+    """The engine's day number of a game date YYYY.MM.DD (360-day years, 30-day months), or None."""
+    m = re.fullmatch(r"(\d{3,4})\.(\d{2})\.(\d{2})", text.strip())
+    if not m:
         return None
-    log(f'reading the saves of {label} once (one a year); later reports reuse {cached.name}')
-    saves = sorted(folder.glob('*.sav'), key=lambda p: re.findall(r'(\d{4})\.(\d\d)\.(\d\d)', p.name)[-1])
-    summaries, last_year = [], None
-    for save in saves:
-        year = int(re.findall(r'(\d{4})\.\d\d\.\d\d', save.name)[-1])
-        if last_year is not None and year == last_year:
-            continue
-        try:
-            rows = game_facts.extract(save)
-        except Exception as error:   # a save still being written, or one the parser does not know
-            log(f'  skipped {save.name}: {error}')
-            continue
-        last_year = year
-        summaries.append(game_facts.summarise(rows))
-    if not summaries:
+    year, month, day = map(int, m.groups())
+    return year * 360 + (month - 1) * 30 + day - 1
+
+
+def date_of_day(day: int) -> str:
+    return f"{day // 360}.{(day % 360) // 30 + 1:02d}.{day % 30 + 1:02d}"
+
+
+def number(text: str | None) -> float | None:
+    try:
+        return float(text)
+    except (TypeError, ValueError):
         return None
-    with open(cached, 'w', newline='', encoding='utf-8') as f:
-        w = csv.DictWriter(f, fieldnames=list(summaries[0]))
-        w.writeheader()
-        w.writerows(summaries)
-    return cached
 
 
-def difficulty_section(runs: Path, label: str, against: str, log) -> list[str]:
-    out = [f'## Difficulty (the AI against {against}, flags only)', '']
-    mine, theirs = facts_summary(runs, label, log), facts_summary(runs, against, log)
-    if not mine or not theirs:
-        return out + [f'No saves to read for {label if not mine else against}.']
-    a, b = game_facts.by_year(theirs), game_facts.by_year(mine)
-    years = sorted(set(a) & set(b))
-    flags = []
-    for y in years:
-        for key, (low, high) in NOISE.items():
-            x, z = float(a[y].get(key) or 0), float(b[y].get(key) or 0)
-            if x <= 0 or z <= 0:
-                continue
-            ratio = z / x
-            if not low <= ratio <= high:
-                flags.append((y, key, ratio, low, high))
-    if not years:
-        return out + ['The two runs share no game year.']
-    out.append(f'{len(years)} game years compared ({years[0]}-{years[-1]}), {len(NOISE)} AI figures each.')
-    # A mod's AI bonuses (such as ACoT's) multiply AI economies many times over; the modifier's name stays even when its
-    # effects are emptied, so the effect is tested: an AI economy several times larger or smaller in most years is a
-    # difference of settings, not of the engine.
-    ratios = [float(b[y].get('ai_median_economy_power') or 0) / float(a[y]['ai_median_economy_power'])
-              for y in years if float(a[y].get('ai_median_economy_power') or 0) > 0]
-    if ratios and sum(1 for r in ratios if r > 3 or r < 1 / 3) > len(ratios) / 2:
-        out.append(f'NOT COMPARABLE: the AI economies differ {statistics.median(ratios):.2f}x in most years, more than any '
-                   'engine change could. The two runs most likely differ in AI difficulty bonuses (for example ACoT\'s). '
-                   'The flags below show the settings, not the engine; compare runs with the same settings.')
-    # Runs from one save start alike; two new games (different galaxies) drift apart further than the measured spread.
-    first = years[0]
-    start_a, start_b = float(a[first].get('ai_total_economy_power') or 0), float(b[first].get('ai_total_economy_power') or 0)
-    if not (start_a > 0 and 0.99 <= start_b / start_a <= 1.01):
-        out.append('The two runs start from different galaxies (new games), so they drift apart more than the spread, which '
-                   'comes from two runs of one save: expect some flags either way, and read the direction across years.')
-    if not flags:
-        out.append('Nothing outside the normal game-to-game spread: no sign the AI got weaker or stronger.')
+def mean(days: list[dict], column: str) -> float | None:
+    """A column's mean per game day over the given days; None when the clock never wrote it."""
+    values = [d.get(column) for d in days]
+    if all(v is None for v in values):
+        return None
+    return sum(v for v in values if v is not None) / len(days)
+
+
+def mean_ms(days: list[dict], column: str) -> float | None:
+    """A microseconds column as ms per game day."""
+    value = mean(days, column)
+    return None if value is None else value / 1000.0
+
+
+@dataclass
+class Run:
+    folder: Path
+    first_day: int | None = None       # the measured days (after the warm-up), from watch.csv
+    last_day: int | None = None
+    ms_per_day: float | None = None    # wall time per game day over the measured days
+    busiest_thread: float | None = None
+    process_cpu: float | None = None
+    clock_days: int = 0
+    total_ms: float | None = None      # the clock's main-thread day: wall, CPU, waiting, its own cost
+    cpu_ms: float | None = None
+    waiting_ms: float | None = None
+    overhead_ms: float | None = None
+    parts: dict[str, float | None] = field(default_factory=dict)   # subsystem (and frame) -> ms per game day
+    phases: dict[str, tuple[str, float | None, float | None]] = field(default_factory=dict)  # phase -> subsystem, ms, calls
+    activity: dict[str, int] = field(default_factory=dict)          # feature -> work over the measured days
+    problems: list[str] = field(default_factory=list)
+
+    @property
+    def label(self) -> str:
+        return self.folder.name
+
+    def day_ms(self) -> float | None:
+        """The day the shares are taken of: the clock's main-thread day, else the wall time per day."""
+        return self.total_ms if self.total_ms is not None else self.ms_per_day
+
+    def subsystems(self) -> dict[str, float | None]:
+        """Every part of the day, plus what the clock's day holds outside them (when the clock writes its day)."""
+        out = dict(self.parts)
+        known = [v for v in self.parts.values() if v is not None]
+        if self.total_ms is not None and known:
+            out[OTHER] = max(self.total_ms - sum(known), 0.0)
         return out
-    out.append(f'{len(flags)} year-figures outside the spread (run / {against}; the spread in brackets):')
-    by_key = defaultdict(list)
-    for y, key, ratio, low, high in flags:
-        by_key[key].append((y, ratio, low, high))
-    for key, items in sorted(by_key.items(), key=lambda kv: -len(kv[1])):
-        low, high = items[0][2], items[0][3]
-        sample = ', '.join(f'{y}: {r:.2f}' for y, r, _, _ in items[:8]) + (' ...' if len(items) > 8 else '')
-        direction = 'lower' if statistics.median(r for _, r, _, _ in items) < 1 else 'higher'
-        out.append(f'- {WORDS.get(key, key)} [{low:.2f}-{high:.2f}]: {len(items)} years, mostly {direction}: {sample}')
-    out.append('One run against one run: a flag is a reason to look, not a verdict (wars and conquests differ between games).')
+
+
+def read_watch(run: Run, warmup_days: int) -> None:
+    path = run.folder / "watch" / "watch.csv"
+    if not path.exists():
+        run.problems.append("no watch/watch.csv")
+        return
+    rows = []
+    with path.open(encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            day, seconds = day_of_date(row.get("date", "")), number(row.get("seconds"))
+            if day is not None and seconds is not None:
+                rows.append((day, seconds))
+    if not rows:
+        run.problems.append("watch.csv holds no game date")
+        return
+    start = rows[0][0] + warmup_days
+    measured = [r for r in rows if r[0] >= start]
+    if len(measured) < 2 or measured[-1][0] == measured[0][0]:
+        run.problems.append(f"watch.csv does not reach past the warm-up ({date_of_day(start)})")
+        return
+    (d0, s0), (d1, s1) = measured[0], measured[-1]
+    run.first_day, run.last_day = d0, d1
+    run.ms_per_day = (s1 - s0) * 1000.0 / (d1 - d0)
+
+
+def read_threads(run: Run) -> None:
+    path = run.folder / "threads.csv"
+    if not path.exists():
+        run.problems.append("no threads.csv")
+        return
+    with path.open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    busiest = [v for v in (number(r.get("t1")) for r in rows) if v is not None]
+    total = [v for v in (number(r.get("total_pct")) for r in rows) if v is not None]
+    run.busiest_thread = statistics.median(busiest) if busiest else None
+    run.process_cpu = statistics.median(total) if total else None
+
+
+def read_clock(run: Run) -> None:
+    path = run.folder / CLOCK_FILE
+    if not path.exists():
+        run.problems.append(f"no {CLOCK_FILE}")
+        return
+    try:
+        clock = subsystem_clock.read_clock_csv(path)
+    except ValueError as error:
+        run.problems.append(str(error))
+        return
+    if run.first_day is None:
+        run.problems.append(f"{CLOCK_FILE} is not read without the measured days from watch.csv")
+        return
+    days = [d for d in clock.days if run.first_day <= d["day"] <= run.last_day]
+    run.clock_days = len(days)
+    if not days:
+        run.problems.append(f"{CLOCK_FILE} holds no measured day")
+        return
+    run.total_ms, run.cpu_ms = mean_ms(days, "total_us"), mean_ms(days, "cpu_us")
+    table = subsystem_clock.per_subsystem(clock, run.first_day, run.last_day)
+    run.waiting_ms, run.overhead_ms = table.get("waiting"), table.get("clock")
+    run.parts = {name: value for name, value in table.items() if name not in NOT_PARTS}
+    for phase, subsystem in clock.phases.items():
+        run.phases[phase] = (subsystem, mean_ms(days, f"{phase}_us"), mean(days, f"{phase}_calls"))
+    unarmed = [p for p, (_, value, _) in run.phases.items() if value is None]
+    if unarmed:
+        run.problems.append(f"phases the clock did not arm: {', '.join(unarmed)} (stellaris_mt.log says why)")
+    if len(days) < run.last_day - run.first_day + 1:
+        run.problems.append(f"{CLOCK_FILE} has {len(days)} of the {run.last_day - run.first_day + 1} measured days "
+                            "(a paused or loading day has no row)")
+
+
+def read_activity(run: Run) -> None:
+    path = run.folder / "stellaris_mt.log"
+    if not path.exists():
+        run.problems.append("no stellaris_mt.log")
+        return
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        m = ACTIVITY.match(line.strip())
+        if not m:
+            continue
+        name, first = m.group(1), int(m.group(2))
+        if run.first_day is not None and first < run.first_day:
+            continue
+        body = m.group(5)
+        if body.startswith("NO WORK: "):
+            body = body[len("NO WORK: "):]
+        work_part = re.split(r"; (?:other|declined): |^(?:other|declined): ", body)[0]
+        run.activity[name] = run.activity.get(name, 0) + sum(int(n) for _, n in ITEM.findall(work_part))
+
+
+def read_run(folder: Path, warmup_days: int) -> Run:
+    run = Run(folder)
+    read_watch(run, warmup_days)
+    read_threads(run)
+    read_clock(run)
+    read_activity(run)
+    return run
+
+
+def ms(value: float | None) -> str:
+    return "missing" if value is None else f"{value:.1f}"
+
+
+def signed(value: float | None) -> str:
+    return "missing" if value is None else f"{value:+.1f}"
+
+
+def percent(part: float | None, whole: float | None) -> str:
+    return "missing" if part is None or not whole else f"{100.0 * part / whole:.1f}%"
+
+
+def difference(a: float | None, b: float | None) -> float | None:
+    return None if a is None or b is None else a - b
+
+
+def report(run: Run, other: Run | None, budget: dict[str, float]) -> list[str]:
+    out = [f"# Bench run {run.label}", ""]
+    out += ["| | This run" + (f" | {other.label} | Delta |" if other else " |"),
+            "|---|---" + ("|---|---|" if other else "|")]
+
+    def row(name: str, mine: float | None, theirs: float | None) -> None:
+        line = f"| {name} | {ms(mine)}"
+        if other:
+            delta = difference(mine, theirs)
+            ratio = "" if delta is None or not theirs else f" ({100.0 * delta / theirs:+.1f}%)"
+            line += f" | {ms(theirs)} | {signed(delta)}{ratio}"
+        out.append(line + " |")
+
+    def theirs(attribute: str) -> float | None:
+        return getattr(other, attribute) if other else None
+
+    row("ms per game day (wall)", run.ms_per_day, theirs("ms_per_day"))
+    row("main thread ms per game day (clock)", run.total_ms, theirs("total_ms"))
+    row("of which CPU", run.cpu_ms, theirs("cpu_ms"))
+    row("of which waiting (mostly on the workers)", run.waiting_ms, theirs("waiting_ms"))
+    row("the clock's own cost", run.overhead_ms, theirs("overhead_ms"))
+    row("busiest thread, median %", run.busiest_thread, theirs("busiest_thread"))
+    row("process CPU, median % of one core", run.process_cpu, theirs("process_cpu"))
+    if "total" in budget:
+        out.append(f"| budget, ms per game day | {ms(budget['total'])}" + (" | | |" if other else " |"))
+    measured = (f"{date_of_day(run.first_day)} to {date_of_day(run.last_day)} ({run.last_day - run.first_day} days)"
+                if run.first_day is not None and run.last_day is not None else "missing")
+    out += ["", f"Measured days: {measured}. Clock days read: {run.clock_days}. The clock's own cost is "
+            f"{percent(run.overhead_ms, run.day_ms())} of the main thread's day.", ""]
+
+    mine, then = run.subsystems(), (other.subsystems() if other else {})
+    day = run.day_ms()
+    out += ["## Subsystems by cost", ""]
+    if not mine:
+        out += ["No phase clock data: no subsystem figures.", ""]
+    else:
+        names = sorted(set(mine) | set(then), key=lambda n: (-(mine.get(n) or 0.0), n))
+        head, rule = "| Subsystem | ms per game day | Share of the day |", "|---|---|---|"
+        if other:
+            head, rule = head + f" {other.label} | Delta |", rule + "---|---|"
+        if budget:
+            head, rule = head + " Budget | Over budget |", rule + "---|---|"
+        out += [head, rule]
+        for name in names:
+            value = mine.get(name)
+            line = f"| {name} | {ms(value)} | {percent(value, day)} |"
+            if other:
+                line += f" {ms(then.get(name))} | {signed(difference(value, then.get(name)))} |"
+            if budget:
+                line += f" {ms(budget.get(name))} | {signed(difference(value, budget.get(name)))} |"
+            out.append(line)
+        out.append("")
+        measured_names = [n for n in names if mine.get(n) is not None]
+        out.append(f"Top {TOP} by cost: " + "; ".join(f"{n} {ms(mine[n])} ms" for n in measured_names[:TOP]) + ".")
+        if other:
+            both = [n for n in measured_names if then.get(n) is not None]
+            gains = sorted(both, key=lambda n: (mine[n] - then[n], n))[:TOP]
+            out.append(f"Top {TOP} by gain against {other.label}: " +
+                       "; ".join(f"{n} {signed(mine[n] - then[n])} ms" for n in gains) + ".")
+        out.append("")
+    if run.phases:
+        out += ["## Phases", "", "| Phase | Subsystem | ms per game day | Calls per game day | Share of the day |" +
+                (" Delta |" if other else ""), "|---|---|---|---|---|" + ("---|" if other else "")]
+        for name, (subsystem, value, calls) in sorted(run.phases.items(), key=lambda kv: (-(kv[1][1] or 0.0), kv[0])):
+            line = f"| {name} | {subsystem} | {ms(value)} | {'missing' if calls is None else f'{calls:.0f}'} | {percent(value, day)} |"
+            if other:
+                line += f" {signed(difference(value, other.phases[name][1] if name in other.phases else None))} |"
+            out.append(line)
+        out.append("")
+    out += ["## The features' work over the measured days", ""]
+    if not run.activity:
+        out += ["No activity lines.", ""]
+    else:
+        days = (run.last_day - run.first_day) if run.first_day is not None and run.last_day is not None else None
+        out += ["| Feature | Work | Per game day |", "|---|---|---|"]
+        for name, work in sorted(run.activity.items(), key=lambda kv: (-kv[1], kv[0])):
+            out.append(f"| {name} | {work if work else 'NO WORK'} | {f'{work / days:.1f}' if days and work else '-'} |")
+        out.append("")
+    problems = [f"- {run.label}: {p}" for p in run.problems] + [f"- {other.label}: {p}" for p in (other.problems if other else [])]
+    if problems:
+        out += ["## Missing data", "", *problems, ""]
     return out
 
 
-# ---- Crashes ---------------------------------------------------------------------------------------------------------
-def crash_section(run: Timing, crashes: Path) -> list[str]:
-    out = ['## Crashes', '']
-    if not run.start or not run.end:
-        return out + ['The run has no wall-clock window (a yearly timing file), so crash folders cannot be matched to it.']
-    window = (run.start - timedelta(minutes=10), run.end + timedelta(minutes=10))
-    if not crashes.exists():
-        return out + [f'No crash folder at {crashes}.']
-    found = []
-    for folder in crashes.iterdir():
-        m = re.search(r'(\d{8})_(\d{6})', folder.name)
-        when = datetime.strptime(''.join(m.groups()), '%Y%m%d%H%M%S') if m else datetime.fromtimestamp(folder.stat().st_mtime)
-        if window[0] <= when <= window[1]:
-            found.append((when, folder.name))
-    span = f'{run.start:%Y-%m-%d %H:%M} to {run.end:%H:%M}'
-    if not found:
-        return out + [f'No crash during the run ({span}, give or take 10 minutes).']
-    return out + [f'{len(found)} crash folder(s) during the run ({span}):'] + [f'- {name} ({when:%H:%M:%S})' for when, name in sorted(found)]
-
-
-# ---- The mod's logs --------------------------------------------------------------------------------------------------
-def game_date(day: int) -> str:
-    d = day - DAY0
-    return f'{2200 + d // 360}.{d % 360 // 30 + 1:02d}.{d % 30 + 1:02d}'
-
-
-def log_section(main_log: Path | None, script_log: Path | None) -> list[str]:
-    out = ['## The mod\'s logs', '']
-    if main_log and main_log.exists():
-        text = main_log.read_text(encoding='utf-8', errors='replace').splitlines()
-        firsts = [l for l in text if re.match(r'fleet_ceiling day \d+: country', l)]
-        stopped = sum(int(m.group(1)) for l in text for m in [re.match(r'fleet_ceiling days \d+-\d+: (\d+) military ship orders stopped', l)] if m)
-        if firsts or stopped:
-            first_day = int(re.match(r'fleet_ceiling day (\d+)', firsts[0]).group(1)) if firsts else None
-            out.append(f'- Fleet ceiling: {len(firsts)} countr{"y" if len(firsts) == 1 else "ies"} reached it'
-                       + (f' (first on {game_date(first_day)})' if first_day else '') + f'; {stopped} warship orders stopped in all.')
-        else:
-            out.append('- Fleet ceiling: no country reached it.')
-        sleeps = [l for l in text if l.startswith('fleet_hibernate ')]
-        if sleeps:
-            m = re.search(r'asleep on ([\d.]+)% of ship-days', sleeps[-1])
-            out.append(f'- Fleet hibernation: {len(sleeps)} 30-day lines; the last says AI ships slept on '
-                       f'{m.group(1) if m else "?"}% of their off-day ship-days.')
-        else:
-            out.append('- Fleet hibernation: no 30-day line (an older build, or the feature off).')
-        trips = [l for l in text if l.startswith('spam_guard') and 'tripped' in l]
-        if trips:
-            kinds = Counter(l.split()[1] for l in trips)
-            out.append(f'- Spam guard: {len(trips)} trips ({", ".join(f"{k} {n}" for k, n in kinds.most_common())}).')
-        else:
-            out.append('- Spam guard: no trips.')
-    else:
-        out.append(f'- No mod log found{f" at {main_log}" if main_log else ""}.')
-    if script_log and script_log.exists():
-        lines = script_log.read_text(encoding='utf-8', errors='replace').splitlines()
-        starts = [i for i, l in enumerate(lines) if l.startswith('script_watch: game days')]
-        if not starts:
-            out.append('- Script watch: no report in the log.')
-            return out
-        report = lines[starts[-1]:]
-        out.append(f'- Script watch, the last report: {report[0][len("script_watch: "):]}')
-        # The rows of the by-time list and of the sampled section; the by-runs list repeats the same events.
-        rows, counting = [], True
-        for l in report:
-            if l.strip().startswith('by runs'):
-                counting = False
-            elif l.strip().startswith('by time') or 'sampled main thread' in l:
-                counting = True
-            elif counting and re.match(r'\s+\d+\. ', l):
-                rows.append(l)
-        mods = Counter()
-        for l in rows:
-            m = re.search(r'([\d.]+) ms/day(?: sampled)?(?: \(trigger [^)]*\))?\s{2}(.+)$', l)
-            if m and m.group(2) != '(mod not known)':
-                mods[m.group(2)] += float(m.group(1))
-        sampled = [l for l in report if 'sampled main thread' in l]
-        if sampled:
-            out.append('  ' + sampled[0].strip())
-        for l in rows[:5]:
-            out.append('  ' + re.sub(r'\s{2,}', '  ', l.strip()))
-        if mods:
-            out.append('  Mods behind the listed rows, by time: ' +
-                       '; '.join(f'{name} {ms:.2f} ms/day' for name, ms in mods.most_common(5)))
-        elif all('(unnamed)' in l for l in rows):
-            out.append('  Every row is unnamed: this log comes from a build before the event-name fix.')
-    else:
-        out.append('- No script watch log found.')
-    return out
-
-
-def find_log(runs: Path, label: str, suffix: str) -> Path | None:
-    """`<label>_<suffix>`, else a file whose name starts with the label's first word and ends with the suffix."""
-    exact = runs / f'{label}_{suffix}'
-    if exact.exists():
-        return exact
-    stem = label.split('_')[0]
-    candidates = sorted(runs.glob(f'{stem}*_{suffix}'))
-    return candidates[-1] if candidates else None
-
-
-def main() -> int:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('label')
-    p.add_argument('--baseline', nargs='*', default=list(BASELINES))
-    p.add_argument('--facts-against', default=FACTS_AGAINST)
-    p.add_argument('--runs', type=Path, default=RUNS)
-    p.add_argument('--crashes', type=Path, default=CRASHES)
-    p.add_argument('--log', type=Path)
-    p.add_argument('--script-log', type=Path)
-    p.add_argument('--no-facts', action='store_true', help='skip the difficulty section (reading saves the first time)')
-    args = p.parse_args()
-
-    run = read_timing(args.runs, args.label)
-    if not run:
-        print(f'No timing file for {args.label} in {args.runs} ({args.label}_saves.csv or {args.label}_years.csv).')
-        return 1
-    baselines = [t for t in (read_timing(args.runs, b) for b in args.baseline if b != args.label) if t]
-    log = lambda line: print(line, file=sys.stderr)
-    lines = [f'# Benchmark report: {args.label}', '', f'Timing from {run.source}.', '']
-    lines += speed_section(run, baselines) + ['']
-    if not args.no_facts:
-        if args.facts_against == args.label:
-            lines += ['## Difficulty', '', 'The run is its own reference; pass --facts-against another run.', '']
-        else:
-            lines += difficulty_section(args.runs, args.label, args.facts_against, log) + ['']
-    lines += crash_section(run, args.crashes) + ['']
-    lines += log_section(args.log or find_log(args.runs, args.label, 'stellaris_mt.log'),
-                         args.script_log or find_log(args.runs, args.label, 'stellaris_mt_script.log'))
-    print('\n'.join(lines))
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("run", type=Path)
+    parser.add_argument("--vs", type=Path)
+    parser.add_argument("--budget", type=Path)
+    parser.add_argument("--warmup-days", type=int, default=60)
+    args = parser.parse_args(argv)
+    if not args.run.is_dir() or (args.vs and not args.vs.is_dir()):
+        print("a run is a folder (research/private/bench/runs/<label>)", file=sys.stderr)
+        return 2
+    budget = {}
+    if args.budget:
+        budget = {str(k): float(v) for k, v in json.loads(args.budget.read_text(encoding="utf-8")).items()}
+    run = read_run(args.run, args.warmup_days)
+    other = read_run(args.vs, args.warmup_days) if args.vs else None
+    text = "\n".join(report(run, other, budget)) + "\n"
+    (args.run / "REPORT.md").write_text(text, encoding="utf-8", newline="\n")
+    sys.stdout.write(text)
     return 0
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(main())

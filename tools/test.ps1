@@ -261,6 +261,10 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     # The merged build (I2): the release defaults the loader and the injector start, and every feature together
     # on both reviewed builds with no double detour and no overlapping write (tools\hook_overlaps.py).
     Invoke-RecordedTest 'merged build: release defaults written and read, every feature together without a double detour or an overlapping write' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_merged_build.py", $out)
+    # Profile-only mode: the measurement alone, no behaviour feature and no race guard (the bench baseline).
+    Invoke-RecordedTest 'profile only: the measurement alone is installed, no behaviour feature and no race guard, and the loader starts it' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_profile_only.py")
+    # The bench reader (tools\bench_report.py): a burst's per-subsystem table from two synthetic runs.
+    Invoke-RecordedTest 'bench reader: ms per game day after the warm-up, subsystems and the time no span covers, deltas, budget, top 5, activity work, missing data' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_bench_report.py")
     # I8: the lifecycle audit of the DLL's sources (tools\lifecycle_audit.py): threads, unloading, the latch's undo, the detour queue.
     Invoke-RecordedTest 'I8 lifecycle audit: threads, no unloading, the latch undoes every change kind, detours queued and applied together' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_lifecycle_audit.py", $out)
     # I3: the shipped DLL and loader write no script, defines, localisation or mod file; only the script watch reads the

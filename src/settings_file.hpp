@@ -8,6 +8,8 @@
 // stellaris_mt.ini: the player's feature choices, read by the loader when the game starts and written by the
 // installer. The section `[features]` has one `name = on|off` line per feature (names from feature_names.hpp). The
 // optional section `[spam_guard]` holds the spam guard's three numbers (spam_guard.hpp); the DLL reads it itself.
+// One more line in [features], `profile_only = on`, starts the measurement alone (profile_features, feature_names.hpp)
+// whatever the other lines say: the bench baseline, with the engine on its own code paths.
 //
 // The reader fails closed: an unknown section or key, a repeated name, a value other than on/off (or, in
 // [spam_guard], a whole number outside its range), or a line that is not `name = value` makes the whole file invalid,
@@ -55,6 +57,7 @@ struct Settings {
     SpamGuardSettings spam;    // [spam_guard], the defaults where a key is absent
     ScriptWatchSettings watch; // [script_watch], the defaults where a key is absent
     FleetCeilingSettings fleet; // [fleet_ceiling], the default where the key is absent
+    bool profile_only=false;   // [features] profile_only = on
     std::string version;       // from the installer's first line, "; Stellaris Multithreading <version>."; empty if none
     std::size_t error_line=0;  // 1-based line of the first error; 0 when valid, or when the file is empty
     std::string error;         // what is wrong with that line
@@ -74,6 +77,8 @@ std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_
 // (feature_names.hpp): an older install named the three split pieces on, and 1.4 turned them off for a race with the
 // engine.
 FeatureSet merged_choices(const Settings& existing, FeatureSet offered);
+// The features the loader starts from a valid file: the ones set on, or with profile_only exactly profile_features.
+FeatureSet started_features(const Settings& settings) noexcept;
 // The safety reset features merged_choices set back to their default for this file (for the installer's report).
 FeatureSet safety_reset_applied(const Settings& existing, FeatureSet offered);
 }
