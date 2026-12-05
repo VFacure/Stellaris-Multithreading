@@ -14,7 +14,7 @@ them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which t
 `smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every
 feature at once, install without a double detour or an overlapping write.
 
-On 4.6.0 (4_6_0_6b23d65a) 72 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
+On 4.6.0 (4_6_0_6b23d65a) 71 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
 bit is the power of two inside its word. The lane column names the work lane that built the feature. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
@@ -46,7 +46,6 @@ bit is the power of two inside its word. The lane column names the work lane tha
 | `tooltip_cache` | 1 | 26 | on | lane 2 | standalone passed | disabled | `tooltip_cache_test` | A tooltip's content kept for up to 250 ms while the mouse, the hovered object, the game day and every key and button stay as they were (tooltip_cache.hpp; from stellaris-perf). |
 | `mega_afford_cache` | 1 | 27 | on | lane 3 | standalone passed | disabled | `mega_afford_cache_test` | Within one AI megastructure placement search, a (type, country) affordability answer is computed once (mega_afford_cache.hpp; from stellaris-engine-fixes by Anodarai, MIT). |
 | `tick_batch` | 1 | 28 | on | lane 3 | standalone passed | disabled | `tick_batch_test` | At the fastest speed, a frame queues the ticks up to the next AI or day tick instead of 2 (tick_batch.hpp; from stellaris-engine-fixes by Anodarai, MIT). |
-| `income_target_rounds` | 1 | 30 | on | lane 3 | standalone passed | disabled | `income_target_rounds_test` | The rounds of an AI income target loop after the first are counted, not run; the result is the engine's own (income_target_rounds.hpp; from stellaris-engine-fixes by Anodarai, MIT). |
 | `alloc_cache` | 1 | 32 | on | lane 1 | standalone passed | disabled | `alloc_cache_test` | Each thread keeps the last big blocks it freed and gets them back from operator new, still warm in its core's cache (alloc_cache.hpp; from stellaris-perf). |
 | `colony_monthly_batch` | 1 | 33 | on | lane 1 | standalone passed | disabled | `colony_batch_test` | While a colony's monthly pass runs, its modifier node is frozen and the modifier flush is held; the refreshes the pass forces are made once, when it ends (colony_batch.hpp; from... |
 | `rule_cache` | 1 | 34 | on | lane 1 | standalone passed | disabled | `ai_update_caches_test` | Inside one country's AI update, a scripted game rule asked without a reason is evaluated once per rule and scope (ai_update_caches.hpp; from stellaris-perf). |

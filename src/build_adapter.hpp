@@ -299,11 +299,6 @@ struct AiUpdateCachesLayout { Routine game_rule; Routine country_opinion; };
 // Everything version-specific about one exact executable, generated from its
 // reviewed manifest (research/builds/<id>/manifest.json). A feature bit absent
 // from `features` is unavailable on that build and is never hooked.
-// AI income target rounds (feature income_target_rounds; income_target_rounds.hpp): CAIEconomicPlan::
-// CalculateIncomeTarget, whose scaling loop the hook shortens (hash-checked), CalcScalingSubplans, hooked, and the
-// return address of the loop's call to it, the only call the hook acts on. Empty when the build does not offer it.
-struct IncomeTargetLayout { Routine calculate; Routine scaling; std::uintptr_t return_site=0; };
-
 // mimalloc heap (feature mimalloc_heap; heap_swap.hpp): the static C runtime's five heap routines, all hooked,
 // and its heap handle global (evidence only). Then the engine's shared scripted trigger instance builder and the
 // cache's release, both hooked to run under one lock (instance_lock.hpp). Then the engine's deferred modifier
@@ -783,7 +778,6 @@ struct BuildAdapter {
     PopJobsPassLayout pop_jobs_pass;
     ReinforceThrottleLayout fleet_reinforce_throttle;
     SaveFormatLayout save_format;
-    IncomeTargetLayout income_target_rounds;
     HeapSwapLayout mimalloc_heap;
     TooltipCacheLayout tooltip_cache;
     CursorPathCacheLayout cursor_path_cache;

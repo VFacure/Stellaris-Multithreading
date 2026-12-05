@@ -519,11 +519,6 @@
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
     },
-    "income_target_rounds": {
-      "bit": 1073741824,
-      "state": "disabled",
-      "note": "Recovered on 4.6.0 only."
-    },
     "tooltip_cache": {
       "bit": 67108864,
       "state": "disabled",

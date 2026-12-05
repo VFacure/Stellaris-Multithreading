@@ -142,7 +142,6 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `ai_ship_regen_weekly` | A full-strength AI ship out of combat refreshes its repair rates weekly. | Thousands of idle ships stop recomputing a rate they cannot use. |
 | `fleet_hibernate` | Idle AI fleets sleep: a full-strength ship of an AI fleet at peace (or in a war with no front), with nothing to move and out of combat, runs its daily update and repair on its empire's weekday. Any move, battle, damage or war wakes it that day; your ships never sleep. A drive cooldown or timed effect on such a ship can end up to six days late. | Big AI navies sitting in port stop costing a full update every day. |
 | `mega_afford_cache` | One AI megastructure placement search asks each affordability question once. | Cuts a search that repeated the same check for every candidate system. |
-| `income_target_rounds` | The AI's income target loop counts its later rounds instead of running them; the result is the engine's own. | Same answer, a fraction of the work. |
 
 ### The engine stops doing work twice
 

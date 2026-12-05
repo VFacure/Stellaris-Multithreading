@@ -82,7 +82,6 @@
 #include "engine_task_threads.hpp"
 #include "planet_icon_resources.hpp"
 #include "multiplayer_latch.hpp"
-#include "income_target_rounds.hpp"
 #include "heap_swap.hpp"
 #include "block_guard.hpp"
 #include "instance_lock.hpp"
@@ -402,10 +401,6 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // guards stay out too, as with nothing requested. The bench baseline is the vanilla game plus the measurement.
     const bool behaviour=static_cast<bool>(config.requested()&~smt::profile_features);
     if(!behaviour) heap_guards=false;
-    // Income target rounds: CalculateIncomeTarget, whose loop it shortens, and CalcScalingSubplans, hooked.
-    if((config.features&smt::income_target_rounds) && !smt::income_target_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
-    }
     // Tick batching: CheckTick, which it hooks, and HandleTurnTick, whose AI and day ticks it respects.
     if((config.features&smt::tick_batch) && !smt::tick_batch_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
@@ -1095,13 +1090,6 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                           static_cast<unsigned long long>(config.features),static_cast<unsigned long long>(config.features2));
             smt::append_dll_log(line);
         }
-    }
-    if(config.features&smt::income_target_rounds) {
-        void* scaling=base+build->income_target_rounds.scaling.rva;
-        smt::configure_income_target_rounds(base,build->income_target_rounds);
-        if(MH_CreateHook(scaling,reinterpret_cast<void*>(&smt_income_scaling_entry),&smt_income_original_scaling)!=MH_OK ||
-           MH_QueueEnableHook(scaling)!=MH_OK)
-            return smt::hook_error;
     }
     if(config.features&smt::mega_afford_cache) {
         void* afford=base+build->mega_afford_cache.can_afford.rva;

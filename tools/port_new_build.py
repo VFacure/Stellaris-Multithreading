@@ -72,7 +72,7 @@ FEATURE_SECTIONS = {
     'mega_afford_cache': ['mega_afford_cache'], 'save_fast_writer': ['save_writer'], 'tick_batch': ['tick_batch'],
     'fleet_upgrade_cache': ['fleet_upgrade_cache', 'weekly_ai'], 'pop_jobs_single_pass': ['pop_jobs_pass'],
     'fleet_reinforce_throttle': ['fleet_reinforce_throttle', 'weekly_ai'], 'save_fast_format': ['save_format'],
-    'income_target_rounds': ['income_target_rounds'], 'tooltip_cache': ['tooltip_cache', 'weekly_ai'],
+    'tooltip_cache': ['tooltip_cache', 'weekly_ai'],
     'modifier_cascade_gate': ['modifier_cascade_gate'],
     'cursor_path_cache': ['cursor_path_cache', 'weekly_ai'], 'alloc_cache': ['alloc_cache'],
     'mimalloc_heap': ['mimalloc_heap'], 'freed_block_guard': ['mimalloc_heap'],
@@ -117,7 +117,7 @@ FIXTURE_TOOLS = [
     ('ai_update_caches', 'B'), ('ai_weight_cache', 'B'), ('alloc_cache', 'B'), ('code_patches', 'A'),
     ('colony_monthly_batch', 'B'), ('combat_skip_empty', 'A'), ('cursor_path_cache', 'A'), ('flag_scan', 'B'),
     ('fleet_kernels', 'A'), ('fleet_power_cache', 'A'), ('fleet_reinforce_throttle', 'A'),
-    ('fleet_upgrade_cache', 'A'), ('galaxy_offscreen', 'A'), ('heap_swap', 'A'), ('income_target_rounds', 'A'),
+    ('fleet_upgrade_cache', 'A'), ('galaxy_offscreen', 'A'), ('heap_swap', 'A'),
     ('loader_start', 'B'), ('logistics_cache', 'A'), ('mega_afford_cache', 'A'), ('modifier_cascade_gate', 'B'), ('modifier_scan', 'B'),
     ('resource_table_memo', 'B'),
     ('numeric_fixes', 'A'), ('path_cache', 'A'), ('pop_jobs_node_batch', 'B'), ('pop_jobs_single_pass', 'B'),
@@ -599,7 +599,7 @@ def apply_review(build_id: str, exe: Path, report: dict) -> None:
 # compared with the draft section, fact by fact. Section names where the report differs from the tool's name:
 DISCOVERY_TOOLS = ['ai_build_plan', 'ai_code_patches', 'ai_mid_fixes', 'code_patches', 'combat_skip_empty',
                    'cursor_path_cache', 'fleet_kernels', 'fleet_power_cache', 'fleet_reinforce_throttle',
-                   'fleet_upgrade_cache', 'galaxy_offscreen', 'heap_swap', 'income_target_rounds', 'mega_afford_cache',
+                   'fleet_upgrade_cache', 'galaxy_offscreen', 'heap_swap', 'mega_afford_cache',
                    'numeric_fixes', 'pulse_spread', 'render_cap', 'scripted_trigger_cache', 'ship_step_skip', 'aura_apply_skip', 'strike_craft_speed', 'planet_icon_resources', 'threat_cache',
                    'tick_batch', 'tooltip_cache']
 DISCOVERY_SECTION = {'ai_code_patches': 'code_patches', 'fleet_kernels': 'fleet_trace', 'galaxy_offscreen': 'galaxy_offscreen_skip',

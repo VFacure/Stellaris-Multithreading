@@ -43,7 +43,6 @@ ORIGINAL_SUMMARIES = {
     "task_trace": "Timing spans of the engine's parallel passes for the profiling kit; observes only.",
     "modifier_scratch": "The modifier scratch getter answers hits from its inline slots and leaves misses to the engine.",
     "resource_scale": "The engine's fixed-point resource scaling, re-implemented with the same results.",
-    "income_target_rounds": "The rounds of an AI income target loop after the first are counted, not run; the result is the engine's own (income_target_rounds.hpp; from stellaris-engine-fixes by Anodarai, MIT).",
 }
 # Tests that cover a feature beside its own group.
 EXTRA_TESTS = {"research_split": ["research_split_test"], "ai_war_plan_check": ["ai_code_patches_test"],

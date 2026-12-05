@@ -80,7 +80,6 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     # whichever heap the game uses, with any feature but the measurement (`heap_guards`).
     (("heap_guards",), "mimalloc_heap.instance_build"), (("heap_guards",), "mimalloc_heap.instance_release"),
     (("heap_guards",), "mimalloc_heap.value_release"),
-    (("income_target_rounds",), "income_target_rounds.scaling"),
     (("mega_afford_cache",), "mega_afford_cache.can_afford"), (("mega_afford_cache",), "mega_afford_cache.find_best"),
     (("combat_skip_empty",), "combat_skip_empty.insert"),
     (("research_cadence", "research_split"), "research_cadence.modifier"),
