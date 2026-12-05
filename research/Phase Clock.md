@@ -156,12 +156,16 @@ phase:
 - **Where the span goes.** The manifest's `entry_owner` decides it, not the features that happen to run. Runs A and B
   therefore use the same instrument.
   - With `entry_owner` empty, the span is a detour on the entry. It goes through the detour library's queue, enabled
-    with the other hooks.
+    with the other hooks. The thunk's page is executable before the detour is created, because the library refuses a
+    detour that is not executable memory. The pages lose their write right at the end of the install.
   - Otherwise every direct call site's displacement is redirected to a thunk within 2 GB of the site. The sites are
     written all or nothing, with every other thread suspended (`apply_live_patches`), and restored at shutdown.
 - **What is left out.** A phase that keeps no span is left out with a log line, and its CSV cells stay empty, never 0.
   - `save` has no direct call, and features own its entry, so it is left out in every run.
   - Tail calls are not redirected. `tick` and `frame/draw` are covered anyway, by their entry spans.
+  - **Without `tick`, the clock is off.** A day closes only at an entry of `tick`, and the main thread is the one that
+    enters it, so without that span no day could close. The clock then removes its queued detours, writes no site,
+    logs `phase_clock: off: ...`, and the feature reads as declined, never as on and idle.
 - **The thunk and the relay.** A thunk loads its slot into r11 and jumps to the relay. The relay is an ordinary
   function with unwind data, so an exception or a stack walk passes through it. It saves the argument registers, opens
   the span, copies twelve stack-argument slots under a fresh shadow space, calls the routine, closes the span, and
@@ -203,8 +207,8 @@ sink writes beside the DLL through `src/dll_files.cpp`.
   - `tools/subsystem_clock.py` is its only parser. Its docstring holds the format.
 - **Every 30 days, a line in `stellaris_mt.log`:**
   `clock days a-b (30): wall X ms/day = CPU Y + waiting Z; clock W (P% of wall); tick T; outside O; phases: <phase> ms, ...`
-- **Start-up lines.** One line says how many phases are armed and how many sites were left out. One line names each
-  phase that was left out, with the reason.
+- **Start-up lines.** One line says how many phases are armed, how many sites were left out, and names the phases left
+  out. One line per left-out phase gives its reason, with the detour library's status for an entry it refused.
 
 **Cost.**
 - Measured by `tests/phase_clock_test.cpp`: one span through the relay, bookkeeping included, costs about 41 ns.
@@ -224,6 +228,16 @@ sink writes beside the DLL through `src/dll_files.cpp`.
 - `tests/test_subsystem_clock.py` reads back the files that test writes.
 - Four source mutations are caught: the stack copy, the outside booking, the CPU difference, and the relay's unwind
   data.
+- `tests/phase_clock_install_test.cpp`, on each build: the build's own phase routines and call sites, laid at their
+  RVAs in a stand-in image, are installed as SMT_Initialize installs them, with the real detour library, thunk pages
+  and site patches.
+  - With `tick`'s routine changed, the clock declines, says why, and leaves no detour and no site behind.
+  - With the reviewed code, every phase with a span place is armed, and every entry and site is in place.
+  - Game days close through the real `tick` and `tick/day` entries (detour, thunk, relay, trampoline), one CSV row per
+    day with both phases' time and calls.
+  - The sites go back to their reviewed bytes.
+  - It catches the install that left every entry phase out: thunk pages not yet executable when the detours were
+    created.
 
 ## The baseline, the reader and the bench
 

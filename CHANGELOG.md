@@ -161,6 +161,10 @@ All three are exact: the numbers are the engine's.
     about 41 ns, about 0.1% of a 300 ms late-game day.
   - **Turning it on.** `phase_clock = on` under `[features]`, or `profile_only = on` for the bench baseline.
   - **The reader.** `tools/subsystem_clock.py`, which the bench reader `tools/bench_report.py` uses.
+  - **In the game, the 1.4.1 clock timed nothing.** Its entry detours were created while their code page was not yet
+    executable, and the detour library refuses that. Every phase timed at its entry was left out, `tick` included,
+    so no day ever closed. The pages are executable first now. Without `tick` the clock turns itself off and says
+    so, and a test installs it through the real detour library on each build's own routines.
 
 - **Faster modifier lookups (`modifier_scan`, on by default, exact).** Ships, planets, pops and countries look up their
   modifiers' values through two engine routines that check one modifier per step. Heavily modded games carry long

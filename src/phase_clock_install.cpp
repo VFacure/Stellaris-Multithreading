@@ -28,7 +28,7 @@ std::size_t page_count = 0, page_used = page_size;
 
 void say(ClockLineSink log, const char* format, ...) noexcept {
     if (!log) return;
-    char line[400];
+    char line[1024];
     va_list args;
     va_start(args, format);
     std::vsnprintf(line, sizeof line, format, args);
@@ -43,6 +43,9 @@ bool in_reach(const unsigned char* thunk, const unsigned char* site) noexcept {
 
 // The next thunk's place: on the current page while it has room and lies within 2 GB of `site`, else a new page near
 // the site. nullptr when no memory is free within reach.
+// A new page is executable from the start: the detour library refuses a detour that is not executable memory
+// (MH_CreateHook, MH_ERROR_NOT_EXECUTABLE), and an entry's detour is created as soon as its thunk is written. The end
+// of the install takes the write right away (execute and read only).
 unsigned char* next_thunk(const unsigned char* site) noexcept {
     if (page_count && page_used + phase_thunk_size <= page_size && in_reach(pages[page_count - 1] + page_used, site)) {
         unsigned char* at = pages[page_count - 1] + page_used;
@@ -51,7 +54,11 @@ unsigned char* next_thunk(const unsigned char* site) noexcept {
     }
     if (page_count == max_pages) return nullptr;
     unsigned char* page = allocate_code_page_near(reinterpret_cast<std::uintptr_t>(site));
-    if (!page || !in_reach(page, site)) return nullptr;
+    DWORD old = 0;
+    if (!page || !in_reach(page, site) || !VirtualProtect(page, page_size, PAGE_EXECUTE_READWRITE, &old)) {
+        if (page) VirtualFree(page, 0, MEM_RELEASE);
+        return nullptr;
+    }
     pages[page_count++] = page;
     page_used = phase_thunk_size;
     return page;
@@ -76,6 +83,12 @@ bool install_phase_clock(unsigned char* base, const PhaseMapLayout& map, ClockDa
         return false;
     }
     result.phases = map.count;
+    // A fresh start: no site from an earlier install, and a new thunk page (an earlier install's pages are no longer
+    // writable).
+    site_count = 0;
+    page_used = page_size;
+    bool armed_here[phase_clock_max_phases]{};
+    unsigned char* entries_made[phase_clock_max_phases]{};
     for (std::size_t i = 0; i < map.count; ++i) {
         const PhaseEntry& phase = map.phases[i];
         unsigned char* routine = base + phase.routine.rva;
@@ -92,8 +105,10 @@ bool install_phase_clock(unsigned char* base, const PhaseMapLayout& map, ClockDa
                 continue;
             }
             write_phase_thunk(thunk, &entry_slots[i]);
-            if (MH_CreateHook(routine, thunk, &trampoline) != MH_OK) {
-                say(log, "phase_clock: %s left out: its entry cannot be detoured", phase.name);
+            const MH_STATUS created = MH_CreateHook(routine, thunk, &trampoline);
+            if (created != MH_OK) {
+                say(log, "phase_clock: %s left out: its entry cannot be detoured (detour library status %d)", phase.name,
+                    static_cast<int>(created));
                 continue;
             }
             entry_slots[i].target = trampoline;
@@ -102,6 +117,8 @@ bool install_phase_clock(unsigned char* base, const PhaseMapLayout& map, ClockDa
                 say(log, "phase_clock: %s left out: its entry detour cannot be queued", phase.name);
                 continue;
             }
+            entries_made[i] = routine;
+            armed_here[i] = true;
             mark_phase_armed(i);
             ++result.armed;
             ++result.entries;
@@ -135,6 +152,7 @@ bool install_phase_clock(unsigned char* base, const PhaseMapLayout& map, ClockDa
                 phase.name, phase.site_count, phase.entry_owner);
             continue;
         }
+        armed_here[i] = true;
         mark_phase_armed(i);
         ++result.armed;
         result.sites += kept;
@@ -144,9 +162,26 @@ bool install_phase_clock(unsigned char* base, const PhaseMapLayout& map, ClockDa
         VirtualProtect(pages[p], page_size, PAGE_EXECUTE_READ, &old);
         FlushInstructionCache(GetCurrentProcess(), pages[p], page_size);
     }
-    say(log, "phase_clock: %zu of %zu phases armed (%zu entry detours, %zu call sites; %zu sites left out); CSV beside this log",
-        result.armed, result.phases, result.entries, result.sites, result.sites_left_out);
-    return result.armed != 0;
+    char left_out[600] = "";
+    std::size_t at = 0;
+    for (std::size_t i = 0; i < map.count && at < sizeof left_out; ++i) {
+        if (armed_here[i]) continue;
+        const int n = std::snprintf(left_out + at, sizeof left_out - at, "%s%s", at ? ", " : "", map.phases[i].name);
+        if (n > 0) at += static_cast<std::size_t>(n);
+    }
+    say(log, "phase_clock: %zu of %zu phases armed (%zu entry detours, %zu call sites; %zu sites left out); left out: %s; "
+             "CSV beside this log",
+        result.armed, result.phases, result.entries, result.sites, result.sites_left_out, at ? left_out : "none");
+    // A day closes only at an entry of `tick`, and only the thread that enters it is timed: without its span the clock
+    // would time nothing. Then it takes nothing back from the game and stays off.
+    if (!armed_here[tick]) {
+        for (unsigned char* routine : entries_made)
+            if (routine) MH_RemoveHook(routine);
+        site_count = 0;
+        say(log, "phase_clock: off: `tick` has no span, so no game day can close");
+        return false;
+    }
+    return true;
 }
 
 bool apply_phase_clock_sites(bool restore) noexcept {
