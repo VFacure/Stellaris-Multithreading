@@ -569,11 +569,6 @@
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
     },
-    "flag_expiry_skip": {
-      "bit": 137438953472,
-      "state": "disabled",
-      "note": "Not recovered on 4.4.6."
-    },
     "ai_weight_cache": {
       "bit": 274877906944,
       "state": "disabled",

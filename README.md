@@ -151,7 +151,7 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `modifier_cascade_gate` | When a country's modifiers are rebuilt, its planets and fleets are invalidated only if the result changed. | Avoids rebuilding thousands of child modifiers for nothing. |
 | `modifier_coalesce` | An AI country whose modifiers are marked dirty many times in a day is rebuilt once. | One rebuild instead of dozens. |
 | `colony_monthly_batch` | During a colony's monthly update, its modifier refreshes are held and made once at the end. | The monthly colony pass stops refreshing the same colony again and again. |
-| `flag_simd`, `flag_expiry_skip` | Flag checks scan eight ids per step, and containers with no timed flag skip the daily flag update. | Flags are everywhere in scripts; both are pure savings. |
+| `flag_simd` | Flag checks scan eight ids per step. | Flags are everywhere in scripts; a pure saving. |
 | `modifier_scan` | Looking up a modifier's value on a ship, planet, pop or country checks four modifiers per step instead of one, with the same answer. | Heavily modded games carry long modifier lists, and fleet upkeep alone looks them up for every ship. |
 | `byte_compare`, `string_equal` | The engine's byte and string comparisons use vectorised code with the same results. | Faster string work everywhere (11 to 41% on string equality). |
 | `resource_scale`, `modifier_scratch`, `task_context` | Small engine helpers re-implemented with the same results and less overhead. | Hot routines called millions of times get cheaper. |

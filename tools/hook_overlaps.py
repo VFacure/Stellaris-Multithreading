@@ -128,7 +128,6 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     # The job system's start-up spawn routine, at its entry (engine_task_threads.hpp).
     (("engine_task_threads",), "engine_task_threads.spawn"),
     (("flag_simd",), "flag_scan.has_flag"),
-    (("flag_expiry_skip",), "flag_scan.update_flags"),
     # One node rebuild hook for both batches (extension.cpp refuses them if their manifests ever name two routines).
     (("colony_monthly_batch",), "colony_monthly_batch.rebuild"),
     (("colony_monthly_batch",), "colony_monthly_batch.monthly_pass"),

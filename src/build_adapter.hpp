@@ -250,13 +250,12 @@ struct ModifierScanLayout {
     std::uint32_t capped_bit=0; std::int64_t cap=0;
 };
 
-// Flag scan (features flag_simd and flag_expiry_skip; flag_scan.hpp): the has-flag trigger's evaluator and the
-// flag container's daily update, each hooked by its own feature. Then the trigger's dynamic-flag quad word, its
-// 16-bit flag id and the table offset of its container virtual, and the container's id array, count and days array.
-// tools/flag_scan.py checks every field against the instructions. Empty when the build offers neither feature.
+// Flag scan (feature flag_simd; flag_scan.hpp): the has-flag trigger's evaluator, hooked. Then the trigger's
+// dynamic-flag quad word, its 16-bit flag id and the table offset of its container virtual, and the container's id
+// array and count. tools/flag_scan.py checks every field against the instructions. Empty when not offered.
 struct FlagScanLayout {
-    Routine has_flag; Routine update_flags;
-    std::size_t trigger_dynamic=0, trigger_flag=0, trigger_get_flags=0, flags_ids=0, flags_count=0, flags_days=0;
+    Routine has_flag;
+    std::size_t trigger_dynamic=0, trigger_flag=0, trigger_get_flags=0, flags_ids=0, flags_count=0;
 };
 
 // AI weight cache (feature ai_weight_cache; ai_weight_cache.hpp): the weight factor routine and the country AI

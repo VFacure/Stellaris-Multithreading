@@ -1518,11 +1518,6 @@
       "state": "standalone passed",
       "note": "stellaris-perf flag_simd (Yidhar, MIT), re-implemented: the has-flag trigger's evaluator 0x1b017c0 is hooked. A static flag is looked for in the container's id array eight ids per step with SSE2, never reading at or past the count; a dynamic flag runs the engine's routine. Discovery and proof: tools/flag_scan.py; test: tests/flag_scan_test.cpp runs the engine's evaluator plain and hooked. Not measured in the game."
     },
-    "flag_expiry_skip": {
-      "bit": 137438953472,
-      "state": "standalone passed",
-      "note": "stellaris-perf flag_expiry_skip (Yidhar, MIT), re-implemented: the flag container's daily update 0x1c2fd70 is hooked. A container of 16 or more entries with no entry above -1 is not handed to the engine, which would only read it. Discovery and proof: tools/flag_scan.py; test: tests/flag_scan_test.cpp compares every container with the engine's. Not measured in the game."
-    },
     "ai_weight_cache": {
       "bit": 274877906944,
       "state": "standalone passed",
@@ -15598,24 +15593,11 @@
         }
       ]
     },
-    "update_flags": {
-      "rva": "0x1c37470",
-      "size": 204,
-      "sha256": "e679a4712a445c9d94986995a56503065f0013588f8e8f37e432e0c402745dde",
-      "externals": [
-        {
-          "kind": "call",
-          "offset": "0xa1",
-          "target": "0x29fb40"
-        }
-      ]
-    },
     "trigger_dynamic": "0x248",
     "trigger_flag": "0x220",
     "trigger_get_flags": "0xf8",
     "flags_ids": "0x10",
     "flags_count": "0x1c",
-    "flags_days": "0x40",
     "evidence": "has_flag: the has-flag trigger's evaluator, beside the routine that reports 'Invalid script flag at %s'. update_flags: the flag container's daily update, beside its set-flag routine 0x1c372d0, which appends to the same three arrays (ids at +0x10, dates at +0x28, days at +0x40)."
   },
   "ai_weight_cache": {

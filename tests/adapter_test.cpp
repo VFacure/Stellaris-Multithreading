@@ -81,7 +81,7 @@ int main() {
         check((build->save_format.sprintf_thunk.size!=0)==((build->features&smt::save_fast_format)!=0),"save format thunks iff offered");
         check((build->modifier_cascade_gate.cascade.size!=0)==((build->features&smt::modifier_cascade_gate)!=0),"cascade gate routines iff offered");
         check((build->colony_monthly_batch.monthly_pass.size!=0)==((build->features&smt::colony_monthly_batch)!=0),"colony batch routines iff offered");
-        check((build->flag_scan.has_flag.size!=0)==((build->features&(smt::flag_simd|smt::flag_expiry_skip))!=0),"flag scan routines iff offered");
+        check((build->flag_scan.has_flag.size!=0)==((build->features&smt::flag_simd)!=0),"flag scan routine iff offered");
         check((build->ai_weight_cache.weight_factor.size!=0)==((build->features&smt::ai_weight_cache)!=0),"AI weight cache routines iff offered");
         check((build->ai_update_caches.game_rule.size!=0)==((build->features&(smt::rule_cache|smt::opinion_cache))!=0),"rule and opinion cache routines iff offered");
         check((build->logistics_class_cache.class_routine.size!=0)==((build->features&smt::logistics_class_cache)!=0),"logistics class cache routines iff offered");
@@ -135,7 +135,7 @@ int main() {
     check(current->fleet_trace_count==14 && current->fleet_traces[0].rva==0x3a1a60 && current->fleet_traces[13].rva==0x1843ec0,
           "4.6.0 observes fourteen fleet and ship kernels, ship daily update first, fleet upkeep state last");
     const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
-    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::save_fast_format|smt::modifier_cascade_gate|smt::colony_monthly_batch|smt::flag_simd|smt::flag_expiry_skip|smt::ai_weight_cache|smt::rule_cache|smt::opinion_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::ship_exp_idle|smt::ai_ship_regen_weekly|smt::mimalloc_heap|smt::ai_war_distance|smt::ai_survey_monthly|smt::modifier_coalesce|smt::logistics_class_cache|smt::path_day_cache|smt::cursor_eta_throttle|smt::ai_unmet_monthly|smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars|smt::ai_war_plan_check|smt::ai_build_plan_keep|smt::ai_build_plan_skip)),
+    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::save_fast_format|smt::modifier_cascade_gate|smt::colony_monthly_batch|smt::flag_simd|smt::ai_weight_cache|smt::rule_cache|smt::opinion_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::ship_exp_idle|smt::ai_ship_regen_weekly|smt::mimalloc_heap|smt::ai_war_distance|smt::ai_survey_monthly|smt::modifier_coalesce|smt::logistics_class_cache|smt::path_day_cache|smt::cursor_eta_throttle|smt::ai_unmet_monthly|smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars|smt::ai_war_plan_check|smt::ai_build_plan_keep|smt::ai_build_plan_skip)),
           "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI and jobs, the code patches, the render cap and research cadence");
     check(prototype->fleet_trace_count==0 && prototype->fleet_traces==nullptr,"4.4.6 lists no fleet kernels");
     check(prototype->features2==0 && prototype->country_write_watch.candidate_count==0,"4.4.6 offers nothing of the second mask word");
@@ -191,11 +191,11 @@ int main() {
           current->colony_monthly_batch.group_sites[1].site==0xecebc6 && current->colony_monthly_batch.group_sites[2].site==0xecebcf,
           "4.6.0 colony pass, rebuild, cached values, flush, clear and invalidate routines, the colony fields and the five sites");
     check(prototype->colony_monthly_batch.monthly_pass.size==0,"4.4.6 has no colony monthly batch");
-    check(current->flag_scan.has_flag.rva==0x1b017c0 && current->flag_scan.update_flags.rva==0x1c2fd70 &&
+    check(current->flag_scan.has_flag.rva==0x1b017c0 &&
           current->flag_scan.trigger_dynamic==0x248 && current->flag_scan.trigger_flag==0x220 &&
           current->flag_scan.trigger_get_flags==0xf8 && current->flag_scan.flags_ids==0x10 &&
-          current->flag_scan.flags_count==0x1c && current->flag_scan.flags_days==0x40,
-          "4.6.0 has-flag evaluator, daily flag update, and the trigger and container fields");
+          current->flag_scan.flags_count==0x1c,
+          "4.6.0 has-flag evaluator, and the trigger and container fields");
     check(prototype->flag_scan.has_flag.size==0,"4.4.6 has no flag scan");
     check(current->ai_weight_cache.weight_factor.rva==0x3d7640 && current->ai_weight_cache.country_update.rva==0xc79860 &&
           current->ai_weight_cache.scope_constructor.rva==0x428040 && current->ai_weight_cache.scope_table_rva==0x25488c8 &&

@@ -7,15 +7,14 @@
 
 namespace smt {
 HasFlag original_has_flag = nullptr;
-UpdateFlags original_update_flags = nullptr;
 
 namespace {
 // Written by configure_flag_scan before the hooks are enabled; read-only afterwards.
 FlagScanLayout scan;
-// Both hooks run on many threads at once. A counter every thread wrote on each call would cost more than the scan
+// The hook runs on many threads at once. A counter every thread wrote on each call would cost more than the scan
 // saves, so each thread counts for itself and adds to the shared total once per `batch` calls.
 constexpr std::uint32_t batch = 4096;
-enum Counter : std::size_t { answered, dynamic, skipped, updated, counters };
+enum Counter : std::size_t { answered, dynamic, counters };
 std::atomic<std::uint64_t> totals[counters];
 thread_local std::uint32_t pending[counters];
 
@@ -45,23 +44,8 @@ bool flag_ids_contain(const std::uint16_t* ids, std::int32_t count, std::uint16_
     return false;
 }
 
-bool flag_days_any_timed(const std::int32_t* days, std::int32_t count) noexcept {
-    std::int32_t i = 0;
-    const __m128i untimed = _mm_set1_epi32(-1);
-    for (; i + 4 <= count; i += 4)
-        if (_mm_movemask_epi8(_mm_cmpgt_epi32(load(days + i), untimed))) return true;
-    for (; i < count; ++i)
-        if (days[i] > -1) return true;
-    return false;
-}
-
 bool flag_simd_routine_matches(const unsigned char* base, const BuildAdapter& build) noexcept {
     const Routine& routine = build.flag_scan.has_flag;
-    return routine.size && expected_code(base + routine.rva, routine.size, routine.sha256);
-}
-
-bool flag_expiry_routine_matches(const unsigned char* base, const BuildAdapter& build) noexcept {
-    const Routine& routine = build.flag_scan.update_flags;
     return routine.size && expected_code(base + routine.rva, routine.size, routine.sha256);
 }
 
@@ -86,20 +70,9 @@ bool has_flag_entry(const void* trigger, void* scope) {
     return flag_ids_contain(read<const std::uint16_t*>(flags + scan.flags_ids), read<std::int32_t>(flags + scan.flags_count), id);
 }
 
-void update_flags_entry(void* flags) {
-    const auto* container = static_cast<const unsigned char*>(flags);
-    const auto count = read<std::int32_t>(container + scan.flags_count);
-    if (count >= flag_expiry_min_count && !flag_days_any_timed(read<const std::int32_t*>(container + scan.flags_days), count)) {
-        tally(skipped);
-        return;
-    }
-    tally(updated);
-    original_update_flags(flags);
-}
-
 FlagScanCounts flag_scan_counts() noexcept {
     const auto total = [](Counter counter) { return totals[counter].load(std::memory_order_relaxed) + pending[counter]; };
-    return {total(answered), total(dynamic), total(skipped), total(updated)};
+    return {total(answered), total(dynamic)};
 }
 }
 
@@ -110,17 +83,8 @@ void read_simd_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
     t[0] = c.answered;
     t[1] = c.dynamic;
 }
-void read_expiry_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
-    const smt::FlagScanCounts c = smt::flag_scan_counts();
-    t[0] = c.skipped;
-    t[1] = c.updated;
-}
 smt::ActivityCounter simd_activity{"flag_simd", smt::flag_simd,
                                    {{smt::activity_work, "has-flag answers"},
                                     {smt::activity_declined, "left to the engine (dynamic flag or no container)"}},
                                    &read_simd_activity};
-smt::ActivityCounter expiry_activity{"flag_expiry_skip", smt::flag_expiry_skip,
-                                     {{smt::activity_work, "daily flag updates skipped"},
-                                      {smt::activity_declined, "updated (a timed flag)"}},
-                                     &read_expiry_activity};
 }

@@ -227,7 +227,7 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     # Colony monthly batch: fixture from tools\colony_monthly_batch.py --fixture.
     Invoke-RecordedTest 'colony monthly batch: the engine rebuild, clear, invalidate and site routines, passes plain and hooked against a model' "$out\colony_batch_test.exe" @($BuildId, "$FixtureDirectory\colony_monthly_batch.bin") 'colony_monthly_batch'
     # Flag scan: fixture from tools\flag_scan.py --fixture.
-    Invoke-RecordedTest 'flag scan: the engine has-flag evaluator and daily flag update, plain and hooked, differential' "$out\flag_scan_test.exe" @($BuildId, "$FixtureDirectory\flag_scan.bin") 'flag_simd'
+    Invoke-RecordedTest 'flag scan: the engine has-flag evaluator, plain and hooked, differential' "$out\flag_scan_test.exe" @($BuildId, "$FixtureDirectory\flag_scan.bin") 'flag_simd'
     # Logistics class cache: fixture from tools\logistics_cache.py --fixture.
     Invoke-RecordedTest 'logistics class cache: the engine class routine at the pass site and elsewhere, per run, differential' "$out\logistics_cache_test.exe" @($BuildId, "$FixtureDirectory\logistics_cache.bin") 'logistics_class_cache'
     # Path cache: fixture from tools\path_cache.py --fixture.

@@ -22,7 +22,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
                 weekly_ai=65536, fleet_parallel_grain=4096, combat_no_copy=8192,
                 render_cap=16384, weekly_jobs=131072, research_cadence=256,
                 combat_skip_empty=262144, fleet_power_cache=2**23,
-                mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, save_fast_format=2**21, modifier_cascade_gate=2**22, colony_monthly_batch=2**33, flag_simd=2**36, flag_expiry_skip=2**37, ai_weight_cache=2**38, rule_cache=2**34, opinion_cache=2**39,
+                mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, save_fast_format=2**21, modifier_cascade_gate=2**22, colony_monthly_batch=2**33, flag_simd=2**36, ai_weight_cache=2**38, rule_cache=2**34, opinion_cache=2**39,
                 mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40, ship_exp_idle=2**41, ai_ship_regen_weekly=2**42, ai_war_distance=2**49, ai_survey_monthly=2**50, modifier_coalesce=2**51, ai_unmet_monthly=2**55, ai_colony_ships=2**52, ai_construction_ships=2**53, ai_boss_threat_floor=2**54, ai_opportunist_wars=2**60, ai_war_plan_check=2**61, logistics_class_cache=2**43, path_day_cache=2**44, cursor_eta_throttle=2**45, ai_build_plan_keep=2**62, ai_build_plan_skip=2**63)
 # The feature mask is two 64-bit words (smt_api.hpp: Feature, then Feature2). Here it is one integer: a feature of the
 # second word is its bit shifted up by WORD_BITS. A manifest writes such a feature as its bit within the word plus
@@ -39,7 +39,7 @@ if len(set(FEATURES.values())) != len(FEATURES) or any(
     raise SystemExit(f'FEATURES: each feature must be one distinct bit below 2**{FEATURE_MASK_BITS}')
 # Bits of features that were cut (smt_api.hpp, retired_features): no feature may take one again. A second-word bit is
 # shifted up by WORD_BITS, as in FEATURES.
-RETIRED = dict(fleet_intel_cache=2**29, income_target_rounds=2**30, pop_jobs_single_pass=2**20, alloc_cache=2**32, pop_jobs_node_batch=2**35)
+RETIRED = dict(fleet_intel_cache=2**29, income_target_rounds=2**30, pop_jobs_single_pass=2**20, alloc_cache=2**32, pop_jobs_node_batch=2**35, flag_expiry_skip=2**37)
 if set(RETIRED) & set(FEATURES) or set(RETIRED.values()) & set(FEATURES.values()):
     raise SystemExit('RETIRED: a cut feature is listed again, or its bit is taken')
 # Routines each feature hooks or validates before any code is modified.
@@ -49,7 +49,7 @@ NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'strin
              resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[], strike_craft_speed=[], planet_icon_resources=[], ship_step_skip=[], aura_apply_skip=[],
              fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[],
              combat_skip_empty=[], fleet_power_cache=[],
-             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], save_fast_format=[], modifier_cascade_gate=[], colony_monthly_batch=[], flag_simd=[], flag_expiry_skip=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], ai_war_plan_check=[], logistics_class_cache=[], path_day_cache=[], cursor_eta_throttle=[], ai_build_plan_keep=[], ai_build_plan_skip=[])
+             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], save_fast_format=[], modifier_cascade_gate=[], colony_monthly_batch=[], flag_simd=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], ai_war_plan_check=[], logistics_class_cache=[], path_day_cache=[], cursor_eta_throttle=[], ai_build_plan_keep=[], ai_build_plan_skip=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -58,7 +58,7 @@ GUARD = 'multiplayer_flag'
 PARALLEL_FEATURES_FROM = 128
 # Features at or above PARALLEL_FEATURES_FROM that split no work, so they need no multiplayer guard.
 SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_empty', 'fleet_power_cache',
-                   'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'colony_monthly_batch', 'flag_simd', 'flag_expiry_skip', 'ai_weight_cache', 'rule_cache', 'opinion_cache',
+                   'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'colony_monthly_batch', 'flag_simd', 'ai_weight_cache', 'rule_cache', 'opinion_cache',
                    'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce', 'logistics_class_cache', 'path_day_cache', 'cursor_eta_throttle', 'ai_build_plan_keep', 'ai_build_plan_skip')
 # The second word's features: none needs a routine of the shared list. Only research_split splits work.
 NEEDS.update({name: [] for name in SECOND_WORD_FEATURES})
@@ -1088,33 +1088,29 @@ def colony_batch_literal(ident, manifest, mask, lines):
 
 
 
-# Flag scan (features flag_simd and flag_expiry_skip): the has-flag trigger's evaluator and the flag
-# container's daily update, each hooked by its own feature, and the trigger and container fields the hooks read, in
-# FlagScanLayout's order. tools/flag_scan.py reads every one from the instructions.
-FLAG_SCAN_ROUTINES = ('has_flag', 'update_flags')
-FLAG_SCAN_FIELDS = ('trigger_dynamic', 'trigger_flag', 'trigger_get_flags', 'flags_ids', 'flags_count', 'flags_days')
-FLAG_SCAN_FEATURES = ('flag_simd', 'flag_expiry_skip')
+# Flag scan (feature flag_simd): the has-flag trigger's evaluator, hooked, and the trigger and container fields the
+# hook reads, in FlagScanLayout's order. tools/flag_scan.py reads every one from the instructions.
+FLAG_SCAN_ROUTINES = ('has_flag',)
+FLAG_SCAN_FIELDS = ('trigger_dynamic', 'trigger_flag', 'trigger_get_flags', 'flags_ids', 'flags_count')
 
 
 def check_flag_scan(build, scan):
     name = f'{build}.flag_scan'
     for routine in FLAG_SCAN_ROUTINES:
         check_routine(f'{name}.{routine}', scan[routine])
-    if scan['has_flag']['rva'] == scan['update_flags']['rva']:
-        raise SystemExit(f'{name}: the routines must differ')
     field = {key: hexnum(scan[key], f'{name}.{key}') for key in FLAG_SCAN_FIELDS}
-    if field['trigger_get_flags'] % 8 or field['trigger_dynamic'] % 8 or field['flags_ids'] % 8 or field['flags_days'] % 8:
+    if field['trigger_get_flags'] % 8 or field['trigger_dynamic'] % 8 or field['flags_ids'] % 8:
         raise SystemExit(f'{name}: a pointer, a quad word and a table offset are 8-byte aligned')
     if field['trigger_flag'] % 2 or field['flags_count'] % 4:
         raise SystemExit(f'{name}: the flag id is 2-byte aligned and the count 4-byte aligned')
-    if len({field['flags_ids'], field['flags_count'], field['flags_days']}) != 3 or field['trigger_dynamic'] == field['trigger_flag']:
+    if field['flags_ids'] == field['flags_count'] or field['trigger_dynamic'] == field['trigger_flag']:
         raise SystemExit(f'{name}: the fields of one object must differ')
     if not scan.get('evidence'):
-        raise SystemExit(f'{name}: needs the evidence of what the two routines are')
+        raise SystemExit(f'{name}: needs the evidence of what the evaluator is')
 
 
 def flag_scan_literal(manifest, mask):
-    if not mask & (FEATURES['flag_simd'] | FEATURES['flag_expiry_skip']):
+    if not mask & FEATURES['flag_simd']:
         return '{}'
     s = manifest['flag_scan']
     routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
@@ -2609,7 +2605,7 @@ def load(path):
         check_colony_batch(build, manifest['colony_monthly_batch'])
     elif 'colony_monthly_batch' in manifest:
         raise SystemExit(f'{build}: colony batch data present while the feature is not qualified')
-    if mask & (FEATURES['flag_simd'] | FEATURES['flag_expiry_skip']):
+    if mask & FEATURES['flag_simd']:
         check_flag_scan(build, manifest['flag_scan'])
     elif 'flag_scan' in manifest:
         raise SystemExit(f'{build}: flag scan data present while neither flag feature is qualified')

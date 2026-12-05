@@ -681,9 +681,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        ((config.features&smt::opinion_cache) && !smt::opinion_cache_routine_matches(base,*build))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
-    // Flag scan: the has-flag evaluator and the flag container's daily update, each hooked by its own feature.
-    if(((config.features&smt::flag_simd) && !smt::flag_simd_routine_matches(base,*build)) ||
-       ((config.features&smt::flag_expiry_skip) && !smt::flag_expiry_routine_matches(base,*build))) {
+    // Flag scan: the has-flag evaluator, which it hooks.
+    if((config.features&smt::flag_simd) && !smt::flag_simd_routine_matches(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Fast save formats: the two printf thunks it hooks, and the runtime routines it calls in their place.
@@ -1514,17 +1513,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_scripted_trigger))!=MH_OK || MH_QueueEnableHook(evaluate)!=MH_OK)
             return smt::hook_error;
     }
-    if(config.features&(smt::flag_simd|smt::flag_expiry_skip)) smt::configure_flag_scan(build->flag_scan);
+    if(config.features&smt::flag_simd) smt::configure_flag_scan(build->flag_scan);
     if(config.features&smt::flag_simd) {
         void* evaluate=base+build->flag_scan.has_flag.rva;
         if(MH_CreateHook(evaluate,reinterpret_cast<void*>(&smt::has_flag_entry),
                          reinterpret_cast<void**>(&smt::original_has_flag))!=MH_OK || MH_QueueEnableHook(evaluate)!=MH_OK)
-            return smt::hook_error;
-    }
-    if(config.features&smt::flag_expiry_skip) {
-        void* update=base+build->flag_scan.update_flags.rva;
-        if(MH_CreateHook(update,reinterpret_cast<void*>(&smt::update_flags_entry),
-                         reinterpret_cast<void**>(&smt::original_update_flags))!=MH_OK || MH_QueueEnableHook(update)!=MH_OK)
             return smt::hook_error;
     }
     // The colony batch's node rebuild hook.

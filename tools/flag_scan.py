@@ -1,23 +1,21 @@
 """Check the flag container routines of one reviewed build against the executable, and extract the test fixture
-(features flag_simd and flag_expiry_skip; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs
+(feature flag_simd; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs
 the game.
 
     python tools/flag_scan.py --exe <stellaris.exe> --manifest research/builds/<id>/manifest.json
                               [--output research/private/<id>/flag_scan_verification.json]
     python tools/flag_scan.py --exe <stellaris.exe> --manifest <manifest.json> --fixture research/private/<id>
 
-The features answer a has-flag trigger and skip a flag container's daily update from the container's own arrays
+The feature answers a has-flag trigger from the container's own id array
 (src/flag_scan.hpp). This tool checks, from the instructions:
 
 - the trigger's evaluator takes the engine's dynamic path exactly when the quad word at `trigger_dynamic` is not zero;
   otherwise it reads the flag id, 16 bits, at `trigger_flag`;
 - it then gets the container by calling the trigger's virtual at table offset `trigger_get_flags` with its own two
   arguments, reads the count at `flags_count` and the id array at `flags_ids`, compares one 16-bit id per step, and
-  answers whether the id was found;
-- the daily update walks the count at `flags_count` and the days array at `flags_days`, and every store it makes to
-  the container lies behind its test that the entry is above -1: an entry of -1 or less is only read.
+  answers whether the id was found.
 
-Exit code 0 when every fact holds, 1 with the first that does not. The fixture flag_scan.bin holds both routines with
+Exit code 0 when every fact holds, 1 with the first that does not. The fixture flag_scan.bin holds the evaluator with
 their external references; the test runs them.
 """
 import argparse
@@ -34,8 +32,8 @@ from binary_query import Binary
 from code_patches import external_records
 from extract_test_kernels import externals
 
-ROUTINES = ('has_flag', 'update_flags')
-FIELDS = ('trigger_dynamic', 'trigger_flag', 'trigger_get_flags', 'flags_ids', 'flags_count', 'flags_days')
+ROUTINES = ('has_flag',)
+FIELDS = ('trigger_dynamic', 'trigger_flag', 'trigger_get_flags', 'flags_ids', 'flags_count')
 STACK = (x86.X86_REG_RSP, x86.X86_REG_RBP)
 
 
@@ -108,32 +106,9 @@ def check_has_flag(binary, section, facts):
                  f'count {count:#x}, 16-bit ids at {ids:#x}, one per step')
 
 
-def check_update_flags(binary, section, facts):
-    rva, code = load_routine(binary, 'update_flags', section['update_flags'])
-    listing = list(binary.cs.disasm(code, rva))
-    lines = [text(i) for i in listing]
-    count, days = number(section, 'flags_count'), number(section, 'flags_days')
-    position(lines[:6], rf'mov (e\w+), dword ptr \[rcx \+ {count:#x}\]', 'update_flags')
-    load = position(lines, rf'mov rcx, qword ptr \[r\w+ \+ {days:#x}\]', 'update_flags')
-    if not re.fullmatch(r'mov eax, dword ptr \[rcx \+ r\w+\]', lines[load + 1]) or lines[load + 2] != 'cmp eax, -1' or \
-            listing[load + 3].mnemonic != 'jle':
-        fail('update_flags: an entry of the days array is not tested against -1 right after it is read')
-    resume = direct_target(listing[load + 3])
-    guarded = range(listing[load + 3].address + listing[load + 3].size, resume)
-    for ins in listing:
-        for op in ins.operands:
-            if op.type == capstone.CS_OP_MEM and op.access & capstone.CS_AC_WRITE and op.mem.base not in STACK and \
-                    ins.address not in guarded:
-                fail(f'update_flags: {ins.address:#x} stores to the container outside the timed-entry branch')
-        if ins.mnemonic == 'call' and ins.address not in guarded:
-            fail(f'update_flags: {ins.address:#x} calls outside the timed-entry branch')
-    facts.append(f'update_flags: count {count:#x}, days at {days:#x}; every store and call lies behind "entry above -1"')
-
-
 def verify(binary, section):
     facts = []
     check_has_flag(binary, section, facts)
-    check_update_flags(binary, section, facts)
     return facts
 
 

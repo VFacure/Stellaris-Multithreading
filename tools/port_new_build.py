@@ -83,7 +83,7 @@ FEATURE_SECTIONS = {
     # War fronts read the ship daily layout's fleet registry and combat record and the logistics layout's system chain.
     'war_front_cadence': ['weekly_ai', 'ship_daily', 'logistics_class_cache'],
     'modifier_coalesce': ['modifier_cascade_gate', 'weekly_ai', 'game_epoch'], 'flag_simd': ['flag_scan'],
-    'flag_expiry_skip': ['flag_scan'], 'ai_weight_cache': ['ai_weight_cache', 'weekly_ai'],
+    'ai_weight_cache': ['ai_weight_cache', 'weekly_ai'],
     'logistics_class_cache': ['logistics_class_cache', 'weekly_ai'],
     'path_day_cache': ['path_cache', 'weekly_ai'], 'cursor_eta_throttle': ['path_cache', 'weekly_ai'],
     'route_line_throttle': ['path_cache', 'weekly_ai'], 'path_keep_days': ['path_cache', 'weekly_ai'],
