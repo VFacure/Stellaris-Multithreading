@@ -121,7 +121,15 @@ SCRIPT_PATH = re.compile(
 OWNED_FILES = {"stellaris_mt.dll", "stellaris_mt.ini", "stellaris_mt.log", "stellaris_mt_a3.jsonl", "stellaris_mt_save_parallel.ini",
                "stellaris_mt_save_watch.jsonl", "stellaris_mt_crash.log", "stellaris_mt_crash.dmp", "stellaris_mt_heap.dmp",
                "stellaris_mt_guard.log", "stellaris_mt_modifier_links.jsonl", "stellaris_mt_script.log", "stellaris_mt_combat_capture.jsonl", "stellaris_mt_textures.log",
-               "stellaris_mt_script.previous.log",                "stellaris.exe"}
+               "stellaris_mt_script.previous.log", "stellaris_mt_clock.csv", "stellaris.exe"}
+
+
+def owned(text: str) -> bool:
+    """The text is exactly one of the product's own file names (a printable byte stored just before a string may join
+    its run). The per-subsystem clock's CSV is the product's own file beside the DLL: a .csv anywhere else is still a
+    file type mods edit."""
+    text = text.lower()
+    return text in OWNED_FILES or text[1:] in OWNED_FILES
 FILE_NAME = re.compile(r"(?i)\b[\w.-]+\.(?:dll|ini|log|jsonl|json|exe|txt|yml|mod|sav|csv|zip)\b")
 # System modules a binary may name (imports and runtime lookups by name). Not files the product drops.
 SYSTEM_MODULES = re.compile(r"(?i)^(?:kernel32|kernelbase|ntdll|advapi32|user32|bcrypt|psapi|winmm|ucrtbase|dbghelp|shell32|"
@@ -233,7 +241,7 @@ def check_sources(files: list[Path]) -> tuple[list[str], list[dict]]:
             api = match.group(1)
             counts[(name, api)] = counts.get((name, api), 0) + 1
         for literal in literals:
-            if SCRIPT_PATH.search(literal) and literal not in READ_LITERALS.get(name, ()):
+            if SCRIPT_PATH.search(literal) and literal not in READ_LITERALS.get(name, ()) and not owned(literal):
                 problems.append(f"{name}: string literal names a script or mod path: \"{literal}\"")
         if name in READ_LITERALS:
             for match in WRITE_ACCESS.finditer(code):
@@ -275,7 +283,7 @@ def check_imports(name: str, imports: dict[str, set[str]]) -> tuple[list[str], l
 def check_strings(name: str, strings: set[str]) -> tuple[list[str], list[str]]:
     problems, files = [], set()
     for text in strings:
-        if SCRIPT_PATH.search(text) and len(text) < 300 and text not in READ_STRINGS:
+        if SCRIPT_PATH.search(text) and len(text) < 300 and text not in READ_STRINGS and not owned(text):
             problems.append(f"{name}: string names a script or mod path: {text!r}")
         for match in FILE_NAME.finditer(text):
             file_name = match.group().lower()

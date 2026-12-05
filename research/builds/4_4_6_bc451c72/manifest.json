@@ -705,6 +705,12 @@
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
     },
+    "phase_clock": {
+      "bit": 281474976710656,
+      "word": 2,
+      "state": "disabled",
+      "note": "No phase map on 4.4.6."
+    },
     "piece_research": {
       "bit": 4,
       "word": 2,

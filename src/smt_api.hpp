@@ -247,9 +247,12 @@ enum class Feature2 : std::uint64_t {
     // The save sections the manifest marks parallel are written on the worker pool into private
     // memory files and spliced into the save in section order; the first save of a process writes them both ways and
     // must find them equal (save_split.hpp). Default off; no section is parallel until the sitting's save watch.
-    save_split = 1ull<<46 };
+    save_split = 1ull<<46,
+    // The per-subsystem clock (phase_clock.hpp): spans on the phase map's routines time the main thread's day; they
+    // change nothing in the game. Off by default; profile_only starts it alone.
+    phase_clock = 1ull<<48 };
 constexpr std::uint64_t bit(Feature2 feature) noexcept { return static_cast<std::uint64_t>(feature); }
-constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::piece_research)|bit(Feature2::piece_projects)|bit(Feature2::piece_diplomacy)|bit(Feature2::piece_detection)|bit(Feature2::ships_monthly)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days)|bit(Feature2::route_line_throttle)|bit(Feature2::frame_day_batch)|bit(Feature2::save_split)|bit(Feature2::freed_block_guard)|bit(Feature2::spam_guard)|bit(Feature2::script_watch)|bit(Feature2::fleet_ceiling)|bit(Feature2::fleet_hibernate)|bit(Feature2::lod_cold_regions)|bit(Feature2::combat_capture)|bit(Feature2::resource_table_memo)|bit(Feature2::modifier_scan)|bit(Feature2::map_end_guard)|bit(Feature2::isqrt_exact)|bit(Feature2::asset_read_ahead);
+constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::piece_research)|bit(Feature2::piece_projects)|bit(Feature2::piece_diplomacy)|bit(Feature2::piece_detection)|bit(Feature2::ships_monthly)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days)|bit(Feature2::route_line_throttle)|bit(Feature2::frame_day_batch)|bit(Feature2::save_split)|bit(Feature2::freed_block_guard)|bit(Feature2::spam_guard)|bit(Feature2::script_watch)|bit(Feature2::fleet_ceiling)|bit(Feature2::fleet_hibernate)|bit(Feature2::lod_cold_regions)|bit(Feature2::combat_capture)|bit(Feature2::resource_table_memo)|bit(Feature2::modifier_scan)|bit(Feature2::map_end_guard)|bit(Feature2::isqrt_exact)|bit(Feature2::asset_read_ahead)|bit(Feature2::phase_clock);
 
 // Both words as one value: what the settings file, the installer and the injector pass around. A first-word bit or mask
 // converts by itself, and so does a Feature2.

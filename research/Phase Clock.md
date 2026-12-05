@@ -139,6 +139,83 @@ The executable carries Paradox's own tick timer, and it is not a substitute for 
   `TICK_TIME` holds the whole day.
 - **Use:** the developers' phase names, and an independent day total. Not the split.
 
+## The span core: the counter, the accumulators and the files
+
+`src/phase_clock.hpp` and `.cpp`, `src/phase_relay.S`, and `src/phase_clock_install.hpp` and `.cpp`.
+
+**The switch.**
+- Feature2 bit 48, `phase_clock`. It is an observer: off by default, and on with `phase_clock = on` under
+  `[features]`.
+- `profile_only = on` starts it alone (`profile_features`).
+- A build offers it where its adapter has a phase map, which today is 4.6.0 and 4.6.1.
+
+**Placement.** The clock installs last in SMT_Initialize, after every feature, so it sees the code they left. For each
+phase:
+- **The checks.** The routine must hold its reviewed bytes. Each call site's caller must hold its reviewed bytes, and
+  the site must still be `call rel32` to the routine.
+- **Where the span goes.** The manifest's `entry_owner` decides it, not the features that happen to run. Runs A and B
+  therefore use the same instrument.
+  - With `entry_owner` empty, the span is a detour on the entry. It goes through the detour library's queue, enabled
+    with the other hooks.
+  - Otherwise every direct call site's displacement is redirected to a thunk within 2 GB of the site. The sites are
+    written all or nothing, with every other thread suspended (`apply_live_patches`), and restored at shutdown.
+- **What is left out.** A phase that keeps no span is left out with a log line, and its CSV cells stay empty, never 0.
+  - `save` has no direct call, and features own its entry, so it is left out in every run.
+  - Tail calls are not redirected. `tick` and `frame/draw` are covered anyway, by their entry spans.
+- **The thunk and the relay.** A thunk loads its slot into r11 and jumps to the relay. The relay is an ordinary
+  function with unwind data, so an exception or a stack walk passes through it. It saves the argument registers, opens
+  the span, copies twelve stack-argument slots under a fresh shadow space, calls the routine, closes the span, and
+  returns rax and xmm0.
+
+**Accounting.**
+- **Main thread only.** The main thread is the one that first enters `tick`. On any other thread a span costs one
+  thread-id compare.
+- **Booking.** At every span event, the time since the previous event goes to the phase on top of the span stack, or to
+  `outside` when no span is open. The event's own bookkeeping goes to `clock`.
+  - The counter is `rdtsc`, converted against QueryPerformanceCounter.
+  - The day therefore partitions exactly: Σ phases + outside + clock = wall.
+- **The tick.** Time with `tick` anywhere on the stack is the tick's inclusive time.
+- **A game day.**
+  - It closes when the game day changes at an entry of `tick`.
+  - Its CPU time is the main thread's QueryThreadCycleTime, read once a day. Waiting is wall minus CPU: blocked, mostly
+    on the workers. Waiting overlaps the parts; it is not one of them.
+  - A day over 10 s of wall time (paused, loading) gets no row.
+- **An exception.** If an exception unwinds through a span, the enclosing span's close drops the stale entry.
+
+**Files.** The main thread writes them every 5 game days, and that write is booked to `clock`. They need no other
+thread or feature: profile-only runs have neither the race guards nor a merge task. The core does no file I/O itself; a
+sink writes beside the DLL through `src/dll_files.cpp`.
+- **`stellaris_mt_clock.csv`**, beside `stellaris_mt.log`, rewritten at each game start.
+  - The first line is `# phase_clock 1; phases: <name>=<subsystem>;...`.
+  - Then a header, and one row per timed day: `day` (engine_day), `<phase>_us`, `outside_us`, `total_us`, `cpu_us`,
+    `wait_us`, `clock_us`, and `<phase>_calls`, all in main-thread microseconds.
+  - The phase names `outside`, `total`, `cpu`, `wait`, `clock` and `day` are refused, because they are the CSV's own
+    columns.
+  - `tools/subsystem_clock.py` is its only parser. Its docstring holds the format.
+- **Every 30 days, a line in `stellaris_mt.log`:**
+  `clock days a-b (30): wall X ms/day = CPU Y + waiting Z; clock W (P% of wall); tick T; outside O; phases: <phase> ms, ...`
+- **Start-up lines.** One line says how many phases are armed and how many sites were left out. One line names each
+  phase that was left out, with the reason.
+
+**Cost.**
+- Measured by `tests/phase_clock_test.cpp`: one span through the relay, bookkeeping included, costs about 41 ns.
+- The map's late-game day is about 7,700 spans, so about 0.31 ms, about 0.1% of a 300 ms day.
+- The clock's own cost is also measured every day, in `clock_us`.
+
+**Proof.**
+- `tests/phase_clock_test.cpp`:
+  - ten arguments (six on the stack, integer and floating) and both kinds of result go through the relay unchanged;
+  - an exception unwinds through it;
+  - over 40 days, each phase gets its own time;
+  - phases + outside + clock = wall, exactly;
+  - wall minus the measured sleeps equals the thread's CPU within 5%;
+  - an unarmed phase is empty;
+  - a reserved name is refused;
+  - a day's spans cost under 0.5% of a 300 ms day.
+- `tests/test_subsystem_clock.py` reads back the files that test writes.
+- Four source mutations are caught: the stack copy, the outside booking, the CPU difference, and the relay's unwind
+  data.
+
 ## The baseline, the reader and the bench
 
 ### Profile-only mode (the baseline)
@@ -163,8 +240,9 @@ The executable carries Paradox's own tick timer, and it is not a substitute for 
   `threads.csv` (the busiest thread and the process), the clock's CSV, and the activity lines of `stellaris_mt.log`.
 - **The clock** is read only through `tools/subsystem_clock.py` (`read_clock_csv`, `per_subsystem`; its docstring holds
   the format). The reader groups the phases by the map the CSV's first line carries: the run's own build adapter map,
-  which `SUBSYSTEM_OF` in `tools/phase_map.py` checks. It takes the frame as a part of the day, and shows `waiting` (blocked, mostly on the workers) and `clock` (the clock's own cost) as summary rows.
-  Time the main thread's day holds outside every phase and the frame reads `other (no span)`.
+  which `SUBSYSTEM_OF` in `tools/phase_map.py` checks. Every row is a part of the day except `waiting` (blocked, mostly
+  on the workers), which overlaps them. `outside` (no span open) and `clock` (the clock's own cost) are parts, and the
+  parts add up to the main thread's day; a day whose parts do not is reported.
 - **The measured days** run from the first date + 60 to --last-date. The clock's window ends at its file's last day,
   because the clock writes its file every 5 game days; a file that stops 5 or more days early is reported.
 - **Prints and writes `REPORT.md`** in the run folder:

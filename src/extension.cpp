@@ -51,6 +51,7 @@
 #include "feature_activity.hpp"
 #include "isqrt_exact.hpp"
 #include "asset_read_ahead.hpp"
+#include "phase_clock_install.hpp"
 #include "combat_capture.hpp"
 #include "modifier_scan.hpp"
 #include "feature_names.hpp"
@@ -155,6 +156,15 @@ static std::size_t isqrt_count=0;
 static bool isqrt_written=false;
 // The save sections' mid-routine hooks (save_split.hpp; the save split or the watch's `save`), once written.
 static bool save_sections_written=false;
+// The per-subsystem clock (phase_clock_install.hpp): its call-site redirects are written, and what its spans read.
+static bool clock_sites_written=false;
+static unsigned char* clock_base=nullptr;
+static const smt::WeeklyAiLayout* clock_weekly=nullptr;
+static std::int32_t clock_day() noexcept { return smt::engine_day(clock_base,*clock_weekly); }
+static void clock_file(const char* line,bool replace) noexcept {
+    if(!replace) { smt::append_dll_file_line(L"stellaris_mt_clock.csv",line); return; }
+    try { smt::replace_dll_file(L"stellaris_mt_clock.csv",std::string(line)+"\r\n"); } catch(...) {}
+}
 // The modifier links' run before the link pass's loop (modifier_links.hpp; part of mimalloc_heap), once
 // written. Like the heap hooks it stays for the rest of the process.
 static smt::MidHook link_hook;
@@ -244,7 +254,8 @@ static bool latch_shut_down(void*) {
                      (!ai_mid_written || smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true)) &&
                      (!numeric_written || smt::apply_live_patches(numeric_patches,numeric_count,true)) &&
                      (!isqrt_written || smt::apply_live_patches(isqrt_patches,isqrt_count,true)) &&
-                     (!save_sections_written || smt::apply_save_sections(true));
+                     (!save_sections_written || smt::apply_save_sections(true)) &&
+                     (!clock_sites_written || smt::apply_phase_clock_sites(true));
     }
     if(!(hooks_off && defines_back && patches_back)) return false;
     InterlockedExchange64(&active_features,static_cast<LONG64>(active&smt::mimalloc_heap));
@@ -1573,6 +1584,20 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         }
         save_sections_written=true;
     }
+    if(config.features2&smt::bit(smt::Feature2::phase_clock)) {
+        // Last, so it sees the code every feature left: a span whose routine or call site a feature changed is left
+        // out (and logged), never forced.
+        clock_base=base;
+        clock_weekly=&build->weekly_ai;
+        smt::PhaseClockInstall clock{};
+        if(!smt::install_phase_clock(base,build->phase_map,&clock_day,&clock_file,&smt::append_dll_log,clock)) {
+            declined2|=smt::bit(smt::Feature2::phase_clock);
+        } else if(!smt::apply_phase_clock_sites()) {
+            smt::append_dll_log("phase_clock: its call sites could not be written; only the entry spans run");
+        } else {
+            clock_sites_written=true;
+        }
+    }
     if(MH_ApplyQueued()!=MH_OK) {
         // Attempt to disable partial activation, retain every trampoline and the DLL.
         // Caller must treat this process as unqualified and restart it.
@@ -1584,6 +1609,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
         if(isqrt_written) isqrt_written=!smt::apply_live_patches(isqrt_patches,isqrt_count,true);
         if(save_sections_written) save_sections_written=!smt::apply_save_sections(true);
+        if(clock_sites_written) clock_sites_written=!smt::apply_phase_clock_sites(true);
         return smt::hook_error;
     }
     // Defines the game already read are tuned now; later reads are tuned by the reader hooks.

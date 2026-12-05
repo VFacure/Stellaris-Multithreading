@@ -29,7 +29,7 @@ from pathlib import Path
 
 QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "performance accepted"}
 # feature_names.hpp: observer_features and injector_only_features stay off by default.
-OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "combat_capture"}
+OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "combat_capture", "phase_clock"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
 EVIDENCE_GATED = {"piece_research", "piece_detection", "ships_monthly", "lod_cold_regions"}
@@ -37,7 +37,7 @@ EVIDENCE_GATED = {"piece_research", "piece_detection", "ships_monthly", "lod_col
 RELEASE_OFF = {"piece_projects", "research_split", "piece_diplomacy"}
 # What profile_only starts (feature_names.hpp, profile_features): the measurement alone. With nothing else on, the race
 # guards stay out too (extension.cpp, `behaviour`).
-PROFILE: set[str] = set()
+PROFILE: set[str] = {"phase_clock"}
 PROLOGUE = 16  # MinHook relocates up to the first instructions covering 5 bytes; 16 bounds any x64 prologue it copies.
 
 # The features that listen to the game epoch (extension.cpp's epoch_listeners; src/game_epoch.hpp).
@@ -303,6 +303,13 @@ def check(manifest: dict, active: set[str]) -> dict:
             routine = value.get("routine", value) if isinstance(value, dict) else None
             if isinstance(routine, dict) and "size" in routine:
                 sizes[rva] = routine["size"]
+    if "phase_clock" in active:
+        # The clock (src/phase_clock_install.cpp) detours the entry of each phase no feature owns, whichever features run.
+        for phase in manifest.get("phase_map", {}).get("phases", []):
+            if not phase.get("entry_owner"):
+                rva = routine_rva(phase["routine"])
+                hooks.setdefault(rva, []).append((("phase_clock",), f"phase_map.{phase['name']}"))
+                sizes[rva] = phase["routine"]["size"]
     for rva, entries in sorted(hooks.items()):
         if len(entries) < 2:
             if len(entries[0][0]) > 1:
@@ -333,6 +340,12 @@ def check(manifest: dict, active: set[str]) -> dict:
                 ranges.append((number(value["site"]), length, feature, name))
             else:
                 ranges.append((number(value), fixed, feature, name))
+    if "phase_clock" in active:
+        # ...and redirects the call rel32 at each call site of every other phase: its four displacement bytes.
+        for phase in manifest.get("phase_map", {}).get("phases", []):
+            if phase.get("entry_owner"):
+                for k, site in enumerate(phase.get("sites", [])):
+                    ranges.append((number(site["rva"]) + 1, 4, "phase_clock", f"phase_map.{phase['name']}.sites[{k}]"))
     ranges.sort()
     for (a_site, a_len, a_feature, a_name), (b_site, b_len, b_feature, b_name) in zip(ranges, ranges[1:]):
         if b_site < a_site + a_len:

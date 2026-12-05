@@ -9,7 +9,7 @@
 namespace smt {
 struct FeatureName { std::string_view name; FeatureSet bit; };
 inline constexpr FeatureName feature_names[]={
-    {"country_write_watch",Feature2::country_write_watch},{"research_split",Feature2::research_split},{"piece_research",Feature2::piece_research},{"piece_projects",Feature2::piece_projects},{"piece_diplomacy",Feature2::piece_diplomacy},{"piece_detection",Feature2::piece_detection},{"ships_monthly",Feature2::ships_monthly},{"numeric_resource_amount",Feature2::numeric_resource_amount},{"pulse_spread",Feature2::pulse_spread},{"ai_threat_day_cache",Feature2::ai_threat_day_cache},{"scripted_trigger_cache",Feature2::scripted_trigger_cache},{"galaxy_offscreen_skip",Feature2::galaxy_offscreen_skip},{"path_keep_days",Feature2::path_keep_days},{"route_line_throttle",Feature2::route_line_throttle},{"frame_day_batch",Feature2::frame_day_batch},{"save_split",Feature2::save_split},{"freed_block_guard",Feature2::freed_block_guard},{"spam_guard",Feature2::spam_guard},{"script_watch",Feature2::script_watch},{"fleet_ceiling",Feature2::fleet_ceiling},{"fleet_hibernate",Feature2::fleet_hibernate},{"lod_cold_regions",Feature2::lod_cold_regions},{"map_end_guard",Feature2::map_end_guard},{"combat_capture",Feature2::combat_capture},{"resource_table_memo",Feature2::resource_table_memo},{"modifier_scan",Feature2::modifier_scan},{"isqrt_exact",Feature2::isqrt_exact},{"asset_read_ahead",Feature2::asset_read_ahead},
+    {"country_write_watch",Feature2::country_write_watch},{"research_split",Feature2::research_split},{"piece_research",Feature2::piece_research},{"piece_projects",Feature2::piece_projects},{"piece_diplomacy",Feature2::piece_diplomacy},{"piece_detection",Feature2::piece_detection},{"ships_monthly",Feature2::ships_monthly},{"numeric_resource_amount",Feature2::numeric_resource_amount},{"pulse_spread",Feature2::pulse_spread},{"ai_threat_day_cache",Feature2::ai_threat_day_cache},{"scripted_trigger_cache",Feature2::scripted_trigger_cache},{"galaxy_offscreen_skip",Feature2::galaxy_offscreen_skip},{"path_keep_days",Feature2::path_keep_days},{"route_line_throttle",Feature2::route_line_throttle},{"frame_day_batch",Feature2::frame_day_batch},{"save_split",Feature2::save_split},{"freed_block_guard",Feature2::freed_block_guard},{"spam_guard",Feature2::spam_guard},{"script_watch",Feature2::script_watch},{"fleet_ceiling",Feature2::fleet_ceiling},{"fleet_hibernate",Feature2::fleet_hibernate},{"lod_cold_regions",Feature2::lod_cold_regions},{"map_end_guard",Feature2::map_end_guard},{"combat_capture",Feature2::combat_capture},{"resource_table_memo",Feature2::resource_table_memo},{"modifier_scan",Feature2::modifier_scan},{"isqrt_exact",Feature2::isqrt_exact},{"asset_read_ahead",Feature2::asset_read_ahead},{"phase_clock",Feature2::phase_clock},
     {"byte_compare",byte_compare},{"string_equal",string_equal},{"economic_batch",economic_batch},
     {"task_context",task_context},{"task_trace",task_trace},{"modifier_scratch",modifier_scratch},
     {"resource_scale",resource_scale},{"research_cadence",research_cadence},{"fleet_trace",fleet_trace},
@@ -26,11 +26,12 @@ inline constexpr FeatureName feature_names[]={
 // What `profile_only = on` (settings_file.hpp) starts, whatever the [features] lines say: the measurement alone, so the
 // engine runs its own code paths (the bench baseline). Each member is an observer that changes nothing in the game.
 // With no member, profile-only starts nothing and the game runs untouched.
-inline constexpr FeatureSet profile_features{};
+inline constexpr FeatureSet profile_features{Feature2::phase_clock};
 // Features that only observe (timing spans for the profiling kit, and the freed-block guard's log of stale accesses).
 // They change nothing in the game and cost time, so a fresh install leaves them off; every other feature the build
 // offers starts on.
-inline constexpr FeatureSet observer_features=FeatureSet{task_trace|fleet_trace}|Feature2::freed_block_guard|Feature2::combat_capture;
+inline constexpr FeatureSet observer_features=FeatureSet{task_trace|fleet_trace}|Feature2::freed_block_guard|Feature2::combat_capture|
+                                               Feature2::phase_clock;
 // Features only the injector starts: each needs a choice the settings file does not carry (StartConfig::write_watch).
 // The installer never writes one and the settings reader refuses one, so the loader never asks for it.
 inline constexpr FeatureSet injector_only_features=Feature2::country_write_watch;

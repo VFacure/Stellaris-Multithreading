@@ -9,12 +9,14 @@ The CSV (`stellaris_mt_clock.csv`, beside stellaris_mt.log, rewritten at each ga
   - `day`: engine_day, the same scale as the activity lines (year*360 + (month-1)*30 + day-1);
   - `<phase>_us`: the main thread's exclusive microseconds in each phase that day; empty when the phase was not
     armed (its routine or a site failed the hash check), 0 when it was armed and did not run;
-  - `frame_us` (the day's wall time outside the tick), `total_us` (the main thread's wall time that day), `cpu_us`
-    (its CPU time), `wait_us` (total minus CPU: blocked, mostly on the workers), `clock_us` (the clock's own cost);
+  - `outside_us` (the day's main-thread time with no phase open), `total_us` (its wall time that day), `cpu_us` (its
+    CPU time), `wait_us` (total minus CPU: blocked, mostly on the workers), `clock_us` (the clock's own cost);
+    the phases, outside and clock add up to total exactly; waiting overlaps them;
   - `<phase>_calls`: how many times each phase ran.
 
 The 30-day line in stellaris_mt.log:
-    clock days <a>-<b> (30): wall X ms/day = CPU Y + waiting Z; clock W (P% of wall); tick T: <phase> <ms>, ...; frame F
+    clock days <a>-<b> (30): wall X ms/day = CPU Y + waiting Z; clock W (P% of wall); tick T; outside O; phases: <phase> <ms>, ...
+(tick is the tick's inclusive time; the phases are exclusive.)
 Missing is not zero: a value the clock did not write is None, never 0.
 """
 import argparse
@@ -24,12 +26,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 FORMAT = 1
-TOTALS = ('frame_us', 'total_us', 'cpu_us', 'wait_us', 'clock_us')
-# per_subsystem's own rows, beside the phase map's subsystems.
-OWN_ROWS = {'frame_us': 'frame', 'wait_us': 'waiting', 'clock_us': 'clock'}
+TOTALS = ('outside_us', 'total_us', 'cpu_us', 'wait_us', 'clock_us')
+# per_subsystem's own rows, beside the phase map's subsystems. The subsystems, outside and clock are the day's parts
+# (they add up to its wall time); waiting overlaps them.
+OWN_ROWS = {'outside_us': 'outside', 'wait_us': 'waiting', 'clock_us': 'clock'}
 LINE = re.compile(r'^clock days (?P<first>\d+)-(?P<last>\d+) \((?P<days>\d+)\): wall (?P<wall>[\d.]+) ms/day = '
                   r'CPU (?P<cpu>[\d.]+) \+ waiting (?P<wait>[\d.]+); clock (?P<clock>[\d.]+) \((?P<share>[\d.]+)% of wall\); '
-                  r'tick (?P<tick>[\d.]+)(?:: (?P<phases>.*?))?; frame (?P<frame>[\d.]+)$')
+                  r'tick (?P<tick>[\d.]+); outside (?P<outside>[\d.]+); phases:(?P<phases>.*)$')
 
 
 @dataclass
@@ -77,7 +80,7 @@ def read_clock_csv(path: Path) -> ClockRun:
 
 
 def per_subsystem(run: ClockRun, first_day: int | None = None, last_day: int | None = None) -> dict[str, float | None]:
-    """Mean ms per game day per subsystem over the days with first_day <= day <= last_day, plus the rows `frame`,
+    """Mean ms per game day per subsystem over the days with first_day <= day <= last_day, plus the rows `outside`,
     `waiting` and `clock`. A subsystem whose every phase was unarmed is None; one with no day in range is absent."""
     days = [d for d in run.days if (first_day is None or d['day'] >= first_day) and (last_day is None or d['day'] <= last_day)]
     if not days:
@@ -104,14 +107,14 @@ def read_clock_lines(log_path: Path) -> list[dict]:
             if not match:
                 continue
             phases = {}
-            for item in filter(None, (match.group('phases') or '').split(', ')):
+            for item in filter(None, (part.strip() for part in match.group('phases').split(','))):
                 name, _, value = item.rpartition(' ')
                 phases[name] = float(value)
             windows.append({'first_day': int(match.group('first')), 'last_day': int(match.group('last')),
                             'days': int(match.group('days')), 'wall': float(match.group('wall')),
                             'cpu': float(match.group('cpu')), 'waiting': float(match.group('wait')),
                             'clock': float(match.group('clock')), 'clock_share': float(match.group('share')),
-                            'tick': float(match.group('tick')), 'frame': float(match.group('frame')), 'phases': phases})
+                            'tick': float(match.group('tick')), 'outside': float(match.group('outside')), 'phases': phases})
     return windows
 
 

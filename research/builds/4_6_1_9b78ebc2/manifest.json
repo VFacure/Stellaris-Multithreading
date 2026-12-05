@@ -1660,6 +1660,12 @@
       "state": "standalone passed",
       "note": "4.6.1, reviewed: The gamestate writer changed in two source lines; all 71 sections re-derive."
     },
+    "phase_clock": {
+      "bit": 281474976710656,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 48. The per-subsystem clock (src/phase_clock.hpp): spans on the phase_map section's routines time the main thread per game day and per phase; observe only, off by default, started alone by profile_only. Proven by tests/phase_clock_test.cpp and tests/test_subsystem_clock.py."
+    },
     "piece_research": {
       "bit": 4,
       "word": 2,

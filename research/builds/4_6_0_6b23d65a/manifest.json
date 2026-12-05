@@ -1638,6 +1638,12 @@
       "state": "standalone passed",
       "note": "Second mask word, bit 46 (A8). The gamestate writer 0x2e0c80 writes 71 sections, each a slot-1 Write on one object with the writer in rdx. Each section call site is a mid-routine hook whose handler makes the call itself. A section the manifest marks parallel is written on a worker into a private memory file over a private blob (clones of the writer, the file and the blob, the blob storage from the engine allocator), and the private texts are spliced into the real blob in section order when the writer returns, so the save is byte for byte the serial one. The first save of a session writes every parallel section both ways and compares them; any difference turns the split off for the session. Default off, and no section is marked parallel until the sitting's save watch shows it clean. Discovery: tools/save_sections.py; proof: tests/save_sections_test.cpp."
     },
+    "phase_clock": {
+      "bit": 281474976710656,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 48. The per-subsystem clock (src/phase_clock.hpp): spans on the phase_map section's routines time the main thread per game day and per phase; observe only, off by default, started alone by profile_only. Proven by tests/phase_clock_test.cpp and tests/test_subsystem_clock.py."
+    },
     "piece_research": {
       "bit": 4,
       "word": 2,

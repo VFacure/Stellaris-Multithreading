@@ -28,14 +28,13 @@ void append_dll_log(const char* line) noexcept { append_dll_file_line(L"stellari
 void append_dll_file_line(const wchar_t* file_name, const char* line) noexcept {
     wchar_t path[MAX_PATH];
     if (!line || !file_name || !beside_dll(file_name, path)) return;
-    char text[512];
-    const int n = std::snprintf(text, sizeof text, "%s\r\n", line);
-    if (n <= 0 || static_cast<std::size_t>(n) >= sizeof text) return;
+    std::string text;
+    try { (text = line) += "\r\n"; } catch (...) { return; }
     HANDLE file = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
                               FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) return;
     DWORD written = 0;
-    WriteFile(file, text, static_cast<DWORD>(n), &written, nullptr);
+    WriteFile(file, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
     CloseHandle(file);
 }
 

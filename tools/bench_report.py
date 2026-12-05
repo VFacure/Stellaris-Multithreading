@@ -16,9 +16,10 @@ What it prints, and writes to <run dir>/REPORT.md:
 1. The run: ms per game day (wall), the main thread's day by the clock (wall, CPU, waiting), the clock's own cost, the
    busiest thread and the whole process, each against --vs.
 2. Per subsystem, by cost: ms per game day, share of the main thread's day, the delta against --vs, and the distance
-   to the budget (--budget: a JSON object of subsystem -> ms per game day, `total` for the whole day). The frame is a
-   row; time the clock's day holds outside every phase and the frame reads `other (no span)`. Then the top 5 by cost,
-   and with --vs the top 5 by gain.
+   to the budget (--budget: a JSON object of subsystem -> ms per game day, `total` for the whole day). Every row the
+   clock reports is a part of the day except the waiting, which overlaps them: the time no span covers and the clock's
+   own cost are parts too, and the parts add up to the main thread's day (a day that does not is reported). Then the
+   top 5 by cost, and with --vs the top 5 by gain.
 3. Per phase: its subsystem, ms and calls per game day, its share and its delta.
 4. The features' work over the measured days, from their activity lines; a feature whose work is a state (a detour
    or a patch in place) shows its last window's state.
@@ -43,10 +44,11 @@ CLOCK_FILE = "stellaris_mt_clock.csv"
 # The clock writes its file every this many game days, so a burst's last days may not be in it yet; they are dropped
 # like the warm-up (tools/subsystem_clock.py).
 CLOCK_WRITE_DAYS = 5
-OTHER = "other (no span)"
-# subsystem_clock.per_subsystem's own rows that are not a part of the day: the waiting overlaps the phases, and the
-# clock's cost is reported on its own.
-NOT_PARTS = ("waiting", "clock")
+# subsystem_clock.per_subsystem's rows that are not a part of the day: the waiting overlaps the parts. Every other row,
+# the time no span covers and the clock's own cost included, is one, and the parts add up to the main thread's day.
+NOT_PARTS = ("waiting",)
+# How far the parts may miss the day's total, in ms per game day, before the report says so (rounding of the means).
+IDENTITY_MS = 0.01
 TOP = 5
 ACTIVITY = re.compile(r"^activity (\S+) days (-?\d+)-(-?\d+) \((\d+)\): (.*)$")
 ITEM = re.compile(r"(.+?) (\d+)( now)?(?:, |$)")
@@ -114,12 +116,7 @@ class Run:
         return self.total_ms if self.total_ms is not None else self.ms_per_day
 
     def subsystems(self) -> dict[str, float | None]:
-        """Every part of the day, plus what the clock's day holds outside them (when the clock writes its day)."""
-        out = dict(self.parts)
-        known = [v for v in self.parts.values() if v is not None]
-        if self.total_ms is not None and known:
-            out[OTHER] = max(self.total_ms - sum(known), 0.0)
-        return out
+        return dict(self.parts)
 
 
 def read_watch(run: Run, warmup_days: int, last_day: int | None) -> None:
@@ -184,6 +181,9 @@ def read_clock(run: Run) -> None:
     table = subsystem_clock.per_subsystem(clock, run.first_day, end)
     run.waiting_ms, run.overhead_ms = table.get("waiting"), table.get("clock")
     run.parts = {name: value for name, value in table.items() if name not in NOT_PARTS}
+    known = sum(v for v in run.parts.values() if v is not None)
+    if run.total_ms is not None and abs(known - run.total_ms) > IDENTITY_MS:
+        run.problems.append(f"the clock's parts add up to {known:.2f} ms per game day, its day to {run.total_ms:.2f} ms")
     for phase, subsystem in clock.phases.items():
         run.phases[phase] = (subsystem, mean_ms(days, f"{phase}_us"), mean(days, f"{phase}_calls"))
     unarmed = [p for p, (_, value, _) in run.phases.items() if value is None]

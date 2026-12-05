@@ -123,6 +123,19 @@ All three are exact: the numbers are the engine's.
   - **Observer timings.** An observer run now saves more on AI planning than a player's game, where empires that have
     met the player keep the week.
 
+- **A per-subsystem clock for the bench (`phase_clock`, off by default).** Where the main thread's time goes, per game
+  day and per phase of the engine's day.
+  - **How.** Spans time each phase of the build's phase map: the tick, the AI, the daily update and its parts, the
+    month, the year, the parallel jobs, the frame, the GUI and the draw. A span sits on the phase's entry, or on its
+    call sites when a feature owns the entry.
+  - **What it writes.** `stellaris_mt_clock.csv` beside the log: one row per game day with each phase's microseconds
+    and calls, the time outside every phase, the main thread's wall and CPU time, its waiting, and the clock's own
+    cost. A line every 30 days goes in `stellaris_mt.log`.
+  - **Exact and cheap.** A day's phases, outside time and clock time add up to its wall time exactly. A span costs
+    about 41 ns, about 0.1% of a 300 ms late-game day.
+  - **Turning it on.** `phase_clock = on` under `[features]`, or `profile_only = on` for the bench baseline.
+  - **The reader.** `tools/subsystem_clock.py`, which the bench reader `tools/bench_report.py` uses.
+
 - **Faster modifier lookups (`modifier_scan`, on by default, exact).** Ships, planets, pops and countries look up their
   modifiers' values through two engine routines that check one modifier per step. Heavily modded games carry long
   modifier lists, and fleet upkeep alone looks them up for every ship on every economy update. Both routines now check
