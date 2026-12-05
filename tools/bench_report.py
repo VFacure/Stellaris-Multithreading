@@ -1,10 +1,12 @@
 """One bench burst, per subsystem: where the main thread's time went each game day, against another run and the budget.
 
     python tools/bench_report.py <run dir> [--vs <run dir>] [--budget <budget.json>] [--warmup-days 60]
+                                 [--last-date YYYY.MM.DD]
 
 A run folder is what research/private/bench/burst.sh leaves in bench/runs/<label>/:
 - watch/watch.csv (tools/run_watch.py): the in-game date every few seconds. Milliseconds per game day come from it,
-  after the warm-up days that follow the first date read; the measured days bound every other figure.
+  after the warm-up days that follow the first date read, up to --last-date (rows after it, such as a capture taken
+  once the timed year is over, are dropped); the measured days bound every other figure.
 - threads.csv (bench/thread_sampler.ps1): per-thread CPU. The busiest thread's median says whether one thread is pegged.
 - stellaris_mt_clock.csv: the phase clock's daily file, read only through tools/subsystem_clock.py, whose docstring
   holds its format.
@@ -120,7 +122,7 @@ class Run:
         return out
 
 
-def read_watch(run: Run, warmup_days: int) -> None:
+def read_watch(run: Run, warmup_days: int, last_day: int | None) -> None:
     path = run.folder / "watch" / "watch.csv"
     if not path.exists():
         run.problems.append("no watch/watch.csv")
@@ -135,7 +137,7 @@ def read_watch(run: Run, warmup_days: int) -> None:
         run.problems.append("watch.csv holds no game date")
         return
     start = rows[0][0] + warmup_days
-    measured = [r for r in rows if r[0] >= start]
+    measured = [r for r in rows if r[0] >= start and (last_day is None or r[0] <= last_day)]
     if len(measured) < 2 or measured[-1][0] == measured[0][0]:
         run.problems.append(f"watch.csv does not reach past the warm-up ({date_of_day(start)})")
         return
@@ -215,9 +217,9 @@ def read_activity(run: Run) -> None:
         run.activity[name] = (before + work, sum(states) if states else state)
 
 
-def read_run(folder: Path, warmup_days: int) -> Run:
+def read_run(folder: Path, warmup_days: int, last_day: int | None = None) -> Run:
     run = Run(folder)
-    read_watch(run, warmup_days)
+    read_watch(run, warmup_days, last_day)
     read_threads(run)
     read_clock(run)
     read_activity(run)
@@ -331,6 +333,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--vs", type=Path)
     parser.add_argument("--budget", type=Path)
     parser.add_argument("--warmup-days", type=int, default=60)
+    parser.add_argument("--last-date", help="the timed window's last game date, YYYY.MM.DD")
     args = parser.parse_args(argv)
     if not args.run.is_dir() or (args.vs and not args.vs.is_dir()):
         print("a run is a folder (research/private/bench/runs/<label>)", file=sys.stderr)
@@ -338,8 +341,12 @@ def main(argv: list[str] | None = None) -> int:
     budget = {}
     if args.budget:
         budget = {str(k): float(v) for k, v in json.loads(args.budget.read_text(encoding="utf-8")).items()}
-    run = read_run(args.run, args.warmup_days)
-    other = read_run(args.vs, args.warmup_days) if args.vs else None
+    last_day = day_of_date(args.last_date) if args.last_date else None
+    if args.last_date and last_day is None:
+        print(f"--last-date {args.last_date}: not a game date YYYY.MM.DD", file=sys.stderr)
+        return 2
+    run = read_run(args.run, args.warmup_days, last_day)
+    other = read_run(args.vs, args.warmup_days, last_day) if args.vs else None
     text = "\n".join(report(run, other, budget)) + "\n"
     (args.run / "REPORT.md").write_text(text, encoding="utf-8", newline="\n")
     sys.stdout.write(text)

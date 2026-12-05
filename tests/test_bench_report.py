@@ -41,7 +41,7 @@ def check(ok: bool, message: str) -> None:
 
 
 def write_run(folder: Path, warm_ms: float, ms_per_day: float, us: dict[str, int | None], day_us: dict[str, int],
-              activity: list[str]) -> None:
+              activity: list[str], tail: int = 0) -> None:
     (folder / "watch").mkdir(parents=True)
     rows = ["wall_time,seconds,date,date_source,newest_autosave,cpu_percent,working_set_mb,private_mb,responding",
             "2026-12-04T22:00:00,0,-1.12.25,memory,,,6000,13000,yes"]
@@ -49,6 +49,9 @@ def write_run(folder: Path, warm_ms: float, ms_per_day: float, us: dict[str, int
     for d in range(DAYS + 1):
         if d:
             seconds += (warm_ms if d <= 60 else ms_per_day) / 1000.0
+        rows.append(f"2026-12-04T22:00:00,{seconds:.3f},{br.date_of_day(START + d)},memory,,100,6000,13000,yes")
+    for d in range(DAYS + 1, DAYS + 1 + tail):  # after the timed year: a capture slows these days ten times
+        seconds += 10 * ms_per_day / 1000.0
         rows.append(f"2026-12-04T22:00:00,{seconds:.3f},{br.date_of_day(START + d)},memory,,100,6000,13000,yes")
     (folder / "watch" / "watch.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
     (folder / "threads.csv").write_text("time,total_pct,t1,t2,t3,t4,above50,above10,t1_id\n"
@@ -90,9 +93,10 @@ def main() -> int:
         write_run(b, 600.0, 200.0,
                   {"tick": 15000, "day/countries": 30000, "day/jobs": 35000, "modifiers/flush": 30000,
                    "day/fleets": 6000, "fleets/paths": 4000, "textures": None},
-                  {"frame": 10000, "total": 140000, "cpu": 120000, "wait": 20000, "clock": 700}, log_b)
+                  {"frame": 10000, "total": 140000, "cpu": 120000, "wait": 20000, "clock": 700}, log_b, tail=12)
 
-        run_b = br.read_run(b, 60)
+        check(br.read_run(b, 60).last_day == START + DAYS + 12, "without --last-date the tail is measured")
+        run_b = br.read_run(b, 60, START + DAYS)
         check(run_b.first_day == first and run_b.last_day == START + DAYS, "the measured days start after the warm-up")
         check(abs(run_b.ms_per_day - 200.0) < 0.01, f"ms per game day over the measured days only: {run_b.ms_per_day}")
         check(run_b.clock_days == DAYS - 60 - UNWRITTEN,
@@ -110,7 +114,7 @@ def main() -> int:
         budget = Path(temp) / "budget.json"
         budget.write_text('{"total": 130, "countries and diplomacy": 25, "pops and jobs": 20}', encoding="utf-8")
         with redirect_stdout(io.StringIO()):
-            code = br.main([str(b), "--vs", str(a), "--budget", str(budget)])
+            code = br.main([str(b), "--vs", str(a), "--budget", str(budget), "--last-date", br.date_of_day(START + DAYS)])
         check(code == 0, "the report runs")
         text = (b / "REPORT.md").read_text(encoding="utf-8")
         for want in ("| ms per game day (wall) | 200.0 | 300.0 | -100.0 (-33.3%) |",
@@ -154,6 +158,7 @@ def main() -> int:
         check(any("ends at" in p and "23 days before" in p for p in br.read_run(late, 60).problems),
               "a clock file that stops well before the run is reported")
         check(br.main([str(Path(temp) / "nothing")]) == 2, "a run that is not a folder is refused")
+        check(br.main([str(b), "--last-date", "2378-01-22"]) == 2, "a last date that is not a game date is refused")
     print("bench report: ms per game day after the warm-up, the clock's day, subsystems with the frame and the part no phase "
           "covers, deltas, budget, top 5, phases with calls, activity work and missing data, from two synthetic runs")
     return 0

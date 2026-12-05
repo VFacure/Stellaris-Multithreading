@@ -137,3 +137,53 @@ The executable carries Paradox's own tick timer, and it is not a substitute for 
   less the sum of the 42 phase slots, in `TICK_TIME`, and no instruction in the executable writes those slots. So
   `TICK_TIME` holds the whole day.
 - **Use:** the developers' phase names, and an independent day total. Not the split.
+
+## The baseline, the reader and the bench
+
+### Profile-only mode (the baseline)
+- **The switch.** One line under `[features]` in `stellaris_mt.ini`: `profile_only = on`. The loader then starts exactly
+  `profile_features` (`src/feature_names.hpp`), whatever the other lines say. `profile_only = off`, or no line, starts
+  the features set on, as before.
+- **What runs.** `profile_features` holds the measurement alone: every member is an observer, which changes nothing in
+  the game (`tests/settings_file_test.cpp` checks it). The clock's bit joins this set when it lands.
+- **What does not run.** No behaviour feature, so none of their detours, code patches or game-epoch hooks. The engine
+  race guards (`heap_guards`) stay out too: SMT_Initialize installs them only when a feature outside `profile_features`
+  is requested. With nothing requested at all, the DLL still starts nothing, as before.
+- **The log says so.** The loader writes `settings: profile only: features 0x..., second word 0x...`, and the DLL writes
+  `profile only: the measurement alone (...); no behaviour feature, race guard, game-epoch hook or code patch is
+  installed`.
+- **Proof** (`tests/test_profile_only.py`): on every reviewed build, the profile set alone installs only its own detours
+  and writes (`tools/hook_overlaps.py`), and one behaviour feature brings the race guards back. The source rules it
+  rests on are each broken in memory and caught. The clock's own spans must return the engine's results unchanged;
+  that is the span core's test.
+
+### The reader: `tools/bench_report.py <run dir> [--vs <run dir>] [--budget <json>] [--last-date YYYY.MM.DD]`
+- **Reads**, from one run folder: `watch/watch.csv` (ms per game day after the 60 warm-up days, up to --last-date),
+  `threads.csv` (the busiest thread and the process), the clock's CSV, and the activity lines of `stellaris_mt.log`.
+- **The clock** is read only through `tools/subsystem_clock.py` (`read_clock_csv`, `per_subsystem`; its docstring holds
+  the format). The reader groups the phases by the map the CSV's first line carries: the run's own build adapter map,
+  which `SUBSYSTEM_OF` in `tools/phase_map.py` checks. It takes the frame as a part of the day, and shows `waiting` (blocked, mostly on the workers) and `clock` (the clock's own cost) as summary rows.
+  Time the main thread's day holds outside every phase and the frame reads `other (no span)`.
+- **The measured days** run from the first date + 60 to --last-date. The clock's window ends at its file's last day,
+  because the clock writes its file every 5 game days; a file that stops 5 or more days early is reported.
+- **Prints and writes `REPORT.md`** in the run folder:
+  - the run's ms per game day, the main thread's wall, CPU and waiting, the clock's own cost and its share of the day,
+    the busiest thread and the process, each against --vs;
+  - per subsystem, by cost: ms per game day, share of the day, the delta against --vs, the distance to the budget;
+  - the top 5 by cost, and with --vs the top 5 by gain;
+  - each phase with its subsystem, ms and calls per game day;
+  - each feature's work over the measured days (a detour or patch in place shows as its state).
+- **Missing is not zero.** A file, a day, or a phase the clock did not arm reads `missing` and is listed under
+  "Missing data".
+- **The budget** is a JSON object of subsystem -> ms per game day (`total` for the whole day), from
+  `Latency Budget.md` once its numbers exist.
+- The earlier reporter for the long runs is `tools/long_run_report.py`.
+
+### The bench (`research/private/bench/burst.sh`)
+- Single-year contract unchanged: load 2377.01.22, stop at 2378.01.22, ms per day from 2377.03.22.
+- The clock is on in every run, the baseline included (run A: `profile_only = on`).
+- It refuses to start unless the game's `stellaris_mt.ini` has `phase_clock = on` or `profile_only = on`.
+- The 120 s main-thread capture (`smt_sample`, 1 ms) runs only after the timed year. The watch and the thread sampler
+  stop first, so the capture slows no measured day.
+- At the end it copies the clock's CSV and the ini beside the log, and runs the reader with `--last-date 2378.01.22`
+  into `REPORT.md`, against run A when this run is not A and A exists.
