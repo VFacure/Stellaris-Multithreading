@@ -528,8 +528,10 @@ on which nothing is skipped and the main thread compares the workers' entry agai
   `ZwQueryVirtualMemory`). Run A, in profile-only mode, spends none.
 - Where: 4.7 ms under the AI dispatcher, 3.2 ms under the on-action path (2.4 of it inside the micro update's "ship
   enters a system"), and the rest under three daily routines.
-- The likely owner is the script watch's readable check before it reads a marked object's name
-  (`src/script_watch.cpp`, `readable`). The 1.4.1 DLL's symbols are gone, so a run with `script_watch` off confirms it.
+- The likely owner was the script watch's readable check before it read a marked object's name. Run F, with
+  `script_watch` off, put the whole watch at about 2 ms a day. The check is gone: the watch copies each name with
+  `ReadProcessMemory` (`src/script_watch.cpp`, `copy_out`), one system call where the check made one, because a
+  check followed by a plain read could fault when another thread freed the object in between.
 
 ### Part 4, decoded further: the engagement loop mostly decides there is nothing to do
 

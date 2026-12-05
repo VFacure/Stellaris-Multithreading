@@ -12,6 +12,7 @@
 #include "script_sampler.hpp"
 #include <windows.h>
 #include <intrin.h>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -20,6 +21,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 static std::string stage = "start";
@@ -288,6 +290,62 @@ static void index_tests(const fs::path& scratch, const fs::path& profiler_mods) 
                   lines[at + 2].find("1.00 ms/day sampled") != std::string::npos &&
                   lines[at + 2].find("Stellaris (base game), Ancient Cache of Technologies") != std::string::npos,
               "the on_action follows, with every mod that adds to it: " + lines[at + 2]);
+    }
+
+    stage = "a marked object whose memory turns unreadable under the report";
+    {
+        // The report names a marked object long after the mark, when the game may have freed it and the heap given its
+        // page back, at any moment. Here another thread flips the object's pages between readable and no access while a
+        // report a day names it: a check before a plain read is overtaken within a few hundred reports and faults.
+        SYSTEM_INFO system{};
+        GetSystemInfo(&system);
+        const std::size_t page = system.dwPageSize;
+        auto* block = static_cast<char*>(VirtualAlloc(nullptr, 2 * page, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+        check(block != nullptr, "two pages for the stand-in");
+        struct OnAction { char before[0x20]; Name name; };
+        auto* pulse = reinterpret_cast<OnAction*>(block + page - sizeof(OnAction));   // its name ends the first page
+        char* text = block + page;                                                    // its characters start the second
+        const char id[] = "on_flipping_page_pulse_country";
+        std::memcpy(text, id, sizeof id);
+        pulse->name.heap = text;
+        pulse->name.size = sizeof id - 1;
+        pulse->name.capacity = sizeof id - 1;
+        configure(5, 1);
+        check(smt::script_sampler_counts_only(), "the sampler's counts");
+        smt::script_sampler_watch(&smt::script_mark_slot());
+        smt::script_marks_on.store(true);
+        std::atomic<bool> done{false};
+        std::atomic<std::uint64_t> flips{0};
+        std::thread flipper([&] {
+            DWORD old = 0;
+            for (bool open = false; !done.load(std::memory_order_relaxed); open = !open) {
+                VirtualProtect(block, 2 * page, open ? PAGE_READWRITE : PAGE_NOACCESS, &old);
+                flips.fetch_add(1, std::memory_order_relaxed);
+            }
+            VirtualProtect(block, 2 * page, PAGE_READWRITE, &old);
+        });
+        constexpr int days = 3000;
+        today = 1000;
+        smt::script_watch_tick();
+        for (int day = 1001; day <= 1000 + days; ++day) {
+            { smt::ScriptMarkScope m(pulse, smt::ScriptKind::on_action); smt::script_sampler_tick(); }
+            today = day;
+            smt::script_watch_tick();
+        }
+        done = true;
+        flipper.join();
+        smt::script_marks_on.store(false);
+        std::size_t reports = 0, named = 0, unnamed = 0;
+        for (const std::string& line : lines) {
+            if (line.find("sampled main thread") != std::string::npos) ++reports;
+            if (line.find("on_flipping_page_pulse_country") != std::string::npos) ++named;
+            if (line.find("on_action") != std::string::npos && line.find("(unnamed)") != std::string::npos) ++unnamed;
+        }
+        check(reports >= days - 1, "a report a day, each with the sampled section: " + std::to_string(reports));
+        check(named > 0 && unnamed > 0,
+              "the pages flipped under the reads (" + std::to_string(flips.load()) + " flips): named " +
+                  std::to_string(named) + " times while readable, unnamed " + std::to_string(unnamed) + " times while not");
+        VirtualFree(block, 0, MEM_RELEASE);
     }
 
     stage = "event ids, descriptors and the mod list";

@@ -145,40 +145,34 @@ void take_sample_base() {
     sample_base_total = s.total;
 }
 
-// True when [at, at + bytes) lies in committed, readable memory: a marked object may have been freed since (a game
-// loaded over it), so its name is read only after this check.
-bool readable(const void* at, std::size_t bytes) noexcept {
-    const auto* p = static_cast<const unsigned char*>(at);
-    while (bytes) {
-        MEMORY_BASIC_INFORMATION info{};
-        if (!VirtualQuery(p, &info, sizeof info) || info.State != MEM_COMMIT ||
-            (info.Protect & (PAGE_NOACCESS | PAGE_GUARD)) || !(info.Protect & 0xEE))   // 0xEE: any readable protection
-            return false;
-        const auto* end = static_cast<const unsigned char*>(info.BaseAddress) + info.RegionSize;
-        const std::size_t here = static_cast<std::size_t>(end - p);
-        if (here >= bytes) return true;
-        p = end;
-        bytes -= here;
-    }
-    return true;
+// Copies [at, at + bytes) without touching it: false when any of it cannot be read. A marked object may have been freed
+// by another thread, and its page given back, at any moment, between a check and a read too, so the report never reads
+// it in place: ReadProcessMemory fails where a plain read would fault.
+bool copy_out(const void* at, void* out, std::size_t bytes) noexcept {
+    SIZE_T done = 0;
+    return ReadProcessMemory(GetCurrentProcess(), at, out, bytes, &done) && done == bytes;
 }
 
-// The id of a marked object: its MSVC std::string read only where the memory is readable.
+// The id of a marked object: its MSVC std::string, read from copies only.
 std::string marked_name(const void* object, ScriptKind kind) {
     std::ptrdiff_t offset = 0;
     if (kind == ScriptKind::scripted_trigger) offset = world.scripted_trigger_name_offset;
     else if (kind == ScriptKind::on_action) offset = world.on_action_name_offset;
     else if (kind != ScriptKind::event_trigger && kind != ScriptKind::event_run) return {};
     if (kind != ScriptKind::event_trigger && kind != ScriptKind::event_run && !offset) return {};
-    const auto* name = static_cast<const unsigned char*>(object) + offset;
-    if (!readable(name, 0x20)) return {};
+    unsigned char name[0x20];
+    if (!copy_out(static_cast<const unsigned char*>(object) + offset, name, sizeof name)) return {};
     std::uint64_t size, capacity;
     std::memcpy(&size, name + 0x10, 8);
     std::memcpy(&capacity, name + 0x18, 8);
+    char text[201];
     if (capacity >= 16) {
-        const unsigned char* text;
-        std::memcpy(&text, name, 8);
-        if (size > 200 || !readable(text, static_cast<std::size_t>(size))) return {};
+        // The characters are on the heap: copy them too, and point the copied string at the copy.
+        const void* heap;
+        std::memcpy(&heap, name, 8);
+        if (size == 0 || size > 200 || !copy_out(heap, text, static_cast<std::size_t>(size))) return {};
+        const char* local = text;
+        std::memcpy(name, &local, 8);
     }
     return script_watch_event_name(name);
 }
@@ -296,7 +290,7 @@ void write_report(std::int32_t last_day) {
         emit(line);
         for (std::size_t i = 0; i < rows.size() && i < settings.top; ++i) {
             const Row& r = rows[i];
-            // Read through the same guard as the sampled rows: the name only where its memory is readable.
+            // Read as the sampled rows are, from copies: the event may have been freed since it ran.
             const std::string id = marked_name(r.key, ScriptKind::event_trigger);
             // The row: rank, id, runs and time; then the mod when the world names it (last, so a tool can append it).
             std::string mod, workshop, owner;

@@ -148,6 +148,13 @@ All three are exact: the numbers are the engine's.
     from the sampler, and the watch now reads every name it reports through a guard, but it stays opt-in until a
     live game confirms it. Off, the watch is the events-only watch of 1.3.
 
+- **A name the script watch reports is read from a copy.** To name a marked event, scripted trigger or on_action, the
+  report checked that the object's memory was readable and then read the name in place. An object freed by another
+  thread between the check and the read faulted: the stress test that frees its objects on 13 threads ended in an
+  access violation about 1 run in 20, reading address 0 through a name pointer just cleared. The report now copies
+  the name and its characters with a call that fails instead of faulting, and reads only the copies; it makes the
+  same number of system calls as the check did.
+
 - **Release defaults reviewed for risk.**
   - `piece_projects` is off by default: a race with the engine during new games. Run on our worker threads, the
     projects piece can end a situation, whose modifier changes reach a set the engine writes from other threads at
