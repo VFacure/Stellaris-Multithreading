@@ -11,7 +11,10 @@ numbers change the order, change the order here and say why.
   each, mostly waiting on it, and the game uses about 2.5 of 8 logical cores. Our 1.38x came from removing main-thread
   work, not from using more cores. To go much further we must take whole chunks of work off the main thread and run
   them on the idle cores, as well as keep cutting the work itself.
-- Late-game main thread by subsystem (2260 split, to be redone with the clock): fleets and movement 29%, scripts and
+- On the canon save (BENCH_2368, 1.4.1 full, stack capture): the tick's micro update (fleets, movement, pathing) is
+  about 55% of the main thread (about 270 ms of 491 a day), scripts about 10% (48 ms). The micro update is the first
+  target for the offload pilot. The clock in 1.4.2 gives exact figures.
+- Older late-game main thread by subsystem (2260 split, a different galaxy): fleets and movement 29%, scripts and
   events 23%, the tick's own loop 15%, AI 10%, GUI 10%, countries 8%, pops 2%.
 
 ## The two levers, and how they combine
