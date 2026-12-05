@@ -244,6 +244,8 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'path cache: the engine path request at every fleet and ETA site behind the day cache, the ETA throttle and paths kept across days (writers, live marker), differential' "$out\path_cache_test.exe" @($BuildId, "$FixtureDirectory\path_cache.bin") 'path_day_cache'
     # Galaxy map off-screen skip: fixture from tools\galaxy_offscreen.py --fixture.
     Invoke-RecordedTest 'galaxy off-screen skip: the engine system entry prepare and update over panning frames, off-screen work skipped, returns refreshed' "$out\galaxy_offscreen_test.exe" @($BuildId, "$FixtureDirectory\galaxy_offscreen.bin") 'galaxy_offscreen_skip'
+    # Strike craft speed: fixture from tools\strike_craft_speed.py --fixture.
+    Invoke-RecordedTest 'strike craft speed: the engine strike craft manager and update over a model world, passes behind the hooks equal the engine alone, serving, engine-checked, too few craft and sabotaged' "$out\strike_craft_speed_test.exe" @($BuildId, "$FixtureDirectory\strike_craft_speed.bin") 'strike_craft_speed'
     # AI weight cache: fixture from tools\ai_weight_cache.py --fixture.
     Invoke-RecordedTest 'AI weight cache: the engine weight routine inside its country AI update, repeats remembered, differential' "$out\ai_weight_cache_test.exe" @($BuildId, "$FixtureDirectory\ai_weight_cache.bin") 'ai_weight_cache'
     # Rule and opinion caches: fixture from tools\ai_update_caches.py --fixture.
@@ -251,6 +253,7 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     # Scripted trigger cache (C7, second word): fixture from tools\scripted_trigger_cache.py --fixture.
     Invoke-RecordedTest 'scripted trigger cache: the engine scripted trigger evaluation inside its country AI update, repeats remembered, differential' "$out\scripted_trigger_cache_test.exe" @($BuildId, "$FixtureDirectory\scripted_trigger_cache.bin") 'scripted_trigger_cache'
     Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard' "$out\parallel_pool_test.exe" @()
+    Invoke-RecordedTest 'offload framework: items in order, a task beside the caller, the check, the guard, stepping aside, the fallback' "$out\offload_test.exe" @()
     Invoke-RecordedTest 'country split: one pass per country, serial replay in order, streams, failure' "$out\country_split_test.exe" @()
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.
     Invoke-RecordedTest 'phase clock core: the relay forwards arguments, results and exceptions; each day adds up exactly and matches the thread CPU; a late-game day of spans costs under 0.5 percent' "$out\phase_clock_test.exe" @("$out") 'phase_clock'

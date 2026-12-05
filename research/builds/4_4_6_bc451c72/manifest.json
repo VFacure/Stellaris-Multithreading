@@ -842,6 +842,12 @@
       "word": 2,
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
+    },
+    "strike_craft_speed": {
+      "bit": 1125899906842624,
+      "word": 2,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
     }
   }
 }

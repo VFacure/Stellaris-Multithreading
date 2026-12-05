@@ -90,6 +90,11 @@ std::size_t start_parallel_pool(std::size_t count) noexcept {
     return worker_count.load();
 }
 
+bool start_detached_thread(void (*loop)() noexcept) noexcept {
+    try { std::thread(loop).detach(); } catch(...) { return false; }
+    return true;
+}
+
 void allow_parallel_without_guard_for_tests(bool allow) noexcept { test_override.store(allow); }
 bool inside_parallel_for() noexcept { return in_parallel; }
 ParallelStats parallel_stats() noexcept { return {parallel_count.load(),serial_count.load()}; }

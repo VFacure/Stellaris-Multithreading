@@ -7,10 +7,10 @@ order of the offloads. `docs/PLAN.md` holds the rules every offload follows; thi
 
 **Offloading is possible, and no subsystem is impossible.** Three facts from the canon save shape what it can give:
 
-1. **Two fifths of the main thread is already inside the engine's own parallel passes.** The engine runs them on the
+1. **More than two fifths of the main thread is already inside the engine's own parallel passes.** The engine runs them on the
    main thread plus three workers. On a 4-core, 8-thread machine those passes already hold every physical core, so
    they gain only from the second hardware thread of each core.
-2. **Three fifths is serial, and one routine holds a third of that.** The strike craft manager's serial loop is about
+2. **The rest, under three fifths, is serial, and one routine holds a third of that.** The strike craft manager's serial loop is about
    21% of the main thread. Nothing else serial is above 4%. After it comes a long tail of routines at 1 to 3% each.
 3. **The ceiling on this machine is about 1.6x from threads alone**, on top of what is reached by doing less work.
    A tenfold gain is not available from threads on four cores: see *The ceiling*.
@@ -25,8 +25,8 @@ per distinct input, on a worker.
   `research/private/bench/runs/<run>/sample.jsonl`, 120 s each, every thread.
 - **Method.** The main thread is the thread with the most processor cycles. Each sample carries the cycles since the
   thread's previous sample, so shares are shares of main-thread CPU. A sample is *parallel* when its stack holds the
-  engine's job runner (4.6.1 `0x1cf9f80`), its parallel-for (`0x1d02390`) or the AI dispatcher (`0xc93990`); otherwise
-  it is *serial*. A sample belongs to the innermost tick phase on its stack (`research/Phase Clock.md`).
+  engine's job runner (4.6.1 `0x1cf9f80`), its parallel-for (`0x1d02390`), the AI dispatcher (`0xc93990`) or the ship
+  update's own dispatch (`0x3519d0`, which does not go through the parallel-for); otherwise it is *serial*. A sample belongs to the innermost tick phase on its stack (`research/Phase Clock.md`).
 - **Scale.** Run B is 491 ms per game day with the main thread 98% busy: 1% of the main thread is about 4.8 ms a day.
 - **Limit.** One 120 s capture per run. The phase clock replaces these shares with measured milliseconds when it runs.
 
@@ -34,12 +34,12 @@ per distinct input, on a worker.
 
 | Phase | Run A: parallel | Run A: serial | Run B: parallel | Run B: serial |
 |---|---:|---:|---:|---:|
-| Micro update (movement, combat rounds, strike craft) | 22.5% | 31.9% | 17.5% | 37.5% |
+| Micro update (movement, combat rounds, strike craft) | 25.5% | 28.9% | 19.7% | 35.3% |
 | AI update | 14.0% | 0.0% | 14.5% | 0.1% |
 | Daily update | 4.0% | 13.2% | 4.8% | 13.1% |
 | Monthly update | 1.6% | 2.5% | 1.5% | 2.6% |
 | Frame (GUI, draw, the game loop) | 0.8% | 9.5% | 1.1% | 7.3% |
-| **All** | **42.8%** | **57.2%** | **39.4%** | **60.6%** |
+| **All** | **45.8%** | **54.2%** | **41.6%** | **58.4%** |
 
 The other threads: three engine workers at about half a core each, and nothing else above 7%. The workers are busy
 only while the main thread is inside a parallel pass.
@@ -55,7 +55,6 @@ Each row is the first routine under its phase, without the parallel passes it la
 | 3.4% | 16 | `0x2e7760` in the micro update | `RenderFrame`: frames drawn inside the tick |
 | 2.6% | 12 | `0x348c00` in the daily update | A daily-update helper, not yet named |
 | 2.5% | 12 | `0x7bf460` in the daily update | `CCountry::DailyUpdate`, every country |
-| 2.3% | 11 | `0x2ee790` in the micro update | The ship update's set-up: it draws one random value per ship, serially |
 | 2.2% | 10 | `0xf4ea20` in the micro update | Fleet movement's serial part |
 | 1.6% | 8 | `0xdb578c` in the micro update | A per-ship target check, not yet named |
 | 1.4% | 7 | `0xf686c0` in the monthly update | The monthly colony job pass |
@@ -63,7 +62,8 @@ Each row is the first routine under its phase, without the parallel passes it la
 | 1.0% | 5 | `0xeac510` in the micro update | The aura dispatcher: its serial apply |
 | 0.7% | 3 | `0xbb01b0` in the micro update | The per-fleet combat step |
 
-About 14% more is spread over routines below 1% each.
+About 14% more is spread over routines below 1% each. The ship update `0x2ee790` (2.3%) is not in this table: it is
+the main thread's share of a parallel pass, and its serial fill of random values is 0.03%.
 
 ### The strike craft update
 
@@ -89,18 +89,18 @@ the same value, every micro update. This is the pilot: see *The pilot*.
 
 **On the reference machine (4 cores, 8 threads).** The engine's parallel passes run on four threads, one per core.
 Serial work leaves three cores idle. If a share `m` of the serial work moves to the idle cores and runs there three
-times as fast as it holds the main thread now, a day costs `0.39 + 0.61 × (1 − m) + 0.61 × m / 3` of today's.
+times as fast as it holds the main thread now, a day costs `0.42 + 0.58 × (1 − m) + 0.58 × m / 3` of today's.
 
 | Share of the serial work moved | Day's cost | Gain |
 |---:|---:|---:|
 | 25% | 0.90 | 1.11x |
-| 50% | 0.80 | 1.25x |
-| 75% | 0.69 | 1.44x |
-| 100% (not reachable: object creation and script effects stay) | 0.59 | 1.69x |
+| 50% | 0.81 | 1.24x |
+| 75% | 0.71 | 1.41x |
+| 100% (not reachable: object creation and script effects stay) | 0.61 | 1.63x |
 
 The second hardware thread of each core adds about a fifth to a pass that scales. The engine starts three workers on
 this machine, not seven; a pool that fills the other four hardware threads during the engine's own passes would cut
-the parallel 39% by about a sixth, another 1.07x. That needs the engine's passes to hand work to our pool, which is a
+the parallel 42% by about a sixth, another 1.07x. That needs the engine's passes to hand work to our pool, which is a
 change to its job system and is not planned here.
 
 **So threads alone give about 1.3x to 1.6x here**, and less on a machine with fewer cores. What goes beyond that is
@@ -119,7 +119,7 @@ estimate of what the offload takes off the main thread, in ms per game day on th
 | Subsystem | Serial share | Verdict | Shape | Frees | What stays serial, and the evidence |
 |---|---:|---|---|---:|---|
 | Fleets and movement: strike craft | 20.6% | **Possible. The pilot** | Parallel items with a merge: the speed of every (ship, type) pair on the workers, the engine's loop takes each value from a table | 55 to 65 | Target hits, damage and removal: they change other ships (`0x919ed0` after `0x91a36e`; the removal in `0x91d070`). A hit ends the table's use for that pass |
-| Fleets and movement: the rest of the micro update | about 11% | **Possible, piece by piece** | Parallel items with a merge | 15 to 25 | The ship update's random draws are serial by the engine's design (`0x2ee790`: one draw per ship, in order); a split draws them per ship stream (`src/country_rng.*` shows the method). Combat is not provable statically: about 220 virtual calls in the step (`research/Combat Threads.md`); it needs the checking mode on a live battle |
+| Fleets and movement: the rest of the micro update | about 9% | **Possible, piece by piece** | Parallel items with a merge | 15 to 25 | The ship update `0x2ee790` is already a parallel pass; its serial fill of random values costs 0.03%. Combat is not provable statically: about 220 virtual calls in the step (`research/Combat Threads.md`); it needs the checking mode on a live battle |
 | Path searches | under 1% | **Possible, not worth it now** | Snapshot, compute, apply | under 3 | Order paths already run in an engine parallel pass (`research/Fleet Performance.md`, B5). The general request is 0.05% of the main thread on the canon save |
 | Scripts and events | about 10% (in the phases above) | **Possible for triggers, not for effects** | Parallel items with a merge, for trigger evaluation only | 10 to 20 | Effects create and destroy objects and write any scope. The engine already evaluates triggers on workers in two of its own passes (`research/Country Daily Split.md`, *Script*). A split needs the checking mode per call site, because a mod's trigger can reach any scope |
 | The tick's own loop | about 6% | **Possible** | Parallel items with a merge; work cut first | 10 to 15 | Three daily-update helpers of one shape hold most of it (`0x348c00`, `0x349c40`, `0x34a300`, 243 bytes each), with the frames drawn inside the tick. The helpers are not decoded yet: the clock must open them before anything is built |
@@ -136,6 +136,153 @@ No row is marked impossible. Two parts stay on the main thread in every row, and
 
 What would overcome them: a deferred list (the worker records the creation or the effect, the main thread replays it
 in a fixed order). `smt::defer` in `src/country_split.hpp` is that list.
+
+## The framework
+
+`src/offload.hpp` is the one way work leaves the main thread. An offload is a **site**: a named place in the engine's
+day, declared once (`OffloadSite site{"name"};`). The framework gives every site the same three things.
+
+### The shapes
+
+| Shape | Call | Who writes the engine's state | Use it when |
+|---|---|---|---|
+| Items | `offload_items(site, items)` | `apply`, on the calling thread, in index order | The work splits into items, and the caller can wait for them inside its own phase |
+| Snapshot, compute, apply | `offload_start`, later `offload_join` | The caller, after the join, from the task's result | The input changes slowly: the caller copies it into the task's context, and applies the result at a fixed point |
+| Overlap | The same two calls, with a guard range | The caller, after the join | The task reads live state beside a stretch of the main thread that only reads it. The join is the hard barrier: place it before the tick's first write |
+
+`offload_items` returns false when it did nothing: the site is not active, the game is not single-player, or there are
+too few items for a fork. The caller then runs the engine's serial path. An invalid ticket from `offload_start` means
+the same.
+
+### The safety every site gets
+
+- **The check.** On a checked pass the work runs both ways on the same input: on the workers and serially on the
+  calling thread. The results are compared byte for byte, and the serial one is applied. The first passes of a site are
+  checked, then one in every 256 (`OffloadCheckPolicy`).
+- **The guard.** A site may declare ranges its workers read. On a checked pass they are fenced read-only while the
+  workers run. A worker that writes one fails the site. Another thread that writes one fails it too, and that write
+  waits until the workers have ended, so they never see it.
+- **The fallback.** A site that fails a check or the guard refuses every later pass for the session and writes
+  `offload <name>: failed, serial for the rest of the session: <why>` to the log. The engine's serial path runs from
+  then on.
+- **Stepping aside.** After its first eight checked passes, a site whose offloaded compute was not faster than the
+  serial one steps aside the same way, with its own log line. This is how a site stays out of the way on a machine
+  with few cores.
+- **The report.** Every 30 game days each site writes one line: its state, its passes, its checks, and the main
+  thread's time in it per game day. A site's feature also keeps an activity counter, like every other feature.
+
+### The machine
+
+- **Items** run on the project's pool (`parallel_pool.hpp`): the hardware threads less one, plus the caller.
+- **Tasks** run on background lanes: what is left beside the main thread and the engine's own workers
+  (`offload_lane_count`). On a machine with none left, a started task runs at its join, on the joining thread: the
+  serial path, at the fixed point.
+- No site names a core or a count.
+
+### How to write an offload
+
+1. **Find the pure part.** Read the routine and mark the first instruction that can change an object other than the
+   item's own, or run script. What comes before it is the candidate. The engine's own parallel passes show what the
+   developers already run on workers.
+2. **Write `compute`.** It reads shared state and writes only its result slot. It must give the same bytes for the
+   same input: no clock, no random draw, no pointer to its own stack in the result.
+3. **Write `apply`.** It runs on the calling thread, index 0 first. It is the only step that writes the engine's state.
+4. **State the rule that keeps the result valid** from the moment the workers read to the moment the engine uses the
+   result, and enforce it in code. For work that the engine's serial loop consumes, that means: stop using the results
+   at the first step that can change the workers' inputs.
+5. **Add a check against the engine**, not only against your own compute: on a schedule, let the engine compute and
+   compare. The framework's check proves the workers agree with a serial run of your code. Only this one proves your
+   code agrees with the engine.
+6. **Prove it standalone.** Run the engine's extracted routine over a model world, alone and behind the hooks, and
+   require the same state after every pass. Add a sabotage run: a write your rule does not expect must end the
+   feature, and the passes must still equal the engine's.
+7. **Ship it off by default** (`evidence_gated_features`) until a bench run shows its checks clean and its gain.
+
+### A worked example: the pilot, in outline
+
+The strike craft speed (`src/strike_craft_speed.cpp`) is the steps above, in this order:
+
+```cpp
+OffloadSite site{"strike_craft_speed"};                 // one site, declared once
+
+// Step 2: on a worker. Reads the craft, its ship, the ship's container, the type; writes only `result`.
+void compute_speed(void* context, std::size_t index, void* result);
+// Step 3: on the main thread, index 0 first. Fills the table the engine's loop will read.
+void keep_speed(void* context, std::size_t index, const void* result);
+
+// In the hook right before the engine's serial loop:
+OffloadItems items;
+items.count = crafts;
+items.result_size = sizeof(Computed);
+items.context = &input;                                 // what the workers read, fixed before they start
+items.compute = &compute_speed;
+items.apply = &keep_speed;
+pass.active = offload_items(site, items);               // false: the engine computes this pass itself
+```
+
+- **Step 4, the rule.** `serve_run` uses an entry only while `pass_broken()` is false: no craft has been in range of
+  its target, and the manager's list has not shrunk.
+- **Step 5, the check against the engine.** On an engine-checked pass `serve_run` serves nothing, and `check_run`
+  compares the engine's speed with the entry's. A difference calls `site.leave(...)`.
+- **Step 6, the proof.** `tests/strike_craft_speed_test.cpp`.
+
+### What not to fence
+
+The guard changes page protection. A system call that writes a fenced page fails without a fault, so a fence over
+memory other threads hand to the system can break them (`src/world_stop.hpp` records one such crash). Fence only pages
+the site knows hold nothing but the workers' input. For wide ranges, stop the other threads first with the world
+stop. The pilot declares no guard range for this reason: its inputs are engine heap objects.
+
+### Proof
+
+`tests/offload_test.cpp` covers each shape, the check, the guard on both sides (a worker's write, another thread's
+write), stepping aside, a throwing compute and the report. It runs no game code.
+
+## The pilot: strike craft speed
+
+Feature `strike_craft_speed` (second word, bit 50; `src/strike_craft_speed.hpp`). It is off by default until its
+first bench.
+
+- **What moves.** The top speed of every strike craft and missile, computed on the worker pool right before the
+  manager's serial loop, while the main thread waits. The per-craft update then takes its speed from a table and
+  skips the engine's own computation: the ship's modifier list is not scanned on the main thread.
+- **Why it is safe to read there.** The workers run between the engine's own parallel pass and its serial loop. That
+  parallel pass makes the same reads on the engine's workers: the ship lookup and the modifier getter (4.6.1
+  `0x91b662` to `0x91b6aa`).
+- **The rule that keeps the table valid.** A craft in range of its target runs the update's second half, which hits
+  ships and can run script. From the first such craft, and from the first craft the loop removes, the engine computes
+  every speed for the rest of the pass. A served craft must still have the id, the container and the type its entry
+  was computed from.
+- **The checks.** The framework compares the workers with a serial run. On engine-checked passes (the first 64, then
+  one in 64) nothing is served: the engine computes every speed, and each is compared with the table's. A difference
+  ends the feature for the session.
+- **What the log shows.** The activity line counts the speeds served, the passes, the engine speeds checked equal, and
+  what was declined and why. Two counters measure the rule itself: after a hit, how often the engine's speed still
+  equalled the table's, and how often it differed. If it never differs over a bench year, the rule can be relaxed and
+  the hits stop costing coverage.
+- **The hooks.** Five mid-routine runs in the manager and the update, found and proven on both builds by
+  `tools/strike_craft_speed.py`. The two routines are the same instruction for instruction on 4.6.0 and 4.6.1.
+- **Proof.** `tests/strike_craft_speed_test.cpp` runs the engine's manager and update over a model world, alone and
+  behind the hooks: serving, engine-checked, with too few craft, and under sabotage.
+- **Expected gain.** Up to the per-craft update's opening: about 14% of the main thread on the canon save, 55 to 65 ms
+  of a 491 ms day. The share lost to the hit rule is unknown until the bench; the activity line gives it.
+
+## The offloads to take next, ranked
+
+Each is one item for one agent, built on `offload.hpp` by the steps above. "Frees" is from the canon-save table; the
+phase clock's first run replaces these figures.
+
+| # | Offload | Shape | Frees (ms a day) | First step |
+|---|---|---|---:|---|
+| 1 | Strike craft: relax the hit rule, if the bench shows no speed differs after a hit | Items | up to 10 more | Read the pilot's two after-a-hit counters |
+| 2 | Strike craft: the manager's own loop (the craft lookup and the dead-craft test, about 5% of the main thread) | Items | 15 to 20 | Precompute the per-craft decision "nothing to do" beside the speed; the loop then skips the call |
+| 3 | Frames drawn inside the tick (`0x2e7760` under the micro and daily updates, about 4%) | Overlap | 10 to 15 | Decode what the frame reads; build its lists on a lane during the micro update's parallel passes |
+| 4 | Fleet movement's serial part (`0xf4ea20`) and the per-fleet micro step (`0xd774e0`) | Items | 10 to 15 | Mark the first write to another fleet in each |
+| 5 | The three daily-update helpers (`0x348c00`, `0x349c40`, `0x34a300`) | Items | 10 to 15 | Decode one; they share a shape |
+| 6 | `CCountry::DailyUpdate` pieces that only read | Items, behind the write fence | 5 to 8 | The country split and the safety net already carry messages, script and random draws |
+| 7 | The per-ship target check (`0xdb578c`) and the aura dispatcher's apply (`0xeac510`) | Items | 5 to 10 | The capture named in `research/Combat Threads.md` |
+| 8 | The monthly colony job pass (`0xf686c0`) | Items | 3 to 5 | Per planet; the AI's already runs weekly |
+| 9 | Script triggers at a call site that only reads | Items, with the check per call site | 10 to 20 | The script watch names the hot call sites |
 
 ## The rest of the micro update, decoded
 

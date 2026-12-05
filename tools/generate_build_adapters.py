@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -41,7 +41,7 @@ if len(set(FEATURES.values())) != len(FEATURES) or any(
 NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'string_equal'],
              economic_batch=['economic_container_pass'], task_context=['task_context_getter'],
              task_trace=['economic_container_pass'], modifier_scratch=['modifier_scratch_getter'],
-             resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[],
+             resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[], strike_craft_speed=[],
              fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[],
              combat_skip_empty=[], fleet_power_cache=[],
              mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], ai_war_plan_check=[], logistics_class_cache=[], path_day_cache=[], cursor_eta_throttle=[], ai_build_plan_keep=[], ai_build_plan_skip=[])
@@ -2110,6 +2110,41 @@ def check_resource_table_memo(build, r):
         raise SystemExit(f'{name}.layout: the reviewed fields changed; review tools/resource_table_memo.py')
 
 
+# Strike craft speed (src/strike_craft_speed.hpp); tools/strike_craft_speed.py proves every value.
+STRIKE_RUNS = (('prepare', 'manager'), ('end', 'manager'), ('serve', 'update'), ('check', 'update'), ('hit', 'update'))
+STRIKE_POINTS = ('loop', 'exit', 'end_resume', 'serve_resume', 'served', 'hit_clear', 'hit_set')
+STRIKE_GLOBALS = ('craft_table_global', 'null_craft_global', 'ship_table_global', 'null_ship_global', 'modifier_defs_global',
+                  'hit_flag_global')
+
+
+def check_strike_craft_speed(build, s):
+    name = f'{build}.strike_craft_speed'
+    for key in ('update', 'manager'):
+        check_routine(f'{name}.{key}', s[key])
+    for key in STRIKE_POINTS + STRIKE_GLOBALS:
+        hexnum(s[key], f'{name}.{key}')
+    for key, owner in STRIKE_RUNS:
+        start = int(s[owner]['rva'], 16)
+        site, original = hexnum(s[key]['site'], f'{name}.{key}.site'), bytes.fromhex(s[key]['original'])
+        if s[key]['length'] != len(original) or not 5 <= len(original) <= 16 or \
+                not start <= site <= start + s[owner]['size'] - len(original):
+            raise SystemExit(f'{name}.{key}: 5 to 16 reviewed bytes inside the {owner}')
+
+
+def strike_craft_speed_literal(manifest, mask):
+    if not mask & FEATURES['strike_craft_speed']:
+        return '{}'
+    s = manifest['strike_craft_speed']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+
+    def run(key, owner):
+        original = bytes.fromhex(s[key]['original'])
+        return ('{' + routine(s[owner]) + f',{s[key]["site"]},{len(original)},{{' +
+                ','.join(f'0x{b:02x}' for b in original) + '}}')
+    return ('{' + ','.join([routine(s['update']), routine(s['manager'])] + [run(k, o) for k, o in STRIKE_RUNS] +
+                           [s[k] for k in STRIKE_POINTS + STRIKE_GLOBALS]) + '}')
+
+
 def resource_table_memo_literal(manifest, mask):
     if not mask & FEATURES['resource_table_memo']:
         return '{}'
@@ -2686,6 +2721,10 @@ def load(path):
         check_resource_table_memo(build, manifest['resource_table_memo'])
     elif 'resource_table_memo' in manifest:
         raise SystemExit(f'{build}: resource table memo data present while the feature is not qualified')
+    if mask & FEATURES['strike_craft_speed']:
+        check_strike_craft_speed(build, manifest['strike_craft_speed'])
+    elif 'strike_craft_speed' in manifest:
+        raise SystemExit(f'{build}: strike craft speed data present while the feature is not qualified')
     if mask & FEATURES['combat_capture']:
         check_combat_capture(build, manifest['combat_capture'])
     elif 'combat_capture' in manifest:
@@ -2892,6 +2931,7 @@ def adapter_header(manifest, mask):
               f'    {asset_read_ahead_literal(manifest, mask)},',
               f'    {modifier_scan_literal(manifest, mask)},',
               f'    {resource_table_memo_literal(manifest, mask)},',
+              f'    {strike_craft_speed_literal(manifest, mask)},',
               f'    {phase_map},',
               f'    {ai_decisions_literal(manifest, mask)}',
               '};', '}']

@@ -24,4 +24,8 @@ void allow_parallel_without_guard_for_tests(bool allow) noexcept;
 void parallel_for(std::size_t count,ParallelBody body,void* context,std::size_t chunk=1,std::size_t minimum_parallel=2);
 ParallelStats parallel_stats() noexcept;
 bool inside_parallel_for() noexcept;
+// Starts one more detached thread that runs `loop` until the process ends (the offload lanes, offload.hpp). Every
+// std::thread of the DLL starts in parallel_pool.cpp, which is what the lifecycle audit checks. False when the system
+// refuses the thread.
+bool start_detached_thread(void (*loop)() noexcept) noexcept;
 }

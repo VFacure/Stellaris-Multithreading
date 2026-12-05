@@ -26,6 +26,16 @@ All three are exact: the numbers are the engine's.
   unchanged. Where script time goes on that save, and why the other script costs have no exact cache:
   `research/Script Time on BENCH_2368.md`.
 
+- **Work can leave the main thread through one framework (`src/offload.hpp`).** It runs a piece of work on the idle
+  cores by one of three shapes, checks it against the serial run, and falls back to the engine's own path, with a
+  log line, when a check fails or the machine gains nothing. `research/Offload Framework.md` holds the guide and the
+  ranked list of what to move next.
+- **The first use: strike craft and missile speeds (`strike_craft_speed`, off by default).** On the canon late-game
+  save one serial loop over every strike craft and missile is about a fifth of the main thread. Each craft's top
+  speed is now computed on the worker threads before that loop, and the loop reads it from a table. The speeds are
+  the engine's own: the first passes, and one in 64 after them, let the engine compute and compare. It starts off
+  until its first bench; `strike_craft_speed = on` under `[features]` turns it on.
+
 - **The log keeps the extension's start-up lines.** While the game started, the loader held `stellaris_mt.log` so
   that nothing else could write to it, and every line the extension wrote as it started was lost: which features
   installed or stayed off and why, the guards, the clock's phases, the first activity line. The loader now shares

@@ -134,6 +134,7 @@ The newest features and their tools:
 | `war_front_cadence` | none of its own | Nothing new: it reads the fleet registry, owner and combat record that `ship_daily.py` proves and the system chain that `logistics_cache.py` proves, so it ports with `ship_daily`, `logistics_class_cache` and `weekly_ai`. | none |
 | `fleet_ceiling` | `fleet_ceiling.py` | The add-to-construction-queue command, the military buildable types, the used naval capacity field. | check, write, fixture (`--manifest --fixture <dir>`) |
 | `spam_guard` | `spam_guard.py`, `spam_loops.py` | The guarded repair loops and their caps. | check, write, fixture (`--manifest --fixture <dir>`) |
+| `strike_craft_speed` | `strike_craft_speed.py` | The strike craft manager and the per-craft update (from the `strike_craft.cpp` path and their instruction shape), the five runs of the mid-routine hooks, and the globals the two routines read. | discovery (`--expected-sha256 --output`), fixture (`--fixture <manifest> --output <dir>`) |
 | `ai_decisions_weekly` | `ai_decisions_weekly.py` | The decision planner (from the scorer naming "decision." and ".ai_weight"), its one call site, the minister's country getter against the weekly AI registry, and the country virtual that returns itself. | check, write, fixture (`--manifest --fixture <dir>`) |
 
 Each tool's docstring states every fact it proves and how. For the other features, find the tool whose name matches the

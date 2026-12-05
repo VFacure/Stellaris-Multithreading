@@ -6,8 +6,9 @@ on, checked on the source text, so a later change cannot break them unseen.
 The game starts the DLL at the main menu or injects it mid-game; it loads other saves and starts new games in the same
 process; a multiplayer session may close the latch; the process exits with every hook still installed. The checks:
 
-1. Threads. The DLL starts exactly five kinds: the multiplayer latch's watcher (`CreateThread`), the parallel pool's
-   workers (`std::thread(...).detach()`), the save watch's world-stop watchdog (`CreateThread` in world_stop.cpp,
+1. Threads. The DLL starts exactly these kinds: the multiplayer latch's watcher (`CreateThread`), the parallel pool's
+   workers and the offload lanes it starts for offload.cpp (`std::thread(...).detach()`, both in parallel_pool.cpp;
+   a lane waits for a task and never ends), the save watch's world-stop watchdog (`CreateThread` in world_stop.cpp,
    an earlier change: started at the first watched save section, it waits in finite steps), and the crash evidence's dump
    thread (`CreateThread` in crash_dump.cpp, an earlier change: started with the DLL, it waits in finite steps for a dump to
    write), and the script watch's mod index thread (`CreateThread` in script_watch_mods.cpp: started once with the

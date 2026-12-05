@@ -505,6 +505,20 @@ struct CountryWriteWatchLayout {
     WatchThreadScratch thread_scratch{};
 };
 
+// Strike craft speed (feature strike_craft_speed; strike_craft_speed.hpp): the per-craft update and the manager
+// whose serial loop calls it (hash-checked); the five runs the mid-routine hooks replace, each with its routine;
+// where each run resumes (the loop and the exit after the prepare run, the epilogue after the end run, the engine's
+// computation or the speed's first use after the serve run, the two sides of the hit run's branch); and the globals
+// the routines read: the craft and ship tables and their null objects, the modifier definitions, and the byte the
+// hit run tests. tools/strike_craft_speed.py proves every value. Empty when not offered.
+struct StrikeCraftSpeedLayout {
+    Routine update, manager;
+    MidSite prepare, end, serve, check, hit;
+    std::uintptr_t loop=0, exit=0, end_resume=0, serve_resume=0, served=0, hit_clear=0, hit_set=0;
+    std::uintptr_t craft_table_global_rva=0, null_craft_global_rva=0, ship_table_global_rva=0, null_ship_global_rva=0,
+        modifier_defs_global_rva=0, hit_flag_global_rva=0;
+};
+
 // Galaxy map off-screen skip (feature galaxy_offscreen_skip; galaxy_offscreen.hpp): the system entry's prepare
 // (hooked) and update (its stagger run is a mid-routine hook, with the continuation when due and the skip to its
 // epilogue), the engine's on-screen routine the camera fields were read from, and the direction and projection routines
@@ -780,6 +794,8 @@ struct BuildAdapter {
     ModifierScanLayout modifier_scan;
     // Resource table memo (feature resource_table_memo, second mask word; resource_table_memo.hpp).
     ResourceTableMemoLayout resource_table_memo;
+    // Strike craft speed (feature strike_craft_speed, second mask word; strike_craft_speed.hpp).
+    StrikeCraftSpeedLayout strike_craft_speed;
     // The subsystem clock's phase map (PhaseMapLayout above).
     PhaseMapLayout phase_map;
     // AI decisions weekly (AiDecisionsLayout above).
