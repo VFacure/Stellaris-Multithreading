@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -2713,6 +2713,11 @@ def load(path):
         check_path_cache(build, manifest['path_cache'], mask)
     elif 'path_cache' in manifest:
         raise SystemExit(f'{build}: path cache data present while neither feature is qualified')
+    # War fronts read the ship daily layout's fleet fields and the logistics layout's system chain, for the weekly gates.
+    front_needs = FEATURES['weekly_ai'] | FEATURES['logistics_class_cache']
+    if mask & FEATURES['war_front_cadence'] and ((mask & front_needs) != front_needs or
+                                                 not mask & (FEATURES['ship_exp_idle'] | FEATURES['ai_ship_regen_weekly'])):
+        raise SystemExit(f'{build}.war_front_cadence: needs weekly_ai, logistics_class_cache and the ship daily data qualified')
     unmet_needs = FEATURES['weekly_ai']
     if mask & FEATURES["ai_unmet_monthly"] and (mask & unmet_needs) != unmet_needs:
         raise SystemExit(f'{build}.ai_unmet_monthly: needs weekly_ai qualified')

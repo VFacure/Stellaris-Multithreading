@@ -64,6 +64,7 @@
 #include "cursor_path_cache.hpp"
 #include "ship_daily.hpp"
 #include "fleet_hibernate.hpp"
+#include "war_front.hpp"
 #include "ai_mid_fixes.hpp"
 #include "ai_build_plan.hpp"
 #include "numeric_fixes.hpp"
@@ -529,6 +530,15 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        !expected_routine(base,build->weekly_ai.relation_flags) || !expected_routine(base,build->weekly_ai.has_communications))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
+    // War fronts (second word): the weekly gates' war test, from one pass over the fleets a day. The pass reads the ship
+    // daily layout's fleet registry, owner and combat record, and calls the logistics layout's location virtual, so both
+    // layouts' reviewed routines must hold their bytes. With no weekly gate on it has nothing to narrow: declined below.
+    const bool war_front=(config.features2&smt::bit(smt::Feature2::war_front_cadence)) &&
+                         ((config.features&cadence_features) || (config.features2&smt::bit(smt::Feature2::fleet_hibernate)));
+    if(war_front && (!build->ship_daily.update.size || !smt::ship_daily_routines_match(base,build->ship_daily) ||
+       !build->logistics_class_cache.class_routine.size || !smt::logistics_cache_routines_match(base,build->logistics_class_cache))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     if((config.features&smt::weekly_jobs) && (!expected_routine(base,build->weekly_jobs.daily_jobs) ||
        !expected_routine(base,build->weekly_jobs.job_driver) || !expected_routine(base,build->weekly_jobs.host_resolver))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
@@ -782,6 +792,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features&cadence_features) || (config.features2&smt::bit(smt::Feature2::fleet_hibernate)) || decisions)
         smt::configure_weekly_ai(base,build->weekly_ai);
     if(config.features&cadence_features) smt::enable_unmet_cadence((config.features&smt::ai_unmet_monthly)!=0);
+    if(war_front) smt::configure_war_front(base,build->weekly_ai,build->ship_daily,build->logistics_class_cache);
+    smt::set_war_daily_test(war_front?&smt::war_front_keeps_daily:nullptr);
     if(config.features&smt::weekly_jobs) {
         void* pass=base+build->weekly_jobs.daily_jobs.rva;
         smt::configure_weekly_jobs(base,build->weekly_ai,build->weekly_jobs);
@@ -1426,8 +1438,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // Requested features that stay off because their own start-up check declined; reported as not active.
     std::uint64_t declined=0;
-    // The second word's: the exact square root on a processor without SSE4.1.
+    // The second word's: the exact square root on a processor without SSE4.1, and the war fronts with no weekly gate on.
     std::uint64_t declined2=0;
+    if((config.features2&smt::bit(smt::Feature2::war_front_cadence)) && !war_front)
+        declined2|=smt::bit(smt::Feature2::war_front_cadence);
     // C4 lives inside the gate's hook: without the gate, or without readable site offsets, it stays off.
     if((config.features&smt::modifier_coalesce) &&
        (!(config.features&smt::modifier_cascade_gate) || !smt::configure_modifier_coalesce(base,*build)))

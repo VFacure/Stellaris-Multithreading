@@ -3,7 +3,8 @@
 #include <cstdint>
 
 // Feature weekly_jobs (task C3): an AI empire's colonies reassign their jobs on one day of each week, the
-// owner's weekday; the player's colonies, and an AI's at war, reassign every day.
+// owner's weekday; the player's colonies, and an AI's whose war keeps it daily (war_keeps_daily, weekly_ai.hpp), reassign
+// every day.
 //
 // The engine's daily tick calls its job pass (build `daily_jobs`) once with the colony manager. That pass reads only
 // the manager's colony-id list (`manager_ids_offset`, count `manager_count_offset`) and hands it, as a range, to the

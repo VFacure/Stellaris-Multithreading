@@ -80,6 +80,8 @@ FEATURE_SECTIONS = {
     'ai_ship_regen_weekly': ['ship_daily', 'weekly_ai'], 'fleet_hibernate': ['fleet_hibernate', 'ship_daily', 'weekly_ai'],
     # Cold regions read the logistics layout's fleet -> system -> owner chain, inside fleet_hibernate.
     'lod_cold_regions': ['logistics_class_cache', 'fleet_hibernate', 'ship_daily', 'weekly_ai'], 'map_end_guard': ['map_end_guard'], 'isqrt_exact': ['isqrt_exact'], 'resource_table_memo': ['resource_table_memo'], 'asset_read_ahead': ['asset_read_ahead'], 'script_watch': ['script_watch'], 'pop_jobs_node_batch': ['pop_jobs_node_batch', 'colony_monthly_batch'], 'combat_capture': ['combat_capture', 'combat_skip_empty'], 'modifier_scan': ['modifier_scan'],
+    # War fronts read the ship daily layout's fleet registry and combat record and the logistics layout's system chain.
+    'war_front_cadence': ['weekly_ai', 'ship_daily', 'logistics_class_cache'],
     'modifier_coalesce': ['modifier_cascade_gate', 'weekly_ai', 'game_epoch'], 'flag_simd': ['flag_scan'],
     'flag_expiry_skip': ['flag_scan'], 'ai_weight_cache': ['ai_weight_cache', 'weekly_ai'],
     'logistics_class_cache': ['logistics_class_cache', 'weekly_ai'],

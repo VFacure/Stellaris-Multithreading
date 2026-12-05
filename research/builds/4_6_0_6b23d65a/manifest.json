@@ -1763,6 +1763,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "4.6.0: The resource table memo: the per-ship table passes' modifier steps answered from memory for a repeat of every input they read, compared in full, and only when no category rule's script can run. Off by default. Proven by tools/resource_table_memo.py."
+    },
+    "war_front_cadence": {
+      "bit": 140737488355328,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "4.6.0: War fronts: an AI empire at war keeps the daily rhythm of the weekly gates only while it has a live front (a fleet in combat, a fleet across a border with another empire at war, either in the last 30 days, or a war joined in the last 30 days); otherwise it keeps the rhythm of an empire at peace. One pass over the fleet registry a day, through the ship daily layout's fleet registry, owner and combat record (tools/ship_daily.py) and the logistics layout's fleet -> system -> owner chain (tools/logistics_cache.py). No new engine data or hook. Changes the simulation. Proof: tests/war_front_test.cpp."
     }
   },
   "defines": {

@@ -12,6 +12,7 @@ namespace {
 const unsigned char* image=nullptr;
 WeeklyAiLayout bound{};
 bool unmet_enabled=false;
+WarDailyTest war_daily_test=nullptr;
 std::atomic<std::uint64_t> skipped{0},passed{0};
 
 template<class T> T load(const unsigned char* at) noexcept { return *reinterpret_cast<const volatile T*>(at); }
@@ -113,17 +114,24 @@ const unsigned char* country_by_id(const unsigned char* base,const WeeklyAiLayou
     return object;
 }
 
+bool war_keeps_daily(const void* country) noexcept {
+    const auto* c=static_cast<const unsigned char*>(country);
+    return country_at_war(c,bound) && (!war_daily_test || war_daily_test(c));
+}
+
+void set_war_daily_test(WarDailyTest test) noexcept { war_daily_test=test; }
+
 bool ai_cadence_skip(const void* country) noexcept {
     if(!image || !country || !parallel_work_allowed()) return false;
     const auto* c=static_cast<const unsigned char*>(country);
-    if(!country_is_ai(c,bound) || country_at_war(c,bound)) return false;
+    if(!country_is_ai(c,bound) || war_keeps_daily(c)) return false;
     return !cadence_day(load<std::uint32_t>(c+bound.country_id_offset),engine_day(image,bound),ai_cadence_days(c));
 }
 
 bool ai_week_off_day(const void* country,bool allow_war) noexcept {
     if(!image || !country || !parallel_work_allowed()) return false;
     const auto* c=static_cast<const unsigned char*>(country);
-    if(!country_is_ai(c,bound) || (!allow_war && country_at_war(c,bound))) return false;
+    if(!country_is_ai(c,bound) || (!allow_war && war_keeps_daily(c))) return false;
     // Always the weekly cadence: ai_unmet_monthly's month is for planning, not for a ship's own daily state.
     return !cadence_day(load<std::uint32_t>(c+bound.country_id_offset),engine_day(image,bound),bound.cadence_days);
 }
@@ -142,7 +150,7 @@ ActivityCounter weekly_activity{"weekly_ai", weekly_ai,
                                 {{activity_work, "planning days skipped"},
                                  {activity_declined, "planned: its own day"},
                                  {activity_declined, "planned: a human's"},
-                                 {activity_declined, "planned: at war"},
+                                 {activity_declined, "planned: at war, kept daily"},
                                  {activity_declined, "planned: no country or multiplayer"}}};
 // ai_unmet_monthly: the skips the monthly cadence added on a day the weekly one would have planned, and the AI planning
 // days kept weekly because the empire has met a human (in observer play nobody has).
@@ -153,7 +161,7 @@ ActivityCounter unmet_activity{"ai_unmet_monthly", ai_unmet_monthly,
 void count_planned(const unsigned char* country) noexcept {
     if(!country || !parallel_work_allowed()) { weekly_activity.add(4); return; }
     if(!country_is_ai(country,bound)) { weekly_activity.add(2); return; }
-    if(country_at_war(country,bound)) { weekly_activity.add(3); return; }
+    if(war_keeps_daily(country)) { weekly_activity.add(3); return; }
     weekly_activity.add(1);
     if(unmet_enabled && ai_cadence_days(country)==bound.cadence_days) unmet_activity.add(1);
 }

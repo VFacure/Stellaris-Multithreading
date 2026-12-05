@@ -212,6 +212,8 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'cursor path cache: the cursor and hover indicator CalcCanMoveTo answers, differential' "$out\cursor_path_cache_test.exe" @($BuildId, "$FixtureDirectory\cursor_path_cache.bin") 'cursor_path_cache'
     Invoke-RecordedTest 'ship daily: the engine per-ship update, experience and regen, plain and hooked, differential' "$out\ship_daily_test.exe" @($BuildId, "$FixtureDirectory\ship_daily.bin") 'ship_exp_idle'
     Invoke-RecordedTest 'fleet hibernation: idle AI ships skip their daily update and repair on off days, every wake condition, engine bytes and call site' "$out\fleet_hibernate_test.exe" @($BuildId, "$FixtureDirectory\fleet_hibernate.bin") 'fleet_hibernate'
+    # War fronts: no fixture; the weekly gates' war test over a world of empires, fleets and systems.
+    Invoke-RecordedTest 'war fronts: an AI empire at war stays daily while it fights or meets another empire at war, and for 30 days after; with no front it returns to its week, every weekly gate alike' "$out\war_front_test.exe" @($BuildId) 'war_front_cadence'
     # Fast save writer: fixture from tools\save_writer.py --fixture.
     Invoke-RecordedTest 'fast save writer: the engine writer routines, plain and hooked, over random save text' "$out\save_writer_test.exe" @($BuildId, "$FixtureDirectory\save_writer.bin") 'save_fast_writer'
     # Save sections: the save split and the save watch, over the same fixture (the engine's writer routines).

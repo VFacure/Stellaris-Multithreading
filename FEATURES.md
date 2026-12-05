@@ -14,7 +14,7 @@ them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which t
 `smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every
 feature at once, install without a double detour or an overlapping write.
 
-On 4.6.0 (4_6_0_6b23d65a) 71 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
+On 4.6.0 (4_6_0_6b23d65a) 72 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
 bit is the power of two inside its word. The lane column names the work lane that built the feature. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
@@ -89,7 +89,7 @@ bit is the power of two inside its word. The lane column names the work lane tha
 | `spam_guard` | 2 | 26 | on | lane 2 | standalone passed | disabled | `spam_guard_test` | The spam guard: an engine operation that repeats far beyond its normal rate without reaching its goal is cut to the fewest passes a day that keep it working, else to one run eve... |
 | `fleet_ceiling` | 2 | 27 | on | lane 2 | standalone passed | disabled | `fleet_ceiling_test` | The fleet ceiling: a country using the configured naval capacity or more (4,000 by default) can start no new military ship, whoever orders it, the player or the AI; its existing... |
 | `script_watch` | 2 | 28 | on | lane 2 | standalone passed | disabled | `script_watch_test` | The script watch: per event, its trigger checks and runs and the time they take (events started inside subtracted); every 30 game days the events that cost most per day go to st... |
-| `fleet_hibernate` | 2 | 29 | on | lane 2 | standalone passed | disabled | `fleet_hibernate_test` | Idle AI fleets sleep: a ship of an AI fleet at peace that has nothing to move, is out of combat and at full strength skips its daily self-update and its repair on the off days o... |
+| `fleet_hibernate` | 2 | 29 | on | lane 2 | standalone passed | disabled | `fleet_hibernate_test` | Idle AI fleets sleep: a ship of an AI fleet at peace (or, with war_front_cadence, at war without a front) that has nothing to move, is out of combat and at full strength skips i... |
 | `map_end_guard` | 2 | 30 | on | lane 2 | standalone passed | disabled | `map_end_guard_test` | The map end guard: before the engine task that merges per-object id sets walks them, a table whose end marker is 0 gets back the 0xff its grow wrote (an unbounded walk past it c... |
 | `lod_cold_regions` | 2 | 31 | off (waits for the A3 sitting) | lane 2 | standalone passed | disabled | `fleet_hibernate_test` | Cold regions, the galaxy level of detail's first slice: the repair core of an idle, full-strength AI ship whose country is at war may sleep on off days when its fleet sits in a... |
 | `combat_capture` | 2 | 32 | off (observer) | lane 2 | standalone passed | disabled | `combat_capture_test` | The combat capture: a logging-only diagnostic (off by default). |
@@ -102,5 +102,6 @@ bit is the power of two inside its word. The lane column names the work lane tha
 | `ai_threat_day_cache` | 2 | 44 | on | lane 3 | standalone passed | disabled | `threat_cache_test` | The system threat sum the AI asks from its own call sites is kept per thread for one game day, for AI countries only; the hostile_military_power trigger and human countries comp... |
 | `scripted_trigger_cache` | 2 | 45 | on | lane 3 | standalone passed | disabled | `scripted_trigger_cache_test` | Inside one country's AI update on a thread, a scripted trigger call site asked again for the same scope gets the answer it gave in that update; outside an update every evaluatio... |
 | `save_split` | 2 | 46 | on | lane 3 | standalone passed | disabled | `save_sections_test` | The save sections the manifest marks parallel are written on the worker pool into private memory files and spliced into the save in section order; the first save of a process wr... |
+| `war_front_cadence` | 2 | 47 | on | lane 3 | standalone passed | disabled | `war_front_test` | An AI empire at war keeps the daily rhythm of the weekly features (the planner, the job pass, the ship regen and hibernation, the research cadence) only while it has a live fron... |
 | `phase_clock` | 2 | 48 | off (observer) | lane 3 | standalone passed | disabled | `phase_clock_install_test` | The per-subsystem clock (phase_clock.hpp): spans on the phase map's routines time the main thread's day; they change nothing in the game. |
 | `ai_decisions_weekly` | 2 | 49 | on | lane 3 | standalone passed | disabled | `ai_decisions_weekly_test` | An AI empire weighs its decisions only on the days an empire at peace plans (its weekday, or its day of the month while ai_unmet_monthly holds it), at war too; one decision at m... |

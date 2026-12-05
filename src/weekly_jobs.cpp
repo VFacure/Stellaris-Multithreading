@@ -105,6 +105,6 @@ void read_jobs_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
 }
 smt::ActivityCounter jobs_activity{"weekly_jobs", smt::weekly_jobs,
                                    {{smt::activity_work, "colony job passes held to the weekday"},
-                                    {smt::activity_declined, "ran today (the owner's day, a human's, at war)"}},
+                                    {smt::activity_declined, "ran today (the owner's day, a human's, a war kept daily)"}},
                                    &read_jobs_activity};
 }

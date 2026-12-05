@@ -107,7 +107,7 @@ easier or harder without anyone noticing, so none of them changes, in code or in
 reads clean:
 
 - **The AI cadence:**
-  - `weekly_ai`, `ai_unmet_monthly`, `weekly_jobs`, `research_cadence`;
+  - `weekly_ai`, `ai_unmet_monthly`, `weekly_jobs`, `research_cadence`, `war_front_cadence`;
   - `pulse_spread`, `ai_threat_day_cache`, `ai_ship_regen_weekly`.
   - `ai_decisions_weekly`.
 - **The AI's caches and fixes:**

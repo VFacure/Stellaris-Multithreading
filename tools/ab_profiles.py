@@ -12,7 +12,8 @@ profiles are made from the installed file and must be made again after a new bui
 
 The suspect groups are the features that can touch AI war, peace and fleets (research/private/AI Fleet Audit
 2026-12-02.md ranks them): diplomacy on threads, the AI weight cache, the three war-declaration fixes, the threat cache
-with the pulse spread, the weekly AI cadence, the fleet ceiling, and idle fleets sleeping. A group whose features are all
+with the pulse spread, the weekly AI cadence, the war fronts that hold empires at war to it, the fleet ceiling, and
+idle fleets sleeping. A group whose features are all
 already off in the installed file is reported and not written.
 
 profiles.json lists each profile's file, the features it turns off and its SHA-256, for the swap script to check.
@@ -32,6 +33,7 @@ SUSPECTS = {
     'off_war_fixes': ['ai_war_plan_check', 'ai_opportunist_wars', 'ai_war_distance'],
     'off_threat_pulse': ['ai_threat_day_cache', 'pulse_spread'],
     'off_weekly_ai': ['weekly_ai', 'ai_unmet_monthly'],
+    'off_war_front': ['war_front_cadence'],
     'off_fleet_ceiling': ['fleet_ceiling'],
     'off_fleet_hibernate': ['fleet_hibernate', 'lod_cold_regions'],
 }

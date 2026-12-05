@@ -10,7 +10,8 @@
 // - its fleet has nothing to move: the bit of the fleet's flag word that fleet movement tests before it does any
 //   work is clear (tools/fleet_hibernate.py reads the offset and the bit);
 // - the ship is at its hull, armor and shield caps (ship_daily.hpp);
-// - its owner is an AI empire, at peace, on an off day of its week, in single player: ai_cadence_skip (weekly_ai.hpp).
+// - its owner is an AI empire, not kept daily by a war (at peace, or with war_front_cadence at war without a front), on
+//   an off day of its week, in single player: ai_week_off_day (weekly_ai.hpp).
 //
 // A sleeping ship skips two per-ship daily routines and runs them on its owner's weekday, the day the weekly AI plans:
 // - task 101's daily self-update (regen rates, drive cooldown flags, expired timed entries, then experience);

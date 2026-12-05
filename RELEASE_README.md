@@ -85,7 +85,8 @@ All of it is on by default, except what says "off by default" below. Each one is
 
 **The AI thinks less often**
 - Each AI empire plans once a week, on its own day of the week, instead of every day. An empire at war still plans
-  daily, and so does your empire.
+  daily while the war reaches it (a battle, or fleets across a border with another empire at war, in the last 30
+  days, or a war joined in that time), and your empire always plans daily.
 - An AI empire that has not met any human player plans once a month.
 - AI colonies reshuffle jobs once a week, and AI research speed is recomputed weekly.
 - The monthly and yearly "pulse" checks that mods and the game use are spread across the month and the year for AI

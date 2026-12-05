@@ -128,7 +128,8 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 
 | Setting | What it changes | How it helps |
 |---|---|---|
-| `weekly_ai` | Each AI empire plans on its own day of the week instead of every day. Empires at war, and your empire, still plan daily. | Spreads the heaviest AI work across the week. |
+| `weekly_ai` | Each AI empire plans on its own day of the week instead of every day. Empires fighting a war, and your empire, still plan daily. | Spreads the heaviest AI work across the week. |
+| `war_front_cadence` | An AI empire at war plans daily only while the war reaches it: one of its fleets fights, or meets another empire at war across a border, or it joined a war, in the last 30 days. Otherwise it keeps the rhythm of an empire at peace, for planning, jobs, research and idle ships. | Long wars with no fighting stopped the weekly savings for every empire in them; late in a big game that is most of them. |
 | `ai_unmet_monthly` | An AI empire that has not met any human player plans once a month. | Far-away empires stop costing a planning pass every week. |
 | `weekly_jobs` | AI colonies reassign jobs on their empire's weekday. | Job shuffling, a large daily cost, runs a seventh as often for the AI. |
 | `research_cadence` | Holds an AI empire's research speed between its weekdays. | Nothing on Stellaris 4.6: the game itself recomputes research speed only once a month. |
@@ -139,7 +140,7 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `ai_decisions_weekly` | An AI empire weighs its decisions only on the days an empire at peace plans (its weekday, or once a month if it has not met you), at war too. It still enacts at most one decision each time. | Weighing every decision on every planet, a large script cost in modded games, stops running daily for empires at war. |
 | `ai_threat_day_cache` | The AI's system threat sums are kept for the day, for AI empires only. | Threat estimates stop being recomputed for every decision. |
 | `ai_ship_regen_weekly` | A full-strength AI ship out of combat refreshes its repair rates weekly. | Thousands of idle ships stop recomputing a rate they cannot use. |
-| `fleet_hibernate` | Idle AI fleets sleep: a full-strength ship of an AI fleet at peace, with nothing to move and out of combat, runs its daily update and repair on its empire's weekday. Any move, battle, damage or war wakes it that day; your ships never sleep. A drive cooldown or timed effect on such a ship can end up to six days late. | Big AI navies sitting in port stop costing a full update every day. |
+| `fleet_hibernate` | Idle AI fleets sleep: a full-strength ship of an AI fleet at peace (or in a war with no front), with nothing to move and out of combat, runs its daily update and repair on its empire's weekday. Any move, battle, damage or war wakes it that day; your ships never sleep. A drive cooldown or timed effect on such a ship can end up to six days late. | Big AI navies sitting in port stop costing a full update every day. |
 | `mega_afford_cache` | One AI megastructure placement search asks each affordability question once. | Cuts a search that repeated the same check for every candidate system. |
 | `fleet_intel_cache` | One fleet automation search answers intel lookups from tables built once. | Nothing on Stellaris 4.6: automated fleets' searches no longer ask that lookup. |
 | `income_target_rounds` | The AI's income target loop counts its later rounds instead of running them; the result is the engine's own. | Same answer, a fraction of the work. |

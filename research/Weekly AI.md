@@ -164,6 +164,13 @@ country's war count at `+0x303c` is not zero.
 later one) treats it as daily. The date part of the decision is still fixed all day; the war part changes the day a
 war starts or ends. A caller that needs one decision for a whole day takes it once and keeps it (the project was told).
 
+**Narrowed to a live front (feature `war_front_cadence`).** The war part now goes through `war_keeps_daily()`. With
+the feature on, an AI empire at war keeps the daily rhythm only while it has a front: one of its fleets in combat, or
+a fleet across a border with another empire at war (its fleet in that empire's system, or that empire's fleet in
+its system), within the last `war_front_hold_days`, or a war joined within them. One pass over the fleet registry a
+day decides it for every gate (`src/war_front.hpp`), so the answer is still fixed for the day, apart from a war
+joined during the day, which makes the empire daily at once.
+
 ## Layer 2: the country economy recompute is not daily
 
 `SUpdateCountryDontReadOthersParallel<0>` (kernel `0x1844810`) is reached through the parallel-for poster `0x1831540`,

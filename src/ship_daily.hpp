@@ -30,8 +30,15 @@ bool ship_daily_routines_match(const unsigned char* base, const ShipDailyLayout&
 void configure_ship_daily(const unsigned char* base, const WeeklyAiLayout& weekly, const ShipDailyLayout& layout,
                           std::uint64_t features) noexcept;
 
-// The engine's test that picks SHIP_EXP_GAIN_COMBAT, and the ship's fleet as the engine looks it up (the null
-// fleet for a stale id). Exposed for the tests.
+// The engine's combat test on a fleet, the one that picks SHIP_EXP_GAIN_COMBAT: the fleet's combat record has
+// participants and its combat flag is set. Also read by the war front pass (war_front.hpp) on its own binding.
+inline bool fleet_in_combat(const unsigned char* fleet, const ShipDailyLayout& layout) noexcept {
+    const auto* combat = *reinterpret_cast<const unsigned char* const volatile*>(fleet + layout.fleet_combat);
+    return combat && *reinterpret_cast<const volatile std::int32_t*>(combat + layout.combat_count) != 0 &&
+           *reinterpret_cast<const volatile std::int32_t*>(fleet + layout.fleet_combat_flag) != 0;
+}
+// The same test on configure_ship_daily's binding, and the ship's fleet as the engine looks it up (the null fleet for a
+// stale id). Exposed for the tests.
 const unsigned char* ship_fleet(const unsigned char* ship) noexcept;
 bool fleet_in_combat(const unsigned char* fleet) noexcept;
 bool ship_at_full_strength(const unsigned char* ship) noexcept;

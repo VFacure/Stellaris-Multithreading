@@ -35,15 +35,25 @@ constexpr bool cadence_day(std::uint32_t country_id, std::int32_t day, std::uint
 // the id is stale or the registry does not exist yet.
 const unsigned char* country_by_id(const unsigned char* base, const WeeklyAiLayout& layout, std::uint32_t id) noexcept;
 
-// The pure decision: true when `country` is AI-controlled, at peace, and today is not its weekday. Answers false for a
-// human country, an AI at war (it keeps its daily response), an unknown day, a null country, an unarmed feature, or a
-// session that reads as multiplayer. Every weekly gate (the planner here, the job pass in weekly_jobs.hpp) asks this.
+// The war part of every weekly gate: true when `country` is at war (the engine's is_at_war) and keeps the daily rhythm
+// today. Without a war test every war does; with feature war_front_cadence, only a war with a live front (war_front.hpp).
+bool war_keeps_daily(const void* country) noexcept;
+// Sets the test war_keeps_daily asks for a country at war; null: every war keeps the daily rhythm. Call before any hook
+// that asks ai_cadence_skip is enabled.
+using WarDailyTest = bool (*)(const unsigned char* country) noexcept;
+void set_war_daily_test(WarDailyTest test) noexcept;
+
+// The pure decision: true when `country` is AI-controlled, not kept daily by a war (war_keeps_daily), and today is not
+// its weekday. Answers false for a human country, an AI whose war keeps it daily (its daily response), an unknown day, a
+// null country, an unarmed feature, or a session that reads as multiplayer. Every weekly gate (the planner here, the job
+// pass in weekly_jobs.hpp) asks this.
 // The seam with the per-country split: his parallel pre-pass may call this, read-only, from any thread.
 // The date part is fixed for the whole day. The war part changes when a war starts or ends during the day, so a caller
 // that needs one decision for the whole day takes it once and keeps it.
 bool ai_cadence_skip(const void* country) noexcept;
 // An AI country (any type, never one a human controls), single player, on an off day of its WEEK, whatever the unmet
-// cadence says; at peace unless allow_war. For per-ship state that must refresh weekly (fleet_hibernate.hpp).
+// cadence says; not kept daily by a war (war_keeps_daily) unless allow_war. For per-ship state that must refresh weekly
+// (fleet_hibernate.hpp).
 bool ai_week_off_day(const void* country, bool allow_war) noexcept;
 
 // Binds the predicate to the running image (features weekly_ai and weekly_jobs). Call once, before any hook that asks

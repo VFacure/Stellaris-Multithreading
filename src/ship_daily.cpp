@@ -58,10 +58,7 @@ const unsigned char* ship_fleet(const unsigned char* ship) noexcept {
     return load<const unsigned char*>(image + bound.null_fleet_rva);
 }
 
-bool fleet_in_combat(const unsigned char* fleet) noexcept {
-    const auto* combat = load<const unsigned char*>(fleet + bound.fleet_combat);
-    return combat && load<std::int32_t>(combat + bound.combat_count) != 0 && load<std::int32_t>(fleet + bound.fleet_combat_flag) != 0;
-}
+bool fleet_in_combat(const unsigned char* fleet) noexcept { return fleet_in_combat(fleet, bound); }
 
 bool ship_at_full_strength(const unsigned char* ship) noexcept {
     // Repair caps hull at its maximum, and armor and shields at their maximum times a ratio. A ratio above one would
@@ -137,6 +134,6 @@ smt::ActivityCounter exp_activity{"ship_exp_idle", smt::ship_exp_idle,
                                   &read_exp_activity};
 smt::ActivityCounter regen_activity{"ai_ship_regen_weekly", smt::ai_ship_regen_weekly,
                                     {{smt::activity_work, "regen recomputations held to the weekday"},
-                                     {smt::activity_declined, "run by the engine (damaged, combat, the weekday, a human's)"}},
+                                     {smt::activity_declined, "run by the engine (damaged, combat, the weekday, a human's, a war kept daily)"}},
                                     &read_regen_activity};
 }

@@ -40,6 +40,23 @@ All three are exact: the numbers are the engine's.
   The relay now records the engine caller for its thread, and every feature reads its caller through
   `engine_caller`. With the clock off (the default) nothing changes.
 
+- **Wars no longer switch off the weekly AI (`war_front_cadence`, on by default).**
+  - **What the big-galaxy run showed.** With 1.4, an 800-star game with 63 mods ran about 32% faster per game day than
+    without the extension from 2201 to 2249, and only 2% to 10% faster from 2255 to 2262. Wars spread, and every AI
+    empire in any war went back to daily planning, daily job passes and daily ship updates. From 2250 to 2262, the
+    planning days taken for a war grew from 5% to 25%.
+  - **Now.** An AI empire at war stays daily only while the war reaches it: one of its fleets is in combat, one of its
+    fleets is in the space of another empire at war (or such a fleet is in its space), either within the last 30
+    days, or it joined a war in the last 30 days. Otherwise it keeps the rhythm of an empire at peace. One pass
+    over the fleets a day decides it, for the planner, the job pass, the ship regen, idle fleets sleeping and the
+    research cadence alike.
+  - **The AI fights as before.** An empire whose fleet fights, or that meets another empire at war across a border,
+    is daily from the next day; a war joined during the day makes it daily at once. A loaded game counts every
+    war as just joined.
+  - It changes the simulation, so it is its own setting: `war_front_cadence = off` keeps every empire at war daily.
+  - Proof: `tests/war_front_test.cpp` (130 days of scripted wars, eight threads asking at once). Not yet run in the
+    game.
+
 - **The script watch names events, and sees past them (`script_watch`).**
   - Every report named its events "(unnamed)" on 4.6: the event's id is the engine's own string type, and the watch
     read it at the wrong place. Each event, and its mod, is named again.
