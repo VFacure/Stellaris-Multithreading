@@ -87,8 +87,6 @@ int main() {
         check((build->logistics_class_cache.class_routine.size!=0)==((build->features&smt::logistics_class_cache)!=0),"logistics class cache routines iff offered");
         check((build->path_cache.request.size!=0)==((build->features&(smt::path_day_cache|smt::cursor_eta_throttle))!=0),"path cache routines iff offered");
         check((build->galaxy_offscreen.prepare.size!=0)==((build->features2&smt::bit(smt::Feature2::galaxy_offscreen_skip))!=0),"galaxy off-screen routines iff offered");
-        check((build->frame_day_batch.tick_runner.size!=0)==((build->features2&smt::bit(smt::Feature2::frame_day_batch))!=0),"frame day batch routines iff offered");
-        check(!(build->features2&smt::bit(smt::Feature2::frame_day_batch)) || (build->features&smt::tick_batch),"frame day batch only with tick_batch");
         check((build->spam_guard.ethics.entry.size!=0)==((build->features2&smt::bit(smt::Feature2::spam_guard))!=0),"spam guard routines iff offered");
         check(!(build->features2&smt::bit(smt::Feature2::spam_guard)) || build->weekly_ai.game_state_global_rva!=0,"spam guard only with the game day of weekly AI");
         check((build->scripted_trigger_cache.evaluate.size!=0)==((build->features2&smt::bit(smt::Feature2::scripted_trigger_cache))!=0),"scripted trigger evaluation iff offered");
@@ -301,13 +299,6 @@ int main() {
           current->galaxy_offscreen.refresh_offset==0x93b && current->galaxy_offscreen.margin_px==256,
           "4.6.0 galaxy off-screen skip: the prepare, the update's run and its two continuations");
     check(prototype->galaxy_offscreen.prepare.size==0,"4.4.6 has no galaxy off-screen skip");
-    check(current->frame_day_batch.tick_runner.rva==0x1dc7a0 && current->frame_day_batch.idler_frame.rva==0x3ce320 &&
-          current->frame_day_batch.per_frame.rva==0xa321e0 && current->frame_day_batch.after_run.rva==0xa31f10 &&
-          current->frame_day_batch.idler_global_rva==0x3341140 && current->frame_day_batch.idler_vtable_rva==0x2588648 &&
-          current->frame_day_batch.after_run_slot==0x118 && current->frame_day_batch.session_offset==0x140 &&
-          current->frame_day_batch.state_day_offset==0xc4 && current->frame_day_batch.budget_ms==100,
-          "4.6.0 frame day batch layout");
-    check(prototype->frame_day_batch.tick_runner.size==0,"4.4.6 has no frame day batch");
     const auto& ethics=current->spam_guard.ethics;
     check(ethics.caller.rva==0x7bdd90 && ethics.caller.size==4123 && ethics.entry.rva==0x48b8f0 && ethics.entry.size==1443 &&
           ethics.pass.rva==0x48b8b0 && ethics.pass.size==51 && ethics.entry_site==0x7bec8b && ethics.entry_resume==0x7bec90 &&

@@ -172,7 +172,6 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | Setting | What it changes | How it helps |
 |---|---|---|
 | `tick_batch` | At the fastest speed, each frame runs the game ticks up to the next AI or day tick instead of two. | More simulation per frame. |
-| `frame_day_batch` | At the fastest speed, a frame runs ticks up to the next day boundary before it draws, so each day reaches the interface once. | The interface pass, about half the main thread's day, runs once per day instead of twice. |
 | `render_cap` | While the game runs, the screen redraws at most 10 times a second. Paused it draws at full speed. | More of each second goes to the simulation. |
 | `galaxy_offscreen_skip` | Systems outside the visible part of the galaxy map are not prepared until you scroll to them. | Big galaxies cost less to draw. |
 | `tooltip_cache` | A tooltip's text is kept while nothing it shows could have changed. | Hovering stops rebuilding tooltips every frame. |

@@ -160,8 +160,6 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'megastructure affordability: the engine CanAfford behind the per-search cache, two threads' "$out\mega_afford_cache_test.exe" @($BuildId, "$FixtureDirectory\mega_afford_cache.bin") 'mega_afford_cache'
     # Tick batching: fixture from tools\tick_batch.py --fixture.
     Invoke-RecordedTest 'tick batching: the engine CheckTick, plain and hooked, at every speed' "$out\tick_batch_test.exe" @($BuildId, "$FixtureDirectory\tick_batch.bin") 'tick_batch'
-    # Frame day batch: tick_batch's fixture (the engine CheckTick); tools\frame_day_batch.py checks the routines.
-    Invoke-RecordedTest 'frame day batch: one GUI pass a day at the fastest speed, the engine CheckTick behind tick_batch, order and AI commands kept, budget and refusals' "$out\frame_day_batch_test.exe" @($BuildId, "$FixtureDirectory\tick_batch.bin") 'frame_day_batch'
     # Spam guard: fixture from tools\spam_guard.py --fixture (the engine ethics repair and its recount).
     Invoke-RecordedTest 'spam guard: heavy valid use never trips, spam is cut to its budget then lifted by an input change, a goal or a load; the engine ethics repair unchanged when it converges, cut after 64 passes when it spins' "$out\spam_guard_test.exe" @($BuildId, "$FixtureDirectory\spam_guard.bin") 'spam_guard'
     # Script watch: synthetic events, the report, the mod index and the overhead; the engine routines are proven by

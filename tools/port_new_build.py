@@ -106,7 +106,7 @@ FEATURE_SECTIONS = {
     'piece_diplomacy': ['country_write_watch', 'split_enablers', 'weekly_ai', 'game_epoch'],
     'piece_detection': ['country_write_watch', 'split_enablers', 'weekly_ai', 'game_epoch'],
     'ships_monthly': ['ships_monthly', 'split_enablers', 'weekly_ai', 'game_epoch'],
-    'frame_day_batch': ['frame_day_batch', 'tick_batch'], 'spam_guard': ['spam_guard', 'weekly_ai', 'game_epoch', 'defines'],
+    'spam_guard': ['spam_guard', 'weekly_ai', 'game_epoch', 'defines'],
 }
 
 # Each feature tool's fixture mode: (tool, convention). `A`: --exe E --fixture <manifest> --output <dir>;
@@ -605,7 +605,7 @@ DISCOVERY_SECTION = {'ai_code_patches': 'code_patches', 'fleet_kernels': 'fleet_
                      'heap_swap': 'mimalloc_heap', 'threat_cache': 'ai_threat_day_cache'}
 # Check modes (--exe --manifest [extra]): each re-derives its facts and exits non-zero on a difference.
 CHECK_TOOLS = {'ai_cadence': ['--output', '{out}/ai_cadence_discovery.json'], 'ai_update_caches': [], 'ai_weight_cache': [],
-               'ai_decisions_weekly': [], 'engine_task_threads': [], 'colony_monthly_batch': [], 'flag_scan': [], 'frame_day_batch': [], 'game_epoch': [],
+               'ai_decisions_weekly': [], 'engine_task_threads': [], 'colony_monthly_batch': [], 'flag_scan': [], 'game_epoch': [],
                'modifier_cascade_gate': [], 'modifier_coalesce': ['--output', '{out}/modifier_coalesce_discovery.json'],
                'save_format': [], 'save_sections': [],
                'save_writer': [], 'spam_guard': [], 'spam_loops': [], 'fleet_ceiling': [], 'split_enablers': [], 'ships_monthly': [], 'verify_research_cadence': [],

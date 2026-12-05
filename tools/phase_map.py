@@ -20,8 +20,9 @@ hash-checked too). Each phase is found from routines the manifest already review
   update's direct callees (its parallel-for launchers), and by more than twice as many as any other routine.
 - modifiers/flush, script/events, fleets/paths, textures, save: colony_monthly_batch.flush,
   script_watch.event_trigger, path_cache.request, asset_read_ahead.texture_load and save_sections.writer.
-- frame/idler, frame/gui: the in-game idler's frame and its per-frame slot (frame_day_batch.idler_frame, .per_frame), both
-  reached through the idler's vtable only.
+- frame/idler, frame/gui: slots +0x58 and +0x110 of the in-game idler's vtable (the section's `idler_vtable_rva`): the
+  idler's frame and its per-frame routine, which calls CheckTick (tick_batch.check_tick) directly, once. Both are
+  reached through the vtable only.
 - frame/draw: the one routine RenderFrame (render_cap.render_frame) calls: the framework's draw of a frame, run once per
   drawn frame. RenderFrame itself is not a phase: the tick asks it about 225,000 times a game day whether a frame is due.
 
@@ -69,8 +70,6 @@ REVIEWED = {
     'fleets/paths': 'path_cache.request',
     'textures': 'asset_read_ahead.texture_load',
     'save': 'save_sections.writer',
-    'frame/idler': 'frame_day_batch.idler_frame',
-    'frame/gui': 'frame_day_batch.per_frame',
 }
 SOURCE_FILES = {'day/fleets': 'fleet.cpp', 'day/wars': 'war.cpp', 'day/galactic_community': 'galactic_community.cpp'}
 ORDER = ('tick', 'tick/micro', 'tick/ai', 'tick/day', 'day/countries', 'day/country_pulses', 'day/jobs', 'day/fleets',
@@ -78,6 +77,8 @@ ORDER = ('tick', 'tick/micro', 'tick/ai', 'tick/day', 'day/countries', 'day/coun
          'script/events', 'fleets/paths', 'textures', 'save', 'frame/idler', 'frame/gui', 'frame/draw')
 LAUNCHERS = 16
 MAGIC = b'SMTPHM01'
+# The in-game idler's vtable slots: its frame and its per-frame routine.
+FRAME_SLOT, PER_FRAME_SLOT = 0x58, 0x110
 
 
 def entry_owners(manifest, rva):
@@ -99,6 +100,21 @@ def routine_at(manifest, path):
     for part in path.split('.'):
         node = node[part]
     return int(node['rva'], 16)
+
+
+def idler_routines(binary, manifest, code):
+    """The in-game idler's frame and per-frame routine: slots FRAME_SLOT and PER_FRAME_SLOT of the vtable at the
+    section's idler_vtable_rva. The per-frame routine must call CheckTick (tick_batch.check_tick) directly, once."""
+    held = manifest.get('phase_map', {}).get('idler_vtable_rva')
+    if not held:
+        raise SystemExit('frame/idler: the phase_map section needs idler_vtable_rva, the in-game idler\'s vtable')
+    vtable, image = int(held, 16), binary.pe.OPTIONAL_HEADER.ImageBase
+    frame, per_frame = (struct.unpack('<Q', binary.read(vtable + slot, 8))[0] - image for slot in (FRAME_SLOT, PER_FRAME_SLOT))
+    check_tick = routine_at(manifest, 'tick_batch.check_tick')
+    count = [target for _, target in code.callees(per_frame)].count(check_tick)
+    if count != 1:
+        raise SystemExit(f'frame/gui: the idler\'s per-frame routine {per_frame:#x} calls CheckTick {count} times (expected 1)')
+    return frame, per_frame
 
 
 def describe(binary, rva):
@@ -181,6 +197,7 @@ def discover(binary, manifest):
     calls, jumps = direct_calls(binary, text_rva, text)
     code = Code(binary)
     found = {name: routine_at(manifest, path) for name, path in REVIEWED.items()}
+    found['frame/idler'], found['frame/gui'] = idler_routines(binary, manifest, code)
     tick, day = found['tick'], found['tick/day']
     # The AI update: the turn tick's one callee that calls the country AI constructor.
     constructor = routine_at(manifest, 'weekly_ai.country_ai_constructor')

@@ -178,16 +178,6 @@ spend less time per frame while you have fleets selected. It changes no save and
 in `stellaris_mt.ini`. A live test should watch that a selected fleet's route line follows a new order at once, and
 that a moving fleet's line never trails it for more than a moment.
 
-## Second-word bit 24: one GUI pass a game day at the fastest speed
-
-`frame_day_batch` is on by default. At the fastest speed a frame ran half a day of ticks, then the whole GUI pass and
-the draw; now it runs the rest of the day first, so the GUI and the draw run once a game day. A day that takes longer
-than 100 ms keeps two GUI passes, as before. Other speeds and the paused game are unchanged. In the profile, expect the
-main thread's GUI share to fall and the seconds per game day at the fastest speed to drop
-(`tools/hotspot_compare.py` splits the frame by call). It changes no save. Roll back by turning it off in
-`stellaris_mt.ini`. A live test should watch that pause, the speed buttons, clicks and event pop-ups still answer at
-once at the fastest speed, and that pausing on an event or a message still stops the game within a day of it.
-
 ## Second-word bit 26: engine work that repeats without getting anywhere
 
 `spam_guard` is on by default.

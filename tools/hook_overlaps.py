@@ -62,7 +62,6 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("weekly_jobs",), "weekly_jobs.daily_jobs"),
     (("weekly_ai",), "weekly_ai.planner"),
     (("tick_batch",), "tick_batch.check_tick"),
-    (("frame_day_batch",), "frame_day_batch.tick_runner"),
     # The spam guard: each guarded operation's entry and its per-pass routine.
     (("fleet_ceiling",), "fleet_ceiling.queue_add_routine"),
     (("script_watch",), "script_watch.event_trigger"), (("script_watch",), "script_watch.event_run"),

@@ -14,7 +14,7 @@ them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which t
 `smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every
 feature at once, install without a double detour or an overlapping write.
 
-On 4.6.0 (4_6_0_6b23d65a) 66 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
+On 4.6.0 (4_6_0_6b23d65a) 65 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
 bit is the power of two inside its word. The lane column names the work lane that built the feature. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
@@ -77,7 +77,6 @@ bit is the power of two inside its word. The lane column names the work lane tha
 | `galaxy_offscreen_skip` | 2 | 21 | on | lane 2 | standalone passed | disabled | `galaxy_offscreen_test` | A galaxy map system entry that is due but projects outside the viewport is neither prepared nor updated; it is refreshed with the engine's own refresh byte when it comes back on... |
 | `path_keep_days` | 2 | 22 | on | lane 2 | standalone passed | disabled | `path_cache_test` | A kept AI fleet path lasts across days until something the galaxy search reads changes (its parameters, the owner's path tables and intel, the relations, the storms, hyperlanes... |
 | `route_line_throttle` | 2 | 23 | on | lane 2 | standalone passed | disabled | `path_cache_test` | The route line of each of the player's selected fleets, asked for every drawn frame, is kept for 250 ms on the GUI thread and drawn again; the line can lag the fleet by that lon... |
-| `frame_day_batch` | 2 | 24 | on | lane 2 | standalone passed | disabled | `frame_day_batch_test` | At the fastest speed, a frame runs its batches of ticks up to the next day boundary before its one GUI pass and draw, at most 100 ms of them: a day reaches the GUI once instead... |
 | `freed_block_guard` | 2 | 25 | off (observer) | lane 2 | standalone passed | disabled | `block_guard_test` | Diagnostic for the modded load crash: every freed mimalloc block is watched. |
 | `spam_guard` | 2 | 26 | on | lane 2 | standalone passed | disabled | `spam_guard_test` | The spam guard: an engine operation that repeats far beyond its normal rate without reaching its goal is cut to the fewest passes a day that keep it working, else to one run eve... |
 | `fleet_ceiling` | 2 | 27 | on | lane 2 | standalone passed | disabled | `fleet_ceiling_test` | The fleet ceiling: a country using the configured naval capacity or more (4,000 by default) can start no new military ship, whoever orders it, the player or the AI; its existing... |

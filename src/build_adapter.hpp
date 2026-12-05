@@ -597,20 +597,6 @@ struct ShipsMonthlyLayout {
 // entry by a naked counting hook (hash-checked whole). tools/game_epoch.py proves both. Empty when not offered.
 struct GameEpochLayout { Routine load_key; Routine new_game; };
 
-// Frame day batch (feature frame_day_batch; frame_day_batch.hpp): the tick runner (hooked at its
-// entry), the idler frame that calls it from its one site and then the idler's slot +0x118, the in-game idler's
-// per-frame slot (where CheckTick runs) and that slot +0x118, all hash-checked whole; the in-game idler's global and
-// vtable and the three slots; the idler's session pointer; the game state's day counter; the time budget of a frame's
-// extra rounds. CheckTick and the other globals are tick_batch's. tools/frame_day_batch.py proves them. Empty when not
-// offered.
-struct FrameDayBatchLayout {
-    Routine tick_runner; Routine idler_frame; Routine per_frame; Routine after_run;
-    std::uintptr_t idler_global_rva=0, idler_vtable_rva=0;
-    std::uint32_t frame_slot=0, per_frame_slot=0, after_run_slot=0;
-    std::size_t session_offset=0, state_day_offset=0;
-    std::uint32_t budget_ms=0;
-};
-
 // Spam guard (feature spam_guard, second mask word; spam_guard.hpp): each guarded operation's routines and reviewed
 // sites, proven by tools/spam_guard.py. The ethics repair: the routine that holds its call site (hash-checked, not
 // hooked), the repair and the recount it calls once per pass (both hooked, both hash-checked), each reviewed call site
@@ -776,7 +762,6 @@ struct BuildAdapter {
     ShipsMonthlyLayout ships_monthly;
     SaveSectionsLayout save_sections;
     GameEpochLayout game_epoch;
-    FrameDayBatchLayout frame_day_batch;
     SpamGuardLayout spam_guard;
     // Since 4.6.1 the economic container pass skips an item whose id is not live in the engine's id table (a global
     // array pointer and its count); 0 on builds without the check.
