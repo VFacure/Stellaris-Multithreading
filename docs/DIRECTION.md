@@ -41,6 +41,9 @@ choice is not covered here, pick what serves these goals, and say which line you
 - **Every feature must pay for itself.** Each feature is surgery on the engine, redone at every game update. A
   feature that saves under 0.5 ms per game day in the late game is cut (safety guards are judged on what they
   prevent). Removal is confirmed with a short-burst test first. Fewer, bigger features beat many small ones.
+- **Draw only what is seen.** What the GPU must draw in observer mode hardly changes between 2201 and 2377. If low
+  graphics saves far more time late than early, the engine is preparing off-screen objects, and that is engine work to
+  cut. The low/high, early/late graphics matrix in the bench answers this.
 - **Enabled is not the same as working.** A feature that is on must show its work in the engine log. A feature that
   is on and does nothing is a defect.
 
