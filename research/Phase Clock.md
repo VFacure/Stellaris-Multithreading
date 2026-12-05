@@ -153,6 +153,18 @@ The executable carries Paradox's own tick timer, and it is not a substitute for 
 phase:
 - **The checks.** The routine must hold its reviewed bytes. Each call site's caller must hold its reviewed bytes, and
   the site must still be `call rel32` to the routine.
+  - **Beneath our own patches.** Features write inside routines the clock times: `ship_step_skip` puts two runs in
+    the micro update (`tick/micro`). Every range the DLL writes into code goes through `apply_live_patches`, which
+    records it with its before- and after-image until it is put back (`src/code_patch.hpp`). A routine or caller passes
+    when every recorded range inside it still holds the after-image we wrote, and putting their before-images back
+    gives the reviewed hash. Any other byte, ours included once someone else changes it, still fails. The order the
+    features install in does not matter, and the start-up line counts the routines and callers read this way.
+  - A range of ours in an entry's first 16 bytes moves that phase to its call sites (the detour library would copy the
+    range into its trampoline), and a site under a range of ours is left out. `tools/hook_overlaps.py` refuses both
+    layouts statically, and it fails when a feature writes inside a routine the clock checks without the install test
+    writing it too (`CLOCK_COVERED`).
+  - Before this, the clock checked the bare reviewed bytes. With `ship_step_skip` on (1.4.4, runs H and I) it left
+    `tick/micro` out: 19 of 21 phases armed instead of 20.
 - **Where the span goes.** The manifest's `entry_owner` decides it, not the features that happen to run. Runs A and B
   therefore use the same instrument.
   - With `entry_owner` empty, the span is a detour on the entry. It goes through the detour library's queue, enabled
@@ -233,6 +245,12 @@ sink writes beside the DLL through `src/dll_files.cpp`.
   and site patches.
   - With `tick`'s routine changed, the clock declines, says why, and leaves no detour and no site behind.
   - With the reviewed code, every phase with a span place is armed, and every entry and site is in place.
+  - With every feature that writes inside the fixture's routines turned on by its real writer (the code patches there,
+    and `ship_step_skip`'s and `aura_apply_skip`'s runs through their own specs), every phase with a span place is
+    still armed, no site is left out, and everything goes back to the reviewed bytes on restore.
+  - Beside them: a byte not ours in `tick/micro` leaves it out; a range of ours in `modifiers/flush` that someone else
+    changed leaves it out; a range of ours on `tick/year`'s entry moves it to its call site; a range of ours on a call
+    site of `script/events` leaves that site out; a range of ours in a caller of `fleets/paths` is read beneath.
   - Game days close through the real `tick` and `tick/day` entries (detour, thunk, relay, trampoline), one CSV row per
     day with both phases' time and calls.
   - The sites go back to their reviewed bytes.

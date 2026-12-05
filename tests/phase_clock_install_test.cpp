@@ -11,13 +11,25 @@
 //     MH_ApplyQueued and apply_phase_clock_sites;
 //   - game days close through the real `tick` and `tick/day` entries (detour, thunk, relay, trampoline): the CSV gets one
 //     row per closed day, with both phases' time and calls;
-//   - the sites go back to their reviewed bytes on restore.
+//   - the sites go back to their reviewed bytes on restore;
+//   - with every feature that writes inside a phase routine or a site's caller turned on as SMT_Initialize turns it on
+//     (the reviewed code patches through the patch writer; ship_step_skip's and aura_apply_skip's runs through their own
+//     specs and the mid-hook writer), every phase with a span place is still armed and no site is left out: the clock
+//     reads those routines beneath this DLL's own ranges (code_patch.hpp). tools/hook_overlaps.py fails when another
+//     feature writes there (CLOCK_COVERED), so this list cannot fall behind;
+//   - beside them, a byte that is not ours still leaves its phase out (one in tick/micro outside our runs; one inside a
+//     run of ours in a caller, which leaves that caller's sites out), a range of ours on an entry's first bytes moves
+//     that phase to its call sites, and a range of ours on a call site leaves that site out.
 // `tick` and `tick/day` are driven through their real prologues: on both builds each opens with one 5-byte instruction
 // that stores a register in its caller's shadow space, so the trampoline resumes at routine+5, where the test writes a
 // jump to a stand-in body (the test checks that prologue first). The game is not launched.
+#include "aura_apply_skip.hpp"
 #include "build_adapter.hpp"
+#include "code_patch.hpp"
+#include "mid_hook.hpp"
 #include "phase_clock.hpp"
 #include "phase_clock_install.hpp"
+#include "ship_step_skip.hpp"
 #include "MinHook.h"
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -27,6 +39,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -109,6 +122,65 @@ void resume_into(const std::vector<unsigned char>& original, unsigned char* rout
     FlushInstructionCache(GetCurrentProcess(), at, 12);
 }
 
+// The fixture routine that holds [rva, rva + length) whole, or 0.
+std::uint32_t holder(std::uintptr_t rva, std::uint32_t length) {
+    for (const auto& [begin, code] : fixture)
+        if (rva >= begin && rva + length <= begin + code.size()) return begin;
+    return 0;
+}
+
+// The features whose written ranges lie inside the fixture's routines (phase routines and site callers), written into
+// `base` as SMT_Initialize writes them.
+struct FeaturesOn {
+    std::vector<smt::LivePatch> patches;      // the reviewed code patches
+    smt::MidHook hooks[smt::ship_step_skip_runs + smt::aura_apply_skip_runs]{};
+    std::size_t hook_count = 0;
+    std::uint32_t aura_dispatcher = 0;        // the routine holding aura_apply_skip's runs
+    std::set<std::uint32_t> holders;          // every routine holding a range
+    std::string names;
+};
+FeaturesOn turn_on_features(unsigned char* base, const smt::BuildAdapter& build) {
+    FeaturesOn on;
+    const auto name = [&](const std::string& n) {
+        if (on.names.find(n) == std::string::npos) on.names += (on.names.empty() ? "" : ", ") + n;
+    };
+    for (std::size_t k = 0; k < build.code_patch_count; ++k) {
+        const smt::CodePatch& patch = build.code_patches[k];
+        const std::uint32_t in = holder(patch.site, patch.length);
+        if (!in) continue;
+        check(in == patch.routine.rva, std::string("code patch ") + patch.name + " lies in the routine it names");
+        on.patches.push_back({base + patch.site, patch.length, patch.original, patch.patched});
+        on.holders.insert(in);
+        name(patch.name);
+    }
+    check(on.patches.empty() || smt::apply_live_patches(on.patches.data(), on.patches.size()),
+          "the code patches inside the fixture's routines are written");
+    std::vector<smt::MidHookSpec> specs;
+    const auto inside = [&](const smt::MidSite& run) { return run.length && holder(run.site, run.length) == run.routine.rva; };
+    const smt::ShipStepSkipLayout& ship = build.ship_step_skip;
+    if (ship.micro.size && inside(ship.prepare) && inside(ship.serve)) {
+        smt::MidHookSpec made[smt::ship_step_skip_runs];
+        specs.insert(specs.end(), made, made + smt::ship_step_skip_specs(base, ship, made));
+        on.holders.insert(ship.prepare.routine.rva);
+        on.holders.insert(ship.serve.routine.rva);
+        name("ship_step_skip");
+    }
+    const smt::AuraApplySkipLayout& aura = build.aura_apply_skip;
+    if (aura.dispatcher.size && inside(aura.prepare) && inside(aura.serve)) {
+        smt::MidHookSpec made[smt::aura_apply_skip_runs];
+        specs.insert(specs.end(), made, made + smt::aura_apply_skip_specs(base, aura, made));
+        on.holders.insert(aura.dispatcher.rva);
+        on.aura_dispatcher = aura.dispatcher.rva;
+        name("aura_apply_skip");
+    }
+    check(specs.size() == smt::ship_step_skip_runs + smt::aura_apply_skip_runs,
+          "both offloads of the micro update write their runs inside the fixture's routines on this build");
+    check(smt::prepare_mid_hooks(specs.data(), specs.size(), on.hooks) && smt::apply_mid_hooks(on.hooks, specs.size()),
+          "the mid-routine runs are written");
+    on.hook_count = specs.size();
+    return on;
+}
+
 // The CSV's cells by column name, for each day row.
 std::vector<std::map<std::string, std::string>> csv_rows() {
     std::vector<std::string> text;
@@ -181,6 +253,150 @@ int main(int argc, char** argv) {
         for (const auto& [rva, code] : fixture)
             if (rva != map.phases[tick].routine.rva)
                 check(!std::memcmp(base + rva, code.data(), code.size()), "no site or routine byte is changed");
+    }
+
+    stage = "every feature writing inside a phase routine or a caller is on: every phase with a span place is armed";
+    std::size_t micro = map.count, year = map.count, parallel = map.count;
+    for (std::size_t i = 0; i < map.count; ++i) {
+        if (!std::strcmp(map.phases[i].name, "tick/micro")) micro = i;
+        if (!std::strcmp(map.phases[i].name, "tick/year")) year = i;
+        if (!std::strcmp(map.phases[i].name, "parallel_for")) parallel = i;
+    }
+    check(micro < map.count && year < map.count && parallel < map.count, "the map has tick/micro, tick/year and parallel_for");
+    smt::PhaseClockInstall on{};
+    FeaturesOn features;
+    {
+        lines.clear();
+        unsigned char* base = make_image();
+        features = turn_on_features(base, *build);
+        check(features.holders.count(map.phases[micro].routine.rva) == 1, "a feature writes inside tick/micro's routine");
+        check(smt::install_phase_clock(base, map, &read_day, &keep_csv, &keep_line, on),
+              "the install arms the clock with " + features.names + " on:\n" + lines);
+        check(on.armed == expected_armed && on.sites_left_out == 0,
+              "armed " + std::to_string(on.armed) + " of " + std::to_string(on.phases) + ", expected " +
+                  std::to_string(expected_armed) + "; sites left out " + std::to_string(on.sites_left_out) + " (" +
+                  features.names + " on)\n" + lines);
+        check(lines.find("left out: " + (expected_left_out.empty() ? std::string("none") : expected_left_out) + ";") !=
+                  std::string::npos && lines.find("not the reviewed code") == std::string::npos,
+              "only the phases with no span place are left out:\n" + lines);
+        std::size_t routines = 0, callers = 0;
+        for (std::size_t i = 0; i < map.count; ++i) {
+            const smt::PhaseEntry& phase = map.phases[i];
+            if (features.holders.count(phase.routine.rva)) {
+                ++routines;
+                check(lines.find(std::string("phase_clock: ") + phase.name + ": its routine holds ") != std::string::npos,
+                      std::string("the log names ") + phase.name + " as checked beneath our ranges:\n" + lines);
+            }
+            if (phase.entry_owner && *phase.entry_owner)
+                for (std::size_t s = 0; s < phase.site_count; ++s) callers += features.holders.count(phase.sites[s].caller.rva);
+        }
+        check(on.routines_beneath == routines && on.callers_beneath == callers && routines > 0,
+              "routines beneath our ranges " + std::to_string(on.routines_beneath) + " (expected " + std::to_string(routines) +
+                  "), callers " + std::to_string(on.callers_beneath) + " (expected " + std::to_string(callers) + ")");
+        check(MH_ApplyQueued() == MH_OK && smt::apply_phase_clock_sites(), "the entries and sites are written beside the features");
+        check(smt::apply_phase_clock_sites(true), "the sites are restored");
+        check(smt::apply_mid_hooks(features.hooks, features.hook_count, true) &&
+                  (features.patches.empty() || smt::apply_live_patches(features.patches.data(), features.patches.size(), true)),
+              "the features' ranges are restored");
+        check(smt::our_ranges_in(base, image_size) == 0, "no range of this image stays recorded once restored");
+        for (std::size_t h = 0; h < features.hook_count; ++h) {
+            const std::uint32_t rva = static_cast<std::uint32_t>(features.hooks[h].site - base), in = holder(rva, features.hooks[h].length);
+            check(!std::memcmp(features.hooks[h].site, fixture[in].data() + (rva - in), features.hooks[h].length),
+                  "each run holds its reviewed bytes again");
+        }
+    }
+
+    stage = "a byte that is not ours keeps its phase out; ranges of ours on an entry, a call site or a caller";
+    {
+        lines.clear();
+        unsigned char* base = make_image();
+        const FeaturesOn again = turn_on_features(base, *build);
+        std::size_t flush = map.count, events = map.count, paths = map.count;
+        for (std::size_t i = 0; i < map.count; ++i) {
+            if (!std::strcmp(map.phases[i].name, "modifiers/flush")) flush = i;
+            if (!std::strcmp(map.phases[i].name, "script/events")) events = i;
+            if (!std::strcmp(map.phases[i].name, "fleets/paths")) paths = i;
+        }
+        check(flush < map.count && events < map.count && paths < map.count, "the map has modifiers/flush, script/events, fleets/paths");
+        const auto at_entry = [&](std::size_t i) { return !map.phases[i].entry_owner || !*map.phases[i].entry_owner; };
+        check(!at_entry(micro) && !at_entry(flush) && !at_entry(events) && !at_entry(paths) && map.phases[flush].site_count &&
+                  map.phases[events].site_count > 1 && map.phases[paths].site_count,
+              "modifiers/flush, script/events and fleets/paths are timed at their call sites");
+        static const std::uint8_t traps[5] = {0xcc, 0xcc, 0xcc, 0xcc, 0xcc};
+        // A range of ours: five int3 bytes at `rva`, written through the patch writer.
+        std::vector<smt::LivePatch> ranges;
+        const auto ours = [&](std::uint32_t rva) {
+            const std::uint32_t in = holder(rva, 5);
+            check(in != 0, "a range of ours inside a fixture routine");
+            ranges.push_back({base + rva, 5, fixture[in].data() + (rva - in), traps});
+            check(smt::apply_live_patches(&ranges.back(), 1), "a range of ours is written");
+        };
+        // Five bytes of a routine past its prologue that hold no call site of any phase and no range of ours.
+        const auto free_spot = [&](std::uint32_t rva) {
+            const std::size_t size = fixture[rva].size();
+            for (std::uint32_t off = 32; off + 5 <= size; ++off) {
+                bool clear = smt::our_ranges_in(base + rva + off, 5) == 0;
+                for (std::size_t i = 0; i < map.count && clear; ++i)
+                    for (std::size_t s = 0; s < map.phases[i].site_count && clear; ++s)
+                        clear = map.phases[i].sites[s].rva + 5 <= rva + off || map.phases[i].sites[s].rva >= rva + off + 5;
+                if (clear) return rva + off;
+            }
+            check(false, "a free spot in a routine");
+            return 0u;
+        };
+        // 1. tick/micro: a byte outside our runs.
+        const std::uint32_t micro_rva = map.phases[micro].routine.rva;
+        check(smt::our_ranges_in(base + micro_rva + 7, 1) == 0, "tick/micro's byte 7 is not ours");
+        base[micro_rva + 7] ^= 0xff;
+        // 2. modifiers/flush: a range of ours inside its routine, then a byte of that range changed by someone else.
+        const std::uint32_t flush_spot = free_spot(map.phases[flush].routine.rva);
+        ours(flush_spot);
+        base[flush_spot + 2] ^= 0xff;
+        // 3. tick/year (timed at its entry): a range of ours on its first bytes.
+        const smt::PhaseEntry& year_phase = map.phases[year];
+        check(at_entry(year) && year_phase.site_count > 0 && !again.holders.count(year_phase.routine.rva),
+              "tick/year is timed at its entry and has a call site");
+        ours(year_phase.routine.rva);
+        // 4. script/events: a range of ours over one of its call sites, the call's own bytes.
+        const smt::PhaseSite& owned = map.phases[events].sites[0];
+        static std::uint8_t call_bytes[5];
+        std::memcpy(call_bytes, base + owned.rva, 5);
+        ranges.push_back({base + owned.rva, 5, call_bytes, call_bytes});
+        check(smt::apply_live_patches(&ranges.back(), 1), "a range of ours on a call site");
+        // 5. fleets/paths: a range of ours inside the caller of its first site, the call left alone.
+        const std::uint32_t path_caller = map.phases[paths].sites[0].caller.rva;
+        check(path_caller != owned.caller.rva, "the two callers differ");
+        ours(free_spot(path_caller));
+        // What the install should find, from the ranges recorded now.
+        std::size_t routines = 0, callers = 0, timed_at_sites = 0;
+        for (std::size_t i = 0; i < map.count; ++i) {
+            const smt::PhaseEntry& phase = map.phases[i];
+            if (i == micro || i == flush) continue;
+            routines += smt::our_ranges_in(base + phase.routine.rva, phase.routine.size) != 0;
+            if (at_entry(i) && i != year) continue;
+            for (std::size_t s = 0; s < phase.site_count; ++s) {
+                if (&phase.sites[s] == &owned) continue;
+                ++timed_at_sites;
+                callers += smt::our_ranges_in(base + phase.sites[s].caller.rva, phase.sites[s].caller.size) != 0;
+            }
+        }
+        smt::PhaseClockInstall off{};
+        check(smt::install_phase_clock(base, map, &read_day, &keep_csv, &keep_line, off), "the install arms the clock:\n" + lines);
+        check(lines.find("phase_clock: tick/micro left out: its routine is not the reviewed code") != std::string::npos &&
+                  lines.find("phase_clock: modifiers/flush left out: its routine is not the reviewed code") != std::string::npos,
+              "a byte not ours outside our ranges, and one inside a range of ours, each leave their phase out:\n" + lines);
+        check(off.armed == on.armed - 2 && off.entries == on.entries - 1 && off.sites_left_out == 1 && off.sites == timed_at_sites,
+              "armed " + std::to_string(off.armed) + " (expected " + std::to_string(on.armed - 2) + "), entries " +
+                  std::to_string(off.entries) + " (expected " + std::to_string(on.entries - 1) + "), sites " +
+                  std::to_string(off.sites) + " (expected " + std::to_string(timed_at_sites) + "), left out " +
+                  std::to_string(off.sites_left_out) + " (expected 1)\n" + lines);
+        check(off.routines_beneath == routines && off.callers_beneath == callers && callers > 0,
+              "routines beneath our ranges " + std::to_string(off.routines_beneath) + " (expected " + std::to_string(routines) +
+                  "), callers " + std::to_string(off.callers_beneath) + " (expected " + std::to_string(callers) + ")");
+        check(MH_ApplyQueued() == MH_OK && !std::memcmp(base + year_phase.routine.rva, traps, 5),
+              "no entry detour is placed over a range of ours");
+        check(smt::apply_phase_clock_sites() && !std::memcmp(base + owned.rva, call_bytes, 5),
+              "no call site under a range of ours is redirected");
     }
 
     stage = "the reviewed code: every phase with a span place is armed";
@@ -256,8 +472,12 @@ int main(int argc, char** argv) {
         }
     std::printf("PASS: phase clock install on %s through the real detour library: tick changed, the clock declines and "
                 "leaves nothing; reviewed code, %zu of %zu phases armed (%zu entry detours, %zu call sites; left out: %s), "
-                "%d game days closed through the real tick and tick/day entries, sites restored. Game not launched.\n",
+                "%d game days closed through the real tick and tick/day entries, sites restored; with %s on, %zu of %zu "
+                "armed and no site left out (%zu routines read beneath our ranges), restored to the reviewed bytes; a "
+                "byte not ours and a changed range of ours each leave their phase out, a range of ours moves an entry to "
+                "its site and leaves a site out. Game not launched.\n",
                 build->id, result.armed, result.phases, result.entries, result.sites,
-                expected_left_out.empty() ? "none" : expected_left_out.c_str(), days - 1);
+                expected_left_out.empty() ? "none" : expected_left_out.c_str(), days - 1, features.names.c_str(), on.armed,
+                on.phases, on.routines_beneath);
     return 0;
 }

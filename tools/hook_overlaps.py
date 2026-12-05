@@ -8,7 +8,9 @@ manifest. With a feature set chosen (the release defaults, or every feature the 
   return hook_error), unless the DLL refuses that pair itself or one hook serves both features;
 - a written byte range overlaps another written range;
 - a written byte range overlaps the first 16 bytes of a detoured routine (MinHook copies those into its trampoline, so
-  a patch there would be lost or would corrupt the trampoline).
+  a patch there would be lost or would corrupt the trampoline);
+- a written byte range lies inside a routine the subsystem clock checks, for a feature the clock's install test does
+  not write (CLOCK_COVERED).
 
 A routine that one entry serves for several features (the research modifier, the node rebuild, the path request, the
 economic pass with the task trace, the colony flush with the task trace) is one entry with a feature tuple, as in the
@@ -32,7 +34,7 @@ QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "perfor
 OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "combat_capture", "phase_clock"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
-EVIDENCE_GATED = {"piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "engine_task_threads"}
+EVIDENCE_GATED = {"piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip"}
 # Off in a fresh install by the 1.4 release decision (feature_names.hpp, release_off_features).
 RELEASE_OFF = {"piece_projects", "research_split", "piece_diplomacy"}
 # What profile_only starts (feature_names.hpp, profile_features): the measurement alone. With nothing else on, the race
@@ -211,6 +213,18 @@ WRITES: list[tuple[str, str, int | None]] = [
 ]
 
 
+# The subsystem clock checks every phase routine with a span place (an entry no feature owns, or a direct call) and the
+# caller of every site it times (a phase whose entry a feature owns), and it reads them beneath this DLL's own ranges
+# (src/code_patch.hpp, reviewed_beneath_our_patches). tests/phase_clock_install_test.cpp writes every feature below with
+# its real writer into those routines and asserts every phase with a span place still arms. A feature that writes into
+# a routine the clock checks and is not listed here fails this check until that test covers it. Code patches are covered
+# as a kind: the test writes every code patch that lies in its fixture's routines.
+CLOCK_COVERED = {
+    "ship_step_skip": "its two runs, inside tick/micro's routine, written through its own specs",
+    "aura_apply_skip": "its two runs, inside a caller of parallel_for, written through its own specs",
+}
+
+
 # {site, original} objects the DLL only reads: call sites it tells apart by return address (site + 5), never written.
 READ_ONLY = ["pulse_spread.monthly", "pulse_spread.yearly", "pulse_spread.daily", "ai_threat_day_cache.sites[*]"]
 
@@ -299,6 +313,23 @@ def unmapped_writes(manifest: dict) -> list[str]:
     return found
 
 
+def clock_checked_routines(manifest: dict) -> list[tuple[dict, str]]:
+    """The routines the subsystem clock reads at its install: each phase routine with a span place, and the caller of
+    each site of a phase whose entry a feature owns (src/phase_clock_install.cpp)."""
+    found = []
+    for phase in manifest.get("phase_map", {}).get("phases", []):
+        owned = bool(phase.get("entry_owner"))
+        if not owned or phase.get("sites"):
+            begin = number(phase["routine"]["rva"])
+            found.append(({"begin": begin, "end": begin + phase["routine"]["size"]}, f"phase {phase['name']}'s routine"))
+        if owned:
+            for site in phase.get("sites", []):
+                begin = number(site["caller"]["rva"])
+                found.append(({"begin": begin, "end": begin + site["caller"]["size"]},
+                              f"the caller of phase {phase['name']}'s site {site['rva']}"))
+    return found
+
+
 def check(manifest: dict, active: set[str]) -> dict:
     active = set(active)
     if active - PROFILE:
@@ -375,6 +406,14 @@ def check(manifest: dict, active: set[str]) -> dict:
                              f"{hex(site - rva)} past its entry")
     for name in unmapped_writes(manifest):
         problems.append(f"{name} holds a written range this check does not map; add it to WRITES")
+    for site, length, feature, name in ranges:
+        if feature == "phase_clock" or name.startswith("code_patches") or feature in CLOCK_COVERED:
+            continue
+        for routine, what in clock_checked_routines(manifest):
+            if site < routine["end"] and routine["begin"] < site + length:
+                problems.append(f"{name} ({feature}) writes inside {what}, which the subsystem clock checks: write it in "
+                                f"tests/phase_clock_install_test.cpp and add it to CLOCK_COVERED")
+                break
     installed = sorted({f for entries in hooks.values() for on, _ in entries for f in on} | {r[2] for r in ranges})
     return {"build_id": manifest["build_id"], "features": sorted(active), "hooks": len(hooks), "writes": len(ranges),
             "installed": installed,

@@ -178,6 +178,9 @@ def main() -> int:
            "overlap", "the build plan's two runs overlapping")
     caught(mutated(lambda x: x["render_cap"].update(new_patch={"site": "0x2ee500", "original": "9090"})),
            "does not map", "a written range the check does not map")
+    caught(mutated(lambda x: x["galaxy_offscreen_skip"]["run"].update(
+               site=hex(int(x["render_cap"]["micro_update"]["rva"], 16) + 0x40))),
+           "subsystem clock", "a run moved into the micro update, which the clock checks, without the clock's test")
 
     # FEATURES.md is what tools/features_table.py writes from the manifests, smt_api.hpp and test.ps1.
     import features_table  # noqa: E402

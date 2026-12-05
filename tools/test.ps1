@@ -88,7 +88,7 @@ try {
     Invoke-RecordedTest 'build adapter table' "$out\adapter_test.exe" @()
     # The subsystem clock's phase map: fixture from tools\phase_map.py --fixture.
     Invoke-RecordedTest 'phase map: every phase routine and call site matches this build' "$out\phase_map_test.exe" @($BuildId, "$FixtureDirectory\phase_map.bin")
-    Invoke-RecordedTest 'phase clock install, through the real detour library on the phase routines of this build: every phase with a span place armed, game days close through tick, a changed tick declines and leaves nothing' "$out\phase_clock_install_test.exe" @($BuildId, "$FixtureDirectory\phase_map.bin") 'phase_clock'
+    Invoke-RecordedTest 'phase clock install, through the real detour library on the phase routines of this build: every phase with a span place armed, also with every feature that writes inside a phase routine on, a byte not ours still leaves its phase out, game days close through tick, a changed tick declines and leaves nothing' "$out\phase_clock_install_test.exe" @($BuildId, "$FixtureDirectory\phase_map.bin") 'phase_clock'
     Invoke-RecordedTest 'isolated native byte/string kernels' "$out\kernels_test.exe" @($BuildId, "$FixtureDirectory\kernels.bin") 'string_equal'
     Invoke-RecordedTest 'DLL build guards' "$out\guard_test.exe" @("$out\stellaris_mt.dll")
 # Stack audit: every frame, stack probe and thread stack of the built winmm.dll and stellaris_mt.dll against its limit
@@ -239,7 +239,7 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     # Aura apply skip: fixture from tools\aura_apply_skip.py --fixture.
     Invoke-RecordedTest 'aura apply skip: the engine aura dispatcher loop, apply and hash over a model world, passes behind the hooks equal the engine alone, skipping, engine-checked, too few fleets and sabotaged' "$out\aura_apply_skip_test.exe" @($BuildId, "$FixtureDirectory\aura_apply_skip.bin") 'aura_apply_skip'
     # Engine task threads: fixture from tools\engine_task_threads.py --fixture.
-    Invoke-RecordedTest 'engine task threads: the engine job-system spawn, publish and resize over a model pool, the normal group grown to the hardware threads less one behind the hook, kept where nothing is spare, capped, a launch option, a second start, an injected start' "$out\engine_task_threads_test.exe" @($BuildId, "$FixtureDirectory\engine_task_threads.bin") 'engine_task_threads'
+    Invoke-RecordedTest 'engine task threads: the engine job-system spawn, publish and resize over a model pool, the normal group grown to the hardware threads less one behind the hook, kept where nothing is spare and on every machine of four threads or fewer, capped, a launch option, a second start, an injected start' "$out\engine_task_threads_test.exe" @($BuildId, "$FixtureDirectory\engine_task_threads.bin") 'engine_task_threads'
     # Planet icon resources: fixture from tools\planet_icon_resources.py --fixture.
     Invoke-RecordedTest 'planet icon resources: the engine planet icon helper and resources routine over a model system, passes behind the hooks equal the engine alone, serving, engine-checked, a new planet, a changed country count and sabotaged' "$out\planet_icon_resources_test.exe" @($BuildId, "$FixtureDirectory\planet_icon_resources.bin") 'planet_icon_resources'
     # AI weight cache: fixture from tools\ai_weight_cache.py --fixture.

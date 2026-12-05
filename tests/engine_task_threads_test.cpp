@@ -15,7 +15,8 @@
 //
 // Cases: a 4-core, 8-thread machine (the reference) grows from the engine's 3 to 7; machines without spare threads,
 // two-core machines and one-thread machines keep the engine's count (never shrunk); a launch option's count; a 32-core
-// machine capped at 31; a second start (the old pool destroyed by the engine, the new one grown); an injected start;
+// machine capped at 31; a table of seventeen machines from 1 to 64 threads (every one of four threads or fewer keeps
+// the engine's count); a second start (the old pool destroyed by the engine, the new one grown); an injected start;
 // no pool; a count outside the slots; the activity line; the wrong group (the diagnostic line).
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -24,6 +25,7 @@
 #include "feature_activity.hpp"
 #include "smt_api.hpp"
 #include "MinHook.h"
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -294,6 +296,33 @@ int main(int argc, char** argv) {
     reset(4, 2);
     check(start_job_system(-1) && normal() == 31 && smt::engine_task_threads_last().before == 3, "64 threads: grown to the cap of 31");
 
+    // Machines small and large. The stand-in answers the engine's core query as the engine computes it (4.6.1
+    // 0x1d017e0: the larger of the physical cores and half the hardware threads). The engine's spawn starts that count
+    // less one with a floor of 4 before it subtracts, so never fewer than 3 workers; the hook grows the group to the
+    // threads less one, at most 31, and never shrinks it. On every machine of four hardware threads or fewer the
+    // engine's own count stays: the engine already runs at least as many workers as there are spare threads, so the
+    // feature changes nothing there.
+    struct Machine { std::uint32_t cores, threads; };
+    const Machine machines[] = {{1, 1}, {1, 2}, {2, 2}, {2, 4}, {3, 3}, {4, 4}, {3, 6}, {6, 6}, {4, 8}, {6, 12},
+                                {8, 8}, {8, 16}, {12, 24}, {16, 16}, {16, 32}, {24, 32}, {32, 64}};
+    int grown = 0, kept = 0;
+    for (const Machine& m : machines) {
+        smt::configure_engine_task_threads(image, *L, m.threads);
+        const std::uint32_t query = std::max(m.cores, m.threads / 2);
+        reset(query, 2);
+        const std::int32_t engine = static_cast<std::int32_t>(std::max<std::uint32_t>(query, 4) - 1);
+        const std::int32_t target = smt::engine_task_threads_target(m.threads, L->capacity);
+        char what[160];
+        std::snprintf(what, sizeof what, "%u cores, %u threads: the engine's %d, the target %d", m.cores, m.threads, engine, target);
+        check(start_job_system(-1) && logged == engine && normal() == std::max(engine, target) && shrinks == 0, what);
+        const auto got = smt::engine_task_threads_last();
+        check(got.before == engine && got.resized == (target > engine), what);
+        if (m.threads <= 4)
+            check(!got.resized && normal() == engine && contains(smt::engine_task_threads_line(), "nothing to add"), what);
+        (got.resized ? grown : kept) += 1;
+    }
+    check(grown == 7 && kept == 10, "the table: seven machines grown, ten kept");
+
     // No pool published, and a count outside the slots: nothing is called.
     pool_global = nullptr;
     adds.clear();
@@ -322,7 +351,8 @@ int main(int argc, char** argv) {
 
     check(MH_DisableHook(image + L->spawn.rva) == MH_OK && MH_Uninitialize() == MH_OK, "unhook");
     std::printf("engine task threads: the engine's spawn, publish and resize over a model pool; 3 grown to 7 on 4 cores "
-                "and 8 threads, kept where nothing is spare, capped at 31, a launch option, a second start, an injected "
-                "start, no pool, a count outside the slots, the wrong group; passed\n");
+                "and 8 threads, kept where nothing is spare, capped at 31, 17 machines from 1 to 64 threads (7 grown, 10 "
+                "kept, every one of 4 threads or fewer kept), a launch option, a second start, an injected start, no "
+                "pool, a count outside the slots, the wrong group; passed\n");
     return 0;
 }

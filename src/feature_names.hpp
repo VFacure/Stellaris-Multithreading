@@ -55,14 +55,16 @@ inline constexpr FeatureSet injector_only_features=Feature2::country_write_watch
 // on that sitting's save watch: the manifest marks its 62 clean sections parallel, and the first save of a process
 // still writes both ways and turns the split off on any difference. strike_craft_speed, whose workers call the
 // engine's modifier getter, left it on the canon bench of 2026-12-05: a game year with no mismatch, no guard hit and
-// no speed that differed after a hit (research/Offload Framework.md, The pilot).
+// no speed that differed after a hit (research/Offload Framework.md, The pilot). engine_task_threads left it on the
+// same save's bench of 2026-12-05 (run I): 348.4 ms a game day against 420.7 without it, every phase lower, the AI's
+// health equal to vanilla's; a machine with four hardware threads or fewer keeps the engine's own count
+// (research/Offload Framework.md, The engine's worker count).
 inline constexpr FeatureSet evidence_gated_features=FeatureSet{Feature2::piece_research}|Feature2::piece_detection|
                                                     Feature2::ships_monthly|  // a fleet's ships: the A3 evidence
                                                     Feature2::lod_cold_regions|  // reaches countries at war: its A/B
                                                     Feature2::ship_step_skip|  // skips engine steps: its bench
                                                     Feature2::aura_apply_skip|  // skips engine applies: its bench
-                                                    Feature2::planet_icon_resources|  // workers call the planet's resource virtual: its bench
-                                                    Feature2::engine_task_threads;  // more engine workers: its bench
+                                                    Feature2::planet_icon_resources;  // workers call the planet's resource virtual: its bench
 // Features a fresh install leaves off by the 1.4 release decision, the only features on in 1.3 that 1.4 turns off:
 // piece_projects (a race with the engine during new games: a situation ended on a split worker runs the engine's
 // modifier cascade, which grows an id set other threads write, and the Windows heap caught a double free),

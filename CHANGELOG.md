@@ -55,14 +55,24 @@ All three are exact: the numbers are the engine's.
   the day on the canon late-game save. The first passes, and one in 64 after them, let the engine run every apply
   and compare. It starts off until its first bench; `aura_apply_skip = on` under `[features]` turns it on.
 
-- **The engine's own parallel passes can use every hardware thread (`engine_task_threads`, off by default).** The
+- **The engine's own parallel passes can use every hardware thread (`engine_task_threads`, on by default).** The
   engine sizes its worker pool from the processor's physical cores, so on a processor with two threads per core half
   of them never take part in its parallel passes: 4 of 8 threads on the reference machine. More than half of the
   main thread's day on the canon late-game save is its share of those passes. With this on, right after the engine
   starts its pool, its worker group grows to the hardware threads less one, through the engine's own resize (the
   one its `Threading.TaskThreadCount` console command uses). The passes split the same work into more tasks and
-  give the same results, as multiplayer between machines with different processors requires. What it saves is for
-  its bench to show; `engine_task_threads = on` under `[features]` turns it on.
+  give the same results, as multiplayer between machines with different processors requires. On its bench year the
+  game day fell from 421 ms to 348 ms (1.96 times vanilla's speed), every part of the day was cheaper, and the AI
+  stayed as strong as in vanilla, so it is on by default. A machine with four hardware threads or fewer keeps the
+  engine's own count, because the engine already starts at least three workers there. `engine_task_threads = off`
+  under `[features]` turns it off.
+
+- **The subsystem clock times the micro update with its offloads on.** The clock checks every routine it times
+  against the reviewed code before it places a span. `ship_step_skip` writes two runs inside the micro update, so
+  with it on the clock refused that routine and timed 19 of its 21 phases, leaving out half of the main thread.
+  The clock now reads a routine beneath the bytes this extension wrote itself, whichever feature wrote them and in
+  whatever order, and still refuses any byte it did not write. With every offload on it arms 20 of its 21 phases
+  (`save` has no place for a span), and the start-up line counts the routines it read beneath our own patches.
 
 - **Where the tick's own day goes.** The three daily helpers ranked next for an offload are the engine's own
   parallel passes, already on every engine thread; counting them right, the daily update holds about 15 ms a day of

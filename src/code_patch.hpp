@@ -34,4 +34,18 @@ PatchSites code_patch_sites(const unsigned char* base, const BuildAdapter& build
 // the same rules as the reviewed patches: every other thread suspended, none inside a patched range, all or nothing.
 struct LivePatch { unsigned char* at; std::uint32_t length; const std::uint8_t* original; const std::uint8_t* patched; };
 bool apply_live_patches(const LivePatch* patches, std::size_t count, bool restore = false) noexcept;
+
+// Every range this DLL writes into code goes through apply_live_patches: the reviewed patches, the mid-routine runs
+// (mid_hook.hpp), the call redirects (call_redirect.hpp), the numeric and square-root patches, the clock's call sites.
+// Each one written and not yet put back is recorded there, with both images.
+//
+// A routine holding some of them is still its reviewed code when every one of them still holds the after-image this
+// DLL wrote, and putting their before-images back gives the reviewed hash. That is the check below. A third party's
+// byte anywhere in the routine, ours included, still fails it. The subsystem clock checks its routines and their callers
+// this way (phase_clock_install.cpp), so whatever order the features install in, a span is never refused for bytes
+// this DLL wrote. `ours` (optional) receives how many recorded ranges lie in the routine.
+bool reviewed_beneath_our_patches(const void* address, std::size_t size, const char* digest,
+                                  std::size_t* ours = nullptr) noexcept;
+// How many recorded ranges overlap [address, address + size).
+std::size_t our_ranges_in(const void* address, std::size_t size) noexcept;
 }

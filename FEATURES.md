@@ -14,7 +14,7 @@ them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which t
 `smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every
 feature at once, install without a double detour or an overlapping write.
 
-On 4.6.0 (4_6_0_6b23d65a) 65 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
+On 4.6.0 (4_6_0_6b23d65a) 66 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
 bit is the power of two inside its word. The lane column names the work lane that built the feature. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
@@ -101,4 +101,4 @@ bit is the power of two inside its word. The lane column names the work lane tha
 | `planet_icon_resources` | 2 | 51 | off (waits for the A3 sitting) | lane 3 | standalone passed | disabled | `planet_icon_resources_test` | The system view's planet icons take each planet's resource tables from a pass the worker pool computes before the icons' serial update loop; the engine's call is skipped for a p... |
 | `ship_step_skip` | 2 | 52 | off (waits for the A3 sitting) | lane 3 | standalone passed | disabled | `ship_step_skip_test` | The micro update's per-ship loop skips the step of a ship out of combat whose groups hold no hangar, a step that changes nothing; the worker pool walks every ship before the loo... |
 | `aura_apply_skip` | 2 | 53 | off (waits for the A3 sitting) | lane 3 | standalone passed | disabled | `aura_apply_skip_test` | The aura dispatcher's serial loop skips the apply of a fleet whose auras are unchanged, an apply that stores what the fleet already holds; the worker pool compares every fleet b... |
-| `engine_task_threads` | 2 | 54 | off (waits for the A3 sitting) | lane 3 | standalone passed | disabled | `engine_task_threads_test` | The engine's parallel passes use the machine's hardware threads: right after the engine starts its job system, which sizes the normal priority group from the physical cores, the... |
+| `engine_task_threads` | 2 | 54 | on | lane 3 | standalone passed | disabled | `engine_task_threads_test` | The engine's parallel passes use the machine's hardware threads: right after the engine starts its job system, which sizes the normal priority group from the physical cores, the... |

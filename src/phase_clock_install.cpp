@@ -1,6 +1,5 @@
 #include "phase_clock_install.hpp"
 #include "build_adapter.hpp"
-#include "build_guard.hpp"
 #include "call_redirect.hpp"
 #include "code_patch.hpp"
 #include "MinHook.h"
@@ -13,6 +12,9 @@
 namespace smt {
 namespace {
 constexpr std::size_t max_sites = 1024, max_pages = 16, page_size = 0x1000;
+// The bytes the detour library may copy into an entry's trampoline (tools/hook_overlaps.py, PROLOGUE): a range this DLL
+// wrote there would be copied with it and could not be put back.
+constexpr std::size_t entry_prologue = 16;
 constexpr std::int64_t rel32_reach = 0x7fff0000;
 
 // Written by install_phase_clock before any span can run; the slots and thunks are never freed or moved.
@@ -92,11 +94,20 @@ bool install_phase_clock(unsigned char* base, const PhaseMapLayout& map, ClockDa
     for (std::size_t i = 0; i < map.count; ++i) {
         const PhaseEntry& phase = map.phases[i];
         unsigned char* routine = base + phase.routine.rva;
-        if (!phase.routine.size || !expected_code(routine, phase.routine.size, phase.routine.sha256)) {
+        // The reviewed code, or the reviewed code beneath ranges this DLL wrote (a feature's runs or patches inside it).
+        std::size_t ours = 0;
+        if (!phase.routine.size || !reviewed_beneath_our_patches(routine, phase.routine.size, phase.routine.sha256, &ours)) {
             say(log, "phase_clock: %s left out: its routine is not the reviewed code", phase.name);
             continue;
         }
-        if (!phase.entry_owner || !*phase.entry_owner) {
+        if (ours) {
+            ++result.routines_beneath;
+            say(log, "phase_clock: %s: its routine holds %zu ranges this DLL wrote; the reviewed code beneath them", phase.name,
+                ours);
+        }
+        const bool entry_owned = phase.entry_owner && *phase.entry_owner;
+        const bool entry_written = our_ranges_in(routine, entry_prologue) != 0;
+        if (!entry_owned && !entry_written) {
             unsigned char* thunk = next_thunk(routine);
             void* trampoline = nullptr;
             entry_slots[i] = PhaseSlot{nullptr, static_cast<std::uint32_t>(i), 0};
@@ -130,14 +141,17 @@ bool install_phase_clock(unsigned char* base, const PhaseMapLayout& map, ClockDa
             unsigned char* at = base + site.rva;
             std::int32_t rel = 0;
             std::memcpy(&rel, at + 1, 4);
+            std::size_t caller_ours = 0;
             const bool calls = site_count < max_sites && site.caller.size &&
-                               expected_code(base + site.caller.rva, site.caller.size, site.caller.sha256) && at[0] == 0xe8 &&
-                               at + 5 + rel == routine;
+                               reviewed_beneath_our_patches(base + site.caller.rva, site.caller.size, site.caller.sha256,
+                                                            &caller_ours) &&
+                               at[0] == 0xe8 && at + 5 + rel == routine && !our_ranges_in(at, 5);
             unsigned char* thunk = calls ? next_thunk(at) : nullptr;
             if (!thunk) {
                 ++result.sites_left_out;
                 continue;
             }
+            if (caller_ours) ++result.callers_beneath;
             site_slots[site_count] = PhaseSlot{routine, static_cast<std::uint32_t>(i), 0};
             write_phase_thunk(thunk, &site_slots[site_count]);
             const std::int32_t redirected = static_cast<std::int32_t>(thunk - (at + 5));
@@ -149,7 +163,7 @@ bool install_phase_clock(unsigned char* base, const PhaseMapLayout& map, ClockDa
         }
         if (!kept) {
             say(log, "phase_clock: %s left out: none of its %zu call sites holds the reviewed call (owned at the entry by %s)",
-                phase.name, phase.site_count, phase.entry_owner);
+                phase.name, phase.site_count, entry_owned ? phase.entry_owner : "a range this DLL wrote");
             continue;
         }
         armed_here[i] = true;
@@ -170,8 +184,9 @@ bool install_phase_clock(unsigned char* base, const PhaseMapLayout& map, ClockDa
         if (n > 0) at += static_cast<std::size_t>(n);
     }
     say(log, "phase_clock: %zu of %zu phases armed (%zu entry detours, %zu call sites; %zu sites left out); left out: %s; "
-             "CSV beside this log",
-        result.armed, result.phases, result.entries, result.sites, result.sites_left_out, at ? left_out : "none");
+             "checked beneath this DLL's own patches: %zu routines, %zu callers; CSV beside this log",
+        result.armed, result.phases, result.entries, result.sites, result.sites_left_out, at ? left_out : "none",
+        result.routines_beneath, result.callers_beneath);
     // A day closes only at an entry of `tick`, and only the thread that enters it is timed: without its span the clock
     // would time nothing. Then it takes nothing back from the game and stays off.
     if (!armed_here[tick]) {

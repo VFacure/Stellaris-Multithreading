@@ -64,13 +64,16 @@ const BuildAdapter* supported_host() noexcept {
                          nt->OptionalHeader.SizeOfImage==build->image_size && nt->FileHeader.TimeDateStamp==build->image_timestamp;
     return identical?build:nullptr;
 }
-bool expected_code(const void* address,std::size_t size,const char* digest) noexcept {
+bool executable_range(const void* address,std::size_t size) noexcept {
     MEMORY_BASIC_INFORMATION info{};
     if(!VirtualQuery(address,&info,sizeof(info)) || info.State!=MEM_COMMIT) return false;
     if(info.Protect & (PAGE_GUARD|PAGE_NOACCESS)) return false;
     if(!(info.Protect & (PAGE_EXECUTE_READ|PAGE_EXECUTE_READWRITE|PAGE_EXECUTE_WRITECOPY))) return false;
     auto begin=reinterpret_cast<std::uintptr_t>(address);
-    if(size>info.RegionSize || begin-reinterpret_cast<std::uintptr_t>(info.BaseAddress)>info.RegionSize-size) return false;
+    return size<=info.RegionSize && begin-reinterpret_cast<std::uintptr_t>(info.BaseAddress)<=info.RegionSize-size;
+}
+bool expected_code(const void* address,std::size_t size,const char* digest) noexcept {
+    if(!executable_range(address,size)) return false;
     char hex[65];
     return sha256_memory(address,size,hex) && std::strcmp(hex,digest)==0;
 }

@@ -791,7 +791,7 @@ own random stream (`src/country_rng.*`). It is not a read-only piece behind the 
 - **The engine already has a resize.** Its console command `Threading.TaskThreadCount` sets a group's count at runtime
   through `0x1cfc3f0` (`0x1cf4cf0` on 4.6.0), with no clamp. Growing adds workers through the routine the spawn itself
   uses.
-- **Built: `engine_task_threads`** (second word, bit 54; `src/engine_task_threads.cpp`, off by default).
+- **Built: `engine_task_threads`** (second word, bit 54; `src/engine_task_threads.cpp`, on by default since run I).
   - An entry hook on the spawn routine lets the engine build and publish its pool, then grows the normal group to the
     hardware threads less one, at most 31, through the engine's own resize.
   - It runs on the main thread, once, before any pass exists. It never shrinks the group, and an injected start leaves
@@ -807,3 +807,39 @@ own random stream (`src/country_rng.*`). It is not a read-only piece behind the 
   - If the passes scale, 20 to 40 ms a day of run G's 209. If they are bound by memory bandwidth or by one long task,
     nothing, and the activity line still shows the workers added.
 - The bench answers it with one run: `engine_task_threads = on` against run G.
+- **What it gave (run I, 1.4.4 with the feature on, against run H without it).** 348.4 ms a game day against 420.7
+  (-17%), and against run G, the best before, -13.9%: 1.96 times vanilla. The game used 406% of the CPU instead of
+  278%, with 8 threads above 10% busy instead of 4. Every phase fell (the tick with its micro update most, -47 ms a
+  day), and the AI's health stayed equal to vanilla's. It is on by default from there.
+- **Small machines step aside by themselves.** The spawn floors the core count at 4 before it takes one off, so the
+  engine never starts fewer than 3 workers, and the feature's target is the hardware threads less one. On a machine
+  of four hardware threads or fewer the target is never above the engine's count, so nothing is added and the start-up
+  line says so; the group is never shrunk. The first machines it grows are those with six threads or more and spare
+  threads beyond the engine's count (3 cores and 6 threads: 3 to 5). `tests/engine_task_threads_test.cpp` runs the
+  engine's spawn bytes for 17 machines from 1 to 64 threads: 7 grown, 10 kept, every one of four threads or fewer
+  kept.
+
+### Other pools sized from the cores (4.6.1)
+
+- **The core query has three callers.** The routine the spawn asks (`0x1d017e0`: the larger of the physical cores and
+  half the hardware threads, 4 when that is 0) is called by the job system's spawn, by the `Threading.TaskThreadCount`
+  console command (`0xfd45c0`), and by the D3D11 device's creation (`0x1eaae50`, "Failed to create D3D11 device"). No
+  other routine asks for the thread count: the hardware-thread query (`0x21df718`, `GetNativeSystemInfo`) has the core
+  query as its only caller, and the processor-description routines it uses also serve the start-up log
+  ("CPU Physical Cores"), telemetry (`cpucount`), the timer dump and the crash report.
+- **The job pool's two other groups.** The spawn adds the same count less two to the below-normal group as to the
+  normal one, after the pool's constructor (`0x1cfb830`) seeds each group; the above-normal group keeps the
+  constructor's workers. The console command resizes the normal group and then the below-normal one, so the engine
+  treats both as "the task thread count". `engine_task_threads` grows only the normal group, the one every parallel
+  pass sizes its tasks from. Growing the below-normal group is the same lever, but it pays only where the main thread
+  waits on that group's work, and what runs there is not traced yet. A bench's samples can answer it: a main-thread
+  wait whose task runs on a below-normal worker.
+- **The renderer's per-thread contexts.** The D3D11 device keeps one 0x2b0-byte context per count of the core query: 4
+  on the reference machine. Context 0 holds the immediate context and the others each hold a deferred context the
+  device creates. Only the device's creation indexes them by stride; the rest of the renderer reaches a context by
+  pointer. Growing the job pool does not change that count, and run I's year with 7 workers drew without a device
+  fault. It is not a lever for the simulation: drawing stays with the device (17.6 ms a day in run B).
+- **Thread creation.** The job system's workers and the SDL audio thread are started through the engine's own thread
+  routine (`0x1d01930`). Two more routines call `CreateThread` directly (`0x1d3ef20`, `0x1fa91d0`, the second from
+  SDL's code). The one `GetSystemInfo` user is SDL's own processor count (`0x1f76fd0`), entered in SDL's function
+  table; whether anything sizes a pool from it was not traced.
