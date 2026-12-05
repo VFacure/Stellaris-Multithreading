@@ -5,7 +5,8 @@ file says what we do next, in order. Keep it current: when a step lands, write i
 numbers change the order, change the order here and say why.
 
 ## Where we stand (2026-12-05)
-- Canon bench (BENCH_2368, one year): vanilla 681.5 ms per game day, 1.4.2 443 (1.54x). The 1.5x floor is met; now as
+- Canon bench (BENCH_2368, one year): vanilla 681.5 ms per game day, 1.4.2 443 (1.54x), 1.4.3 with the strike craft
+  offload 404 (1.69x). The 1.5x floor is met; now as
   far past it as the engine allows. One-year bursts on this save vary by about 4% run to run, so a step must beat that.
 - 1.4.2 clock split (ms per game day, vanilla then ours): fleets and movement 291 / 232 (the micro update 286 / 227),
   GUI and outliner 211 / 58, other (the tick's own day) 74 / 73, AI 72 / 45, countries 19 / 18, modifiers 12 / 14,
