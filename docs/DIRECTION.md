@@ -24,6 +24,15 @@ offload rules are in `docs/PLAN.md`.
   2. **The player's experience.** No stutter, smooth play. The known pains are the hitches on fleet selection, on
      fleets coming into view, and on switching between system, planet and galaxy views.
 
+## The finish line for 1.0 (2026-12-05)
+- **1.0 is reached at 2.5x vanilla on the late game, or at 500% whole-process CPU on the canon save, whichever comes
+  first.** Until then: as many short benches as the work needs, and as many pathways tried as we can.
+- **Then one full run of that build**, the stable version: a whole game from its first year to the last year our
+  benches cover, timing every year, to see that it runs to the end and how long it takes. It starts without asking.
+- **Then the stable release**: published on GitHub for each version and hash we support (see *All or nothing*).
+- **Then maintainability comes first:** documentation, inline comments where the engine surgery is not obvious, and
+  any future-proofing that makes the next game update cheaper to port.
+
 ## How we may change the simulation
 - AI empires may think less often (weekly or monthly). The player's empire stays daily. An empire that is really
   fighting reacts daily.

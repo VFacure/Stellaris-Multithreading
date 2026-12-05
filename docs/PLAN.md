@@ -4,6 +4,12 @@ The road from where we are to the owner's goal and past it. `docs/DIRECTION.md` 
 file says what we do next, in order. Keep it current: when a step lands, write its bench result beside it; when the
 numbers change the order, change the order here and say why.
 
+## The finish line (2026-12-05)
+- **Target for 1.0:** 2.5x vanilla on the canon save (about 272 ms per game day) or 500% whole-process CPU, whichever
+  comes first. Today: 1.96x and 406%.
+- **When reached:** one full run of that build from the game's first year to the last year our benches cover; then the
+  stable release on GitHub; then maintainability first (docs, inline comments, future-proofing for game updates).
+
 ## Where we stand (2026-12-05)
 - Canon bench (BENCH_2368, one year): vanilla 681.5 ms per game day, 1.4.2 443 (1.54x), 1.4.3 with the strike craft
   offload 404 (1.69x), 1.4.4 with the engine's task group at every hardware thread 348 (1.96x; the game
