@@ -48,12 +48,13 @@ choice is not covered here, pick what serves these goals, and say which line you
   is on and does nothing is a defect.
 
 ## How we test
-- **One canon save:** `BENCH_2377.sav`, the owner's own game at 2377.01.22 (sha256 `b6b88cefaf1cb5cc`), for
-  everything.
-- **One game year per run** (2377.01.22 to 2378.01.22), with 60 days of warm-up dropped. Many short runs, never long
+- **One canon save:** `BENCH_2368.sav`, the 4.6.1 observer game United Nations of Earth 25 at 2368.01.01 (sha256
+  `9cfec2b53faf5325`), for everything. The owner's own game (BENCH_2377) was the first choice, but it was saved on 4.3.4 and
+  4.6.1 refuses to load it.
+- **One game year per run** (2368.01.01 to 2369.01.01), with 60 days of warm-up dropped. Many short runs, never long
   ones.
 - **One fixed environment:**
-  - low graphics, windowed 1280x540, vsync off;
+  - low graphics, windowed 1600x900, vsync off;
   - the visual-only mods off, so the GPU is ruled out;
   - observer mode, fastest speed;
   - a quiet machine: nothing compiles or runs test suites during a timed run.
