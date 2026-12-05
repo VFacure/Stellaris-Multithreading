@@ -341,6 +341,8 @@ int main(int argc, char** argv) {
     const Totals many = run_frames(Mode::feature, workers, frames, true);
     check(smt::galaxy_offscreen_skipped() > 0 && smt::galaxy_offscreen_refreshed() > 0 && smt::galaxy_offscreen_updates_skipped() > 0,
           "prepares and updates were skipped, and stale entries refreshed");
+    check(smt::galaxy_offscreen_prepared_on_screen() > 0 && smt::galaxy_offscreen_unreadable() == 0,
+          "due entries in view are counted as prepared on screen, and a readable camera counts nothing unreadable");
     std::printf("engine: %ld due prepares off screen in 40 frames; feature: %ld + %ld prepares, %llu skipped, %llu updates "
                 "skipped, %llu stale entries refreshed on return\n", engine.offscreen_due, one.prepared, many.prepared,
                 static_cast<unsigned long long>(smt::galaxy_offscreen_skipped()),
@@ -350,15 +352,19 @@ int main(int argc, char** argv) {
     // 3. What the test cannot read counts as on screen: a zero viewport (behind the camera is still off), then no view
     // object at all. Stale entries come back.
     const auto skipped_before = smt::galaxy_offscreen_skipped();
+    const auto unreadable_before = smt::galaxy_offscreen_unreadable();
     put<std::int32_t>(viewport + L->viewport_size_offset, 0);
     run_frames(Mode::ahead_on, workers, 8, true);
     check(smt::galaxy_offscreen_skipped() > skipped_before, "a zero viewport still skips systems behind the camera");
+    check(smt::galaxy_offscreen_unreadable() > unreadable_before, "a zero viewport is counted as unreadable");
     put<std::int32_t>(viewport + L->viewport_size_offset, view_width);
     run_frames(Mode::feature, 1, 40, true);
     put<void*>(image + L->view_global_rva, nullptr);
     const auto skipped_view = smt::galaxy_offscreen_skipped();
+    const auto unreadable_view = smt::galaxy_offscreen_unreadable();
     run_frames(Mode::all_on, 1, 8, true);
     check(smt::galaxy_offscreen_skipped() == skipped_view, "no view object skips nothing");
+    check(smt::galaxy_offscreen_unreadable() > unreadable_view, "no view object is counted as unreadable");
     put<void*>(image + L->view_global_rva, view_object);
     run_frames(Mode::feature, workers, 40, true);
 

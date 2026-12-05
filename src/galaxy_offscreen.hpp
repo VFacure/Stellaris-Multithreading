@@ -35,6 +35,10 @@ void galaxy_prepare_entry(void* entry);
 std::uint64_t galaxy_offscreen_skipped() noexcept;
 std::uint64_t galaxy_offscreen_refreshed() noexcept;
 std::uint64_t galaxy_offscreen_updates_skipped() noexcept;
+// Since start-up: due prepares made because the entry was on screen, and because the camera, view or viewport could not
+// be read (counted as on screen). They tell a map that is all in view from an unreadable camera (the activity line).
+std::uint64_t galaxy_offscreen_prepared_on_screen() noexcept;
+std::uint64_t galaxy_offscreen_unreadable() noexcept;
 // The stale set (tests).
 bool galaxy_offscreen_is_stale(const void* entry) noexcept;
 }

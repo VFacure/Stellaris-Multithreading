@@ -23,6 +23,9 @@ constexpr std::size_t set_bits = 13, set_size = std::size_t{1} << set_bits, prob
 constexpr std::uintptr_t empty_slot = 0, tombstone = 1;
 std::atomic<std::uintptr_t> stale[set_size];
 std::atomic<std::uint64_t> skipped{0}, refreshed{0}, updates_skipped{0};
+// Why a due entry was prepared anyway: it was on screen, or the camera, view or viewport could not be read (the test
+// then counts it as on screen). Together with `skipped` they tell an all-on-screen map from an unreadable camera.
+std::atomic<std::uint64_t> prepared_on_screen{0}, unreadable{0};
 
 std::size_t home(std::uintptr_t key) noexcept { return static_cast<std::size_t>((key * 0x9e3779b97f4a7c15ull) >> (64 - set_bits)); }
 
@@ -62,11 +65,11 @@ void erase(std::atomic<std::uintptr_t>* slot) noexcept { slot->store(tombstone, 
 bool on_screen(const unsigned char* entry) noexcept {
     const auto* view = load<const unsigned char*>(image + bound.view_global_rva);
     const auto* renderer = load<const unsigned char*>(image + bound.renderer_global_rva);
-    if (!view || !renderer) return true;
+    if (!view || !renderer) { unreadable.fetch_add(1, std::memory_order_relaxed); return true; }
     using CameraGetter = void* (*)(const void*);
     const auto getter = load<CameraGetter>(load<const unsigned char*>(view) + bound.camera_slot);
     const auto* camera = static_cast<const unsigned char*>(getter(view));
-    if (!camera) return true;
+    if (!camera) { unreadable.fetch_add(1, std::memory_order_relaxed); return true; }
     using Direction = const float* (*)(const void*, float*);
     float storage[3]{};
     const float* direction = reinterpret_cast<Direction>(const_cast<unsigned char*>(image + bound.direction.rva))(camera, storage);
@@ -79,10 +82,10 @@ bool on_screen(const unsigned char* entry) noexcept {
     float screen[3]{};
     reinterpret_cast<Project>(const_cast<unsigned char*>(image + bound.projection.rva))(renderer, camera, position, screen);
     const auto* viewport = load<const unsigned char*>(renderer + bound.viewport_object_offset);
-    if (!viewport) return true;
+    if (!viewport) { unreadable.fetch_add(1, std::memory_order_relaxed); return true; }
     const auto width = static_cast<float>(load<std::int32_t>(viewport + bound.viewport_size_offset));
     const auto height = static_cast<float>(load<std::int32_t>(viewport + bound.viewport_size_offset + 4));
-    if (!(width > 0) || !(height > 0)) return true;
+    if (!(width > 0) || !(height > 0)) { unreadable.fetch_add(1, std::memory_order_relaxed); return true; }
     const auto margin = static_cast<float>(bound.margin_px);
     return screen[0] >= -margin && screen[0] <= width + margin && screen[1] >= -margin && screen[1] <= height + margin;
 }
@@ -152,6 +155,7 @@ void galaxy_prepare_entry(void* e) {
     const bool due = (static_cast<std::uint8_t>(entry[bound.system_id_offset] + frame[bound.frame_counter_offset]) & 3) == 0;
     if (!due && !mark) { original_galaxy_prepare(e); return; }
     if (on_screen(entry)) {
+        prepared_on_screen.fetch_add(1, std::memory_order_relaxed);
         if (mark) {
             erase(mark);
             entry[bound.refresh_offset] = 1;  // the engine's own "refresh now": the update takes its full path next
@@ -171,22 +175,29 @@ void galaxy_prepare_entry(void* e) {
 std::uint64_t galaxy_offscreen_skipped() noexcept { return skipped.load(std::memory_order_relaxed); }
 std::uint64_t galaxy_offscreen_refreshed() noexcept { return refreshed.load(std::memory_order_relaxed); }
 std::uint64_t galaxy_offscreen_updates_skipped() noexcept { return updates_skipped.load(std::memory_order_relaxed); }
+std::uint64_t galaxy_offscreen_prepared_on_screen() noexcept { return prepared_on_screen.load(std::memory_order_relaxed); }
+std::uint64_t galaxy_offscreen_unreadable() noexcept { return unreadable.load(std::memory_order_relaxed); }
 bool galaxy_offscreen_is_stale(const void* entry) noexcept { return find(reinterpret_cast<std::uintptr_t>(entry)) != nullptr; }
 }
 
-// The 30-day activity summary (feature_activity.hpp): map entries left alone off screen, and refreshed on return. All
-// zero while nobody looks at the galaxy map.
+// The 30-day activity summary (feature_activity.hpp): map entries left alone off screen, and refreshed on return; and
+// why due entries were prepared anyway (on screen, or an unreadable camera). All zero while nobody looks at the galaxy
+// map; only "prepared on screen" while the whole map is in view.
 namespace smt {
 namespace {
 void read_offscreen_activity(std::uint64_t (&out)[activity_slots]) noexcept {
     out[0] = skipped.load(std::memory_order_relaxed);
     out[1] = updates_skipped.load(std::memory_order_relaxed);
     out[2] = refreshed.load(std::memory_order_relaxed);
+    out[3] = galaxy_offscreen_prepared_on_screen();
+    out[4] = galaxy_offscreen_unreadable();
 }
 ActivityCounter offscreen_activity{"galaxy_offscreen_skip", Feature2::galaxy_offscreen_skip,
                                    {{activity_work, "entries not prepared off screen"},
                                     {activity_work, "updates skipped off screen"},
-                                    {activity_other, "refreshed back on screen"}},
+                                    {activity_other, "refreshed back on screen"},
+                                    {activity_other, "due entries prepared on screen"},
+                                    {activity_other, "camera or viewport unreadable, prepared as on screen"}},
                                    &read_offscreen_activity};
 }
 }
