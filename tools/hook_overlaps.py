@@ -32,7 +32,7 @@ QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "perfor
 OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "combat_capture", "phase_clock"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
-EVIDENCE_GATED = {"piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip"}
+EVIDENCE_GATED = {"piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "engine_task_threads"}
 # Off in a fresh install by the 1.4 release decision (feature_names.hpp, release_off_features).
 RELEASE_OFF = {"piece_projects", "research_split", "piece_diplomacy"}
 # What profile_only starts (feature_names.hpp, profile_features): the measurement alone. With nothing else on, the race
@@ -129,6 +129,8 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("opinion_cache",), "ai_update_caches.country_opinion"),
     (("scripted_trigger_cache",), "scripted_trigger_cache.evaluate"),
     (("ai_decisions_weekly",), "ai_decisions_weekly.planner"),
+    # The job system's start-up spawn routine, at its entry (engine_task_threads.hpp).
+    (("engine_task_threads",), "engine_task_threads.spawn"),
     (("flag_simd",), "flag_scan.has_flag"),
     (("flag_expiry_skip",), "flag_scan.update_flags"),
     # One node rebuild hook for both batches (extension.cpp refuses them if their manifests ever name two routines).

@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, frame_day_batch=2**24, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -1843,6 +1843,37 @@ def ai_decisions_literal(manifest, mask):
     return f'{{{routine(d["planner"])},{routine(d["country_of"])},{d["call_site"]}}}'
 
 
+# Engine task threads: the job system's start-up spawn, the routine that publishes its pool, the group resize, the
+# pool global, the normal group's code and its count's offset and slots; tools/engine_task_threads.py proves them.
+def check_engine_task_threads(build, d):
+    name = f'{build}.engine_task_threads'
+    for key in ('spawn', 'publish', 'resize'):
+        check_routine(f'{name}.{key}', d[key])
+    spawn, publish = d['spawn'], d['publish']
+    if not any(e['kind'] == 'call' and e['target'] == publish['rva'] for e in spawn['externals']):
+        raise SystemExit(f'{name}: the spawn routine does not call the publish routine')
+    pool = hexnum(d['pool_global'], f'{name}.pool_global')
+    if not any(e['kind'] == 'rip' and hexnum(e['target'], f'{name}.publish external') == pool for e in publish['externals']):
+        raise SystemExit(f'{name}: the publish routine does not write the pool global')
+    if d['normal_group'] != 1:
+        raise SystemExit(f'{name}: the normal group code must be 1')
+    count, slots = hexnum(d['count_offset'], f'{name}.count_offset'), hexnum(d['slots_offset'], f'{name}.slots_offset')
+    if not isinstance(d['capacity'], int) or d['capacity'] < 2 or slots + 8 * d['capacity'] != count:
+        raise SystemExit(f'{name}: the normal group slots must end at its count')
+    for key in ('add', 'shrink', 'create', 'console', 'startup_site', 'publish_site', 'above_count_offset',
+                'below_count_offset'):
+        hexnum(d[key], f'{name}.{key}')
+
+
+def engine_task_threads_literal(manifest, mask):
+    if not mask & FEATURES['engine_task_threads']:
+        return '{}'
+    d = manifest['engine_task_threads']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return (f'{{{routine(d["spawn"])},{routine(d["publish"])},{routine(d["resize"])},{d["pool_global"]},'
+            f'{d["normal_group"]},{d["count_offset"]},{d["capacity"]}}}')
+
+
 # Save sections (src/save_split.hpp): the gamestate writer and its section runs, for the save split and
 # the write watch's `save` choice; tools/save_sections.py proves them. Present when either feature is qualified.
 SAVE_SECTION_FEATURES = ('save_split', 'country_write_watch')
@@ -2788,6 +2819,10 @@ def load(path):
         check_ai_decisions(build, manifest['ai_decisions_weekly'], mask)
     elif 'ai_decisions_weekly' in manifest:
         raise SystemExit(f'{build}: AI decisions data present while the feature is not qualified')
+    if mask & FEATURES['engine_task_threads']:
+        check_engine_task_threads(build, manifest['engine_task_threads'])
+    elif 'engine_task_threads' in manifest:
+        raise SystemExit(f'{build}: engine task threads data present while the feature is not qualified')
     if 'game_epoch' in manifest:
         check_game_epoch(build, manifest['game_epoch'], mask)
     if mask & FEATURES['frame_day_batch']:
@@ -3052,7 +3087,8 @@ def adapter_header(manifest, mask):
               f'    {aura_apply_skip_literal(manifest, mask)},',
               f'    {planet_icon_resources_literal(manifest, mask)},',
               f'    {phase_map},',
-              f'    {ai_decisions_literal(manifest, mask)}',
+              f'    {ai_decisions_literal(manifest, mask)},',
+              f'    {engine_task_threads_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

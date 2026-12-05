@@ -736,6 +736,17 @@ struct PhaseMapLayout { const PhaseEntry* phases=nullptr; std::size_t count=0; }
 // call instruction); proven by tools/ai_decisions_weekly.py.
 struct AiDecisionsLayout { Routine planner; Routine country_of; std::uintptr_t call_site=0; };
 
+// Engine task threads (feature engine_task_threads, second mask word; engine_task_threads.hpp): the job system's
+// start-up spawn routine (hooked), the routine it hands the new pool to, which stores it in the pool global, and the
+// routine that sets one priority group's worker count (pool, count, group); the normal group's code, its count's offset
+// in the pool (what the engine's parallel passes read) and its number of worker slots. Proven by
+// tools/engine_task_threads.py. Empty when not offered.
+struct EngineTaskThreadsLayout {
+    Routine spawn, publish, resize;
+    std::uintptr_t pool_global_rva=0;
+    std::uint32_t normal_group=0, count_offset=0, capacity=0;
+};
+
 struct BuildAdapter {
     const char* id;
     const char* game_label;
@@ -844,6 +855,8 @@ struct BuildAdapter {
     PhaseMapLayout phase_map;
     // AI decisions weekly (AiDecisionsLayout above).
     AiDecisionsLayout ai_decisions_weekly;
+    // Engine task threads (EngineTaskThreadsLayout above).
+    EngineTaskThreadsLayout engine_task_threads;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

@@ -1815,6 +1815,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Second mask word, bit 53. The aura dispatcher (0xeac510) runs a serial loop over its fleets that calls the per-fleet apply (0xd9f450) with the fleet's slot of its auras; for a fleet whose slot matches what it holds (three counts, three hashes and the last value) the apply stores the same values and returns (proven on its instructions by tools/aura_apply_skip.py, with the hash's purity). The worker pool compares every fleet before the loop (the prepare run 0xeac866) with the engine's own hash, and the loop skips the apply for those fleets at its serve run 0xeac883; engine-checked passes run every apply and compare again at each call. Off by default until its first bench. Proof: tests/aura_apply_skip_test.cpp, discovery: tools/aura_apply_skip.py."
+    },
+    "engine_task_threads": {
+      "bit": 18014398509481984,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 54. The engine starts its job system once, on the main thread, through the spawn routine (0x1cf9d20), which sizes the normal priority group from the physical cores and publishes the pool (0x383c4b0). The hook lets it run, then grows the normal group to the hardware threads less one (at most 31, and never past its slots) through the engine's own resize routine (0x1cfc3f0), the one its Threading.TaskThreadCount console command calls; the engine's parallel passes then make one more task per added worker (they read the group count at +0x6c8). Exact: the passes give the same results for any worker count, as multiplayer between machines with different cores requires. Off by default until its first bench. Proof: tests/engine_task_threads_test.cpp, discovery: tools/engine_task_threads.py."
     }
   },
   "defines": {
@@ -48991,5 +48997,124 @@
     "call": "0x179cd78",
     "after_call": "0x179cd7e",
     "check_resume": "0x179cd85"
+  },
+  "engine_task_threads": {
+    "note": "Feature engine_task_threads. Checked by tools/engine_task_threads.py; see research/Offload Framework.md, The tick's own day, decoded.",
+    "spawn": {
+      "rva": "0x1cf9d20",
+      "size": 335,
+      "sha256": "17f8e1bbd4379dde728a68c6d3f3bacf260d9a9df210df392c8cb74b44da1a8e",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x16",
+          "target": "0x1d017e0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x49",
+          "target": "0x2770ac0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x65",
+          "target": "0x2770a98"
+        },
+        {
+          "kind": "call",
+          "offset": "0x70",
+          "target": "0x1cf1910"
+        },
+        {
+          "kind": "call",
+          "offset": "0x7f",
+          "target": "0x21e3120"
+        },
+        {
+          "kind": "call",
+          "offset": "0xeb",
+          "target": "0x1cfb830"
+        },
+        {
+          "kind": "call",
+          "offset": "0x104",
+          "target": "0x1cfbf50"
+        },
+        {
+          "kind": "call",
+          "offset": "0x111",
+          "target": "0x1cfbf50"
+        },
+        {
+          "kind": "call",
+          "offset": "0x128",
+          "target": "0x1d23cd0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x135",
+          "target": "0x1cf9ec0"
+        }
+      ]
+    },
+    "publish": {
+      "rva": "0x1cf9ec0",
+      "size": 70,
+      "sha256": "25ad587c8ed4e2a9f0f48a122dae64afb3fca125f3e5625095e5c77beea3f5ce",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0xa",
+          "target": "0x383c4b0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1c",
+          "target": "0x1cfbc20"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2f",
+          "target": "0x21e2df8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x34",
+          "target": "0x383c4b0"
+        }
+      ]
+    },
+    "resize": {
+      "rva": "0x1cfc3f0",
+      "size": 263,
+      "sha256": "fa492a6774dc4c5fb4ab06b8d5fbd6b3ce5688f0fbe0bb9531965042295805fa",
+      "externals": [
+        {
+          "kind": "jump",
+          "offset": "0x44",
+          "target": "0x1cfbf50"
+        },
+        {
+          "kind": "jump",
+          "offset": "0xfd",
+          "target": "0x1cfc1a0"
+        }
+      ]
+    },
+    "add": "0x1cfbf50",
+    "shrink": "0x1cfc1a0",
+    "create": "0x1cfc670",
+    "console": "0xfd45c0",
+    "startup_site": "0x1681cd",
+    "publish_site": "0x1cf9e55",
+    "pool_global": "0x383c4b0",
+    "normal_group": 1,
+    "count_offset": "0x6c8",
+    "above_count_offset": "0x3c8",
+    "below_count_offset": "0x9c8",
+    "slots_offset": "0x4c8",
+    "capacity": 64,
+    "readers": 13,
+    "template_readers": 13
   }
 }

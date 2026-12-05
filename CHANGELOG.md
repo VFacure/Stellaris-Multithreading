@@ -55,6 +55,20 @@ All three are exact: the numbers are the engine's.
   the day on the canon late-game save. The first passes, and one in 64 after them, let the engine run every apply
   and compare. It starts off until its first bench; `aura_apply_skip = on` under `[features]` turns it on.
 
+- **The engine's own parallel passes can use every hardware thread (`engine_task_threads`, off by default).** The
+  engine sizes its worker pool from the processor's physical cores, so on a processor with two threads per core half
+  of them never take part in its parallel passes: 4 of 8 threads on the reference machine. More than half of the
+  main thread's day on the canon late-game save is its share of those passes. With this on, right after the engine
+  starts its pool, its worker group grows to the hardware threads less one, through the engine's own resize (the
+  one its `Threading.TaskThreadCount` console command uses). The passes split the same work into more tasks and
+  give the same results, as multiplayer between machines with different processors requires. What it saves is for
+  its bench to show; `engine_task_threads = on` under `[features]` turns it on.
+
+- **Where the tick's own day goes.** The three daily helpers ranked next for an offload are the engine's own
+  parallel passes, already on every engine thread; counting them right, the daily update holds about 15 ms a day of
+  serial work on the canon save, spread thinly, and the main thread spends more than half its day inside engine
+  passes. `research/Offload Framework.md`, *The tick's own day, decoded*.
+
 - **The system view's planet icons (`planet_icon_resources`, off by default).** Every drawn frame, each planet icon
   of the shown system asks its planet for three tables: what each deposit yields, for every country. That is every
   deposit times every country, every frame: about 3 ms a game day on the canon save's system view, 12 ms with no

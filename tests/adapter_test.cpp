@@ -96,6 +96,7 @@ int main() {
         check(!(build->features2&smt::bit(smt::Feature2::spam_guard)) || build->weekly_ai.game_state_global_rva!=0,"spam guard only with the game day of weekly AI");
         check((build->scripted_trigger_cache.evaluate.size!=0)==((build->features2&smt::bit(smt::Feature2::scripted_trigger_cache))!=0),"scripted trigger evaluation iff offered");
         check((build->ai_decisions_weekly.planner.size!=0)==((build->features2&smt::bit(smt::Feature2::ai_decisions_weekly))!=0),"decision planner iff offered");
+        check((build->engine_task_threads.spawn.size!=0)==((build->features2&smt::bit(smt::Feature2::engine_task_threads))!=0),"engine task threads iff offered");
         check((build->strike_craft_speed.update.size!=0)==((build->features2&smt::bit(smt::Feature2::strike_craft_speed))!=0),"strike craft update iff offered");
         check((build->ship_step_skip.step.size!=0)==((build->features2&smt::bit(smt::Feature2::ship_step_skip))!=0),"ship step iff offered");
         check((build->aura_apply_skip.apply.size!=0)==((build->features2&smt::bit(smt::Feature2::aura_apply_skip))!=0),"aura apply iff offered");

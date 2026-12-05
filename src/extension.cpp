@@ -79,6 +79,7 @@
 #include "strike_craft_speed.hpp"
 #include "ship_step_skip.hpp"
 #include "aura_apply_skip.hpp"
+#include "engine_task_threads.hpp"
 #include "planet_icon_resources.hpp"
 #include "multiplayer_latch.hpp"
 #include "income_target_rounds.hpp"
@@ -529,6 +530,13 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        !smt::aura_apply_skip_routines_match(base,build->aura_apply_skip)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
+    // Engine task threads: the job system's spawn routine it hooks, the publish routine whose pool global it reads, and
+    // the group resize it calls.
+    if((config.features2&smt::bit(smt::Feature2::engine_task_threads)) &&
+       (!expected_routine(base,build->engine_task_threads.spawn) || !expected_routine(base,build->engine_task_threads.publish) ||
+        !expected_routine(base,build->engine_task_threads.resize))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     // Planet icon resources: the icons' update helper, the icon's resources routine and the four runs inside them.
     if((config.features2&smt::bit(smt::Feature2::planet_icon_resources)) &&
        !smt::planet_icon_resources_routines_match(base,build->planet_icon_resources)) {
@@ -849,6 +857,18 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(MH_CreateHook(check,reinterpret_cast<void*>(&smt::check_tick_entry),
                          reinterpret_cast<void**>(&smt::original_check_tick))!=MH_OK || MH_QueueEnableHook(check)!=MH_OK)
             return smt::hook_error;
+    }
+    if(config.features2&smt::bit(smt::Feature2::engine_task_threads)) {
+        // The job system starts once, on the main thread, after this start (the loader starts at WinMain): the hook on
+        // its spawn routine grows the normal group right after it. An injected start finds the pool running: it is
+        // left as it is, and the log says so.
+        smt::configure_engine_task_threads(base,build->engine_task_threads);
+        if(!smt::note_engine_task_threads_running()) {
+            void* spawn=base+build->engine_task_threads.spawn.rva;
+            if(MH_CreateHook(spawn,reinterpret_cast<void*>(&smt::engine_spawn_entry),
+                             reinterpret_cast<void**>(&smt::original_engine_spawn))!=MH_OK || MH_QueueEnableHook(spawn)!=MH_OK)
+                return smt::hook_error;
+        }
     }
     if(config.features2&smt::bit(smt::Feature2::frame_day_batch)) {
         // CheckTick is called at its entry, so it runs behind tick_batch's hook whenever that is on.

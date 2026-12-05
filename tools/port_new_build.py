@@ -101,6 +101,7 @@ FEATURE_SECTIONS = {
     'ai_decisions_weekly': ['ai_decisions_weekly', 'weekly_ai', 'country_write_watch'],
     'galaxy_offscreen_skip': ['galaxy_offscreen_skip'], 'save_split': ['save_sections', 'save_writer'],
     'strike_craft_speed': ['strike_craft_speed'], 'planet_icon_resources': ['planet_icon_resources'], 'ship_step_skip': ['ship_step_skip'], 'aura_apply_skip': ['aura_apply_skip'],
+    'engine_task_threads': ['engine_task_threads'],
     'piece_research': ['research_cadence', 'split_enablers', 'weekly_ai', 'game_epoch'],
     'piece_projects': ['country_write_watch', 'split_enablers', 'weekly_ai', 'game_epoch'],
     'piece_diplomacy': ['country_write_watch', 'split_enablers', 'weekly_ai', 'game_epoch'],
@@ -123,6 +124,7 @@ FIXTURE_TOOLS = [
     ('pulse_spread', 'A'), ('render_cap', 'A'), ('save_format', 'B'), ('save_writer', 'B'),
     ('scripted_trigger_cache', 'B'), ('ai_decisions_weekly', 'B'), ('ship_daily', 'A'), ('fleet_hibernate', 'A'), ('spam_guard', 'B'), ('spam_loops', 'B'), ('fleet_ceiling', 'B'), ('map_end_guard', 'A'), ('isqrt_sites', 'A'), ('asset_read_ahead', 'A'), ('threat_cache', 'A'),
     ('tick_batch', 'A'), ('tooltip_cache', 'A'), ('strike_craft_speed', 'A'), ('planet_icon_resources', 'A'), ('ship_step_skip', 'A'), ('aura_apply_skip', 'A'),
+    ('engine_task_threads', 'B'),
 ]
 # Fixture writers with their own command line: (tool, arguments; {exe}, {manifest} and {out} are filled in).
 OTHER_FIXTURES = [
@@ -604,7 +606,7 @@ DISCOVERY_SECTION = {'ai_code_patches': 'code_patches', 'fleet_kernels': 'fleet_
                      'heap_swap': 'mimalloc_heap', 'threat_cache': 'ai_threat_day_cache'}
 # Check modes (--exe --manifest [extra]): each re-derives its facts and exits non-zero on a difference.
 CHECK_TOOLS = {'ai_cadence': ['--output', '{out}/ai_cadence_discovery.json'], 'ai_update_caches': [], 'ai_weight_cache': [],
-               'alloc_cache': [], 'ai_decisions_weekly': [], 'colony_monthly_batch': [], 'flag_scan': [], 'frame_day_batch': [], 'game_epoch': [],
+               'alloc_cache': [], 'ai_decisions_weekly': [], 'engine_task_threads': [], 'colony_monthly_batch': [], 'flag_scan': [], 'frame_day_batch': [], 'game_epoch': [],
                'modifier_cascade_gate': [], 'modifier_coalesce': ['--output', '{out}/modifier_coalesce_discovery.json'],
                'pop_jobs_node_batch': [], 'pop_jobs_single_pass': [], 'save_format': [], 'save_sections': [],
                'save_writer': [], 'spam_guard': [], 'spam_loops': [], 'fleet_ceiling': [], 'split_enablers': [], 'ships_monthly': [], 'verify_research_cadence': [],

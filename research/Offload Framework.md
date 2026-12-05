@@ -641,3 +641,105 @@ Second word, bit 51, off by default until its first bench (`planet_icon_resource
 already runs on the workers (`galaxy_offscreen_skip`). A capture with the camera on the galaxy map, and one with the
 outliner open, would rank those views' lists. The stutters on view switches and fleet selection are loads and builds
 (`research/Stutter Plan.md`), not this per-frame work.
+
+## The tick's own day, decoded
+
+What `tick/day` (`CGameState::DailyUpdate`, 4.6.1 `0x2f8e00`) spends on the main thread on the canon save, and what can
+leave it. Source: the captures of run G (1.4.3 with the strike craft offload) and run C (vanilla code paths, 1.4.2), on
+BENCH_2368, 4.6.1. Each main-thread sample is placed by its stack, unwind chunks folded into their routines, and booked
+to its innermost clock phase, as the clock books it. Figures are main-thread time per game day.
+
+**Result.**
+- **The three daily-update helpers are not serial work.** `0x348c00`, `0x349c40` and `0x34a300` each hand a body to an
+  instance of the engine's templated parallel-for (`0x354400`, `0x354e80`, `0x3555a0`). In frame-smoothing mode, the
+  default, the main thread does not wait in the job runner: it takes tasks itself in the template's own loop (`lock
+  cmpxchg` on the task's state at `+0x4c`, then the task's virtual `+0x10`). Its stack then holds neither the job runner
+  nor the parallel-for that the measurement above uses as markers.
+- The bodies run on every engine thread. `0x39fbb0`, the first helper's, is 7.7 ms a day on the main thread and 13.9 on
+  the three workers. It takes chunks of country indices with an atomic add, resolves each country, and calls `0x7be640`
+  for it: a per-country pass of the daily update.
+- **With every routine that calls the job runner counted as a marker** (195 routines, the template's instances among
+  them), tick/day in run G is 44.5 ms a day of main-thread share in engine passes and only 15.2 ms serial. In run C it
+  is 40.1 and 11.8.
+- **The whole main thread, counted the same way:** 52.6% inside engine passes in run G (209 of 398 ms a day), and 47.9%
+  in run C. *The measurement* above (41.6% in run B) leaves the template's instances out. The feasibility table and *The
+  ceiling* rest on that figure, so the serial share they work from is smaller than they say.
+- **So item 5 of the ranked list has nothing serial to move.** What holds the helpers' time on the main thread is its
+  share of each pass, and that share shrinks only with more threads in the pass or less work per item.
+
+| Phase (run G) | Parallel, the markers above | Parallel, every job-runner caller | Serial |
+|---|---:|---:|---:|
+| `tick/micro` | 92.8 | 103.4 | 77.2 |
+| `tick/day` | 19.8 | 44.5 | 15.2 |
+| `tick/ai` | 33.4 | 33.4 | 0.1 |
+| `frame/gui` | 0.2 | 8.7 | 5.5 |
+| `tick/month` | 5.9 | 7.8 | 6.0 |
+| the rest | 9.4 | 11.6 | 84.5 |
+| **All** | **161.5** | **209.4** | **188.5** |
+
+### What is serial in tick/day (run G, 15.2 ms a day)
+
+| Routine | ms a day | What it is |
+|---|---:|---|
+| `0xdb1310` | 4.2 | The ships' daily pass; 1.6 of it is the repair `0xdb36a0` under `fleet_hibernate`'s wrapper |
+| `0xa11470` | 1.5 | Its `0xa105a0` (`0x89b910` below) |
+| `0xf68370` | 1.5 | Before the daily job pass; `0xee3d00` below |
+| `0x543ad0` | 1.1 | Reached through the clock's relay |
+| `0xa53370` | 1.0 | `0xa535c0` below |
+| `0x8ee280` | 0.8 | |
+| The rest | 5.1 | Over thirty routines, none above 0.6 |
+
+Nothing is above 4.2 ms, so no single item-sized offload is left in the serial part. In run C the same rows are 4.8
+(`0xdb1310`), 0.2, 0.3, 0 and 0.5. Of the three that grew, 2.9 ms in run G sit under our own wrappers: the on-action
+runner's script mark (`0xa11470` 1.0, `0xf68370` 0.8) and the clock's relay (`0x543ad0` 1.1).
+
+**Our own DLL inside tick/day.** 17.9 ms a day of tick/day's samples in run G pass through `stellaris_mt.dll`. Most of it
+is engine work under our wrappers: the scripted trigger cache's evaluations (5.5) and `fleet_hibernate`'s repair (2.1).
+But 4.1 ms is the script watch's readable check (`readable` in `src/script_watch.cpp`, `VirtualQuery` in `ntdll`) before
+it reads a marked object's name. That is the script watch's own cost, booked to its callers' phases rather than to
+`script/events`. Run F measured the watch only by `script/events`, which is why it found 2 ms.
+
+### Item 6: the country daily update (`day/countries`, 12.5 ms a day serial in run G)
+
+- `0x8f9a70` → `0x8fe530`, 5.0 ms: the tech alternatives (`research/Script Time on BENCH_2368.md`). A scan of an area's
+  techs with their triggers, then random draws. It writes the country's lists and draws from the shared generator.
+- `0x7b47a0` → `0x7b4070` → `0x7e0310` and `0x7def60`, 5.3 ms: the AI ship designer (`0x7e0310` logs "Creating
+  Military Ship Design! Random: %u"). It already runs for an AI only on its own day of the month and only when its
+  designs are outdated (`research/Script Time on BENCH_2368.md`). Its samples end in the trigger evaluator (`0x3dda9b`,
+  `0x3d800c`).
+- `0x7c0e20`, 1.2 ms.
+
+Both large parts evaluate script triggers, draw random numbers and write the country's own lists or designs. That is
+item 9's shape (triggers at a call site, with a check per call site), or a snapshot, compute and apply on the country's
+own random stream (`src/country_rng.*`). It is not a read-only piece behind the write fence, and it is not built here.
+
+### The engine's worker count, and `engine_task_threads`
+
+- **The engine sizes its job system once, at start-up.** The spawn routine (`0x1cf9d20` on 4.6.1, `0x1cf2620` on
+  4.6.0; it logs "Spawning %d worker threads") takes a core count: the larger of the physical cores and half the hardware
+  threads, at least 4. By default it uses that count less one. A `threads=` launch option is clamped to at most the core
+  count.
+- The pool has three priority groups: above normal (`+0x3c8`), normal (`+0x6c8`) and below normal (`+0x9c8`), each count
+  after its group's 64 worker slots. The engine's parallel passes size their tasks from the normal group's count plus
+  one: 13 instances of the templated parallel-for read it right after loading the pool, and so does the AI dispatcher.
+- On the reference machine (4 cores, 8 threads) that gives 3 workers. Every engine pass runs on 4 threads while 8
+  exist, so the passes hold 209 ms of the main thread's day with half the hardware idle.
+- **The engine already has a resize.** Its console command `Threading.TaskThreadCount` sets a group's count at runtime
+  through `0x1cfc3f0` (`0x1cf4cf0` on 4.6.0), with no clamp. Growing adds workers through the routine the spawn itself
+  uses.
+- **Built: `engine_task_threads`** (second word, bit 54; `src/engine_task_threads.cpp`, off by default).
+  - An entry hook on the spawn routine lets the engine build and publish its pool, then grows the normal group to the
+    hardware threads less one, at most 31, through the engine's own resize.
+  - It runs on the main thread, once, before any pass exists. It never shrinks the group, and an injected start leaves
+    a running pool as it is.
+  - It is exact: multiplayer games stay in sync between machines with different core counts, so the engine's passes
+    must give the same results for any worker count.
+  - `tools/engine_task_threads.py` proves every fact above on both builds. `tests/engine_task_threads_test.cpp` runs the
+    engine's spawn, publish and resize bytes over a model pool, with the hook installed on the spawn's own bytes.
+- **What it can give.** Unknown until its bench. Two things set it:
+  - The second hardware thread of a core adds about 15 to 30% to work that waits on memory, which these passes do.
+  - The main thread's share of a pass falls with more tasks: it took 36% of `0x39fbb0`'s work against about 21% per
+    worker.
+  - If the passes scale, 20 to 40 ms a day of run G's 209. If they are bound by memory bandwidth or by one long task,
+    nothing, and the activity line still shows the workers added.
+- The bench answers it with one run: `engine_task_threads = on` against run G.
