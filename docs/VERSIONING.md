@@ -1,0 +1,16 @@
+# Versioning
+
+Every build that reaches the game gets its own number, so no step of the work is lost between releases.
+
+- **Major.minor** (`1.4`) is a release line. **Patch** (`1.4.N`) is one deployed build inside it.
+- `1.4.0` is commit `d7a90a8`, the build deployed on 2026-12-04 (all of 1.3's features on, plus 1.4's additions).
+- Each later build that is deployed for testing takes the next patch number, in the same commit:
+  - `VERSION` is set to the number, which the loader prints as `Stellaris Multithreading loader 1.4.N`;
+  - an annotated tag `v1.4.N` is pushed on that commit;
+  - one line is added to the table below.
+- A build that fails its test keeps its number and its tag. The next fix takes a new number; numbers are never reused.
+- Release builds for players take the line's last good patch number.
+
+| Version | Commit | What changed | Bench result (canon save, 1 year) |
+|---|---|---|---|
+| 1.4.0 | d7a90a8 | 1.3 features all on, plus 1.4 additions; activity lines for every feature | pending |
