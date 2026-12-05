@@ -246,6 +246,10 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'galaxy off-screen skip: the engine system entry prepare and update over panning frames, off-screen work skipped, returns refreshed' "$out\galaxy_offscreen_test.exe" @($BuildId, "$FixtureDirectory\galaxy_offscreen.bin") 'galaxy_offscreen_skip'
     # Strike craft speed: fixture from tools\strike_craft_speed.py --fixture.
     Invoke-RecordedTest 'strike craft speed: the engine strike craft manager and update over a model world, passes behind the hooks equal the engine alone, serving, engine-checked, too few craft and sabotaged' "$out\strike_craft_speed_test.exe" @($BuildId, "$FixtureDirectory\strike_craft_speed.bin") 'strike_craft_speed'
+    # Ship step skip: fixture from tools\ship_step_skip.py --fixture.
+    Invoke-RecordedTest 'ship step skip: the engine micro update loop and per-ship step over a model world, passes behind the hooks equal the engine alone, skipping, engine-checked, combat beginning in the loop, too few ships and sabotaged' "$out\ship_step_skip_test.exe" @($BuildId, "$FixtureDirectory\ship_step_skip.bin") 'ship_step_skip'
+    # Aura apply skip: fixture from tools\aura_apply_skip.py --fixture.
+    Invoke-RecordedTest 'aura apply skip: the engine aura dispatcher loop, apply and hash over a model world, passes behind the hooks equal the engine alone, skipping, engine-checked, too few fleets and sabotaged' "$out\aura_apply_skip_test.exe" @($BuildId, "$FixtureDirectory\aura_apply_skip.bin") 'aura_apply_skip'
     # AI weight cache: fixture from tools\ai_weight_cache.py --fixture.
     Invoke-RecordedTest 'AI weight cache: the engine weight routine inside its country AI update, repeats remembered, differential' "$out\ai_weight_cache_test.exe" @($BuildId, "$FixtureDirectory\ai_weight_cache.bin") 'ai_weight_cache'
     # Rule and opinion caches: fixture from tools\ai_update_caches.py --fixture.

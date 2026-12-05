@@ -519,6 +519,30 @@ struct StrikeCraftSpeedLayout {
         modifier_defs_global_rva=0, hit_flag_global_rva=0;
 };
 
+// Ship step skip (feature ship_step_skip; ship_step_skip.hpp): the micro update and the per-ship step its loop calls
+// (hash-checked); the two runs the mid-routine hooks replace in the loop, each with the micro update; where they
+// resume (the loop after the prepare run, the step call and the instruction after it from the serve run); and the
+// globals the loop reads: its ship list and count, the fleet table and the null fleet. tools/ship_step_skip.py proves
+// every value. Empty when not offered.
+struct ShipStepSkipLayout {
+    Routine micro, step;
+    MidSite prepare, serve;
+    std::uintptr_t loop=0, step_call=0, after_step=0;
+    std::uintptr_t ship_count_global_rva=0, ship_list_global_rva=0, fleet_table_global_rva=0, null_fleet_global_rva=0;
+};
+
+// Aura apply skip (feature aura_apply_skip; aura_apply_skip.hpp): the aura dispatcher, the per-fleet apply its serial
+// loop calls, the hash the apply runs and the hash's inner routine (hash-checked); the two runs the mid-routine hooks
+// replace in the loop, each with the dispatcher; where they resume (the loop after the prepare run, the apply call and
+// the instruction after it from the serve run); and the globals the loop reads: its fleet list and count and the slot
+// table. tools/aura_apply_skip.py proves every value. Empty when not offered.
+struct AuraApplySkipLayout {
+    Routine dispatcher, apply, hash, inner;
+    MidSite prepare, serve;
+    std::uintptr_t loop=0, apply_call=0, after_apply=0;
+    std::uintptr_t list_count_global_rva=0, list_global_rva=0, result_table_global_rva=0;
+};
+
 // Galaxy map off-screen skip (feature galaxy_offscreen_skip; galaxy_offscreen.hpp): the system entry's prepare
 // (hooked) and update (its stagger run is a mid-routine hook, with the continuation when due and the skip to its
 // epilogue), the engine's on-screen routine the camera fields were read from, and the direction and projection routines
@@ -796,6 +820,10 @@ struct BuildAdapter {
     ResourceTableMemoLayout resource_table_memo;
     // Strike craft speed (feature strike_craft_speed, second mask word; strike_craft_speed.hpp).
     StrikeCraftSpeedLayout strike_craft_speed;
+    // Ship step skip (feature ship_step_skip, second mask word; ship_step_skip.hpp).
+    ShipStepSkipLayout ship_step_skip;
+    // Aura apply skip (feature aura_apply_skip, second mask word; aura_apply_skip.hpp).
+    AuraApplySkipLayout aura_apply_skip;
     // The subsystem clock's phase map (PhaseMapLayout above).
     PhaseMapLayout phase_map;
     // AI decisions weekly (AiDecisionsLayout above).

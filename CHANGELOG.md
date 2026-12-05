@@ -35,6 +35,19 @@ All three are exact: the numbers are the engine's.
   speed is now computed on the worker threads before that loop, and the loop reads it from a table. The speeds are
   the engine's own: the first passes, and one in 64 after them, let the engine compute and compare. It starts off
   until its first bench; `strike_craft_speed = on` under `[features]` turns it on.
+- **Ships out of combat without a hangar skip a step that does nothing (`ship_step_skip`, off by default).** Every
+  sub-tick the game visits every ship in one serial loop and walks its parts, to fire weapons and refill hangars.
+  For a ship that is not fighting and carries no hangar that walk changes nothing, but each part it reads is a
+  memory wait: about 6 ms of the day on the canon late-game save. The worker threads now make the walk before the
+  loop, and the loop skips those ships; a fleet that enters combat during the loop is read again first. The first
+  passes, and one in 64 after them, let the engine run every step and compare. It starts off until its first bench;
+  `ship_step_skip = on` under `[features]` turns it on.
+- **Fleets whose auras did not change skip the aura apply (`aura_apply_skip`, off by default).** After the engine
+  computes every fleet's auras on its workers, a serial loop hashes each fleet's aura lists and stores the result,
+  and does more only when something changed; most sub-ticks nothing has. The worker threads now make that
+  comparison before the loop, with the engine's own hash, and the loop skips the fleets that match: about 3 ms of
+  the day on the canon late-game save. The first passes, and one in 64 after them, let the engine run every apply
+  and compare. It starts off until its first bench; `aura_apply_skip = on` under `[features]` turns it on.
 
 - **The log keeps the extension's start-up lines.** While the game started, the loader held `stellaris_mt.log` so
   that nothing else could write to it, and every line the extension wrote as it started was lost: which features

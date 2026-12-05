@@ -848,6 +848,18 @@
       "word": 2,
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
+    },
+    "ship_step_skip": {
+      "bit": 4503599627370496,
+      "word": 2,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
+    "aura_apply_skip": {
+      "bit": 9007199254740992,
+      "word": 2,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
     }
   }
 }

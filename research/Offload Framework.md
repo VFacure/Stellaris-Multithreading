@@ -428,6 +428,65 @@ drifted apart by the capture.
 | 4 | Loop 1, engagements | 2 to 3 | yes, appends merged in fleet order | decode its four callees |
 | — | Loop 3, orders and combat set-up | 0 for now | not provable statically | checking mode on a live battle, order census |
 
+### Built on the framework
+
+Both offloads below ship off by default and evidence-gated, until a bench shows their checks clean and their gain.
+Each has its own feature bit, its discovery tool (both builds), and a standalone test that runs the engine's extracted
+routines over a model world, alone and behind the hooks. Each has engine-checked passes: the first 64, then one in 64,
+on which nothing is skipped and the main thread compares the workers' entry again at the call.
+
+**`ship_step_skip` (bit 52): part 1, narrowed to what is provably a no-op.**
+- For a ship out of combat whose groups hold no hangar, the per-ship step changes nothing.
+  `tools/ship_step_skip.py` proves it on the step's instructions: with the combat byte clear, every instruction the
+  step can reach writes only its own stack, and its one call, the hangar update, sits inside the loop over a group's
+  hangars.
+- The workers walk every ship before the loop: its fleet, the fleet's combat part, every group's hangar count. They
+  also load the lines the loop reads next.
+- The loop skips the step call for those ships. The fleet's combat state is read again at the call, so a fleet that
+  enters combat inside the loop keeps its ships' steps.
+- Ships with hangars keep the engine's step. It writes only the hangar's two fields out of combat, so they are the
+  next step if the activity line shows them large.
+- Expected: most of the step's walk for the ships it skips, up to about 6 of the loop's 14 ms in run B.
+
+**`aura_apply_skip` (bit 53): part 3, reordered ahead of part 2.**
+- Part 3's no-op is cleaner to prove than part 2's.
+- For a fleet whose slot matches what it holds (three counts, three hashes and the last value), the apply stores the
+  same values and returns. `tools/aura_apply_skip.py` proves it on the instructions: on that path the apply writes
+  only its own stack and the fleet's six count and hash fields, and calls only the hash. The hash and its inner
+  routine write only their stack and two addresses on it.
+- So the workers run the engine's own hash, compare every fleet before the loop, and the loop skips the apply for the
+  fleets that match.
+- Expected: most of the apply's 3 ms in run B.
+
+### Part 2, decoded further: fleet movement's apply is smaller than ranked
+
+- Of the per-fleet apply's 7.2 ms in run B, 2.8 ms is one call: the state step's `0x964d50` runs the "ship enters a
+  system" routine `0x970720` (`galactic_object.cpp`) for each ship of the fleet.
+- That routine fires the `on_entering_system_first_time` on-action, so it stays serial.
+- In run B, 2.4 of those 2.8 ms are our own extension inside `VirtualQuery` (see below), not the engine.
+- The rest is the fleet check `0xd90aa0` (read-only: flags, combat counts, a virtual of the owner country; 1.6 ms of
+  cache misses), the reset of the movement record at `+0x188` on every fleet every sub-tick, and the passes around it.
+- Revised estimate: 2 to 3 ms, by the same pattern as the two built (walk on the workers, skip a proven no-op), once
+  the record reset is shown to store what the record holds.
+
+### A cost of our own: `VirtualQuery` on the main thread
+
+- In run B the extension spends about 9.5 ms a game day of main-thread time inside `VirtualQuery` (`ntdll`
+  `ZwQueryVirtualMemory`). Run A, in profile-only mode, spends none.
+- Where: 4.7 ms under the AI dispatcher, 3.2 ms under the on-action path (2.4 of it inside the micro update's "ship
+  enters a system"), and the rest under three daily routines.
+- The likely owner is the script watch's readable check before it reads a marked object's name
+  (`src/script_watch.cpp`, `readable`). The 1.4.1 DLL's symbols are gone, so a run with `script_watch` off confirms it.
+
+### Part 4, decoded further: the engagement loop mostly decides there is nothing to do
+
+- `0xe905c0` reads the fleet's state (`[fleet+0x690]`) first, and for states 0, 1, 4 and 5 returns at once, having
+  written only its own stack.
+- In run B, about 1.2 ms of its 2.2 ms is that first load and the early return (cache misses). About 1.0 ms is the
+  fleets that go on (`0xd6fad0` and the engagement list), and the loop's own fleet reads are 1.7 ms.
+- The same pattern as the two built (decide on the workers, skip the call) frees about 1 to 2 ms.
+- The fleets that go on stay serial until the writes of `0xe8da70`, `0xe96690`, `0xe91720` and `0xe92c00` are decoded.
+
 ## GUI and render preparation, decoded
 
 What the main thread does for the interface and the draw on the canon save, what each part reads and writes, and which

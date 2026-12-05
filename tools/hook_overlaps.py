@@ -32,7 +32,7 @@ QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "perfor
 OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "combat_capture", "phase_clock"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
-EVIDENCE_GATED = {"piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "strike_craft_speed"}
+EVIDENCE_GATED = {"piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "strike_craft_speed", "ship_step_skip", "aura_apply_skip"}
 # Off in a fresh install by the 1.4 release decision (feature_names.hpp, release_off_features).
 RELEASE_OFF = {"piece_projects", "research_split", "piece_diplomacy"}
 # What profile_only starts (feature_names.hpp, profile_features): the measurement alone. With nothing else on, the race
@@ -189,6 +189,12 @@ WRITES: list[tuple[str, str, int | None]] = [
     ("strike_craft_speed", "strike_craft_speed.serve", None),
     ("strike_craft_speed", "strike_craft_speed.check", None),
     ("strike_craft_speed", "strike_craft_speed.hit", None),
+    # The ship step skip's runs in the micro update's per-ship loop (ship_step_skip.hpp).
+    ("ship_step_skip", "ship_step_skip.prepare", None),
+    ("ship_step_skip", "ship_step_skip.serve", None),
+    # The aura apply skip's runs in the aura dispatcher's serial loop (aura_apply_skip.hpp).
+    ("aura_apply_skip", "aura_apply_skip.prepare", None),
+    ("aura_apply_skip", "aura_apply_skip.serve", None),
     # The spam guard's retry loop runs (tools/spam_loops.py).
     ("spam_guard", "spam_guard.loops[*]", None),
     # The modifier links' run before the link pass's loop (the engine race guards, always on).
