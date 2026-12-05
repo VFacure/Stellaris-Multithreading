@@ -192,8 +192,6 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'resource table memo: the engine modifier steps behind the hooks, every repeat answered from memory equal to the engine, a script rule or another call site runs the engine' "$out\resource_table_memo_test.exe" @($BuildId, "$FixtureDirectory\resource_table_memo.bin") 'resource_table_memo'
     # Income target rounds: fixture from tools\income_target_rounds.py --fixture.
     Invoke-RecordedTest 'income target rounds: the engine CalculateIncomeTarget, plain and hooked, flat, nested and threaded' "$out\income_target_rounds_test.exe" @($BuildId, "$FixtureDirectory\income_target_rounds.bin") 'income_target_rounds'
-    # Fleet intel cache: fixture from tools\fleet_intel_cache.py --fixture.
-    Invoke-RecordedTest 'fleet intel cache: the engine intel lookup, plain and behind the search-scoped cache, two threads' "$out\fleet_intel_cache_test.exe" @($BuildId, "$FixtureDirectory\fleet_intel_cache.bin") 'fleet_intel_cache'
     # mimalloc heap: fixture from tools\heap_swap.py --fixture.
     Invoke-RecordedTest 'mimalloc heap: the engine C runtime heap routines behind the hooks, old and new blocks, threads' "$out\heap_swap_test.exe" @($BuildId, "$FixtureDirectory\heap_swap.bin") 'mimalloc_heap'
     # The engine's shared scripted trigger instances under one lock: a model of the load race, both ways.

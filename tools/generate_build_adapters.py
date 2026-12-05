@@ -23,7 +23,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
                 render_cap=16384, weekly_jobs=131072, research_cadence=256,
                 combat_skip_empty=262144, fleet_power_cache=2**23,
                 mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, pop_jobs_single_pass=2**20, save_fast_format=2**21, modifier_cascade_gate=2**22, alloc_cache=2**32, colony_monthly_batch=2**33, pop_jobs_node_batch=2**35, flag_simd=2**36, flag_expiry_skip=2**37, ai_weight_cache=2**38, rule_cache=2**34, opinion_cache=2**39,
-                income_target_rounds=2**30, fleet_intel_cache=2**29, mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40, ship_exp_idle=2**41, ai_ship_regen_weekly=2**42, ai_war_distance=2**49, ai_survey_monthly=2**50, modifier_coalesce=2**51, ai_unmet_monthly=2**55, ai_colony_ships=2**52, ai_construction_ships=2**53, ai_boss_threat_floor=2**54, ai_opportunist_wars=2**60, ai_war_plan_check=2**61, logistics_class_cache=2**43, path_day_cache=2**44, cursor_eta_throttle=2**45, ai_build_plan_keep=2**62, ai_build_plan_skip=2**63)
+                income_target_rounds=2**30, mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40, ship_exp_idle=2**41, ai_ship_regen_weekly=2**42, ai_war_distance=2**49, ai_survey_monthly=2**50, modifier_coalesce=2**51, ai_unmet_monthly=2**55, ai_colony_ships=2**52, ai_construction_ships=2**53, ai_boss_threat_floor=2**54, ai_opportunist_wars=2**60, ai_war_plan_check=2**61, logistics_class_cache=2**43, path_day_cache=2**44, cursor_eta_throttle=2**45, ai_build_plan_keep=2**62, ai_build_plan_skip=2**63)
 # The feature mask is two 64-bit words (smt_api.hpp: Feature, then Feature2). Here it is one integer: a feature of the
 # second word is its bit shifted up by WORD_BITS. A manifest writes such a feature as its bit within the word plus
 # "word": 2, so no JSON reader meets an integer above 64 bits.
@@ -37,6 +37,11 @@ FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.it
 if len(set(FEATURES.values())) != len(FEATURES) or any(
         bit <= 0 or bit & (bit - 1) or bit >= 2**FEATURE_MASK_BITS for bit in FEATURES.values()):
     raise SystemExit(f'FEATURES: each feature must be one distinct bit below 2**{FEATURE_MASK_BITS}')
+# Bits of features that were cut (smt_api.hpp, retired_features): no feature may take one again. A second-word bit is
+# shifted up by WORD_BITS, as in FEATURES.
+RETIRED = dict(fleet_intel_cache=2**29)
+if set(RETIRED) & set(FEATURES) or set(RETIRED.values()) & set(FEATURES.values()):
+    raise SystemExit('RETIRED: a cut feature is listed again, or its bit is taken')
 # Routines each feature hooks or validates before any code is modified.
 NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'string_equal'],
              economic_batch=['economic_container_pass'], task_context=['task_context_getter'],
@@ -44,7 +49,7 @@ NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'strin
              resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[], strike_craft_speed=[], planet_icon_resources=[], ship_step_skip=[], aura_apply_skip=[],
              fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[],
              combat_skip_empty=[], fleet_power_cache=[],
-             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], income_target_rounds=[], fleet_intel_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], ai_war_plan_check=[], logistics_class_cache=[], path_day_cache=[], cursor_eta_throttle=[], ai_build_plan_keep=[], ai_build_plan_skip=[])
+             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], income_target_rounds=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], ai_war_plan_check=[], logistics_class_cache=[], path_day_cache=[], cursor_eta_throttle=[], ai_build_plan_keep=[], ai_build_plan_skip=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -54,7 +59,7 @@ PARALLEL_FEATURES_FROM = 128
 # Features at or above PARALLEL_FEATURES_FROM that split no work, so they need no multiplayer guard.
 SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_empty', 'fleet_power_cache',
                    'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'alloc_cache', 'colony_monthly_batch', 'pop_jobs_node_batch', 'flag_simd', 'flag_expiry_skip', 'ai_weight_cache', 'rule_cache', 'opinion_cache',
-                   'income_target_rounds', 'fleet_intel_cache', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce', 'logistics_class_cache', 'path_day_cache', 'cursor_eta_throttle', 'ai_build_plan_keep', 'ai_build_plan_skip')
+                   'income_target_rounds', 'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce', 'logistics_class_cache', 'path_day_cache', 'cursor_eta_throttle', 'ai_build_plan_keep', 'ai_build_plan_skip')
 # The second word's features: none needs a routine of the shared list. Only research_split splits work.
 NEEDS.update({name: [] for name in SECOND_WORD_FEATURES})
 # Country pieces (A7 option 1): each runs a whole piece of the country daily update on the worker pool.
@@ -72,8 +77,6 @@ DEFINE_KINDS = ('int32', 'fixed64')
 HEAP_ROUTINES = ('malloc_base', 'calloc_base', 'realloc_base', 'free_base', 'msize_base')
 # The engine's shared scripted trigger instance builder and the cache's release, after crt_heap.
 INSTANCE_ROUTINES = ('instance_build', 'instance_release')
-# Fleet intel cache: the lookup's layout, in FleetIntelLayout's order (src/build_adapter.hpp).
-FLEET_INTEL_FIELDS = ('self_object', 'self_id', 'self_relation', 'relations_data', 'relations_count', 'relation_object', 'default_relation', 'relation_check_slot', 'relation_flags', 'shared_bit', 'country_db', 'db_count', 'db_entries', 'country_id', 'null_country', 'owner_intel', 'hash_find', 'no_own_intel', 'own_intel_expired', 'systems_count', 'systems_data', 'system_key', 'subs_count', 'subs_data', 'sub_value')
 TRACE_IDS = (1, 2, 3, 4, 5, 6, 7)
 RANGE_TRACE_ID = 6
 # Fleet trace: ids 101.. in order, at most FLEET_TRACE_CAPACITY (src/fleet_trace.hpp), one-argument kernels.
@@ -473,33 +476,6 @@ def check_income_target_rounds(build, income):
         raise SystemExit(f'{build}.income_target_rounds: CalculateIncomeTarget must call itself (the nested loops)')
 
 
-def check_fleet_intel_cache(build, intel):
-    """The lookup and one or two searches, reviewed and distinct; every layout field a hex number; the globals and
-    callees among the lookup's externals (rip loads and calls)."""
-    check_routine(f'{build}.fleet_intel_cache.lookup', intel['lookup'])
-    searches = intel['searches']
-    if not 1 <= len(searches) <= 2:
-        raise SystemExit(f'{build}.fleet_intel_cache: one or two searches')
-    for i, search in enumerate(searches):
-        check_routine(f'{build}.fleet_intel_cache.searches[{i}]', search)
-    rvas = [intel['lookup']['rva']] + [s['rva'] for s in searches]
-    if len(set(rvas)) != len(rvas):
-        raise SystemExit(f'{build}.fleet_intel_cache: the lookup and the searches must be distinct routines')
-    for name in FLEET_INTEL_FIELDS:
-        hexnum(intel[name], f'{build}.fleet_intel_cache.{name}')
-    externals = {(e['kind'], e['target']) for e in intel['lookup']['externals']}
-    for name in ('self_relation', 'default_relation', 'country_db', 'null_country'):
-        if ('rip', intel[name]) not in externals:
-            raise SystemExit(f'{build}.fleet_intel_cache: the lookup does not read {name}')
-    for name in ('hash_find', 'own_intel_expired'):
-        if ('call', intel[name]) not in externals:
-            raise SystemExit(f'{build}.fleet_intel_cache: the lookup does not call {name}')
-    if int(intel['shared_bit'], 16) > 31:
-        raise SystemExit(f'{build}.fleet_intel_cache: the shared-intel bit lies outside the flags dword')
-    if intel['evidence']['search_arguments'] != 6:
-        raise SystemExit(f'{build}.fleet_intel_cache: the search hook forwards exactly six arguments')
-
-
 def check_mimalloc_heap(build, heap):
     """The five C runtime heap routines, reviewed and distinct; each loads the heap handle global; _realloc_base calls
     _malloc_base and _free_base directly; and they are the only routines that load the handle."""
@@ -568,15 +544,6 @@ def mimalloc_heap_literal(manifest, mask):
             ','.join(routine(c[n]) for n in INSTANCE_ROUTINES) + f',{routine(c["value_release"])},{run},' +
             ','.join([c['link_registry'], str(c['link_register']), c['link_data_offset'], c['link_count_offset'],
                       c['link_target_offset']]) + '}')
-
-
-def fleet_intel_cache_literal(manifest, mask):
-    if not mask & FEATURES['fleet_intel_cache']:
-        return '{}'
-    c = manifest['fleet_intel_cache']
-    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
-    searches = ','.join(routine(s) for s in c['searches'])
-    return f'{{{routine(c["lookup"])},{{{searches}}},{len(c["searches"])},' + ','.join(c[f] for f in FLEET_INTEL_FIELDS) + '}'
 
 
 def income_target_rounds_literal(manifest, mask):
@@ -2918,10 +2885,6 @@ def load(path):
         check_mimalloc_heap(build, manifest['mimalloc_heap'])
     elif 'mimalloc_heap' in manifest:
         raise SystemExit(f'{build}: heap data present while the feature is not qualified')
-    if mask & FEATURES['fleet_intel_cache']:
-        check_fleet_intel_cache(build, manifest['fleet_intel_cache'])
-    elif 'fleet_intel_cache' in manifest:
-        raise SystemExit(f'{build}: fleet intel data present while the feature is not qualified')
     if mask & FEATURES['income_target_rounds']:
         check_income_target_rounds(build, manifest['income_target_rounds'])
     elif 'income_target_rounds' in manifest:
@@ -3045,7 +3008,6 @@ def adapter_header(manifest, mask):
               f'    {fleet_reinforce},',
               f'    {save_format_literal(manifest, mask)},',
               f'    {income_target_rounds_literal(manifest, mask)},',
-              f'    {fleet_intel_cache_literal(manifest, mask)},',
               f'    {mimalloc_heap_literal(manifest, mask)},',
               f'    {tooltip_cache_literal(manifest, mask)},',
               f'    {cursor_path},',

@@ -83,7 +83,6 @@
 #include "planet_icon_resources.hpp"
 #include "multiplayer_latch.hpp"
 #include "income_target_rounds.hpp"
-#include "fleet_intel_cache.hpp"
 #include "heap_swap.hpp"
 #include "block_guard.hpp"
 #include "instance_lock.hpp"
@@ -403,10 +402,6 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // guards stay out too, as with nothing requested. The bench baseline is the vanilla game plus the measurement.
     const bool behaviour=static_cast<bool>(config.requested()&~smt::profile_features);
     if(!behaviour) heap_guards=false;
-    // Fleet intel cache: the intel lookup and the fleet automation searches, all hooked.
-    if((config.features&smt::fleet_intel_cache) && !smt::fleet_intel_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
-    }
     // Income target rounds: CalculateIncomeTarget, whose loop it shortens, and CalcScalingSubplans, hooked.
     if((config.features&smt::income_target_rounds) && !smt::income_target_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
@@ -1099,20 +1094,6 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                           "behaviour feature, race guard, game-epoch hook or code patch is installed",
                           static_cast<unsigned long long>(config.features),static_cast<unsigned long long>(config.features2));
             smt::append_dll_log(line);
-        }
-    }
-    if(config.features&smt::fleet_intel_cache) {
-        const auto& intel=build->fleet_intel_cache;
-        smt::configure_fleet_intel_cache(intel,smt::fleet_intel_world(base,intel));
-        void* lookup=base+intel.lookup.rva;
-        if(MH_CreateHook(lookup,reinterpret_cast<void*>(&smt::intel_lookup_entry),
-                         reinterpret_cast<void**>(&smt::original_intel_lookup))!=MH_OK || MH_QueueEnableHook(lookup)!=MH_OK)
-            return smt::hook_error;
-        for(std::size_t i=0;i<intel.search_count;++i) {
-            void* search=base+intel.searches[i].rva;
-            if(MH_CreateHook(search,reinterpret_cast<void*>(smt::intel_search_entries[i]),
-                             reinterpret_cast<void**>(&smt::original_intel_searches[i]))!=MH_OK || MH_QueueEnableHook(search)!=MH_OK)
-                return smt::hook_error;
         }
     }
     if(config.features&smt::income_target_rounds) {

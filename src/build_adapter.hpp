@@ -304,14 +304,6 @@ struct AiUpdateCachesLayout { Routine game_rule; Routine country_opinion; };
 // return address of the loop's call to it, the only call the hook acts on. Empty when the build does not offer it.
 struct IncomeTargetLayout { Routine calculate; Routine scaling; std::uintptr_t return_site=0; };
 
-// Fleet intel cache (feature fleet_intel_cache; fleet_intel_cache.hpp): the intel lookup, hooked, and the
-// fleet automation searches, hooked to scope its caches; then every offset, global and callee the lookup uses, read
-// from its instructions by tools/fleet_intel_cache.py (globals and callees as RVAs). Empty when not offered.
-struct FleetIntelLayout {
-    Routine lookup; Routine searches[2]; std::size_t search_count=0;
-    std::size_t self_object=0, self_id=0, self_relation_rva=0, relations_data=0, relations_count=0, relation_object=0, default_relation_rva=0, relation_check_slot=0, relation_flags=0, shared_bit=0, country_db_rva=0, db_count=0, db_entries=0, country_id=0, null_country_rva=0, owner_intel=0, hash_find_rva=0, no_own_intel=0, own_intel_expired_rva=0, systems_count=0, systems_data=0, system_key=0, subs_count=0, subs_data=0, sub_value=0;
-};
-
 // mimalloc heap (feature mimalloc_heap; heap_swap.hpp): the static C runtime's five heap routines, all hooked,
 // and its heap handle global (evidence only). Then the engine's shared scripted trigger instance builder and the
 // cache's release, both hooked to run under one lock (instance_lock.hpp). Then the engine's deferred modifier
@@ -792,7 +784,6 @@ struct BuildAdapter {
     ReinforceThrottleLayout fleet_reinforce_throttle;
     SaveFormatLayout save_format;
     IncomeTargetLayout income_target_rounds;
-    FleetIntelLayout fleet_intel_cache;
     HeapSwapLayout mimalloc_heap;
     TooltipCacheLayout tooltip_cache;
     CursorPathCacheLayout cursor_path_cache;

@@ -23,10 +23,6 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     tick_batch = 1ull << 28,
     // The rounds of an AI income target loop after the first are counted, not run; the result is the
     // engine's own (income_target_rounds.hpp; from stellaris-engine-fixes by Anodarai, MIT).
-    // Within one fleet automation search, the intel lookup answers from per-country tables built once
-    // (fleet_intel_cache.hpp; from stellaris-engine-fixes by Anodarai, MIT). No work on 4.6: the searches no longer
-    // ask the lookup.
-    fleet_intel_cache = 1ull << 29,
     income_target_rounds = 1ull << 30,
     // Worker spans of the fleet and ship kernels, observed only (fleet_trace.hpp).
     fleet_trace = 2048,
@@ -144,7 +140,7 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     ai_build_plan_keep = 1ull << 62,
     // the weekly walk passes over an item it cannot order instead of stopping there.
     ai_build_plan_skip = 1ull << 63 };
-constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|pop_jobs_single_pass|save_fast_format|modifier_cascade_gate|alloc_cache|colony_monthly_batch|pop_jobs_node_batch|flag_simd|flag_expiry_skip|ai_weight_cache|rule_cache|opinion_cache|income_target_rounds|fleet_intel_cache|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly|ai_war_distance|ai_survey_monthly|modifier_coalesce|logistics_class_cache|path_day_cache|cursor_eta_throttle|ai_unmet_monthly|ai_colony_ships|ai_construction_ships|ai_boss_threat_floor|ai_opportunist_wars|ai_war_plan_check|ai_build_plan_keep|ai_build_plan_skip;
+constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|pop_jobs_single_pass|save_fast_format|modifier_cascade_gate|alloc_cache|colony_monthly_batch|pop_jobs_node_batch|flag_simd|flag_expiry_skip|ai_weight_cache|rule_cache|opinion_cache|income_target_rounds|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly|ai_war_distance|ai_survey_monthly|modifier_coalesce|logistics_class_cache|path_day_cache|cursor_eta_throttle|ai_unmet_monthly|ai_colony_ships|ai_construction_ships|ai_boss_threat_floor|ai_opportunist_wars|ai_war_plan_check|ai_build_plan_keep|ai_build_plan_skip;
 // The second mask word. A scoped enum, so a bit of this word is never mistaken for the same bit of the first: write
 // `Feature2::name` where a FeatureSet is wanted, and `bit(Feature2::name)` against a raw second word.
 // Ranges by work lane: 0-20, 21-41, 42-62.
@@ -302,6 +298,15 @@ struct FeatureSet {
     constexpr FeatureSet& operator|=(FeatureSet other) noexcept { first|=other.first; second|=other.second; return *this; }
 };
 constexpr FeatureSet every_feature{all_features,all_features2};
+// Bits of features that were cut. No feature may take one again: a settings file written before the cut may still
+// name it, and the reader ignores that name (feature_names.hpp, retired_feature_names).
+constexpr std::uint64_t retired_features=0
+    |1ull<<29  // fleet_intel_cache: no work on 4.6
+    ;
+constexpr std::uint64_t retired_features2=0
+    ;
+constexpr FeatureSet retired_feature_set{retired_features,retired_features2};
+static_assert(!(all_features&retired_features) && !(all_features2&retired_features2), "a cut feature's bit is taken");
 enum Status : std::uint32_t {
     ok=0, invalid_config=1, unsupported_build=2, modified_code=3,
     hook_error=4, already_initialized=5, system_error=6,

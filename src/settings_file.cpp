@@ -125,6 +125,13 @@ Settings parse_settings(std::string_view text) {
             settings.profile_only=value=="on";
             continue;
         }
+        bool retired=false;
+        for(const auto retired_name:retired_feature_names) retired=retired || retired_name==name;
+        if(retired) {
+            // A feature that was cut: its name still reads, and it starts nothing.
+            if(value!="on" && value!="off") return refuse(settings,number,"value for '"+std::string(name)+"' must be on or off");
+            continue;
+        }
         FeatureSet bit;
         for(const auto& feature:feature_names) if(feature.name==name) bit=feature.bit;
         if(!bit) return refuse(settings,number,"unknown feature '"+std::string(name)+"'");

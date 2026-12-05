@@ -19,9 +19,15 @@ inline constexpr FeatureName feature_names[]={
     {"pop_jobs_single_pass",pop_jobs_single_pass},{"fleet_power_cache",fleet_power_cache},
     {"fleet_upgrade_cache",fleet_upgrade_cache},{"fleet_reinforce_throttle",fleet_reinforce_throttle},
     {"mega_afford_cache",mega_afford_cache},{"tick_batch",tick_batch},
-    {"income_target_rounds",income_target_rounds},{"fleet_intel_cache",fleet_intel_cache},{"mimalloc_heap",mimalloc_heap},{"tooltip_cache",tooltip_cache},
+    {"income_target_rounds",income_target_rounds},{"mimalloc_heap",mimalloc_heap},{"tooltip_cache",tooltip_cache},
     {"cursor_path_cache",cursor_path_cache},{"ship_exp_idle",ship_exp_idle},{"ai_ship_regen_weekly",ai_ship_regen_weekly},{"logistics_class_cache",logistics_class_cache},{"path_day_cache",path_day_cache},{"cursor_eta_throttle",cursor_eta_throttle},
     {"ai_war_distance",ai_war_distance},{"ai_survey_monthly",ai_survey_monthly},{"modifier_coalesce",modifier_coalesce},{"ai_unmet_monthly",ai_unmet_monthly},{"ai_colony_ships",ai_colony_ships},{"ai_construction_ships",ai_construction_ships},{"ai_boss_threat_floor",ai_boss_threat_floor},{"ai_opportunist_wars",ai_opportunist_wars},{"ai_war_plan_check",ai_war_plan_check},{"ai_build_plan_keep",ai_build_plan_keep},{"ai_build_plan_skip",ai_build_plan_skip}};
+// Names of features that were cut (their bits: smt_api.hpp, retired_features). The settings reader accepts each, on or
+// off, and ignores it, so a file written before the cut still parses and never asks the DLL for a feature no build
+// offers; the writer lists none of them.
+inline constexpr std::string_view retired_feature_names[]={
+    "fleet_intel_cache",
+};
 
 // What `profile_only = on` (settings_file.hpp) starts, whatever the [features] lines say: the measurement alone, so the
 // engine runs its own code paths (the bench baseline). Each member is an observer that changes nothing in the game.

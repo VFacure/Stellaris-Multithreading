@@ -22,6 +22,15 @@ int main() {
         for(std::size_t j=0;j<i;++j) check(smt::feature_names[j].name!=feature.name,std::string(feature.name)+" is named once");
     }
     check(named==smt::every_feature,"every feature of both mask words has a name in feature_names.hpp");
+    // A feature that was cut keeps its bit out of both words, and its name still reads: ignored, starting nothing.
+    check(!(smt::every_feature&smt::retired_feature_set),"no feature uses a cut feature's bit");
+    for(const auto retired:smt::retired_feature_names) {
+        for(const auto& feature:smt::feature_names) check(feature.name!=retired,std::string(retired)+" is not a feature any more");
+        const auto old=smt::parse_settings("[features]\n"+std::string(retired)+" = on\nweekly_ai = on\n");
+        check(old.valid && old.enabled==smt::FeatureSet{smt::weekly_ai} && old.named==smt::FeatureSet{smt::weekly_ai},
+              "a file naming the cut "+std::string(retired)+" still reads, and starts only what else it names");
+        check(!smt::parse_settings("[features]\n"+std::string(retired)+" = maybe\n").valid,std::string(retired)+" still takes only on or off");
+    }
     // The two words stay apart: a second-word feature is not the first-word feature with the same bit value.
     check(smt::FeatureSet(smt::Feature2::country_write_watch)==smt::FeatureSet(0,1) &&
           !(smt::FeatureSet(smt::Feature2::country_write_watch)&smt::FeatureSet(smt::byte_compare)),"a second-word bit is not a first-word bit");
@@ -40,8 +49,9 @@ int main() {
     // 1.4 adds to 1.3 and turns off nothing else: every feature 1.3's installer started (its stellaris_mt.log, settings
     // line) starts in 1.4 too, but the three pieces.
     const smt::FeatureSet started_by_1_3{0xf0ff3fff7ffff16full,0x7c027de0001aull};
-    check((started_by_1_3&~three_pieces&smt::default_features(smt::every_feature))==(started_by_1_3&~three_pieces),
-          "every feature 1.3 started is on in a fresh 1.4 install, but the three pieces");
+    const smt::FeatureSet kept_from_1_3=started_by_1_3&~three_pieces&~smt::retired_feature_set;
+    check((kept_from_1_3&smt::default_features(smt::every_feature))==kept_from_1_3,
+          "every feature 1.3 started is on in a fresh 1.4 install, but the three pieces and the features cut since");
     const smt::FeatureSet restored=smt::FeatureSet{smt::render_cap|smt::define_tuning|smt::mimalloc_heap}|
                                    smt::Feature2::asset_read_ahead;
     check((smt::default_features(smt::every_feature)&restored)==restored,

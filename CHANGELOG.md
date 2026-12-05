@@ -78,6 +78,11 @@ All three are exact: the numbers are the engine's.
   `research/Offload Framework.md`. It starts off until its first bench; `planet_icon_resources = on` under
   `[features]` turns it on.
 
+- **Features that bought nothing are cut.** A bench year on the canon save with eleven features off ran as fast as
+  with them on (427 against 443 ms a game day, inside the run-to-run noise), and each feature is work to redo at
+  every game update. Cut so far: `fleet_intel_cache` (no work on 4.6). A settings file that still names a cut
+  feature keeps working: the name is read and ignored, and the rest of the file is unchanged.
+
 - **The log keeps the extension's start-up lines.** While the game started, the loader held `stellaris_mt.log` so
   that nothing else could write to it, and every line the extension wrote as it started was lost: which features
   installed or stayed off and why, the guards, the clock's phases, the first activity line. The loader now shares

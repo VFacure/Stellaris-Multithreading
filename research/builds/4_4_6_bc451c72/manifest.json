@@ -534,11 +534,6 @@
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
     },
-    "fleet_intel_cache": {
-      "bit": 536870912,
-      "state": "disabled",
-      "note": "Recovered on 4.6.0 only."
-    },
     "cursor_path_cache": {
       "bit": 1099511627776,
       "state": "disabled",
