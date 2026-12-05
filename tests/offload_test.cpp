@@ -364,8 +364,23 @@ int main() {
     // The report: one line per site that ran, with its state.
     lines.clear();
     smt::offload_report(30);
-    check(logged("offload test_task: failed") && logged("offload test_items: active") && logged("ms a day over 30 days"),
+    check(logged("offload test_task: failed") && logged("offload test_items: active") && logged("ms a day over the last 30 days"),
           "the report names each site, its state and its time per day");
+    const auto items_per_day = [] {
+        for (const std::string& line : lines) {
+            const std::size_t at = line.find("offload test_items:") == std::string::npos ? std::string::npos : line.find("main thread ");
+            if (at != std::string::npos) return std::atof(line.c_str() + at + 12);
+        }
+        return -1.0;
+    };
+    check(items_per_day() > 0.0, "the first report holds the time of the passes that ran");
+    // No pass ran since: the second report's time per day is zero, not the total since start-up over again.
+    lines.clear();
+    smt::offload_report(30);
+    check(items_per_day() == 0.0, "a report covers the passes since the report before it");
+    lines.clear();
+    items_site.note("a line of the site's own");
+    check(logged("offload test_items: a line of the site's own"), "a site writes its own line under its name");
 
     std::puts("offload framework tests passed");
     return 0;

@@ -30,11 +30,17 @@ All three are exact: the numbers are the engine's.
   cores by one of three shapes, checks it against the serial run, and falls back to the engine's own path, with a
   log line, when a check fails or the machine gains nothing. `research/Offload Framework.md` holds the guide and the
   ranked list of what to move next.
-- **The first use: strike craft and missile speeds (`strike_craft_speed`, off by default).** On the canon late-game
+- **The first use: strike craft and missile speeds (`strike_craft_speed`, on by default).** On the canon late-game
   save one serial loop over every strike craft and missile is about a fifth of the main thread. Each craft's top
   speed is now computed on the worker threads before that loop, and the loop reads it from a table. The speeds are
-  the engine's own: the first passes, and one in 64 after them, let the engine compute and compare. It starts off
-  until its first bench; `strike_craft_speed = on` under `[features]` turns it on.
+  the engine's own: the first passes, and one in 64 after them, let the engine compute and compare. On its bench
+  year the game day fell from 443 ms to 404 ms, and no speed differed. `strike_craft_speed = off` under `[features]`
+  turns it off.
+- **Strike craft speeds stay on the workers through a battle.** Once one craft had hit its target, or one had been
+  removed, the engine computed every speed for the rest of that pass, in case the hit had changed a ship: about 8% of
+  the bench year's speeds, and up to a third of them in a month of battles. All 22 million of those equalled the workers'
+  speeds, so they come from the table now. One such craft in 16 is still left to the engine and compared. The first
+  one that differs brings the old rule back for the rest of the session, with a line in the log.
 - **Ships out of combat without a hangar skip a step that does nothing (`ship_step_skip`, off by default).** Every
   sub-tick the game visits every ship in one serial loop and walks its parts, to fire weapons and refill hangars.
   For a ship that is not fighting and carries no hangar that walk changes nothing, but each part it reads is a

@@ -71,6 +71,8 @@ public:
     OffloadSite* next() const noexcept { return next_; }
     // Leaves `active` for the session and writes the log line; the first call wins. For a site's own checks too.
     void leave(OffloadState state, OffloadReason reason, std::uint64_t detail = 0) noexcept;
+    // Writes "offload <name>: <text>" to the log: a change in how the site works that is not a change of state.
+    void note(const char* text) const noexcept;
     // For tests: back to `active`, totals cleared.
     void reset_for_tests(OffloadCheckPolicy policy) noexcept;
 
@@ -82,7 +84,8 @@ private:
     std::atomic<OffloadState> state_{OffloadState::active};
     std::atomic<OffloadReason> reason_{OffloadReason::none};
     std::atomic<std::uint64_t> offloaded_{0}, refused_{0}, checked_{0}, mismatches_{0}, guard_hits_{0}, neighbours_{0},
-        items_{0}, pass_ticks_{0}, check_parallel_ticks_{0}, check_serial_ticks_{0}, passes_seen_{0};
+        items_{0}, pass_ticks_{0}, check_parallel_ticks_{0}, check_serial_ticks_{0}, passes_seen_{0},
+        reported_ticks_{0};
 };
 
 // Every site declared so far, newest first.
@@ -91,7 +94,8 @@ OffloadSite* offload_sites() noexcept;
 // Where state changes and offload_report write their lines. Set once at start-up; without it nothing is written.
 using OffloadLineSink = void (*)(const char* line) noexcept;
 void set_offload_log(OffloadLineSink sink) noexcept;
-// One line per site that ran at least one pass: its passes, checks, state, and its time per game day over `days`.
+// One line per site that ran at least one pass: its passes, checks and state since start-up, and the calling thread's
+// time in its passes per game day over the `days` since the report before this one.
 void offload_report(std::uint32_t days) noexcept;
 
 // --- Shape 1: items ---------------------------------------------------------------------------------------------

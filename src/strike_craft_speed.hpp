@@ -17,20 +17,26 @@
 //   prepare  (manager, the loop's set-up)   one offloaded pass: each craft's speed into the table
 //   serve    (update, after the getter)     a craft with a table entry skips the engine's computation
 //   check    (update, the speed's first use) a speed the engine computed is compared with the table's
-//   hit      (update, a target in range)    ends the table's use for the rest of the pass
+//   hit      (update, a target in range)    marks the pass: from here on the table is watched (below)
 //   end      (manager, the epilogue)        ends the pass
 //
-// The table is used only while nothing the workers read can have changed since they read it:
+// What keeps the table equal to the engine's own computation:
 //   - the workers run while the main thread waits in the prepare run, between the engine's own parallel pass and its
 //     serial loop, and the engine's parallel pass makes the same reads on its own workers (the ship lookup and the
 //     container getter);
-//   - a craft in range of its target runs the update's second half, which hits ships and can run script. From the
-//     first such craft, and from the first craft the loop removes, the rest of the pass is the engine's own;
-//   - a served craft must still have the id, the container and the type its entry was computed from.
-// Two checks watch that rule in the running game. The framework computes checked passes both ways, on the workers and
-// serially, and compares them. On engine-checked passes (the first passes, then one in strike_check_every) nothing is
-// served: the engine computes every speed and each is compared with the table's. A difference turns the feature off
-// for the session, with a log line; the engine's value is the one used.
+//   - a served craft must still have the id, the container and the type its entry was computed from;
+//   - a craft in range of its target runs the update's second half, which hits ships and can run script, and the loop
+//     removes dead craft. Either could change a ship's modifiers under the table. On the canon save's bench year
+//     (research/private/bench/runs/G, 2026-12-05) the engine computed every speed after the first hit or removal of a
+//     pass, 22.0 million of them, and each equalled the table's. So the table is served after a hit too, and the rule
+//     is watched instead: one such craft in strike_recheck_every is left to the engine and compared. The first speed
+//     that differs after a hit, for a craft whose container is still the one its entry was computed from, brings the
+//     strict rule back for the session, with a log line: from the first hit or removal of a pass, the rest of that
+//     pass is the engine's own.
+// Two more checks run in the game. The framework computes checked passes both ways, on the workers and serially, and
+// compares them. On engine-checked passes (the first passes, then one in strike_check_every) nothing is served: the
+// engine computes every speed and each is compared with the table's. A difference before any hit turns the feature
+// off for the session, with a log line; the engine's value is the one used.
 namespace smt {
 // The strike craft manager's and update's instruction shape (tools/strike_craft_speed.py pins it on each build and
 // compares every line these were read from).
@@ -57,6 +63,7 @@ constexpr std::uint64_t division_magic = 0x29f16b11c6d1e109;                 // 
 constexpr std::size_t prepare_spill = 0x70, end_spill = 0x80;                // stack slots the two manager runs use
 }
 constexpr std::uint32_t strike_check_first = 64, strike_check_every = 64;
+constexpr std::uint32_t strike_recheck_every = 16;   // after a hit: one craft in this many is the engine's, compared
 
 // The engine's top speed for a craft of `type` on a ship whose modifier container is `container`, with the modifier
 // definitions at `definitions`: the update's own arithmetic, branch for branch. False when the engine's own divisions
@@ -77,18 +84,20 @@ std::size_t strike_craft_speed_specs(unsigned char* base, const StrikeCraftSpeed
 // Since start-up (the activity line and the tests).
 struct StrikeCraftSpeedTotals {
     std::uint64_t served = 0;            // updates that took their speed from the table
+    std::uint64_t served_after_hit = 0;  // those of them that came after a hit or a removal in their pass
     std::uint64_t passes = 0;            // passes whose speeds the workers computed
     std::uint64_t passes_declined = 0;   // passes the framework handed back (too few craft, site not active)
-    std::uint64_t after_hit = 0;         // updates the engine computed because a craft had hit or left earlier in the pass
-    std::uint64_t engine_checked = 0;    // updates the engine computed on an engine-checked pass, equal to the table
+    std::uint64_t engine_checked = 0;    // before any hit: updates the engine computed, equal to the table
     std::uint64_t no_entry = 0;          // updates of a craft the table had no usable entry for
-    std::uint64_t same_after_hit = 0;    // after a hit: the engine's speed still equalled the table's
-    std::uint64_t stale_after_hit = 0;   // after a hit: it did not
+    std::uint64_t same_after_hit = 0;    // after a hit, for a usable entry: updates the engine computed, equal to the table
+    std::uint64_t stale_after_hit = 0;   // after a hit, for a usable entry: updates the engine computed that differed
     std::uint64_t mismatches = 0;        // before any hit: the engine's speed differed from the table's (the feature ends)
 };
 StrikeCraftSpeedTotals strike_craft_speed_totals() noexcept;
 // Whether the feature still serves (false once a check failed or the framework stepped it aside).
 bool strike_craft_speed_active() noexcept;
-// For tests: the checks' schedule starts over and the site is active again.
-void reset_strike_craft_speed_for_tests(std::uint32_t check_first, std::uint32_t check_every) noexcept;
+// Whether the table is still served after a hit or a removal (false once a speed differed there).
+bool strike_craft_speed_serves_after_hit() noexcept;
+// For tests: the checks' schedule starts over, the site is active again, and the table is served after a hit or not.
+void reset_strike_craft_speed_for_tests(std::uint32_t check_first, std::uint32_t check_every, bool serve_after_hit = true) noexcept;
 }

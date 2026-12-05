@@ -251,6 +251,11 @@ struct OffloadAccess {
     static std::uint64_t next_pass(OffloadSite& site) noexcept { return site.passes_seen_.fetch_add(1, std::memory_order_relaxed); }
     static const OffloadCheckPolicy& policy(const OffloadSite& site) noexcept { return site.policy_; }
     static void refused(OffloadSite& site) noexcept { site.refused_.fetch_add(1, std::memory_order_relaxed); }
+    // The pass time since the last call, for the report.
+    static std::uint64_t window_ticks(OffloadSite& site) noexcept {
+        const std::uint64_t total = site.pass_ticks_.load(std::memory_order_relaxed);
+        return total - site.reported_ticks_.exchange(total, std::memory_order_relaxed);
+    }
     static void ran(OffloadSite& site, std::size_t items, std::uint64_t ticks) noexcept {
         site.offloaded_.fetch_add(1, std::memory_order_relaxed);
         site.items_.fetch_add(items, std::memory_order_relaxed);
@@ -305,11 +310,19 @@ void OffloadSite::leave(OffloadState state, OffloadReason reason, std::uint64_t 
     }
 }
 
+void OffloadSite::note(const char* text) const noexcept {
+    if (const OffloadLineSink sink = line_sink.load(std::memory_order_acquire)) {
+        char line[320];
+        std::snprintf(line, sizeof line, "offload %s: %s", name_, text);
+        sink(line);
+    }
+}
+
 void OffloadSite::reset_for_tests(OffloadCheckPolicy policy) noexcept {
     policy_ = policy;
     state_.store(OffloadState::active); reason_.store(OffloadReason::none);
     for (auto* counter : {&offloaded_, &refused_, &checked_, &mismatches_, &guard_hits_, &neighbours_, &items_,
-                          &pass_ticks_, &check_parallel_ticks_, &check_serial_ticks_, &passes_seen_})
+                          &pass_ticks_, &check_parallel_ticks_, &check_serial_ticks_, &passes_seen_, &reported_ticks_})
         counter->store(0);
 }
 
@@ -327,11 +340,11 @@ void offload_report(std::uint32_t days) noexcept {
         const OffloadTotals t = site->totals();
         if (!t.offloaded && !t.refused) continue;
         char line[480];
-        const double per_day = days ? ticks_to_ms(t.pass_ticks) / days : 0.0;
+        const double per_day = days ? ticks_to_ms(OffloadAccess::window_ticks(*site)) / days : 0.0;
         std::snprintf(line, sizeof line,
                       "offload %s: %s; passes offloaded %llu, serial %llu; items %llu; checked %llu (mismatches %llu, "
-                      "guard hits %llu, neighbour writes %llu); main thread %.3f ms a day over %u days; checked "
-                      "passes: offloaded %.3f ms, serial %.3f ms",
+                      "guard hits %llu, neighbour writes %llu); main thread %.3f ms a day over the last %u days; "
+                      "checked passes since start-up: offloaded %.3f ms, serial %.3f ms",
                       site->name(), state_text(site->state()), static_cast<unsigned long long>(t.offloaded),
                       static_cast<unsigned long long>(t.refused), static_cast<unsigned long long>(t.items),
                       static_cast<unsigned long long>(t.checked), static_cast<unsigned long long>(t.mismatches),

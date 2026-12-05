@@ -40,11 +40,12 @@ inline constexpr FeatureSet injector_only_features=Feature2::country_write_watch
 // the sitting's verdict for that piece reads clean, and then the bit leaves this set. piece_projects and
 // piece_diplomacy left it on the sitting of 2026-11-27 (research/Sitting 2026-11-27.md, Second round), and save_split
 // on that sitting's save watch: the manifest marks its 62 clean sections parallel, and the first save of a process
-// still writes both ways and turns the split off on any difference.
+// still writes both ways and turns the split off on any difference. strike_craft_speed, whose workers call the
+// engine's modifier getter, left it on the canon bench of 2026-12-05: a game year with no mismatch, no guard hit and
+// no speed that differed after a hit (research/Offload Framework.md, The pilot).
 inline constexpr FeatureSet evidence_gated_features=FeatureSet{Feature2::piece_research}|Feature2::piece_detection|
                                                     Feature2::ships_monthly|  // a fleet's ships: the A3 evidence
                                                     Feature2::lod_cold_regions|  // reaches countries at war: its A/B
-                                                    Feature2::strike_craft_speed|  // workers call the modifier getter: its bench
                                                     Feature2::ship_step_skip|  // skips engine steps: its bench
                                                     Feature2::aura_apply_skip;  // skips engine applies: its bench
 // Features a fresh install leaves off by the 1.4 release decision, the only features on in 1.3 that 1.4 turns off:

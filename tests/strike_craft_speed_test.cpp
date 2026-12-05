@@ -1,17 +1,21 @@
 // Feature strike_craft_speed (second word, bit 50): the strike craft manager and the per-craft update, extracted from
 // the installed executable and run for real at their own RVAs in a fake image, over a model world: craft, ships with
 // modifier containers, types, modifier definitions and targets. Their callees are stubs at their RVAs. Three of the
-// stubs change the world the way the engine could: a craft in range of its target changes a ship's modifiers, a removed
-// craft's destructor does too, and (in the sabotage runs only) a target's validity test does, which no rule of the
-// feature expects.
+// stubs change the world: a craft in range of its target and a removed craft's destructor change a ship's modifiers,
+// and, in the sabotage runs only, a target's validity test does, which no rule of the feature expects. In the harsh
+// world a changed ship gets other values in the container it has, or a new container; in the mild world always a new
+// container, which the feature sees by its address.
 //
 // The same seeded world runs the same passes with the engine alone and behind the feature's five mid-routine hooks.
 // After every pass the manager's list, every craft's speed and flags and the stubs' call log must be the same:
-//   - serving every pass (no engine-checked pass);
+//   - the mild world, serving every pass, after a hit too, with one craft in strike_recheck_every left to the engine;
+//   - the harsh world under the strict rule (nothing served after a hit);
 //   - with every pass engine-checked (nothing served; each engine speed compared with the workers');
 //   - with too few craft for a fork (the framework hands the pass back);
 //   - under sabotage: the check must see the difference, end the feature with a log line, and the passes still equal
 //     the engine's.
+// The harsh world served after a hit cannot equal the engine: there the recheck must see a speed differ and bring the
+// strict rule back, with a log line, and the passes after that equal the engine's again.
 // Usage: strike_craft_speed_test.exe <build-id> <strike_craft_speed.bin>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -106,6 +110,8 @@ static void* craft_inner_vtable[8];
 static void* target_vtable[32];
 static void* null_target_vtable[32];
 static bool sabotage = false;
+static bool harsh = true;                                     // a changed ship may keep its container, with other values
+static std::uint64_t hits = 0;                                // craft that were in range of their target
 static std::uint64_t events = 0;                              // counts the stubs' world changes, the same in every run
 static std::uint64_t log_hash = 0;                            // the stubs' call log
 static void note(std::uint64_t value) { log_hash = (log_hash ^ value) * 0x100000001b3ull; }
@@ -134,7 +140,7 @@ static void change_a_ship() {
     unsigned char* ship = ships[(n * 7 + 3) % (ship_count + 1)];
     unsigned char* container = get<unsigned char*>(ship + ship_container);
     const int count = get<std::int32_t>(container + container_count);
-    if (n % 3 == 0 || count == 0) {
+    if (!harsh || n % 3 == 0 || count == 0) {
         put<unsigned char*>(ship + ship_container, new_container(static_cast<int>(n % 37)));
     } else {
         unsigned char* values = get<unsigned char*>(container + container_values);
@@ -161,6 +167,7 @@ static void stub_distance(const std::int64_t* difference, std::int64_t* out) {
 // Only a craft in range of its target reaches this callee: the hit changes a ship.
 static std::uint64_t stub_in_range(unsigned char* target) {
     note(0x1000 + static_cast<std::uint64_t>(target - arena));
+    ++hits;
     change_a_ship();
     return 0;
 }
@@ -186,6 +193,7 @@ static void build_world(std::uint64_t seed, int crafts) {
     rng.seed(seed);
     arena_used = 0;
     events = 0;
+    hits = 0;
     log_hash = 0xcbf29ce484222325ull;
     definitions = take(static_cast<std::size_t>(definition_count) * definition_size);
     for (int id = 0; id < definition_count; ++id)
@@ -452,7 +460,13 @@ int main(int argc, char** argv) {
     // 1. The engine alone.
     const std::vector<std::uint64_t> engine = run_passes(seed, crafts, passes);
     const int left = get<std::int32_t>(manager + manager_count);
-    check(left < crafts && left > 4000 && events > 0, "the engine's passes remove craft and meet craft in range");
+    check(left < crafts && left > 4000 && events > 0 && hits > 0, "the engine's passes remove craft and meet craft in range");
+    harsh = false;
+    const std::vector<std::uint64_t> engine_mild = run_passes(seed, crafts, passes);
+    check(get<std::int32_t>(manager + manager_count) < crafts && hits > 0 && events > 0,
+          "the mild world's passes remove craft and meet craft in range");
+    harsh = true;
+    check(engine_mild != engine, "the two worlds give the engine different passes");
     const std::vector<std::uint64_t> engine_small = run_passes(seed + 1, 200, 40);
     sabotage = true;
     const std::vector<std::uint64_t> engine_sabotaged = run_passes(seed, crafts, passes);
@@ -466,18 +480,51 @@ int main(int argc, char** argv) {
     check(smt::strike_craft_speed_specs(image, *L, specs) == smt::strike_craft_speed_runs, "five runs");
     check(smt::prepare_mid_hooks(specs, smt::strike_craft_speed_runs, hooks), "prepare the runs");
     check(smt::apply_mid_hooks(hooks, smt::strike_craft_speed_runs), "write the runs");
+    check(smt::strike_craft_speed_serves_after_hit(), "the table is served after a hit from the start");
 
-    // Serving every pass.
+    // The mild world, serving every pass, after a hit too: a ship changed by a hit has a new container, so its craft
+    // have no usable entry and the engine computes their speeds.
+    harsh = false;
     smt::reset_strike_craft_speed_for_tests(0, 0);
-    same(engine, run_passes(seed, crafts, passes), "serving");
+    same(engine_mild, run_passes(seed, crafts, passes), "serving after a hit");
+    harsh = true;
     smt::StrikeCraftSpeedTotals t = smt::strike_craft_speed_totals();
     check(t.passes == passes && t.served > static_cast<std::uint64_t>(passes) * 100, "the workers computed every pass and the update took its speeds from the table");
-    check(t.after_hit > 0, "after a hit or a removal the engine computes the rest of the pass");
-    check(t.stale_after_hit > 0, "after a hit the table really is stale: the engine's speed differs from it");
+    check(t.served_after_hit > static_cast<std::uint64_t>(passes) * 100, "after a hit or a removal the update still takes its speeds from the table");
+    check(t.same_after_hit > 0 && t.same_after_hit * (smt::strike_recheck_every - 1) <= t.served_after_hit &&
+              (t.same_after_hit + passes) * (smt::strike_recheck_every - 1) >= t.served_after_hit,
+          "after a hit one craft in strike_recheck_every is the engine's, compared with the table");
+    check(t.no_entry > 0, "a craft whose ship got a new container after the workers ran has no usable entry");
+    check(t.stale_after_hit == 0 && smt::strike_craft_speed_serves_after_hit(),
+          "a ship's new container is not a speed that differed: the table is still served after a hit");
     check(t.mismatches == 0 && smt::strike_craft_speed_active(), "no speed differed before a hit");
-    std::printf("serving: %llu speeds from the table, %llu computed by the engine after a hit (%llu of them differed from the table), "
-                "%llu without a usable entry\n", static_cast<unsigned long long>(t.served), static_cast<unsigned long long>(t.after_hit),
-                static_cast<unsigned long long>(t.stale_after_hit), static_cast<unsigned long long>(t.no_entry));
+    std::printf("mild world: %llu speeds from the table, %llu of them after a hit, %llu rechecked there by the engine, "
+                "%llu without a usable entry\n", static_cast<unsigned long long>(t.served), static_cast<unsigned long long>(t.served_after_hit),
+                static_cast<unsigned long long>(t.same_after_hit), static_cast<unsigned long long>(t.no_entry));
+
+    // The harsh world under the strict rule: from the first hit or removal the rest of the pass is the engine's.
+    smt::reset_strike_craft_speed_for_tests(0, 0, false);
+    same(engine, run_passes(seed, crafts, passes), "serving, the strict rule");
+    t = smt::strike_craft_speed_totals();
+    check(t.served > static_cast<std::uint64_t>(passes) * 100 && t.served_after_hit == 0, "under the strict rule nothing is served after a hit");
+    check(t.stale_after_hit > 0, "after a hit the harsh world's table really is stale: the engine's speed differs from it");
+    check(t.mismatches == 0 && smt::strike_craft_speed_active(), "no speed differed before a hit");
+
+    // The harsh world served after a hit: the recheck sees a speed differ and brings the strict rule back.
+    lines.clear();
+    smt::reset_strike_craft_speed_for_tests(0, 0);
+    run_passes(seed, crafts, passes);
+    t = smt::strike_craft_speed_totals();
+    check(t.stale_after_hit > 0 && !smt::strike_craft_speed_serves_after_hit(), "a speed that differs after a hit ends the serving after a hit");
+    check(t.mismatches == 0 && smt::strike_craft_speed_active(), "a difference after a hit does not end the feature");
+    bool strict_logged = false;
+    for (const std::string& line : lines) strict_logged |= line.find("offload strike_craft_speed: a speed differed after a hit") != std::string::npos;
+    check(strict_logged, "the return to the strict rule is logged");
+    const std::uint64_t after_hit_before = t.served_after_hit, served_strict = t.served;
+    same(engine, run_passes(seed, crafts, passes), "after a speed differed after a hit");
+    t = smt::strike_craft_speed_totals();
+    check(t.served_after_hit == after_hit_before && t.served > served_strict, "once a speed differed after a hit, only speeds before a hit are served");
+    std::printf("harsh world: the strict rule came back after %llu speeds served after a hit\n", static_cast<unsigned long long>(after_hit_before));
 
     // Every pass engine-checked: nothing served, every engine speed compared.
     smt::reset_strike_craft_speed_for_tests(1u << 30, 0);
@@ -495,7 +542,7 @@ int main(int argc, char** argv) {
     // Sabotage, checked on the first passes as in the game: the check sees it, the feature ends, the game is the engine's.
     sabotage = true;
     lines.clear();
-    smt::reset_strike_craft_speed_for_tests(smt::strike_check_first, smt::strike_check_every);
+    smt::reset_strike_craft_speed_for_tests(smt::strike_check_first, smt::strike_check_every, false);
     same(engine_sabotaged, run_passes(seed, crafts, passes), "sabotaged");
     t = smt::strike_craft_speed_totals();
     check(t.mismatches > 0 && !smt::strike_craft_speed_active(), "a write no rule expects is seen by the check and ends the feature");

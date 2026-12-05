@@ -78,6 +78,8 @@ struct Pass {
     bool active = false;                        // the table holds this pass's speeds
     bool hit = false;                           // a craft was in range of its target, or the loop removed one
     bool engine_checked = false;                // nothing is served: the engine computes and the check compares
+    bool usable = false;                        // the craft in the update has an entry computed from its container
+    std::uint32_t after_hit = 0;                // usable entries met since the hit
     std::uint32_t number = 0;
     const unsigned char* manager = nullptr;
     std::int32_t count = 0;                     // the manager's craft count when the workers ran
@@ -85,8 +87,11 @@ struct Pass {
 Pass pass;
 std::uint64_t passes_begun = 0;
 std::uint32_t check_first = strike_check_first, check_every = strike_check_every;
+// The table is served after a hit or a removal; false for the session once a speed differed there. Read by the tests'
+// thread too.
+std::atomic<bool> serve_after_hit{true};
 
-std::atomic<std::uint64_t> served{0}, passes{0}, passes_declined{0}, after_hit{0}, engine_checked{0}, no_entry{0},
+std::atomic<std::uint64_t> served{0}, served_after_hit{0}, passes{0}, passes_declined{0}, engine_checked{0}, no_entry{0},
     same_after_hit{0}, stale_after_hit{0}, mismatches{0};
 void count(std::atomic<std::uint64_t>& counter) noexcept { counter.fetch_add(1, std::memory_order_relaxed); }
 
@@ -149,6 +154,7 @@ void keep_speed(void*, std::size_t, const void* result) {
 void begin_pass(const unsigned char* manager, std::int32_t crafts) noexcept {
     pass.active = false;
     pass.hit = false;
+    pass.after_hit = 0;
     pass.manager = manager;
     pass.count = crafts;
     if (++pass.number == 0) pass.number = 1;
@@ -192,6 +198,11 @@ bool pass_broken() noexcept {
     if (!pass.hit && load<std::int32_t>(pass.manager + manager_count) != pass.count) pass.hit = true;
     return pass.hit;
 }
+// After a hit: whether this craft's speed is the engine's to compute. All of them under the strict rule; otherwise
+// one in strike_recheck_every, which the check run compares with the table.
+bool engine_after_hit() noexcept {
+    return !serve_after_hit.load(std::memory_order_relaxed) || ++pass.after_hit % strike_recheck_every == 0;
+}
 
 // prepare: `mov esi,[rbp+count] ; sub esi,1 ; mov [rsp+spill],esi ; js exit`, then the offloaded pass.
 void prepare_run(MidContext& c) noexcept {
@@ -219,14 +230,12 @@ void serve_run(MidContext& c) noexcept {
     const unsigned char* type = load<const unsigned char*>(craft + craft_type);
     if (pass.active) {
         const Entry* entry = entry_of(craft, type);
-        if (!entry) {
+        pass.usable = entry && entry->container == reinterpret_cast<const unsigned char*>(c.gpr[MidContext::rax]);
+        if (!pass.usable) {
             count(no_entry);
-        } else if (pass_broken()) {
-            count(after_hit);
-        } else if (entry->container != reinterpret_cast<const unsigned char*>(c.gpr[MidContext::rax])) {
-            count(no_entry);
-        } else if (!pass.engine_checked && site.state() == OffloadState::active) {
+        } else if (!pass.engine_checked && site.state() == OffloadState::active && !(pass_broken() && engine_after_hit())) {
             count(served);
+            if (pass.hit) count(served_after_hit);
             c.gpr[MidContext::rbx] = static_cast<std::uint64_t>(entry->speed);
             c.gpr[MidContext::r14] = 0xffffffffull;
             c.gpr[MidContext::r12] = division_magic;
@@ -243,8 +252,9 @@ void serve_run(MidContext& c) noexcept {
     c.continuation = 0;
 }
 
-// check: `mov rcx,[rsi+speed] ; mov rax,rbx`, reached only when the engine computed rbx. Before any hit the table's
-// speed must equal it.
+// check: `mov rcx,[rsi+speed] ; mov rax,rbx`, reached only when the engine computed rbx, after the serve run for the
+// same craft. Before any hit the table's speed must equal it, or the feature ends. After a hit only an entry the serve
+// run could have used is compared, and a difference ends only the serving after a hit.
 void check_run(MidContext& c) noexcept {
     const auto* craft = reinterpret_cast<const unsigned char*>(c.gpr[MidContext::rsi]);
     const auto engine = static_cast<std::int64_t>(c.gpr[MidContext::rbx]);
@@ -254,7 +264,14 @@ void check_run(MidContext& c) noexcept {
     const Entry* entry = entry_of(craft, load<const unsigned char*>(craft + craft_type));
     if (!entry) return;
     if (pass_broken()) {
-        count(entry->speed == engine ? same_after_hit : stale_after_hit);
+        if (!pass.usable) return;
+        if (entry->speed == engine) {
+            count(same_after_hit);
+        } else {
+            count(stale_after_hit);
+            if (serve_after_hit.exchange(false, std::memory_order_relaxed))
+                site.note("a speed differed after a hit: from the first hit or removal of a pass, the engine computes the rest of it, for the session");
+        }
     } else if (entry->speed == engine) {
         count(engine_checked);
     } else {
@@ -277,17 +294,17 @@ bool run_matches(const unsigned char* base, const MidSite& run, const Routine& r
 
 void read_activity(std::uint64_t (&out)[activity_slots]) noexcept {
     const StrikeCraftSpeedTotals t = strike_craft_speed_totals();
-    out[0] = t.served; out[1] = t.passes; out[2] = t.engine_checked; out[3] = t.same_after_hit; out[4] = t.stale_after_hit;
-    out[5] = t.passes_declined; out[6] = t.after_hit; out[7] = t.no_entry;
+    out[0] = t.served; out[1] = t.passes; out[2] = t.engine_checked; out[3] = t.served_after_hit; out[4] = t.same_after_hit;
+    out[5] = t.stale_after_hit; out[6] = t.passes_declined; out[7] = t.no_entry;
 }
 ActivityCounter strike_activity{"strike_craft_speed", Feature2::strike_craft_speed,
                                 {{activity_work, "speeds taken from the workers' table"},
                                  {activity_other, "passes computed on the workers"},
                                  {activity_other, "engine speeds checked equal"},
-                                 {activity_other, "after a hit: still equal"},
+                                 {activity_other, "after a hit: taken from the table"},
+                                 {activity_other, "after a hit: checked equal"},
                                  {activity_other, "after a hit: differed"},
                                  {activity_declined, "pass not offloaded"},
-                                 {activity_declined, "after a hit or a removal"},
                                  {activity_declined, "no usable entry"}},
                                 &read_activity};
 }
@@ -355,21 +372,23 @@ std::size_t strike_craft_speed_specs(unsigned char* base, const StrikeCraftSpeed
 
 StrikeCraftSpeedTotals strike_craft_speed_totals() noexcept {
     StrikeCraftSpeedTotals t;
-    t.served = served.load(); t.passes = passes.load(); t.passes_declined = passes_declined.load();
-    t.after_hit = after_hit.load(); t.engine_checked = engine_checked.load(); t.no_entry = no_entry.load();
+    t.served = served.load(); t.served_after_hit = served_after_hit.load(); t.passes = passes.load();
+    t.passes_declined = passes_declined.load(); t.engine_checked = engine_checked.load(); t.no_entry = no_entry.load();
     t.same_after_hit = same_after_hit.load(); t.stale_after_hit = stale_after_hit.load(); t.mismatches = mismatches.load();
     return t;
 }
 
 bool strike_craft_speed_active() noexcept { return site.state() == OffloadState::active; }
+bool strike_craft_speed_serves_after_hit() noexcept { return serve_after_hit.load(std::memory_order_relaxed); }
 
-void reset_strike_craft_speed_for_tests(std::uint32_t first, std::uint32_t every) noexcept {
+void reset_strike_craft_speed_for_tests(std::uint32_t first, std::uint32_t every, bool after_hit) noexcept {
     check_first = first;
     check_every = every;
+    serve_after_hit.store(after_hit);
     passes_begun = 0;
     pass = Pass{};
     site.reset_for_tests({first, every, false});
-    for (auto* counter : {&served, &passes, &passes_declined, &after_hit, &engine_checked, &no_entry, &same_after_hit,
+    for (auto* counter : {&served, &served_after_hit, &passes, &passes_declined, &engine_checked, &no_entry, &same_after_hit,
                           &stale_after_hit, &mismatches})
         counter->store(0);
 }

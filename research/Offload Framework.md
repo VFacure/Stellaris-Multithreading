@@ -220,8 +220,9 @@ items.apply = &keep_speed;
 pass.active = offload_items(site, items);               // false: the engine computes this pass itself
 ```
 
-- **Step 4, the rule.** `serve_run` uses an entry only while `pass_broken()` is false: no craft has been in range of
-  its target, and the manager's list has not shrunk.
+- **Step 4, the rule.** `serve_run` uses an entry whose craft still has the id, the container and the type it was
+  computed from. Once `pass_broken()` is true (a craft has been in range of its target, or the manager's list has
+  shrunk), one usable entry in `strike_recheck_every` is left to the engine and compared.
 - **Step 5, the check against the engine.** On an engine-checked pass `serve_run` serves nothing, and `check_run`
   compares the engine's speed with the entry's. A difference calls `site.leave(...)`.
 - **Step 6, the proof.** `tests/strike_craft_speed_test.cpp`.
@@ -240,8 +241,8 @@ write), stepping aside, a throwing compute and the report. It runs no game code.
 
 ## The pilot: strike craft speed
 
-Feature `strike_craft_speed` (second word, bit 50; `src/strike_craft_speed.hpp`). It is off by default until its
-first bench.
+Feature `strike_craft_speed` (second word, bit 50; `src/strike_craft_speed.hpp`). It is on by default since its
+first bench (run G, below).
 
 - **What moves.** The top speed of every strike craft and missile, computed on the worker pool right before the
   manager's serial loop, while the main thread waits. The per-craft update then takes its speed from a table and
@@ -249,23 +250,36 @@ first bench.
 - **Why it is safe to read there.** The workers run between the engine's own parallel pass and its serial loop. That
   parallel pass makes the same reads on the engine's workers: the ship lookup and the modifier getter (4.6.1
   `0x91b662` to `0x91b6aa`).
-- **The rule that keeps the table valid.** A craft in range of its target runs the update's second half, which hits
-  ships and can run script. From the first such craft, and from the first craft the loop removes, the engine computes
-  every speed for the rest of the pass. A served craft must still have the id, the container and the type its entry
-  was computed from.
+- **The rule that keeps the table valid.** A served craft must still have the id, the container and the type its
+  entry was computed from.
+- **After a hit.** A craft in range of its target runs the update's second half, which hits ships and can run script,
+  and the loop removes dead craft. Either could change a ship's modifiers under the table. The first build therefore
+  left every speed to the engine from the first hit or removal of a pass (the strict rule), and compared each with
+  the table. On run G all 22.0 million of them were equal: 8.3% of the year's speeds, and a quarter to a third in
+  the months with large battles. The table is now served after a hit too. One usable entry in 16 after a hit
+  (`strike_recheck_every`) is left to the engine and compared. The first that differs brings the strict rule back
+  for the session, with a log line; the feature goes on serving before a hit.
+- **What a difference after a hit would mean.** A speed served between the change and the recheck that sees it is one
+  micro update old: a craft's top speed follows a change of its ship's speed modifiers a tenth of a day late. The
+  model world of the test makes every hit change a ship, and there the recheck sees it within the first passes.
 - **The checks.** The framework compares the workers with a serial run. On engine-checked passes (the first 64, then
   one in 64) nothing is served: the engine computes every speed, and each is compared with the table's. A difference
-  ends the feature for the session.
+  before any hit ends the feature for the session.
 - **What the log shows.** The activity line counts the speeds served, the passes, the engine speeds checked equal, and
-  what was declined and why. Two counters measure the rule itself: after a hit, how often the engine's speed still
-  equalled the table's, and how often it differed. If it never differs over a bench year, the rule can be relaxed and
-  the hits stop costing coverage.
+  what was declined and why. Three counters watch the time after a hit: the speeds taken from the table there, the
+  engine's speeds that still equalled it, and those that differed. The offload line gives the main thread's time in
+  the passes per game day, over the days since the line before it.
+- **Run G** (1.4.3, the canon bench year, 2026-12-05, `research/private/bench/RUNS.md`): 404.4 ms a game day against
+  442.8 for 1.4.2; the micro update 203 ms against 227. No mismatch, no guard hit, no speed that differed after a hit.
+  Checked passes: 69 ms on the workers against 247 ms serial.
 - **The hooks.** Five mid-routine runs in the manager and the update, found and proven on both builds by
   `tools/strike_craft_speed.py`. The two routines are the same instruction for instruction on 4.6.0 and 4.6.1.
 - **Proof.** `tests/strike_craft_speed_test.cpp` runs the engine's manager and update over a model world, alone and
-  behind the hooks: serving, engine-checked, with too few craft, and under sabotage.
-- **Expected gain.** Up to the per-craft update's opening: about 14% of the main thread on the canon save, 55 to 65 ms
-  of a 491 ms day. The share lost to the hit rule is unknown until the bench; the activity line gives it.
+  behind the hooks: serving after a hit where hits change no ship, under the strict rule where they do, engine-checked,
+  with too few craft, and under sabotage. Where hits change ships and the table is served after them, the recheck must
+  bring the strict rule back.
+- **Gain.** Run G: 24 ms of the micro update. Serving after a hit adds the 8.3% of speeds the strict rule left to the
+  engine; its bench is still to run.
 
 ## The offloads to take next, ranked
 
@@ -274,7 +288,7 @@ phase clock's first run replaces these figures.
 
 | # | Offload | Shape | Frees (ms a day) | First step |
 |---|---|---|---:|---|
-| 1 | Strike craft: relax the hit rule, if the bench shows no speed differs after a hit | Items | up to 10 more | Read the pilot's two after-a-hit counters |
+| 1 | Strike craft: serve the table after a hit. Built (*The pilot*, After a hit); its bench is still to run | Items | up to 10 more | Bench it against run G |
 | 2 | Strike craft: the manager's own loop (the craft lookup and the dead-craft test, about 5% of the main thread) | Items | 15 to 20 | Precompute the per-craft decision "nothing to do" beside the speed; the loop then skips the call |
 | 3 | Frames drawn inside the tick (`0x2e7760` under the micro and daily updates, about 4%) | Overlap | 10 to 15 | Decode what the frame reads; build its lists on a lane during the micro update's parallel passes |
 | 4 | Fleet movement's serial part (`0xf4ea20`) and the per-fleet micro step (`0xd774e0`) | Items | 10 to 15 | Mark the first write to another fleet in each |

@@ -265,7 +265,7 @@ enum class Feature2 : std::uint64_t {
     ai_decisions_weekly = 1ull<<49,
     // The strike craft update takes each craft's top speed from a table the worker pool fills before the manager's
     // serial loop; the engine's own computation is skipped for a craft whose entry is usable, and checked passes
-    // compare the two (strike_craft_speed.hpp). The offload framework's pilot; off until its first bench.
+    // compare the two (strike_craft_speed.hpp). The offload framework's pilot.
     strike_craft_speed = 1ull<<50,
     // The micro update's per-ship loop skips the step of a ship out of combat whose groups hold no hangar, a step
     // that changes nothing; the worker pool walks every ship before the loop to find them, and engine-checked passes

@@ -14,7 +14,7 @@ them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which t
 `smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every
 feature at once, install without a double detour or an overlapping write.
 
-On 4.6.0 (4_6_0_6b23d65a) 72 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
+On 4.6.0 (4_6_0_6b23d65a) 73 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
 bit is the power of two inside its word. The lane column names the work lane that built the feature. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
@@ -105,6 +105,6 @@ bit is the power of two inside its word. The lane column names the work lane tha
 | `war_front_cadence` | 2 | 47 | on | lane 3 | standalone passed | disabled | `war_front_test` | An AI empire at war keeps the daily rhythm of the weekly features (the planner, the job pass, the ship regen and hibernation, the research cadence) only while it has a live fron... |
 | `phase_clock` | 2 | 48 | off (observer) | lane 3 | standalone passed | disabled | `phase_clock_install_test` | The per-subsystem clock (phase_clock.hpp): spans on the phase map's routines time the main thread's day; they change nothing in the game. |
 | `ai_decisions_weekly` | 2 | 49 | on | lane 3 | standalone passed | disabled | `ai_decisions_weekly_test` | An AI empire weighs its decisions only on the days an empire at peace plans (its weekday, or its day of the month while ai_unmet_monthly holds it), at war too; one decision at m... |
-| `strike_craft_speed` | 2 | 50 | off (waits for the A3 sitting) | lane 3 | standalone passed | disabled | `strike_craft_speed_test` | The strike craft update takes each craft's top speed from a table the worker pool fills before the manager's serial loop; the engine's own computation is skipped for a craft who... |
+| `strike_craft_speed` | 2 | 50 | on | lane 3 | standalone passed | disabled | `strike_craft_speed_test` | The strike craft update takes each craft's top speed from a table the worker pool fills before the manager's serial loop; the engine's own computation is skipped for a craft who... |
 | `ship_step_skip` | 2 | 52 | off (waits for the A3 sitting) | lane 3 | standalone passed | disabled | `ship_step_skip_test` | The micro update's per-ship loop skips the step of a ship out of combat whose groups hold no hangar, a step that changes nothing; the worker pool walks every ship before the loo... |
 | `aura_apply_skip` | 2 | 53 | off (waits for the A3 sitting) | lane 3 | standalone passed | disabled | `aura_apply_skip_test` | The aura dispatcher's serial loop skips the apply of a fleet whose auras are unchanged, an apply that stores what the fleet already holds; the worker pool compares every fleet b... |
