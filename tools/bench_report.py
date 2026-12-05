@@ -25,6 +25,14 @@ What it prints, and writes to <run dir>/REPORT.md:
    or a patch in place) shows its last window's state.
 A figure that is missing reads "missing", never 0: a file, a day or a phase the clock did not arm.
 
+The long month. On the canon save one monthly update in some runs takes about 5 s instead of about 0.4 s: a game event
+(vanilla runs have it too) whose date varies from run to run, so it falls inside some one-year bursts and not others
+and moves the day by about 17 ms. Any measured monthly update (the clock's tick/month) above three times the run's
+median month is flagged by its day and size. The report then gives the wall time per day, the clock's day and
+tick/month twice: as measured, and with the long month's excess over the median month spread over the measured days
+(the day it would have cost as a typical month). The line that names it starts with "Long month:"; with --vs it says
+which run holds one.
+
 Standard library only. It reads the run's files and writes REPORT.md; it never starts or touches the game.
 """
 from __future__ import annotations
@@ -50,6 +58,11 @@ NOT_PARTS = ("waiting",)
 # How far the parts may miss the day's total, in ms per game day, before the report says so (rounding of the means).
 IDENTITY_MS = 0.01
 TOP = 5
+# The long month (the docstring): the phase whose days are the monthly updates, the factor over the run's median month
+# that flags one, and the fewest measured months a median is taken of.
+MONTH_PHASE = "tick/month"
+LONG_FACTOR = 3.0
+MIN_MONTHS = 3
 ACTIVITY = re.compile(r"^activity (\S+) days (-?\d+)-(-?\d+) \((\d+)\): (.*)$")
 ITEM = re.compile(r"(.+?) (\d+)( now)?(?:, |$)")
 
@@ -89,6 +102,17 @@ def mean_ms(days: list[dict], column: str) -> float | None:
 
 
 @dataclass
+class LongMonth:
+    day: int
+    ms: float          # the monthly update's time that day (the clock's tick/month)
+    median_ms: float   # the run's median measured month
+
+    @property
+    def excess_ms(self) -> float:
+        return self.ms - self.median_ms
+
+
+@dataclass
 class Run:
     folder: Path
     first_day: int | None = None       # the measured days (after the warm-up), from watch.csv
@@ -106,10 +130,31 @@ class Run:
     # feature -> (work counted over the measured days, the last window's state for a feature that reports one "now")
     activity: dict[str, tuple[int, int | None]] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
+    months: int | None = None          # measured monthly updates; None when the clock has no tick/month
+    month_median_ms: float | None = None
+    long_months: list[LongMonth] = field(default_factory=list)
 
     @property
     def label(self) -> str:
         return self.folder.name
+
+    def long_excess_ms(self) -> float:
+        return sum(m.excess_ms for m in self.long_months)
+
+    def spread_wall(self) -> float | None:
+        """ms per game day (wall) with the long months' excess spread over the measured days."""
+        if self.ms_per_day is None or self.first_day is None or self.last_day is None:
+            return None
+        return self.ms_per_day - self.long_excess_ms() / (self.last_day - self.first_day)
+
+    def spread_clock(self, value: float | None) -> float | None:
+        """A per-clock-day mean (the clock's day, tick/month) with the long months' excess spread over the clock days."""
+        if value is None or not self.clock_days:
+            return None
+        return value - self.long_excess_ms() / self.clock_days
+
+    def month_ms(self) -> float | None:
+        return self.phases[MONTH_PHASE][1] if MONTH_PHASE in self.phases else None
 
     def day_ms(self) -> float | None:
         """The day the shares are taken of: the clock's main-thread day, else the wall time per day."""
@@ -186,6 +231,14 @@ def read_clock(run: Run) -> None:
         run.problems.append(f"the clock's parts add up to {known:.2f} ms per game day, its day to {run.total_ms:.2f} ms")
     for phase, subsystem in clock.phases.items():
         run.phases[phase] = (subsystem, mean_ms(days, f"{phase}_us"), mean(days, f"{phase}_calls"))
+    if MONTH_PHASE in clock.phases and run.phases[MONTH_PHASE][1] is not None:
+        months = [(d["day"], d[f"{MONTH_PHASE}_us"] / 1000.0) for d in days if d.get(f"{MONTH_PHASE}_us")]
+        run.months = len(months)
+        if len(months) >= MIN_MONTHS:
+            median = statistics.median(value for _, value in months)
+            run.month_median_ms = median
+            run.long_months = [LongMonth(day, value, median) for day, value in months
+                               if median > 0 and value > LONG_FACTOR * median]
     unarmed = [p for p, (_, value, _) in run.phases.items() if value is None]
     if unarmed:
         run.problems.append(f"phases the clock did not arm: {', '.join(unarmed)} (stellaris_mt.log says why)")
@@ -242,6 +295,23 @@ def difference(a: float | None, b: float | None) -> float | None:
     return None if a is None or b is None else a - b
 
 
+def long_month_line(run: Run) -> str:
+    """One line on the run's long month: what it is, or why there is none."""
+    if run.months is None:
+        return f"Long month: not looked for in {run.label} (the clock has no {MONTH_PHASE})."
+    if run.month_median_ms is None:
+        return f"Long month: not looked for in {run.label} ({run.months} measured months, fewer than {MIN_MONTHS})."
+    if not run.long_months:
+        return (f"Long month: none in {run.label} (no monthly update above {LONG_FACTOR:g} times its median month, "
+                f"{run.month_median_ms:.0f} ms, over {run.months} measured months).")
+    months = "; ".join(f"{m.ms:.0f} ms on {date_of_day(m.day)}, {m.ms / m.median_ms:.1f} times the median month" for m in run.long_months)
+    return (f"Long month: {run.label} holds {len(run.long_months)} ({months}; median {run.month_median_ms:.0f} ms over "
+            f"{run.months} measured months). On the canon save such a month is a one-off of the game's (vanilla runs "
+            f"have it too). Its excess, spread over the measured days, is {signed(difference(run.ms_per_day, run.spread_wall()))} ms per game day (wall) and "
+            f"{signed(difference(run.total_ms, run.spread_clock(run.total_ms)))} ms of the clock's day. Compare the "
+            "spread-out figures.")
+
+
 def report(run: Run, other: Run | None, budget: dict[str, float]) -> list[str]:
     out = [f"# Bench run {run.label}", ""]
     out += ["| | This run" + (f" | {other.label} | Delta |" if other else " |"),
@@ -260,6 +330,11 @@ def report(run: Run, other: Run | None, budget: dict[str, float]) -> list[str]:
 
     row("ms per game day (wall)", run.ms_per_day, theirs("ms_per_day"))
     row("main thread ms per game day (clock)", run.total_ms, theirs("total_ms"))
+    long = bool(run.long_months or (other and other.long_months))
+    if long:
+        row("ms per game day (wall), the long month spread out", run.spread_wall(), other.spread_wall() if other else None)
+        row("main thread ms per game day (clock), the long month spread out", run.spread_clock(run.total_ms),
+            other.spread_clock(other.total_ms) if other else None)
     row("of which CPU", run.cpu_ms, theirs("cpu_ms"))
     row("of which waiting (mostly on the workers)", run.waiting_ms, theirs("waiting_ms"))
     row("the clock's own cost", run.overhead_ms, theirs("overhead_ms"))
@@ -270,7 +345,15 @@ def report(run: Run, other: Run | None, budget: dict[str, float]) -> list[str]:
     measured = (f"{date_of_day(run.first_day)} to {date_of_day(run.last_day)} ({run.last_day - run.first_day} days)"
                 if run.first_day is not None and run.last_day is not None else "missing")
     out += ["", f"Measured days: {measured}. Clock days read: {run.clock_days}. The clock's own cost is "
-            f"{percent(run.overhead_ms, run.day_ms())} of the main thread's day.", ""]
+            f"{percent(run.overhead_ms, run.day_ms())} of the main thread's day.", "", long_month_line(run)]
+    if other:
+        out.append(long_month_line(other))
+        if long:
+            holders = [r.label for r in (run, other) if r.long_months]
+            out.append(f"Only {holders[0]} holds a long month: the measured delta carries its excess; the spread-out "
+                       "rows compare like with like." if len(holders) == 1 else
+                       "Both runs hold a long month: compare the spread-out rows.")
+    out.append("")
 
     mine, then = run.subsystems(), (other.subsystems() if other else {})
     day = run.day_ms()
@@ -311,6 +394,13 @@ def report(run: Run, other: Run | None, budget: dict[str, float]) -> list[str]:
                 line += f" {signed(difference(value, other.phases[name][1] if name in other.phases else None))} |"
             out.append(line)
         out.append("")
+        if long:
+            mine_month = run.spread_clock(run.month_ms())
+            line = f"{MONTH_PHASE} with the long month spread out: {ms(mine_month)} ms per game day"
+            if other:
+                theirs_month = other.spread_clock(other.month_ms())
+                line += f" ({other.label}: {ms(theirs_month)}, delta {signed(difference(mine_month, theirs_month))})"
+            out += [line + ".", ""]
     out += ["## The features' work over the measured days", ""]
     if not run.activity:
         out += ["No activity lines.", ""]

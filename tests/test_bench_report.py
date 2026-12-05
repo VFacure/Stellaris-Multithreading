@@ -73,6 +73,67 @@ def write_run(folder: Path, warm_ms: float, ms_per_day: float, us: dict[str, int
     (folder / "stellaris_mt.log").write_text("\n".join(activity) + "\n", encoding="utf-8")
 
 
+def write_month_run(folder: Path, long_day: int | None) -> None:
+    """A run whose clock has a monthly update (tick/month) on the last day of each month: 400 ms, or 5200 ms on
+    `long_day` (an offset from START). Every day also costs 300 ms of tick and 10 outside; the wall time per day is the
+    clock's day."""
+    (folder / "watch").mkdir(parents=True)
+    rows = ["wall_time,seconds,date,date_source,newest_autosave,cpu_percent,working_set_mb,private_mb,responding"]
+    lines = ["# phase_clock 1; phases: tick=other;tick/month=other",
+             "day,tick_us,tick/month_us,outside_us,total_us,cpu_us,wait_us,clock_us,tick_calls,tick/month_calls"]
+    seconds = 0.0
+    for d in range(DAYS + 1):
+        month = (5200 if d == long_day else 400) if d % 30 == 29 else 0
+        day_ms = 300 + 10 + month
+        if d:
+            seconds += day_ms / 1000.0
+        rows.append(f"2026-12-04T22:00:00,{seconds:.3f},{br.date_of_day(START + d)},memory,,100,6000,13000,yes")
+        lines.append(f"{START + d},300000,{month * 1000},10000,{day_ms * 1000},{day_ms * 1000},0,0,10,{1 if month else 0}")
+    (folder / "watch" / "watch.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    (folder / "stellaris_mt_clock.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def check_long_month(temp: Path) -> None:
+    """The long month: flagged by day and size, the figures given as measured and spread out, the --vs line naming the
+    run that holds it, the line burst.sh copies."""
+    held, clean = temp / "K", temp / "L"
+    write_month_run(held, 209)
+    write_month_run(clean, None)
+    last = START + DAYS
+    run, other = br.read_run(held, 60, last), br.read_run(clean, 60, last)
+    check(run.months == 10 and run.month_median_ms == 400.0, f"ten measured months, median 400 ms: {run.months}, {run.month_median_ms}")
+    check([(m.day, m.ms, m.excess_ms) for m in run.long_months] == [(START + 209, 5200.0, 4800.0)],
+          f"the long month by day and size: {run.long_months}")
+    check(other.long_months == [] and other.month_median_ms == 400.0, "a run without one flags none")
+    # Measured: 300 wall days hold 300 x 310 ms and ten months, one of 5200 ms; spread out, the long one costs 400.
+    check(abs(run.ms_per_day - (300 * 310 + 9 * 400 + 5200) / 300) < 0.01, f"wall as measured: {run.ms_per_day}")
+    check(abs(run.spread_wall() - (300 * 310 + 10 * 400) / 300) < 0.01, f"wall spread out: {run.spread_wall()}")
+    check(abs(run.spread_wall() - other.ms_per_day) < 0.01, "spread out, the run with the long month reads as the one without")
+    check(run.clock_days == 301 and abs(run.spread_clock(run.month_ms()) - 4000 / 301) < 0.001,
+          f"tick/month spread out over the clock days: {run.spread_clock(run.month_ms())}")
+    check(abs(run.spread_clock(run.total_ms) - other.total_ms) < 0.001, "the clock's day spread out equals the clean run's")
+    with redirect_stdout(io.StringIO()):
+        check(br.main([str(held), "--vs", str(clean), "--last-date", br.date_of_day(last)]) == 0, "the report runs")
+    text = (held / "REPORT.md").read_text(encoding="utf-8")
+    for want in (f"Long month: K holds 1 (5200 ms on {br.date_of_day(START + 209)}, 13.0 times the median month; "
+                 "median 400 ms over 10 measured months).",
+                 "is +16.0 ms per game day (wall) and +15.9 ms of the clock's day.",
+                 "Long month: none in L (no monthly update above 3 times its median month, 400 ms, over 10 measured months).",
+                 "Only K holds a long month: the measured delta carries its excess; the spread-out rows compare like with like.",
+                 "| ms per game day (wall) | 339.3 | 323.3 | +16.0 (+4.9%) |",
+                 "| ms per game day (wall), the long month spread out | 323.3 | 323.3 | +0.0 (+0.0%) |",
+                 "| main thread ms per game day (clock), the long month spread out | 323.3 | 323.3 | +0.0 (+0.0%) |",
+                 "tick/month with the long month spread out: 13.3 ms per game day (L: 13.3, delta +0.0)."):
+        check(want in text, f"REPORT.md lacks: {want}")
+    lines = [line for line in text.splitlines() if line.startswith("Long month: K")]
+    check(len(lines) == 1, "one line for burst.sh to copy")
+    # Neither run holds one: no spread-out rows; a clock without tick/month says so.
+    with redirect_stdout(io.StringIO()):
+        br.main([str(clean), "--vs", str(clean), "--last-date", br.date_of_day(last)])
+    text = (clean / "REPORT.md").read_text(encoding="utf-8")
+    check("spread out" not in text and "Long month: none in L" in text, "no long month, no spread-out rows")
+
+
 def main() -> int:
     first = START + 60
     with tempfile.TemporaryDirectory() as temp:
@@ -167,8 +228,12 @@ def main() -> int:
               "a clock file that stops well before the run is reported")
         check(br.main([str(Path(temp) / "nothing")]) == 2, "a run that is not a folder is refused")
         check(br.main([str(b), "--last-date", "2378-01-22"]) == 2, "a last date that is not a game date is refused")
+        check("Long month: not looked for in B (the clock has no tick/month)." in (b / "REPORT.md").read_text(encoding="utf-8"),
+              "a clock without tick/month says the long month was not looked for")
+        check_long_month(Path(temp))
     print("bench report: ms per game day after the warm-up, the clock's day, subsystems as parts that add up to the day, "
-          "deltas, budget, top 5, phases with calls, activity work and missing data, from two synthetic runs")
+          "deltas, budget, top 5, phases with calls, activity work and missing data, from two synthetic runs; the long "
+          "month flagged and spread out")
     return 0
 
 
