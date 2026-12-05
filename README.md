@@ -206,8 +206,6 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 
 ## Building from source
 
-Where the project is going, and the rules every change follows: [docs/DIRECTION.md](docs/DIRECTION.md).
-
 Windows, with the project's pinned toolchain:
 
 ```powershell
