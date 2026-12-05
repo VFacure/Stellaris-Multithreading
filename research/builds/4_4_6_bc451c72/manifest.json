@@ -837,6 +837,12 @@
       "word": 2,
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
+    },
+    "pass_grain": {
+      "bit": 72057594037927936,
+      "word": 2,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
     }
   }
 }

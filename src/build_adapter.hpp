@@ -709,6 +709,15 @@ struct EngineTaskThreadsLayout {
     std::uint32_t normal_group=0, count_offset=0, capacity=0;
 };
 
+// Pass grain (feature pass_grain, second mask word; pass_grain.hpp): the engine's range split and its task wait,
+// both hooked at their entry, and the split's call sites whose descriptor goes to code that sizes its tasks by the
+// thread count (each a 5-byte call; RVAs of the call). Proven by tools/pass_grain.py. Empty when not offered.
+struct PassGrainLayout {
+    Routine split, wait;
+    const std::uint32_t* sites=nullptr;
+    std::size_t site_count=0;
+};
+
 struct BuildAdapter {
     const char* id;
     const char* game_label;
@@ -813,6 +822,8 @@ struct BuildAdapter {
     AiDecisionsLayout ai_decisions_weekly;
     // Engine task threads (EngineTaskThreadsLayout above).
     EngineTaskThreadsLayout engine_task_threads;
+    // Pass grain (PassGrainLayout above).
+    PassGrainLayout pass_grain;
     // Strike craft skip (feature strike_craft_skip, second mask word; strike_craft_speed.hpp).
     StrikeCraftSkipLayout strike_craft_skip;
 };

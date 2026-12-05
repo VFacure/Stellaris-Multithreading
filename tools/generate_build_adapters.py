@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, strike_craft_skip=2**55)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, pass_grain=2**56, strike_craft_skip=2**55)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -1739,6 +1739,35 @@ def engine_task_threads_literal(manifest, mask):
             f'{d["normal_group"]},{d["count_offset"]},{d["capacity"]}}}')
 
 
+# Pass grain: the range split and the task wait (hooked), and the split's call sites proven to size their tasks by the
+# thread count; tools/pass_grain.py proves them.
+def check_pass_grain(build, d):
+    name = f'{build}.pass_grain'
+    for key in ('split', 'wait'):
+        check_routine(f'{name}.{key}', d[key])
+    pool = hexnum(d['pool_global'], f'{name}.pool_global')
+    if [(e['kind'], hexnum(e['target'], f'{name}.split external')) for e in d['split']['externals']] != [('rip', pool)]:
+        raise SystemExit(f'{name}: the split reads anything but the pool global')
+    if [e['kind'] for e in d['wait']['externals']] != ['call']:
+        raise SystemExit(f'{name}: the wait calls anything but its one thunk')
+    allowed = [s for s in d['sites'] if s['takes'] != 'unknown']
+    if len(allowed) != d['allowed'] or not 0 < len(allowed) <= 128:
+        raise SystemExit(f'{name}: {len(allowed)} allowed sites (the section says {d["allowed"]}; at most 128)')
+    for s in d['sites']:
+        hexnum(s['site'], f'{name}.site')
+        hexnum(s['routine'], f'{name}.routine')
+
+
+def pass_grain_literal(ident, manifest, mask, lines):
+    if not mask & FEATURES['pass_grain']:
+        return '{}'
+    d = manifest['pass_grain']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    sites = [s['site'] for s in d['sites'] if s['takes'] != 'unknown']
+    lines.append(f'inline constexpr std::uint32_t {ident}_pass_grain_sites[]={{{",".join(sites)}}};')
+    return f'{{{routine(d["split"])},{routine(d["wait"])},{ident}_pass_grain_sites,{len(sites)}}}'
+
+
 # Save sections (src/save_split.hpp): the gamestate writer and its section runs, for the save split and
 # the write watch's `save` choice; tools/save_sections.py proves them. Present when either feature is qualified.
 SAVE_SECTION_FEATURES = ('save_split', 'country_write_watch')
@@ -2646,6 +2675,10 @@ def load(path):
         check_engine_task_threads(build, manifest['engine_task_threads'])
     elif 'engine_task_threads' in manifest:
         raise SystemExit(f'{build}: engine task threads data present while the feature is not qualified')
+    if mask & FEATURES['pass_grain']:
+        check_pass_grain(build, manifest['pass_grain'])
+    elif 'pass_grain' in manifest:
+        raise SystemExit(f'{build}: pass grain data present while the feature is not qualified')
     if 'game_epoch' in manifest:
         check_game_epoch(build, manifest['game_epoch'], mask)
     if mask & FEATURES['spam_guard']:
@@ -2830,6 +2863,7 @@ def adapter_header(manifest, mask):
     write_watch = country_write_watch_literal(ident, manifest, mask, lines)
     path_cache = path_cache_literal(ident, manifest, mask, lines)
     combat = combat_capture_literal(ident, manifest, mask, lines)
+    grain = pass_grain_literal(ident, manifest, mask, lines)
     split_enablers = split_enablers_literal(ident, manifest, mask, lines)
     save_sections = save_sections_literal(ident, manifest, mask, lines)
     phase_map = phase_map_literal(ident, manifest, lines)
@@ -2900,6 +2934,7 @@ def adapter_header(manifest, mask):
               f'    {phase_map},',
               f'    {ai_decisions_literal(manifest, mask)},',
               f'    {engine_task_threads_literal(manifest, mask)},',
+              f'    {grain},',
               f'    {strike_craft_skip_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'

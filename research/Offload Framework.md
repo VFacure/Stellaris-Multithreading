@@ -335,7 +335,7 @@ phase clock's first run replaces these figures.
 | 7 | The per-ship target check (`0xdb578c`) and the aura dispatcher's apply (`0xeac510`) | Items | 5 to 10 | The capture named in `research/Combat Threads.md` |
 | 8 | The monthly colony job pass (`0xf686c0`) | Items | 3 to 5 | Per planet; the AI's already runs weekly |
 | 9 | Script triggers at a call site that only reads | Items, with the check per call site | 10 to 20 | The script watch names the hot call sites |
-| 10 | The passes' tails: the main thread waits 84 ms a day for the workers' last tasks in run I, 28 of them in the strike craft pass (4 in run H) (*Frames drawn inside the tick, decoded*) | Items, a finer split | up to 20 | Decode how the strike craft pass splits its craft (`0x1d0aa50`) and why its tail grew with the workers |
+| 10 | The passes' tails: the main thread waits 84 ms a day for the workers' last tasks in run I, 28 of them in the strike craft pass (4 in run H). **Decoded, and `pass_grain` built** (*The passes' tails, decoded*) | Items, a finer split | up to 25 | Bench `pass_grain`: its line compares the wait per pass on the engine's chunks and on finer ones |
 
 ## The rest of the micro update, decoded
 
@@ -883,3 +883,120 @@ own random stream (`src/country_rng.*`). It is not a read-only piece behind the 
   routine (`0x1d01930`). Two more routines call `CreateThread` directly (`0x1d3ef20`, `0x1fa91d0`, the second from
   SDL's code). The one `GetSystemInfo` user is SDL's own processor count (`0x1f76fd0`), entered in SDL's function
   table; whether anything sizes a pool from it was not traced.
+
+## The passes' tails, decoded (run I)
+
+What the main thread's 84 ms a game day of waiting for the workers in run I is made of, how the engine's passes hand
+out their items, and what can shorten the wait. Source: the captures of runs G, H (3 workers) and I (7 workers,
+`engine_task_threads`), the instructions of 4.6.1 and 4.6.0, `strike_craft_speed`'s log lines of run I. The scripts
+are in `research/private/m117/` (`tails.py`, `body_threads.py`, `capture_cost.py`, `proto2.py`).
+
+**Result.**
+- **Every pass already hands out its items from one shared counter.** No pass gives each thread a fixed share. So
+  the wait is never a thread with a bigger share. It is the rest of the last claim a worker still holds when the
+  counter runs out.
+- **The strike craft pass's claims are large.** Each claim is 1,250 craft at 8 threads, against about 30,000 craft a
+  pass, and each pass waits about 2.8 ms. A finer grain shortens that wait if the cause is one costly claim, not if it
+  is a worker taken off its hardware thread. The capture cannot tell the two apart (below).
+- **Built: `pass_grain`** (second word, bit 56, off until its bench). It hands out finer claims in every pass proven
+  to allow it, and its log line answers the question above.
+
+**The ranked tails** (run I, ms a game day on the main thread; "in the pass" is all its time inside the routine):
+
+| Wait | In the pass | Routine | Phase | How it splits |
+|---:|---:|---|---|---|
+| 28.3 | 57.5 | `0x91d7b0`, the strike craft pass | tick/micro | the range split, mode 1 |
+| 24.8 | 39.4 | `0xc93990`, the AI dispatcher | tick/ai | inline, one country per claim |
+| 6.9 | 7.8 | `0x1d08480`, a task list's wait | modifiers/flush | a task list, no range |
+| 3.3 | 8.9 | `0x354400`, a frame-smoothing loop | tick/day | the range split, by template |
+| 2.0 | 4.0 | `0xf57dd0` | tick/micro | the range split, mode 2 |
+| 1.6 | 4.0 | `0x354e80`, a frame-smoothing loop | tick/day | the range split, by template |
+| 1.3 to 0.7 each | | `0x1e8a1a0`, `0xf6a5f0`, `0xbb3bb0`, `0x358320`, `0x361c80`, `0xf57b90`, `0x3476f0`, ... | | |
+
+In run H (3 workers) the same rows were 4.1 (strike craft), 19.5 (AI), 7.9 (the task list) and 3.3: only the strike
+craft pass's tail grew sharply with the workers.
+
+**How a pass splits its items.** The engine's range split (4.6.1 `0x1d0aa50`, 4.6.0 `0x1d03350`, the same
+instructions) fills a 0x20-byte descriptor:
+- begin and end of the items (`+0xc`, `+0x10`);
+- the threads (`+0x14`): the priority group's workers plus one, read from the pool;
+- the grain (`+0x18`) and the mode (`+0x1c`). The mode sets the grain from the items per thread:
+  - mode 0: one claim per thread;
+  - mode 1: a third of that;
+  - mode 2: a seventh;
+  - mode 3: a grain of 1;
+  - mode 4: serial.
+
+The pass makes at most `threads` tasks. Each task claims `grain` items at a time with `lock xadd` on one counter
+until the counter passes the end. Six bodies are decoded: the strike craft pass's `0x91e570`, the AI's `0xc953c0`,
+and those of `0xf57dd0`, `0xf58010`, `0x3476f0` and `0xf57b90`. In every one the grain does two things only: it is
+the size of each claim (`lock xadd`) and it sets where the claim ends (`research/private/m117/grain_uses.py`). The
+calling thread runs tasks through the job runner, then waits for each task in order: `0x171b60` runs a task no
+worker took, `0x171bc0` waits for one a worker holds. That wait spins with `pause` for 30 rounds (a backoff up to
+512), then calls `SwitchToThread` until the task is done. The engine calls the split from 75 sites (40 in mode 1,
+six each in modes 0 and 3, one in mode 2, 22 with the mode from a register).
+
+**Why the strike craft pass's tail grew.**
+- **Sizes.** `strike_craft_speed`'s log gives about 30,000 craft a pass, ten passes a day. The pass costs about 16
+  core-ms. Mode 1 makes claims of 30,000 / 24 = 1,250 craft at 8 threads (2,500 at 4).
+- **Run I, per pass.** The main thread ran 2.9 ms of claims, then waited 2.8 ms.
+- **Run G, per pass.** It ran 6.3 ms and waited 0.5 ms.
+- **Two causes fit.**
+  1. **One costly claim.** The craft array keeps a carrier's craft together, and a craft's cost depends on its state.
+     A claim averages about 1 ms of wall time at 8 threads (a hardware thread shared with a sibling runs slower), so
+     one claim 2.5 times the average explains the wait. Finer claims cut it.
+  2. **A preempted worker.** With 8 engine threads on 8 hardware threads, any other thread that wakes takes a
+     hardware thread from one of them: the game's audio and streaming threads, or the capture's sampler. When the
+     worker it displaces holds the last claim, the main thread waits until that worker runs again. With 3 workers
+     four hardware threads stayed free, which fits the small tails of runs G and H. Finer claims do not help here;
+     leaving a hardware thread free does.
+- **The capture cannot tell them apart.**
+  - The sampler visits the threads one at a time, about 45 ms a sweep, so it never sees the main thread and a worker
+    at the same moment of a 6 ms pass.
+  - It books a thread's cycles since its previous sample to the stack at the instant. A worker that ran a claim and
+    then slept is booked to its sleep, so per-worker figures for a pass are not usable.
+  - The sampler is itself a busy ninth thread. The captured days cost 16 ms more than the timed year in run I, and 37
+    in run H.
+
+**The other large tails have no grain to change.**
+- **The AI dispatcher.** It builds its descriptor inline in mode 3, one country per claim. Its tail is the last
+  countries' AI work. Only the order (the costliest country first) or splitting one country's planning could shorten
+  it.
+- **`0x1d08480`.** It waits on a task list (the modifier cascade's jobs, under `0x34e220`), not on a range.
+- **The frame-smoothing loops.** Their split goes through the range split, so `pass_grain` reaches it. Their wait is
+  the loop's own spin, which the activity line does not time.
+
+### Finer claims: `pass_grain`
+
+Feature `pass_grain` (second word, bit 56; `src/pass_grain.hpp`, `tools/pass_grain.py`,
+`tests/pass_grain_test.cpp`). Off by default until its bench.
+
+- **The hooks.** An entry hook on the range split, and one on the task wait.
+- **Which sites.** `tools/pass_grain.py` proves which call sites hand their descriptor only to code that sizes its
+  tasks from the descriptor's threads, never from the grain alone: 44 of the 75 sites on both builds. A site counts
+  when the code after its call holds one of two shapes:
+  - a runner that takes the smaller of the claims and the threads (the strike craft pass inline);
+  - a frame-smoothing loop that takes the smaller of the group's count plus one and the threads (`0x354400`).
+  A serial loop beside them, where the engine runs the pass alone, ignores the grain. The other 31 sites keep the
+  engine's grain.
+- **The policy.** From a proven site in modes 0 to 2, the grain becomes `(end - begin) / (threads * 16)`. It is at
+  least 1 and never above the engine's grain. The items, the tasks and the bodies stay the same; each task gets about
+  16 claims instead of one to seven. The strike craft pass's claims fall from 1,250 craft to 234.
+- **Why the results equal the engine's.**
+  - Which task runs which claim, and in which order, already varies from run to run with the threads' timing.
+  - The claims' bounds already vary with the machine, since the grain divides by the thread count.
+  - Multiplayer stays in sync across machines, so a pass's result depends on neither. Finer claims are claims of the
+    same kind.
+  - The task count is unchanged for every range, thread count and mode: `tests/pass_grain_test.cpp` runs the claim
+    loop on real threads for both grains, and every item runs once with the same result.
+- **The measurement.** One game day in four keeps the engine's grain. On the other days the claims are finer. The
+  hook on the wait times the main thread's wait for each task a worker still holds, and books it to the routine the
+  call returns into. Each
+  30-day log line gives the wait per game day with the engine's chunks and with finer ones, in total and for the six
+  largest passes.
+- **What the bench decides.**
+  - If the strike craft pass's wait falls on the finer days, cause 1 holds and the feature stays.
+  - If it does not, cause 2 holds. The next lever is then a hardware thread left free (`engine_task_threads` at the
+    hardware threads less two), and the same line measures it.
+- **Estimate.** Up to about 25 ms a day: the strike craft pass's 28, plus 2 to 4 over the other passes it reaches
+  (`0xf57dd0`, `0xf57b90`, `0x3476f0`). The control days keep a quarter of the old wait.

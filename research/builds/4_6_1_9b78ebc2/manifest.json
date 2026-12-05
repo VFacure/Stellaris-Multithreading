@@ -1786,6 +1786,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Second mask word, bit 55. A second use of strike_craft_speed's pass: the workers also decide each craft's update after its top speed, from the update's own reads and arithmetic, the target lookup (0x9ac000) and the distance (0x3a9a00), both proven to write no memory but their result, and the target's validity and position and the ship's modifier getter only where their code is exactly a constant flag or a fixed offset. The run at the manager's loop head (0x91d0e5, manager 0x91d070) skips the lookup, the flag tests and the update of an idle craft (target not valid, still below its top speed, or out of range) and stores its new speed; from the first craft the engine updates or removes, the rest of the pass is the engine's. Engine-checked passes compare each decided update with its decision. Needs strike_craft_speed. Off by default until its first bench. Proof: tests/strike_craft_speed_test.cpp, discovery: tools/strike_craft_skip.py."
+    },
+    "pass_grain": {
+      "bit": 72057594037927936,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 56. Hooks the engine's range split (0x1d0aa50) and its task wait (0x171bc0) at their entries. For a call from one of the 44 sites tools/pass_grain.py proves (their descriptor goes to code that sizes its tasks by the thread count) in modes 0 to 2, the grain becomes (end - begin) / (threads * 16), at least 1 and never above the engine's: the same items, the same tasks, finer claims, as the engine uses on a larger machine. One game day in four keeps the engine's grain, and the main thread's waits are timed per pass on both kinds of day. Off by default until its first bench. Proof: tests/pass_grain_test.cpp, discovery: tools/pass_grain.py."
     }
   },
   "defines": {
@@ -46102,5 +46108,498 @@
     },
     "head_resume": "0x91d0f4",
     "next_craft": "0x91d2eb"
+  },
+  "pass_grain": {
+    "note": "Feature pass_grain. Checked by tools/pass_grain.py; see research/Offload Framework.md, The passes' tails, decoded.",
+    "split": {
+      "rva": "0x1d0aa50",
+      "size": 257,
+      "sha256": "781b6f91c4ee19dfec17eb424094291223d6f736ad25968af9cc94091cf9e0bc",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0xf",
+          "target": "0x383c4b0"
+        }
+      ]
+    },
+    "wait": {
+      "rva": "0x171bc0",
+      "size": 135,
+      "sha256": "8fda337e0efade64c213a0a2b2513bf0946d4b1965efac0b184fea1589ecd6bd",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x7a",
+          "target": "0x21df814"
+        }
+      ]
+    },
+    "switch_thunk": "0x21df814",
+    "wait_calls": 441,
+    "pool_global": "0x383c4b0",
+    "count_offset": "0x6c8",
+    "descriptor": {
+      "begin": "0xc",
+      "end": "0x10",
+      "threads": "0x14",
+      "grain": "0x18",
+      "mode": "0x1c",
+      "size": "0x20"
+    },
+    "calls": 75,
+    "allowed": 44,
+    "sites": [
+      {
+        "site": "0x2f2c9a",
+        "routine": "0x2f2380",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x2f2d50",
+        "routine": "0x2f2380",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x2f2e06",
+        "routine": "0x2f2380",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x2f2ebf",
+        "routine": "0x2f2380",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x2f2f78",
+        "routine": "0x2f2380",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x2f51ce",
+        "routine": "0x2f38e0",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x2f9634",
+        "routine": "0x2f8e00",
+        "mode": 1,
+        "takes": "loop+runner"
+      },
+      {
+        "site": "0x34777e",
+        "routine": "0x3476f0",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x348a4b",
+        "routine": "0x3489d0",
+        "mode": -1,
+        "takes": "loop+runner"
+      },
+      {
+        "site": "0x348b4b",
+        "routine": "0x348ad0",
+        "mode": -1,
+        "takes": "loop+runner"
+      },
+      {
+        "site": "0x348c7b",
+        "routine": "0x348c00",
+        "mode": -1,
+        "takes": "loop+runner"
+      },
+      {
+        "site": "0x348d7c",
+        "routine": "0x348d00",
+        "mode": 3,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x348e4c",
+        "routine": "0x348dd0",
+        "mode": 3,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x348f2e",
+        "routine": "0x348ea0",
+        "mode": 3,
+        "takes": "runner"
+      },
+      {
+        "site": "0x34915c",
+        "routine": "0x3490e0",
+        "mode": 3,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x34922c",
+        "routine": "0x3491b0",
+        "mode": 3,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x3492fc",
+        "routine": "0x349280",
+        "mode": 3,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x3493cb",
+        "routine": "0x349350",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x3494ae",
+        "routine": "0x349420",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x3496ee",
+        "routine": "0x349660",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x349cbb",
+        "routine": "0x349c40",
+        "mode": -1,
+        "takes": "loop+runner"
+      },
+      {
+        "site": "0x349dcb",
+        "routine": "0x349d40",
+        "mode": 0,
+        "takes": "runner"
+      },
+      {
+        "site": "0x34a03b",
+        "routine": "0x349fb0",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x34a11e",
+        "routine": "0x34a090",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x34a37b",
+        "routine": "0x34a300",
+        "mode": -1,
+        "takes": "loop+runner"
+      },
+      {
+        "site": "0x34a47b",
+        "routine": "0x34a400",
+        "mode": -1,
+        "takes": "loop+runner"
+      },
+      {
+        "site": "0x34a58e",
+        "routine": "0x34a500",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x34a7ce",
+        "routine": "0x34a740",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x34a9fb",
+        "routine": "0x34a980",
+        "mode": -1,
+        "takes": "loop+runner"
+      },
+      {
+        "site": "0x34ab0e",
+        "routine": "0x34aa80",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x34ad4e",
+        "routine": "0x34acc0",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x34af8e",
+        "routine": "0x34af00",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x34b1ce",
+        "routine": "0x34b140",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x34b40e",
+        "routine": "0x34b380",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x34b64e",
+        "routine": "0x34b5c0",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x34b88b",
+        "routine": "0x34b800",
+        "mode": 0,
+        "takes": "runner"
+      },
+      {
+        "site": "0x34bace",
+        "routine": "0x34ba40",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x35180f",
+        "routine": "0x351780",
+        "mode": -1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x3529ef",
+        "routine": "0x352960",
+        "mode": -1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x3533ff",
+        "routine": "0x353370",
+        "mode": -1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x353b1f",
+        "routine": "0x353a90",
+        "mode": -1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x35423f",
+        "routine": "0x3541b0",
+        "mode": -1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x354cbf",
+        "routine": "0x354c30",
+        "mode": -1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x3553df",
+        "routine": "0x355350",
+        "mode": -1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x355aff",
+        "routine": "0x355a70",
+        "mode": -1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x35621f",
+        "routine": "0x356190",
+        "mode": -1,
+        "takes": "runner"
+      },
+      {
+        "site": "0x8c3278",
+        "routine": "0x8c31f0",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x8c34a8",
+        "routine": "0x8c3420",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x91d83e",
+        "routine": "0x91d7b0",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0xa11be2",
+        "routine": "0xa11b70",
+        "mode": -1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0xa11c9f",
+        "routine": "0xa11b70",
+        "mode": -1,
+        "takes": "loop"
+      },
+      {
+        "site": "0xa12429",
+        "routine": "0xa123a0",
+        "mode": -1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0xb4b93e",
+        "routine": "0xb4b8b0",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0xc3a0e8",
+        "routine": "0xc3a060",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0xc3a320",
+        "routine": "0xc3a290",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0xc42568",
+        "routine": "0xc424e0",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0xc607b8",
+        "routine": "0xc60730",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0xc93930",
+        "routine": "0xc938b0",
+        "mode": -1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0xcad568",
+        "routine": "0xcad4e0",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0xcf8c68",
+        "routine": "0xcf8be0",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0xcf8e98",
+        "routine": "0xcf8e10",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0xe816db",
+        "routine": "0xe81650",
+        "mode": 0,
+        "takes": "runner"
+      },
+      {
+        "site": "0xf57c1e",
+        "routine": "0xf57b90",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0xf57e5e",
+        "routine": "0xf57dd0",
+        "mode": 2,
+        "takes": "runner"
+      },
+      {
+        "site": "0xf5809b",
+        "routine": "0xf58010",
+        "mode": 0,
+        "takes": "runner"
+      },
+      {
+        "site": "0xf61328",
+        "routine": "0xf612a0",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0xf696a8",
+        "routine": "0xf69620",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0xf69c7f",
+        "routine": "0xf69bf0",
+        "mode": -1,
+        "takes": "runner"
+      },
+      {
+        "site": "0xfaa2de",
+        "routine": "0xfaa250",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0xfab118",
+        "routine": "0xfab090",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0xfac58e",
+        "routine": "0xfac500",
+        "mode": 1,
+        "takes": "runner"
+      },
+      {
+        "site": "0xfae148",
+        "routine": "0xfae0c0",
+        "mode": 1,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x151cb4b",
+        "routine": "0x151cac0",
+        "mode": 0,
+        "takes": "runner"
+      },
+      {
+        "site": "0x15f2024",
+        "routine": "0x15f1d70",
+        "mode": 0,
+        "takes": "unknown"
+      },
+      {
+        "site": "0x1c076ec",
+        "routine": "0x1c07520",
+        "mode": -1,
+        "takes": "unknown"
+      }
+    ]
   }
 }

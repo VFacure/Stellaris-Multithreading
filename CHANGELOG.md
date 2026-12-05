@@ -76,6 +76,15 @@ All three are exact: the numbers are the engine's.
   engine's own count, because the engine already starts at least three workers there. `engine_task_threads = off`
   under `[features]` turns it off.
 
+- **The engine's parallel passes can hand out their items in finer chunks (`pass_grain`, off until its bench).**
+  Each pass hands out its items to the threads from one shared counter, in claims of one to seven per thread.
+  In the strike craft pass that is 1,250 craft at a time, and on the canon save the main thread waited 28 ms a
+  game day for the last claims. With this on, every pass proven to allow it gives each thread about 16 claims,
+  234 craft each there. The items, the tasks and the results stay the engine's. One game day in four keeps the
+  engine's own claims, and every 30 game days `stellaris_mt.log` shows the main thread's wait per pass on both
+  kinds of day. That answers whether finer claims shorten the wait, or whether a busy machine taking a worker away
+  is the cause. `pass_grain = on` under `[features]` turns it on.
+
 - **The subsystem clock times the micro update with its offloads on.** The clock checks every routine it times
   against the reviewed code before it places a span. `ship_step_skip` writes two runs inside the micro update, so
   with it on the clock refused that routine and timed 19 of its 21 phases, leaving out half of the main thread.

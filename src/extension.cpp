@@ -77,6 +77,7 @@
 #include "ship_step_skip.hpp"
 #include "aura_apply_skip.hpp"
 #include "engine_task_threads.hpp"
+#include "pass_grain.hpp"
 #include "planet_icon_resources.hpp"
 #include "multiplayer_latch.hpp"
 #include "heap_swap.hpp"
@@ -167,6 +168,10 @@ static bool clock_sites_written=false;
 static unsigned char* clock_base=nullptr;
 static const smt::WeeklyAiLayout* clock_weekly=nullptr;
 static std::int32_t clock_day() noexcept { return smt::engine_day(clock_base,*clock_weekly); }
+// The pass grain's day (pass_grain.hpp): its control days keep the engine's chunks.
+static unsigned char* grain_base=nullptr;
+static const smt::WeeklyAiLayout* grain_weekly=nullptr;
+static std::int32_t grain_day() noexcept { return smt::engine_day(grain_base,*grain_weekly); }
 static void clock_file(const char* line,bool replace) noexcept {
     if(!replace) { smt::append_dll_file_line(L"stellaris_mt_clock.csv",line); return; }
     try { smt::replace_dll_file(L"stellaris_mt_clock.csv",std::string(line)+"\r\n"); } catch(...) {}
@@ -225,7 +230,11 @@ static void report_guards() {
     const smt::FeatureSet active{static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features,0,0)),
                                  static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features2,0,0))};
     // Each offload site's line (offload.hpp) follows the window's activity lines.
-    if(activity_summary.tick(day,active,&smt::append_dll_log)) smt::offload_report(smt::ActivitySummary::window_days);
+    if(activity_summary.tick(day,active,&smt::append_dll_log)) {
+        smt::offload_report(smt::ActivitySummary::window_days);
+        // The pass grain's wait per pass, the engine's chunks against finer ones (pass_grain.hpp).
+        if(active.second&smt::bit(smt::Feature2::pass_grain)) smt::pass_grain_report();
+    }
     ReleaseSRWLockExclusive(&guard_report_lock);
 }
 
@@ -521,6 +530,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features2&smt::bit(smt::Feature2::engine_task_threads)) &&
        (!expected_routine(base,build->engine_task_threads.spawn) || !expected_routine(base,build->engine_task_threads.publish) ||
         !expected_routine(base,build->engine_task_threads.resize))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Pass grain: the range split and the task wait it hooks, and the game state the day is read from.
+    if((config.features2&smt::bit(smt::Feature2::pass_grain)) &&
+       (!build->weekly_ai.game_state_global_rva || !expected_routine(base,build->pass_grain.split) ||
+        !expected_routine(base,build->pass_grain.wait))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Planet icon resources: the icons' update helper, the icon's resources routine and the four runs inside them.
@@ -840,6 +855,20 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                              reinterpret_cast<void**>(&smt::original_engine_spawn))!=MH_OK || MH_QueueEnableHook(spawn)!=MH_OK)
                 return smt::hook_error;
         }
+    }
+    if(config.features2&smt::bit(smt::Feature2::pass_grain)) {
+        // The engine's range split and its task wait, both at their entry: finer claims from the proven sites, and the
+        // main thread's waits timed per pass. The main thread is the process's first (the game loop's).
+        grain_base=base;
+        grain_weekly=&build->weekly_ai;
+        smt::configure_pass_grain(base,build->pass_grain,&grain_day);
+        void* split=base+build->pass_grain.split.rva;
+        void* wait=base+build->pass_grain.wait.rva;
+        if(MH_CreateHook(split,reinterpret_cast<void*>(&smt::engine_split_entry),
+                         reinterpret_cast<void**>(&smt::original_engine_split))!=MH_OK || MH_QueueEnableHook(split)!=MH_OK ||
+           MH_CreateHook(wait,reinterpret_cast<void*>(&smt::engine_task_wait_entry),
+                         reinterpret_cast<void**>(&smt::original_engine_task_wait))!=MH_OK || MH_QueueEnableHook(wait)!=MH_OK)
+            return smt::hook_error;
     }
     if(config.features2&smt::bit(smt::Feature2::spam_guard)) {
         // The [spam_guard] numbers from stellaris_mt.ini beside the DLL; the defaults when it is absent or invalid (the

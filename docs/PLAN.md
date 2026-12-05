@@ -14,7 +14,11 @@ numbers change the order, change the order here and say why.
   scripts 2 / 4. The micro update is now over half the main thread: the offload pilot's target.
 - **The main thread waits for the workers.** In run I it spends 84 ms a game day waiting for the last tasks of engine
   passes (46 in run G). The strike craft pass's tail alone grew from 4 to 28 ms with `engine_task_threads`. That
-  idle time is the next lever for the cores (`research/Offload Framework.md`, ranked item 10).
+  idle time is the next lever for the cores (`research/Offload Framework.md`, ranked item 10). **Decoded:** every
+  pass already hands out its items from one shared counter; the strike craft pass's claims are 1,250 craft at 8
+  threads, and the wait is the rest of the last claim a worker holds. `pass_grain` (off until its bench) makes the
+  claims 16 a task in every pass proven to allow it and measures the wait per pass against the engine's own claims
+  on one day in four (*The passes' tails, decoded*).
 - **The main thread is the wall.** It is about 98% busy in both runs. The next three threads sit near half a core
   each, mostly waiting on it, and the game uses about 2.5 of 8 logical cores. Our 1.38x came from removing main-thread
   work, not from using more cores. To go much further we must take whole chunks of work off the main thread and run
