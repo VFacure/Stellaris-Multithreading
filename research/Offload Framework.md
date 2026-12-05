@@ -136,3 +136,147 @@ No row is marked impossible. Two parts stay on the main thread in every row, and
 
 What would overcome them: a deferred list (the worker records the creation or the effect, the main thread replays it
 in a fixed order). `smt::defer` in `src/country_split.hpp` is that list.
+
+## The rest of the micro update, decoded
+
+What the micro update does on the main thread besides strike craft, what each part writes, and which shape fits it.
+Source: the same captures (runs A and B, BENCH_2368, 4.6.1) and the instructions of `0x2eea90`. Each sample is placed
+by the address in the micro update's own frame, so every serial sample lands in exactly one part. Figures are main-thread
+time per game day, serial only.
+
+**Result.** Without strike craft and without the frames drawn inside the tick, the micro update holds **55 ms a day of
+serial work in run B (46 in A)**. One part, the per-ship loop, is 14 ms of work that writes only each ship's own fields:
+it is the first offload. Three more parts fit the framework with a merge. One part, order execution and combat
+set-up, stays serial until the checking mode has run on a live battle. Together the four offloads free **about 18 to 22 ms
+a day** in run B.
+
+**One correction to the measurement above.** The per-ship pass `0x2ee790` (`UpdateShipParallel`) runs its body
+through a second engine parallel-for, `0x3519d0`: it dispatches through `0x35b740`, and the main thread runs its own
+share through `0x39cfc1` → `0x2ee140`. That parallel-for is not one of the three markers. With it counted, the parallel
+share is 45.8% in A and 41.6% in B, all of the difference inside the micro update. The ship update's serial random
+draws (`0x1c358b0`, one value per ship) are 0.03% of the main thread, about 0.1 ms a day: they are not a blocker.
+
+### How one micro update runs
+
+`0x2eea90` runs 20 times a game day. In order:
+
+1. **Fleet list.** It copies the fleet ids into a static list (`0x2a28828`) and runs `0x3476f0` over it, partly in
+   an engine parallel pass (not decoded). Then it empties the list `0x2a28810`.
+2. **Loop 1, per fleet: engagements.** For a live fleet with flag bit 21 of `+0x1268` clear, `0xe905c0` updates the
+   fleet's combat part (`fleet+0x798`) and may add fleets to `0x2a28810`.
+3. **Loop 2, per fleet listed in `0x2a28810`.** Under that fleet's lock (`+0x10a8`), it applies a waiting result
+   through two virtual calls.
+4. **The per-fleet context map** (`0x3738e90`, entries of `0xc0` bytes) is cleared and sized for the fleet count.
+5. **Loop 3, per fleet: micro step.** For a fleet in combat it builds a combat context (`0xbb01b0`, with
+   `[fleet+0x810]`); for any other fleet the context is empty. Then the per-fleet micro step `0xd774e0`, then the
+   context goes into the map, keyed by fleet id (`0x363850`).
+6. **The alive-ship list** (`0x2a287f8`): every ship of the game state that is alive.
+7. **Three engine steps:** fleet movement `0xf4ea20`, auras `0xeac510`, and the per-ship pass `0x2ee790`.
+8. **Loop 4, per ship:** the per-ship step `0xdb5700`, then the ship's counter `+0xb1c` goes down by one and bit 2 of
+   `+0x510` is cleared. Every 1,000 ships, a frame may be drawn (`0x2e76d0`, `0x2e7760`).
+9. **Loop 5, per fleet:** the fleet's context is looked up (`0x3516c0`) and copied out of the map, then strike craft
+   (`0x91d070` on `fleet+0x930`) and `0x8e7e20` (on `fleet+0x910`) run with it.
+
+### Where the time goes
+
+| Part | Run B, ms a day | Run A, ms a day | What it is |
+|---|---:|---:|---|
+| Loop 4: per-ship step | 15.5 | 14.6 | In B: 1.4 ships in combat, 14.1 every ship (the loop's fleet lookup 6.2, the walk of the ship's groups 5.7, the hangar update 2.2) |
+| Loop 3: micro step and combat context | 13.2 | 9.4 | In B: the micro step 6.2 (fleet combat `0xe8e080` 2.8, the fleet's front order 2.8), the combat context 3.4, fleet reads and the map insert 3.6 |
+| Fleet movement, serial part | 10.4 | 6.7 | The per-fleet apply `0xf51000` 7.2 (its state step `0xf4f790` 2.9, its fleet check `0xd90aa0` 1.6); the passes around it (`0xf57b90` over fleets, `0xf57dd0` and `0xf58010` over ships) 2.8 |
+| Auras, serial part | 4.7 | 4.5 | The per-fleet apply `0xd9f450` 3.0; the dispatcher's own loop 1.7 |
+| Loop 1: engagements | 3.9 | 2.7 | `0xe905c0` 2.2; reading each fleet 1.7 |
+| Loop 5: context lookup and copy | 2.4 | 4.8 | The map lookup `0x3516c0` and seven vector copies per fleet |
+| The alive-ship list | 2.0 | 1.2 | Reading each ship's table entry and type |
+| Fleet list and `0x3476f0` | 1.2 | 0.9 | Plus 0.9% of the main thread in its parallel pass |
+| Context map clear | 0.6 | 0.7 | |
+| `0x8e7e20` and freeing the context | 0.4 | 0.7 | |
+| Per-ship pass, serial part | 0.3 | 0.2 | The random draws are about 0.1 of it |
+| **The rest of the micro update** | **54.6** | **46.4** | |
+| Strike craft (the pilot) | 99.5 | 93.7 | |
+| Frames drawn inside the tick | 19.5 | 63.4 | Render, not fleets: the GUI and render row |
+
+Limit: one 120 s capture per run, about 3,800 main-thread samples, so 0.1% is about four samples. A part under 1 ms
+a day is a rough figure. Run A spent less in fleet movement and more in loop 5 than B; the two runs' galaxies had
+drifted apart by the capture.
+
+### Each part: what it writes, and its shape
+
+**1. Loop 4, the path every ship takes (14 ms a day). Shape: parallel items with a merge. First to build.**
+- **What it is.** `0xdb5700` walks the ship's component groups (`[ship+0xa70]`, count `+0xa7c`). Each group holds
+  weapons (`+0x58`) and hangars (`+0x70`). For every hangar it calls `0x72e280`, the hangar update.
+- **The hangar update.** It scans the ship's modifier list for modifier `0x1bf`, which scales the refill rate, and
+  `0xbbdf40` scans it again for `0x1c1`, which scales the capacity. Both are linear scans through the getter at vtable `+0x90` of `ship+0x40`.
+  It then refills the hangar's craft stock (`+0x20`) up to its capacity and its launch progress (`+0x28`), in fixed
+  point.
+- **It writes, on a ship whose fleet is not in combat:** the hangar's `+0x20` and `+0x28`, and in the micro update's
+  loop the ship's `+0xb1c` and bit 2 of `+0x510`. Nothing outside the ship. No random draw.
+- **It reads:** the ship's fleet (`[ship+0xa58]` through the fleet table), the fleet's combat state (`[fleet+0x810]`
+  `+0x32c` and `[fleet+0x7b4]`), the ship's modifiers, the hangar's component type (`+0x1170`, `+0x1178`,
+  `+0x1180`), one define (`0x3389780`) and one game rule (bit 5 of `[0x2a35d20]+0x133f8`).
+- **What stays serial:** ships whose fleet is in combat, 1.4 ms in B. Their weapons fire (`0x72a740` writes the
+  target) and their hangars launch craft (`0x91d430` creates an object in the fleet's strike craft manager).
+- **The split.** Ships out of combat run on the workers; ships in combat run after, on the main thread, in the
+  engine's order. The frames every 1,000 ships stay on the main thread.
+- **What must be proven, in the checking mode.** No in-combat ship's work changes what an out-of-combat ship reads:
+  its fleet's combat state and its modifiers.
+- **What the modifier getter needs.** It is evidence, not proof: the engine calls it on its own workers in the strike
+  craft parallel body (`0x91b662..0x91b6aa`), but its virtual targets are not resolved. So the offload ships
+  evidence-gated, with an engine-side comparison of every hangar's two fields on checked passes.
+- **The container rule.** The workers read the ship table and the ship objects only while the main thread is blocked
+  in the join, and no ship is created or removed between the list and the join.
+- **Gain.** The work is mostly cache misses along ship, group and hangar. It spreads well over threads: about 10 of the
+  14 ms on four threads.
+
+**2. Fleet movement's per-fleet apply (7.2 ms, plus 2.8 in the passes around it). Shape: parallel items with a merge.**
+- The engine already computes each fleet's movement in a parallel pass (`0xf5ab30`). It then applies each result on
+  the main thread, fleet by fleet, through `0xf51000`.
+- The apply writes the fleet's movement record: its state step `0xf4f790` (the state is at `+0x180`), and a reset of
+  the record at `+0x188` every time.
+- A fleet that arrives, or is missing in action, goes through `0xf59920`, `0xe340c0` or `0xd910d0`. That changes
+  which system holds the fleet, and it can start events, so it stays serial, in the engine's order.
+- The split: the checks and the state step for fleets that stay where they are run on the workers; arrivals run
+  after, serially.
+- Before building: decode `0xf4f790` (with its part `0xf50a20`) and `0xd90aa0` for their writes.
+- Gain: 4 to 6 ms.
+
+**3. The aura apply (3.0 ms). Shape: parallel items, per fleet.**
+- `0xd9f450` hashes the fleet's aura lists and stores the hashes (`+0x1318` to `+0x1330`).
+- Only when a hash changed does it go through the fleet's own ships (`+0x320`, count `+0x32c`) and update their aura
+  modifiers.
+- To prove: that update stays inside the fleet's ships and does not reach the owner country.
+- Gain: 2 to 3 ms.
+
+**4. Loop 1, engagements (3.9 ms). Shape: parallel items with a merge.**
+- `0xe905c0` returns at once for a fleet in states 0, 1, 4 or 5 (`[fleet+0x690]`).
+- Otherwise it reads the fleets in its engaged list (`+0x160`), their owners and the owners' relations (`0x7bdf20`,
+  `0xb62850`). It updates the fleet's own combat part and appends to `0x2a28810`, the list loop 2 works through
+  (`0xe91720`).
+- The merge: each fleet's appends are recorded on the worker and joined in fleet order.
+- Before building: decode `0xe8da70`, `0xe96690`, `0xe91720` and `0xe92c00` for their writes.
+- Gain: 2 to 3 ms.
+
+**5. Loop 3, order execution and combat set-up (13.2 ms): stays serial for now.**
+- The micro step runs the fleet's front order (`[fleet+0x1218][0]`, virtual `+0x38` once and `+0x40` every call).
+  That is every order type of the game: it moves, merges, builds and colonises. A finished order is removed and
+  destroyed (`0xd95520`).
+- The combat context `0xbb01b0` saves and restores process-wide state around its body (`research/Combat Threads.md`).
+- Both need the checking mode on a live battle, and a census of the order types seen in a game, before any split.
+- **A work cut fits here instead of an offload.** Each sub-tick, the context goes into a hash map in loop 3 and is
+  copied back out in loop 5 (seven vectors per fleet), then freed. A move in place of the copy saves most of loop 5's
+  2.4 ms.
+
+**6. Smaller parts.**
+- The alive-ship list (2.0 ms) can be built by the same worker pass as part 1.
+- The fleet list (1.2 ms) and the map clear (0.6 ms) would free under 1 ms each, and are left.
+- The per-ship pass's random draws (0.1 ms) need nothing.
+
+### The order of the offloads
+
+| # | Part | Frees, ms a day (run B) | Exact | First proof |
+|---|---|---:|---|---|
+| 1 | Loop 4, ships out of combat | about 10 | yes, if the checking mode shows no in-combat ship changes what they read | engine-side comparison of every hangar's two fields; evidence-gated |
+| 2 | Fleet movement's apply, fleets that stay | 4 to 6 | yes, arrivals serial | decode `0xf4f790` and `0xd90aa0` |
+| 3 | The aura apply | 2 to 3 | yes, if the ship modifier update stays in the fleet | decode the ship modifier update |
+| 4 | Loop 1, engagements | 2 to 3 | yes, appends merged in fleet order | decode its four callees |
+| — | Loop 3, orders and combat set-up | 0 for now | not provable statically | checking mode on a live battle, order census |
