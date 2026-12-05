@@ -1,0 +1,68 @@
+# Direction
+
+The owner's vision and standing decisions for this project. Read this before you decide anything on the ground. When a
+choice is not covered here, pick what serves these goals, and say which line you followed.
+
+## The mission
+- A drop-in speed-up for single-player Stellaris that costs the player nothing. It works with any well-maintained
+  mods, sometimes hundreds of them. Never ask players to drop mods.
+- Engine-only:
+  - ship the `winmm.dll` loader, `stellaris_mt.dll` and `stellaris_mt.ini`, nothing else;
+  - no script, events, defines, localisation or mod files;
+  - define-like tuning happens in memory, after load.
+- Single-player only: multiplayer is refused, so there are no desync constraints.
+
+## What success means (2026-12-04)
+- **Late game at least 1.5x vanilla.** Measured on the same save, our ms per game day must be no more than 2/3 of
+  vanilla's (300 ms vanilla means 200 ms for us). The early game does not count, because vanilla is already fast
+  there. 8-12% gains are not success; aim at 50% and beyond.
+- **Never below the best result already reached.** Going back to an older build is not an answer.
+- **The two concerns above speed:**
+  1. **Difficulty.** The AI keeps a powerful military and a powerful economy. Every simulation change shows the AI's
+     economy, pops, fleets and wars unchanged within noise.
+  2. **The player's experience.** No stutter, smooth play. The known pains are the hitches on fleet selection, on
+     fleets coming into view, and on switching between system, planet and galaxy views.
+
+## How we may change the simulation
+- AI empires may think less often (weekly or monthly). The player's empire stays daily. An empire that is really
+  fighting reacts daily.
+- Approximations for the AI are fine where they estimate what the exact calculation would give: trade, pop
+  migration, pop growth, job allocation.
+- **Never** replace simulation with flat modifiers or resource grants. That is mod work, not engine work.
+
+## How we find speed
+- **The cap is the main thread.** At the fastest speed there is no frame or tick floor, and the main thread is about
+  95% busy with or without us. Every millisecond of main-thread work per game day is the ceiling.
+- **Latency budget** (`research/Latency Budget.md`). Each save has a budget: what a day would cost if every
+  operation were O(1) in the size of the game, split by subsystem. Work towards the budget with the big levers: cut
+  complexity, move work off the main thread, or both. Do not hunt dozens of half-millisecond wins.
+- **Measure everything the engine does.** Every test reports where the main thread's time went, per subsystem, with
+  and without us. Decisions follow the numbers, not hunches.
+- **Every feature must pay for itself.** Each feature is surgery on the engine, redone at every game update. A
+  feature that saves under 0.5 ms per game day in the late game is cut (safety guards are judged on what they
+  prevent). Removal is confirmed with a short-burst test first. Fewer, bigger features beat many small ones.
+- **Enabled is not the same as working.** A feature that is on must show its work in the engine log. A feature that
+  is on and does nothing is a defect.
+
+## How we test
+- **One canon save:** `BENCH_2377.sav`, the owner's own game at 2377.01.22 (sha256 `b6b88cefaf1cb5cc`), for
+  everything.
+- **One game year per run** (2377.01.22 to 2378.01.22), with 60 days of warm-up dropped. Many short runs, never long
+  ones.
+- **One fixed environment:**
+  - low graphics, windowed 1280x540, vsync off;
+  - the visual-only mods off, so the GPU is ruled out;
+  - observer mode, fastest speed;
+  - a quiet machine: nothing compiles or runs test suites during a timed run.
+- **Every run gets a letter** and a row in the run index. The baseline is the extension in profile-only mode (every
+  behaviour feature off, the measurement on), so both sides carry the same measuring cost.
+- The measurement itself must cost almost nothing (under 0.5% of a late-game day), proven, or it skews every test.
+
+## Versions
+- Every build that reaches the game gets a patch number (`1.4.N`), its own tag, and a line in `docs/VERSIONING.md`
+  with its bench result. Nothing between releases is lost.
+
+## How we work
+- Deploy builds and push to the repository without asking. Never force-push, never rewrite history.
+- Nothing may open a window on the owner's screen except the game during a test. Run everything hidden.
+- Keep every claim honest: if a test was contaminated, or a number came from a different game, say so.
