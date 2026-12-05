@@ -290,13 +290,14 @@ phase clock's first run replaces these figures.
 |---|---|---|---:|---|
 | 1 | Strike craft: serve the table after a hit. Built (*The pilot*, After a hit); its bench is still to run | Items | up to 10 more | Bench it against run G |
 | 2 | Strike craft: the manager's own loop (the craft lookup and the dead-craft test, about 5% of the main thread) | Items | 15 to 20 | Precompute the per-craft decision "nothing to do" beside the speed; the loop then skips the call |
-| 3 | Frames drawn inside the tick (`0x2e7760` under the micro and daily updates, about 4%) | Overlap | 10 to 15 | Decode what the frame reads; build its lists on a lane during the micro update's parallel passes |
+| 3 | Frames drawn inside the tick (`0x2e7760`). **Decoded: not buildable, and nothing else in it pays** (*Frames drawn inside the tick, decoded*) | none | 0 | |
 | 4 | Fleet movement's serial part (`0xf4ea20`) and the per-fleet micro step (`0xd774e0`) | Items | 10 to 15 | Mark the first write to another fleet in each |
 | 5 | The three daily-update helpers (`0x348c00`, `0x349c40`, `0x34a300`) | Items | 10 to 15 | Decode one; they share a shape |
 | 6 | `CCountry::DailyUpdate` pieces that only read | Items, behind the write fence | 5 to 8 | The country split and the safety net already carry messages, script and random draws |
 | 7 | The per-ship target check (`0xdb578c`) and the aura dispatcher's apply (`0xeac510`) | Items | 5 to 10 | The capture named in `research/Combat Threads.md` |
 | 8 | The monthly colony job pass (`0xf686c0`) | Items | 3 to 5 | Per planet; the AI's already runs weekly |
 | 9 | Script triggers at a call site that only reads | Items, with the check per call site | 10 to 20 | The script watch names the hot call sites |
+| 10 | The passes' tails: the main thread waits 84 ms a day for the workers' last tasks in run I, 28 of them in the strike craft pass (4 in run H) (*Frames drawn inside the tick, decoded*) | Items, a finer split | up to 20 | Decode how the strike craft pass splits its craft (`0x1d0aa50`) and why its tail grew with the workers |
 
 ## The rest of the micro update, decoded
 
@@ -641,6 +642,69 @@ Second word, bit 51, off by default until its first bench (`planet_icon_resource
 already runs on the workers (`galaxy_offscreen_skip`). A capture with the camera on the galaxy map, and one with the
 outliner open, would rank those views' lists. The stutters on view switches and fleet selection are loads and builds
 (`research/Stutter Plan.md`), not this per-frame work.
+
+### Frames drawn inside the tick, decoded (run I)
+
+What the frames that `RenderFrame` draws from inside `tick` cost the main thread in run I (1.4.4, every offload on,
+`engine_task_threads` on), what they read and write, and whether ranked item 3 can move them. Source: the run's
+`sample.jsonl`, placed as above, with every routine that calls the job runner counted as a pass. The scripts are in
+`research/private/m116/` (`nested_frames.py`, `frame_sites.py`, `spin.py`).
+
+**Result.** `render_cap` lets about 3.7 frames a game day through inside the tick. Each costs the main thread about
+5.3 ms: **19.7 ms a day**, 14.5 of it serial and 5.2 in the frame's own engine passes. Item 3 cannot be built as
+ranked, and no other shape of it pays:
+1. **No lane.** With `engine_task_threads` the engine's passes run on every hardware thread (the main thread and 7
+   workers on the reference machine), so `offload_lane_count` is 0. A list built on a lane during a micro-update pass
+   takes a thread from that pass.
+2. **The lists read what those passes write.** The ships' graphics read ship and craft positions, which the ship
+   update and the strike craft pass write. The list builders write widgets, graphics entities and sounds. The engine
+   runs them on the main thread only: in runs A, C and I no other thread's sample holds the idler frame, the GUI slot,
+   the widget update, the map icons, the open windows, the ships' graphics, the pre-draw or the scene slot.
+3. **Little of the frame is list building.** The draw is 7.2 ms a day, the widget update 2.6 and the pre-draw 3.2
+   (2.8 of it already an engine pass). The GUI slot's lists are 5.7. Their one decoded game read, the planet icons'
+   tables, is already served by `planet_icon_resources`.
+4. **The engine already overlaps frames with its passes where it judged that safe.** Its frame-smoothing loops (the AI
+   dispatcher `0xc93990` and the templated parallel-for instances) and its in-body helper `0x2da7f0` draw a due frame
+   between tasks while the workers go on. Feeding more frames into those loops does not pay while frames stay at most
+   100 ms apart. In a model of run I's day (348 ms, one AI wait of about
+   38 ms), serial frames go from 3.08 to 3.00 a day: about 0.4 ms.
+5. **The micro update has no wait a frame fits in.** Its passes have no frame-smoothing loop, only the in-body helper of
+   the ship update pass, which lasts about 0.2 ms a micro update. Its longest wait, in the strike craft pass, averages
+   1 to 2 ms per pass, under a frame's 5.3. A frame drawn there would also read craft that the workers are moving,
+   which the engine never does.
+
+| Part of the nested frame | ms a day | Writes | Can it leave the main thread? |
+|---|---:|---|---|
+| Scene slot: scene draw 2.4, Present 2.0, widget draw 1.9, overlay 0.6, `0xfc7190` 0.4 | 7.2 | the device | no: the device's thread |
+| GUI slot: map icons 1.9, open windows 1.8, ships' graphics 1.3, the rest 0.7 | 5.7 | widgets, entities, sounds | no: see 2 and 3 |
+| Pre-draw `0x1c07520` | 3.2 | | 2.8 of it is already an engine pass |
+| Widget update `0x1dc63c0` | 2.6 | widgets | no |
+| `0x1dfe100` and the rest | 1.1 | | |
+| **All** | **19.7** | | |
+
+**Where the frames are drawn** (ms a day of frame work):
+- 13.9 at serial points: 7.7 at the micro update's last step (after loop 5, `0x2efa45`), 1.4 at two other sites in
+  it, 2.1 in the daily update's own body, 1.9 in the monthly update and 0.7 in `tick`.
+- 3.8 inside engine passes: 1.5 in the AI dispatcher, 2.3 in the daily and monthly passes.
+
+**The hook's turned-away calls cost nothing real.** `render_cap` turns away about 300,000 to 360,000 calls a day. A
+frame comes due at the engine's own rate, and until the cap lets one through every site calls `RenderFrame`. The hook
+spends 8.4 ms a day on them, but 8.3 of it is inside the AI dispatcher's and the daily passes' wait loops, where the
+main thread would spin anyway.
+
+### What the run shows instead: the main thread waits for the workers
+
+In run I the main thread spends **84 ms a game day, about a quarter of its day, waiting for the last tasks of engine
+passes**. In runs H and G (3 workers) it waits 48 and 46.
+- **28.3 ms in the strike craft pass `0x91d7b0`** (4.1 in H, 4.8 in G). The main thread runs tasks through the job
+  runner, then spins in the task wait `0x171bc0` on each task a worker holds. The pass gives the main thread 28.9 ms of
+  tasks a day and 28.3 of waiting. In G it was 63.1 and 4.8.
+- **24.8 ms in the AI dispatcher's loop** (19.5 in H), between its tasks and its frame checks.
+- About 31 more, over many smaller passes, the largest 6.9 (`0x1d08480`).
+
+`engine_task_threads` took 71 ms off the day while the strike craft pass's tail grew by 24. The pass splits its craft
+through `0x1d0aa50` and waits for every task in order. Why its tail grew needs that split decoded: that is ranked item
+10.
 
 ## The tick's own day, decoded
 

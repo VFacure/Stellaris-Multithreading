@@ -12,6 +12,9 @@ numbers change the order, change the order here and say why.
 - 1.4.2 clock split (ms per game day, vanilla then ours): fleets and movement 291 / 232 (the micro update 286 / 227),
   GUI and outliner 211 / 58, other (the tick's own day) 74 / 73, AI 72 / 45, countries 19 / 18, modifiers 12 / 14,
   scripts 2 / 4. The micro update is now over half the main thread: the offload pilot's target.
+- **The main thread waits for the workers.** In run I it spends 84 ms a game day waiting for the last tasks of engine
+  passes (46 in run G). The strike craft pass's tail alone grew from 4 to 28 ms with `engine_task_threads`. That
+  idle time is the next lever for the cores (`research/Offload Framework.md`, ranked item 10).
 - **The main thread is the wall.** It is about 98% busy in both runs. The next three threads sit near half a core
   each, mostly waiting on it, and the game uses about 2.5 of 8 logical cores. Our 1.38x came from removing main-thread
   work, not from using more cores. To go much further we must take whole chunks of work off the main thread and run
@@ -76,7 +79,7 @@ health figures (economy, pops, systems, wars, fleets, battles) unchanged within 
 | 6 | **Scripts and events** (23% in 2260; 10% on BENCH_2368): cache trigger results within a day; spread pulses; then evaluate independent per-country or per-planet pulses in parallel where the scripts only read (shape 1, guarded by a script-effects check). First lever built: `ai_decisions_weekly`, the AI's decision planner on its planning days (est. 8 ms/day on the bench); no other asker has an exact cache (`research/Script Time on BENCH_2368.md`) | less work, then offload | Works for every mod, not just ours |
 | 7 | **The tick's own loop** (15%): open it with the clock, find the per-object bookkeeping, turn "every object every day" into "what changed". **Opened (2026-12-05):** on the canon save 44.5 of its ms a day are the main thread's share of engine parallel passes and 15 are serial, spread thinly (`research/Offload Framework.md`, *The tick's own day, decoded*). Built for its bench: `engine_task_threads`, the engine's passes on every hardware thread | less work, then offload | Unexplained cost; usually hides galaxy-sized scans |
 | 8 | **Pops, jobs and the economy**: per-planet job allocation and per-country budget in parallel (shape 1); trade and market values computed on a worker and applied at the day boundary (shape 2) | offload | Independent per planet and per country |
-| 9 | **GUI and render preparation** (10%): build the outliner and map lists on a worker from a snapshot (shape 2/3); update what is on screen only, on a cadence | offload + less work | It is not zero in observer mode and grows with the galaxy |
+| 9 | **GUI and render preparation** (10%): build the outliner and map lists on a worker from a snapshot (shape 2/3); update what is on screen only, on a cadence. **Decoded:** the planet icons' tables are served on the workers; the frames drawn inside the tick (19.7 ms a day in run I) cannot leave the main thread (`research/Offload Framework.md`) | offload + less work | It is not zero in observer mode and grows with the galaxy |
 | 10 | **AI and countries** (18%): the AI's thinking already runs on the engine's workers; what remains is its commands and per-country daily work. Keep the AI weekly/monthly where the direction allows; move country daily maths that only reads into shape 1 | less work + offload | After the war front lands |
 | 11 | Player experience: the stutters on fleet selection, fleets coming into view and view switches | smoothness | After 1.5x, per the direction |
 | 12 | Trim and harden: fewer, bigger features; each one maintainable at the next game update | upkeep | Continuous |
