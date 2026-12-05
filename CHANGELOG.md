@@ -54,6 +54,15 @@ All three are exact: the numbers are the engine's.
   comparison before the loop, with the engine's own hash, and the loop skips the fleets that match: about 3 ms of
   the day on the canon late-game save. The first passes, and one in 64 after them, let the engine run every apply
   and compare. It starts off until its first bench; `aura_apply_skip = on` under `[features]` turns it on.
+- **Strike craft with nothing to do skip their update (`strike_craft_skip`, off by default).** The strike craft loop
+  looks each craft up, tests its flags and calls its update: three memory waits on the main thread, about 28 ms of
+  the day on the canon late-game save with 1.4.4. For most craft the update only adds a step of speed and returns:
+  the target is gone, the craft is still speeding up, or the target is out of range. The worker threads now decide
+  that for every craft beside its top speed, and the loop skips those craft after storing their new speed. A craft
+  is decided only when every piece of code its update would run is proven to change nothing, and from the first
+  craft the engine handles in a pass, the rest of that pass is the engine's. The first passes, and one in 64 after
+  them, let the engine run every update and compare. It needs `strike_craft_speed` and starts off until its first
+  bench; `strike_craft_skip = on` under `[features]` turns it on.
 
 - **The engine's own parallel passes can use every hardware thread (`engine_task_threads`, on by default).** The
   engine sizes its worker pool from the processor's physical cores, so on a processor with two threads per core half

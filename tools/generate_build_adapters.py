@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, strike_craft_skip=2**55)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -2075,6 +2075,37 @@ def strike_craft_speed_literal(manifest, mask):
                            [s[k] for k in STRIKE_POINTS + STRIKE_GLOBALS]) + '}')
 
 
+# Strike craft skip (src/strike_craft_speed.hpp); tools/strike_craft_skip.py proves every value.
+STRIKE_SKIP_ROUTINES = ('manager', 'lookup', 'distance')
+STRIKE_SKIP_POINTS = ('head_resume', 'next_craft', 'null_target_global')
+
+
+def check_strike_craft_skip(build, s, speed):
+    name = f'{build}.strike_craft_skip'
+    for key in STRIKE_SKIP_ROUTINES:
+        check_routine(f'{name}.{key}', s[key])
+    for key in STRIKE_SKIP_POINTS:
+        hexnum(s[key], f'{name}.{key}')
+    if s['manager'] != speed['manager']:
+        raise SystemExit(f'{name}.manager: not the strike craft speed\'s manager')
+    start = int(s['manager']['rva'], 16)
+    site, original = hexnum(s['head']['site'], f'{name}.head.site'), bytes.fromhex(s['head']['original'])
+    if s['head']['length'] != len(original) or not 5 <= len(original) <= 16 or \
+            not start <= site <= start + s['manager']['size'] - len(original):
+        raise SystemExit(f'{name}.head: 5 to 16 reviewed bytes inside the manager')
+
+
+def strike_craft_skip_literal(manifest, mask):
+    if not mask & FEATURES['strike_craft_skip']:
+        return '{}'
+    s = manifest['strike_craft_skip']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    original = bytes.fromhex(s['head']['original'])
+    head = ('{' + routine(s['manager']) + f',{s["head"]["site"]},{len(original)},{{' +
+            ','.join(f'0x{b:02x}' for b in original) + '}}')
+    return '{' + ','.join([routine(s[k]) for k in STRIKE_SKIP_ROUTINES] + [head] + [s[k] for k in STRIKE_SKIP_POINTS]) + '}'
+
+
 # Planet icon resources (src/planet_icon_resources.hpp); tools/planet_icon_resources.py proves every value.
 PLANET_RUNS = (('fork', 'helper'), ('end', 'helper'), ('serve', 'resources'), ('check', 'resources'))
 PLANET_POINTS = ('loop', 'exit', 'end_loop', 'call', 'after_call', 'check_resume')
@@ -2652,6 +2683,12 @@ def load(path):
         check_strike_craft_speed(build, manifest['strike_craft_speed'])
     elif 'strike_craft_speed' in manifest:
         raise SystemExit(f'{build}: strike craft speed data present while the feature is not qualified')
+    if mask & FEATURES['strike_craft_skip']:
+        if not mask & FEATURES['strike_craft_speed']:
+            raise SystemExit(f'{build}.strike_craft_skip: needs strike_craft_speed qualified (its pass makes the decisions)')
+        check_strike_craft_skip(build, manifest['strike_craft_skip'], manifest['strike_craft_speed'])
+    elif 'strike_craft_skip' in manifest:
+        raise SystemExit(f'{build}: strike craft skip data present while the feature is not qualified')
     if mask & FEATURES['ship_step_skip']:
         check_ship_step_skip(build, manifest['ship_step_skip'])
     elif 'ship_step_skip' in manifest:
@@ -2862,7 +2899,8 @@ def adapter_header(manifest, mask):
               f'    {planet_icon_resources_literal(manifest, mask)},',
               f'    {phase_map},',
               f'    {ai_decisions_literal(manifest, mask)},',
-              f'    {engine_task_threads_literal(manifest, mask)}',
+              f'    {engine_task_threads_literal(manifest, mask)},',
+              f'    {strike_craft_skip_literal(manifest, mask)}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

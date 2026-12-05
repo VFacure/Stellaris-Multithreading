@@ -93,6 +93,7 @@ int main() {
         check((build->ai_decisions_weekly.planner.size!=0)==((build->features2&smt::bit(smt::Feature2::ai_decisions_weekly))!=0),"decision planner iff offered");
         check((build->engine_task_threads.spawn.size!=0)==((build->features2&smt::bit(smt::Feature2::engine_task_threads))!=0),"engine task threads iff offered");
         check((build->strike_craft_speed.update.size!=0)==((build->features2&smt::bit(smt::Feature2::strike_craft_speed))!=0),"strike craft update iff offered");
+        check((build->strike_craft_skip.lookup.size!=0)==((build->features2&smt::bit(smt::Feature2::strike_craft_skip))!=0),"strike craft lookup iff offered");
         check((build->ship_step_skip.step.size!=0)==((build->features2&smt::bit(smt::Feature2::ship_step_skip))!=0),"ship step iff offered");
         check((build->aura_apply_skip.apply.size!=0)==((build->features2&smt::bit(smt::Feature2::aura_apply_skip))!=0),"aura apply iff offered");
         check((build->planet_icon_resources.helper.size!=0)==((build->features2&smt::bit(smt::Feature2::planet_icon_resources))!=0),"planet icon helper iff offered");

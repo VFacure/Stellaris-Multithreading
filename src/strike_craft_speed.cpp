@@ -66,6 +66,79 @@ std::int64_t modifier_value(const unsigned char* container, std::int32_t count, 
     return 0;
 }
 
+// --- Code that provably writes nothing (strike_craft_skip) -------------------------------------------------------
+// Set once by configure_strike_craft_skip, before the runs are written; the workers only read them.
+const unsigned char* code_begin = nullptr;
+const unsigned char* code_end = nullptr;
+bool in_image(const unsigned char* p, std::size_t size) noexcept {
+    return p >= code_begin && p < code_end && static_cast<std::size_t>(code_end - p) >= size;
+}
+// The function a virtual table slot names, when the table and the function lie inside the image; and the function's
+// body after at most one adjustor thunk `sub rcx,imm8 ; jmp rel32`, with the thunk's change to rcx.
+const unsigned char* body_of(const unsigned char* object, std::size_t slot, std::int64_t& adjust) noexcept {
+    adjust = 0;
+    const unsigned char* table = load<const unsigned char*>(object);
+    if (!in_image(table, slot + 8)) return nullptr;
+    const unsigned char* code = load<const unsigned char*>(table + slot);
+    if (!in_image(code, 9)) return nullptr;
+    if (code[0] == 0x48 && code[1] == 0x83 && code[2] == 0xe9 && code[4] == 0xe9) {
+        adjust = -static_cast<std::int64_t>(static_cast<std::int8_t>(code[3]));
+        code = code + 9 + load<std::int32_t>(code + 5);
+        if (!in_image(code, 8)) return nullptr;
+    }
+    return code;
+}
+// 1 for `mov al,1 ; ret`, 0 for `xor al,al ; ret`; -1 for any other code.
+int constant_flag(const unsigned char* object, std::size_t slot) noexcept {
+    std::int64_t adjust;
+    const unsigned char* code = body_of(object, slot, adjust);
+    if (!code) return -1;
+    if (code[0] == 0xb0 && code[1] == 0x01 && code[2] == 0xc3) return 1;
+    if ((code[0] == 0x32 || code[0] == 0x30) && code[1] == 0xc0 && code[2] == 0xc3) return 0;
+    return -1;
+}
+// For `lea rax,[rcx+disp] ; ret`: the address the call returns for `object`; nullptr for any other code.
+const unsigned char* fixed_address(const unsigned char* object, std::size_t slot) noexcept {
+    std::int64_t adjust;
+    const unsigned char* code = body_of(object, slot, adjust);
+    if (!code || code[0] != 0x48 || code[1] != 0x8d) return nullptr;
+    if (code[2] == 0x81 && code[7] == 0xc3) return object + adjust + load<std::int32_t>(code + 3);
+    if (code[2] == 0x41 && code[4] == 0xc3) return object + adjust + static_cast<std::int8_t>(code[3]);
+    return nullptr;
+}
+
+using TargetLookup = const unsigned char* (*)(std::uint32_t kind, std::uint32_t id);
+using Distance = std::int64_t* (*)(const std::int64_t* difference, std::int64_t* out);
+
+// The update's path after the top speed, decided without running it: the new speed it stores, and whether it then
+// returns (idle) or reaches the target (busy). Unknown when the path would run code not proven to write nothing.
+StrikeCraftVerdict decide(const unsigned char* craft, const unsigned char* type, std::int64_t top, TargetLookup lookup,
+                          Distance distance, const unsigned char* null_target, std::int64_t& new_speed) noexcept {
+    const std::int64_t step = add(load<std::int64_t>(craft + craft_speed), acceleration);
+    new_speed = step < top ? step : top;
+    // Kind 3 or id -1: the null target. Otherwise the lookup's, when its validity says so, else the null target. The
+    // engine looks the target up again before it uses it; the lookup only reads, so it is the same.
+    const unsigned char* target = null_target;
+    const std::uint32_t kind = load<std::uint32_t>(craft + craft_target_kind), id = load<std::uint32_t>(craft + craft_target_id);
+    if (kind != no_target_kind && id != no_target_id) {
+        const unsigned char* found = lookup(kind, id);
+        const int valid = found ? constant_flag(found, validity_slot) : -1;
+        if (valid < 0) return StrikeCraftVerdict::unknown;
+        if (valid) target = found;
+    }
+    const int valid = target ? constant_flag(target, validity_slot) : -1;
+    if (valid < 0) return StrikeCraftVerdict::unknown;
+    if (!valid || new_speed < top) return StrikeCraftVerdict::idle;
+    const unsigned char* position = fixed_address(target, position_slot);
+    if (!position) return StrikeCraftVerdict::unknown;
+    const std::int64_t range = load<std::int64_t>(type + type_range);
+    const std::int64_t difference[2] = {sub(load<std::int64_t>(craft + craft_x), load<std::int64_t>(position + position_x)),
+                                        sub(load<std::int64_t>(craft + craft_y), load<std::int64_t>(position + position_y))};
+    std::int64_t squared = 0;
+    distance(difference, &squared);
+    return squared >= multiply_fixed(range, range) ? StrikeCraftVerdict::idle : StrikeCraftVerdict::busy;
+}
+
 // --- The pass (the main thread only, except where a member says otherwise) ----------------------------------------
 unsigned char* image = nullptr;
 StrikeCraftSpeedLayout bound{};
@@ -95,6 +168,26 @@ std::atomic<std::uint64_t> served{0}, served_after_hit{0}, passes{0}, passes_dec
     same_after_hit{0}, stale_after_hit{0}, mismatches{0};
 void count(std::atomic<std::uint64_t>& counter) noexcept { counter.fetch_add(1, std::memory_order_relaxed); }
 
+// --- The skip's part of the pass (strike_craft_skip) ---------------------------------------------------------------
+StrikeCraftSkipLayout skip_bound{};
+bool skip_configured = false;
+// False for the session once an update differed from its decision. Read by the tests' thread too.
+std::atomic<bool> skip_on{false};
+// By the loop's index, every index rewritten each pass; a decision counts only for the craft id it was made for.
+struct Decision { std::uint32_t id = 0; StrikeCraftVerdict verdict = StrikeCraftVerdict::unknown;
+                  const unsigned char* craft = nullptr; std::int64_t new_speed = 0; };
+std::vector<Decision> decisions;
+struct SkipPass {
+    bool live = false;                          // every craft of the pass so far was skipped, or idle and engine-checked
+    std::size_t count = 0;                      // the decisions the workers made
+    // Engine-checked: the craft whose update the engine is running, what its decision expects, and what was seen.
+    const Decision* expected = nullptr;
+    bool speed_seen = false, hit_seen = false;
+};
+SkipPass skip_pass;
+std::atomic<std::uint64_t> skipped{0}, skip_passes{0}, idle_checked{0}, busy_checked{0}, after_engine{0}, busy_craft{0},
+    unknown_craft{0}, skip_mismatches{0};
+
 // What the workers read of the pass, fixed before they start.
 struct PassInput {
     const std::uint32_t* ids = nullptr;
@@ -102,9 +195,15 @@ struct PassInput {
     const unsigned char* ships = nullptr;       // the ship table
     const unsigned char* null_ship = nullptr;
     const unsigned char* definitions = nullptr;
+    bool decide = false;                        // strike_craft_skip: decide each craft's update too
+    TargetLookup lookup = nullptr;
+    Distance distance = nullptr;
+    const unsigned char* null_target = nullptr;
 };
 // One craft's result; every byte is written or left zero, so two runs compare byte for byte.
-struct Computed { std::uint32_t id, valid; const unsigned char* container; const unsigned char* type; std::int64_t speed; };
+struct Computed { std::uint32_t id, valid; const unsigned char* container; const unsigned char* type; std::int64_t speed;
+                  const unsigned char* craft; std::int64_t new_speed; StrikeCraftVerdict verdict; std::uint32_t unused; };
+static_assert(sizeof(Computed) == 56, "no padding: two runs compare byte for byte");
 
 // The engine's object lookup: the table's slot for the id's index, when it holds an object with that id.
 const unsigned char* lookup(const unsigned char* objects, std::uint32_t id, std::size_t id_offset) noexcept {
@@ -118,6 +217,8 @@ const unsigned char* lookup(const unsigned char* objects, std::uint32_t id, std:
 using ModifiersGetter = const unsigned char* (*)(const unsigned char* modifiers);
 
 // On a worker. Reads the craft, its ship, the ship's container, the type and the definitions; writes only `result`.
+// When the skip decides too, it also reads the craft's speed, target and position, the target's validity and position
+// through their proven code, and calls the lookup and the distance.
 void compute_speed(void* context, std::size_t index, void* result) {
     const auto& in = *static_cast<const PassInput*>(context);
     Computed out{};
@@ -137,18 +238,24 @@ void compute_speed(void* context, std::size_t index, void* result) {
                 out.container = container;
                 out.type = type;
                 out.speed = speed;
+                // The update also calls the getter, so it must be proven code; a skipped craft does not call it.
+                if (in.decide && fixed_address(modifiers, modifiers_getter_slot) == container) {
+                    out.craft = craft;
+                    out.verdict = decide(craft, type, speed, in.lookup, in.distance, in.null_target, out.new_speed);
+                }
             }
         }
     }
     std::memcpy(result, &out, sizeof out);
 }
 
-// On the main thread, in index order: the table's entry for the craft.
-void keep_speed(void*, std::size_t, const void* result) {
+// On the main thread, in index order: the table's entry for the craft, and the craft's decision at its loop index.
+void keep_speed(void*, std::size_t index, const void* result) {
     Computed in;
     std::memcpy(&in, result, sizeof in);
-    const std::uint32_t index = in.id & slot_mask;
-    if (in.valid && index < table.size()) table[index] = {in.id, pass.number, in.container, in.type, in.speed};
+    const std::uint32_t slot = in.id & slot_mask;
+    if (in.valid && slot < table.size()) table[slot] = {in.id, pass.number, in.container, in.type, in.speed};
+    if (index < decisions.size()) decisions[index] = {in.id, in.verdict, in.craft, in.new_speed};
 }
 
 void begin_pass(const unsigned char* manager, std::int32_t crafts) noexcept {
@@ -166,11 +273,19 @@ void begin_pass(const unsigned char* manager, std::int32_t crafts) noexcept {
     input.ships = load<const unsigned char*>(image + bound.ship_table_global_rva);
     input.null_ship = load<const unsigned char*>(image + bound.null_ship_global_rva);
     input.definitions = load<const unsigned char*>(image + bound.modifier_defs_global_rva);
+    input.decide = skip_configured && skip_on.load(std::memory_order_relaxed);
+    if (input.decide) {
+        input.lookup = reinterpret_cast<TargetLookup>(image + skip_bound.lookup.rva);
+        input.distance = reinterpret_cast<Distance>(image + skip_bound.distance.rva);
+        input.null_target = load<const unsigned char*>(image + skip_bound.null_target_global_rva);
+    }
+    skip_pass = SkipPass{};
     bool offloaded = false;
     if (input.ids && input.crafts) {
         try {
             const std::uint32_t capacity = load<std::uint32_t>(input.crafts + table_capacity);
             if (table.size() < capacity) table.resize(capacity);
+            if (input.decide && decisions.size() < static_cast<std::size_t>(crafts)) decisions.resize(static_cast<std::size_t>(crafts));
             OffloadItems items;
             items.count = static_cast<std::size_t>(crafts);
             items.result_size = sizeof(Computed);
@@ -184,6 +299,11 @@ void begin_pass(const unsigned char* manager, std::int32_t crafts) noexcept {
     }
     pass.active = offloaded;
     count(offloaded ? passes : passes_declined);
+    if (offloaded && input.decide) {
+        skip_pass.live = true;
+        skip_pass.count = static_cast<std::size_t>(crafts);
+        count(skip_passes);
+    }
 }
 
 // The craft's entry of this pass, when the craft still has the id and the type it was computed from.
@@ -204,6 +324,72 @@ bool engine_after_hit() noexcept {
     return !serve_after_hit.load(std::memory_order_relaxed) || ++pass.after_hit % strike_recheck_every == 0;
 }
 
+// An update differed from its decision: nothing is skipped for the rest of the session, with a log line.
+void skip_mismatch() noexcept {
+    count(skip_mismatches);
+    skip_pass.live = false;
+    skip_pass.expected = nullptr;
+    if (skip_on.exchange(false, std::memory_order_relaxed))
+        site.note("strike_craft_skip: an update differed from the workers' decision; nothing is skipped for the rest of the session");
+}
+// Engine-checked: the head lets a decided craft through to the engine, and its update is watched.
+void expect(const Decision* decision) noexcept {
+    skip_pass.expected = decision;
+    skip_pass.speed_seen = false;
+    skip_pass.hit_seen = false;
+}
+// The watched update has ended (the next craft's head, or the loop's end): it must have stored the decided speed, and
+// reached its target exactly when the decision said busy.
+void resolve_expected() noexcept {
+    const Decision* decision = skip_pass.expected;
+    if (!decision) return;
+    skip_pass.expected = nullptr;
+    const bool busy = decision->verdict == StrikeCraftVerdict::busy;
+    if (!skip_pass.speed_seen || skip_pass.hit_seen != busy) skip_mismatch();
+    else count(busy ? busy_checked : idle_checked);
+}
+
+// head: `mov rax,[rbp+ids] ; mov edx,[r12+rax] ; mov eax,edx ; and eax,mask`, the loop's head for the craft at index
+// esi (r12 is the index times 4). Continuation 0 goes on with the engine's lookup, 1 to the loop's step: an idle
+// craft's update would store its new speed and return, and the loop would go on.
+void head_run(MidContext& c) noexcept {
+    const auto* manager = reinterpret_cast<const unsigned char*>(c.gpr[MidContext::rbp]);
+    const unsigned char* ids = load<const unsigned char*>(manager + manager_ids);
+    const std::uint32_t id = load<std::uint32_t>(ids + c.gpr[MidContext::r12]);
+    c.gpr[MidContext::rdx] = id;
+    c.gpr[MidContext::rax] = id & slot_mask;
+    c.continuation = 0;
+    resolve_expected();
+    if (!skip_pass.live) {
+        if (skip_pass.count) count(after_engine);
+        return;
+    }
+    const std::size_t index = static_cast<std::uint32_t>(c.gpr[MidContext::rsi]);
+    const Decision* decision = index < skip_pass.count ? &decisions[index] : nullptr;
+    if (!decision || decision->id != id || decision->verdict == StrikeCraftVerdict::unknown) {
+        skip_pass.live = false;
+        count(unknown_craft);
+        return;
+    }
+    if (decision->verdict == StrikeCraftVerdict::busy) {
+        skip_pass.live = false;
+        count(busy_craft);
+        if (pass.engine_checked) expect(decision);
+        return;
+    }
+    if (pass.engine_checked) { expect(decision); return; }
+    if (!skip_on.load(std::memory_order_relaxed) || site.state() != OffloadState::active) {
+        skip_pass.live = false;
+        count(after_engine);
+        return;
+    }
+    // The craft's own field; the engine stores it whatever it held, and nothing else reads it before the craft's turn.
+    unsigned char* speed = const_cast<unsigned char*>(decision->craft) + craft_speed;
+    if (load<std::int64_t>(speed) != decision->new_speed) store<std::int64_t>(speed, decision->new_speed);
+    count(skipped);
+    c.continuation = 1;
+}
+
 // prepare: `mov esi,[rbp+count] ; sub esi,1 ; mov [rsp+spill],esi ; js exit`, then the offloaded pass.
 void prepare_run(MidContext& c) noexcept {
     const auto* manager = reinterpret_cast<const unsigned char*>(c.gpr[MidContext::rbp]);
@@ -221,6 +407,8 @@ void prepare_run(MidContext& c) noexcept {
 void end_run(MidContext& c) noexcept {
     c.gpr[MidContext::rbx] = load<std::uint64_t>(reinterpret_cast<const unsigned char*>(c.gpr[MidContext::rsp]) + end_spill);
     pass.active = false;
+    resolve_expected();
+    skip_pass.live = false;
 }
 
 // serve: rax is the ship's modifier container, rsi the craft. A usable entry skips the engine's computation: the
@@ -260,6 +448,12 @@ void check_run(MidContext& c) noexcept {
     const auto engine = static_cast<std::int64_t>(c.gpr[MidContext::rbx]);
     c.gpr[MidContext::rcx] = load<std::uint64_t>(craft + craft_speed);
     c.gpr[MidContext::rax] = c.gpr[MidContext::rbx];
+    // strike_craft_skip, engine-checked: the watched update stores the speed its decision says.
+    if (skip_pass.expected && skip_pass.expected->craft == craft) {
+        const std::int64_t step = add(load<std::int64_t>(craft + craft_speed), acceleration);
+        if ((step < engine ? step : engine) == skip_pass.expected->new_speed) skip_pass.speed_seen = true;
+        else skip_mismatch();
+    }
     if (!pass.active) return;
     const Entry* entry = entry_of(craft, load<const unsigned char*>(craft + craft_type));
     if (!entry) return;
@@ -283,6 +477,8 @@ void check_run(MidContext& c) noexcept {
 // hit: `cmp byte [flag],0 ; jne set`. Only a craft in range of its target gets here.
 void hit_run(MidContext& c) noexcept {
     pass.hit = true;
+    if (skip_pass.expected && skip_pass.expected->craft == reinterpret_cast<const unsigned char*>(c.gpr[MidContext::rsi]))
+        skip_pass.hit_seen = true;
     c.continuation = load<std::uint8_t>(image + bound.hit_flag_global_rva) != 0 ? 1 : 0;
 }
 
@@ -307,6 +503,22 @@ ActivityCounter strike_activity{"strike_craft_speed", Feature2::strike_craft_spe
                                  {activity_declined, "pass not offloaded"},
                                  {activity_declined, "no usable entry"}},
                                 &read_activity};
+
+void read_skip_activity(std::uint64_t (&out)[activity_slots]) noexcept {
+    const StrikeCraftSkipTotals t = strike_craft_skip_totals();
+    out[0] = t.skipped; out[1] = t.passes; out[2] = t.idle_checked; out[3] = t.busy_checked; out[4] = t.after_engine;
+    out[5] = t.busy; out[6] = t.unknown; out[7] = t.mismatches;
+}
+ActivityCounter skip_activity{"strike_craft_skip", Feature2::strike_craft_skip,
+                              {{activity_work, "craft skipped (lookup, flags and update)"},
+                               {activity_other, "passes decided on the workers"},
+                               {activity_other, "engine-checked: idle updates as decided"},
+                               {activity_other, "engine-checked: busy updates as decided"},
+                               {activity_declined, "after the pass's first engine update"},
+                               {activity_declined, "in range of the target"},
+                               {activity_declined, "undecided (unproven code, dead, returned)"},
+                               {activity_other, "updates that differed (the skip ends)"}},
+                              &read_skip_activity};
 }
 
 bool strike_craft_top_speed(const unsigned char* container, const unsigned char* type, const unsigned char* definitions,
@@ -391,5 +603,54 @@ void reset_strike_craft_speed_for_tests(std::uint32_t first, std::uint32_t every
     for (auto* counter : {&served, &served_after_hit, &passes, &passes_declined, &engine_checked, &no_entry, &same_after_hit,
                           &stale_after_hit, &mismatches})
         counter->store(0);
+    skip_pass = SkipPass{};
+    skip_on.store(skip_configured);
+    for (auto* counter : {&skipped, &skip_passes, &idle_checked, &busy_checked, &after_engine, &busy_craft, &unknown_craft,
+                          &skip_mismatches})
+        counter->store(0);
+}
+
+bool strike_craft_skip_routines_match(const unsigned char* base, const StrikeCraftSpeedLayout& speed,
+                                      const StrikeCraftSkipLayout& l) noexcept {
+    for (const Routine* r : {&l.manager, &l.lookup, &l.distance})
+        if (!r->size || !expected_code(base + r->rva, r->size, r->sha256)) return false;
+    return l.manager.rva == speed.manager.rva && l.manager.size == speed.manager.size && run_matches(base, l.head, l.manager) &&
+           l.head_resume == l.head.site + l.head.length && l.next_craft > l.head_resume &&
+           l.next_craft < l.manager.rva + l.manager.size && l.null_target_global_rva;
+}
+
+void configure_strike_craft_skip(unsigned char* base, std::size_t image_size, const StrikeCraftSkipLayout& layout) noexcept {
+    code_begin = base;
+    code_end = base + image_size;
+    skip_bound = layout;
+    skip_pass = SkipPass{};
+    skip_configured = true;
+    skip_on.store(true);
+}
+
+std::size_t strike_craft_skip_specs(unsigned char* base, const StrikeCraftSkipLayout& l,
+                                    MidHookSpec (&specs)[strike_craft_skip_runs]) noexcept {
+    MidHookSpec s;
+    s.site = base + l.head.site;
+    s.length = l.head.length;
+    s.original = l.head.original;
+    s.handler = &head_run;
+    s.continuations[0] = base + l.head_resume;
+    s.continuations[1] = base + l.next_craft;
+    s.continuation_count = 2;
+    specs[0] = s;
+    return strike_craft_skip_runs;
+}
+
+StrikeCraftSkipTotals strike_craft_skip_totals() noexcept {
+    StrikeCraftSkipTotals t;
+    t.skipped = skipped.load(); t.passes = skip_passes.load(); t.idle_checked = idle_checked.load();
+    t.busy_checked = busy_checked.load(); t.after_engine = after_engine.load(); t.busy = busy_craft.load();
+    t.unknown = unknown_craft.load(); t.mismatches = skip_mismatches.load();
+    return t;
+}
+
+bool strike_craft_skip_active() noexcept {
+    return skip_on.load(std::memory_order_relaxed) && site.state() == OffloadState::active;
 }
 }

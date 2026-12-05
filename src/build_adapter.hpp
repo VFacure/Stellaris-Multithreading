@@ -483,6 +483,18 @@ struct StrikeCraftSpeedLayout {
         modifier_defs_global_rva=0, hit_flag_global_rva=0;
 };
 
+// Strike craft skip (feature strike_craft_skip; strike_craft_speed.hpp): the strike craft manager (the same routine
+// as strike_craft_speed's), and the target lookup and the distance the per-craft update calls (hash-checked); the
+// run the mid-routine hook replaces at the manager's loop head; where it resumes (the head's next instruction, and
+// the loop's step for a skipped craft); and the update's null target. tools/strike_craft_skip.py proves every value.
+// Empty when not offered.
+struct StrikeCraftSkipLayout {
+    Routine manager, lookup, distance;
+    MidSite head;
+    std::uintptr_t head_resume=0, next_craft=0;
+    std::uintptr_t null_target_global_rva=0;
+};
+
 // Ship step skip (feature ship_step_skip; ship_step_skip.hpp): the micro update and the per-ship step its loop calls
 // (hash-checked); the two runs the mid-routine hooks replace in the loop, each with the micro update; where they
 // resume (the loop after the prepare run, the step call and the instruction after it from the serve run); and the
@@ -801,6 +813,8 @@ struct BuildAdapter {
     AiDecisionsLayout ai_decisions_weekly;
     // Engine task threads (EngineTaskThreadsLayout above).
     EngineTaskThreadsLayout engine_task_threads;
+    // Strike craft skip (feature strike_craft_skip, second mask word; strike_craft_speed.hpp).
+    StrikeCraftSkipLayout strike_craft_skip;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

@@ -1758,6 +1758,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Second mask word, bit 54. The engine starts its job system once, on the main thread, through the spawn routine (0x1cf2620), which sizes the normal priority group from the physical cores and publishes the pool (0x382ff90). The hook lets it run, then grows the normal group to the hardware threads less one (at most 31, and never past its slots) through the engine's own resize routine (0x1cf4cf0), the one its Threading.TaskThreadCount console command calls; the engine's parallel passes then make one more task per added worker (they read the group count at +0x6c8). Exact: the passes give the same results for any worker count, as multiplayer between machines with different cores requires. Off by default until its first bench. Proof: tests/engine_task_threads_test.cpp, discovery: tools/engine_task_threads.py."
+    },
+    "strike_craft_skip": {
+      "bit": 36028797018963968,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 55. A second use of strike_craft_speed's pass: the workers also decide each craft's update after its top speed, from the update's own reads and arithmetic, the target lookup (0x9aa6c0) and the distance (0x3a9080), both proven to write no memory but their result, and the target's validity and position and the ship's modifier getter only where their code is exactly a constant flag or a fixed offset. The run at the manager's loop head (0x91baf5, manager 0x91ba80) skips the lookup, the flag tests and the update of an idle craft (target not valid, still below its top speed, or out of range) and stores its new speed; from the first craft the engine updates or removes, the rest of the pass is the engine's. Engine-checked passes compare each decided update with its decision. Needs strike_craft_speed. Off by default until its first bench. Proof: tests/strike_craft_speed_test.cpp, discovery: tools/strike_craft_skip.py."
     }
   },
   "defines": {
@@ -45881,5 +45887,154 @@
     "capacity": 64,
     "readers": 13,
     "template_readers": 13
+  },
+  "strike_craft_skip": {
+    "manager": {
+      "rva": "0x91ba80",
+      "size": 677,
+      "sha256": "d3078c27d4b434f6c81f39a6e52fbb8b08a56f8e93b5eb59fbd8b64815b5e0ab",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x24",
+          "target": "0x2a29660"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x2f",
+          "target": "0x2a29660"
+        },
+        {
+          "kind": "call",
+          "offset": "0x40",
+          "target": "0x91c1c0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x46",
+          "target": "0x2a29660"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x67",
+          "target": "0x3341090"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xa1",
+          "target": "0x333f540"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xc3",
+          "target": "0x3340f50"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xfc",
+          "target": "0x333f4f8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x111",
+          "target": "0xdd0aa0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x116",
+          "target": "0x3341140"
+        },
+        {
+          "kind": "call",
+          "offset": "0x12e",
+          "target": "0x11bcba0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x144",
+          "target": "0x3341090"
+        },
+        {
+          "kind": "call",
+          "offset": "0x150",
+          "target": "0x9188e0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x15c",
+          "target": "0x3341090"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1e9",
+          "target": "0x21dd2e0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x24b",
+          "target": "0x3341090"
+        }
+      ]
+    },
+    "shape": {
+      "lookup": "050f6ed42e4d2ac9",
+      "distance": "3c827cca07c73070"
+    },
+    "null_target_global": "0x333ea18",
+    "lookup": {
+      "rva": "0x9aa6c0",
+      "size": 230,
+      "sha256": "8253e6dad1cd1b4420540a02cabfb4fd825eb93d0be1ff14f0ffe2fec38caded",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x12",
+          "target": "0x333ea18"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1a",
+          "target": "0x3341090"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x49",
+          "target": "0x333f540"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x5e",
+          "target": "0x3341088"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x8d",
+          "target": "0x333f978"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xa2",
+          "target": "0x3340f50"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xd1",
+          "target": "0x333f4f8"
+        }
+      ]
+    },
+    "distance": {
+      "rva": "0x3a9080",
+      "size": 290,
+      "sha256": "95745c038cbeda82a4924e5bc5bb37323c1e98e9b5bf7241843c13bd1006cc36",
+      "externals": []
+    },
+    "head": {
+      "site": "0x91baf5",
+      "length": 15,
+      "original": "488b4510418b14048bc225ffffff00"
+    },
+    "head_resume": "0x91bb04",
+    "next_craft": "0x91bcfb"
   }
 }

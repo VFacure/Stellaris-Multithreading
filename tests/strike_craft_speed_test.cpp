@@ -16,7 +16,19 @@
 //     the engine's.
 // The harsh world served after a hit cannot equal the engine: there the recheck must see a speed differ and bring the
 // strict rule back, with a log line, and the passes after that equal the engine's again.
-// Usage: strike_craft_speed_test.exe <build-id> <strike_craft_speed.bin>
+//
+// Feature strike_craft_skip runs over the same world behind a sixth run, at the manager's loop head. The workers decide
+// a craft only where the code its update would call is one of the forms proven to write nothing, so the test places
+// those forms in the fake image, and in the form world every ship's modifier getter and every target's validity and
+// position are such forms (some through an adjustor thunk), and the null target is valid on every other pass. With the
+// speed under the strict rule, the passes must equal the engine's:
+//   - the plain world, whose getters and targets are the test's own functions: nothing is decided, nothing skipped;
+//   - the form world: idle craft skipped, the rest of a pass the engine's from its first update or removal;
+//   - with every pass engine-checked: nothing skipped, each decided update compared with its decision;
+//   - with a few targets whose validity is the test's own code, which writes the speed of another craft in the list:
+//     the first such update ends the pass's skipping, so no craft is skipped on a stale decision;
+//   - with too few craft for a fork.
+// Usage: strike_craft_speed_test.exe <build-id> <strike_craft_speed.bin> <strike_craft_skip.bin>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "build_adapter.hpp"
@@ -28,6 +40,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <random>
 #include <string>
 #include <vector>
@@ -41,15 +54,53 @@ using namespace smt::strike_shape;
 
 struct External { std::uint32_t kind, offset; std::uint64_t target; };
 struct Code { std::uint64_t rva = 0; std::vector<unsigned char> bytes; std::vector<External> externals; };
-enum { update_code, manager_code, code_count };
+enum { update_code, manager_code, lookup_code, distance_code, code_count };
 
 static const smt::StrikeCraftSpeedLayout* L = nullptr;
+static const smt::StrikeCraftSkipLayout* K = nullptr;
 static unsigned char* image = nullptr;
 static std::size_t image_size = 0;
 static Code code[code_count];
 
 // ---- callees: a stub is a 5-byte jump at the callee's RVA to `mov rax, function ; jmp rax` in a spare page ----------
-constexpr std::uint64_t spare_stubs = 0x1000, spare_end = 0x3000;
+constexpr std::uint64_t spare_stubs = 0x1000, spare_end = 0x2800;
+// ---- the code forms strike_craft_skip may decide through, and virtual tables naming them, in the spare page after -----
+constexpr std::uint64_t form_true = 0x2800, form_false = 0x2810, form_position = 0x2820, form_true_thunk = 0x2830,
+                        form_position_thunk = 0x2840, form_position_wide = 0x2850, form_getter = 0x2860;
+constexpr std::uint64_t valid_table = 0x2900, invalid_table = 0x2980, thunk_table = 0x2a00, null_table = 0x2a80,
+                        getter_table = 0x2b00;
+constexpr std::size_t form_container = 0x200;                // a form ship's container, inside the ship
+static void place_bytes(std::uint64_t rva, std::initializer_list<unsigned char> bytes) {
+    std::memcpy(image + rva, bytes.begin(), bytes.size());
+}
+static void place_jump(std::uint64_t rva, std::uint64_t to) {    // `sub rcx,imm8` is placed by the caller
+    image[rva] = 0xe9;
+    const auto rel = static_cast<std::int32_t>(static_cast<std::int64_t>(to) - static_cast<std::int64_t>(rva + 5));
+    std::memcpy(image + rva + 1, &rel, 4);
+}
+static void place_forms() {
+    place_bytes(form_true, {0xb0, 0x01, 0xc3});                                       // mov al,1 ; ret
+    place_bytes(form_false, {0x32, 0xc0, 0xc3});                                      // xor al,al ; ret
+    place_bytes(form_position, {0x48, 0x8d, 0x41, 0x28, 0xc3});                       // lea rax,[rcx+0x28] ; ret
+    place_bytes(form_true_thunk, {0x48, 0x83, 0xe9, 0x10});                           // sub rcx,0x10 ; jmp form_true
+    place_jump(form_true_thunk + 4, form_true);
+    place_bytes(form_position_thunk, {0x48, 0x83, 0xe9, 0x08});                       // sub rcx,8 ; jmp the wide form
+    place_jump(form_position_thunk + 4, form_position_wide);
+    place_bytes(form_position_wide, {0x48, 0x8d, 0x81, 0x30, 0x00, 0x00, 0x00, 0xc3}); // lea rax,[rcx+0x30] ; ret
+    const std::int32_t getter_offset = static_cast<std::int32_t>(form_container - smt::strike_shape::ship_modifiers);
+    place_bytes(form_getter, {0x48, 0x8d, 0x81});                                     // lea rax,[rcx+offset] ; ret
+    std::memcpy(image + form_getter + 3, &getter_offset, 4);
+    image[form_getter + 7] = 0xc3;
+    const auto slot = [](std::uint64_t table, std::size_t at, std::uint64_t function) {
+        unsigned char* f = image + function;
+        std::memcpy(image + table + at, &f, 8);
+    };
+    slot(valid_table, position_slot, form_position); slot(valid_table, validity_slot, form_true);
+    slot(invalid_table, position_slot, form_position); slot(invalid_table, validity_slot, form_false);
+    slot(thunk_table, position_slot, form_position_thunk); slot(thunk_table, validity_slot, form_true_thunk);
+    slot(null_table, validity_slot, form_false);
+    slot(getter_table, modifiers_getter_slot, form_getter);
+}
 static int stubs_placed = 0;
 static void place_stub(std::uint64_t rva, const void* function) {
     const std::uint64_t slot = spare_stubs + 16 * static_cast<std::uint64_t>(stubs_placed++);
@@ -108,8 +159,10 @@ static void* ship_vtable[32];
 static void* craft_vtable[8];
 static void* craft_inner_vtable[8];
 static void* target_vtable[32];
-static void* null_target_vtable[32];
 static bool sabotage = false;
+static bool form_world = false;                               // getters and targets are code forms strike_craft_skip decides
+static bool unproven_targets = false;                         // in the form world, every eighth target is the test's code
+static bool skip_sabotage = false;                            // that code writes the speed of another craft in the list
 static bool harsh = true;                                     // a changed ship may keep its container, with other values
 static std::uint64_t hits = 0;                                // craft that were in range of their target
 static std::uint64_t events = 0;                              // counts the stubs' world changes, the same in every run
@@ -134,6 +187,16 @@ static unsigned char* new_container(int count) {
     put<unsigned char*>(c + container_values, values);
     return c;
 }
+// A ship's container replaced. A form ship's container is inside the ship, so it gets the new lists in place.
+static void replace_container(unsigned char* ship, int count) {
+    unsigned char* fresh = new_container(count);
+    if (get<unsigned char*>(ship + ship_container) != ship + form_container) {
+        put<unsigned char*>(ship + ship_container, fresh);
+        return;
+    }
+    for (const std::size_t field : {container_ids, container_values}) put<unsigned char*>(ship + form_container + field, get<unsigned char*>(fresh + field));
+    put<std::int32_t>(ship + form_container + container_count, count);
+}
 // A world change the engine could make inside the loop: one ship gets other modifier values, or a whole new container.
 static void change_a_ship() {
     const std::uint64_t n = events++;
@@ -141,7 +204,7 @@ static void change_a_ship() {
     unsigned char* container = get<unsigned char*>(ship + ship_container);
     const int count = get<std::int32_t>(container + container_count);
     if (!harsh || n % 3 == 0 || count == 0) {
-        put<unsigned char*>(ship + ship_container, new_container(static_cast<int>(n % 37)));
+        replace_container(ship, static_cast<int>(n % 37));
     } else {
         unsigned char* values = get<unsigned char*>(container + container_values);
         const int k = static_cast<int>(n % static_cast<std::uint64_t>(count));
@@ -153,9 +216,21 @@ static std::uint64_t stub_zero() { return 0; }
 [[noreturn]] static void stub_trap() { check(false, "the engine called a routine the test does not expect"); std::_Exit(1); }
 static const unsigned char* stub_container(const unsigned char* modifiers) { return get<const unsigned char*>(modifiers - ship_modifiers + ship_container); }
 static unsigned char* stub_target(std::uint32_t type, std::uint32_t id) { (void)type; return targets[id % target_count]; }
+// A write strike_craft_skip's rule must keep away from a skip: the speed of a craft in the manager's list, often one the
+// loop has not reached yet.
+static void bump_a_craft(std::uint64_t n) {
+    const int crafts = get<std::int32_t>(manager + manager_count);
+    const std::uint32_t id = get<std::uint32_t>(get<unsigned char*>(manager + manager_ids) + (n * 7919 % static_cast<std::uint64_t>(crafts)) * 4);
+    unsigned char* craft = get<unsigned char*>(get<unsigned char*>(craft_table + table_slots) + (id & slot_mask) * slot_size + slot_object);
+    if (craft) put<std::int64_t>(craft + craft_speed, get<std::int64_t>(craft + craft_speed) + 1234567);
+}
 static std::uint64_t stub_target_valid(unsigned char* target) {
     note(0x76 + static_cast<std::uint64_t>(target - arena));
     if (sabotage && ++events % 211 == 0) change_a_ship();     // a write no rule of the feature expects
+    if (skip_sabotage) {
+        const std::uint64_t n = events++;
+        if (n % 3 == 0) bump_a_craft(n);
+    }
     return target[target_valid];
 }
 static const unsigned char* stub_target_position(unsigned char* target) { return target + target_position; }
@@ -202,8 +277,9 @@ static void build_world(std::uint64_t seed, int crafts) {
     for (int s = 0; s <= ship_count; ++s) {                    // the last one is the null ship, in no table
         ships[s] = take(ship_size);
         put<std::uint32_t>(ships[s] + ship_id, 0x3000000u + static_cast<std::uint32_t>(s));
-        put<void*>(ships[s] + ship_modifiers, ship_vtable);
-        put<unsigned char*>(ships[s] + ship_container, new_container(static_cast<int>(pick(0, 48))));
+        put<const void*>(ships[s] + ship_modifiers, form_world ? static_cast<const void*>(image + getter_table) : ship_vtable);
+        if (form_world) put<unsigned char*>(ships[s] + ship_container, ships[s] + form_container);
+        replace_container(ships[s], static_cast<int>(pick(0, 48)));
         if (s < ship_count) set_slot(ship_table, static_cast<std::uint32_t>(s), ships[s]);
     }
     for (int t = 0; t < type_count; ++t) {
@@ -226,9 +302,13 @@ static void build_world(std::uint64_t seed, int crafts) {
         targets[t][target_valid] = pick(0, 9) != 0;
         put<std::int64_t>(targets[t] + target_position + 8, pick(-4000000, 4000000));
         put<std::int64_t>(targets[t] + target_position + 0x10, pick(-4000000, 4000000));
+        if (form_world && !(unproven_targets && t % 8 == 7))
+            put<unsigned char*>(targets[t], image + (!targets[t][target_valid] ? invalid_table : t % 2 ? thunk_table : valid_table));
     }
     null_target = take(0x60);
-    put<void*>(null_target, null_target_vtable);
+    // Never valid in the plain world. In the form world it has a position, at the origin, and is valid on every other
+    // pass (between_passes): a craft whose target is gone measures its range to it then, as the engine's update would.
+    put<unsigned char*>(null_target, image + (form_world ? valid_table : null_table));
     craft_table = new_table(static_cast<std::uint32_t>(crafts) + 8);
     manager = take(0x40);
     unsigned char* ids = take(static_cast<std::size_t>(crafts) * 4 + 16);
@@ -296,9 +376,10 @@ static void between_passes(int pass) {
     }
     if (pass % 3 == 0) {
         unsigned char* ship = ships[pick(0, ship_count)];
-        put<unsigned char*>(ship + ship_container, new_container(static_cast<int>(pick(0, 48))));
+        replace_container(ship, static_cast<int>(pick(0, 48)));
     }
     image[L->hit_flag_global_rva] = pass % 5 == 4;             // both sides of the hit run's branch
+    if (form_world) put<unsigned char*>(null_target, image + (pass % 2 ? invalid_table : valid_table));
 }
 
 static std::uint64_t world_hash() {
@@ -359,22 +440,16 @@ static LONG WINAPI report_fault(EXCEPTION_POINTERS* info) {
     std::_Exit(1);
 }
 
-int main(int argc, char** argv) {
-    AddVectoredExceptionHandler(0, &report_fault);
-    check(argc == 3, "usage: strike_craft_speed_test <build-id> <strike_craft_speed.bin>");
-    const smt::BuildAdapter* build = smt::find_build_id(argv[1]);
-    check(build != nullptr, "known build id");
-    check((build->features2 & smt::bit(smt::Feature2::strike_craft_speed)) != 0, "the build offers strike_craft_speed");
-    L = &build->strike_craft_speed;
-    image_size = build->image_size;
-
-    FILE* input = std::fopen(argv[2], "rb");
-    check(input != nullptr, "open the private strike craft fixture");
+// One fixture file: `magic`, the routine count, then per routine its RVA, size, bytes and externals, into code[first...].
+static void read_fixture(const char* path, const char* magic_expected, int first, int count) {
+    FILE* input = std::fopen(path, "rb");
+    check(input != nullptr, "open a private strike craft fixture");
     char magic[8];
     std::uint32_t routine_count = 0;
-    check(std::fread(magic, 1, 8, input) == 8 && !std::memcmp(magic, "SMTSCS01", 8) && std::fread(&routine_count, 4, 1, input) == 1 &&
-          routine_count == code_count, "fixture header");
-    for (auto& c : code) {
+    check(std::fread(magic, 1, 8, input) == 8 && !std::memcmp(magic, magic_expected, 8) && std::fread(&routine_count, 4, 1, input) == 1 &&
+          routine_count == static_cast<std::uint32_t>(count), "fixture header");
+    for (int k = first; k < first + count; ++k) {
+        Code& c = code[k];
         std::uint32_t size = 0, externals = 0;
         check(std::fread(&c.rva, 8, 1, input) == 1 && std::fread(&size, 4, 1, input) == 1, "routine header");
         c.bytes.resize(size);
@@ -386,7 +461,22 @@ int main(int argc, char** argv) {
     }
     check(std::fgetc(input) == EOF, "no trailing fixture data");
     std::fclose(input);
-    const smt::Routine* named[code_count] = {&L->update, &L->manager};
+}
+
+int main(int argc, char** argv) {
+    AddVectoredExceptionHandler(0, &report_fault);
+    check(argc == 4, "usage: strike_craft_speed_test <build-id> <strike_craft_speed.bin> <strike_craft_skip.bin>");
+    const smt::BuildAdapter* build = smt::find_build_id(argv[1]);
+    check(build != nullptr, "known build id");
+    check((build->features2 & smt::bit(smt::Feature2::strike_craft_speed)) != 0, "the build offers strike_craft_speed");
+    check((build->features2 & smt::bit(smt::Feature2::strike_craft_skip)) != 0, "the build offers strike_craft_skip");
+    L = &build->strike_craft_speed;
+    K = &build->strike_craft_skip;
+    image_size = build->image_size;
+
+    read_fixture(argv[2], "SMTSCS01", update_code, 2);
+    read_fixture(argv[3], "SMTSKP01", lookup_code, 2);
+    const smt::Routine* named[code_count] = {&L->update, &L->manager, &K->lookup, &K->distance};
     for (int k = 0; k < code_count; ++k)
         check(code[k].rva == named[k]->rva && smt::routine_matches(*named[k], code[k].bytes.data(), code[k].bytes.size()),
               "fixture routines are the build's routines");
@@ -396,6 +486,10 @@ int main(int argc, char** argv) {
     check(image != nullptr && arena != nullptr, "allocate the fake image and the world");
     for (const auto& c : code) std::memcpy(image + c.rva, c.bytes.data(), c.bytes.size());
     check(smt::strike_craft_speed_routines_match(image, *L), "the fake image holds the reviewed routines and runs");
+    check(smt::strike_craft_skip_routines_match(image, *L, *K), "the fake image holds the reviewed lookup, distance and head run");
+    check(code[lookup_code].rva == external_at(update_code, 0x391, 0) && code[distance_code].rva == external_at(update_code, 0x48f, 0) &&
+              K->null_target_global_rva == external_at(update_code, 0x3b9, 2),
+          "the skip's lookup, distance and null target are the update's own");
 
     // Every direct callee is a trap, except the ones the model world answers.
     const std::uint64_t target_lookup = external_at(update_code, 0x391, 0), distance = external_at(update_code, 0x48f, 0),
@@ -429,7 +523,7 @@ int main(int argc, char** argv) {
     for (auto& slot : target_vtable) slot = reinterpret_cast<void*>(&stub_trap);
     target_vtable[1] = reinterpret_cast<void*>(&stub_target_position);
     target_vtable[0x78 / 8] = reinterpret_cast<void*>(&stub_target_valid);
-    for (auto& slot : null_target_vtable) slot = reinterpret_cast<void*>(&stub_zero);
+    place_forms();
     FlushInstructionCache(GetCurrentProcess(), image, image_size);
 
     // The speed itself, on values worked by hand: no modifiers gives the base speed; modifiers summing to almost -1
@@ -472,6 +566,15 @@ int main(int argc, char** argv) {
     const std::vector<std::uint64_t> engine_sabotaged = run_passes(seed, crafts, passes);
     sabotage = false;
     check(engine_sabotaged != engine, "the sabotage changes the engine's own passes");
+    // The form world, for strike_craft_skip; then with every eighth target the test's own code, writing a craft's speed.
+    form_world = true;
+    const std::vector<std::uint64_t> engine_form = run_passes(seed, crafts, passes);
+    check(hits > 0 && get<std::int32_t>(manager + manager_count) < crafts, "the form world's passes meet craft in range and remove craft");
+    unproven_targets = skip_sabotage = true;
+    const std::vector<std::uint64_t> engine_unproven = run_passes(seed, crafts, passes);
+    unproven_targets = skip_sabotage = false;
+    form_world = false;
+    check(engine_unproven != engine_form, "the unproven targets' writes change the engine's own passes");
 
     // 2. The feature's five runs.
     smt::configure_strike_craft_speed(image, *L);
@@ -554,11 +657,64 @@ int main(int argc, char** argv) {
     check(smt::strike_craft_speed_totals().served == served_before, "an ended feature serves nothing");
     sabotage = false;
 
-    // 3. The runs restored: the engine's bytes again.
+    // 3. strike_craft_skip: its run at the manager's loop head beside the five, the speed under the strict rule.
+    smt::configure_strike_craft_skip(image, image_size, *K);
+    smt::MidHookSpec skip_specs[smt::strike_craft_skip_runs];
+    smt::MidHook skip_hooks[smt::strike_craft_skip_runs];
+    check(smt::strike_craft_skip_specs(image, *K, skip_specs) == smt::strike_craft_skip_runs, "one run");
+    check(smt::prepare_mid_hooks(skip_specs, smt::strike_craft_skip_runs, skip_hooks), "prepare the head run");
+    check(smt::apply_mid_hooks(skip_hooks, smt::strike_craft_skip_runs), "write the head run");
+
+    // The plain world: the getters and targets are the test's own functions, so no craft is decided.
+    smt::reset_strike_craft_speed_for_tests(0, 0, false);
+    same(engine, run_passes(seed, crafts, passes), "the skip in the plain world");
+    smt::StrikeCraftSkipTotals k = smt::strike_craft_skip_totals();
+    check(k.passes == passes && k.unknown > 0 && k.skipped == 0 && k.idle_checked == 0, "code the workers cannot prove is never skipped");
+
+    // The form world: idle craft skipped; from a pass's first update or removal by the engine, the rest is the engine's.
+    form_world = true;
+    smt::reset_strike_craft_speed_for_tests(0, 0, false);
+    same(engine_form, run_passes(seed, crafts, passes), "the skip in the form world");
+    k = smt::strike_craft_skip_totals();
+    check(k.skipped > static_cast<std::uint64_t>(passes) * 100, "idle craft are skipped");
+    check(k.busy > 0 && k.unknown > 0 && k.after_engine > 0, "craft in range, removed craft and the rest of their pass are the engine's");
+    check(k.mismatches == 0 && smt::strike_craft_skip_active(), "nothing differed");
+    std::printf("form world: %llu craft skipped; the engine's: %llu in range, %llu undecided, %llu after the pass's first engine update\n",
+                static_cast<unsigned long long>(k.skipped), static_cast<unsigned long long>(k.busy),
+                static_cast<unsigned long long>(k.unknown), static_cast<unsigned long long>(k.after_engine));
+
+    // Every pass engine-checked: nothing skipped, and every decided update does what its decision says.
+    smt::reset_strike_craft_speed_for_tests(1u << 30, 0, false);
+    same(engine_form, run_passes(seed, crafts, passes), "the skip engine-checked");
+    k = smt::strike_craft_skip_totals();
+    check(k.mismatches == 0 && smt::strike_craft_skip_active(), "every decision equals the engine's update");
+    check(k.skipped == 0 && k.idle_checked > static_cast<std::uint64_t>(passes) * 100 && k.busy_checked > 0,
+          "an engine-checked pass skips nothing and compares idle and busy updates with their decisions");
+
+    // Unproven targets whose validity writes the speed of another craft: the first such update ends the pass's skipping,
+    // so no craft is skipped on a decision that write made stale.
+    unproven_targets = skip_sabotage = true;
+    smt::reset_strike_craft_speed_for_tests(0, 0, false);
+    same(engine_unproven, run_passes(seed, crafts, passes), "the skip with unproven targets");
+    k = smt::strike_craft_skip_totals();
+    check(k.skipped > 0 && k.unknown > 0 && k.after_engine > k.skipped && k.mismatches == 0,
+          "craft before a pass's first unproven target are skipped, and the rest of the pass is the engine's");
+    unproven_targets = skip_sabotage = false;
+    form_world = false;
+
+    // Too few craft: the pass is the engine's, and nothing is decided.
+    smt::reset_strike_craft_speed_for_tests(0, 0, false);
+    same(engine_small, run_passes(seed + 1, 200, 40), "the skip with too few craft");
+    k = smt::strike_craft_skip_totals();
+    check(k.passes == 0 && k.skipped == 0, "a pass below the fork's minimum decides nothing");
+
+    // 4. The runs restored: the engine's bytes again.
+    check(smt::apply_mid_hooks(skip_hooks, smt::strike_craft_skip_runs, true), "restore the head run");
+    check(std::memcmp(image + K->head.site, K->head.original, K->head.length) == 0, "the head run holds its original bytes again");
     check(smt::apply_mid_hooks(hooks, smt::strike_craft_speed_runs, true), "restore the runs");
     for (const smt::MidSite* run : {&L->prepare, &L->end, &L->serve, &L->check, &L->hit})
         check(std::memcmp(image + run->site, run->original, run->length) == 0, "a run holds its original bytes again");
     same(engine, run_passes(seed, crafts, passes), "restored");
-    std::printf("PASS strike_craft_speed: %d craft, %d passes, %d left; game was not launched\n", crafts, passes, left);
+    std::printf("PASS strike_craft_speed and strike_craft_skip: %d craft, %d passes, %d left; game was not launched\n", crafts, passes, left);
     return 0;
 }

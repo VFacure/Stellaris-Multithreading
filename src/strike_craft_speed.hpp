@@ -37,6 +37,30 @@
 // compares them. On engine-checked passes (the first passes, then one in strike_check_every) nothing is served: the
 // engine computes every speed and each is compared with the table's. A difference before any hit turns the feature
 // off for the session, with a log line; the engine's value is the one used.
+//
+// Feature strike_craft_skip (second mask word, bit 55): a second use of the same pass, for the manager's loop itself.
+//
+// For each craft the loop looks the craft up, tests its dead and returned flags, and calls the update; each is a cache
+// miss on the main thread. After the top speed the update stores the craft's new speed (one step of acceleration, at
+// most the top speed) and then returns, having written nothing else, in three cases: the craft's target is not valid,
+// the craft is still below its top speed, or the target is out of range. The workers decide, beside each craft's speed,
+// whether the craft is in one of those cases (idle), in range (busy), or neither can be decided (unknown):
+//   head  (manager, the loop's head)  an idle craft's new speed is stored and the loop goes on to the next craft: no
+//                                     lookup, no flag test, no update
+//
+// What makes a decision equal to the engine's update:
+//   - the decision runs the update's own reads and arithmetic, and the two routines the update calls on that path, the
+//     target lookup and the distance, which write nothing but their result (tools/strike_craft_skip.py proves both);
+//   - the update also calls the target's validity and position, and the ship's modifier getter, through virtual
+//     tables. A craft is decided only when each of these is code that provably writes nothing: a function inside the
+//     image that is exactly `mov al,1 ; ret`, `xor al,al ; ret` or `lea rax,[rcx+disp] ; ret`, reached directly or
+//     through one `sub rcx,imm8 ; jmp` adjustor. Any other code makes the craft unknown;
+//   - from the first craft of a pass that the engine updates or removes, the rest of that pass is the engine's. Until
+//     then the main thread has written nothing since the workers read but the new speeds of the craft skipped before,
+//     each read only by its own craft's decision.
+// On engine-checked passes nothing is skipped. While the pass is live, each decided craft's update is compared with
+// its decision: an idle craft must store the decided speed and not reach its target, a busy one must store it and
+// reach it. A difference stops the skipping for the session, with a log line.
 namespace smt {
 // The strike craft manager's and update's instruction shape (tools/strike_craft_speed.py pins it on each build and
 // compares every line these were read from).
@@ -61,6 +85,11 @@ constexpr std::uint64_t divide_bias = 0x53e2d6238da3, divide_span = 0xa7c5ac471b
 constexpr std::int64_t wide_divisor = 0x2540be400;
 constexpr std::uint64_t division_magic = 0x29f16b11c6d1e109;                 // the update keeps it in r12
 constexpr std::size_t prepare_spill = 0x70, end_spill = 0x80;                // stack slots the two manager runs use
+// The update's path after the speed (strike_craft_skip).
+constexpr std::size_t craft_x = 0x30, craft_y = 0x38, craft_target_kind = 0x98, craft_target_id = 0x9c;
+constexpr std::uint32_t no_target_kind = 3, no_target_id = 0xffffffff;      // either: the null target
+constexpr std::size_t validity_slot = 0x78, position_slot = 8;              // a target's virtual table
+constexpr std::size_t position_x = 8, position_y = 0x10, type_range = 0x1198;
 }
 constexpr std::uint32_t strike_check_first = 64, strike_check_every = 64;
 constexpr std::uint32_t strike_recheck_every = 16;   // after a hit: one craft in this many is the engine's, compared
@@ -99,5 +128,36 @@ bool strike_craft_speed_active() noexcept;
 // Whether the table is still served after a hit or a removal (false once a speed differed there).
 bool strike_craft_speed_serves_after_hit() noexcept;
 // For tests: the checks' schedule starts over, the site is active again, and the table is served after a hit or not.
+// The skip's state and totals start over too, and it skips again if it is configured.
 void reset_strike_craft_speed_for_tests(std::uint32_t check_first, std::uint32_t check_every, bool serve_after_hit = true) noexcept;
+
+// --- strike_craft_skip -----------------------------------------------------------------------------------------
+// True when the manager holds its reviewed bytes (the same routine as strike_craft_speed's), the lookup and the
+// distance hold theirs, and the head run holds its reviewed original bytes inside the manager.
+bool strike_craft_skip_routines_match(const unsigned char* base, const StrikeCraftSpeedLayout& speed,
+                                      const StrikeCraftSkipLayout& skip) noexcept;
+// Arms the skip; call after configure_strike_craft_speed and before the runs are written. Only code inside
+// [base, base + image_size) is read as a form that writes nothing.
+void configure_strike_craft_skip(unsigned char* base, std::size_t image_size, const StrikeCraftSkipLayout& layout) noexcept;
+// The head run, for prepare_mid_hooks. It needs strike_craft_speed's five runs: their pass makes the decisions.
+constexpr std::size_t strike_craft_skip_runs = 1;
+std::size_t strike_craft_skip_specs(unsigned char* base, const StrikeCraftSkipLayout& layout,
+                                    MidHookSpec (&specs)[strike_craft_skip_runs]) noexcept;
+
+// What the workers decided for one craft's update.
+enum class StrikeCraftVerdict : std::uint32_t { unknown = 0, idle = 1, busy = 2 };
+// Since start-up (the activity line and the tests).
+struct StrikeCraftSkipTotals {
+    std::uint64_t skipped = 0;           // craft whose lookup, flag tests and update the loop skipped
+    std::uint64_t passes = 0;            // passes whose craft the workers decided
+    std::uint64_t idle_checked = 0;      // engine-checked: idle craft whose update did what the decision said
+    std::uint64_t busy_checked = 0;      // engine-checked: busy craft whose update did what the decision said
+    std::uint64_t after_engine = 0;      // craft met after the pass's first update or removal by the engine
+    std::uint64_t busy = 0;              // craft in range of their target: the engine's
+    std::uint64_t unknown = 0;           // craft without a decision (code not proven, dead, returned, no speed)
+    std::uint64_t mismatches = 0;        // engine-checked: an update differed from its decision (the skip ends)
+};
+StrikeCraftSkipTotals strike_craft_skip_totals() noexcept;
+// Whether the skip still skips (false once a decision differed from the engine's update, or the pass's site left).
+bool strike_craft_skip_active() noexcept;
 }

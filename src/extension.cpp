@@ -142,11 +142,11 @@ static smt::MultiplayerState latch_read(void*) { return smt::armed_multiplayer_s
 static smt::CallRedirect tooltip_redirects[2];
 static bool tooltip_redirected=false;
 // The mid-routine AI fixes (ai_mid_fixes.hpp, then ai_build_plan.hpp's two runs after them), then the galaxy
-// map update's run (galaxy_offscreen.hpp), then the strike craft speed's five runs (strike_craft_speed.hpp), then the
-// ship step skip's two runs (ship_step_skip.hpp), then the aura apply skip's two runs (aura_apply_skip.hpp), then
-// the planet icon resources' four runs (planet_icon_resources.hpp), then the spam guard's retry loop runs
-// (spam_guard.hpp): their prepared runs, and whether they are written.
-static smt::MidHook ai_mid_hooks[9+smt::strike_craft_speed_runs+smt::ship_step_skip_runs+smt::aura_apply_skip_runs+
+// map update's run (galaxy_offscreen.hpp), then the strike craft speed's five runs and the skip's one
+// (strike_craft_speed.hpp), then the ship step skip's two runs (ship_step_skip.hpp), then the aura apply skip's two
+// runs (aura_apply_skip.hpp), then the planet icon resources' four runs (planet_icon_resources.hpp), then the spam
+// guard's retry loop runs (spam_guard.hpp): their prepared runs, and whether they are written.
+static smt::MidHook ai_mid_hooks[9+smt::strike_craft_speed_runs+smt::strike_craft_skip_runs+smt::ship_step_skip_runs+smt::aura_apply_skip_runs+
                                  smt::planet_icon_resources_runs+smt::spam_loop_capacity];
 static std::size_t ai_mid_count=0;
 static bool ai_mid_written=false;
@@ -499,6 +499,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Strike craft speed: the manager, the per-craft update and the five runs inside them.
     if((config.features2&smt::bit(smt::Feature2::strike_craft_speed)) &&
        !smt::strike_craft_speed_routines_match(base,build->strike_craft_speed)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Strike craft skip: the manager (the speed's), the target lookup, the distance and the run at the loop's head.
+    if((config.features2&smt::bit(smt::Feature2::strike_craft_skip)) &&
+       !smt::strike_craft_skip_routines_match(base,build->strike_craft_speed,build->strike_craft_skip)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Ship step skip: the micro update, the per-ship step and the two runs in the micro update's per-ship loop.
@@ -1245,6 +1250,18 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         const std::size_t runs=smt::strike_craft_speed_specs(base,build->strike_craft_speed,specs);
         if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
         ai_mid_count+=runs;
+    }
+    if(config.features2&smt::bit(smt::Feature2::strike_craft_skip)) {
+        // A second use of the speed's pass: the run at the manager's loop head, written with the other runs.
+        if(!(config.features2&smt::bit(smt::Feature2::strike_craft_speed))) {
+            smt::crash_note("strike_craft_skip: needs strike_craft_speed on; nothing is skipped");
+        } else {
+            smt::configure_strike_craft_skip(base,build->image_size,build->strike_craft_skip);
+            smt::MidHookSpec specs[smt::strike_craft_skip_runs];
+            const std::size_t runs=smt::strike_craft_skip_specs(base,build->strike_craft_skip,specs);
+            if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
+            ai_mid_count+=runs;
+        }
     }
     if(config.features2&smt::bit(smt::Feature2::ship_step_skip)) {
         // The worker pool, then the two runs in the micro update's per-ship loop, written with the other runs.

@@ -281,6 +281,44 @@ first bench (run G, below).
 - **Gain.** Run G: 24 ms of the micro update. Serving after a hit adds the 8.3% of speeds the strict rule left to the
   engine; its bench is still to run.
 
+### The manager's loop: `strike_craft_skip`
+
+Feature `strike_craft_skip` (second word, bit 55; `src/strike_craft_speed.hpp`). Off by default until its bench. It
+needs `strike_craft_speed`: it is a second use of the same pass.
+
+- **What it takes off the main thread.** On run I (1.4.4) the manager's own loop is 3.9% of the main thread, nearly
+  all of it the cache miss on the craft's dead flag (`+0xa8`), and the per-craft update 4.4%: about 28 ms a day
+  together. With the speed served, the update's cost is its lookups (ship, fleet, target) and the target's position.
+- **What the update does for most craft.** After the top speed it stores the craft's new speed (one step of
+  acceleration, at most the top speed), then returns, having written nothing else, when the target is not valid,
+  when the craft is still below its top speed, or when the target is out of range (4.6.1 `0x919ed0` `+0x35c` to
+  `+0x498`). Only a craft at its top speed and in range goes on to the hit.
+- **The decision.** The workers run that path for every craft beside its speed: idle (one of the three returns), busy
+  (in range), or unknown. The path calls two routines and three virtual functions:
+  - the target lookup (`0x9ac000`) and the distance (`0x3a9a00`) write no memory but their result;
+    `tools/strike_craft_skip.py` pins their shapes and audits every write on both builds;
+  - the target's validity (`+0x78`), its position (`+8`) and the ship's modifier getter (`+0x90`) are decided only
+    when the code is exactly `mov al,1 ; ret`, `xor al,al ; ret` or `lea rax,[rcx+disp] ; ret`, inside the image,
+    directly or through one `sub rcx,imm8 ; jmp` adjustor. Every call there sampled in runs G to I landed in one of
+    these forms (4.6.1 `0x1c8a60`, the thunk `0xdac9bc`, `0x1ca1c0`, `0x1ca220`). Other code makes the craft unknown.
+- **The skip.** A run at the loop's head (`+0x75`) stores an idle craft's new speed and goes on to the loop's step
+  (`+0x27b`): no lookup, no flag test, no update.
+- **The rule.** From the first craft of a pass that the engine updates or removes, the rest of the pass is the
+  engine's. Until then the main thread has written nothing since the workers read except the new speeds of the craft
+  skipped before, and each is read only by its own craft's decision. So unproven code, a hit and a removal can never
+  make a skipped craft's decision stale.
+- **The check against the engine.** On engine-checked passes (the pilot's: the first 64, then one in 64) nothing is
+  skipped. While the pass is live, each decided craft's update is watched: it must store the decided speed, and reach
+  the hit exactly when the decision said busy. A difference stops the skipping for the session, with a log line.
+- **What the log shows.** The activity line counts the craft skipped, the engine-checked updates that matched, and the
+  craft declined: after the pass's first engine update, in range, or undecided.
+- **Proof.** `tests/strike_craft_speed_test.cpp` places the forms in its fake image and runs the engine's manager
+  and update over a world whose getters and targets are those forms: passes equal the engine alone with skipping,
+  every pass engine-checked, and unproven targets whose validity writes another craft's speed; in the plain world,
+  whose code is the test's own, nothing is skipped.
+- **Gain.** For its bench. The skip removes the loop's three memory waits and the update for an idle craft, and adds
+  a sequential read of the decisions and a store when the speed changes.
+
 ## The offloads to take next, ranked
 
 Each is one item for one agent, built on `offload.hpp` by the steps above. "Frees" is from the canon-save table; the
@@ -289,7 +327,7 @@ phase clock's first run replaces these figures.
 | # | Offload | Shape | Frees (ms a day) | First step |
 |---|---|---|---:|---|
 | 1 | Strike craft: serve the table after a hit. Built (*The pilot*, After a hit); its bench is still to run | Items | up to 10 more | Bench it against run G |
-| 2 | Strike craft: the manager's own loop (the craft lookup and the dead-craft test, about 5% of the main thread) | Items | 15 to 20 | Precompute the per-craft decision "nothing to do" beside the speed; the loop then skips the call |
+| 2 | Strike craft: the manager's own loop (the craft lookup and the dead-craft test, about 5% of the main thread). Built (*The manager's loop: `strike_craft_skip`*); its bench is still to run | Items | 15 to 20 | Bench it against run I |
 | 3 | Frames drawn inside the tick (`0x2e7760`). **Decoded: not buildable, and nothing else in it pays** (*Frames drawn inside the tick, decoded*) | none | 0 | |
 | 4 | Fleet movement's serial part (`0xf4ea20`) and the per-fleet micro step (`0xd774e0`) | Items | 10 to 15 | Mark the first write to another fleet in each |
 | 5 | The three daily-update helpers (`0x348c00`, `0x349c40`, `0x34a300`) | Items | 10 to 15 | Decode one; they share a shape |
