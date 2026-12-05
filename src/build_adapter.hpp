@@ -663,6 +663,19 @@ struct FleetHibernateLayout {
     std::size_t fleet_flags=0; std::uint32_t fleet_moving_bit=0;
 };
 
+// The subsystem clock's phase map (research/Phase Clock.md; tools/phase_map.py): where the clock's spans go. A phase is
+// one engine routine (`routine`) and every direct call (E8 rel32) of it in the executable (`sites`, each with its caller
+// routine, hash-checked too). A span goes at the routine's entry when no feature detours it (`entry_owner` empty), else
+// at each site. `calls_per_day` is a late-game order of magnitude for the clock's overhead budget. `subsystem` is the
+// latency budget's subsystem the phase's own time counts toward. Empty when the manifest has no phase map.
+struct PhaseSite { std::uintptr_t rva=0; Routine caller; };
+struct PhaseEntry {
+    const char* name=nullptr; const char* subsystem=nullptr; Routine routine;
+    const PhaseSite* sites=nullptr; std::size_t site_count=0;
+    const char* entry_owner=nullptr; std::uint32_t calls_per_day=0;
+};
+struct PhaseMapLayout { const PhaseEntry* phases=nullptr; std::size_t count=0; };
+
 struct BuildAdapter {
     const char* id;
     const char* game_label;
@@ -759,6 +772,8 @@ struct BuildAdapter {
     ModifierScanLayout modifier_scan;
     // Resource table memo (feature resource_table_memo, second mask word; resource_table_memo.hpp).
     ResourceTableMemoLayout resource_table_memo;
+    // The subsystem clock's phase map (PhaseMapLayout above).
+    PhaseMapLayout phase_map;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

@@ -39,6 +39,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Extension build failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Guard test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\adapter_test.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\adapter_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Adapter test build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\phase_map_test.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\phase_map_test.exe"
+if ($LASTEXITCODE -ne 0) { throw 'Phase map test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode -I "$projectRoot\src" "$projectRoot\src\inject_main.cpp" "$projectRoot\src\inject.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" -lbcrypt -o "$out\smt_inject.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Injector build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -Wall -Wextra -static -municode "$projectRoot\tests\injection_fixture.cpp" -o "$out\smt_injection_fixture.exe"

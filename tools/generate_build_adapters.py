@@ -2110,6 +2110,65 @@ def check_combat_capture(build, c):
         raise SystemExit(f'{name}: no sites')
 
 
+# The subsystem clock's phase map (research/Phase Clock.md): one engine routine per phase and every direct call of it,
+# each caller hash-checked; tools/phase_map.py proves every value against the executable. Not a feature: the clock
+# reads it on any build whose manifest has it.
+def check_phase_routine(name, routine):
+    hexnum(routine['rva'], f'{name}.rva')
+    if not isinstance(routine['size'], int) or routine['size'] <= 0:
+        raise SystemExit(f'{name}.size must be a positive integer')
+    if not re.fullmatch(r'[0-9a-f]{64}', routine['sha256']):
+        raise SystemExit(f'{name}.sha256 must be 64 lowercase hex characters')
+
+
+def check_phase_map(build, section):
+    names = set()
+    for phase in section['phases']:
+        name = f'{build}.phase_map.{phase["name"]}'
+        if not re.fullmatch(r'[a-z_]+(/[a-z_]+)*', phase['name']) or phase['name'] in names:
+            raise SystemExit(f'{name}: a phase name is a unique lowercase path')
+        names.add(phase['name'])
+        for text in (phase['subsystem'], phase['entry_owner']):
+            if not isinstance(text, str) or '"' in text or chr(92) in text:
+                raise SystemExit(f'{name}: subsystem and entry_owner are plain strings')
+        if not phase['subsystem']:
+            raise SystemExit(f'{name}: a subsystem is required')
+        if not isinstance(phase['calls_per_day'], int) or phase['calls_per_day'] <= 0:
+            raise SystemExit(f'{name}.calls_per_day must be a positive integer')
+        check_phase_routine(name + '.routine', phase['routine'])
+        last = -1
+        for k, site in enumerate(phase['sites']):
+            rva = hexnum(site['rva'], f'{name}.sites[{k}].rva')
+            caller = site['caller']
+            check_phase_routine(f'{name}.sites[{k}].caller', caller)
+            begin = hexnum(caller['rva'], f'{name}.sites[{k}].caller.rva')
+            if rva <= last or not begin <= rva <= begin + caller['size'] - 5:
+                raise SystemExit(f'{name}: sites rise, and each lies inside its caller')
+            last = rva
+    if not names:
+        raise SystemExit(f'{build}.phase_map: no phases')
+
+
+def phase_map_literal(ident, manifest, lines):
+    if 'phase_map' not in manifest:
+        return '{}'
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    entries = []
+    for k, phase in enumerate(manifest['phase_map']['phases']):
+        sites = 'nullptr'
+        if phase['sites']:
+            sites = f'{ident}_phase_sites_{k}'
+            lines.append(f'inline constexpr PhaseSite {sites}[]={{')
+            lines += [f'    {{{s["rva"]},{routine(s["caller"])}}},' for s in phase['sites']]
+            lines.append('};')
+        entries.append(f'    {{"{phase["name"]}","{phase["subsystem"]}",{routine(phase["routine"])},{sites},'
+                       f'{len(phase["sites"])},"{phase["entry_owner"]}",{phase["calls_per_day"]}}},')
+    lines.append(f'inline constexpr PhaseEntry {ident}_phases[]={{')
+    lines += entries
+    lines.append('};')
+    return f'{{{ident}_phases,{len(entries)}}}'
+
+
 def combat_capture_literal(ident, manifest, mask, lines):
     if not mask & FEATURES['combat_capture']:
         return '{}'
@@ -2615,6 +2674,8 @@ def load(path):
         if not mask & sum(FEATURES[f] for f in SAVE_SECTION_FEATURES):
             raise SystemExit(f'{build}: save section data present while neither the save split nor the write watch is qualified')
         check_save_sections(build, manifest['save_sections'], mask)
+    if 'phase_map' in manifest:
+        check_phase_map(build, manifest['phase_map'])
     if mask & sum(FEATURES[f] for f in PATH_CACHE_FEATURES):
         check_path_cache(build, manifest['path_cache'], mask)
     elif 'path_cache' in manifest:
@@ -2726,6 +2787,7 @@ def adapter_header(manifest, mask):
     combat = combat_capture_literal(ident, manifest, mask, lines)
     split_enablers = split_enablers_literal(ident, manifest, mask, lines)
     save_sections = save_sections_literal(ident, manifest, mask, lines)
+    phase_map = phase_map_literal(ident, manifest, lines)
     lines += [f'inline constexpr BuildAdapter {ident}{{',
               f'    "{build}","{manifest["game_label"]}","{identity["sha256"]}",{identity["image_size"]},{identity["timestamp"]},',
               f'    {mask & WORD_MASK}ull,{mask >> WORD_BITS}ull,',
@@ -2791,7 +2853,8 @@ def adapter_header(manifest, mask):
               f'    {combat},',
               f'    {asset_read_ahead_literal(manifest, mask)},',
               f'    {modifier_scan_literal(manifest, mask)},',
-              f'    {resource_table_memo_literal(manifest, mask)}',
+              f'    {resource_table_memo_literal(manifest, mask)},',
+              f'    {phase_map}',
               '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

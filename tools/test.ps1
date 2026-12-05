@@ -86,6 +86,8 @@ try {
             }
     )
     Invoke-RecordedTest 'build adapter table' "$out\adapter_test.exe" @()
+    # The subsystem clock's phase map: fixture from tools\phase_map.py --fixture.
+    Invoke-RecordedTest 'phase map: every phase routine and call site matches this build' "$out\phase_map_test.exe" @($BuildId, "$FixtureDirectory\phase_map.bin")
     Invoke-RecordedTest 'isolated native byte/string kernels' "$out\kernels_test.exe" @($BuildId, "$FixtureDirectory\kernels.bin") 'string_equal'
     Invoke-RecordedTest 'DLL build guards' "$out\guard_test.exe" @("$out\stellaris_mt.dll")
 # Stack audit: every frame, stack probe and thread stack of the built winmm.dll and stellaris_mt.dll against its limit

@@ -44033,5 +44033,1726 @@
       "no_modifier": "0x25f",
       "category_name": "0x20"
     }
+  },
+  "phase_map": {
+    "note": "The subsystem clock's phase map (research/Phase Clock.md): one engine routine per phase and every direct call of it. tools/phase_map.py finds each from the routines reviewed above and checks every byte; calls_per_day is a late-game order of magnitude for the clock's overhead budget.",
+    "phases": [
+      {
+        "name": "tick",
+        "subsystem": "other",
+        "routine": {
+          "rva": "0x2ecf40",
+          "size": 2911,
+          "sha256": "7d6a68f5a9dfef00d146354b76b80ebe0a182fd371ddd9cfd9b3188335193ec3"
+        },
+        "entry_owner": "",
+        "calls_per_day": 10,
+        "sites": [
+          {
+            "rva": "0x623381",
+            "caller": {
+              "rva": "0x623150",
+              "size": 1742,
+              "sha256": "11f20b31a637ff7b131b64a384f54efadc3e2fe40e81ac7ec6f90c9ccc184518"
+            }
+          }
+        ],
+        "tail_calls": [
+          "0xa6a1dc"
+        ],
+        "note": "CGameState::HandleTurnTick, ten sub-ticks a day; its own work is the date, the timers and the dispatch of the updates below."
+      },
+      {
+        "name": "tick/micro",
+        "subsystem": "fleets, movement and pathing",
+        "routine": {
+          "rva": "0x2ee400",
+          "size": 4569,
+          "sha256": "6b9701d0f2812129d9d747196b8a59252f9ce58f811e4d9b9097d2a4a8c4d71a"
+        },
+        "entry_owner": "render_cap",
+        "calls_per_day": 20,
+        "sites": [
+          {
+            "rva": "0x2ed32e",
+            "caller": {
+              "rva": "0x2ecf40",
+              "size": 2911,
+              "sha256": "7d6a68f5a9dfef00d146354b76b80ebe0a182fd371ddd9cfd9b3188335193ec3"
+            }
+          },
+          {
+            "rva": "0x6233b9",
+            "caller": {
+              "rva": "0x623150",
+              "size": 1742,
+              "sha256": "11f20b31a637ff7b131b64a384f54efadc3e2fe40e81ac7ec6f90c9ccc184518"
+            }
+          }
+        ],
+        "tail_calls": [],
+        "note": "The micro update, once per sub-tick: fleet movement and combat rounds."
+      },
+      {
+        "name": "tick/ai",
+        "subsystem": "AI planning",
+        "routine": {
+          "rva": "0x300080",
+          "size": 900,
+          "sha256": "90076d7c0324357d0dcf3c3148ccd397376994a7f9015a20d7f38c964e01ed6f"
+        },
+        "entry_owner": "",
+        "calls_per_day": 1,
+        "sites": [
+          {
+            "rva": "0x2ed395",
+            "caller": {
+              "rva": "0x2ecf40",
+              "size": 2911,
+              "sha256": "7d6a68f5a9dfef00d146354b76b80ebe0a182fd371ddd9cfd9b3188335193ec3"
+            }
+          }
+        ],
+        "tail_calls": [],
+        "note": "The AI update at the AI sub-tick: the AI's parallel update on the workers, then each AI's queued actions on the main thread."
+      },
+      {
+        "name": "tick/day",
+        "subsystem": "other",
+        "routine": {
+          "rva": "0x2f8660",
+          "size": 15322,
+          "sha256": "0102872bcc6e525694f18f4b3d1b3e7744b7f7c3b3f418d33fa4a44220795b65"
+        },
+        "entry_owner": "",
+        "calls_per_day": 1,
+        "sites": [
+          {
+            "rva": "0x2ed46c",
+            "caller": {
+              "rva": "0x2ecf40",
+              "size": 2911,
+              "sha256": "7d6a68f5a9dfef00d146354b76b80ebe0a182fd371ddd9cfd9b3188335193ec3"
+            }
+          }
+        ],
+        "tail_calls": [],
+        "note": "CGameState::DailyUpdate; its own work is the serial stretches not listed here (ships, armies, peace offers, the rest of the day)."
+      },
+      {
+        "name": "day/countries",
+        "subsystem": "countries and diplomacy",
+        "routine": {
+          "rva": "0x7bdd90",
+          "size": 4123,
+          "sha256": "0404d2a87568513f11439d33c844d0072fa16716668591e1e4be7cf6a9cba4be"
+        },
+        "entry_owner": "",
+        "calls_per_day": 100,
+        "sites": [
+          {
+            "rva": "0x2fa6d9",
+            "caller": {
+              "rva": "0x2f8660",
+              "size": 15322,
+              "sha256": "0102872bcc6e525694f18f4b3d1b3e7744b7f7c3b3f418d33fa4a44220795b65"
+            }
+          }
+        ],
+        "tail_calls": [],
+        "note": "CCountry::DailyUpdate, once per country (research, edicts, government, situations)."
+      },
+      {
+        "name": "day/country_pulses",
+        "subsystem": "scripts, triggers and events",
+        "routine": {
+          "rva": "0xa75e30",
+          "size": 1225,
+          "sha256": "9e53f52816e97e52e42619d91078c36d4c070919ce91ca28fe2e006749871796"
+        },
+        "entry_owner": "pulse_spread",
+        "calls_per_day": 100,
+        "sites": [
+          {
+            "rva": "0x2fa6e5",
+            "caller": {
+              "rva": "0x2f8660",
+              "size": 15322,
+              "sha256": "0102872bcc6e525694f18f4b3d1b3e7744b7f7c3b3f418d33fa4a44220795b65"
+            }
+          }
+        ],
+        "tail_calls": [],
+        "note": "A country's daily pulse and on_action work, once per country."
+      },
+      {
+        "name": "day/jobs",
+        "subsystem": "pops and jobs",
+        "routine": {
+          "rva": "0xf66ae0",
+          "size": 123,
+          "sha256": "33e4e995f89145f887eaaaafe33fc48982be3c93536e8b93e2730f09a17044a9"
+        },
+        "entry_owner": "weekly_jobs",
+        "calls_per_day": 1,
+        "sites": [
+          {
+            "rva": "0x2faa34",
+            "caller": {
+              "rva": "0x2f8660",
+              "size": 15322,
+              "sha256": "0102872bcc6e525694f18f4b3d1b3e7744b7f7c3b3f418d33fa4a44220795b65"
+            }
+          }
+        ],
+        "tail_calls": [],
+        "note": "The daily colony job pass (NPlanetJobs)."
+      },
+      {
+        "name": "day/fleets",
+        "subsystem": "fleets, movement and pathing",
+        "routine": {
+          "rva": "0xd76150",
+          "size": 790,
+          "sha256": "a77088f376abeb8c5fb04cfc0d41fb05b872e799bb0ca53120cfcb933d559592"
+        },
+        "entry_owner": "",
+        "calls_per_day": 3000,
+        "sites": [
+          {
+            "rva": "0x2fb2c5",
+            "caller": {
+              "rva": "0x2f8660",
+              "size": 15322,
+              "sha256": "0102872bcc6e525694f18f4b3d1b3e7744b7f7c3b3f418d33fa4a44220795b65"
+            }
+          }
+        ],
+        "tail_calls": [],
+        "note": "The per-fleet daily update (fleet.cpp), once per fleet."
+      },
+      {
+        "name": "day/wars",
+        "subsystem": "countries and diplomacy",
+        "routine": {
+          "rva": "0x9e6a00",
+          "size": 4907,
+          "sha256": "d57120f92c400dfa150c3abc0692a9b9c3a8d0184fa77abc987d75a33230a37b"
+        },
+        "entry_owner": "",
+        "calls_per_day": 20,
+        "sites": [
+          {
+            "rva": "0x2f8c86",
+            "caller": {
+              "rva": "0x2f8660",
+              "size": 15322,
+              "sha256": "0102872bcc6e525694f18f4b3d1b3e7744b7f7c3b3f418d33fa4a44220795b65"
+            }
+          },
+          {
+            "rva": "0xaf8a45",
+            "caller": {
+              "rva": "0xaf7790",
+              "size": 4827,
+              "sha256": "03de32aa70562fc30585294deb6ff35c9aaf49498c7eca2160a1b9088956ed96"
+            }
+          }
+        ],
+        "tail_calls": [],
+        "note": "A war's daily update (war.cpp), once per war."
+      },
+      {
+        "name": "day/galactic_community",
+        "subsystem": "countries and diplomacy",
+        "routine": {
+          "rva": "0x6cbec0",
+          "size": 6129,
+          "sha256": "2d747dc803f3586406f71c4470bcafdd0d5b395bd23a75e7c59b4b33dde5b65a"
+        },
+        "entry_owner": "",
+        "calls_per_day": 1,
+        "sites": [
+          {
+            "rva": "0x2fc133",
+            "caller": {
+              "rva": "0x2f8660",
+              "size": 15322,
+              "sha256": "0102872bcc6e525694f18f4b3d1b3e7744b7f7c3b3f418d33fa4a44220795b65"
+            }
+          }
+        ],
+        "tail_calls": [],
+        "note": "The galactic community's daily update (galactic_community.cpp)."
+      },
+      {
+        "name": "tick/month",
+        "subsystem": "other",
+        "routine": {
+          "rva": "0x2fcfc0",
+          "size": 6014,
+          "sha256": "3c00566ebd1438a2ee220790d7d09b8b36ab8eb4d630b37567976aace6d5a835"
+        },
+        "entry_owner": "",
+        "calls_per_day": 1,
+        "sites": [
+          {
+            "rva": "0x2ed559",
+            "caller": {
+              "rva": "0x2ecf40",
+              "size": 2911,
+              "sha256": "7d6a68f5a9dfef00d146354b76b80ebe0a182fd371ddd9cfd9b3188335193ec3"
+            }
+          }
+        ],
+        "tail_calls": [],
+        "note": "CGameState::MonthlyUpdate, once a month (counted as 1 a day for the budget)."
+      },
+      {
+        "name": "tick/year",
+        "subsystem": "other",
+        "routine": {
+          "rva": "0x2fe900",
+          "size": 2808,
+          "sha256": "3bb12711bf4fb9a1fc9a800b65255f44eae557b92caa7bcc0cb7f94533b16364"
+        },
+        "entry_owner": "",
+        "calls_per_day": 1,
+        "sites": [
+          {
+            "rva": "0x2ed60c",
+            "caller": {
+              "rva": "0x2ecf40",
+              "size": 2911,
+              "sha256": "7d6a68f5a9dfef00d146354b76b80ebe0a182fd371ddd9cfd9b3188335193ec3"
+            }
+          }
+        ],
+        "tail_calls": [],
+        "note": "The yearly update, once a year (counted as 1 a day for the budget)."
+      },
+      {
+        "name": "parallel_for",
+        "subsystem": "worker waits",
+        "routine": {
+          "rva": "0x1cfac90",
+          "size": 532,
+          "sha256": "eebe92db0210c11a9373ac22ab2defcc30eac78d458e9895f75fff9c3d085c4b"
+        },
+        "entry_owner": "",
+        "calls_per_day": 200,
+        "sites": [
+          {
+            "rva": "0x2ee1e2",
+            "caller": {
+              "rva": "0x2ee100",
+              "size": 765,
+              "sha256": "8032a169ff13427fdc42f7bb421e2e7374c8240fcbfbf88dd36affa65681930e"
+            }
+          },
+          {
+            "rva": "0x2ee250",
+            "caller": {
+              "rva": "0x2ee100",
+              "size": 765,
+              "sha256": "8032a169ff13427fdc42f7bb421e2e7374c8240fcbfbf88dd36affa65681930e"
+            }
+          },
+          {
+            "rva": "0x2efb9c",
+            "caller": {
+              "rva": "0x2ef7f0",
+              "size": 1954,
+              "sha256": "684cd59904868f0c528c92526d46589de88ad6b55b35e7ef22f018e2f177d720"
+            }
+          },
+          {
+            "rva": "0x2f1ea5",
+            "caller": {
+              "rva": "0x2f1cf0",
+              "size": 3124,
+              "sha256": "2cc9be317ba3a94523b7be439ec7086f88beb5efc8f29c448864633702ed4584"
+            }
+          },
+          {
+            "rva": "0x2f1fa8",
+            "caller": {
+              "rva": "0x2f1cf0",
+              "size": 3124,
+              "sha256": "2cc9be317ba3a94523b7be439ec7086f88beb5efc8f29c448864633702ed4584"
+            }
+          },
+          {
+            "rva": "0x2f20a6",
+            "caller": {
+              "rva": "0x2f1cf0",
+              "size": 3124,
+              "sha256": "2cc9be317ba3a94523b7be439ec7086f88beb5efc8f29c448864633702ed4584"
+            }
+          },
+          {
+            "rva": "0x2f21a4",
+            "caller": {
+              "rva": "0x2f1cf0",
+              "size": 3124,
+              "sha256": "2cc9be317ba3a94523b7be439ec7086f88beb5efc8f29c448864633702ed4584"
+            }
+          },
+          {
+            "rva": "0x2f22a2",
+            "caller": {
+              "rva": "0x2f1cf0",
+              "size": 3124,
+              "sha256": "2cc9be317ba3a94523b7be439ec7086f88beb5efc8f29c448864633702ed4584"
+            }
+          },
+          {
+            "rva": "0x2f23a0",
+            "caller": {
+              "rva": "0x2f1cf0",
+              "size": 3124,
+              "sha256": "2cc9be317ba3a94523b7be439ec7086f88beb5efc8f29c448864633702ed4584"
+            }
+          },
+          {
+            "rva": "0x2f2b12",
+            "caller": {
+              "rva": "0x2f2930",
+              "size": 1569,
+              "sha256": "b2e1379ff6d56fd710580eda616fca51c19a6788624eff9bdac73ec2c9187f98"
+            }
+          },
+          {
+            "rva": "0x2f2c11",
+            "caller": {
+              "rva": "0x2f2930",
+              "size": 1569,
+              "sha256": "b2e1379ff6d56fd710580eda616fca51c19a6788624eff9bdac73ec2c9187f98"
+            }
+          },
+          {
+            "rva": "0x2f2d0b",
+            "caller": {
+              "rva": "0x2f2930",
+              "size": 1569,
+              "sha256": "b2e1379ff6d56fd710580eda616fca51c19a6788624eff9bdac73ec2c9187f98"
+            }
+          },
+          {
+            "rva": "0x2f2e03",
+            "caller": {
+              "rva": "0x2f2930",
+              "size": 1569,
+              "sha256": "b2e1379ff6d56fd710580eda616fca51c19a6788624eff9bdac73ec2c9187f98"
+            }
+          },
+          {
+            "rva": "0x2f2f2e",
+            "caller": {
+              "rva": "0x2f2930",
+              "size": 1569,
+              "sha256": "b2e1379ff6d56fd710580eda616fca51c19a6788624eff9bdac73ec2c9187f98"
+            }
+          },
+          {
+            "rva": "0x2fd032",
+            "caller": {
+              "rva": "0x2fcfc0",
+              "size": 6014,
+              "sha256": "3c00566ebd1438a2ee220790d7d09b8b36ab8eb4d630b37567976aace6d5a835"
+            }
+          },
+          {
+            "rva": "0x2fd089",
+            "caller": {
+              "rva": "0x2fcfc0",
+              "size": 6014,
+              "sha256": "3c00566ebd1438a2ee220790d7d09b8b36ab8eb4d630b37567976aace6d5a835"
+            }
+          },
+          {
+            "rva": "0x2fd4e3",
+            "caller": {
+              "rva": "0x2fcfc0",
+              "size": 6014,
+              "sha256": "3c00566ebd1438a2ee220790d7d09b8b36ab8eb4d630b37567976aace6d5a835"
+            }
+          },
+          {
+            "rva": "0x33bf5e",
+            "caller": {
+              "rva": "0x33be00",
+              "size": 398,
+              "sha256": "7ede7eac3358a028cf527a071a741ed776e295237a7fafa2a2fc64fa17dacad2"
+            }
+          },
+          {
+            "rva": "0x347164",
+            "caller": {
+              "rva": "0x346f50",
+              "size": 574,
+              "sha256": "9f88ebcbdb3c0d9af77db938c7456f875035153bdd7a748e32a4f4d90788b9b5"
+            }
+          },
+          {
+            "rva": "0x348606",
+            "caller": {
+              "rva": "0x348560",
+              "size": 202,
+              "sha256": "d3bd910305938c715a465b4d81d2b8f433a30a4d05a78c984b15fe52e06a2cba"
+            }
+          },
+          {
+            "rva": "0x3486d6",
+            "caller": {
+              "rva": "0x348630",
+              "size": 202,
+              "sha256": "3a72aa5c63cde7052aa3b1f6876185e94b8e44f7084fe5a0be7547a90181c940"
+            }
+          },
+          {
+            "rva": "0x348914",
+            "caller": {
+              "rva": "0x348700",
+              "size": 574,
+              "sha256": "f2c815e67db4c8f5c5dc4d7a4aae937a16b6fdf0ebb9e64c209f7ec3b4702ebd"
+            }
+          },
+          {
+            "rva": "0x3489e6",
+            "caller": {
+              "rva": "0x348940",
+              "size": 202,
+              "sha256": "a57090af7136766a725816197d76c21403af490dcece96ca859cd1ba1692aaf0"
+            }
+          },
+          {
+            "rva": "0x348ab6",
+            "caller": {
+              "rva": "0x348a10",
+              "size": 202,
+              "sha256": "bb6ca2a13cbc4c7d9fb2845411212c39525ece92d760a90ab8055244a9ac8a2b"
+            }
+          },
+          {
+            "rva": "0x348b86",
+            "caller": {
+              "rva": "0x348ae0",
+              "size": 202,
+              "sha256": "f75e033511f48142d39a8996fffd24bb981dd52e9b230ad795f6bb915f266119"
+            }
+          },
+          {
+            "rva": "0x348c56",
+            "caller": {
+              "rva": "0x348bb0",
+              "size": 197,
+              "sha256": "8513812a55a6ac30defa1d8f0b3eec63481c5aa9c903f294c44f2e75b3e9a852"
+            }
+          },
+          {
+            "rva": "0x348e94",
+            "caller": {
+              "rva": "0x348c80",
+              "size": 574,
+              "sha256": "bb0aee70fd84c0e56bcacc4275b8e01affd956873d980b9e95a15c18c032edb7"
+            }
+          },
+          {
+            "rva": "0x3490d4",
+            "caller": {
+              "rva": "0x348ec0",
+              "size": 574,
+              "sha256": "f00d7aabcab6838615c0ebaa4a3b71b3cff7f3237581d1cc98375f71f946d948"
+            }
+          },
+          {
+            "rva": "0x3497b4",
+            "caller": {
+              "rva": "0x3495a0",
+              "size": 574,
+              "sha256": "e6d2dd38871e5f39e5231818c0808ba58dbfce15726d3bd7cec8e55e15bc3786"
+            }
+          },
+          {
+            "rva": "0x3498c6",
+            "caller": {
+              "rva": "0x349810",
+              "size": 218,
+              "sha256": "1f310df9e545305b47facad768b87d0333f67a8189b9b86bf4100bdd13c80eb3"
+            }
+          },
+          {
+            "rva": "0x349b04",
+            "caller": {
+              "rva": "0x3498f0",
+              "size": 574,
+              "sha256": "fb3cf595514672c54d3b6f56aa0d40eeb3e5d3b4265d5fb6b2cd94fe96b6cb0f"
+            }
+          },
+          {
+            "rva": "0x349f74",
+            "caller": {
+              "rva": "0x349d60",
+              "size": 574,
+              "sha256": "58c4a5802f7664cb2886ba8cda411a98ce768fbe51919ae1dfa072de55024a07"
+            }
+          },
+          {
+            "rva": "0x34a1b4",
+            "caller": {
+              "rva": "0x349fa0",
+              "size": 574,
+              "sha256": "52792d1a91db29a31d236bf25fb67a1ba96d41a42a6eeecc69af7135d7784315"
+            }
+          },
+          {
+            "rva": "0x34a4f4",
+            "caller": {
+              "rva": "0x34a2e0",
+              "size": 574,
+              "sha256": "1f8295c76ae9b3af2235dbce655b69ead759f0ff28721bfc2da90ee942f7e42c"
+            }
+          },
+          {
+            "rva": "0x34a734",
+            "caller": {
+              "rva": "0x34a520",
+              "size": 574,
+              "sha256": "98780c7679cdc53337ce343555143b87cda1ea8d5dea8140859d323b05c63918"
+            }
+          },
+          {
+            "rva": "0x34a974",
+            "caller": {
+              "rva": "0x34a760",
+              "size": 574,
+              "sha256": "626e38c61c9ace61f40717f070676de9da039f378e8f3897897b236c296d4f72"
+            }
+          },
+          {
+            "rva": "0x34abb4",
+            "caller": {
+              "rva": "0x34a9a0",
+              "size": 574,
+              "sha256": "b736a05365936c40210cc27f5e2c7c110f10ef1f0a05c19ed060eb9edb7ed389"
+            }
+          },
+          {
+            "rva": "0x34adf4",
+            "caller": {
+              "rva": "0x34abe0",
+              "size": 574,
+              "sha256": "3a7652f651f641d386f4334f0aeeca42a1910f5c237e9e4c37187b30c9883cc8"
+            }
+          },
+          {
+            "rva": "0x34b034",
+            "caller": {
+              "rva": "0x34ae20",
+              "size": 574,
+              "sha256": "521ee50a0f9350702d0a6ddb0944851415d61f7b01e2081e3ecc6b3040edee5d"
+            }
+          },
+          {
+            "rva": "0x34b274",
+            "caller": {
+              "rva": "0x34b060",
+              "size": 574,
+              "sha256": "40ac9b7386a696c5ffcde415dec36e8a9cf02ff14fc1ffe5dbeb2adbc27b7510"
+            }
+          },
+          {
+            "rva": "0x34b4b4",
+            "caller": {
+              "rva": "0x34b2a0",
+              "size": 574,
+              "sha256": "cecc307858c0fef6570f45ca63fa4d980107d751e3b68f792794506219a5caf4"
+            }
+          },
+          {
+            "rva": "0x351018",
+            "caller": {
+              "rva": "0x350e00",
+              "size": 584,
+              "sha256": "b0773e4b3a7225a024c2d81ba04d3b921efd7299399dd30a070be195285a8e0a"
+            }
+          },
+          {
+            "rva": "0x3513b7",
+            "caller": {
+              "rva": "0x351050",
+              "size": 1232,
+              "sha256": "b27e81f08a2bb2ea2d327d1178788e0d9219a3e02d93ffc185f2ba2dff03a283"
+            }
+          },
+          {
+            "rva": "0x3521f8",
+            "caller": {
+              "rva": "0x351fe0",
+              "size": 584,
+              "sha256": "ebb2bdc846475be6c139b7107322416cfd0bd1d8ee61fd7ddfcfde5dfa8ef241"
+            }
+          },
+          {
+            "rva": "0x352597",
+            "caller": {
+              "rva": "0x352230",
+              "size": 1232,
+              "sha256": "d379e1f7a9937aed7d60618569c54be501bb28e773479bb0ec9e47efb189a6ae"
+            }
+          },
+          {
+            "rva": "0x352c08",
+            "caller": {
+              "rva": "0x3529f0",
+              "size": 584,
+              "sha256": "0ca25d4cb78b0ac23a91ba8ecc7c1e12b4c6d9e0ec270ee51b3fcbe2d21a7bbf"
+            }
+          },
+          {
+            "rva": "0x352fa7",
+            "caller": {
+              "rva": "0x352c40",
+              "size": 1232,
+              "sha256": "420fd626b66124fa9ffc088211998c9d7df6edc23e2190f503d69c5e26572c22"
+            }
+          },
+          {
+            "rva": "0x353328",
+            "caller": {
+              "rva": "0x353110",
+              "size": 584,
+              "sha256": "36808a9a781d250fd684bd6dc2c5f40eaae6f7d5c70035eb94a5ba8092cc73de"
+            }
+          },
+          {
+            "rva": "0x3536c7",
+            "caller": {
+              "rva": "0x353360",
+              "size": 1232,
+              "sha256": "90c933dfe8a31130d1e3ac592590c490b5eba1be0e2cdd4d4ff0438bc31329c2"
+            }
+          },
+          {
+            "rva": "0x353a48",
+            "caller": {
+              "rva": "0x353830",
+              "size": 584,
+              "sha256": "a800f7bca4c830229c45f5fe77233a1625f661f35511c05ced7167a6737db303"
+            }
+          },
+          {
+            "rva": "0x353de7",
+            "caller": {
+              "rva": "0x353a80",
+              "size": 1232,
+              "sha256": "a4aff4b96e764b539cd66bf4829083aaf9eb35aa304229ddfe4ae46bdc4e9e25"
+            }
+          },
+          {
+            "rva": "0x3544c8",
+            "caller": {
+              "rva": "0x3542b0",
+              "size": 584,
+              "sha256": "7fee771cf7b8efa7710cd03681c2cdeaf315f1e0ce00bbb1952324e5b005a983"
+            }
+          },
+          {
+            "rva": "0x354867",
+            "caller": {
+              "rva": "0x354500",
+              "size": 1232,
+              "sha256": "299cfab93207f9be65af3dca72f5a18982766c748a6c8cafb56d35ee0e165412"
+            }
+          },
+          {
+            "rva": "0x354be8",
+            "caller": {
+              "rva": "0x3549d0",
+              "size": 584,
+              "sha256": "b8e7b627de2dbef563e0a0496c62883b8df5c477b764e4684975716ad3c15db7"
+            }
+          },
+          {
+            "rva": "0x354f87",
+            "caller": {
+              "rva": "0x354c20",
+              "size": 1232,
+              "sha256": "a039c18b6bd76ef24c2a2f23e5767d215a044857d5a4e78df242b59d503c3716"
+            }
+          },
+          {
+            "rva": "0x355308",
+            "caller": {
+              "rva": "0x3550f0",
+              "size": 584,
+              "sha256": "f5bb6e7e4849cd7c2951b3e42d3af34ba41c36c7a6267075dd59f3d713c605b6"
+            }
+          },
+          {
+            "rva": "0x3556a7",
+            "caller": {
+              "rva": "0x355340",
+              "size": 1232,
+              "sha256": "15918bf8f22bac8a4f9de4506200e3e4ff14776c67e065aafb1635b51ceb8ebf"
+            }
+          },
+          {
+            "rva": "0x355a28",
+            "caller": {
+              "rva": "0x355810",
+              "size": 584,
+              "sha256": "b1994ae5427fb01ff6cd9ac68eb61d4024e2dbd434dda9477466372e969e7b14"
+            }
+          },
+          {
+            "rva": "0x355dc7",
+            "caller": {
+              "rva": "0x355a60",
+              "size": 1232,
+              "sha256": "4b262d69932fbb0f4b1e4ef52adc22590caac97c2c1c51f47bdaaf2e19337af3"
+            }
+          },
+          {
+            "rva": "0x3a8923",
+            "caller": {
+              "rva": "0x3a8900",
+              "size": 68,
+              "sha256": "13d960afc4460f7c9827c68322df94f07445e76a150f87103bc40fd8476c7f75"
+            }
+          },
+          {
+            "rva": "0x3a93e5",
+            "caller": {
+              "rva": "0x3a93a0",
+              "size": 88,
+              "sha256": "f32a98555e8f0ca91f4d791c8dd716fff84ce91a52c11acdb17c39612501b841"
+            }
+          },
+          {
+            "rva": "0x3a9443",
+            "caller": {
+              "rva": "0x3a9400",
+              "size": 116,
+              "sha256": "90618c96afb12f47a9b79b180c8d01965d936d759e13ed0059f3692072fdbc38"
+            }
+          },
+          {
+            "rva": "0x7c23b1",
+            "caller": {
+              "rva": "0x7c1f50",
+              "size": 3880,
+              "sha256": "7634711a2ade2e36925fa2d5a008067a34b19f243c7de8a5665aea99c0d7a0a6"
+            }
+          },
+          {
+            "rva": "0x8c1e57",
+            "caller": {
+              "rva": "0x8c1c50",
+              "size": 552,
+              "sha256": "e46a88892b777d89d6e217561de8af6c688edb2a00ad91a1659a40f5e153f43e"
+            }
+          },
+          {
+            "rva": "0x8c2087",
+            "caller": {
+              "rva": "0x8c1e80",
+              "size": 552,
+              "sha256": "d926c71726e5f3c09f0a4962bc3150ce813c667ef265a074e4022824c6abbcd4"
+            }
+          },
+          {
+            "rva": "0x91c3d4",
+            "caller": {
+              "rva": "0x91c1c0",
+              "size": 574,
+              "sha256": "117e34f4358634aaf157ff50419caaae30a4afeb2a7eebc57621ebcda5ebfc9b"
+            }
+          },
+          {
+            "rva": "0x933eec",
+            "caller": {
+              "rva": "0x933df0",
+              "size": 292,
+              "sha256": "c575253a6a5152bd280a4e74b7e83dfa9224e89091b119abdac1ac33f6b35184"
+            }
+          },
+          {
+            "rva": "0x97c264",
+            "caller": {
+              "rva": "0x97c090",
+              "size": 510,
+              "sha256": "db510a8bcb9e295e8eba06c8a390f173a54343f40948a4acb003800ae3b87c3e"
+            }
+          },
+          {
+            "rva": "0xa0f53c",
+            "caller": {
+              "rva": "0xa0f2d0",
+              "size": 659,
+              "sha256": "7d700e5a66449e000ea94098eee5adac551c80f60a5283fabf98340d8be65dd2"
+            }
+          },
+          {
+            "rva": "0xa1038d",
+            "caller": {
+              "rva": "0xa10230",
+              "size": 405,
+              "sha256": "8aa1035d6ad377e5fac4ecd4156550945a495c37e1d043469a22ed5b507fd71f"
+            }
+          },
+          {
+            "rva": "0xa108f7",
+            "caller": {
+              "rva": "0xa10570",
+              "size": 1264,
+              "sha256": "2c51e7622e31d1367dee0018a81e6b5a8fff80bf55faec81c84efc748fa5c196"
+            }
+          },
+          {
+            "rva": "0xa10c68",
+            "caller": {
+              "rva": "0xa10a60",
+              "size": 562,
+              "sha256": "703f907cd9d64a94238e86ddd5d6b85deb6018b7eb34228fb678dfac6cedf170"
+            }
+          },
+          {
+            "rva": "0xa11007",
+            "caller": {
+              "rva": "0xa10ca0",
+              "size": 1232,
+              "sha256": "02b007ca9eb8ebf82f13086112c75feab5c8ddd360a6fe9e28cb0a3900424655"
+            }
+          },
+          {
+            "rva": "0xa734f8",
+            "caller": {
+              "rva": "0xa73410",
+              "size": 372,
+              "sha256": "ca0eeac8853b86677689dfd6d7109cb11e24d0b78654fabd71b0871839aea443"
+            }
+          },
+          {
+            "rva": "0xb4a184",
+            "caller": {
+              "rva": "0xb49f70",
+              "size": 574,
+              "sha256": "4f5e57577cee5d3291d8fdc453d884426e4b4d77f2c4143262f752897994971d"
+            }
+          },
+          {
+            "rva": "0xbaf906",
+            "caller": {
+              "rva": "0xbae870",
+              "size": 4474,
+              "sha256": "a385271c28487a5bbbbda75d0dbd1af8a570308233a0e64c0f148f199b20a2b9"
+            }
+          },
+          {
+            "rva": "0xc38927",
+            "caller": {
+              "rva": "0xc38720",
+              "size": 552,
+              "sha256": "ad4db83d49780ffcb8056ddc97eb5506c203947c208b15a3ec31d3127a7991ca"
+            }
+          },
+          {
+            "rva": "0xc38b64",
+            "caller": {
+              "rva": "0xc38950",
+              "size": 575,
+              "sha256": "e86fac4d430b86d48bd8792467d5c3a4486110e526922a3fe465f164efefdc1a"
+            }
+          },
+          {
+            "rva": "0xc3c980",
+            "caller": {
+              "rva": "0xc3c6e0",
+              "size": 1392,
+              "sha256": "6dc67aa8651ab937cf18244bd15782f472b63f59a2a2b0f60c7eda64c88e803a"
+            }
+          },
+          {
+            "rva": "0xc40da7",
+            "caller": {
+              "rva": "0xc40ba0",
+              "size": 552,
+              "sha256": "4b058a99c4131699f500a4d1be9d24a9352b3406676d631b967ef01a45d89fec"
+            }
+          },
+          {
+            "rva": "0xc531b8",
+            "caller": {
+              "rva": "0xc52fc0",
+              "size": 601,
+              "sha256": "e3297528a1581dd5629fcd7ac32c689f3ecab7412a3b8c93bb26c8729d93fc1f"
+            }
+          },
+          {
+            "rva": "0xc5eff7",
+            "caller": {
+              "rva": "0xc5edf0",
+              "size": 552,
+              "sha256": "eefcf5875b6c666d99c03acafa9465fad7f56b4b2d50690a901dfcc6c190281c"
+            }
+          },
+          {
+            "rva": "0xc602c1",
+            "caller": {
+              "rva": "0xc60000",
+              "size": 750,
+              "sha256": "a53e2e62ef0a9b102a983540d55024391b678c65dc33ca5ae4c7f02ec3665413"
+            }
+          },
+          {
+            "rva": "0xc61771",
+            "caller": {
+              "rva": "0xc614b0",
+              "size": 750,
+              "sha256": "892b61fefaa95e1ed2bd63568c5cc461b13a61323529e82e4989ea518579ca5e"
+            }
+          },
+          {
+            "rva": "0xc64591",
+            "caller": {
+              "rva": "0xc642d0",
+              "size": 750,
+              "sha256": "a66395c420d91bd2657ad9e64249ecdd2abbe36e95612293ba8fd871c21297f4"
+            }
+          },
+          {
+            "rva": "0xc9201a",
+            "caller": {
+              "rva": "0xc91f70",
+              "size": 210,
+              "sha256": "0fd70ab6268d3bcaafa39810530ab94153939a45dad59d089750684ba9dba741"
+            }
+          },
+          {
+            "rva": "0xc923c7",
+            "caller": {
+              "rva": "0xc92050",
+              "size": 1248,
+              "sha256": "c504493e3eb4c428cdfe682ae180c42be55cbed6c3ae704bc8d8ee6d54eb4924"
+            }
+          },
+          {
+            "rva": "0xcabda7",
+            "caller": {
+              "rva": "0xcabba0",
+              "size": 552,
+              "sha256": "5baa33dd61a40d27bfd190f0355d180f34ea3e833f0044cc14398c61dc715525"
+            }
+          },
+          {
+            "rva": "0xcf7427",
+            "caller": {
+              "rva": "0xcf7220",
+              "size": 552,
+              "sha256": "37faea45671dff7612adb0b3552a0952b31a2f385c45952b9b4130fbb3b9a260"
+            }
+          },
+          {
+            "rva": "0xcf7657",
+            "caller": {
+              "rva": "0xcf7450",
+              "size": 552,
+              "sha256": "e3f4faec218769176df14a4edee42688be147ce7a9d74a75a72699fbda6e5432"
+            }
+          },
+          {
+            "rva": "0xe7fdb4",
+            "caller": {
+              "rva": "0xe7fba0",
+              "size": 574,
+              "sha256": "1784dfcab2aea6b238df80398463018b8acca6dbc54bc7e253e252032ba4f8aa"
+            }
+          },
+          {
+            "rva": "0xeaad80",
+            "caller": {
+              "rva": "0xeaaa60",
+              "size": 2185,
+              "sha256": "89bd6e0ce4c3951f5a0970ff06280f1cfb33185612ee656a23d36ac2fa5c365c"
+            }
+          },
+          {
+            "rva": "0xeaaf11",
+            "caller": {
+              "rva": "0xeaaa60",
+              "size": 2185,
+              "sha256": "89bd6e0ce4c3951f5a0970ff06280f1cfb33185612ee656a23d36ac2fa5c365c"
+            }
+          },
+          {
+            "rva": "0xf3cdf3",
+            "caller": {
+              "rva": "0xf3cca0",
+              "size": 735,
+              "sha256": "64b3681bcf38f262e7f995dc25940920786f63eec8045340154fc3d7ffdd4850"
+            }
+          },
+          {
+            "rva": "0xf3d0e8",
+            "caller": {
+              "rva": "0xf3cf80",
+              "size": 1416,
+              "sha256": "341597b13cf6d44d7b20896f4fc7fcfd4bbffc7d93829e9bc3695462b7a0b636"
+            }
+          },
+          {
+            "rva": "0xf40b6e",
+            "caller": {
+              "rva": "0xf40a10",
+              "size": 776,
+              "sha256": "ab6d9ea853ffb8a546bc6010bd5ee6416c187dab2bf42f45d4b7ae8e9aabbd3d"
+            }
+          },
+          {
+            "rva": "0xf40e1e",
+            "caller": {
+              "rva": "0xf40d20",
+              "size": 425,
+              "sha256": "057c335b83ed02524c70a5413634a6f3e83bef0135291a706a4132126675dc1a"
+            }
+          },
+          {
+            "rva": "0xf4d092",
+            "caller": {
+              "rva": "0xf4cec0",
+              "size": 773,
+              "sha256": "f3fab83897575805a25c11df670557ba134f28a6141d400af416cffaf302d778"
+            }
+          },
+          {
+            "rva": "0xf56244",
+            "caller": {
+              "rva": "0xf56030",
+              "size": 574,
+              "sha256": "83a293b1ef58cda928c7a662026c5e27fdee9ac8b83157bbfa537d1b99c7762a"
+            }
+          },
+          {
+            "rva": "0xf56484",
+            "caller": {
+              "rva": "0xf56270",
+              "size": 574,
+              "sha256": "f2bb852c247c79bf4b0cec5f0b6d7b215b1de92c7c48dbff9269cda7b2a8695a"
+            }
+          },
+          {
+            "rva": "0xf566c4",
+            "caller": {
+              "rva": "0xf564b0",
+              "size": 574,
+              "sha256": "3290316cf12f79fd43b1bad282fc430541af44139012aba30a45d7d5a7eec94c"
+            }
+          },
+          {
+            "rva": "0xf5f947",
+            "caller": {
+              "rva": "0xf5f740",
+              "size": 552,
+              "sha256": "734c18e82c0d4800bdd0cbc3c34a73d1c30d538c1dfeb6297503aa3ef5fe8719"
+            }
+          },
+          {
+            "rva": "0xf667e3",
+            "caller": {
+              "rva": "0xf666e0",
+              "size": 291,
+              "sha256": "a9c759af8e5639167f273504ffdb4e218b4c233a458b83e5ec9fec0ff47946cc"
+            }
+          },
+          {
+            "rva": "0xf672ab",
+            "caller": {
+              "rva": "0xf66fe0",
+              "size": 1655,
+              "sha256": "575f8583954d16df34f572149b708b5d97b1cbab38b441b5a5b299cad69c1830"
+            }
+          },
+          {
+            "rva": "0xf674b4",
+            "caller": {
+              "rva": "0xf66fe0",
+              "size": 1655,
+              "sha256": "575f8583954d16df34f572149b708b5d97b1cbab38b441b5a5b299cad69c1830"
+            }
+          },
+          {
+            "rva": "0xf6762b",
+            "caller": {
+              "rva": "0xf66fe0",
+              "size": 1655,
+              "sha256": "575f8583954d16df34f572149b708b5d97b1cbab38b441b5a5b299cad69c1830"
+            }
+          },
+          {
+            "rva": "0xf67cc7",
+            "caller": {
+              "rva": "0xf67ac0",
+              "size": 552,
+              "sha256": "825b8718a8b719d542021357b1f09f77fa4ead28c806e1646477571f1a8d6fbb"
+            }
+          },
+          {
+            "rva": "0xf682a8",
+            "caller": {
+              "rva": "0xf68090",
+              "size": 584,
+              "sha256": "debb1efccc74ef95b3b4448bee695dd4dda4fe5d8234288d626fba3eb05243f0"
+            }
+          },
+          {
+            "rva": "0xf68647",
+            "caller": {
+              "rva": "0xf682e0",
+              "size": 1232,
+              "sha256": "461fcf23783a3a48e9aeda3f83b36ed16ef901158e8d8d7af52e224b3c3c484e"
+            }
+          },
+          {
+            "rva": "0xf73b14",
+            "caller": {
+              "rva": "0xf73940",
+              "size": 510,
+              "sha256": "ee38c93ed2411860f5711ead869bb408b7602eb4156b8af96441a2ba5f778085"
+            }
+          },
+          {
+            "rva": "0xf73d14",
+            "caller": {
+              "rva": "0xf73b40",
+              "size": 510,
+              "sha256": "c8e38ae39f27b4aa0e0492684c7499fa7103689f2faeff3700b4f00919e9004d"
+            }
+          },
+          {
+            "rva": "0xfa88a4",
+            "caller": {
+              "rva": "0xfa8690",
+              "size": 574,
+              "sha256": "84ff88bd5b9eafdd9140e02023265aa64fdf1fda560ab5c754ebf55109a03aec"
+            }
+          },
+          {
+            "rva": "0xfa96d7",
+            "caller": {
+              "rva": "0xfa94d0",
+              "size": 552,
+              "sha256": "d9a35141f324b672b5f1cde7def32da06f4571e475443da851f366457e799e93"
+            }
+          },
+          {
+            "rva": "0xfaab54",
+            "caller": {
+              "rva": "0xfaa940",
+              "size": 574,
+              "sha256": "46287f2462de58c70589787e459f88bfef367a49ec1d5ae87fa43351e9dea256"
+            }
+          },
+          {
+            "rva": "0xfac707",
+            "caller": {
+              "rva": "0xfac500",
+              "size": 552,
+              "sha256": "6b9d065a12e502da4e342617906c42ff2a97db080223a9fdfaa75cf669d79ac4"
+            }
+          },
+          {
+            "rva": "0x151a054",
+            "caller": {
+              "rva": "0x1519e40",
+              "size": 574,
+              "sha256": "5a906d9f6a0a67e532352b3d5a6002bf4e0c482584b187ece524ac47a0cb09fd"
+            }
+          },
+          {
+            "rva": "0x1771d97",
+            "caller": {
+              "rva": "0x1771d40",
+              "size": 2212,
+              "sha256": "426c3d2efda299485342bd78d187eab3e0ebab7f8afb27fdcbae6709560bc67c"
+            }
+          },
+          {
+            "rva": "0x177248c",
+            "caller": {
+              "rva": "0x1771d40",
+              "size": 2212,
+              "sha256": "426c3d2efda299485342bd78d187eab3e0ebab7f8afb27fdcbae6709560bc67c"
+            }
+          },
+          {
+            "rva": "0x1c3180b",
+            "caller": {
+              "rva": "0x1c317d9",
+              "size": 81,
+              "sha256": "cbd009574bc4b3195c3d0b31dc03da379ec5656732ebb3a3e1ecb7740457280e"
+            }
+          },
+          {
+            "rva": "0x1cfb553",
+            "caller": {
+              "rva": "0x1cfb530",
+              "size": 68,
+              "sha256": "61d20b09aa3372619062815aa0cf715fc7f22690c243d21e31a0f5389bed77eb"
+            }
+          }
+        ],
+        "tail_calls": [],
+        "note": "The engine's parallel-for run-and-wait: the main thread's own share of the work and its wait for the workers."
+      },
+      {
+        "name": "modifiers/flush",
+        "subsystem": "modifiers and their cascade",
+        "routine": {
+          "rva": "0x33be00",
+          "size": 398,
+          "sha256": "7ede7eac3358a028cf527a071a741ed776e295237a7fafa2a2fc64fa17dacad2"
+        },
+        "entry_owner": "colony_monthly_batch, task_trace",
+        "calls_per_day": 1000,
+        "sites": [
+          {
+            "rva": "0x2e71aa",
+            "caller": {
+              "rva": "0x2e7160",
+              "size": 92,
+              "sha256": "faf6d56ddb6078871d5b2b2c2755aab1428fc762d38c83bdf4a7fad58ce2bd24"
+            }
+          },
+          {
+            "rva": "0x2f2e2e",
+            "caller": {
+              "rva": "0x2f2930",
+              "size": 1569,
+              "sha256": "b2e1379ff6d56fd710580eda616fca51c19a6788624eff9bdac73ec2c9187f98"
+            }
+          },
+          {
+            "rva": "0x2f49a5",
+            "caller": {
+              "rva": "0x2f3250",
+              "size": 6726,
+              "sha256": "a17078c28960b73a57d30bf2b55e4b9494f0f9e59a75b41fd906f7f0662625db"
+            }
+          },
+          {
+            "rva": "0x2fa1a2",
+            "caller": {
+              "rva": "0x2f8660",
+              "size": 15322,
+              "sha256": "0102872bcc6e525694f18f4b3d1b3e7744b7f7c3b3f418d33fa4a44220795b65"
+            }
+          },
+          {
+            "rva": "0x2fa7f2",
+            "caller": {
+              "rva": "0x2f8660",
+              "size": 15322,
+              "sha256": "0102872bcc6e525694f18f4b3d1b3e7744b7f7c3b3f418d33fa4a44220795b65"
+            }
+          },
+          {
+            "rva": "0x2fd304",
+            "caller": {
+              "rva": "0x2fcfc0",
+              "size": 6014,
+              "sha256": "3c00566ebd1438a2ee220790d7d09b8b36ab8eb4d630b37567976aace6d5a835"
+            }
+          },
+          {
+            "rva": "0x43f25f",
+            "caller": {
+              "rva": "0x43f160",
+              "size": 581,
+              "sha256": "7ef59d0bca64a5050d5595513cb0e0a24773409073b6df4d8a729be34d56b622"
+            }
+          },
+          {
+            "rva": "0x184f498",
+            "caller": {
+              "rva": "0x184f390",
+              "size": 1018,
+              "sha256": "ecdc3c238a89123e3524afcc11c5f3e9ef4864f8c58aadd842bd3c5e6d061eca"
+            }
+          },
+          {
+            "rva": "0x184fe34",
+            "caller": {
+              "rva": "0x184fc70",
+              "size": 1167,
+              "sha256": "35b6b7924ab7fd82ae7d08fd666d76540cd67f5a105fbcc073841fd70c9b531d"
+            }
+          },
+          {
+            "rva": "0x18511fa",
+            "caller": {
+              "rva": "0x1851000",
+              "size": 760,
+              "sha256": "d4ffd3cee041c7fa8814102d0796afcfb45eceed27ef4ab8a3c05b9530bbb68c"
+            }
+          },
+          {
+            "rva": "0x18ab124",
+            "caller": {
+              "rva": "0x18aaf80",
+              "size": 990,
+              "sha256": "755a805da108a38cd4e457c49e242818b8f9db29c9170d802addee16bda98cc3"
+            }
+          },
+          {
+            "rva": "0x18c93b1",
+            "caller": {
+              "rva": "0x18c9140",
+              "size": 1545,
+              "sha256": "75171a595877ce8dfbac601dc027d1ff70e38bb49882b6fbbb115fb2123d889e"
+            }
+          },
+          {
+            "rva": "0x194638b",
+            "caller": {
+              "rva": "0x1946270",
+              "size": 625,
+              "sha256": "64b2e802e6c476fb9e8732bcb49d354de3fe74f05baec4b3481dd75aa057373d"
+            }
+          }
+        ],
+        "tail_calls": [],
+        "note": "The modifier flush: pending modifier changes recomputed."
+      },
+      {
+        "name": "script/events",
+        "subsystem": "scripts, triggers and events",
+        "routine": {
+          "rva": "0x9f75c0",
+          "size": 463,
+          "sha256": "aa569c731f447a850216651f5fd3c721879021906876524b129bb1c983ff8135"
+        },
+        "entry_owner": "script_watch",
+        "calls_per_day": 2000,
+        "sites": [
+          {
+            "rva": "0x5424f3",
+            "caller": {
+              "rva": "0x5420d0",
+              "size": 2083,
+              "sha256": "994dd2696b205007a112ad2539fe694c38dcb29ed2c9283ece8795729e700f02"
+            }
+          },
+          {
+            "rva": "0x542aa4",
+            "caller": {
+              "rva": "0x542a13",
+              "size": 276,
+              "sha256": "38ae06d7e05c3171744eaf7ac316c1190bffa043703520125c366708f44b831a"
+            }
+          },
+          {
+            "rva": "0x542b4c",
+            "caller": {
+              "rva": "0x542b43",
+              "size": 143,
+              "sha256": "194e62a6bd06b2232a600368ab97798c98dba2443adc7f8fd5415e947b055be3"
+            }
+          },
+          {
+            "rva": "0x542d84",
+            "caller": {
+              "rva": "0x542bf0",
+              "size": 774,
+              "sha256": "1e6016ab2b467443b2fae97da14e2ac8e169ccd1acd581bec396dca4274d20d6"
+            }
+          },
+          {
+            "rva": "0x92a1f5",
+            "caller": {
+              "rva": "0x929ec0",
+              "size": 4947,
+              "sha256": "6328b79b6280007856fbacd5f151283b0c91ea255a1dedfb0154a93098336c51"
+            }
+          },
+          {
+            "rva": "0x92a25a",
+            "caller": {
+              "rva": "0x929ec0",
+              "size": 4947,
+              "sha256": "6328b79b6280007856fbacd5f151283b0c91ea255a1dedfb0154a93098336c51"
+            }
+          },
+          {
+            "rva": "0x92a5fc",
+            "caller": {
+              "rva": "0x929ec0",
+              "size": 4947,
+              "sha256": "6328b79b6280007856fbacd5f151283b0c91ea255a1dedfb0154a93098336c51"
+            }
+          },
+          {
+            "rva": "0x92aa8d",
+            "caller": {
+              "rva": "0x929ec0",
+              "size": 4947,
+              "sha256": "6328b79b6280007856fbacd5f151283b0c91ea255a1dedfb0154a93098336c51"
+            }
+          },
+          {
+            "rva": "0x92ae6b",
+            "caller": {
+              "rva": "0x929ec0",
+              "size": 4947,
+              "sha256": "6328b79b6280007856fbacd5f151283b0c91ea255a1dedfb0154a93098336c51"
+            }
+          },
+          {
+            "rva": "0xb9955e",
+            "caller": {
+              "rva": "0xb99350",
+              "size": 886,
+              "sha256": "561b0af375ce6a70f68c49490161fd7f1c2cc4684eef18b895f819a5187549a5"
+            }
+          },
+          {
+            "rva": "0xefd601",
+            "caller": {
+              "rva": "0xefd0a0",
+              "size": 2498,
+              "sha256": "2d59d3043d6cc4609ef123a258d3c6a2919225f33936fb1e6ac08a1d64dbbbca"
+            }
+          },
+          {
+            "rva": "0xf233cb",
+            "caller": {
+              "rva": "0xf23271",
+              "size": 488,
+              "sha256": "26bd54726d82b6816ca78255a2e00acfc9ce0ba286af088e70ca78aa92597399"
+            }
+          },
+          {
+            "rva": "0xf914ac",
+            "caller": {
+              "rva": "0xf91070",
+              "size": 1946,
+              "sha256": "40ca34f1753e1243e01bbbe05daf97ebf17aba9d0e044f3877d966788191dadb"
+            }
+          }
+        ],
+        "tail_calls": [],
+        "note": "An event fired from script (the event trigger)."
+      },
+      {
+        "name": "fleets/paths",
+        "subsystem": "fleets, movement and pathing",
+        "routine": {
+          "rva": "0xf49110",
+          "size": 1336,
+          "sha256": "eba1abbadc4b062c8803830b93a6e6802aef5b42e4f855cca1ed6a810ff022cd"
+        },
+        "entry_owner": "cursor_eta_throttle, path_day_cache, route_line_throttle",
+        "calls_per_day": 1000,
+        "sites": [
+          {
+            "rva": "0xa28739",
+            "caller": {
+              "rva": "0xa284f0",
+              "size": 2542,
+              "sha256": "50ad78b1e2f1fe3b879f87311632b4ff6105155a4d715638cfff7883565e66bf"
+            }
+          },
+          {
+            "rva": "0xc0d29f",
+            "caller": {
+              "rva": "0xc0cba0",
+              "size": 3672,
+              "sha256": "aa4cb4236ea05e01a0928c5cea160f92e80bd9539a1abc82d00e7158622cc2af"
+            }
+          },
+          {
+            "rva": "0xc0d3c6",
+            "caller": {
+              "rva": "0xc0cba0",
+              "size": 3672,
+              "sha256": "aa4cb4236ea05e01a0928c5cea160f92e80bd9539a1abc82d00e7158622cc2af"
+            }
+          },
+          {
+            "rva": "0xd7f916",
+            "caller": {
+              "rva": "0xd7f6e0",
+              "size": 864,
+              "sha256": "bdfa95b0b5c698d6c8462c5e48bcddb769390bf2ff7ad296e8f4f4a97bbcc1a1"
+            }
+          },
+          {
+            "rva": "0xd8f750",
+            "caller": {
+              "rva": "0xd8f620",
+              "size": 1020,
+              "sha256": "7f1bd224117c57f5026d13220abeeab47c2f581742c5e2dc2d816232f8302ce2"
+            }
+          },
+          {
+            "rva": "0xe22993",
+            "caller": {
+              "rva": "0xe228d0",
+              "size": 416,
+              "sha256": "d30cd1fce039e73a4ccc806bf8541e86084f5881045a539f740338b77b3c57c2"
+            }
+          },
+          {
+            "rva": "0xf48518",
+            "caller": {
+              "rva": "0xf484a0",
+              "size": 151,
+              "sha256": "f171b857d4f5d7482728202267f6410b62eaaa903b7a3eeacb824b2409265079"
+            }
+          },
+          {
+            "rva": "0xf490e9",
+            "caller": {
+              "rva": "0xf490a0",
+              "size": 99,
+              "sha256": "a94e3eeb539ce05299fa71554de36ba05c8bccbf612047e985d05cb11a9e2f88"
+            }
+          },
+          {
+            "rva": "0xf4d578",
+            "caller": {
+              "rva": "0xf4d392",
+              "size": 511,
+              "sha256": "838f3173ef6ae55336105c19bffff3cabd31f52ee2489ff0826fe5db57632050"
+            }
+          },
+          {
+            "rva": "0xf4f154",
+            "caller": {
+              "rva": "0xf4f100",
+              "size": 532,
+              "sha256": "ba993efa0b9ba176115778caf9df1c033e5521c1bdc7f1dcd7d4dfd2eedcc204"
+            }
+          },
+          {
+            "rva": "0x14eec77",
+            "caller": {
+              "rva": "0x14eebf0",
+              "size": 1015,
+              "sha256": "7503bed99a50976316cc2e3ffc926f1dfb4abcc338727a923c22f8df217dab17"
+            }
+          },
+          {
+            "rva": "0x14efbe3",
+            "caller": {
+              "rva": "0x14eeff0",
+              "size": 4703,
+              "sha256": "46e3a0118dd67f75713d9634586d49a127889373d59d37f2e9ab945e90eb2834"
+            }
+          }
+        ],
+        "tail_calls": [],
+        "note": "A general path request (fleet routes)."
+      },
+      {
+        "name": "textures",
+        "subsystem": "texture loads",
+        "routine": {
+          "rva": "0x1e8fe30",
+          "size": 924,
+          "sha256": "bfaf5ecd575b1b8d13f7f5c14d1e534ed198fc850a1934e907d1c9ce8e3efddd"
+        },
+        "entry_owner": "asset_read_ahead",
+        "calls_per_day": 50,
+        "sites": [
+          {
+            "rva": "0x1e8fc89",
+            "caller": {
+              "rva": "0x1e8fba0",
+              "size": 656,
+              "sha256": "18d1456fb96956b4bca88d289598c9c24f88f7de2090a060bbe0c66ae4a49b65"
+            }
+          }
+        ],
+        "tail_calls": [],
+        "note": "A texture loaded on the main thread."
+      },
+      {
+        "name": "save",
+        "subsystem": "saving",
+        "routine": {
+          "rva": "0x2e0c80",
+          "size": 11210,
+          "sha256": "00994419d72ad0139315036b3ef0827a54ff681fd4902d2363f249b15fb81c46"
+        },
+        "entry_owner": "country_write_watch, save_split",
+        "calls_per_day": 1,
+        "sites": [],
+        "tail_calls": [],
+        "note": "The gamestate writer; reached only through a pointer (no direct call), so it is timed from inside its owner's detour."
+      },
+      {
+        "name": "frame",
+        "subsystem": "GUI and outliner",
+        "routine": {
+          "rva": "0x3ce320",
+          "size": 4717,
+          "sha256": "a657074a77d5f532eba4ece2fca5e1fe7b02ffc217f472dc062e1d66978376a8"
+        },
+        "entry_owner": "",
+        "calls_per_day": 10,
+        "sites": [],
+        "tail_calls": [],
+        "note": "The in-game idler's frame (through its vtable); its own work is the frame outside the per-frame slot and the ticks."
+      },
+      {
+        "name": "frame/gui",
+        "subsystem": "GUI and outliner",
+        "routine": {
+          "rva": "0xa321e0",
+          "size": 3589,
+          "sha256": "b2a8ee989a3d232bb31d9fac3fefa9bb8d2f54d1b90580d141cfb9571760daf0"
+        },
+        "entry_owner": "",
+        "calls_per_day": 10,
+        "sites": [],
+        "tail_calls": [],
+        "note": "The idler's per-frame slot: the map's scene objects, the outliner and the windows; it also asks CheckTick, so ticks can run inside it."
+      },
+      {
+        "name": "frame/draw",
+        "subsystem": "drawing",
+        "routine": {
+          "rva": "0x1bfe850",
+          "size": 829,
+          "sha256": "e0f91342cb1e1b21f19c6b35a7e7734b04394387e2ba2cc09e605cd0fa48e8b9"
+        },
+        "entry_owner": "",
+        "calls_per_day": 50,
+        "sites": [
+          {
+            "rva": "0x2e7055",
+            "caller": {
+              "rva": "0x2e6fb0",
+              "size": 277,
+              "sha256": "f56ef1a3fc4b0ad42a58d3320f34b913bd2c824ac776bda2ee92511ea92ab0c5"
+            }
+          },
+          {
+            "rva": "0x1bfee93",
+            "caller": {
+              "rva": "0x1bfee50",
+              "size": 125,
+              "sha256": "96c1d69e1551ce4d194f673c591fae380611bb7f9480f6ed02228d9b7a3d086e"
+            }
+          }
+        ],
+        "tail_calls": [
+          "0x29d209"
+        ],
+        "note": "The framework's draw of one frame, called by RenderFrame when a frame is due (render_cap lets about 10 a second through while the game runs)."
+      }
+    ]
   }
 }
