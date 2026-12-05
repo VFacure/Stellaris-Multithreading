@@ -1,7 +1,8 @@
 # Direction
 
 The owner's vision and standing decisions for this project. Read this before you decide anything on the ground. When a
-choice is not covered here, pick what serves these goals, and say which line you followed.
+choice is not covered here, pick what serves these goals, and say which line you followed. The order of work and the
+offload rules are in `docs/PLAN.md`.
 
 ## The mission
 - A drop-in speed-up for single-player Stellaris that costs the player nothing. It works with any well-maintained
@@ -31,6 +32,9 @@ choice is not covered here, pick what serves these goals, and say which line you
 - **Never** replace simulation with flat modifiers or resource grants. That is mod work, not engine work.
 
 ## How we find speed
+- **Take whole chunks off the main thread.** The other cores sit half idle while the main thread is pinned near 98%.
+  Beyond cutting work, move entire processes to worker threads by the safe shapes in `docs/PLAN.md`; never assume a
+  core count.
 - **The cap is the main thread.** At the fastest speed there is no frame or tick floor, and the main thread is about
   95% busy with or without us. Every millisecond of main-thread work per game day is the ceiling.
 - **Latency budget** (`research/Latency Budget.md`). Each save has a budget: what a day would cost if every

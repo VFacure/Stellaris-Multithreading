@@ -1,0 +1,72 @@
+# Long-term plan
+
+The road from where we are to the owner's goal and past it. `docs/DIRECTION.md` says what we want and the rules; this
+file says what we do next, in order. Keep it current: when a step lands, write its bench result beside it; when the
+numbers change the order, change the order here and say why.
+
+## Where we stand (2026-12-05)
+- Canon bench (BENCH_2368, one year): vanilla 676 ms per game day, 1.4.1 491 ms (1.38x). Goal: at most 451 (1.5x),
+  then as far past it as the engine allows. The goal is a floor, not a finish line.
+- **The main thread is the wall.** It is about 98% busy in both runs. The next three threads sit near half a core
+  each, mostly waiting on it, and the game uses about 2.5 of 8 logical cores. Our 1.38x came from removing main-thread
+  work, not from using more cores. To go much further we must take whole chunks of work off the main thread and run
+  them on the idle cores, as well as keep cutting the work itself.
+- Late-game main thread by subsystem (2260 split, to be redone with the clock): fleets and movement 29%, scripts and
+  events 23%, the tick's own loop 15%, AI 10%, GUI 10%, countries 8%, pops 2%.
+
+## The two levers, and how they combine
+1. **Do less on the main thread** (lower complexity): run a computation less often for the AI, reuse a result that
+   has not changed, skip what nobody sees, replace a scan of everything with a list of what changed. Most of 1.0 to
+   1.4 was this. There is more of it in the tick's own loop and in the path and pulse features that do no work today.
+2. **Move work off the main thread** (offload): the owner's emphasis, and where the remaining headroom is. There are
+   5 or more idle logical cores on the reference machine. This is now the main line of work.
+
+## How offloading works in this engine (the rules every offload follows)
+- **Whole processes, not slivers.** Prefer moving an entire phase or service (all path searches, all pop job
+  allocation, all trade evaluation) over parallelising one loop at a time. One offload of a 20% phase beats ten
+  half-millisecond tweaks.
+- **No fixed core numbers.** Players do not all have 8 cores. Offloaded work goes to a pool sized from the machine
+  (logical cores minus one for the main thread, minus what the engine's own workers use), or to the engine's own job
+  system. The OS places the threads. On a 4-thread machine the plan must still be a gain, or the feature steps aside.
+- **The engine is not thread-safe, so every offload uses one of three safe shapes:**
+  1. *Independent items in parallel:* the work splits into items that touch only their own object (one fleet's
+     movement step, one planet's job allocation). Run them on the workers inside the same phase, and merge on the main
+     thread in a fixed order so the result is deterministic.
+  2. *Snapshot, compute, apply:* copy what the work reads, compute on a worker while the main thread goes on, then
+     apply the result on the main thread at a fixed point. For work whose input changes slowly (path searches,
+     AI-side estimates, trade values, the GUI's lists).
+  3. *Overlap with a read-only stretch:* run a service beside a part of the main thread's frame that only reads the
+     game (drawing, the GUI), with a hard barrier before the next tick writes.
+  An earlier attempt (`research/Work Ahead.md`) raced because the AI read objects the main thread was changing. That is
+  the failure every offload must prove it avoids, with a test, before it ships.
+- **Results must equal the engine's**, or be an approximation the direction allows (AI only; never flat modifiers).
+  Each offload ships behind its own feature bit and a replay test against the engine's own path.
+- **The GPU is not a target.** Game logic is branchy C++ over linked objects, and moving it to the graphics card would
+  cost more in copying than it saves. The idle CPU cores are the target.
+
+## The order of work
+Each step is benched on the canon save as its own 1.4.N and kept only if it beats the best result so far, with the AI
+health figures (economy, pops, systems, wars, fleets, battles) unchanged within noise.
+
+| # | Step | Lever | Why now |
+|---|---|---|---|
+| 1 | Fix the subsystem clock (1.4.2) and re-bench A and B with the split | measure | Every later choice needs the per-subsystem numbers |
+| 2 | War front: "at war" means a live front, so wars stop returning the weekly savings to daily work | less work | The biggest late-game regression we know of |
+| 3 | Features that are on and do nothing: fix the broken, cut the worthless (under 0.5 ms/day) | less work + upkeep | About 400 idle activity lines in run B |
+| 4 | Graphics test: early and late × low and high, plus our build on the owner's real settings | measure | Decides whether off-screen preparation is a lever |
+| 5 | **Fleets and movement offload** (29%): per-fleet movement steps in parallel (shape 1); path searches as a service on a worker with a per-day cache (shape 2) | offload | The largest phase |
+| 6 | **Scripts and events** (23%): cache trigger results within a day; spread pulses; then evaluate independent per-country or per-planet pulses in parallel where the scripts only read (shape 1, guarded by a script-effects check) | less work, then offload | Works for every mod, not just ours |
+| 7 | **The tick's own loop** (15%): open it with the clock, find the per-object bookkeeping, turn "every object every day" into "what changed" | less work | Unexplained cost; usually hides galaxy-sized scans |
+| 8 | **Pops, jobs and the economy**: per-planet job allocation and per-country budget in parallel (shape 1); trade and market values computed on a worker and applied at the day boundary (shape 2) | offload | Independent per planet and per country |
+| 9 | **GUI and render preparation** (10%): build the outliner and map lists on a worker from a snapshot (shape 2/3); update what is on screen only, on a cadence | offload + less work | It is not zero in observer mode and grows with the galaxy |
+| 10 | **AI and countries** (18%): the AI's thinking already runs on the engine's workers; what remains is its commands and per-country daily work. Keep the AI weekly/monthly where the direction allows; move country daily maths that only reads into shape 1 | less work + offload | After the war front lands |
+| 11 | Player experience: the stutters on fleet selection, fleets coming into view and view switches | smoothness | After 1.5x, per the direction |
+| 12 | Trim and harden: fewer, bigger features; each one maintainable at the next game update | upkeep | Continuous |
+
+## How we keep ourselves honest
+- One canon save, one year per run, a quiet machine, the same settings: `research/private/bench/RUNS.md`.
+- The clock shows where every main-thread millisecond went, for vanilla and for us. A step whose subsystem did not
+  move did not work, whatever the total says.
+- The latency budget (`research/Latency Budget.md`) shows how far each subsystem is from its floor; the biggest gap
+  goes first.
+- Results are written here and in `docs/VERSIONING.md` as they land.
