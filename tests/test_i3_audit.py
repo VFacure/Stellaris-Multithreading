@@ -85,7 +85,7 @@ def main() -> int:
         caught(problems, "script or mod path", "a DLL source that names a defines file")
         caught(mutated_source("src/loader/winmm_proxy.cpp",
                               lambda text: text + "HANDLE smt_extra() { return CreateFileW(L\"x\",0,0,nullptr,0,0,nullptr); }\n"),
-               "called 4 time(s)", "a fourth CreateFileW in the loader")
+               "called 5 time(s)", "a fifth CreateFileW in the loader")
         caught(mutated_source("src/build_guard.cpp", lambda text: text.replace("ReadFile(", "ReadFileNot(")),
                "no longer exists", "the build check's ReadFile removed")
         caught(mutated_source("src/extension.cpp",

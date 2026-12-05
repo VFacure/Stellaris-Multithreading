@@ -52,6 +52,10 @@ folder that opens from **Manage → Browse local files**.
 Start the game the way you always do. Each start writes `stellaris_mt.log` beside the game; its last line says
 `status 0 (ok)` when the extension is running.
 
+**All or nothing.** If the game is a version the extension was not made for, or any part of it cannot start, none of it
+runs and a warning at launch says so: you never play believing it is on when it is not. A stable release (after 1.0)
+has no settings file at all: it runs every feature, or none.
+
 **Windows Defender** may flag a DLL that loads itself into a game. If it does, add an exclusion for `winmm.dll` and
 `stellaris_mt.dll` only (Windows Security → Virus & threat protection → Manage settings → Exclusions).
 

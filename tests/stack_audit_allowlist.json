@@ -10,10 +10,10 @@
     },
     {
       "binary": "stellaris_mt.dll",
-      "function": "smt::supported_host\\(\\)",
+      "function": "smt::\\(anonymous namespace\\)::look_up_host\\(\\)",
       "allows": ["frame"],
       "max_bytes": 70000,
-      "reason": "A 32,768-character module path buffer. Called only from SMT_Initialize and SMT_MultiplayerState, the same threads as sha256_file, each with a 4 MB reserve."
+      "reason": "A 32,768-character module path buffer. Called once per process, through supported_host, from SMT_Initialize, SMT_InitializeStable or SMT_MultiplayerState, the same threads as sha256_file, each with a 4 MB reserve."
     },
     {
       "binary": "(winmm|stellaris_mt)\\.dll",

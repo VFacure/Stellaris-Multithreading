@@ -290,6 +290,23 @@ static bool latch_shut_down(void*) {
 #endif
 extern "C" __declspec(dllexport) const char* WINAPI SMT_Version() { return SMT_STRINGIZE(SMT_VERSION); }
 
+// The settings-file names of `set`, joined by commas, into `out` (cut short when it does not fit).
+static void name_features(smt::FeatureSet set,char* out,std::size_t size) {
+    std::size_t at=0;
+    if(size) out[0]='\0';
+    for(const auto& feature:smt::feature_names) {
+        if(!(feature.bit&set)) continue;
+        const int n=std::snprintf(out+at,size-at,"%s%.*s",at?", ":"",static_cast<int>(feature.name.size()),feature.name.data());
+        if(n<0 || static_cast<std::size_t>(n)>=size-at) break;
+        at+=static_cast<std::size_t>(n);
+    }
+}
+
+// Turns everything off as a multiplayer session does, retried while another thread sits inside a range.
+static void shut_down_retried() {
+    for(unsigned attempt=0;attempt<50 && !latch_shut_down(nullptr);++attempt) Sleep(10);
+}
+
 extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(!parameter) return smt::invalid_config;
     // `magic` and `size` come first in every layout. They are checked before anything past them is read, so a
@@ -298,6 +315,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     std::memcpy(identity,parameter,sizeof(identity));
     if(identity[0]!=smt::api_magic || identity[1]!=sizeof(smt::StartConfig)) return smt::invalid_config;
     const auto config=*static_cast<const smt::StartConfig*>(parameter);
+    // Requested features whose own start-up check declined (a prerequisite off, a processor without the instructions,
+    // a guard or the clock that could not start). Any of them turns the whole extension off before a hook is enabled.
+    std::uint64_t declined=0, declined2=0;
     // The write watch's choice travels only with its feature: at least one candidate or `save`, no unknown bit.
     const bool watching=(config.features2&smt::bit(smt::Feature2::country_write_watch))!=0;
     const bool watch_choice_valid=watching?((config.write_watch&(smt::watch_candidate_bits|smt::watch_save))!=0 &&
@@ -751,11 +771,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             const DWORD n=GetModuleFileNameW(pinned,guard_log,1024);
             wchar_t* slash=n && n<1000?std::wcsrchr(guard_log,L'\\'):nullptr;
             if(slash) std::wcscpy(slash+1,L"stellaris_mt_guard.log");
-            if(!slash || !smt::start_block_guard(base,guard_log))
-                smt::crash_note("freed_block_guard: could not start (region, log or handler); the heap runs unguarded");
+            if(!slash || !smt::start_block_guard(base,guard_log)) {
+                smt::crash_note("freed_block_guard: could not start (region, log or handler)");
+                declined2|=smt::bit(smt::Feature2::freed_block_guard);
+            }
         }
     } else if(config.features2&smt::bit(smt::Feature2::freed_block_guard)) {
-        smt::crash_note("freed_block_guard: needs mimalloc_heap on; nothing is guarded");
+        smt::crash_note("freed_block_guard: needs mimalloc_heap on");
+        declined2|=smt::bit(smt::Feature2::freed_block_guard);
     }
     trace_enabled=(config.features&smt::task_trace)!=0;
     economic_enabled=(config.features&smt::economic_batch)!=0;
@@ -1291,7 +1314,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(config.features2&smt::bit(smt::Feature2::strike_craft_skip)) {
         // A second use of the speed's pass: the run at the manager's loop head, written with the other runs.
         if(!(config.features2&smt::bit(smt::Feature2::strike_craft_speed))) {
-            smt::crash_note("strike_craft_skip: needs strike_craft_speed on; nothing is skipped");
+            smt::crash_note("strike_craft_skip: needs strike_craft_speed on");
+            declined2|=smt::bit(smt::Feature2::strike_craft_skip);
         } else {
             smt::configure_strike_craft_skip(base,build->image_size,build->strike_craft_skip);
             smt::MidHookSpec specs[smt::strike_craft_skip_runs];
@@ -1510,10 +1534,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_invalidate_children))!=MH_OK || MH_QueueEnableHook(cascade)!=MH_OK)
             return smt::hook_error;
     }
-    // Requested features that stay off because their own start-up check declined; reported as not active.
-    std::uint64_t declined=0;
-    // The second word's: the exact square root on a processor without SSE4.1, and the war fronts with no weekly gate on.
-    std::uint64_t declined2=0;
+    // Declines (counted in `declined` and `declined2`): the war fronts with no weekly gate on, the modifier coalescing
+    // without its gate, and below the exact square root on a processor without SSE4.1.
     if((config.features2&smt::bit(smt::Feature2::war_front_cadence)) && !war_front)
         declined2|=smt::bit(smt::Feature2::war_front_cadence);
     // C4 lives inside the gate's hook: without the gate, or without readable site offsets, it stays off.
@@ -1680,10 +1702,34 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(!smt::install_phase_clock(base,build->phase_map,&clock_day,&clock_file,&smt::append_dll_log,clock)) {
             declined2|=smt::bit(smt::Feature2::phase_clock);
         } else if(!smt::apply_phase_clock_sites()) {
-            smt::append_dll_log("phase_clock: its call sites could not be written; only the entry spans run");
+            smt::append_dll_log("phase_clock: its call sites could not be written");
+            declined2|=smt::bit(smt::Feature2::phase_clock);
         } else {
             clock_sites_written=true;
         }
+    }
+    // All or nothing (docs/DIRECTION.md): a requested feature that declined turns the whole extension off here, before
+    // any hook is enabled. The patches written above go back, the queued hooks are never applied, and the threads that
+    // read ahead or sample stop. The loader then tells the player the extension is off.
+    if(declined || declined2) {
+        char names[900];
+        name_features({declined,declined2},names,sizeof names);
+        char line[1000];
+        std::snprintf(line,sizeof line,"start-up: %s could not start, so the whole extension stays off",names);
+        smt::append_dll_log(line);
+        MH_QueueDisableHook(MH_ALL_HOOKS);
+        if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
+        if(calls_redirected) calls_redirected=!smt::apply_call_redirects(call_redirects,call_redirect_count,true);
+        if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
+        if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
+        if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
+        if(isqrt_written) isqrt_written=!smt::apply_live_patches(isqrt_patches,isqrt_count,true);
+        if(save_sections_written) save_sections_written=!smt::apply_save_sections(true);
+        if(clock_sites_written) clock_sites_written=!smt::apply_phase_clock_sites(true);
+        smt::stop_asset_read_ahead();
+        smt::stop_script_sampler();
+        InterlockedExchange(&initialization,0);
+        return smt::incomplete_feature_set;
     }
     if(MH_ApplyQueued()!=MH_OK) {
         // Attempt to disable partial activation, retain every trampoline and the DLL.
@@ -1719,7 +1765,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         latch_base=base;
         latch_build=build;
         if(!smt::start_multiplayer_latch({&latch_read,&latch_shut_down,nullptr})) {
-            for(unsigned attempt=0;attempt<50 && !latch_shut_down(nullptr);++attempt) Sleep(10);
+            shut_down_retried();
             return smt::system_error;
         }
     }
@@ -1736,6 +1782,29 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_MultiplayerState(void*) {
     auto* base=reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr));
     if(!expected_routine(base,build->multiplayer.routine)) return static_cast<DWORD>(smt::MultiplayerState::unknown);
     return static_cast<DWORD>(smt::read_multiplayer(base,build->multiplayer));
+}
+
+// The stable release's start, called by a loader built without a settings file: the feature set this game build's
+// manifest fixes (BuildAdapter::stable_features), and no stellaris_mt.ini, so every section keeps its defaults. An
+// unknown build starts nothing (unsupported_build); a build without a stable set starts nothing (unavailable_feature).
+// Otherwise it is SMT_Initialize with that set, all or nothing.
+extern "C" __declspec(dllexport) DWORD WINAPI SMT_InitializeStable(void*) {
+    const smt::BuildAdapter* build=smt::supported_host();
+    if(!build) return smt::unsupported_build;
+    if(!build->stable_features && !build->stable_features2) return smt::unavailable_feature;
+    smt::ignore_dll_settings();
+    smt::StartConfig config;
+    config.features=build->stable_features;
+    config.features2=build->stable_features2;
+    return SMT_Initialize(&config);
+}
+
+// Turns every feature off, as a multiplayer session does: the loader's last resort when a start reports success but
+// fewer features than it asked for. 1 when everything is off, 0 when nothing was started.
+extern "C" __declspec(dllexport) DWORD WINAPI SMT_TurnOff(void*) {
+    if(!latch_build) return 0;
+    shut_down_retried();
+    return InterlockedCompareExchange64(&active_features,0,0)==0 && InterlockedCompareExchange64(&active_features2,0,0)==0;
 }
 
 // The first-word features hooked in this process. A thread routine returns 32 bits, so the whole 64-bit word is written to

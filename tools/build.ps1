@@ -3,7 +3,10 @@ param(
     # Every binary and object goes here. A separate folder leaves a build under live test untouched.
     [string]$OutputDirectory = "$PSScriptRoot\..\build",
     # The build whose release defaults go into the output folder's stellaris_mt.ini.
-    [string]$ReleaseBuildId = '4_6_0_6b23d65a'
+    [string]$ReleaseBuildId = '4_6_0_6b23d65a',
+    # The stable release's loader: winmm.dll built with SMT_STABLE reads no settings file and starts the fixed set of the
+    # game's build (docs/DIRECTION.md, All or nothing). winmm_stable.dll is built either way, for the loader test.
+    [switch]$Stable
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = (Resolve-Path -LiteralPath "$PSScriptRoot\..").Path
@@ -280,8 +283,12 @@ if ($LASTEXITCODE -ne 0) { throw 'Sitting kit stand-in game build failed' }
 # Delivery (I4): the loader (winmm.dll), the installer (smt_install.exe) that carries it and the DLL, and
 # their tests. The loader and the installer embed VERSION; the loader starts only a DLL of the same version.
 $versionDefine = "-DSMT_VERSION=$version"
-& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -shared $versionDefine -I "$projectRoot\src" "$projectRoot\src\loader\winmm_proxy.cpp" "$projectRoot\src\settings_file.cpp" "$projectRoot\src\loader\winmm.def" -o "$out\winmm.dll"
+$loaderDefines = @($versionDefine)
+if ($Stable) { $loaderDefines += '-DSMT_STABLE=1' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -shared @loaderDefines -I "$projectRoot\src" "$projectRoot\src\loader\winmm_proxy.cpp" "$projectRoot\src\settings_file.cpp" "$projectRoot\src\loader\winmm.def" -o "$out\winmm.dll"
 if ($LASTEXITCODE -ne 0) { throw 'Loader build failed' }
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -shared $versionDefine -DSMT_STABLE=1 -I "$projectRoot\src" "$projectRoot\src\loader\winmm_proxy.cpp" "$projectRoot\src\settings_file.cpp" "$projectRoot\src\loader\winmm.def" -o "$out\winmm_stable.dll"
+if ($LASTEXITCODE -ne 0) { throw 'Stable loader build failed' }
 $installerPayload = Join-Path $out 'installer_payload.rc'
 $versionParts = ($version.Split('.') + @('0','0')) | Select-Object -First 4
 @(

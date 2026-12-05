@@ -38,7 +38,11 @@ void append_dll_file_line(const wchar_t* file_name, const char* line) noexcept {
     CloseHandle(file);
 }
 
-bool read_dll_settings(std::string& text) noexcept { return read_dll_file(L"stellaris_mt.ini", text, 65536); }
+namespace { bool settings_ignored = false; }
+void ignore_dll_settings() noexcept { settings_ignored = true; }
+bool read_dll_settings(std::string& text) noexcept {
+    return !settings_ignored && read_dll_file(L"stellaris_mt.ini", text, 65536);
+}
 
 bool read_dll_file(const wchar_t* file_name, std::string& text, std::size_t limit) noexcept {
     wchar_t path[MAX_PATH];

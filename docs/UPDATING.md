@@ -1,9 +1,16 @@
 # Updating Stellaris Multithreading to a new Stellaris build
 
-Stellaris updates often. The extension checks the exact `stellaris.exe` it is loaded into, and on a build it does not
-know it switches every feature off: the game runs normally, only without the speedup. This guide is how anyone, for
-example someone who forked this repository, ports the extension to the new build. Most of the work is one command and a
-review of what it reports.
+Stellaris updates often. The extension checks the exact `stellaris.exe` it is loaded into. On a build it does not know
+it starts nothing, and the player sees one warning at launch saying the extension is off: the game runs normally, only
+without the speedup. The same happens when any feature it was asked to start cannot start: all of it runs, or none.
+Nothing ports on its own and nothing watches for updates; the owner decides whether to revert the game or port the
+extension. This guide is how anyone, for example someone who forked this repository, ports the extension to the new
+build. Most of the work is one command and a review of what it reports.
+
+**The stable set.** A ported build's manifest also names its `stable` list: the features a stable release starts on
+that build (`SMT_InitializeStable`, with no settings file). A build without the list is refused by the stable loader
+(`tools/build.ps1 -Stable`), so a port adds it once the build's bench has passed, with the same features as the build
+before unless the bench says otherwise.
 
 [`VERSION_MAINTENANCE.md`](../VERSION_MAINTENANCE.md) holds the background: why addresses are never copied blindly, the
 build-adapter design, and the record of every build ported so far.

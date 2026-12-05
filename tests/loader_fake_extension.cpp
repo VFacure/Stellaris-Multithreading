@@ -2,7 +2,9 @@
 // that the host's entry point and its WinMain hold their own bytes (the loader's jump removed) when the extension starts.
 // Like the real DLL, it allocates through the host as it starts (Host_Allocate, in
 // tests/loader_msvc_host.cpp): started before the host's runtime, that faults in RtlAllocateHeap (backlog I10).
-// SMT_FAKE_VERSION in the environment makes it report another version.
+// SMT_FAKE_VERSION in the environment makes it report another version, SMT_FAKE_STATUS makes SMT_Initialize return that
+// status, and SMT_FAKE_PARTIAL makes it report one feature fewer than it was asked for. SMT_InitializeStable starts a
+// fixed set (weekly_ai and tick_batch) and SMT_TurnOff turns everything off; each writes a log line saying so.
 // As it starts it writes one line to stellaris_mt.log through the real DLL's writer (dll_files.cpp), as the real
 // extension writes its start-up lines, while the loader still holds the log.
 #define WIN32_LEAN_AND_MEAN
@@ -88,11 +90,25 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         state.allocated=block!=nullptr;
         if(block) release(block);
     }
-    return smt::ok;
+    const char* forced=std::getenv("SMT_FAKE_STATUS");
+    return forced?static_cast<DWORD>(std::atoi(forced)):static_cast<DWORD>(smt::ok);
+}
+extern "C" __declspec(dllexport) DWORD WINAPI SMT_InitializeStable(void*) {
+    smt::append_dll_log("fake extension: the stable start, its fixed set");
+    smt::StartConfig config;
+    config.features=smt::weekly_ai|smt::tick_batch;
+    return SMT_Initialize(&config);
+}
+extern "C" __declspec(dllexport) DWORD WINAPI SMT_TurnOff(void*) {
+    smt::append_dll_log("fake extension: everything turned off");
+    state.features=0;
+    state.features2=0;
+    return 1;
 }
 extern "C" __declspec(dllexport) DWORD WINAPI SMT_ActiveFeatures(void* mask) {
-    std::memcpy(mask,&state.features,sizeof(state.features));
-    return state.features!=0;
+    const unsigned long long active=std::getenv("SMT_FAKE_PARTIAL")?state.features&(state.features-1):state.features;
+    std::memcpy(mask,&active,sizeof(active));
+    return active!=0;
 }
 extern "C" __declspec(dllexport) DWORD WINAPI SMT_ActiveFeatures2(void* mask) {
     std::memcpy(mask,&state.features2,sizeof(state.features2));

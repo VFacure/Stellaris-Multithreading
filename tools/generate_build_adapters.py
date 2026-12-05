@@ -2835,6 +2835,20 @@ def guard_literal(manifest):
             f'{guard["global_rva"]},{guard["flag_offset"]}}}')
 
 
+def stable_lines(manifest, mask):
+    """The stable release's set (the manifest's `stable` list) as the adapter's last two words; none without a list."""
+    if 'stable' not in manifest:
+        return []
+    value = 0
+    for name in manifest['stable']['features']:
+        if name not in FEATURES:
+            raise SystemExit(f"{manifest['build_id']}.stable: unknown feature {name}")
+        if not mask & FEATURES[name]:
+            raise SystemExit(f"{manifest['build_id']}.stable: {name} is not qualified on this build")
+        value |= FEATURES[name]
+    return [f'    ,{value & WORD_MASK:#x}ull,{value >> WORD_BITS:#x}ull']
+
+
 def adapter_header(manifest, mask):
     build = manifest['build_id']
     ident = 'build_' + build
@@ -2966,7 +2980,7 @@ def adapter_header(manifest, mask):
               f'    {grain},',
               f'    {strike_craft_skip_literal(manifest, mask)},',
               f'    {fleet_prefetch_literal(manifest, mask)}',
-              '};', '}']
+              *stable_lines(manifest, mask), '};', '}']
     return ident, '\n'.join(lines) + '\n'
 
 

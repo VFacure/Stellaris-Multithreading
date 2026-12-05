@@ -838,6 +838,9 @@ struct BuildAdapter {
     StrikeCraftSkipLayout strike_craft_skip;
     // Fleet prefetch (FleetPrefetchLayout above).
     FleetPrefetchLayout fleet_prefetch;
+    // The stable release's fixed feature set for this build (the manifest's `stable` list; both words zero when the
+    // build has none): what SMT_InitializeStable starts, with no settings file. Last, after every feature's layout.
+    std::uint64_t stable_features=0, stable_features2=0;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

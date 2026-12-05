@@ -48,7 +48,8 @@ bool sha256_file(const wchar_t* path, char (&hex)[65]) noexcept {
     if(ok) ok=h.finish(hex);
     CloseHandle(file); return ok;
 }
-const BuildAdapter* supported_host() noexcept {
+namespace {
+const BuildAdapter* look_up_host() noexcept {
     wchar_t path[32768];
     DWORD n=GetModuleFileNameW(nullptr,path,32768);
     if(!n || n>=32768) return nullptr;
@@ -63,6 +64,12 @@ const BuildAdapter* supported_host() noexcept {
     const bool identical=nt->Signature==IMAGE_NT_SIGNATURE && nt->FileHeader.Machine==IMAGE_FILE_MACHINE_AMD64 &&
                          nt->OptionalHeader.SizeOfImage==build->image_size && nt->FileHeader.TimeDateStamp==build->image_timestamp;
     return identical?build:nullptr;
+}
+}
+// The executable does not change while the process runs, so its hash is taken once.
+const BuildAdapter* supported_host() noexcept {
+    static const BuildAdapter* const host=look_up_host();
+    return host;
 }
 bool executable_range(const void* address,std::size_t size) noexcept {
     MEMORY_BASIC_INFORMATION info{};

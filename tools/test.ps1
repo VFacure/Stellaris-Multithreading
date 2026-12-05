@@ -12,6 +12,8 @@ $ErrorActionPreference = 'Stop'
 # The fixture tests name engine addresses as 4.6.0 has them; on a later build tests/relocated_routine.hpp finds each one's
 # place through tests/ported_addresses.generated.hpp, keyed by this build id.
 $env:SMT_TEST_BUILD = $BuildId
+# The loader's warning when the extension stays off goes to this file in the suites, never to a window (winmm_proxy.cpp).
+$env:SMT_WARNING_FILE = Join-Path ([IO.Path]::GetTempPath()) "smt_suite_warnings_$PID.txt"
 $projectRoot = (Resolve-Path -LiteralPath "$PSScriptRoot\..").Path
 $out = (Resolve-Path -LiteralPath $BuildDirectory).Path
 # The reviewed manifest decides which feature tests apply to this build.
@@ -297,12 +299,13 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'log rotation: the script log moves whole to one previous file at its limit and starts empty' "$out\log_rotation_test.exe" @()
     Invoke-RecordedTest 'multiplayer latch: single-player idle, multiplayer or unknown shuts every feature off once' "$out\multiplayer_latch_test.exe" @()
     Invoke-RecordedTest 'installer: refusals, install, upgrade, rollback, uninstall, foreign files, undone failures (fake game folder)' "$out\installer_test.exe" @()
-    Invoke-RecordedTest 'loader: forwards every winmm export, starts the chosen features at WinMain after the C runtime (a stand-in that starts like the game), keeps the extension''s start-up log lines whole, refusals and unknown starts start nothing' "$out\loader_test.exe" @("$out\winmm.dll")
+    Invoke-RecordedTest 'loader: forwards every winmm export, starts the chosen features at WinMain after the C runtime (a stand-in that starts like the game), keeps the extension''s start-up log lines whole, refusals and unknown starts start nothing and warn the player (to a file here, never a window), a refused or partial start warns and leaves everything off, the stable loader starts the build''s fixed set without reading the settings file, refusals and unknown starts start nothing' "$out\loader_test.exe" @("$out\winmm.dll")
     Invoke-RecordedTest 'thread stacks: with the built loader and extension loaded, threads with 16, 64 and 128 KB stacks start and end (every DLL entry point runs on a new thread first)' "$out\thread_stack_test.exe" @("$out\winmm.dll", "$out\stellaris_mt.dll")
     # The loader's start (I10): the finder on the real game's start-up bytes, from tools\loader_start.py --fixture.
     if (Test-Path -LiteralPath "$FixtureDirectory\loader_start.bin") {
         Invoke-RecordedTest 'loader start: the finder answers the game''s WinMain from its entry point, and 0 for every broken rule' "$out\game_start_test.exe" @($BuildId, "$FixtureDirectory\loader_start.bin")
         Invoke-RecordedTest 'loader start: SMT_Initialize refuses before the game''s C runtime (runtime_not_started), on the proved heap global' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_loader_start.py", $FixtureDirectory)
+        Invoke-RecordedTest 'all or nothing: every decline in SMT_Initialize is counted before its hooks are enabled, the check puts back everything the hook-error path puts back, the stable start reads no settings file' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_all_or_nothing.py")
     }
     Invoke-RecordedTest 'installer command line: carries the built loader and DLL, refusals change nothing' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_installer_cli.py", "$out\smt_install.exe")
     $report.status='passed'

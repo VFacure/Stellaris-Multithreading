@@ -119,8 +119,9 @@ def render() -> str:
         old = manifests[BUILDS[1]]["features"].get(name, {}).get("state", "absent")
         summary = ORIGINAL_SUMMARIES.get(name) or first_sentence(notes.get(name) or feature.get("note", ""))
         summary = summary[:1].upper() + summary[1:]
+        stable = "yes" if name in release.get("stable", {}).get("features", []) else "no"
         rows.append((word, value, f"| `{name}` | {word} | {value.bit_length() - 1} | {default} | {owner(word, value)} | "
-                     f"{feature.get('state')} | {old} | {', '.join(f'`{g}`' for g in groups)} | {summary} |"))
+                     f"{feature.get('state')} | {old} | {', '.join(f'`{g}`' for g in groups)} | {summary} | {stable} |"))
     if missing:
         raise SystemExit(f"no recorded test group for: {', '.join(missing)}")
     rows.sort()
@@ -146,8 +147,12 @@ def render() -> str:
         "bit is the power of two inside its word. The lane column names the work lane that built the feature. The test group is the recorded test of",
         "`tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.",
         "",
-        "| Feature | Word | Bit | Default | Lane | 4.6.0 | 4.4.6 | Test group | What it does |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "**The stable set** is the manifest's `stable` list for each build: the features a stable release starts, all of them",
+        "or none, with no settings file (`SMT_InitializeStable`; docs/DIRECTION.md, All or nothing). The last column says",
+        "whether a feature is in it on 4.6.0.",
+        "",
+        "| Feature | Word | Bit | Default | Lane | 4.6.0 | 4.4.6 | Test group | What it does | Stable |",
+        "|---|---|---|---|---|---|---|---|---|---|",
         *[r for _, _, r in rows],
         "",
     ]

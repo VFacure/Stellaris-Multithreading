@@ -319,7 +319,11 @@ enum Status : std::uint32_t {
     multiplayer_session=8,
     // The game's C runtime has not started: its heap handle is still null, so a feature that calls the game as it
     // starts would fault (backlog I10). Nothing is hooked. A loader starts the DLL at WinMain, after the runtime.
-    runtime_not_started=9
+    runtime_not_started=9,
+    // A requested feature declined or could not start (a prerequisite off, a processor without the instructions it
+    // needs, the clock unable to place its spans). All or nothing: every patch already written is put back and no hook
+    // is enabled, so the whole extension stays off (docs/DIRECTION.md, All or nothing).
+    incomplete_feature_set=10
 };
 // The start-up contract between a loader and the DLL. `size` is its version: SMT_Initialize reads `magic` and `size`
 // first and refuses any other size, so a loader and a DLL built around different layouts refuse each other

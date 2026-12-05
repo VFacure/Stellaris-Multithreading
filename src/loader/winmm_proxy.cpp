@@ -20,6 +20,13 @@
 // feature out of a multiplayer session opened later (multiplayer_latch.hpp). Each start writes one
 // short stellaris_mt.log beside this file, replacing the last one. A missing or invalid file, an unknown build, a game
 // start this file does not recognise, or any refusal leaves the game running unmodified.
+//
+// All or nothing (docs/DIRECTION.md). Whenever the extension stays off, the player is told once, at launch, in one
+// warning box (the one window the owner asked for): an unknown game build, a feature that could not start (the DLL
+// then starts none), a missing or mismatched file. A start that reports success with fewer features than were asked
+// for is turned off whole. Built with SMT_STABLE (tools/build.ps1 -Stable), the loader reads no settings file: it
+// starts the fixed set of the game's build (SMT_InitializeStable). The suites set SMT_WARNING_FILE, and the warning's
+// text then goes to that file instead of a window.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "smt_api.hpp"
@@ -39,7 +46,9 @@
 namespace {
 constexpr char loader_version[]=SMT_STRINGIZE(SMT_VERSION);
 constexpr std::size_t jump_size=smt::game_start_jump_size;  // jmp qword ptr [rip+0] ; dq target
+#ifndef SMT_STABLE
 constexpr DWORD max_settings_bytes=65536;
+#endif
 // WinMain(HINSTANCE, HINSTANCE, LPSTR, int): four register arguments, an int result. game_main forwards all four
 // registers unchanged, whatever their types.
 using GameMain=std::uintptr_t (*)(std::uintptr_t,std::uintptr_t,std::uintptr_t,std::uintptr_t);
@@ -119,10 +128,54 @@ const char* status_name(DWORD status) {
     case smt::unavailable_feature: return "a chosen feature is not available on this build";
     case smt::multiplayer_session: return "multiplayer session";
     case smt::runtime_not_started: return "the game's C runtime has not started";
+    case smt::incomplete_feature_set: return "a requested feature could not start, so none started";
     default: return "unknown status";
     }
 }
 
+std::wstring wide(const char* text) {
+    const int n=MultiByteToWideChar(CP_UTF8,0,text,-1,nullptr,0);
+    std::wstring out(n>0?n:0,L'\0');
+    if(n>0) MultiByteToWideChar(CP_UTF8,0,text,-1,out.data(),n);
+    if(!out.empty() && out.back()==L'\0') out.pop_back();
+    return out;
+}
+
+// The player's warning: the extension is off, and why, once at launch. SMT_WARNING_FILE (set by the suites) sends the
+// text to that file instead, so no test ever opens a window.
+void warn_player(const char* reason) {
+    std::wstring text=L"Stellaris Multithreading is off: ";
+    text+=wide(reason);
+    text+=L".\r\n\r\nThe game runs without it. stellaris_mt.log beside the game says more.";
+    std::wstring sink(1024,L'\0');
+    const DWORD n=GetEnvironmentVariableW(L"SMT_WARNING_FILE",sink.data(),static_cast<DWORD>(sink.size()));
+    if(n && n<sink.size()) {
+        sink.resize(n);
+        const HANDLE file=CreateFileW(sink.c_str(),FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_ALWAYS,
+                                      FILE_ATTRIBUTE_NORMAL,nullptr);
+        if(file!=INVALID_HANDLE_VALUE) {
+            const std::string line=utf8(text)+"\r\n";
+            DWORD written=0;
+            WriteFile(file,line.data(),static_cast<DWORD>(line.size()),&written,nullptr);
+            CloseHandle(file);
+        }
+        return;
+    }
+    MessageBoxW(nullptr,text.c_str(),L"Stellaris Multithreading",MB_OK|MB_ICONWARNING|MB_SETFOREGROUND|MB_TOPMOST);
+}
+
+// What the warning says for a refused start.
+const char* player_reason(DWORD status) {
+    switch(status) {
+    case smt::unsupported_build: return "this version of the game is not one it was made for";
+    case smt::modified_code: return "the game's code is not the code it was made for";
+    case smt::incomplete_feature_set: return "not every part of it could start, so none of it runs";
+    case smt::multiplayer_session: return "it is for single-player games only";
+    default: return status_name(status);
+    }
+}
+
+#ifndef SMT_STABLE
 bool read_settings(const std::wstring& path, std::string& text, DWORD& error) {
     HANDLE file=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
     if(file==INVALID_HANDLE_VALUE) { error=GetLastError(); return false; }
@@ -137,42 +190,68 @@ bool read_settings(const std::wstring& path, std::string& text, DWORD& error) {
     CloseHandle(file);
     return ok;
 }
+#endif
 
 void start_extension(const std::wstring& folder, Log& log) {
     const std::wstring game=module_path(nullptr);
     log.line("Stellaris Multithreading loader %s",loader_version);
     log.line("game: %s",utf8(game).c_str());
+#ifdef SMT_STABLE
+    log.line("settings: none (a stable build starts the fixed set of the game's build)");
+#else
     std::string text;
     DWORD error=0;
     if(!read_settings(folder+L"stellaris_mt.ini",text,error)) {
         log.line("settings: stellaris_mt.ini cannot be read (error %lu); nothing started",error);
+        warn_player("its settings file, stellaris_mt.ini, cannot be read");
         return;
     }
     const auto settings=smt::parse_settings(text);
     if(!settings.valid) {
         log.line("settings: stellaris_mt.ini line %zu: %s; nothing started",settings.error_line,settings.error.c_str());
+        warn_player("its settings file, stellaris_mt.ini, is not valid");
         return;
     }
     const smt::FeatureSet started=smt::started_features(settings);
     log.line("settings: %sfeatures 0x%llx, second word 0x%llx",settings.profile_only?"profile only: ":"",
              static_cast<unsigned long long>(started.first),static_cast<unsigned long long>(started.second));
+#endif
     const std::wstring path=folder+L"stellaris_mt.dll";
     HMODULE extension=LoadLibraryExW(path.c_str(),nullptr,LOAD_WITH_ALTERED_SEARCH_PATH);
-    if(!extension) { log.line("extension: stellaris_mt.dll cannot be loaded (error %lu); nothing started",GetLastError()); return; }
+    if(!extension) {
+        log.line("extension: stellaris_mt.dll cannot be loaded (error %lu); nothing started",GetLastError());
+        warn_player("stellaris_mt.dll cannot be loaded");
+        return;
+    }
     const auto version=reinterpret_cast<VersionQuery>(reinterpret_cast<void*>(GetProcAddress(extension,"SMT_Version")));
     const char* found=version?version():nullptr;
     if(!found || std::strcmp(found,loader_version)!=0) {
         log.line("extension: stellaris_mt.dll is version %s, the loader is %s; nothing started",found?found:"(none)",loader_version);
+        warn_player("stellaris_mt.dll and winmm.dll come from different versions");
         FreeLibrary(extension);
         return;
     }
-    const auto start=reinterpret_cast<Exported>(reinterpret_cast<void*>(GetProcAddress(extension,"SMT_Initialize")));
-    if(!start) { log.line("extension: SMT_Initialize is missing; nothing started"); FreeLibrary(extension); return; }
+#ifdef SMT_STABLE
+    const char* entry="SMT_InitializeStable";
+#else
+    const char* entry="SMT_Initialize";
+#endif
+    const auto start=reinterpret_cast<Exported>(reinterpret_cast<void*>(GetProcAddress(extension,entry)));
+    if(!start) {
+        log.line("extension: %s is missing; nothing started",entry);
+        warn_player("stellaris_mt.dll is not complete");
+        FreeLibrary(extension);
+        return;
+    }
+    // From here the extension owns its module: on a hook error it keeps its trampolines, so it is never unloaded.
+#ifdef SMT_STABLE
+    const DWORD status=start(nullptr);
+#else
     smt::StartConfig config;
     config.features=started.first;
     config.features2=started.second;
-    // From here the extension owns its module: on a hook error it keeps its trampolines, so it is never unloaded.
     const DWORD status=start(&config);
+#endif
     std::uint64_t active=0,active2=0;
     if(const auto query=reinterpret_cast<Exported>(reinterpret_cast<void*>(GetProcAddress(extension,"SMT_ActiveFeatures"))))
         query(&active);
@@ -180,6 +259,17 @@ void start_extension(const std::wstring& folder, Log& log) {
         query(&active2);
     log.line("extension: status %lu (%s), active features 0x%llx, second word 0x%llx",status,status_name(status),
              static_cast<unsigned long long>(active),static_cast<unsigned long long>(active2));
+    if(status!=smt::ok) { warn_player(player_reason(status)); return; }
+#ifndef SMT_STABLE
+    if(active!=started.first || active2!=started.second) {
+        // The DLL starts all or nothing, so this is a defect: the whole extension goes off, and the player is told.
+        DWORD off=0;
+        if(const auto turn_off=reinterpret_cast<Exported>(reinterpret_cast<void*>(GetProcAddress(extension,"SMT_TurnOff"))))
+            off=turn_off(nullptr);
+        log.line("extension: fewer features started than were asked for; everything turned off (%s)",off?"done":"not confirmed");
+        warn_player(player_reason(smt::incomplete_feature_set));
+    }
+#endif
 }
 
 // The C runtime has started and calls WinMain; the bytes are back before WinMain runs.
@@ -228,6 +318,15 @@ bool arm_main_hook() {
 }
 }
 
+DWORD WINAPI warning_thread(void* reason) { warn_player(static_cast<const char*>(reason)); return 0; }
+
+// The warning from DllMain: no window under the loader lock, so the box comes from a thread once the lock is free; a
+// file sink (the suites') is written at once, with kernel32 calls only.
+void warn_player_soon(char* reason) {
+    if(GetEnvironmentVariableW(L"SMT_WARNING_FILE",nullptr,0)) { warn_player(reason); return; }
+    if(const HANDLE thread=CreateThread(nullptr,0,&warning_thread,reason,0,nullptr)) CloseHandle(thread);
+}
+
 // Kept out of DllMain: its path buffers take about 64 KB of stack, and DllMain runs on every new thread of the game
 // (DisableThreadLibraryCalls does not stop that for a DLL with TLS). A thread started with a small stack reservation
 // would overflow on entry if DllMain's own frame held them.
@@ -238,6 +337,8 @@ __attribute__((noinline)) void process_attach(HINSTANCE instance) {
         Log log(own_folder()+L"stellaris_mt.log");
         log.line("Stellaris Multithreading loader %s: the game's WinMain cannot be found from its entry point; nothing started",
                  loader_version);
+        static char reason[]="the game's start could not be found in its executable";
+        warn_player_soon(reason);
     }
 }
 

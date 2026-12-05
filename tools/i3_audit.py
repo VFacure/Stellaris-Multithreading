@@ -80,9 +80,12 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
     ("src/dll_files.cpp", "ReadFile"): (1, "reads stellaris_mt.ini (64 KB at most) and the texture read-ahead's list "
                                         "(8 MB at most)"),
     ("src/dll_files.cpp", "GetModuleFileNameW"): (1, "finds the DLL's own folder for those two files"),
-    ("src/loader/winmm_proxy.cpp", "CreateFileW"): (3, "reads stellaris_mt.ini; empties stellaris_mt.log, then appends to it"),
+    ("src/loader/winmm_proxy.cpp", "CreateFileW"): (4, "reads stellaris_mt.ini; empties stellaris_mt.log, then appends to it; "
+                                                   "appends the player's warning to the file SMT_WARNING_FILE names (the suites' "
+                                                   "sink, so no test opens a window; a player's start shows the box)"),
     ("src/loader/winmm_proxy.cpp", "ReadFile"): (1, "reads stellaris_mt.ini"),
-    ("src/loader/winmm_proxy.cpp", "WriteFile"): (1, "writes stellaris_mt.log, one short file per start"),
+    ("src/loader/winmm_proxy.cpp", "WriteFile"): (2, "writes stellaris_mt.log, one short file per start; the warning to the "
+                                                 "suites' sink"),
     ("src/loader/winmm_proxy.cpp", "GetModuleFileNameW"): (1, "module_path: finds its own folder and stellaris.exe's path"),
     ("src/loader/winmm_proxy.cpp", "LoadLibraryExW"): (1, "loads stellaris_mt.dll by full path"),
     ("src/inject.cpp", "GetModuleFileNameW"): (1, "names the module that holds LoadLibraryW, to find it in the game"),

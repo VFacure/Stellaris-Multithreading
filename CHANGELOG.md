@@ -76,6 +76,16 @@ All three are exact: the numbers are the engine's.
   and on the canon save the main thread never waits for them, so growing them as `engine_task_threads` grows the
   main group would gain nothing (`research/Offload Framework.md`, *Other pools sized from the cores*).
 
+- **All or nothing: the extension runs whole, or not at all, and says so.** On a game version it was not made for, or
+  when any feature it was asked to start cannot start (a prerequisite off, a processor without the instructions one
+  needs, the clock unable to place its spans), nothing of it stays on: every patch already written goes back before
+  any hook is enabled, and the player sees one warning at launch saying the extension is off and why. A missing or
+  mismatched file, or a settings file that cannot be read, warns the same way. Before, the game ran with whatever
+  subset started, and a player could believe the extension was on when it was not.
+- **A stable build reads no settings file.** `tools/build.ps1 -Stable` builds the loader that starts the fixed set
+  of the game's build (each build manifest's `stable` list: the canon bench's settings of run I, less the features cut
+  since) and ignores any `stellaris_mt.ini`; development builds keep the file for benches and tests.
+
 - **The engine's own parallel passes can use every hardware thread (`engine_task_threads`, on by default).** The
   engine sizes its worker pool from the processor's physical cores, so on a processor with two threads per core half
   of them never take part in its parallel passes: 4 of 8 threads on the reference machine. More than half of the

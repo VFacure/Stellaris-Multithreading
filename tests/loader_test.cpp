@@ -16,6 +16,11 @@
 // another name is left alone; the real extension refuses the stand-in game as an unknown build. In every case the host
 // runs to the end. A loader that starts the extension at the entry point (the I10 crash) fails here: the host dies with
 // an access violation in RtlAllocateHeap.
+//
+// All or nothing: whenever nothing is started, the player is warned (each case's warning goes to a file through
+// SMT_WARNING_FILE, so no window ever opens): a start that reports a refusal (an unknown build, a feature that could
+// not start) or fewer features than it was asked for (then turned off whole). The stable loader (winmm_stable.dll)
+// starts the build's fixed set through SMT_InitializeStable and never reads the settings file, even an invalid one.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "smt_api.hpp"
@@ -59,7 +64,7 @@ static void remove_tree(const std::wstring& folder) {
     RemoveDirectoryW(folder.c_str());
 }
 
-struct Run { DWORD exit=~0u; std::map<std::string,std::string> facts; std::string log; bool has_log=false; };
+struct Run { DWORD exit=~0u; std::map<std::string,std::string> facts; std::string log; bool has_log=false; std::string warning; };
 struct Case {
     const char* name;
     const wchar_t* host_name;      // what the stand-in game is called
@@ -67,6 +72,9 @@ struct Case {
     const char* settings;          // stellaris_mt.ini, or nullptr for none
     const char* fake_version;      // SMT_FAKE_VERSION, or nullptr
     const wchar_t* host=L"loader_msvc_host.exe";  // which stand-in game
+    const wchar_t* loader=L"winmm.dll";           // which loader becomes winmm.dll
+    const char* fake_status=nullptr;              // SMT_FAKE_STATUS, or nullptr
+    const char* fake_partial=nullptr;             // SMT_FAKE_PARTIAL, or nullptr
 };
 
 static Run run(const std::wstring& build,const std::wstring& root,const Case& c) {
@@ -74,10 +82,15 @@ static Run run(const std::wstring& build,const std::wstring& root,const Case& c)
     remove_tree(folder);
     CreateDirectoryW(folder.c_str(),nullptr);
     CopyFileW(join(build,c.host).c_str(),join(folder,c.host_name).c_str(),FALSE);
-    CopyFileW(join(build,L"winmm.dll").c_str(),join(folder,L"winmm.dll").c_str(),FALSE);
+    CopyFileW(join(build,c.loader).c_str(),join(folder,L"winmm.dll").c_str(),FALSE);
     if(c.extension) CopyFileW(join(build,c.extension).c_str(),join(folder,L"stellaris_mt.dll").c_str(),FALSE);
     if(c.settings) write(join(folder,L"stellaris_mt.ini"),c.settings);
     SetEnvironmentVariableA("SMT_FAKE_VERSION",c.fake_version);
+    SetEnvironmentVariableA("SMT_FAKE_STATUS",c.fake_status);
+    SetEnvironmentVariableA("SMT_FAKE_PARTIAL",c.fake_partial);
+    wchar_t stray[MAX_PATH];
+    GetEnvironmentVariableW(L"SMT_WARNING_FILE",stray,MAX_PATH);
+    SetEnvironmentVariableW(L"SMT_WARNING_FILE",join(folder,L"warning.txt").c_str());
     Run result;
     std::wstring command=L"\""+join(folder,c.host_name)+L"\"";
     STARTUPINFOW startup{}; startup.cb=sizeof(startup);
@@ -89,6 +102,10 @@ static Run run(const std::wstring& build,const std::wstring& root,const Case& c)
         CloseHandle(process.hProcess);
     }
     SetEnvironmentVariableA("SMT_FAKE_VERSION",nullptr);
+    SetEnvironmentVariableA("SMT_FAKE_STATUS",nullptr);
+    SetEnvironmentVariableA("SMT_FAKE_PARTIAL",nullptr);
+    SetEnvironmentVariableW(L"SMT_WARNING_FILE",stray);
+    result.warning=read(join(folder,L"warning.txt"));
     const std::string facts=read(join(folder,L"host_result.txt"));
     for(std::size_t at=0;at<facts.size();) {
         auto end=facts.find('\n',at);
@@ -150,6 +167,8 @@ int wmain(int argc,wchar_t** argv) {
     const std::wstring root=std::wstring(temp)+L"smt_loader_test_"+std::to_wstring(GetCurrentProcessId());
     remove_tree(root);
     CreateDirectoryW(root.c_str(),nullptr);
+    // No case may open the warning box: a case's own file is set around each run, this one everywhere else.
+    SetEnvironmentVariableW(L"SMT_WARNING_FILE",join(root,L"stray_warnings.txt").c_str());
 
     check_forwarders(build);
 
@@ -168,6 +187,7 @@ int wmain(int argc,wchar_t** argv) {
     check(started.facts["main_restored"]=="1","WinMain holds its own bytes when the extension starts");
     check(started.facts["arguments_forwarded"]=="1","WinMain gets the runtime's own arguments through the loader");
     check(logged(started,"status 0 (ok)") && logged(started,"loader " SMT_STRINGIZE(SMT_VERSION)),"the log names the version and the status:\n"+started.log);
+    check(started.warning.empty(),"no warning when every feature starts:\n"+started.warning);
     {
         // The extension writes its start-up lines while the loader holds the log: each must stay whole, after the
         // loader's settings line and before its status line, not dropped and not overwritten by the loader's next line.
@@ -178,39 +198,79 @@ int wmain(int argc,wchar_t** argv) {
               "the extension's start-up line stays whole in the log, between the loader's settings and status lines:\n"+started.log);
     }
 
-    const struct { Case c; const char* log; const char* why; } refusals[]={
-        {{"no_settings",L"stellaris.exe",L"loader_fake_extension.dll",nullptr,nullptr},"stellaris_mt.ini cannot be read (error 2); nothing started","no settings file"},
+    const struct { Case c; const char* log; const char* why; const char* warned; } refusals[]={
+        {{"no_settings",L"stellaris.exe",L"loader_fake_extension.dll",nullptr,nullptr},"stellaris_mt.ini cannot be read (error 2); nothing started","no settings file",
+         "Stellaris Multithreading is off: its settings file, stellaris_mt.ini, cannot be read."},
         {{"bad_settings",L"stellaris.exe",L"loader_fake_extension.dll","[features]\r\nweekly_ai = on\r\nweekly_aj = on\r\n",nullptr},
-         "line 3: unknown feature 'weekly_aj'; nothing started","an invalid settings file"},
-        {{"no_extension",L"stellaris.exe",nullptr,chosen,nullptr},"cannot be loaded","no extension"},
-        {{"other_version",L"stellaris.exe",L"loader_fake_extension.dll",chosen,"0.00"},"version 0.00, the loader is","an extension of another version"}};
+         "line 3: unknown feature 'weekly_aj'; nothing started","an invalid settings file","is off: its settings file, stellaris_mt.ini, is not valid."},
+        {{"no_extension",L"stellaris.exe",nullptr,chosen,nullptr},"cannot be loaded","no extension","is off: stellaris_mt.dll cannot be loaded."},
+        {{"other_version",L"stellaris.exe",L"loader_fake_extension.dll",chosen,"0.00"},"version 0.00, the loader is","an extension of another version",
+         "is off: stellaris_mt.dll and winmm.dll come from different versions."}};
     for(const auto& refusal:refusals) {
         auto result=run(build,root,refusal.c);
         check(result.exit==0 && result.facts["host_main_ran"]=="1",std::string("the host runs to the end with ")+refusal.why);
         check(result.facts["started"]!="1",std::string("nothing is started with ")+refusal.why);
         check(logged(result,refusal.log),std::string("the log says why for ")+refusal.why+":\n"+result.log);
+        check(result.warning.find(refusal.warned)!=std::string::npos && result.warning.find("The game runs without it.")!=std::string::npos,
+              std::string("the player is warned once for ")+refusal.why+":\n"+result.warning);
     }
+
+    // A start the extension refuses because a requested feature could not start (all or nothing): the player is warned.
+    auto incomplete=run(build,root,{"incomplete",L"stellaris.exe",L"loader_fake_extension.dll",chosen,nullptr,L"loader_msvc_host.exe",L"winmm.dll","10"});
+    check(incomplete.exit==0 && incomplete.facts["host_main_ran"]=="1" &&
+              logged(incomplete,"status 10 (a requested feature could not start, so none started)"),
+          "a start refused for a feature that could not start is logged:\n"+incomplete.log);
+    check(incomplete.warning.find("is off: not every part of it could start, so none of it runs.")!=std::string::npos,
+          "the player is warned when a feature could not start:\n"+incomplete.warning);
+
+    // A start that reports success with fewer features than were asked for is turned off whole, and the player is warned.
+    auto partial=run(build,root,{"partial",L"stellaris.exe",L"loader_fake_extension.dll",chosen,nullptr,L"loader_msvc_host.exe",L"winmm.dll",nullptr,"1"});
+    check(partial.exit==0 && partial.facts["host_main_ran"]=="1","the host runs to the end after a partial start");
+    check(logged(partial,"fewer features started than were asked for; everything turned off (done)") &&
+              logged(partial,"fake extension: everything turned off") && partial.facts["features"]=="0",
+          "a partial start is turned off whole:\n"+partial.log);
+    check(partial.warning.find("is off: not every part of it could start, so none of it runs.")!=std::string::npos,
+          "the player is warned after a partial start:\n"+partial.warning);
+
+    // The stable loader reads no settings file (this one is invalid) and starts the build's fixed set.
+    auto stable=run(build,root,{"stable",L"stellaris.exe",L"loader_fake_extension.dll","[features]\r\nnot_a_feature = on\r\n",nullptr,
+                                L"loader_msvc_host.exe",L"winmm_stable.dll"});
+    check(stable.exit==0 && stable.facts["started"]=="1" && logged(stable,"settings: none (a stable build starts the fixed set of the game's build)") &&
+              logged(stable,"fake extension: the stable start, its fixed set") && logged(stable,"status 0 (ok)"),
+          "the stable loader starts the fixed set without the settings file:\n"+stable.log);
+    check(stable.facts["features"]==std::to_string(smt::weekly_ai|smt::tick_batch) && stable.warning.empty(),
+          "the stable start gets exactly the build's set, with no warning ("+stable.facts["features"]+")");
+    auto stable_real=run(build,root,{"stable_real",L"stellaris.exe",L"stellaris_mt.dll",nullptr,nullptr,L"loader_msvc_host.exe",L"winmm_stable.dll"});
+    check(logged(stable_real,"status 2 (unsupported game build)") &&
+              stable_real.warning.find("is off: this version of the game is not one it was made for.")!=std::string::npos,
+          "the stable loader with the real extension refuses the stand-in game and warns:\n"+stable_real.log+stable_real.warning);
 
     // A start without the runtime stub's shape (this host has the MinGW runtime's): nothing starts, the log says why.
     auto unknown_start=run(build,root,{"unknown_start",L"stellaris.exe",L"loader_fake_extension.dll",chosen,nullptr,L"loader_host.exe"});
     check(unknown_start.exit==0 && unknown_start.facts["host_main_ran"]=="1","the host runs to the end with a start the loader does not know");
     check(unknown_start.facts["extension_loaded"]=="0" && logged(unknown_start,"WinMain cannot be found from its entry point; nothing started"),
           "a start the loader does not know starts nothing:\n"+unknown_start.log);
+    check(unknown_start.warning.find("is off: the game's start could not be found in its executable.")!=std::string::npos,
+          "a start the loader does not know warns the player:\n"+unknown_start.warning);
 
     auto other=run(build,root,{"other_host",L"dowser.exe",L"loader_fake_extension.dll",chosen,nullptr});
     check(other.exit==0 && other.facts["host_main_ran"]=="1" && other.facts["winmm_from_host_folder"]=="1","a host with another name still gets winmm");
-    check(other.facts["extension_loaded"]=="0" && !other.has_log,"a host with another name is left alone (no extension, no log)");
+    check(other.facts["extension_loaded"]=="0" && !other.has_log && other.warning.empty(),"a host with another name is left alone (no extension, no log, no warning)");
 
     auto real=run(build,root,{"real_extension",L"stellaris.exe",L"stellaris_mt.dll",chosen,nullptr});
     check(real.exit==0 && real.facts["host_main_ran"]=="1","the host runs to the end with the real extension");
     check(logged(real,"status 2 (unsupported game build), active features 0x0, second word 0x0"),"the real extension refuses the stand-in game:\n"+real.log);
+    check(real.warning.find("is off: this version of the game is not one it was made for.")!=std::string::npos,
+          "an unknown game build warns the player:\n"+real.warning);
     // A settings file cannot start an injector-only feature: the reader refuses the name, so nothing is started.
     auto injector_only=run(build,root,{"injector_only",L"stellaris.exe",L"loader_fake_extension.dll","[features]\r\ncountry_write_watch = on\r\n",nullptr});
     check(injector_only.facts["started"]!="1" && logged(injector_only,"is started by the injector only; nothing started"),
           "an injector-only feature in the settings file starts nothing:\n"+injector_only.log);
+    check(injector_only.warning.find("is not valid")!=std::string::npos,"an injector-only feature in the settings file warns");
+    check(read(join(root,L"stray_warnings.txt")).empty(),"no warning outside the cases");
 
     remove_tree(root);
     if(failures) return 1;
-    std::printf("loader: starts at WinMain after the C runtime with the chosen features; refusals and unknown starts start nothing; other hosts untouched; real extension refuses an unknown build\n");
+    std::printf("loader: starts at WinMain after the C runtime with the chosen features; refusals and unknown starts start nothing and warn; a partial start is turned off whole; the stable loader starts the build's set without the settings file; other hosts untouched; real extension refuses an unknown build\n");
     return 0;
 }

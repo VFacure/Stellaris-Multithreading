@@ -47,6 +47,8 @@ removed a file, add the exclusion first, then copy the file back from the zip.
 
 Each time the game starts, the loader writes a short `stellaris_mt.log` next to `stellaris.exe`. Its `extension:` line
 says `status 0 (ok)` when the speed-up is running. Any other status means it stayed off, and the game is running unmodified.
+
+**All or nothing.** If the game is a version the extension was not made for, or any part of it cannot start, none of it runs and a warning at launch says so.
 For example, `unsupported game build` means your Stellaris version is not the one above.
 
 ## Uninstall
