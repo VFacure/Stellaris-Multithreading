@@ -27,7 +27,10 @@ using CalcCanMoveTo = bool (*)(const void* manager, const void* target, void* ai
 extern CalcCanMoveTo original_calc_can_move_to;
 bool calc_can_move_to_entry(const void* manager, const void* target, void* ai_cache, void* reason);
 
+// Since start-up: GUI calls answered from the cache, GUI calls computed by the engine, every call passed to the engine,
+// and of those the calls from a reviewed GUI site (the feature's own chances it could not take).
 std::uint64_t cursor_path_cache_kept() noexcept;
 std::uint64_t cursor_path_cache_computed() noexcept;
 std::uint64_t cursor_path_cache_passed() noexcept;
+std::uint64_t cursor_path_cache_gui_passed() noexcept;
 }

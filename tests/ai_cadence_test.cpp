@@ -14,7 +14,8 @@
 //    routine (the country's own table and the diplomacy store) and both directions. met_a_human() must equal the
 //    test's own reading of the flags for every country; an unmet AI plans on one day of every 30 (index mod 30), a met
 //    one on one of every 7, an AI at war and a human every day. The decision is fixed for the day: a first contact
-//    made in the evening counts from the next day. With no human, or with the feature off, everyone keeps the week.
+//    made in the evening counts from the next day. With no human (observer play) every AI is unmet, those with
+//    communications too, and plans once in 30 days; with the feature off everyone keeps the week.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "build_adapter.hpp"
@@ -373,11 +374,24 @@ int main(int argc, char** argv) {
     check(smt::met_a_human(world.countries[late].data()), "met from the next day");
     tables[late][0] &= ~bit;
 
-    // No human in the game: everyone keeps the week.
+    // No human in the game (observer play): nobody to meet, so every AI is unmet, those with communications too.
     for (auto h : humans) { const std::int32_t zero = 0; std::memcpy(world.countries[h].data() + w.human_players_offset, &zero, 4); }
-    set_day(contact_day + 3);
+    const std::int32_t observed = contact_day + 3;
+    set_day(observed);
+    std::uint32_t had_contact = 0;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        check(!smt::met_a_human(world.countries[i].data()) && smt::ai_cadence_days(world.countries[i].data()) == 30,
+              "observer play: every AI is unmet");
+        had_contact += expected[i];
+    }
+    check(had_contact >= 10, "observer play: the AIs that had communications with the humans are unmet too");
+    for (auto& r : runs) r = 0;
+    for (std::int32_t d = 0; d < 30; ++d) {
+        set_day(observed + d);
+        for (std::uint32_t i = 0; i < count; ++i) smt::ai_planner_entry(world.ais[i].data());
+    }
     for (std::uint32_t i = 0; i < count; ++i)
-        check(smt::met_a_human(world.countries[i].data()) && smt::ai_cadence_days(world.countries[i].data()) == 7, "observer play: weekly");
+        check(runs[i] == 1, "observer play: every country plans once in 30 days through the gate");
     for (auto h : humans) { const std::int32_t one = 1; std::memcpy(world.countries[h].data() + w.human_players_offset, &one, 4); }
 
     // The feature off: weekly for everyone.

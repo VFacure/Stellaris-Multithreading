@@ -24,12 +24,14 @@ PathClock clock_ms = &tick_ms;
 
 struct Entry { const void* manager; const void* target; std::uint64_t built; std::int32_t day; bool result; bool valid; };
 Entry table[slot_count];    // only the GUI thread touches it
-std::atomic<std::uint64_t> kept{0}, computed{0}, passed{0};
+std::atomic<std::uint64_t> kept{0}, computed{0}, passed{0}, gui_passed{0};
 
 __attribute__((noinline)) bool answer(const void* manager, const void* target, void* ai_cache, void* reason, std::uintptr_t from) {
     std::int32_t day = -1;
-    if (!manager || ai_cache || reason || !sites.contains(from) || (day = engine_day(image, date)) < 0 || !on_gui_thread()) {
+    const bool gui_site = sites.contains(from);
+    if (!manager || ai_cache || reason || !gui_site || (day = engine_day(image, date)) < 0 || !on_gui_thread()) {
         passed.fetch_add(1, std::memory_order_relaxed);
+        if (gui_site) gui_passed.fetch_add(1, std::memory_order_relaxed);
         return original_calc_can_move_to(manager, target, ai_cache, reason);
     }
     const std::uint64_t now = clock_ms();
@@ -61,7 +63,7 @@ void configure_cursor_path_cache(const unsigned char* base, const WeeklyAiLayout
     sites.bind(base, layout.sites, layout.site_count);
     clock_ms = clock ? clock : &tick_ms;
     for (auto& e : table) e.valid = false;
-    kept = 0; computed = 0; passed = 0;
+    kept = 0; computed = 0; passed = 0; gui_passed = 0;
 }
 
 bool calc_can_move_to_entry(const void* manager, const void* target, void* ai_cache, void* reason) {
@@ -71,19 +73,21 @@ bool calc_can_move_to_entry(const void* manager, const void* target, void* ai_ca
 std::uint64_t cursor_path_cache_kept() noexcept { return kept.load(std::memory_order_relaxed); }
 std::uint64_t cursor_path_cache_computed() noexcept { return computed.load(std::memory_order_relaxed); }
 std::uint64_t cursor_path_cache_passed() noexcept { return passed.load(std::memory_order_relaxed); }
+std::uint64_t cursor_path_cache_gui_passed() noexcept { return gui_passed.load(std::memory_order_relaxed); }
 }
 
-// The activity summary's view of the counts above (feature_activity.hpp). A GUI answer: in a run without a player at
-// the mouse it has few chances.
+// The activity summary's view of the counts above (feature_activity.hpp). Only the reviewed GUI sites' calls are the
+// feature's chances: the AI's and the simulation's path checks are never its to answer, so they are not counted here.
+// A run without a player at the mouse gives it few chances.
 namespace {
 void read_cursor_path_cache_activity(std::uint64_t (&t)[smt::activity_slots]) noexcept {
     t[0] = smt::cursor_path_cache_kept();
     t[1] = smt::cursor_path_cache_computed();
-    t[2] = smt::cursor_path_cache_passed();
+    t[2] = smt::cursor_path_cache_gui_passed();
 }
 smt::ActivityCounter cursor_path_cache_activity{"cursor_path_cache", smt::cursor_path_cache,
-                                    {{smt::activity_work, "can-move answers kept"},
+                                    {{smt::activity_work, "GUI can-move answers kept"},
                                      {smt::activity_other, "computed and kept"},
-                                     {smt::activity_declined, "left to the engine (not a cacheable call)"}},
+                                     {smt::activity_declined, "GUI call left to the engine (another thread, an AI cache or reason; no game date)"}},
                                     &read_cursor_path_cache_activity};
 }

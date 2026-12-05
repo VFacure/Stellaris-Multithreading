@@ -8,6 +8,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "MinHook.h"
+#include "activity_reading.hpp"
 #include "build_adapter.hpp"
 #include "fleet_power_cache.hpp"
 #include "relocated_routine.hpp"
@@ -218,6 +219,11 @@ int main(int argc, char** argv) {
     std::uint64_t before = ship_calls;
     for (int i = 0; i < 3; ++i) check(*engine(fleet.bytes, &out, 1, 0) == expected, "other callers get the engine's value");
     check(ship_calls - before == 12 && smt::fleet_power_cache_passed() == 3, "other callers are never answered from the cache");
+    {
+        const ActivityReading a = activity_reading("fleet_power_cache");
+        check(a.registered && a.work == 0 && a.other == 0 && a.declined == 0 && smt::fleet_power_cache_gui_passed() == 0,
+              "the AI's and the simulation's calls are not the feature's chances: its activity line counts none of them");
+    }
     // A GUI site: computed once, then kept.
     before = ship_calls;
     check(site_a(fleet.bytes, &out, 1, 0) == &out && out == expected, "first GUI call: the engine's value");
@@ -283,6 +289,14 @@ int main(int argc, char** argv) {
     check(thread && WaitForSingleObject(thread, 10000) == WAIT_OBJECT_0, "second thread");
     CloseHandle(thread);
     check(ask.value == fresh && ship_calls - before == 5, "a second thread is never answered from the cache");
+    {
+        // The GUI calls the cache could not take: two of type 2, two before a game state, one from another thread.
+        const ActivityReading a = activity_reading("fleet_power_cache");
+        check(a.declined == 5 && smt::fleet_power_cache_gui_passed() == 5 && smt::fleet_power_cache_passed() == 8,
+              "a GUI call the cache could not take is declined in the activity line");
+        check(a.work == smt::fleet_power_cache_kept() && a.other == smt::fleet_power_cache_computed() && a.work > 0,
+              "the activity line's work is the kept GUI answers, its other the computed ones");
+    }
 
     // Differential run: 300 fleets, random calls from both GUI sites, random ship changes, days and time. With ship
     // power fixed, every answer must equal the engine's own, and most must come from the cache.

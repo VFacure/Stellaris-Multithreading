@@ -8,6 +8,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "MinHook.h"
+#include "activity_reading.hpp"
 #include "build_adapter.hpp"
 #include "cursor_path_cache.hpp"
 #include "smt_api.hpp"
@@ -161,6 +162,11 @@ int main(int argc, char** argv) {
     int before = reach_calls;
     for (int i = 0; i < 3; ++i) order(&m, &t, nullptr, nullptr);
     check(reach_calls - before == 3 && smt::cursor_path_cache_passed() == 3, "other callers always reach the engine");
+    {
+        const ActivityReading a = activity_reading("cursor_path_cache");
+        check(a.registered && a.work == 0 && a.other == 0 && a.declined == 0 && smt::cursor_path_cache_gui_passed() == 0,
+              "the AI's and the simulation's path checks are not the feature's chances: its activity line counts none of them");
+    }
     int cache_out = 0;
     char reason = 0;
     before = reach_calls;
@@ -220,6 +226,15 @@ int main(int argc, char** argv) {
     check(thread && WaitForSingleObject(thread, 10000) == WAIT_OBJECT_0, "second thread");
     CloseHandle(thread);
     check(reach_calls - before == 1, "a second thread is never answered from the cache");
+    {
+        // The GUI calls the cache could not take: four with an AI cache or a reason, two before a game state, one from
+        // another thread.
+        const ActivityReading a = activity_reading("cursor_path_cache");
+        check(a.declined == 7 && smt::cursor_path_cache_gui_passed() == 7 && smt::cursor_path_cache_passed() == 10,
+              "a GUI call the cache could not take is declined in the activity line");
+        check(a.work == smt::cursor_path_cache_kept() && a.other == smt::cursor_path_cache_computed() && a.work > 0,
+              "the activity line's work is the kept GUI answers, its other the computed ones");
+    }
     // More fleets than slots, all asked about the same targets: each keeps its own answer.
     for (int pass = 0; pass < 2; ++pass)
         for (auto& f : managers)

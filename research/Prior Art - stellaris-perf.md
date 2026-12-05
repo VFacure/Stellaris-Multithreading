@@ -159,6 +159,17 @@ routines that name no GUI string, so they are not listed. The AI and simulation 
 A kept answer is reused for the same fleet, type and flag, ship array and ship count, on the same game day, for less
 than a second. `tools/fleet_power_cache.py` writes the discovery report and the fixture.
 
+The AI's and the simulation's calls are not cached, and there is nothing to gain there.
+- **They are cheap.** Every one of them passes the cached flag (1). Each ship's power is then the value the ship keeps
+  (`ship+0x1018` on 4.6.1), and CalcMilitaryPower is a walk over the ship array.
+- **Measured.** In the late-game capture `split_p` (4.6.1, 2260 to 2265 at the fastest speed, 300 s, 20 ms samples),
+  CalcMilitaryPower and the per-ship routine were on the stack in 24 of 137,751 samples: 0.08 to 0.13% of each of the
+  busiest threads, about 0.26 ms per game day.
+- **It could not be exact.** An exact answer would have to read every ship's kept value, which is the routine's whole
+  cost.
+
+The feature's activity line counts only the GUI sites' calls (kept, computed, and GUI calls it could not take).
+
 `tests/fleet_power_cache_test.cpp` runs the engine's own routine behind the production detour. 40,000 differential GUI
 calls over 300 fleets were all equal to the engine's answer, and about three in four were kept. 14 source mutations and
 8 fingerprint and layout mutations were caught.

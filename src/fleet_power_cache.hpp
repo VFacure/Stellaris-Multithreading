@@ -15,6 +15,11 @@
 // A kept answer is reused only for the same fleet, type and flag, the same ship array
 // and ship count (a merge, split or loss asks again), on the same game day, for at most `max_age_ms` of real time.
 // Display only: no game state is read beyond those keys, and nothing is written.
+//
+// The AI's and the simulation's calls stay with the engine on purpose. They pass the cached flag (1), so each ship's
+// power is the value the ship already keeps, and the whole routine is a walk over the ship array; in a late-game
+// capture (4.6.1, 2260 to 2265 at the fastest speed) it held about 0.1% of the busiest threads' samples. An exact
+// answer for them would need that same walk, so there is nothing to keep.
 namespace smt {
 // Milliseconds of real time. GetTickCount64 unless a test replaces it.
 using PowerClock = std::uint64_t (*)();
@@ -32,8 +37,10 @@ using CalcMilitaryPower = std::int64_t* (*)(const void* fleet, std::int64_t* out
 extern CalcMilitaryPower original_calc_military_power;
 std::int64_t* calc_military_power_entry(const void* fleet, std::int64_t* out, std::uint64_t type, std::uint64_t cached);
 
-// Since start-up: GUI calls answered from the cache, GUI calls computed by the engine, other calls passed through.
+// Since start-up: GUI calls answered from the cache, GUI calls computed by the engine, every call passed to the engine,
+// and of those the calls from a reviewed GUI site (the feature's own chances it could not take).
 std::uint64_t fleet_power_cache_kept() noexcept;
 std::uint64_t fleet_power_cache_computed() noexcept;
 std::uint64_t fleet_power_cache_passed() noexcept;
+std::uint64_t fleet_power_cache_gui_passed() noexcept;
 }

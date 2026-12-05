@@ -103,6 +103,26 @@ All three are exact: the numbers are the engine's.
     once, with the reason;
   - the activity line counts the saves split, the sections written on the workers, and the saves it left alone.
 
+- **The GUI caches count only their own chances (`fleet_power_cache`, `cursor_path_cache`).**
+  - **What was wrong.** Their activity lines counted the AI's and the simulation's calls as chances left to the
+    engine. In a large late game a working cache therefore read as 97 to 100% declined.
+  - **Why those calls stay with the engine.** They were never the caches' to answer. The AI asks for fleet power with
+    each ship's kept value, so the routine is a walk over the ship array. In a late-game capture it took about 0.1%
+    of the busiest threads, and an exact answer would need the same walk.
+  - **Now.** The lines count only the reviewed GUI sites' calls: answers kept, answers computed, and GUI calls the
+    cache could not take (another thread, an unusual argument, no game date). With no fleet panel or cursor path on
+    screen, as in observer play, a line reads `NO WORK` with nothing declined.
+
+- **`ai_unmet_monthly` works in observer play.**
+  - **What was wrong.** With no human-controlled country in the game, every AI counted as having met a human. In
+    observer play the feature therefore never held a planning day: a large observer run logged 100% "met a human" in
+    every 30-day window for 62 years.
+  - **Now.** With nobody to meet, every AI counts as unmet, so an AI at peace plans on one day a month.
+  - **A player's game is unchanged.** An AI with communications with a human plans weekly, one without plans monthly.
+    `tests/ai_cadence_test.cpp` proves both through the engine's own relation routine.
+  - **Observer timings.** An observer run now saves more on AI planning than a player's game, where empires that have
+    met the player keep the week.
+
 - **Faster modifier lookups (`modifier_scan`, on by default, exact).** Ships, planets, pops and countries look up their
   modifiers' values through two engine routines that check one modifier per step. Heavily modded games carry long
   modifier lists, and fleet upkeep alone looks them up for every ship on every economy update. Both routines now check

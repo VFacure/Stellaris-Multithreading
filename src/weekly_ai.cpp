@@ -37,8 +37,9 @@ void build_contacts(ContactDay& table) {
     };
     std::vector<const unsigned char*> humans;
     for(std::uint32_t i=0;i<count;++i) if(const auto* c=object(i); c && !country_is_ai(c,bound)) humans.push_back(c);
-    table.met.assign(count,1);
-    if(humans.empty()) return;  // observer play: nobody to meet, every AI keeps the weekly cadence
+    // Observer play (no country a human controls): there is nobody to meet, so every AI counts as unmet.
+    table.met.assign(count,humans.empty()?0:1);
+    if(humans.empty()) return;
     for(std::uint32_t i=0;i<count;++i) {
         const auto* c=object(i);
         if(!c || !country_is_ai(c,bound)) continue;
@@ -137,7 +138,7 @@ ActivityCounter weekly_activity{"weekly_ai", weekly_ai,
                                  {activity_declined, "planned: at war"},
                                  {activity_declined, "planned: no country or multiplayer"}}};
 // ai_unmet_monthly: the skips the monthly cadence added on a day the weekly one would have planned, and the AI planning
-// days kept weekly because the empire has met a human (in observer play every AI counts as met).
+// days kept weekly because the empire has met a human (in observer play nobody has).
 ActivityCounter unmet_activity{"ai_unmet_monthly", ai_unmet_monthly,
                                {{activity_work, "planning days skipped beyond the week (unmet)"},
                                 {activity_declined, "planned weekly: met a human"}}};
