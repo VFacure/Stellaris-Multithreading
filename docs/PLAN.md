@@ -5,8 +5,11 @@ file says what we do next, in order. Keep it current: when a step lands, write i
 numbers change the order, change the order here and say why.
 
 ## Where we stand (2026-12-05)
-- Canon bench (BENCH_2368, one year): vanilla 676 ms per game day, 1.4.1 491 ms (1.38x). Goal: at most 451 (1.5x),
-  then as far past it as the engine allows. The goal is a floor, not a finish line.
+- Canon bench (BENCH_2368, one year): vanilla 681.5 ms per game day, 1.4.2 443 (1.54x). The 1.5x floor is met; now as
+  far past it as the engine allows. One-year bursts on this save vary by about 4% run to run, so a step must beat that.
+- 1.4.2 clock split (ms per game day, vanilla then ours): fleets and movement 291 / 232 (the micro update 286 / 227),
+  GUI and outliner 211 / 58, other (the tick's own day) 74 / 73, AI 72 / 45, countries 19 / 18, modifiers 12 / 14,
+  scripts 2 / 4. The micro update is now over half the main thread: the offload pilot's target.
 - **The main thread is the wall.** It is about 98% busy in both runs. The next three threads sit near half a core
   each, mostly waiting on it, and the game uses about 2.5 of 8 logical cores. Our 1.38x came from removing main-thread
   work, not from using more cores. To go much further we must take whole chunks of work off the main thread and run
@@ -63,9 +66,9 @@ health figures (economy, pops, systems, wars, fleets, battles) unchanged within 
 
 | # | Step | Lever | Why now |
 |---|---|---|---|
-| 1 | Fix the subsystem clock (1.4.2) and re-bench A and B with the split | measure | Every later choice needs the per-subsystem numbers |
+| 1 | Fix the subsystem clock (1.4.2) and re-bench A and B with the split. **Done: 1.54x, split above** | measure | Every later choice needs the per-subsystem numbers |
 | 2 | War front: "at war" means a live front, so wars stop returning the weekly savings to daily work | less work | The biggest late-game regression we know of |
-| 3 | Features that are on and do nothing: fix the broken, cut the worthless (under 0.5 ms/day) | less work + upkeep | About 400 idle activity lines in run B |
+| 3 | Features that are on and do nothing: fix the broken, cut the worthless (under 0.5 ms/day). Bench: the 11-feature cut list off is 17 ms/day faster, within noise: cut them | less work + upkeep | About 400 idle activity lines in run B |
 | 4 | Graphics test: early and late × low and high, plus our build on the owner's real settings | measure | Decides whether off-screen preparation is a lever |
 | 5 | **Fleets and movement offload** (29%): per-fleet movement steps in parallel (shape 1); path searches as a service on a worker with a per-day cache (shape 2) | offload | The largest phase |
 | 6 | **Scripts and events** (23% in 2260; 10% on BENCH_2368): cache trigger results within a day; spread pulses; then evaluate independent per-country or per-planet pulses in parallel where the scripts only read (shape 1, guarded by a script-effects check). First lever built: `ai_decisions_weekly`, the AI's decision planner on its planning days (est. 8 ms/day on the bench); no other asker has an exact cache (`research/Script Time on BENCH_2368.md`) | less work, then offload | Works for every mod, not just ours |

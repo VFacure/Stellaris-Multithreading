@@ -15,3 +15,4 @@ Every build that reaches the game gets its own number, so no step of the work is
 |---|---|---|---|
 | 1.4.0 | d7a90a8 | 1.3 features all on, plus 1.4 additions; activity lines for every feature | pending |
 | 1.4.1 | 179fe2e | Patch versions accepted by the build; first build with the per-subsystem clock (it timed no day in the game: fixed in 1.4.2) | 491 ms/day vs 676 vanilla (1.38x) on BENCH_2368, 2368.03 to 2368.12 |
+| 1.4.2 | 48de3f6 | The per-subsystem clock times the game; war fronts; AI decisions on planning days | 443 ms/day vs 681.5 vanilla (1.54x) on BENCH_2368, 2368.03 to 2368.12; AI economy, pops, planets and techs equal to vanilla within 0.3% |
