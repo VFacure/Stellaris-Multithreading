@@ -18,7 +18,8 @@ What it prints, and writes to <run dir>/REPORT.md:
    row; time the clock's day holds outside every phase and the frame reads `other (no span)`. Then the top 5 by cost,
    and with --vs the top 5 by gain.
 3. Per phase: its subsystem, ms and calls per game day, its share and its delta.
-4. The features' work over the measured days, from their activity lines.
+4. The features' work over the measured days, from their activity lines; a feature whose work is a state (a detour
+   or a patch in place) shows its last window's state.
 A figure that is missing reads "missing", never 0: a file, a day or a phase the clock did not arm.
 
 Standard library only. It reads the run's files and writes REPORT.md; it never starts or touches the game.
@@ -43,7 +44,7 @@ OTHER = "other (no span)"
 NOT_PARTS = ("waiting", "clock")
 TOP = 5
 ACTIVITY = re.compile(r"^activity (\S+) days (-?\d+)-(-?\d+) \((\d+)\): (.*)$")
-ITEM = re.compile(r"(.+?) (\d+)(?: now)?(?:, |$)")
+ITEM = re.compile(r"(.+?) (\d+)( now)?(?:, |$)")
 
 
 def day_of_date(text: str) -> int | None:
@@ -95,7 +96,8 @@ class Run:
     overhead_ms: float | None = None
     parts: dict[str, float | None] = field(default_factory=dict)   # subsystem (and frame) -> ms per game day
     phases: dict[str, tuple[str, float | None, float | None]] = field(default_factory=dict)  # phase -> subsystem, ms, calls
-    activity: dict[str, int] = field(default_factory=dict)          # feature -> work over the measured days
+    # feature -> (work counted over the measured days, the last window's state for a feature that reports one "now")
+    activity: dict[str, tuple[int, int | None]] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
 
     @property
@@ -200,7 +202,11 @@ def read_activity(run: Run) -> None:
         if body.startswith("NO WORK: "):
             body = body[len("NO WORK: "):]
         work_part = re.split(r"; (?:other|declined): |^(?:other|declined): ", body)[0]
-        run.activity[name] = run.activity.get(name, 0) + sum(int(n) for _, n in ITEM.findall(work_part))
+        items = ITEM.findall(work_part)
+        work = sum(int(n) for _, n, now in items if not now)
+        states = [int(n) for _, n, now in items if now]
+        before, state = run.activity.get(name, (0, None))
+        run.activity[name] = (before + work, sum(states) if states else state)
 
 
 def read_run(folder: Path, warmup_days: int) -> Run:
@@ -303,8 +309,9 @@ def report(run: Run, other: Run | None, budget: dict[str, float]) -> list[str]:
     else:
         days = (run.last_day - run.first_day) if run.first_day is not None and run.last_day is not None else None
         out += ["| Feature | Work | Per game day |", "|---|---|---|"]
-        for name, work in sorted(run.activity.items(), key=lambda kv: (-kv[1], kv[0])):
-            out.append(f"| {name} | {work if work else 'NO WORK'} | {f'{work / days:.1f}' if days and work else '-'} |")
+        for name, (work, state) in sorted(run.activity.items(), key=lambda kv: (-kv[1][0], kv[0])):
+            shown = work if work else (f'in place: {state}' if state is not None else 'NO WORK')
+            out.append(f"| {name} | {shown} | {f'{work / days:.1f}' if days and work else '-'} |")
         out.append("")
     problems = [f"- {run.label}: {p}" for p in run.problems] + [f"- {other.label}: {p}" for p in (other.problems if other else [])]
     if problems:

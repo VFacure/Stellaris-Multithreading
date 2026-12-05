@@ -82,6 +82,8 @@ def main() -> int:
             f"activity war_front_cadence days {first}-{first + 29} (30): at war, kept weekly (no front) 120; declined: at war, "
             f"daily (a front in the last 30 days) 30 (20.0%)",
             f"activity flag_simd days {first}-{first + 29} (30): NO WORK: scans 0; declined: short array 9 (100.0%)",
+            f"activity byte_compare days {first}-{first + 29} (30): detour live 1 now",
+            f"activity byte_compare days {first + 30}-{first + 59} (30): detour live 1 now",
             "an unrelated line, activity nothing",
         ]
         write_run(b, 600.0, 200.0,
@@ -95,8 +97,10 @@ def main() -> int:
         check(run_b.clock_days == DAYS - 60, f"every measured clock day is read once, the paused one absent: {run_b.clock_days}")
         check(run_b.parts["texture loads"] is None, "a phase the clock did not arm is missing, not 0")
         check(run_b.phases["day/fleets"] == ("fleets and movement", 6.0, 24.0), f"a phase's ms and calls: {run_b.phases['day/fleets']}")
-        check(run_b.activity == {"weekly_ai": 1500, "war_front_cadence": 120, "flag_simd": 0},
-              f"work counts only measured windows, labels with commas and digits keep their count: {run_b.activity}")
+        check(run_b.activity == {"weekly_ai": (1500, None), "war_front_cadence": (120, None), "flag_simd": (0, None),
+                                 "byte_compare": (0, 1)},
+              f"work counts only measured windows, labels with commas and digits keep their count, a state is not summed: "
+              f"{run_b.activity}")
         check(any("did not arm: textures" in p for p in run_b.problems) and any("300 of the 301" in p for p in run_b.problems),
               f"the unarmed phase and the paused day are reported: {run_b.problems}")
 
@@ -123,7 +127,7 @@ def main() -> int:
                      "pops and jobs -5.0 ms; tick -5.0 ms.",
                      "| day/fleets | fleets and movement | 6.0 | 24 | 4.3% | -6.0 |",
                      "| textures | texture loads | missing | missing | missing | missing |",
-                     "| weekly_ai | 1500 |", "| flag_simd | NO WORK |", "| budget, ms per game day | 130.0 |"):
+                     "| weekly_ai | 1500 |", "| flag_simd | NO WORK |", "| byte_compare | in place: 1 |", "| budget, ms per game day | 130.0 |"):
             check(want in text, f"REPORT.md lacks: {want}")
 
         # Missing files read "missing", never 0; a clock file without its header line is refused by name.
