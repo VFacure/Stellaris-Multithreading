@@ -3,6 +3,7 @@
 #include "research_split.hpp"
 #include "game_epoch.hpp"
 #include "country_pieces.hpp"
+#include "feature_activity.hpp"
 #include "parallel_guard.hpp"
 #include "research_cadence.hpp"
 #include "weekly_ai.hpp"
@@ -21,7 +22,6 @@ const unsigned char* image=nullptr;
 WeeklyAiLayout weekly{};
 ResearchCadenceLayout research{};
 CountryWriteWatchLayout countries{};
-bool cadence=false;
 // The piece index of Feature2::piece_research, when that feature shares this hook (country_pieces.hpp).
 std::size_t research_piece=static_cast<std::size_t>(-1);
 
@@ -73,7 +73,14 @@ void compute_serially(void* context,std::size_t index) {
     keep(context,index);
 }
 
-// The registry's country objects, fenced, and the AI empires that compute today, computed ahead.
+// True on the day the engine's research daily update computes research (ResearchCadenceLayout::research_day): once a
+// month, every country the same day. On every other day the update asks the modifier nothing, so a pass would be wasted.
+bool research_day(std::int32_t today) noexcept {
+    return research.month_days && today>=0 && static_cast<std::uint32_t>(today)%research.month_days==research.research_day;
+}
+
+// The registry's country objects, fenced, and every AI empire, computed ahead. No empire is left out for
+// research_cadence: what it kept is a month old by the research day, so it asks for every one of them.
 bool collect(std::int32_t today) {
     const auto* registry=load<const unsigned char*>(image+weekly.country_registry_global_rva);
     const std::uint32_t count=registry?load<std::uint32_t>(registry+weekly.registry_count_offset):0;
@@ -85,7 +92,7 @@ bool collect(std::int32_t today) {
         auto* object=load<unsigned char*>(entries+i*weekly.registry_entry_stride+weekly.registry_entry_object_offset);
         if(!object || load<const unsigned char*>(object)!=image+countries.country_vtable_rva) continue;
         fence.items[fenced++]={reinterpret_cast<std::uintptr_t>(object),reinterpret_cast<std::uintptr_t>(object)+countries.country_size};
-        if(!country_is_ai(object,weekly) || (cadence && ai_cadence_skip(object))) continue;
+        if(!country_is_ai(object,weekly)) continue;
         unsigned char* status=object+research.status_offset;
         // The status must be the one embedded in its country, as the modifier hook requires.
         if(load<const unsigned char*>(status+research.owner_offset)!=object) continue;
@@ -109,18 +116,17 @@ bool collect(std::int32_t today) {
 }
 
 void configure_research_split(const unsigned char* base,const WeeklyAiLayout& weekly_layout,const ResearchCadenceLayout& research_layout,
-                              const CountryWriteWatchLayout& country_layout,bool cadence_on) noexcept {
+                              const CountryWriteWatchLayout& country_layout) noexcept {
     weekly=weekly_layout;
     research=research_layout;
     countries=country_layout;
-    cadence=cadence_on;
     image=base;
 }
 
 std::uintptr_t research_daily_entry(void* status,void* b,void* c,void* d) {
     const std::int64_t key=image?game_day_key(image,weekly):0;
     const std::int32_t today=day_of_key(key);
-    if(key && key!=pass_day && parallel_work_allowed() && !inside_guarded_run()) {
+    if(key && key!=pass_day && research_day(today) && parallel_work_allowed() && !inside_guarded_run()) {
         pass_day=key;
         try {
             if(collect(today)) {
@@ -170,5 +176,21 @@ std::uint64_t research_split_served() noexcept { return served.load(std::memory_
 SafetyNetStats research_split_counts() noexcept {
     std::lock_guard<std::mutex> lock(guard);
     return counts;
+}
+
+namespace {
+// The activity summary (feature_activity.hpp): values handed back from the research day's pass, the passes, and the
+// empires whose run reached the fence and were computed on the main thread instead.
+void read_split_activity(std::uint64_t (&t)[activity_slots]) noexcept {
+    const SafetyNetStats stats=research_split_counts();
+    t[0]=research_split_served();
+    t[1]=stats.passes;
+    t[2]=stats.fallbacks;
+}
+ActivityCounter split_activity{"research_split",Feature2::research_split,
+                               {{activity_work,"values handed back from the research day's pass"},
+                                {activity_other,"passes (one on each monthly research day)"},
+                                {activity_other,"empires recomputed on the main thread (their run reached the fence)"}},
+                               &read_split_activity};
 }
 }

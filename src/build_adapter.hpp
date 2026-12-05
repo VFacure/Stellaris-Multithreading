@@ -104,10 +104,13 @@ struct RenderCapLayout {
 // Research cadence (feature research_cadence; research_cadence.hpp): the research speed modifier routine the
 // DLL caches for held AI countries, its caller on the daily path, and the research daily update. A research status is
 // embedded in its country at `status_offset` and points back to it at `owner_offset`. Uses the weekly AI layout's
-// date and country fields. Empty when the build does not offer it.
+// date and country fields. The daily update calls the gain routine only on its research day: when the weekly AI
+// layout's day count modulo `month_days` is `research_day` (once a month, every country the same day); 0 days means
+// the gate is not recorded. Empty when the build does not offer it.
 struct ResearchCadenceLayout {
     Routine modifier; Routine gain; Routine daily_update;
     std::size_t owner_offset=0, status_offset=0; std::uint32_t categories=0;
+    std::uint32_t month_days=0, research_day=0;
 };
 
 // Combat skip-empty (feature combat_skip_empty; combat_skip_empty.hpp): the static fleet id ->

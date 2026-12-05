@@ -8369,11 +8369,13 @@
     "owner_offset": "0x10",
     "status_offset": "0x1aa0",
     "categories": 3,
+    "month_days": 30,
+    "research_day": 1,
     "evidence": {
       "array_new_rva": "0x21da1b4",
       "country_call_rva": "0x7beb3e"
     },
-    "note": "modifier(status, out, category, breakdown) returns the research speed modifier of one category through out (fixed point, 100000 = 1.0). gain is its caller on the daily path and daily_update calls gain once per category with the country at status + owner_offset; CCountry::DailyUpdate calls daily_update with country + status_offset at evidence.country_call_rva. evidence.array_new_rva is operator new[], which the modifier calls for its own scratch lists. tools/verify_research_cadence.py checks every fact here against the instructions. See research/Country Daily Split.md."
+    "note": "modifier(status, out, category, breakdown) returns the research speed modifier of one category through out (fixed point, 100000 = 1.0). gain is its caller on the daily path and daily_update calls gain once per category with the country at status + owner_offset; CCountry::DailyUpdate calls daily_update with country + status_offset at evidence.country_call_rva. evidence.array_new_rva is operator new[], which the modifier calls for its own scratch lists. The daily update calls gain only on its research day: it takes the day of the year from the date routine its first call reaches ((date - weekly_ai.date_epoch) / weekly_ai.hours_per_day, modulo 360) and goes on only when that day modulo month_days is research_day; on every other day it jumps past the three gain calls. The engine therefore computes research once a month, for every country on the same day. tools/verify_research_cadence.py checks every fact here against the instructions. See research/Country Daily Split.md and research/Research Monthly and Fleet Intel.md."
   },
   "combat_skip_empty": {
     "insert": {

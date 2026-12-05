@@ -1075,8 +1075,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         void* daily=base+build->research_cadence.daily_update.rva;
         smt::start_parallel_pool();
         if(!smt::configure_safety_net(base,build->image_size)) return smt::system_error;
-        smt::configure_research_split(base,build->weekly_ai,build->research_cadence,build->country_write_watch,
-                                      (config.features&smt::research_cadence)!=0);
+        smt::configure_research_split(base,build->weekly_ai,build->research_cadence,build->country_write_watch);
         if(MH_CreateHook(daily,reinterpret_cast<void*>(&smt::research_daily_entry),
                          reinterpret_cast<void**>(&smt::original_research_daily))!=MH_OK || MH_QueueEnableHook(daily)!=MH_OK)
             return smt::hook_error;

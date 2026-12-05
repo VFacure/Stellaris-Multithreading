@@ -291,11 +291,14 @@ with it off at the same paused moment.
 
 ## Second-word bit 2: the research split
 
-`research_split` is off by default since 1.4: with `research_cadence` recomputing AI research speed weekly, it saved
-almost nothing (at most 0.001 s a game month). Turned on, once a game day, at the first empire's research update, the
-AI empires' research speed modifiers are computed on worker threads; the rest of the day's research runs as before. In the profile,
-expect the research update to cost less on days many AI empires compute (wars, and each empire's own weekday), and
-one short burst of worker activity at the start of each day. A run that the safety net discards is computed again at
+`research_split` is off by default since 1.4: the game computes research only once a month, so it saves almost
+nothing. The game's research daily update computes research on its research day only, day 1 of every 30-day month
+(`ResearchCadenceLayout::month_days` and `research_day`, which `tools/verify_research_cadence.py` reads from its
+instructions). Turned on, on that day, at the first empire's research update, every AI empire's research speed
+modifiers are computed on worker threads; the rest of the day's research runs as before, and no other day runs a pass.
+In the profile, expect one short burst of worker activity at the start of each research day, and the research update to
+cost less that day. Its `activity research_split` line counts the values handed back, the passes (one a month) and the
+empires computed on the main thread. A run that the safety net discards is computed again at
 once on the main thread, so discards cost time, never a wrong value. The DLL keeps the counts: `SMT_ResearchSplitCounts`
 reports passes, kept and discarded runs and why. Roll back by turning it off in `stellaris_mt.ini`. A live test
 should watch for a stutter at the change of day and for any error popup.

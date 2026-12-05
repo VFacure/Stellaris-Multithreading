@@ -47,7 +47,7 @@ inline constexpr FeatureSet evidence_gated_features=FeatureSet{Feature2::piece_r
 // Features a fresh install leaves off by the 1.4 release decision, the only features on in 1.3 that 1.4 turns off:
 // piece_projects (a race with the engine during new games: a situation ended on a split worker runs the engine's
 // modifier cascade, which grows an id set other threads write, and the Windows heap caught a double free),
-// research_split (no measurable gain: research_cadence already computes the modifier weekly) and piece_diplomacy
+// research_split (no measurable gain: the engine computes the research modifier only once a month) and piece_diplomacy
 // (unproven against the same race: federation law votes reach the engine's modifier cascade). Each stays available in
 // the settings file. Every other feature of 1.3 stays on, and 1.4's own additions start on too.
 inline constexpr FeatureSet release_off_features=FeatureSet{Feature2::piece_projects}|Feature2::research_split|

@@ -77,7 +77,8 @@ All of it is on by default, except what says "off by default" below. Each one is
 
 **More work on more cores**
 - Off by default (`research_split`): the AI empires' research speed is computed for all of them at once, on your other
-  cores, at the start of each day. It saves almost nothing now that research speed is recomputed weekly.
+  cores, on the one day a month the game computes research. It saves almost nothing: the game does that work only once
+  a month.
 - Off by default (`piece_projects`, `piece_diplomacy`): whole pieces of each AI empire's day (special projects and
   situations; diplomacy) run on your other cores. They race the engine in ways that can corrupt the game's memory, so
   they stay off until that is fixed.

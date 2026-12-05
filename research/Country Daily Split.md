@@ -170,8 +170,13 @@ What would change this is in *What moves a subtree next*.
 
 ## Research cadence (feature 256)
 
-The research subtree's daily path is: for each of the three categories, ask the gain routine `0x8f7f60` for the
-research gain, then add it to the progress. The gain is the country's research income times a speed modifier, and
+**Correction (2026-12-04).** The research daily update computes research only on its research day, day 1 of every
+30-day month, every country the same day. So `research_cadence` never reuses a value on 4.6.0 or 4.6.1, and
+`research_split` now passes on that day only. See `research/Research Monthly and Fleet Intel.md`. The rest of this
+section describes the design as built.
+
+The research subtree's path on its research day is: for each of the three categories, ask the gain routine
+`0x8f7f60` for the research gain, then add it to the progress. The gain is the country's research income times a speed modifier, and
 the modifier routine `0x8f6f40` (4,125 bytes) is the expensive half: seven times over, it allocates a list, copies
 and sorts modifier ids into it and walks the country's modifiers; 144 KB of code is reachable below it.
 
@@ -241,9 +246,8 @@ log is the evidence.
 ### The research split (feature `research_split`, second word, bit 2)
 
 `src/research_split.*` (tests: `tests/research_split_test.cpp`). The research daily update `0x8f8480` is hooked. Its
-first call on a new game day runs one guarded pass: for every AI empire that computes its modifiers that day (every AI
-empire, or, with research_cadence on, those the weekly-AI predicate does not hold), the modifier routine runs on a
-worker for each of the three categories. The modifier hook hands the values back when the serial loop asks for them
+first call on the research day (day 1 of every 30-day month, the only day it computes research) runs one guarded
+pass: for every AI empire, the modifier routine runs on a worker for each of the three categories. The modifier hook hands the values back when the serial loop asks for them
 that same day. The player's empire, every empire a human controls, and every tooltip keep the engine's exact path.
 There is no pass in multiplayer, and none while the write watch is loaded (both hook `0x8f8480`, and the DLL refuses
 the pair).

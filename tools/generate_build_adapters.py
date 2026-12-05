@@ -257,6 +257,11 @@ def check_research_cadence(build, research, manifest, mask):
                          'and the gain routine the modifier once')
     for key in ('array_new_rva', 'country_call_rva'):
         hexnum(research['evidence'][key], f'{build}.research_cadence.evidence.{key}')
+    # The research day: the daily update calls the gain routine only when the day count modulo month_days is
+    # research_day (tools/verify_research_cadence.py reads both from its instructions). A month divides the 360-day year.
+    month, day = research.get('month_days'), research.get('research_day')
+    if not (isinstance(month, int) and isinstance(day, int) and 0 < month and 360 % month == 0 and 0 <= day < month):
+        raise SystemExit(f'{build}.research_cadence: month_days (dividing 360) and research_day below it are required')
 
 
 # Country write watch (second-word feature country_write_watch): the candidates of the country daily update,
@@ -615,7 +620,8 @@ def research_cadence_literal(manifest, mask):
     r = manifest['research_cadence']
     routine = lambda x: f'{{{x["rva"]},{x["size"]},"{x["sha256"]}"}}'
     return ('{' + ','.join([routine(r['modifier']), routine(r['gain']), routine(r['daily_update']),
-                            r['owner_offset'], r['status_offset'], str(r['categories'])]) + '}')
+                            r['owner_offset'], r['status_offset'], str(r['categories']),
+                            str(r['month_days']), str(r['research_day'])]) + '}')
 
 
 def check_fleet_trace(build, fleet):

@@ -16,6 +16,13 @@
 //   engine's scan; the value is the largest sub-entry value, at least 0).
 // Shared intel is still answered by the engine's own hash lookup, every time. The caches are dropped when the
 // outermost search returns. Outside a search the engine's lookup runs unchanged.
+//
+// No work on 4.6.0 and 4.6.1 (research/Research Monthly and Fleet Intel.md). Their searches test a system first against
+// the searching country's own per-system bitmap (4.6.1 `0x8207e0`); the slow path behind it passes a minimum intel
+// level of 0, and the routine that would call the lookup (4.6.1 `0x971410`) calls it only for a level above 0. The other
+// path reaches it only for a positive minimum intel level of the search, and in a 62-year, 800-star observer run it
+// never did: 0 lookups answered in 749 windows of up to 4,088 searches. Game-wide, the lookup is at most 1 sample in
+// 50,000 of the owner's profiles, so no caller of it is worth a cache.
 namespace smt {
 using IntelLookup = std::uint64_t (*)(unsigned char* country, std::int32_t system, std::uint32_t owner);
 using IntelHashFind = std::uint64_t (*)(unsigned char* table, std::int32_t system);

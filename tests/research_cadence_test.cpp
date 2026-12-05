@@ -16,7 +16,9 @@
 //     always reach the engine, and a tooltip request does not replace the kept value;
 //   - a recycled status (same address, another country id), a date that went backwards, a value a week old and a
 //     multiplayer session all compute again;
-//   - the hook returns `out`, writes nothing else, and stays consistent from several threads.
+//   - the hook returns `out`, writes nothing else, and stays consistent from several threads;
+//   - asked as the reviewed builds' engine asks, once a month on its research day, the hook reuses nothing: what it
+//     kept is always a month old (the reason this feature has no work on 4.6.0 and 4.6.1).
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "build_adapter.hpp"
@@ -267,6 +269,29 @@ int main(int argc,char** argv) {
     });
     for(auto& thread:threads) thread.join();
     check(wrong.load()==0,"concurrent requests stay consistent");
+
+    // 11. The engine as the reviewed builds run it: the research daily update asks only on its research day, once a
+    //     month for every empire (ResearchCadenceLayout::month_days and research_day). Each value kept on one research day
+    //     is a month old on the next, past the week this feature may hold it, so nothing is ever reused: on these
+    //     builds research_cadence has no work (research/Research Monthly and Fleet Intel.md).
+    check(r.month_days==30 && r.research_day==1,"the reviewed research day: day 1 of every 30-day month");
+    {
+        const std::uint64_t reused_before=smt::research_cadence_reused();
+        std::uint64_t asked=0;
+        std::int32_t first=day+static_cast<std::int32_t>(cadence);   // past every value section 10 kept
+        while(static_cast<std::uint32_t>(first)%r.month_days!=r.research_day) ++first;
+        for(std::int32_t at=first;at<first+12*static_cast<std::int32_t>(r.month_days);++at) {
+            if(static_cast<std::uint32_t>(at)%r.month_days!=r.research_day) continue;   // the engine asks nothing today
+            world.set_day(at); set_truths(at);
+            for(std::size_t c=0;c<everyone;++c) for(std::uint8_t k=0;k<categories;++k) {
+                const Answer a=ask(world,c,k);
+                check(a.from_engine && a.value==truth_for(c,k,at),"on the monthly research day every empire computes");
+                ++asked;
+            }
+        }
+        check(asked==12*everyone*categories && smt::research_cadence_reused()==reused_before,
+              "a year of monthly research days reuses nothing");
+    }
 
     std::printf("research cadence: %llu requests reused a kept value, %llu computed\n",
                 static_cast<unsigned long long>(smt::research_cadence_reused()),static_cast<unsigned long long>(smt::research_cadence_computed()));

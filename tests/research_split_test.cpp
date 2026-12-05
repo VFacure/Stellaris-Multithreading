@@ -9,12 +9,14 @@
 // back at its country. Behind the hooks stand two models of the engine, both in this test's `.engine` section so that
 // the net treats them as engine code: the modifier routine (it stores the status's "true" value for the category,
 // which the test changes every day) and the research daily update (it asks the modifier hook for the three categories,
-// as the engine's does). Some AI countries are "lazy": their modifier writes a cache field into their own country,
-// which the fence forbids. The test fails unless, over three weeks of days:
-//   - the first daily update of a day runs one pass, and later ones that day run none;
+// as the engine's does, and only on the reviewed research day: day `research_day` of every `month_days`-day month).
+// Some AI countries are "lazy": their modifier writes a cache field into their own country, which the fence forbids.
+// research_cadence is on, as in a release install. The test fails unless, over two months of days:
+//   - a day the engine computes no research runs no pass and asks the modifier nothing;
+//   - the first daily update of the research day runs one pass, and later ones that day run none;
 //   - every value the daily update gets equals the engine's for that day;
-//   - every AI country that computes today (with research_cadence: on its weekday or at war) is computed ahead on a
-//     worker, once per category, and its daily update then asks the engine nothing;
+//   - every AI country is computed ahead on a worker, once per category, whether research_cadence's weekday gate holds
+//     it or not (what it kept is a month old by then), and its daily update then asks the engine nothing;
 //   - a lazy country is discarded, computed once on the calling thread after the pass, and its cache write lands once;
 //   - human countries are never computed ahead: the engine is asked from their own daily update;
 //   - a value of yesterday is never served today, a tooltip always reaches the engine, and a multiplayer session runs
@@ -75,7 +77,12 @@ ENGINE std::int64_t* model_modifier(void* s,std::int64_t* out,std::uint8_t categ
     *out=category<categories?*reinterpret_cast<volatile std::int64_t*>(static_cast<unsigned char*>(s)+truth_offset+8*category):0;
     return out;
 }
+// The engine's research day (ResearchCadenceLayout::month_days and research_day), and the model's date.
+std::uint32_t month_days=0, research_day=0;
+std::int32_t model_today=-1;
 ENGINE std::uintptr_t model_daily(void* s,void*,void*,void*) {
+    // Like the engine, the update computes research on the research day only.
+    if(model_today<0 || static_cast<std::uint32_t>(model_today)%month_days!=research_day) return 0;
     const std::size_t i=index_of(s);
     for(std::uint8_t c=0;c<categories;++c) {
         std::int64_t out=-1;
@@ -136,8 +143,12 @@ int main(int argc,char** argv) {
         *reinterpret_cast<unsigned char**>(status(i)+r.owner_offset)=country(i);
         *reinterpret_cast<unsigned char**>(entries.data()+i*w.registry_entry_stride+w.registry_entry_object_offset)=country(i);
     }
+    month_days=r.month_days;
+    research_day=r.research_day;
+    check(month_days==30 && research_day==1,"the reviewed research day: day 1 of every 30-day month");
     const auto set_day=[&](std::int32_t day) {
         *reinterpret_cast<std::int32_t*>(state.data()+w.date_offset)=w.date_epoch+day*w.hours_per_day;
+        model_today=day;
         for(std::size_t i=0;i<countries;++i) for(std::uint32_t c=0;c<categories;++c)
             *reinterpret_cast<std::int64_t*>(status(i)+truth_offset+8*c)=truth(i,c,day);
     };
@@ -152,40 +163,57 @@ int main(int argc,char** argv) {
     smt::original_research_modifier=&model_modifier;
     smt::original_research_daily=&model_daily;
     smt::configure_research_cadence(image,w,r,true,&smt::research_split_value);
-    smt::configure_research_split(image,w,r,watch,true);
+    smt::configure_research_split(image,w,r,watch);
 
-    std::uint64_t ahead_total=0;
-    for(std::int32_t day=100;day<121;++day) {
+    std::uint64_t ahead_total=0, research_days=0;
+    std::int32_t last_research_day=-1;
+    // Days 100 to 151, research days 121 and 151. The loop ends on a research day: asking afterwards for an earlier day's
+    // values would read as a loaded save (game_epoch.hpp), and nothing would be served, rightly.
+    for(std::int32_t day=100;day<=151;++day) {
         set_day(day);
         std::memset(calls,0,sizeof(Calls));
+        const bool researching=static_cast<std::uint32_t>(day)%month_days==research_day;
         const std::uint64_t cache_before[2]={field<std::uint64_t>(5,cache_offset),field<std::uint64_t>(9,cache_offset)};
-        // Which countries compute today: everyone not held by the weekly-AI gate (the net asks before the pass).
+        // The countries research_cadence's weekday gate holds today: no longer left out of the pass.
         bool held[countries];
         for(std::size_t i=0;i<countries;++i) held[i]=smt::ai_cadence_skip(country(i));
         const smt::SafetyNetStats before=smt::research_split_counts();
+        const std::uint64_t served_before=smt::research_split_served();
         // The engine's country loop: each country's daily update, in order.
         for(std::size_t i=0;i<countries;++i) smt::research_daily_entry(status(i),nullptr,nullptr,nullptr);
         const smt::SafetyNetStats after=smt::research_split_counts();
-        check(after.passes==before.passes+1,"the first daily update of a day runs one pass, and later ones none");
+        if(!researching) {
+            check(after.passes==before.passes,"no pass on a day the engine computes no research");
+            for(std::size_t i=0;i<countries;++i) for(std::uint32_t c=0;c<categories;++c)
+                check(calls->engine[i][c]==0,"a day without research asks the modifier nothing");
+            continue;
+        }
+        ++research_days;
+        last_research_day=day;
+        check(after.passes==before.passes+1,"the first daily update of the research day runs one pass, and later ones none");
+        std::size_t held_ahead=0;
         for(std::size_t i=0;i<countries;++i) {
-            const bool ahead=i>=2 && !held[i];
+            const bool ahead=i>=2;   // every AI empire: at war or at peace, on its weekday or not
             const bool lazy=i==5 || i==9;
             for(std::uint32_t c=0;c<categories;++c) {
-                check(calls->got[i][c]==truth(i,c,day) || (held[i] && calls->got[i][c]!=-1),"every daily update gets a value");
-                if(!held[i]) check(calls->got[i][c]==truth(i,c,day),"a country that computes today gets today's value");
-                if(ahead && !lazy) check(calls->engine[i][c]==1 && calls->on_main[i][c]<=1,"an AI country computing today is computed ahead once");
+                check(calls->got[i][c]==truth(i,c,day),"every empire gets the research day's value");
+                if(ahead && !lazy) check(calls->engine[i][c]==1 && calls->on_main[i][c]<=1,"an AI country is computed ahead once");
                 if(ahead && lazy) check(calls->engine[i][c]>=1 && calls->on_main[i][c]>=1,"a lazy country is computed again on the calling thread");
                 if(i<2) check(calls->engine[i][c]==1 && calls->on_main[i][c]==1,"a human country asks the engine from its own daily update");
             }
             ahead_total+=ahead && !lazy;
+            held_ahead+=ahead && held[i];
         }
+        check(held_ahead>0,"AI empires research_cadence's weekday gate holds are computed ahead too");
+        check(smt::research_split_served()-served_before==(countries-2)*categories,
+              "every AI empire's three values are handed back, the lazy ones' from their serial run");
         // A lazy country's run tried one write per category and was discarded; its serial run wrote once per category.
         for(int k=0;k<2;++k) {
             const std::size_t i=k?9:5;
-            if(!held[i]) check(field<std::uint64_t>(i,cache_offset)==cache_before[k]+categories,"a lazy country's write lands once, from the serial run");
+            check(field<std::uint64_t>(i,cache_offset)==cache_before[k]+categories,"a lazy country's write lands once, from the serial run");
         }
-        check(after.violations-before.violations==static_cast<std::uint64_t>(!held[5])+!held[9],"each lazy run is discarded as a violation");
-        check(after.fallbacks-before.fallbacks==static_cast<std::uint64_t>(!held[5])+!held[9],"only the lazy countries fall back");
+        check(after.violations-before.violations==2,"each lazy run is discarded as a violation");
+        check(after.fallbacks-before.fallbacks==2,"only the lazy countries fall back");
         // The same day again: no pass, and the values are still today's.
         smt::research_daily_entry(status(4),nullptr,nullptr,nullptr);
         check(smt::research_split_counts().passes==after.passes,"no second pass on the same day");
@@ -196,23 +224,26 @@ int main(int argc,char** argv) {
         smt::research_modifier_entry(status(4),&out,0,&breakdown);
         check(calls->engine[4][0]==engine_before+1 && out==truth(4,0,day),"a tooltip reaches the engine");
     }
-    check(ahead_total>0 && smt::research_split_served()>0,"values were handed back from the passes");
-    // The next day, before its pass: yesterday's value is never served.
-    set_day(121);
+    check(research_days==2 && ahead_total>0 && smt::research_split_served()>0,"two research days, and values were handed back");
+    // The day after the research day: its values are never served.
+    set_day(last_research_day+1);
     {
         std::int64_t out=0;
-        check(smt::research_split_value(status(2),field<std::uint32_t>(2,w.country_id_offset),120,0,&out) && out==truth(2,0,120),"an empire at war was computed ahead yesterday");
-        check(!smt::research_split_value(status(2),field<std::uint32_t>(2,w.country_id_offset),121,0,&out),"yesterday's values are not today's");
+        check(smt::research_split_value(status(2),field<std::uint32_t>(2,w.country_id_offset),last_research_day,0,&out) &&
+              out==truth(2,0,last_research_day),"an empire at war was computed ahead on the research day");
+        check(!smt::research_split_value(status(2),field<std::uint32_t>(2,w.country_id_offset),last_research_day+1,0,&out),
+              "the research day's values are not the next day's");
     }
-    // an earlier change: another save loads on day count 120, its research status objects at the same addresses and its empires under
-    // the same ids. The values computed ahead for the old game are never served once the game epoch has moved.
+    // Another save loads on the research day's count, its research status objects at the same addresses and its empires
+    // under the same ids. The values computed ahead for the old game are never served once the game epoch has moved.
     {
         std::int64_t out=0;
         smt::note_game_replaced();
-        check(!smt::research_split_value(status(2),field<std::uint32_t>(2,w.country_id_offset),120,0,&out),
+        check(!smt::research_split_value(status(2),field<std::uint32_t>(2,w.country_id_offset),last_research_day,0,&out),
               "after a load, the old game's values are not served");
     }
-    // Multiplayer: no pass at all.
+    // Multiplayer, on a research day: no pass at all.
+    set_day(last_research_day+static_cast<std::int32_t>(month_days));
     std::vector<unsigned char> session(build->multiplayer.flag_offset+0x10,0);
     session[build->multiplayer.flag_offset]=1;
     *reinterpret_cast<unsigned char**>(image+build->multiplayer.global_rva)=session.data();

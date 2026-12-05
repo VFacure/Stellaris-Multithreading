@@ -14,7 +14,7 @@ namespace {
 void read_research_activity(std::uint64_t (&t)[activity_slots]) noexcept;
 ActivityCounter research_activity{"research_cadence", research_cadence,
                                   {{activity_work, "values reused from earlier in the week"},
-                                   {activity_other, "computed (the empire's day, a human, a war)"},
+                                   {activity_other, "computed by the engine (nothing kept from this week)"},
                                    {activity_declined, "left to the engine (a breakdown asked, or an unknown category)"},
                                    {activity_declined, "left to the engine (not its country's own status)"}},
                                   &read_research_activity};

@@ -195,6 +195,74 @@ def check_daily(section, instructions, externals):
     return dict(gain_calls=[hex(s) for s in sites])
 
 
+# The date routine the research day is read from: the day of the 360-day year of the game state's date, that is
+# ((date - epoch) / 24) modulo 360, rounded toward minus infinity. `{epoch}` is the weekly AI layout's date epoch.
+DATE_ROUTINE = (
+    'mov edx, dword ptr [rcx]', 'mov eax, 0x2aaaaaab', 'sub edx, {epoch:#x}', 'imul edx', 'mov r9d, edx', 'sar r9d, 2',
+    'mov eax, r9d', 'shr eax, 0x1f', 'add r9d, eax', 'mov eax, 0xb60b60b7', 'imul r9d', 'lea r8d, [r9 + rdx]',
+    'sar r8d, 8', 'mov ecx, r8d', 'shr ecx, 0x1f', 'add r8d, ecx', 'test r9d, r9d', 'jns *', 'mov ecx, r9d',
+    'mov eax, 0xb60b60b7', 'neg ecx', 'imul ecx', 'add edx, ecx', 'sar edx, 8', 'mov eax, edx', 'shr eax, 0x1f',
+    'add edx, eax', 'imul eax, edx, 0x168', 'cmp ecx, eax', 'mov eax, 0', 'setne al', 'sub r8d, eax',
+    'imul eax, r8d, 0x168', 'sub r9d, eax', 'mov eax, r9d', 'ret ')
+DAYS_PER_YEAR = 360
+# The gate at the head of the daily update, from the first read of the date: the day of the year (twice, through the
+# date routine), minus its whole months, must equal the research day. `{date}` is the date field's operand, `{month}`
+# the month length, `{magic}` and `{shift}` the reciprocal that divides by it, `{day}` the research day.
+RESEARCH_GATE = (
+    'lea rcx, [{date}]', 'call {routine:#x}', 'mov r10d, eax', 'xor edi, edi', 'mov edx, edi', 'cmp eax, {month:#x}',
+    'jl *', 'mov eax, {magic:#x}', 'mul r10d', 'shr edx, {shift}', 'mov r10d, edi', 'test edx, edx', 'jle *',
+    'imul r10d, edx, {month:#x}', 'lea rcx, [{date}]', 'call {routine:#x}', 'sub eax, r10d', 'cmp eax, {day}', 'jne *')
+
+
+def matches(texts, pattern):
+    return len(texts) == len(pattern) and all(p == t or (p.endswith(' *') and t.startswith(p[:-1])) for t, p in zip(texts, pattern))
+
+
+def check_research_day(binary, section, weekly, instructions):
+    """The daily update goes on to its gain calls only on the research day; on every other day it jumps past them."""
+    month, day = section.get('month_days'), section.get('research_day')
+    require(isinstance(month, int) and isinstance(day, int) and 0 < month and 0 <= day < month and DAYS_PER_YEAR % month == 0,
+            'month_days and research_day are recorded, and a month divides the 360-day year')
+    state_rva = int(weekly['game_state_global_rva'], 16)
+    load = next((k for k, i in enumerate(instructions[:24]) if i.mnemonic == 'mov' and len(i.operands) == 2 and
+                 i.operands[1].type == capstone.CS_OP_MEM and i.operands[1].mem.base == x86.X86_REG_RIP and
+                 i.address + i.size + i.operands[1].mem.disp == state_rva), None)
+    require(load is not None, 'the daily update loads the game state global first')
+    holder = instructions[load].op_str.split(',')[0]
+    date = f'{holder} + {int(weekly["date_offset"], 16):#x}'
+    first = instructions[load + 1]
+    require(first.mnemonic == 'lea' and first.op_str == f'rcx, [{date}]' and instructions[load + 2].mnemonic == 'call',
+            'the daily update passes the game state\'s date to the date routine')
+    routine = instructions[load + 2].operands[0].imm
+    # The division by the month length: a multiply by the rounded-up reciprocal 2^(32+shift)/month, exact for every
+    # day of the year.
+    gate = [text(i) for i in instructions[load + 1:load + 1 + len(RESEARCH_GATE)]]
+    magic = shift = None
+    for candidate in range(0, 8):
+        value = -(-(1 << (32 + candidate)) // month)
+        if value < 1 << 32 and all((d * value) >> (32 + candidate) == d // month for d in range(DAYS_PER_YEAR)):
+            pattern = [p.format(date=date, routine=routine, month=month, magic=value, shift=disp(candidate), day=disp(day))
+                       for p in RESEARCH_GATE]
+            if matches(gate, pattern):
+                magic, shift = value, candidate
+                break
+    require(magic is not None, f'the daily update compares the day of the year, less its whole months of {month} days, '
+            f'with {day} before its gain calls')
+    skip = instructions[load + len(RESEARCH_GATE)].operands[0].imm
+    gain = section['gain']['rva']
+    rva = int(section['daily_update']['rva'], 16)
+    calls = [rva + int(e['offset'], 16) for e in section['daily_update']['externals'] if e['kind'] == 'call' and e['target'] == gain]
+    gate_end = instructions[load + len(RESEARCH_GATE)].address
+    require(all(gate_end < site < skip for site in calls), 'on any other day the daily update jumps past every gain call')
+    # The date routine: ((date - epoch) / hours) modulo 360, from the weekly AI layout's epoch and day length.
+    require(weekly['hours_per_day'] == 24, 'the date routine divides by 24 hours a day')
+    body = [text(i) for i in binary.cs.disasm(binary.read(routine, 0x100), routine)][:len(DATE_ROUTINE)]
+    require(matches(body, [p.format(epoch=weekly['date_epoch']) for p in DATE_ROUTINE]),
+            f'the date routine {routine:#x} gives the day of the 360-day year since the weekly AI layout\'s epoch')
+    return dict(gate=hex(gate_end), date_routine=hex(routine), month_days=month, research_day=day,
+                reciprocal=hex(magic), skip_to=hex(skip))
+
+
 def check_embedding(binary, section):
     site = int(section['evidence']['country_call_rva'], 16)
     call = next(binary.cs.disasm(binary.read(site, 16), site))
@@ -208,7 +276,7 @@ def check_embedding(binary, section):
     return dict(country_call=hex(site))
 
 
-def verify(binary, section):
+def verify(binary, section, weekly):
     facts = {}
     decoded = {}
     for name in ROUTINES:
@@ -219,6 +287,7 @@ def verify(binary, section):
     facts['modifier'] = check_modifier(section, *decoded['modifier'])
     facts['gain'] = check_gain(section, *decoded['gain'])
     facts['daily_update'] = check_daily(section, *decoded['daily_update'])
+    facts['research_day'] = check_research_day(binary, section, weekly, decoded['daily_update'][0])
     facts['embedding'] = check_embedding(binary, section)
     return facts
 
@@ -246,7 +315,7 @@ def main():
         print(json.dumps(described, indent=2))
         return
     try:
-        facts = verify(binary, section)
+        facts = verify(binary, section, manifest['weekly_ai'])
     except Refused as refused:
         parser.exit(1, f'research_cadence: {refused}\n')
     result = dict(build_id=manifest['build_id'], status='passed', facts=facts,

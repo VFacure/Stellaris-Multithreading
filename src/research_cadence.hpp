@@ -3,18 +3,24 @@
 #include <cstdint>
 
 // Feature research_cadence (task A3's serial layer): an AI empire's research speed modifier settles on the
-// empire's own weekday; the player's empire, and any empire a human controls or that is at war, computes it every day.
+// empire's own weekday; the player's empire, and any empire a human controls or that is at war, computes it every time.
 //
-// The research daily update (inside CCountry::DailyUpdate) asks for the research gain of each of the three research
-// categories every day. The gain is the country's research income times a speed modifier, and the modifier routine is
-// the expensive half: it builds seven sorted modifier lists on the heap and walks the country's modifiers for each.
+// No work on 4.6.0 and 4.6.1. Their research daily update (inside CCountry::DailyUpdate) asks for the research gain of
+// each of the three research categories only on its research day, once a month, every country the same day
+// (ResearchCadenceLayout::month_days and research_day; tools/verify_research_cadence.py reads the gate from the
+// instructions). A value kept on one research day is a month old on the next, past the week this feature may hold it,
+// so nothing is reused there (research/Research Monthly and Fleet Intel.md). The hook is still the channel through
+// which research_split hands its values back.
+//
+// The gain is the country's research income times a speed modifier, and the modifier routine is the expensive half:
+// it builds seven sorted modifier lists on the heap and walks the country's modifiers for each.
 // The routine is a getter. It returns one 64-bit fixed-point value through `out`, keeps no state and never writes
 // through its `status` argument (tools/verify_research_cadence.py checks this in the instructions).
 //
 // The hook keeps the last value per empire and category. On a day the weekly-AI predicate holds the empire
 // (smt::ai_cadence_skip, the agreed seam with the weekly-AI line), it answers from that value instead of calling the
-// routine. An AI empire's research speed therefore follows a change to its modifiers within a week, not within a day.
-// The research income and the reserve arithmetic around the modifier still run every day.
+// routine. An AI empire's research speed would therefore follow a change to its modifiers within a week, not at once.
+// The research income and the reserve arithmetic around the modifier still run every time.
 //
 // The engine is always asked first when: a breakdown is wanted (a tooltip), the category is out of range, the status
 // is not the one embedded in its country, no value is kept yet, the kept value belongs to another empire or is a

@@ -153,6 +153,8 @@ int main() {
           current->research_cadence.daily_update.rva==0x8f8480 && current->research_cadence.owner_offset==0x10 &&
           current->research_cadence.status_offset==0x1aa0 && current->research_cadence.categories==3,
           "4.6.0 research modifier, its daily callers and the status embedding");
+    check(current->research_cadence.month_days==30 && current->research_cadence.research_day==1,
+          "4.6.0 computes research on day 1 of every 30-day month");
     check(prototype->research_cadence.modifier.size==0,"4.4.6 has no research cadence");
     // Fast save writer: 4.6.0 hooks the memory file's data write and four writer entries; 4.4.6 has none.
     check(current->save_writer.write_data.rva==0x1cfd200 && current->save_writer.write_token.rva==0x182c10 &&

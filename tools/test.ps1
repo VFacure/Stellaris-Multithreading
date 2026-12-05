@@ -110,13 +110,13 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'weekly AI: engine date helpers and is_at_war, human and at-war daily, AI on its weekday, refusal paths' "$out\weekly_ai_test.exe" @($BuildId, "$FixtureDirectory\weekly_ai_dates.bin", "$FixtureDirectory\weekly_ai_at_war.bin") 'weekly_ai'
     Invoke-RecordedTest 'weekly jobs: engine job pass and host resolver, AI colonies on their weekday, refusal paths' "$out\weekly_jobs_test.exe" @($BuildId, "$FixtureDirectory\weekly_jobs.bin") 'weekly_jobs'
     # Research cadence: no fixture; the engine routine's contract is checked by tools\verify_research_cadence.py.
-    Invoke-RecordedTest 'research cadence: human and at-war daily, AI on its weekday from kept values, refusal paths' "$out\research_cadence_test.exe" @($BuildId) 'research_cadence'
+    Invoke-RecordedTest 'research cadence: human and at-war every time, AI on its weekday from kept values, refusal paths, nothing reused at the monthly research day' "$out\research_cadence_test.exe" @($BuildId) 'research_cadence'
     # Country write watch: no fixture; the engine's candidates are checked by tools\country_write_watch.py. The test
     # runs the write-only mode itself and the mode with reads in a child process, because a process binds the watch once.
     Invoke-RecordedTest 'country write watch: accesses to other countries and watched globals logged and let through, pages restored, with and without reads' "$out\country_write_watch_test.exe" @($BuildId) 'country_write_watch'
     # Safety net and research split (A6): model countries and a model galaxy; no fixture.
     Invoke-RecordedTest 'safety net: fenced runs kept or discarded and run serially, results equal the serial run, threads beside the pass wait' "$out\country_safety_net_test.exe" @() 'research_split'
-    Invoke-RecordedTest 'research split: AI modifiers computed ahead on the net, lazy writers serial, humans and tooltips on the engine path, no pass in multiplayer' "$out\research_split_test.exe" @($BuildId) 'research_split'
+    Invoke-RecordedTest 'research split: on the monthly research day only, every AI empire computed ahead on the net, lazy writers serial, humans and tooltips on the engine path, no pass in multiplayer' "$out\research_split_test.exe" @($BuildId) 'research_split'
     # The net's sub-page fence and the country pieces on the split enablers (A7 option 1): models; no fixture.
     Invoke-RecordedTest 'safety net owners: objects smaller than a page, each owned by one run, discarded own writes put back, results equal the serial run' "$out\safety_net_owner_test.exe" @() 'research_split'
     Invoke-RecordedTest 'country pieces: each AI empire piece runs ahead once a day with its own null messages, posts replayed in country order, streams, no pass in multiplayer' "$out\country_pieces_test.exe" @($BuildId) 'piece_diplomacy'

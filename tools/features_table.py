@@ -44,11 +44,11 @@ ORIGINAL_SUMMARIES = {
     "modifier_scratch": "The modifier scratch getter answers hits from its inline slots and leaves misses to the engine.",
     "resource_scale": "The engine's fixed-point resource scaling, re-implemented with the same results.",
     # smt_api.hpp's comment for income_target_rounds sits above fleet_intel_cache.
-    "fleet_intel_cache": "Within one fleet automation search, the intel lookup answers from per-country tables built once (fleet_intel_cache.hpp; from stellaris-engine-fixes by Anodarai, MIT).",
+    "fleet_intel_cache": "Within one fleet automation search, the intel lookup answers from per-country tables built once (fleet_intel_cache.hpp; from stellaris-engine-fixes by Anodarai, MIT). No work on 4.6: the searches no longer ask the lookup.",
     "income_target_rounds": "The rounds of an AI income target loop after the first are counted, not run; the result is the engine's own (income_target_rounds.hpp; from stellaris-engine-fixes by Anodarai, MIT).",
 }
 # Tests that cover a feature beside its own group.
-EXTRA_TESTS = {"research_split": ["country_safety_net_test"], "ai_war_plan_check": ["ai_code_patches_test"],
+EXTRA_TESTS = {"research_split": ["research_split_test"], "ai_war_plan_check": ["ai_code_patches_test"],
                "ai_war_distance": ["ai_code_patches_test"]}
 
 

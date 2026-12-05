@@ -24,7 +24,8 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     // The rounds of an AI income target loop after the first are counted, not run; the result is the
     // engine's own (income_target_rounds.hpp; from stellaris-engine-fixes by Anodarai, MIT).
     // Within one fleet automation search, the intel lookup answers from per-country tables built once
-    // (fleet_intel_cache.hpp; from stellaris-engine-fixes by Anodarai, MIT).
+    // (fleet_intel_cache.hpp; from stellaris-engine-fixes by Anodarai, MIT). No work on 4.6: the searches no longer
+    // ask the lookup.
     fleet_intel_cache = 1ull << 29,
     income_target_rounds = 1ull << 30,
     // Worker spans of the fleet and ship kernels, observed only (fleet_trace.hpp).
@@ -37,7 +38,8 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     // At most 10 frames a second while the simulation runs (render_cap.hpp; from stellaris-perf).
     render_cap = 16384,
     // Range 128-1024; 128 is kept for the country split. An AI empire's research speed modifier settles on
-    // its own weekday; human empires, and AI empires at war, compute it every day (research_cadence.hpp).
+    // its own weekday; human empires, and AI empires at war, compute it every time (research_cadence.hpp). No work on
+    // 4.6: the engine computes research once a month.
     research_cadence = 256,
     // Save text appended straight into the memory file's blob when the engine's own
     // writes would be plain in-capacity appends (save_writer.hpp; from stellaris-perf).
@@ -151,9 +153,9 @@ enum class Feature2 : std::uint64_t {
     // country and the listed shared globals are write-protected, and each access that trips is logged and then let
     // through; the game's results do not change (country_write_watch.hpp).
     country_write_watch = 1ull<<0,
-    // The research speed modifiers of the AI empires that compute them today are computed in parallel at
-    // the start of the day, on the safety net: every country object and the watched globals are write-protected, and a
-    // run that reaches them is discarded and computed serially (research_split.hpp, country_safety_net.hpp).
+    // The research speed modifiers of the AI empires are computed in parallel at the start of the monthly
+    // research day, on the safety net: every country object and the watched globals are write-protected, and a run
+    // that reaches them is discarded and computed serially (research_split.hpp, country_safety_net.hpp).
     research_split = 1ull<<1,
     // One whole piece of the country daily update runs for every AI empire on the worker pool at
     // the start of the day, with each empire's own random stream, its own null message and its posts replayed in country

@@ -131,7 +131,7 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `weekly_ai` | Each AI empire plans on its own day of the week instead of every day. Empires at war, and your empire, still plan daily. | Spreads the heaviest AI work across the week. |
 | `ai_unmet_monthly` | An AI empire that has not met any human player plans once a month. | Far-away empires stop costing a planning pass every week. |
 | `weekly_jobs` | AI colonies reassign jobs on their empire's weekday. | Job shuffling, a large daily cost, runs a seventh as often for the AI. |
-| `research_cadence` | An AI empire's research speed is recomputed on its weekday. | One less daily recalculation per AI empire. |
+| `research_cadence` | Holds an AI empire's research speed between its weekdays. | Nothing on Stellaris 4.6: the game itself recomputes research speed only once a month. |
 | `pulse_spread` | The monthly and yearly pulse events of AI empires fire on each empire's own day instead of all on the 1st. | No lag spike on the first of the month and year; each pulse still fires once. |
 | `ai_weight_cache` | Inside one AI empire's update, a scripted weight is computed once per weight and target. | The AI stops asking the same question many times in one update. |
 | `rule_cache`, `opinion_cache` | Inside one AI update, game rules and one empire's opinion of another are computed once. | Same: repeated questions answered from the first answer. |
@@ -140,7 +140,7 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `ai_ship_regen_weekly` | A full-strength AI ship out of combat refreshes its repair rates weekly. | Thousands of idle ships stop recomputing a rate they cannot use. |
 | `fleet_hibernate` | Idle AI fleets sleep: a full-strength ship of an AI fleet at peace, with nothing to move and out of combat, runs its daily update and repair on its empire's weekday. Any move, battle, damage or war wakes it that day; your ships never sleep. A drive cooldown or timed effect on such a ship can end up to six days late. | Big AI navies sitting in port stop costing a full update every day. |
 | `mega_afford_cache` | One AI megastructure placement search asks each affordability question once. | Cuts a search that repeated the same check for every candidate system. |
-| `fleet_intel_cache` | One fleet automation search answers intel lookups from tables built once. | Automated fleets search much less expensively. |
+| `fleet_intel_cache` | One fleet automation search answers intel lookups from tables built once. | Nothing on Stellaris 4.6: automated fleets' searches no longer ask that lookup. |
 | `income_target_rounds` | The AI's income target loop counts its later rounds instead of running them; the result is the engine's own. | Same answer, a fraction of the work. |
 
 ### The engine stops doing work twice
@@ -165,7 +165,7 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `alloc_cache` | Each thread keeps its last freed large blocks and hands them out again. | Fewer trips into the memory allocator, and the memory is still warm in the cache. |
 | `mimalloc_heap` | The game's memory allocator is replaced by mimalloc for new blocks. | A faster, multithread-friendly allocator for the whole engine. |
 | `piece_projects` | **Off by default.** The special projects piece of each AI empire's daily update runs for every empire on the worker threads. | A race with the engine during new games: a situation ended on a worker changes modifiers in a set the engine writes from other threads, and under the Windows heap new games crashed with heap corruption. |
-| `research_split` | **Off by default.** The AI empires' research speed is computed for all of them at once, on the worker threads. | No measurable gain: `research_cadence` already computes it once a week, so the split moved under 0.001 s a month. |
+| `research_split` | **Off by default.** On the one day a month the game computes research, the AI empires' research speed is computed for all of them at once, on the worker threads. | No measurable gain: the game does this work only once a month. |
 | `piece_diplomacy` | **Off by default.** The diplomacy piece of each AI empire's daily update runs for every empire on the worker threads. | Unproven against a race with the engine (federation law votes reach the same engine path as the projects piece), for no measurable gain. |
 | `save_fast_writer`, `save_fast_format` | Save text and numbers are written by direct code instead of the generic runtime routines; the save is byte for byte the same. | Faster saves and autosaves. |
 | `define_tuning` | Three engine settings get cheaper values in memory: how often triggered modifiers update, how often automated fleets search, and how readily pops change jobs. A mod that sets them keeps its values. | Less periodic work, with no file changed. |

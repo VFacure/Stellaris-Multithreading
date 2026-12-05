@@ -36,8 +36,8 @@ All three are exact: the numbers are the engine's.
     the same time. Under the Windows heap that showed as heap corruption in new games (3 crashes in 6 starts with it
     on). It can still be turned on.
   - `research_split` and `piece_diplomacy` are off by default too:
-    - **`research_split`:** no measurable gain. `research_cadence` already computes the research modifier once a week,
-      so the split moved under 0.001 s of a game month.
+    - **`research_split`:** no measurable gain. The game computes the research modifier only once a month, on one day
+      for every empire, so there is little to split. It now runs only on that day (below).
     - **`piece_diplomacy`:** unproven against a race with the engine. Federation law votes reach the same engine path
       as the projects piece, and it showed no measurable gain either.
 
@@ -93,6 +93,18 @@ All three are exact: the numbers are the engine's.
     batch, the map end guard and the texture read-ahead count their own work. The square root and the resource-amount
     fix report their patched sites in place, and the two modifier lookups that each window still jumps to the
     extension.
+
+- **Two 1.3 features found idle on Stellaris 4.6, and the research split fixed.** In an 800-star test of 62 game years,
+  two features showed no work in any 30-day window. The game's own code shows why
+  (`research/Research Monthly and Fleet Intel.md`):
+  - **`research_cadence`** holds an AI empire's research speed for up to a week. Stellaris 4.6 computes research only
+    once a month, on one day for every empire, so a kept value is always a month old and is never reused.
+  - **`fleet_intel_cache`** tables an intel lookup inside fleet automation searches. On 4.6 those searches use the
+    game's own per-country map of known systems, and never call that lookup.
+  - Both stay on as 1.3 had them. They change no result and cost nothing measurable.
+  - **`research_split`** (off by default) ran its parallel pass every game day, though the game asks for research on
+    one day a month. It now runs only on that day, for every AI empire, and has its own `activity` line.
+    `tools/verify_research_cadence.py` reads that day from the game's instructions.
 
 - **The save split says when it turns itself off (`save_split`).** The first save of each game session writes the
   parallel sections both ways and compares them. On any difference the split turns off until the game restarts, and
