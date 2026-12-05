@@ -70,6 +70,18 @@ offload rules are in `docs/PLAN.md`.
 - Every build that reaches the game gets a patch number (`1.4.N`), its own tag, and a line in `docs/VERSIONING.md`
   with its bench result. Nothing between releases is lost.
 
+## All or nothing (2026-12-05)
+- **The whole extension works, or none of it does.** Every feature together is the product; a partial set is never
+  offered. If the game executable's hash is not one a build was made for, or any feature fails to install or verify
+  at start-up, the player gets a warning at launch and the entire extension stays off. Players must never believe they
+  are playing with it when they are not.
+- **No settings file in the stable release.** The stable build ships with its full feature set fixed; there is
+  nothing to switch on or off. Feature switches exist only in development builds, for testing.
+- **No automatic updates.** When a game update changes the hash, the owner sees the warning and decides whether we
+  revert or port. Nothing watches for updates on its own.
+- **Stable releases come after 1.0.** Once the late game is close to 2.5x vanilla (true 1.0), every game version and
+  hash we support gets its own stable GitHub release. No public release before that.
+
 ## How we work
 - Deploy builds and push to the repository without asking. Never force-push, never rewrite history.
 - Nothing may open a window on the owner's screen except the game during a test. Run everything hidden.
