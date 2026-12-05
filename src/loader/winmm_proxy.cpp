@@ -76,11 +76,19 @@ std::string utf8(const std::wstring& text) {
 }
 
 // One short file per game start, so its size never grows. A log that cannot be written is not a reason to stop.
+// The extension appends its own lines to the same file while the loader still holds it (SMT_Initialize runs between
+// the loader's lines, and its threads may write as it returns). So the file is emptied once, then held for appending
+// only and shared for writing: every write of either side goes to the end of the file in one step.
 class Log {
     HANDLE file=INVALID_HANDLE_VALUE;
 public:
     explicit Log(const std::wstring& path) {
-        file=CreateFileW(path.c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+        const HANDLE fresh=CreateFileW(path.c_str(),GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,CREATE_ALWAYS,
+                                       FILE_ATTRIBUTE_NORMAL,nullptr);
+        if(fresh==INVALID_HANDLE_VALUE) return;
+        CloseHandle(fresh);
+        file=CreateFileW(path.c_str(),FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,
+                         nullptr);
     }
     ~Log() { if(file!=INVALID_HANDLE_VALUE) CloseHandle(file); }
     Log(const Log&)=delete;

@@ -286,7 +286,7 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'log rotation: the script log moves whole to one previous file at its limit and starts empty' "$out\log_rotation_test.exe" @()
     Invoke-RecordedTest 'multiplayer latch: single-player idle, multiplayer or unknown shuts every feature off once' "$out\multiplayer_latch_test.exe" @()
     Invoke-RecordedTest 'installer: refusals, install, upgrade, rollback, uninstall, foreign files, undone failures (fake game folder)' "$out\installer_test.exe" @()
-    Invoke-RecordedTest 'loader: forwards every winmm export, starts the chosen features at WinMain after the C runtime (a stand-in that starts like the game), refusals and unknown starts start nothing' "$out\loader_test.exe" @("$out\winmm.dll")
+    Invoke-RecordedTest 'loader: forwards every winmm export, starts the chosen features at WinMain after the C runtime (a stand-in that starts like the game), keeps the extension''s start-up log lines whole, refusals and unknown starts start nothing' "$out\loader_test.exe" @("$out\winmm.dll")
     Invoke-RecordedTest 'thread stacks: with the built loader and extension loaded, threads with 16, 64 and 128 KB stacks start and end (every DLL entry point runs on a new thread first)' "$out\thread_stack_test.exe" @("$out\winmm.dll", "$out\stellaris_mt.dll")
     # The loader's start (I10): the finder on the real game's start-up bytes, from tools\loader_start.py --fixture.
     if (Test-Path -LiteralPath "$FixtureDirectory\loader_start.bin") {

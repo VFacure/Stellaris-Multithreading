@@ -3,8 +3,11 @@
 // Like the allocation cache's probe in the real DLL, it allocates through the host as it starts (Host_Allocate, in
 // tests/loader_msvc_host.cpp): started before the host's runtime, that faults in RtlAllocateHeap (backlog I10).
 // SMT_FAKE_VERSION in the environment makes it report another version.
+// As it starts it writes one line to stellaris_mt.log through the real DLL's writer (dll_files.cpp), as the real
+// extension writes its start-up lines, while the loader still holds the log.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "dll_files.hpp"
 #include "smt_api.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -66,6 +69,7 @@ extern "C" __declspec(dllexport) const char* WINAPI SMT_Version() {
 extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     const auto* config=static_cast<const smt::StartConfig*>(parameter);
     state.started_at=++state.sequence;
+    smt::append_dll_log("fake extension: a start-up line written while the loader holds its log");
     const bool known=config->magic==smt::api_magic && config->size==sizeof(smt::StartConfig);
     state.features=known?config->features:~0ull;
     state.features2=known?config->features2:~0ull;

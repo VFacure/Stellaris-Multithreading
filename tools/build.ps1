@@ -289,7 +289,7 @@ if ($LASTEXITCODE -ne 0) { throw 'log_rotation_test build failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'Settings file test build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" "$projectRoot\tests\multiplayer_latch_test.cpp" "$projectRoot\src\multiplayer_latch.cpp" -o "$out\multiplayer_latch_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Multiplayer latch test build failed' }
-& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -shared $versionDefine -I "$projectRoot\src" "$projectRoot\tests\loader_fake_extension.cpp" -o "$out\loader_fake_extension.dll"
+& $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -shared $versionDefine -I "$projectRoot\src" "$projectRoot\tests\loader_fake_extension.cpp" "$projectRoot\src\dll_files.cpp" -o "$out\loader_fake_extension.dll"
 if ($LASTEXITCODE -ne 0) { throw 'Loader stand-in extension build failed' }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode "$projectRoot\tests\loader_host.cpp" -lwinmm -o "$out\loader_host.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Loader stand-in game build failed' }

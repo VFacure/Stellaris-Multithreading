@@ -4,8 +4,9 @@
 // The DLL's own files beside it: the one place where the running DLL reads its settings and appends its log lines
 // (tools/i3_audit.py allows these calls here only).
 namespace smt {
-// Appends `line` and a line break to stellaris_mt.log beside this DLL: the loader's start-up log, which the loader has
-// closed by the time the game runs. Opened, written and closed per line; a line that cannot be written is dropped.
+// Appends `line` and a line break to stellaris_mt.log beside this DLL: the loader's start-up log. The loader holds it,
+// shared and append-only, until SMT_Initialize returns, so the start-up lines land between its own; it has closed it
+// by the time the game runs. Opened, written and closed per line; a line that cannot be written is dropped.
 void append_dll_log(const char* line) noexcept;
 // The same for another log file beside this DLL (the script watch's stellaris_mt_script.log).
 void append_dll_file_line(const wchar_t* file_name, const char* line) noexcept;

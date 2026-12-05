@@ -45,8 +45,8 @@ removed a file, add the exclusion first, then copy the file back from the zip.
 
 ## Is it working?
 
-Each time the game starts, the loader writes a short `stellaris_mt.log` next to `stellaris.exe`. The last line says
-`status 0 (ok)` when the speed-up is running. Any other status means it stayed off, and the game is running unmodified.
+Each time the game starts, the loader writes a short `stellaris_mt.log` next to `stellaris.exe`. Its `extension:` line
+says `status 0 (ok)` when the speed-up is running. Any other status means it stayed off, and the game is running unmodified.
 For example, `unsupported game build` means your Stellaris version is not the one above.
 
 ## Uninstall

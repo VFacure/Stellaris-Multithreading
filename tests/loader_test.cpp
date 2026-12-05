@@ -168,6 +168,15 @@ int wmain(int argc,wchar_t** argv) {
     check(started.facts["main_restored"]=="1","WinMain holds its own bytes when the extension starts");
     check(started.facts["arguments_forwarded"]=="1","WinMain gets the runtime's own arguments through the loader");
     check(logged(started,"status 0 (ok)") && logged(started,"loader " SMT_STRINGIZE(SMT_VERSION)),"the log names the version and the status:\n"+started.log);
+    {
+        // The extension writes its start-up lines while the loader holds the log: each must stay whole, after the
+        // loader's settings line and before its status line, not dropped and not overwritten by the loader's next line.
+        const std::size_t settings=started.log.find("settings: ");
+        const std::size_t own=started.log.find("\r\nfake extension: a start-up line written while the loader holds its log\r\n");
+        const std::size_t status=started.log.find("extension: status ");
+        check(settings!=std::string::npos && own!=std::string::npos && status!=std::string::npos && settings<own && own<status,
+              "the extension's start-up line stays whole in the log, between the loader's settings and status lines:\n"+started.log);
+    }
 
     const struct { Case c; const char* log; const char* why; } refusals[]={
         {{"no_settings",L"stellaris.exe",L"loader_fake_extension.dll",nullptr,nullptr},"stellaris_mt.ini cannot be read (error 2); nothing started","no settings file"},

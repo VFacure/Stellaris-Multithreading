@@ -80,7 +80,7 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
     ("src/dll_files.cpp", "ReadFile"): (1, "reads stellaris_mt.ini (64 KB at most) and the texture read-ahead's list "
                                         "(8 MB at most)"),
     ("src/dll_files.cpp", "GetModuleFileNameW"): (1, "finds the DLL's own folder for those two files"),
-    ("src/loader/winmm_proxy.cpp", "CreateFileW"): (2, "reads stellaris_mt.ini; writes stellaris_mt.log"),
+    ("src/loader/winmm_proxy.cpp", "CreateFileW"): (3, "reads stellaris_mt.ini; empties stellaris_mt.log, then appends to it"),
     ("src/loader/winmm_proxy.cpp", "ReadFile"): (1, "reads stellaris_mt.ini"),
     ("src/loader/winmm_proxy.cpp", "WriteFile"): (1, "writes stellaris_mt.log, one short file per start"),
     ("src/loader/winmm_proxy.cpp", "GetModuleFileNameW"): (1, "module_path: finds its own folder and stellaris.exe's path"),

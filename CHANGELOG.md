@@ -18,6 +18,11 @@ All three are exact: the numbers are the engine's.
 - **Any feature can be turned off with one line** under `[features]` in `stellaris_mt.ini`, for example
   `fleet_hibernate = off`. Restart the game after a change.
 
+- **The log keeps the extension's start-up lines.** While the game started, the loader held `stellaris_mt.log` so
+  that nothing else could write to it, and every line the extension wrote as it started was lost: which features
+  installed or stayed off and why, the guards, the clock's phases, the first activity line. The loader now shares
+  the file and only appends to it, so those lines are in the log again, between its settings and status lines.
+
 - **The script watch names events, and sees past them (`script_watch`).**
   - Every report named its events "(unnamed)" on 4.6: the event's id is the engine's own string type, and the watch
     read it at the wrong place. Each event, and its mod, is named again.
