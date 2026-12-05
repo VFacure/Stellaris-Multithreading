@@ -118,7 +118,6 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("save_fast_writer",), "save_writer.write_indent"), (("save_fast_writer",), "save_writer.write_key"),
     (("save_fast_writer",), "save_writer.write_string"),
     (("modifier_cascade_gate",), "modifier_cascade_gate.cascade"),
-    (("alloc_cache",), "alloc_cache.operator_new"), (("alloc_cache",), "alloc_cache.free"),
     # The country AI update window serves the three caches and the scripted trigger cache.
     (("ai_weight_cache", "rule_cache", "opinion_cache", "scripted_trigger_cache"), "ai_weight_cache.country_update"),
     (("ai_weight_cache",), "ai_weight_cache.weight_factor"),
@@ -166,7 +165,7 @@ REFUSED = {frozenset({"research_split", "country_write_watch"}): "extension.cpp:
            **{frozenset({piece, "country_write_watch"}): "extension.cpp: if(pieces && watching) return invalid_config"
               for piece in PIECES},
            frozenset({"mimalloc_heap", "country_write_watch"}):
-               "extension.cpp: the watch's heap fence beside mimalloc_heap or alloc_cache returns invalid_config "
+               "extension.cpp: the watch's heap fence beside mimalloc_heap returns invalid_config "
                "(without `heap` the watch hooks no allocation routine)"}
 
 # Written ranges: (feature, manifest path of a {site, original} or {site, length} or {site} with a fixed length).

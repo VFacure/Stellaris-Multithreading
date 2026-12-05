@@ -224,8 +224,6 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'fast save formats: the engine printf thunks, plain and hooked, against the C runtime' "$out\save_format_test.exe" @($BuildId, "$FixtureDirectory\save_format.bin") 'save_fast_format'
     # Modifier cascade gate: fixture from tools\modifier_cascade_gate.py --fixture.
     Invoke-RecordedTest 'modifier cascade gate: the engine rebuild and site routines, cascades only on changed content' "$out\modifier_cascade_gate_test.exe" @($BuildId, "$FixtureDirectory\modifier_cascade_gate.bin") 'modifier_cascade_gate'
-    # Allocation cache: fixture from tools\alloc_cache.py --fixture.
-    Invoke-RecordedTest 'allocation cache: the engine operator new and free on a counted heap, reuse on one thread and on eight' "$out\alloc_cache_test.exe" @($BuildId, "$FixtureDirectory\alloc_cache.bin") 'alloc_cache'
     # Colony monthly batch: fixture from tools\colony_monthly_batch.py --fixture.
     Invoke-RecordedTest 'colony monthly batch: the engine rebuild, clear, invalidate and site routines, passes plain and hooked against a model' "$out\colony_batch_test.exe" @($BuildId, "$FixtureDirectory\colony_monthly_batch.bin") 'colony_monthly_batch'
     # Pop-job node batch: fixture from tools\pop_jobs_node_batch.py --fixture.

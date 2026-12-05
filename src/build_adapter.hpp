@@ -225,12 +225,6 @@ struct CascadeGateLayout {
     const GuiCallSite* sites=nullptr; std::size_t site_count=0;
 };
 
-// Allocation cache (feature alloc_cache; alloc_cache.hpp): the engine's operator new and free, which the DLL
-// hooks, and the allocator routines under them: the base allocation, the base release, and the size routine the
-// cache asks about every block it would keep. tools/alloc_cache.py checks that all of them work on one heap. Empty
-// when the build does not offer it.
-struct AllocCacheLayout { Routine operator_new; Routine free; Routine malloc_base; Routine free_base; Routine size_base; };
-
 // Colony monthly batch (feature colony_monthly_batch; colony_batch.hpp): the colony's monthly pass, the node
 // rebuild routine, the cached-values routine and the modifier manager's flush, which the DLL hooks; the node clear
 // and colony invalidation routines it calls; and the routine that holds the pass's one call (hash-checked). Then the
@@ -772,7 +766,6 @@ struct BuildAdapter {
     TooltipCacheLayout tooltip_cache;
     CursorPathCacheLayout cursor_path_cache;
     CascadeGateLayout modifier_cascade_gate;
-    AllocCacheLayout alloc_cache;
     ColonyBatchLayout colony_monthly_batch;
     PopJobsNodeLayout pop_jobs_node_batch;
     ShipDailyLayout ship_daily;

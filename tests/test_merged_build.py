@@ -178,8 +178,6 @@ def main() -> int:
            "overlap", "the build plan's two runs overlapping")
     caught(mutated(lambda x: x["render_cap"].update(new_patch={"site": "0x2ee500", "original": "9090"})),
            "does not map", "a written range the check does not map")
-    caught(mutated(lambda x: x["mimalloc_heap"]["free_base"].update(rva=x["alloc_cache"]["free"]["rva"])),
-           "double detour", "mimalloc's free hooked where the allocation cache's free is")
 
     # FEATURES.md is what tools/features_table.py writes from the manifests, smt_api.hpp and test.ps1.
     import features_table  # noqa: E402

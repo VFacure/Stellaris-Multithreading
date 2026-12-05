@@ -7,7 +7,7 @@
 // host_runtime_start is its "runtime start": only then does host_heap hold a heap, as the game's __acrt_heap does. Before
 // it, Host_Allocate is HeapAlloc on a null heap, which faults in RtlAllocateHeap exactly as the game did when the old
 // loader started the extension at the entry point. The stand-in extension (tests/loader_fake_extension.cpp) allocates
-// through Host_Allocate as it starts, like the allocation cache's probe.
+// through Host_Allocate as it starts, as the real extension does.
 //
 // host_winmain writes what it saw to host_result.txt beside itself, with Win32 calls only.
 #define WIN32_LEAN_AND_MEAN

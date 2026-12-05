@@ -1,6 +1,6 @@
 // A stand-in stellaris_mt.dll for tests/loader_test.cpp. It records what the loader asked for and when, and checks
 // that the host's entry point and its WinMain hold their own bytes (the loader's jump removed) when the extension starts.
-// Like the allocation cache's probe in the real DLL, it allocates through the host as it starts (Host_Allocate, in
+// Like the real DLL, it allocates through the host as it starts (Host_Allocate, in
 // tests/loader_msvc_host.cpp): started before the host's runtime, that faults in RtlAllocateHeap (backlog I10).
 // SMT_FAKE_VERSION in the environment makes it report another version.
 // As it starts it writes one line to stellaris_mt.log through the real DLL's writer (dll_files.cpp), as the real

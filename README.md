@@ -161,7 +161,6 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `ship_exp_idle` | The daily experience routine returns at once on days no ship can gain experience. | Exact, and skips a daily pass over every ship. |
 | `logistics_class_cache` | A fleet's logistics class answer is kept for one run of the economy's fleet pass. | Upkeep for large navies costs less. |
 | `path_day_cache`, `path_keep_days` | AI fleet paths are kept for the day, then across days until something on the route changes (borders, hyperlanes, storms, relations). | Pathfinding for AI fleets, a big late-game cost, runs far less often. |
-| `alloc_cache` | Each thread keeps its last freed large blocks and hands them out again. | Fewer trips into the memory allocator, and the memory is still warm in the cache. |
 | `mimalloc_heap` | The game's memory allocator is replaced by mimalloc for new blocks. | A faster, multithread-friendly allocator for the whole engine. |
 | `piece_projects` | **Off by default.** The special projects piece of each AI empire's daily update runs for every empire on the worker threads. | A race with the engine during new games: a situation ended on a worker changes modifiers in a set the engine writes from other threads, and under the Windows heap new games crashed with heap corruption. |
 | `research_split` | **Off by default.** On the one day a month the game computes research, the AI empires' research speed is computed for all of them at once, on the worker threads. | No measurable gain: the game does this work only once a month. |

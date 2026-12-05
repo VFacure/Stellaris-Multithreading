@@ -29,7 +29,6 @@
 #include "game_epoch.hpp"
 #include "modifier_cascade_gate.hpp"
 #include "modifier_coalesce.hpp"
-#include "alloc_cache.hpp"
 #include "colony_batch.hpp"
 #include "flag_scan.hpp"
 #include "ai_weight_cache.hpp"
@@ -293,10 +292,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     const bool watch_choice_valid=watching?((config.write_watch&(smt::watch_candidate_bits|smt::watch_save))!=0 &&
                                             !(config.write_watch&~smt::watch_choice_bits))
                                           :config.write_watch==0;
-    // The watch's heap fence hooks the executable's allocation routines, which mimalloc_heap hooks too and alloc_cache
-    // serves from blocks it kept; the run's own blocks are only known without them.
+    // The watch's heap fence hooks the executable's allocation routines, which mimalloc_heap hooks too; the run's own
+    // blocks are only known without it.
     const bool watch_heap=watching && (config.write_watch&smt::watch_heap)!=0;
-    if(!watch_choice_valid || (watch_heap && (config.features&(smt::mimalloc_heap|smt::alloc_cache))) ||
+    if(!watch_choice_valid || (watch_heap && (config.features&smt::mimalloc_heap)) ||
        config.economic_maximum_chunk>1024 ||
        (!(config.features&smt::economic_batch) && config.economic_maximum_chunk) ||
        (config.features & ~smt::all_features) || (config.features2 & ~smt::all_features2)) return smt::invalid_config;
@@ -311,7 +310,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     auto* base=reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr));
     // Before the game's C runtime has started, its heap handle is null and the first allocation through the game (the
-    // allocation cache's probe, the save formats' comparison with the runtime) faults in RtlAllocateHeap (I10).
+    // save formats' comparison with the runtime) faults in RtlAllocateHeap (I10).
     if(build->mimalloc_heap.crt_heap_rva &&
        !*reinterpret_cast<void* const volatile*>(base+build->mimalloc_heap.crt_heap_rva)) {
         InterlockedExchange(&initialization,0); return smt::runtime_not_started;
@@ -661,11 +660,6 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Modifier cascade gate: the cascade routine it hooks, the rebuild routine it calls, the routines its
     // content layout was read from, and every routine that holds a site it acts on.
     if((config.features&smt::modifier_cascade_gate) && !smt::cascade_gate_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
-    }
-    // Allocation cache: the engine's operator new and free, which it hooks, and the three allocator routines
-    // under them, one of which it calls.
-    if((config.features&smt::alloc_cache) && !smt::alloc_cache_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Colony monthly batch: the pass, the rebuild, the cached-values routine and the flush, which it hooks, the
@@ -1493,17 +1487,6 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((config.features&smt::modifier_coalesce) &&
        (!(config.features&smt::modifier_cascade_gate) || !smt::configure_modifier_coalesce(base,*build)))
         declined|=smt::modifier_coalesce;
-    if(config.features&smt::alloc_cache) {
-        void* allocate=base+build->alloc_cache.operator_new.rva;
-        void* release=base+build->alloc_cache.free.rva;
-        // The cache stays off when the allocator's size routine does not answer for a block of operator new.
-        if(!smt::configure_alloc_cache(base,build->alloc_cache)) declined|=smt::alloc_cache;
-        else if(MH_CreateHook(allocate,reinterpret_cast<void*>(&smt::operator_new_entry),
-                              reinterpret_cast<void**>(&smt::original_operator_new))!=MH_OK ||
-                MH_CreateHook(release,reinterpret_cast<void*>(&smt::free_entry),reinterpret_cast<void**>(&smt::original_free))!=MH_OK ||
-                MH_QueueEnableHook(allocate)!=MH_OK || MH_QueueEnableHook(release)!=MH_OK)
-            return smt::hook_error;
-    }
     if(ai_update_window) {
         void* update=base+build->ai_weight_cache.country_update.rva;
         smt::configure_ai_weight_cache(base,build->ai_weight_cache);

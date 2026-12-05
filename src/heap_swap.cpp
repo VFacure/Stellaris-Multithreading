@@ -108,8 +108,8 @@ FreeRing* claim_ring() noexcept {
 }
 
 // `slot` is the hook's return-address slot, as the engine's call left it. The engine reaches the hooks through its
-// `free` stub (a jump) or, with alloc_cache, through this DLL's frames, so the first word from there up that lies in the
-// game's code is the engine routine that freed the block. The words read are callers' frames, which are always mapped.
+// `free` stub (a jump), so the first word from there up that lies in the game's code is the engine routine that freed
+// the block. The words read are callers' frames, which are always mapped.
 // Out of line, so the free path keeps its short prologue.
 __attribute__((noinline)) void record_free(const void* block, const std::uintptr_t* slot) noexcept {
     FreeRing* ring=own_ring;

@@ -74,7 +74,7 @@ FEATURE_SECTIONS = {
     'fleet_reinforce_throttle': ['fleet_reinforce_throttle', 'weekly_ai'], 'save_fast_format': ['save_format'],
     'tooltip_cache': ['tooltip_cache', 'weekly_ai'],
     'modifier_cascade_gate': ['modifier_cascade_gate'],
-    'cursor_path_cache': ['cursor_path_cache', 'weekly_ai'], 'alloc_cache': ['alloc_cache'],
+    'cursor_path_cache': ['cursor_path_cache', 'weekly_ai'],
     'mimalloc_heap': ['mimalloc_heap'], 'freed_block_guard': ['mimalloc_heap'],
     'colony_monthly_batch': ['colony_monthly_batch'], 'ship_exp_idle': ['ship_daily', 'weekly_ai'],
     'ai_ship_regen_weekly': ['ship_daily', 'weekly_ai'], 'fleet_hibernate': ['fleet_hibernate', 'ship_daily', 'weekly_ai'],
@@ -114,7 +114,7 @@ FEATURE_SECTIONS = {
 # `B`: --exe E --manifest <manifest> --fixture <dir>.
 FIXTURE_TOOLS = [
     ('ai_build_plan', 'A'), ('ai_cadence', 'A'), ('ai_code_patches', 'A'), ('ai_mid_fixes', 'A'),
-    ('ai_update_caches', 'B'), ('ai_weight_cache', 'B'), ('alloc_cache', 'B'), ('code_patches', 'A'),
+    ('ai_update_caches', 'B'), ('ai_weight_cache', 'B'), ('code_patches', 'A'),
     ('colony_monthly_batch', 'B'), ('combat_skip_empty', 'A'), ('cursor_path_cache', 'A'), ('flag_scan', 'B'),
     ('fleet_kernels', 'A'), ('fleet_power_cache', 'A'), ('fleet_reinforce_throttle', 'A'),
     ('fleet_upgrade_cache', 'A'), ('galaxy_offscreen', 'A'), ('heap_swap', 'A'),
@@ -606,7 +606,7 @@ DISCOVERY_SECTION = {'ai_code_patches': 'code_patches', 'fleet_kernels': 'fleet_
                      'heap_swap': 'mimalloc_heap', 'threat_cache': 'ai_threat_day_cache'}
 # Check modes (--exe --manifest [extra]): each re-derives its facts and exits non-zero on a difference.
 CHECK_TOOLS = {'ai_cadence': ['--output', '{out}/ai_cadence_discovery.json'], 'ai_update_caches': [], 'ai_weight_cache': [],
-               'alloc_cache': [], 'ai_decisions_weekly': [], 'engine_task_threads': [], 'colony_monthly_batch': [], 'flag_scan': [], 'frame_day_batch': [], 'game_epoch': [],
+               'ai_decisions_weekly': [], 'engine_task_threads': [], 'colony_monthly_batch': [], 'flag_scan': [], 'frame_day_batch': [], 'game_epoch': [],
                'modifier_cascade_gate': [], 'modifier_coalesce': ['--output', '{out}/modifier_coalesce_discovery.json'],
                'pop_jobs_node_batch': [], 'save_format': [], 'save_sections': [],
                'save_writer': [], 'spam_guard': [], 'spam_loops': [], 'fleet_ceiling': [], 'split_enablers': [], 'ships_monthly': [], 'verify_research_cadence': [],

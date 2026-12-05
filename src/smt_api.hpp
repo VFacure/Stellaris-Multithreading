@@ -43,9 +43,6 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     // A country's or relay network's modifier node invalidated at a reviewed call site is rebuilt at once,
     // and its children are invalidated only when its content changed (modifier_cascade_gate.hpp; from stellaris-perf).
     modifier_cascade_gate = 1ull<<22,
-    // Each thread keeps the last big blocks it freed and gets them back from operator new, still warm in its
-    // core's cache (alloc_cache.hpp; from stellaris-perf).
-    alloc_cache = 1ull<<32,
     // While a colony's monthly pass runs, its modifier node is frozen and the modifier flush is held; the
     // refreshes the pass forces are made once, when it ends (colony_batch.hpp; from stellaris-perf).
     colony_monthly_batch = 1ull<<33,
@@ -134,7 +131,7 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
     ai_build_plan_keep = 1ull << 62,
     // the weekly walk passes over an item it cannot order instead of stopping there.
     ai_build_plan_skip = 1ull << 63 };
-constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|save_fast_format|modifier_cascade_gate|alloc_cache|colony_monthly_batch|pop_jobs_node_batch|flag_simd|flag_expiry_skip|ai_weight_cache|rule_cache|opinion_cache|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly|ai_war_distance|ai_survey_monthly|modifier_coalesce|logistics_class_cache|path_day_cache|cursor_eta_throttle|ai_unmet_monthly|ai_colony_ships|ai_construction_ships|ai_boss_threat_floor|ai_opportunist_wars|ai_war_plan_check|ai_build_plan_keep|ai_build_plan_skip;
+constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|save_fast_format|modifier_cascade_gate|colony_monthly_batch|pop_jobs_node_batch|flag_simd|flag_expiry_skip|ai_weight_cache|rule_cache|opinion_cache|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly|ai_war_distance|ai_survey_monthly|modifier_coalesce|logistics_class_cache|path_day_cache|cursor_eta_throttle|ai_unmet_monthly|ai_colony_ships|ai_construction_ships|ai_boss_threat_floor|ai_opportunist_wars|ai_war_plan_check|ai_build_plan_keep|ai_build_plan_skip;
 // The second mask word. A scoped enum, so a bit of this word is never mistaken for the same bit of the first: write
 // `Feature2::name` where a FeatureSet is wanted, and `bit(Feature2::name)` against a raw second word.
 // Ranges by work lane: 0-20, 21-41, 42-62.
@@ -298,6 +295,7 @@ constexpr std::uint64_t retired_features=0
     |1ull<<29  // fleet_intel_cache: no work on 4.6
     |1ull<<30  // income_target_rounds
     |1ull<<20  // pop_jobs_single_pass
+    |1ull<<32  // alloc_cache
     ;
 constexpr std::uint64_t retired_features2=0
     ;
@@ -335,7 +333,7 @@ static_assert(sizeof(StartConfig)==32);
 constexpr std::uint32_t watch_reads=0x100;
 // StartConfig::write_watch: also fence the rest of the process's writable memory, the heap and the executable's own
 // data, so a run's writes there are seen too (A7, country_write_watch.hpp). It needs the executable's allocation
-// routines to itself, so the DLL refuses it beside mimalloc_heap and alloc_cache.
+// routines to itself, so the DLL refuses it beside mimalloc_heap.
 constexpr std::uint32_t watch_heap=0x200;
 // StartConfig::write_watch: also watch the save, one window per section of the gamestate writer (
 // save_split.hpp). It may stand without a country candidate.

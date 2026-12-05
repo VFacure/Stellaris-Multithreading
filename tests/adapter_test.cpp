@@ -80,7 +80,6 @@ int main() {
         check((build->save_writer.write_data.size!=0)==((build->features&smt::save_fast_writer)!=0),"save writer routines iff offered");
         check((build->save_format.sprintf_thunk.size!=0)==((build->features&smt::save_fast_format)!=0),"save format thunks iff offered");
         check((build->modifier_cascade_gate.cascade.size!=0)==((build->features&smt::modifier_cascade_gate)!=0),"cascade gate routines iff offered");
-        check((build->alloc_cache.operator_new.size!=0)==((build->features&smt::alloc_cache)!=0),"allocation cache routines iff offered");
         check((build->colony_monthly_batch.monthly_pass.size!=0)==((build->features&smt::colony_monthly_batch)!=0),"colony batch routines iff offered");
         check((build->pop_jobs_node_batch.promotions.size!=0)==((build->features&smt::pop_jobs_node_batch)!=0),"pop-job node batch routines iff offered");
         check((build->flag_scan.has_flag.size!=0)==((build->features&(smt::flag_simd|smt::flag_expiry_skip))!=0),"flag scan routines iff offered");
@@ -137,7 +136,7 @@ int main() {
     check(current->fleet_trace_count==14 && current->fleet_traces[0].rva==0x3a1a60 && current->fleet_traces[13].rva==0x1843ec0,
           "4.6.0 observes fourteen fleet and ship kernels, ship daily update first, fleet upkeep state last");
     const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
-    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::save_fast_format|smt::modifier_cascade_gate|smt::alloc_cache|smt::colony_monthly_batch|smt::pop_jobs_node_batch|smt::flag_simd|smt::flag_expiry_skip|smt::ai_weight_cache|smt::rule_cache|smt::opinion_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::ship_exp_idle|smt::ai_ship_regen_weekly|smt::mimalloc_heap|smt::ai_war_distance|smt::ai_survey_monthly|smt::modifier_coalesce|smt::logistics_class_cache|smt::path_day_cache|smt::cursor_eta_throttle|smt::ai_unmet_monthly|smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars|smt::ai_war_plan_check|smt::ai_build_plan_keep|smt::ai_build_plan_skip)),
+    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::save_fast_format|smt::modifier_cascade_gate|smt::colony_monthly_batch|smt::pop_jobs_node_batch|smt::flag_simd|smt::flag_expiry_skip|smt::ai_weight_cache|smt::rule_cache|smt::opinion_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::ship_exp_idle|smt::ai_ship_regen_weekly|smt::mimalloc_heap|smt::ai_war_distance|smt::ai_survey_monthly|smt::modifier_coalesce|smt::logistics_class_cache|smt::path_day_cache|smt::cursor_eta_throttle|smt::ai_unmet_monthly|smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars|smt::ai_war_plan_check|smt::ai_build_plan_keep|smt::ai_build_plan_skip)),
           "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI and jobs, the code patches, the render cap and research cadence");
     check(prototype->fleet_trace_count==0 && prototype->fleet_traces==nullptr,"4.4.6 lists no fleet kernels");
     check(prototype->features2==0 && prototype->country_write_watch.candidate_count==0,"4.4.6 offers nothing of the second mask word");
@@ -182,10 +181,6 @@ int main() {
           current->modifier_cascade_gate.sites[1].site==0xbdce60 && current->modifier_cascade_gate.call_length==5,
           "4.6.0 cascade, rebuild and enqueue routines, the node fields and the two held sites");
     check(prototype->modifier_cascade_gate.cascade.size==0,"4.4.6 has no modifier cascade gate");
-    check(current->alloc_cache.operator_new.rva==0x21da170 && current->alloc_cache.free.rva==0x21e8ed4 &&
-          current->alloc_cache.malloc_base.rva==0x220e1cc && current->alloc_cache.free_base.rva==0x220e0ac &&
-          current->alloc_cache.size_base.rva==0x2204900,"4.6.0 operator new, free and the three base allocator routines");
-    check(prototype->alloc_cache.operator_new.size==0,"4.4.6 has no allocation cache");
     check(current->colony_monthly_batch.monthly_pass.rva==0xee2a50 && current->colony_monthly_batch.rebuild.rva==0x2d1270 &&
           current->colony_monthly_batch.cached_values.rva==0xef5d90 && current->colony_monthly_batch.flush.rva==0x33be00 &&
           current->colony_monthly_batch.clear.rva==0x3aeae0 && current->colony_monthly_batch.invalidate.rva==0xeca8f0 &&

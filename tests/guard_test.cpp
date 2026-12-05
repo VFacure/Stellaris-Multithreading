@@ -68,9 +68,9 @@ int wmain(int argc,wchar_t** argv) {
     static_assert(!(unknown_choice_bit&smt::watch_choice_bits));
     config.write_watch=1|unknown_choice_bit;
     if(init(&config)!=smt::invalid_config) return 31;
-    // The heap fence needs the executable's allocation routines to itself: refused beside mimalloc_heap and alloc_cache.
+    // The heap fence needs the executable's allocation routines to itself: refused beside mimalloc_heap.
     config.write_watch=1|smt::watch_heap;
-    const std::uint64_t allocators[]={smt::mimalloc_heap,smt::alloc_cache};
+    const std::uint64_t allocators[]={smt::mimalloc_heap};
     for(const std::uint64_t allocator:allocators) {
         config.features=allocator;
         if(init(&config)!=smt::invalid_config) return 33;

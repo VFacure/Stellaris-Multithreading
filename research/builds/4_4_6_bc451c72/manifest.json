@@ -529,11 +529,6 @@
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
     },
-    "alloc_cache": {
-      "bit": 4294967296,
-      "state": "disabled",
-      "note": "Not recovered on 4.4.6."
-    },
     "mimalloc_heap": {
       "bit": 281474976710656,
       "state": "disabled",
