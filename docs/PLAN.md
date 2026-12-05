@@ -44,6 +44,16 @@ numbers change the order, change the order here and say why.
 - **The GPU is not a target.** Game logic is branchy C++ over linked objects, and moving it to the graphics card would
   cost more in copying than it saves. The idle CPU cores are the target.
 
+## The offload framework comes first (owner, 2026-12-05)
+The goal now is to use the idle cores fully, not a few percent of them. One role, on Fable (medium effort), first
+judges for each subsystem whether its work can leave the main thread. "Impossible" needs concrete proof from the code;
+the presumption is that it can. That role then builds the shared framework: a pool sized to the machine, the
+three shapes, a checking mode that runs each offload both ways and compares, a guard against touching what the main
+thread writes, and fallback to the serial path. It proves the framework with one pilot. The other roles then do the
+per-subsystem offloads, in the order its ranked list gives. Everything lands in `research/Offload Framework.md`.
+A realistic ceiling: work that must stay serial (the tick's ordering, script effects, object creation) bounds the gain,
+so the framework's feasibility table also estimates how far each subsystem can go.
+
 ## The order of work
 Each step is benched on the canon save as its own 1.4.N and kept only if it beats the best result so far, with the AI
 health figures (economy, pops, systems, wars, fleets, battles) unchanged within noise.
