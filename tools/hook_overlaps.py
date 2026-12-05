@@ -117,7 +117,6 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("save_fast_writer",), "save_writer.write_data"), (("save_fast_writer",), "save_writer.write_token"),
     (("save_fast_writer",), "save_writer.write_indent"), (("save_fast_writer",), "save_writer.write_key"),
     (("save_fast_writer",), "save_writer.write_string"),
-    (("pop_jobs_single_pass",), "pop_jobs_pass.job_routine"),
     (("modifier_cascade_gate",), "modifier_cascade_gate.cascade"),
     (("alloc_cache",), "alloc_cache.operator_new"), (("alloc_cache",), "alloc_cache.free"),
     # The country AI update window serves the three caches and the scripted trigger cache.

@@ -200,15 +200,6 @@ struct TickBatchLayout {
     std::uintptr_t commands_per_turn_rva=0, ticks_per_turn_rva=0; std::uint32_t ai_tick=0, day_ticks=0;
 };
 
-// Single pop-job pass (feature pop_jobs_single_pass; pop_jobs_single_pass.hpp): the job routine the DLL
-// hooks, the monthly colony update and its daily variant that each call it twice in a row, where the second call of
-// each pair sits, and how long that call instruction is. tools/pop_jobs_single_pass.py checks the pairs against the
-// instructions. Empty when the build does not offer it.
-struct PopJobsPassLayout {
-    Routine job_routine; Routine monthly_update; Routine daily_update;
-    std::uintptr_t monthly_second_call=0, daily_second_call=0; std::uint32_t call_length=0;
-};
-
 // Fast save formats (feature save_fast_format; save_format.hpp): the engine's sprintf and snprintf thunks the
 // DLL hooks, the vsnprintf the second one calls, the getter of the runtime's option word, the runtime's printf entry,
 // and the option bit each thunk ORs in. tools/save_format.py checks the thunks against the instructions. Empty when
@@ -775,7 +766,6 @@ struct BuildAdapter {
     SaveWriterLayout save_writer;
     TickBatchLayout tick_batch;
     FleetUpgradeCacheLayout fleet_upgrade_cache;
-    PopJobsPassLayout pop_jobs_pass;
     ReinforceThrottleLayout fleet_reinforce_throttle;
     SaveFormatLayout save_format;
     HeapSwapLayout mimalloc_heap;

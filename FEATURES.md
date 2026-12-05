@@ -14,7 +14,7 @@ them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which t
 `smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every
 feature at once, install without a double detour or an overlapping write.
 
-On 4.6.0 (4_6_0_6b23d65a) 71 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
+On 4.6.0 (4_6_0_6b23d65a) 70 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
 bit is the power of two inside its word. The lane column names the work lane that built the feature. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
@@ -37,7 +37,6 @@ bit is the power of two inside its word. The lane column names the work lane tha
 | `weekly_jobs` | 1 | 17 | on | lane 3 | standalone passed | disabled | `weekly_jobs_test` | AI colonies reassign jobs on their owner's weekday; the rest every day (weekly_jobs.hpp). |
 | `combat_skip_empty` | 1 | 18 | on | lane 3 | standalone passed | disabled | `combat_skip_empty_test` | Empty combat-participant entries are not inserted into the per-tick fleet map; a missing entry already reads as empty (combat_skip_empty.hpp; from stellaris-engine-fixes by Anod... |
 | `save_fast_writer` | 1 | 19 | on | lane 1 | standalone passed | disabled | `save_writer_test` | Save text appended straight into the memory file's blob when the engine's own writes would be plain in-capacity appends (save_writer.hpp; from stellaris-perf). |
-| `pop_jobs_single_pass` | 1 | 20 | on | lane 1 | standalone passed | disabled | `pop_jobs_single_pass_test` | The second of the two back-to-back pop-job passes of the monthly colony update, and of its daily variant, is skipped (pop_jobs_single_pass.hpp; from stellaris-perf). |
 | `save_fast_format` | 1 | 21 | on | lane 1 | standalone passed | disabled | `save_format_test` | The save's number formats written by plain integer code instead of the runtime's printf, each one only after it matched the runtime at start-up (save_format.hpp; from stellaris-... |
 | `modifier_cascade_gate` | 1 | 22 | on | lane 1 | standalone passed | disabled | `modifier_cascade_gate_test` | A country's or relay network's modifier node invalidated at a reviewed call site is rebuilt at once, and its children are invalidated only when its content changed (modifier_cas... |
 | `fleet_power_cache` | 1 | 23 | on | lane 2 | standalone passed | disabled | `fleet_power_cache_test` | The GUI's fleet power answers kept per fleet for up to a second, the same game day (fleet_power_cache.hpp; from stellaris-perf). |

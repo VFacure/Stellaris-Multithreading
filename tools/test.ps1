@@ -220,8 +220,6 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'game epoch: the load and new-game entries move it with every argument kept; a backwards day and another game state move it once' "$out\game_epoch_test.exe" @($BuildId)
     Invoke-RecordedTest 'save sections: the 71 section runs match the executable, wrong manifests caught, the save verdicts need a watched window' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_save_sections.py")
     Invoke-RecordedTest "I9 the go: step C's verdicts as sitting_go.json, only clean pieces with a window and clean save sections, untrustworthy runs switch nothing on" "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_sitting_go.py")
-    # Single pop-job pass: fixture from tools\pop_jobs_single_pass.py --fixture.
-    Invoke-RecordedTest 'single pop-job pass: the engine daily caller, two passes plain and one hooked' "$out\pop_jobs_single_pass_test.exe" @($BuildId, "$FixtureDirectory\pop_jobs_single_pass.bin") 'pop_jobs_single_pass'
     # Fast save formats: fixture from tools\save_format.py --fixture.
     Invoke-RecordedTest 'fast save formats: the engine printf thunks, plain and hooked, against the C runtime' "$out\save_format_test.exe" @($BuildId, "$FixtureDirectory\save_format.bin") 'save_fast_format'
     # Modifier cascade gate: fixture from tools\modifier_cascade_gate.py --fixture.

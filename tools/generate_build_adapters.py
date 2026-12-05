@@ -22,7 +22,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
                 weekly_ai=65536, fleet_parallel_grain=4096, combat_no_copy=8192,
                 render_cap=16384, weekly_jobs=131072, research_cadence=256,
                 combat_skip_empty=262144, fleet_power_cache=2**23,
-                mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, pop_jobs_single_pass=2**20, save_fast_format=2**21, modifier_cascade_gate=2**22, alloc_cache=2**32, colony_monthly_batch=2**33, pop_jobs_node_batch=2**35, flag_simd=2**36, flag_expiry_skip=2**37, ai_weight_cache=2**38, rule_cache=2**34, opinion_cache=2**39,
+                mega_afford_cache=2**27, save_fast_writer=2**19, tick_batch=2**28, fleet_upgrade_cache=2**24, fleet_reinforce_throttle=2**25, save_fast_format=2**21, modifier_cascade_gate=2**22, alloc_cache=2**32, colony_monthly_batch=2**33, pop_jobs_node_batch=2**35, flag_simd=2**36, flag_expiry_skip=2**37, ai_weight_cache=2**38, rule_cache=2**34, opinion_cache=2**39,
                 mimalloc_heap=2**48, tooltip_cache=2**26, cursor_path_cache=2**40, ship_exp_idle=2**41, ai_ship_regen_weekly=2**42, ai_war_distance=2**49, ai_survey_monthly=2**50, modifier_coalesce=2**51, ai_unmet_monthly=2**55, ai_colony_ships=2**52, ai_construction_ships=2**53, ai_boss_threat_floor=2**54, ai_opportunist_wars=2**60, ai_war_plan_check=2**61, logistics_class_cache=2**43, path_day_cache=2**44, cursor_eta_throttle=2**45, ai_build_plan_keep=2**62, ai_build_plan_skip=2**63)
 # The feature mask is two 64-bit words (smt_api.hpp: Feature, then Feature2). Here it is one integer: a feature of the
 # second word is its bit shifted up by WORD_BITS. A manifest writes such a feature as its bit within the word plus
@@ -39,7 +39,7 @@ if len(set(FEATURES.values())) != len(FEATURES) or any(
     raise SystemExit(f'FEATURES: each feature must be one distinct bit below 2**{FEATURE_MASK_BITS}')
 # Bits of features that were cut (smt_api.hpp, retired_features): no feature may take one again. A second-word bit is
 # shifted up by WORD_BITS, as in FEATURES.
-RETIRED = dict(fleet_intel_cache=2**29, income_target_rounds=2**30)
+RETIRED = dict(fleet_intel_cache=2**29, income_target_rounds=2**30, pop_jobs_single_pass=2**20)
 if set(RETIRED) & set(FEATURES) or set(RETIRED.values()) & set(FEATURES.values()):
     raise SystemExit('RETIRED: a cut feature is listed again, or its bit is taken')
 # Routines each feature hooks or validates before any code is modified.
@@ -49,7 +49,7 @@ NEEDS = dict(byte_compare=['byte_compare'], string_equal=['byte_compare', 'strin
              resource_scale=['resource_scale'], define_tuning=[], fleet_trace=[], weekly_ai=[], strike_craft_speed=[], planet_icon_resources=[], ship_step_skip=[], aura_apply_skip=[],
              fleet_parallel_grain=[], combat_no_copy=[], render_cap=[], weekly_jobs=[], research_cadence=[],
              combat_skip_empty=[], fleet_power_cache=[],
-             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], pop_jobs_single_pass=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], ai_war_plan_check=[], logistics_class_cache=[], path_day_cache=[], cursor_eta_throttle=[], ai_build_plan_keep=[], ai_build_plan_skip=[])
+             mega_afford_cache=[], save_fast_writer=[], tick_batch=[], fleet_upgrade_cache=[], fleet_reinforce_throttle=[], save_fast_format=[], modifier_cascade_gate=[], alloc_cache=[], colony_monthly_batch=[], pop_jobs_node_batch=[], flag_simd=[], flag_expiry_skip=[], ai_weight_cache=[], rule_cache=[], opinion_cache=[], mimalloc_heap=[], tooltip_cache=[], cursor_path_cache=[], ship_exp_idle=[], ai_ship_regen_weekly=[], ai_war_distance=[], ai_survey_monthly=[], modifier_coalesce=[], ai_unmet_monthly=[], ai_colony_ships=[], ai_construction_ships=[], ai_boss_threat_floor=[], ai_opportunist_wars=[], ai_war_plan_check=[], logistics_class_cache=[], path_day_cache=[], cursor_eta_throttle=[], ai_build_plan_keep=[], ai_build_plan_skip=[])
 ROUTINES = ('byte_compare', 'string_equal', 'economic_container_pass', 'task_context_getter',
             'modifier_scratch_getter', 'resource_scale', 'multiplayer_flag')
 # Build-level guard, not a feature: the engine's own is_multiplayer evaluator. Parallel features (bit 128 and up)
@@ -58,7 +58,7 @@ GUARD = 'multiplayer_flag'
 PARALLEL_FEATURES_FROM = 128
 # Features at or above PARALLEL_FEATURES_FROM that split no work, so they need no multiplayer guard.
 SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_empty', 'fleet_power_cache',
-                   'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'pop_jobs_single_pass', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'alloc_cache', 'colony_monthly_batch', 'pop_jobs_node_batch', 'flag_simd', 'flag_expiry_skip', 'ai_weight_cache', 'rule_cache', 'opinion_cache',
+                   'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'alloc_cache', 'colony_monthly_batch', 'pop_jobs_node_batch', 'flag_simd', 'flag_expiry_skip', 'ai_weight_cache', 'rule_cache', 'opinion_cache',
                    'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce', 'logistics_class_cache', 'path_day_cache', 'cursor_eta_throttle', 'ai_build_plan_keep', 'ai_build_plan_skip')
 # The second word's features: none needs a routine of the shared list. Only research_split splits work.
 NEEDS.update({name: [] for name in SECOND_WORD_FEATURES})
@@ -938,35 +938,6 @@ def save_writer_literal(manifest, mask):
                            [w[key] for key in SAVE_WRITER_OFFSETS + SAVE_WRITER_TOKENS]) + '}')
 
 
-# Single pop-job pass: the job routine, its two paired callers and the second call of each pair;
-# tools/pop_jobs_single_pass.py checks the pairs against the instructions.
-POP_JOBS_ROUTINES = ('job_routine', 'monthly_update', 'daily_update')
-POP_JOBS_CALL_LENGTH = 5  # a rel32 call
-
-
-def check_pop_jobs_pass(build, jobs):
-    for name in POP_JOBS_ROUTINES:
-        check_routine(f'{build}.pop_jobs_pass.{name}', jobs[name])
-    if len({jobs[name]['rva'] for name in POP_JOBS_ROUTINES}) != len(POP_JOBS_ROUTINES):
-        raise SystemExit(f'{build}.pop_jobs_pass: the three routines must differ')
-    if jobs['call_length'] != POP_JOBS_CALL_LENGTH:
-        raise SystemExit(f'{build}.pop_jobs_pass: the second call is a {POP_JOBS_CALL_LENGTH}-byte call')
-    for caller, key in (('monthly_update', 'monthly_second_call'), ('daily_update', 'daily_second_call')):
-        site = hexnum(jobs[key], f'{build}.pop_jobs_pass.{key}')
-        start = int(jobs[caller]['rva'], 16)
-        calls = [start + int(e['offset'], 16) for e in jobs[caller]['externals']
-                 if e['kind'] == 'call' and e['target'] == jobs['job_routine']['rva']]
-        if len(calls) != 2 or calls[1] != site:
-            raise SystemExit(f'{build}.pop_jobs_pass.{key}: must be the second of exactly two calls of the job routine')
-
-
-def pop_jobs_pass_literal(manifest, mask):
-    if not mask & FEATURES['pop_jobs_single_pass']:
-        return '{}'
-    j = manifest['pop_jobs_pass']
-    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
-    return ('{' + ','.join([routine(j[name]) for name in POP_JOBS_ROUTINES] +
-                           [j['monthly_second_call'], j['daily_second_call'], str(j['call_length'])]) + '}')
 
 
 # Fast save formats: the two printf thunks, the routines they end in and their option bits;
@@ -2685,10 +2656,6 @@ def load(path):
         check_save_writer(build, manifest['save_writer'])
     elif 'save_writer' in manifest:
         raise SystemExit(f'{build}: save writer data present while the fast save writer is not qualified')
-    if mask & FEATURES['pop_jobs_single_pass']:
-        check_pop_jobs_pass(build, manifest['pop_jobs_pass'])
-    elif 'pop_jobs_pass' in manifest:
-        raise SystemExit(f'{build}: pop-job pass data present while the single pass is not qualified')
     if mask & FEATURES['save_fast_format']:
         check_save_format(build, manifest['save_format'])
     elif 'save_format' in manifest:
@@ -2973,7 +2940,6 @@ def adapter_header(manifest, mask):
               f'    {save_writer_literal(manifest, mask)},',
               f'    {tick_batch_literal(manifest, mask)},',
               f'    {fleet_upgrade},',
-              f'    {pop_jobs_pass_literal(manifest, mask)},',
               f'    {fleet_reinforce},',
               f'    {save_format_literal(manifest, mask)},',
               f'    {mimalloc_heap_literal(manifest, mask)},',

@@ -27,7 +27,6 @@
 #include "save_writer.hpp"
 #include "save_split.hpp"
 #include "game_epoch.hpp"
-#include "pop_jobs_single_pass.hpp"
 #include "modifier_cascade_gate.hpp"
 #include "modifier_coalesce.hpp"
 #include "alloc_cache.hpp"
@@ -657,10 +656,6 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // Fast save writer: the five entries it hooks and the nine routines their engine paths rely on.
     if((config.features&smt::save_fast_writer) && !smt::save_writer_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
-    }
-    // Single pop-job pass: the job routine it hooks and the two callers whose second call it skips.
-    if((config.features&smt::pop_jobs_single_pass) && !smt::pop_jobs_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Modifier cascade gate: the cascade routine it hooks, the rebuild routine it calls, the routines its
@@ -1479,13 +1474,6 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         void* writer=base+build->save_sections.writer.rva;
         if(MH_CreateHook(writer,reinterpret_cast<void*>(&smt::gamestate_writer_entry),
                          reinterpret_cast<void**>(&smt::original_gamestate_writer))!=MH_OK || MH_QueueEnableHook(writer)!=MH_OK)
-            return smt::hook_error;
-    }
-    if(config.features&smt::pop_jobs_single_pass) {
-        void* jobs=base+build->pop_jobs_pass.job_routine.rva;
-        smt::configure_pop_jobs_single_pass(base,build->pop_jobs_pass);
-        if(MH_CreateHook(jobs,reinterpret_cast<void*>(&smt::update_pop_jobs_entry),
-                         reinterpret_cast<void**>(&smt::original_update_pop_jobs))!=MH_OK || MH_QueueEnableHook(jobs)!=MH_OK)
             return smt::hook_error;
     }
     if(config.features&smt::modifier_cascade_gate) {

@@ -151,7 +151,6 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `modifier_cascade_gate` | When a country's modifiers are rebuilt, its planets and fleets are invalidated only if the result changed. | Avoids rebuilding thousands of child modifiers for nothing. |
 | `modifier_coalesce` | An AI country whose modifiers are marked dirty many times in a day is rebuilt once. | One rebuild instead of dozens. |
 | `colony_monthly_batch` | During a colony's monthly update, its modifier refreshes are held and made once at the end. | The monthly colony pass stops refreshing the same colony again and again. |
-| `pop_jobs_single_pass` | The second of two back-to-back pop-job passes in the colony update is skipped. | The engine ran the same assignment twice in a row. |
 | `pop_jobs_node_batch` | Two forced modifier rebuilds after a pop promotion are left to the next reader. | Rebuilds happen once, when something actually needs them. |
 | `flag_simd`, `flag_expiry_skip` | Flag checks scan eight ids per step, and containers with no timed flag skip the daily flag update. | Flags are everywhere in scripts; both are pure savings. |
 | `modifier_scan` | Looking up a modifier's value on a ship, planet, pop or country checks four modifiers per step instead of one, with the same answer. | Heavily modded games carry long modifier lists, and fleet upkeep alone looks them up for every ship. |

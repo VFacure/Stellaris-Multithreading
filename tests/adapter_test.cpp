@@ -78,7 +78,6 @@ int main() {
                   std::memcmp(patch.original,patch.patched,patch.length)!=0,"code patch inside its routine, offered, and changes bytes");
         }
         check((build->save_writer.write_data.size!=0)==((build->features&smt::save_fast_writer)!=0),"save writer routines iff offered");
-        check((build->pop_jobs_pass.job_routine.size!=0)==((build->features&smt::pop_jobs_single_pass)!=0),"pop-job pass routines iff offered");
         check((build->save_format.sprintf_thunk.size!=0)==((build->features&smt::save_fast_format)!=0),"save format thunks iff offered");
         check((build->modifier_cascade_gate.cascade.size!=0)==((build->features&smt::modifier_cascade_gate)!=0),"cascade gate routines iff offered");
         check((build->alloc_cache.operator_new.size!=0)==((build->features&smt::alloc_cache)!=0),"allocation cache routines iff offered");
@@ -138,7 +137,7 @@ int main() {
     check(current->fleet_trace_count==14 && current->fleet_traces[0].rva==0x3a1a60 && current->fleet_traces[13].rva==0x1843ec0,
           "4.6.0 observes fourteen fleet and ship kernels, ship daily update first, fleet upkeep state last");
     const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
-    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::pop_jobs_single_pass|smt::save_fast_format|smt::modifier_cascade_gate|smt::alloc_cache|smt::colony_monthly_batch|smt::pop_jobs_node_batch|smt::flag_simd|smt::flag_expiry_skip|smt::ai_weight_cache|smt::rule_cache|smt::opinion_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::ship_exp_idle|smt::ai_ship_regen_weekly|smt::mimalloc_heap|smt::ai_war_distance|smt::ai_survey_monthly|smt::modifier_coalesce|smt::logistics_class_cache|smt::path_day_cache|smt::cursor_eta_throttle|smt::ai_unmet_monthly|smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars|smt::ai_war_plan_check|smt::ai_build_plan_keep|smt::ai_build_plan_skip)),
+    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::save_fast_format|smt::modifier_cascade_gate|smt::alloc_cache|smt::colony_monthly_batch|smt::pop_jobs_node_batch|smt::flag_simd|smt::flag_expiry_skip|smt::ai_weight_cache|smt::rule_cache|smt::opinion_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::ship_exp_idle|smt::ai_ship_regen_weekly|smt::mimalloc_heap|smt::ai_war_distance|smt::ai_survey_monthly|smt::modifier_coalesce|smt::logistics_class_cache|smt::path_day_cache|smt::cursor_eta_throttle|smt::ai_unmet_monthly|smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars|smt::ai_war_plan_check|smt::ai_build_plan_keep|smt::ai_build_plan_skip)),
           "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI and jobs, the code patches, the render cap and research cadence");
     check(prototype->fleet_trace_count==0 && prototype->fleet_traces==nullptr,"4.4.6 lists no fleet kernels");
     check(prototype->features2==0 && prototype->country_write_watch.candidate_count==0,"4.4.6 offers nothing of the second mask word");
@@ -170,12 +169,6 @@ int main() {
           current->save_writer.token_indent==0x11 && current->save_writer.token_fixed_point==0x167,
           "4.6.0 save writer entries, memory-file fields and token ids");
     check(prototype->save_writer.write_data.size==0,"4.4.6 has no fast save writer");
-    // Single pop-job pass: 4.6.0 skips the second job pass of the monthly colony update and its daily variant.
-    check(current->pop_jobs_pass.job_routine.rva==0xc2f8a0 && current->pop_jobs_pass.monthly_update.rva==0xf66b60 &&
-          current->pop_jobs_pass.daily_update.rva==0xf66ae0 && current->pop_jobs_pass.monthly_second_call==0xf66d6e &&
-          current->pop_jobs_pass.daily_second_call==0xf66b46 && current->pop_jobs_pass.call_length==5,
-          "4.6.0 pop-job routine, its two paired callers and their second calls");
-    check(prototype->pop_jobs_pass.job_routine.size==0,"4.4.6 has no single pop-job pass");
     // Fast save formats: 4.6.0 hooks the sprintf and snprintf thunks the save's numbers go through.
     check(current->save_format.sprintf_thunk.rva==0xe50500 && current->save_format.snprintf_thunk.rva==0x1cfb990 &&
           current->save_format.vsnprintf.rva==0x1cfb920 && current->save_format.options_getter.rva==0x173720 &&

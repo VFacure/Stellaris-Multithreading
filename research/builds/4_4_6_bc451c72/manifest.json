@@ -504,11 +504,6 @@
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
     },
-    "pop_jobs_single_pass": {
-      "bit": 1048576,
-      "state": "disabled",
-      "note": "Not recovered on 4.4.6."
-    },
     "fleet_reinforce_throttle": {
       "bit": 33554432,
       "state": "disabled",
