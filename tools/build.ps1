@@ -14,7 +14,7 @@ $out = (Resolve-Path -LiteralPath $OutputDirectory).Path
 # The project version (VERSION) is compiled into the DLL, the loader and the installer; the loader starts only a DLL of
 # its own version.
 $version = (Get-Content -LiteralPath "$projectRoot\VERSION" -Raw).Trim()
-if ($version -notmatch '^\d+\.\d+$') { throw "VERSION must read like 0.01, not '$version'" }
+if ($version -notmatch '^\d+\.\d+(\.\d+)?$') { throw "VERSION must read like 1.4 or 1.4.1, not '$version'" }
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -municode "$projectRoot\src\sampler.cpp" -ldbghelp -o "$out\smt_sample.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Sampler build failed' }
 $cCompiler = Join-Path $Toolchain 'bin\clang.exe'
