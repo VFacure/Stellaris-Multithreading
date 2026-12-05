@@ -81,6 +81,7 @@
 #include "block_guard.hpp"
 #include "instance_lock.hpp"
 #include "modifier_links.hpp"
+#include "ai_decisions_weekly.hpp"
 #include "crash_dump.hpp"
 #include <cstdio>
 #include <cstring>
@@ -532,6 +533,16 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        !expected_routine(base,build->weekly_jobs.job_driver) || !expected_routine(base,build->weekly_jobs.host_resolver))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
+    // AI decisions weekly (second word): the decision planner it hooks, the minister's country getter it calls, and the
+    // minister's one call of the planner; and, as for the cadence features, the weekly predicate's own checks (the
+    // country update holds the field reads, the is_at_war evaluator the war count, the multiplayer test).
+    const bool decisions=(config.features2&smt::bit(smt::Feature2::ai_decisions_weekly))!=0;
+    if(decisions && (!build->ai_decisions_weekly.planner.size || !build->multiplayer.routine.size ||
+       !expected_routine(base,build->weekly_ai.country_update) || !expected_routine(base,build->weekly_ai.at_war_evaluator) ||
+       !expected_routine(base,build->ai_decisions_weekly.planner) || !expected_routine(base,build->ai_decisions_weekly.country_of) ||
+       !smt::decision_call_matches(base,build->ai_decisions_weekly))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     // Research cadence: the modifier routine it hooks, and the two callers that tie a research status to its country.
     if((config.features&smt::research_cadence) && (!expected_routine(base,build->research_cadence.modifier) ||
        !expected_routine(base,build->research_cadence.gain) || !expected_routine(base,build->research_cadence.daily_update))) {
@@ -768,7 +779,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
            MH_QueueEnableHook(define_readers[0])!=MH_OK || MH_QueueEnableHook(define_readers[1])!=MH_OK)
             return smt::hook_error;
     }
-    if((config.features&cadence_features) || (config.features2&smt::bit(smt::Feature2::fleet_hibernate))) smt::configure_weekly_ai(base,build->weekly_ai);
+    if((config.features&cadence_features) || (config.features2&smt::bit(smt::Feature2::fleet_hibernate)) || decisions)
+        smt::configure_weekly_ai(base,build->weekly_ai);
     if(config.features&cadence_features) smt::enable_unmet_cadence((config.features&smt::ai_unmet_monthly)!=0);
     if(config.features&smt::weekly_jobs) {
         void* pass=base+build->weekly_jobs.daily_jobs.rva;
@@ -781,6 +793,13 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         void* planner=base+build->weekly_ai.planner.rva;
         if(MH_CreateHook(planner,reinterpret_cast<void*>(&smt::ai_planner_entry),
                          reinterpret_cast<void**>(&smt::original_ai_planner))!=MH_OK || MH_QueueEnableHook(planner)!=MH_OK)
+            return smt::hook_error;
+    }
+    if(decisions) {
+        void* planner=base+build->ai_decisions_weekly.planner.rva;
+        smt::configure_ai_decisions_weekly(base,build->weekly_ai,build->ai_decisions_weekly);
+        if(MH_CreateHook(planner,reinterpret_cast<void*>(&smt::decision_planner_entry),
+                         reinterpret_cast<void**>(&smt::original_decision_planner))!=MH_OK || MH_QueueEnableHook(planner)!=MH_OK)
             return smt::hook_error;
     }
     if(config.features&smt::tick_batch) {

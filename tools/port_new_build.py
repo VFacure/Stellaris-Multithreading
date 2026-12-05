@@ -94,6 +94,9 @@ FEATURE_SECTIONS = {
     'ai_war_plan_check': ['ai_mid_fixes', 'weekly_ai'], 'ai_build_plan_keep': ['ai_build_plan', 'weekly_ai'],
     'ai_build_plan_skip': ['ai_build_plan', 'weekly_ai'], 'numeric_resource_amount': ['numeric_fixes'],
     'pulse_spread': ['pulse_spread', 'weekly_ai'], 'ai_threat_day_cache': ['ai_threat_day_cache', 'weekly_ai', 'game_epoch'],
+    # The decision planner's getter reads the weekly AI registry; its tool proves the country virtual from the write
+    # watch's reviewed country vtable.
+    'ai_decisions_weekly': ['ai_decisions_weekly', 'weekly_ai', 'country_write_watch'],
     'galaxy_offscreen_skip': ['galaxy_offscreen_skip'], 'save_split': ['save_sections', 'save_writer'],
     'piece_research': ['research_cadence', 'split_enablers', 'weekly_ai', 'game_epoch'],
     'piece_projects': ['country_write_watch', 'split_enablers', 'weekly_ai', 'game_epoch'],
@@ -115,7 +118,7 @@ FIXTURE_TOOLS = [
     ('resource_table_memo', 'B'),
     ('numeric_fixes', 'A'), ('path_cache', 'A'), ('pop_jobs_node_batch', 'B'), ('pop_jobs_single_pass', 'B'),
     ('pulse_spread', 'A'), ('render_cap', 'A'), ('save_format', 'B'), ('save_writer', 'B'),
-    ('scripted_trigger_cache', 'B'), ('ship_daily', 'A'), ('fleet_hibernate', 'A'), ('spam_guard', 'B'), ('spam_loops', 'B'), ('fleet_ceiling', 'B'), ('map_end_guard', 'A'), ('isqrt_sites', 'A'), ('asset_read_ahead', 'A'), ('threat_cache', 'A'),
+    ('scripted_trigger_cache', 'B'), ('ai_decisions_weekly', 'B'), ('ship_daily', 'A'), ('fleet_hibernate', 'A'), ('spam_guard', 'B'), ('spam_loops', 'B'), ('fleet_ceiling', 'B'), ('map_end_guard', 'A'), ('isqrt_sites', 'A'), ('asset_read_ahead', 'A'), ('threat_cache', 'A'),
     ('tick_batch', 'A'), ('tooltip_cache', 'A'),
 ]
 # Fixture writers with their own command line: (tool, arguments; {exe}, {manifest} and {out} are filled in).
@@ -598,7 +601,7 @@ DISCOVERY_SECTION = {'ai_code_patches': 'code_patches', 'fleet_kernels': 'fleet_
                      'heap_swap': 'mimalloc_heap', 'threat_cache': 'ai_threat_day_cache'}
 # Check modes (--exe --manifest [extra]): each re-derives its facts and exits non-zero on a difference.
 CHECK_TOOLS = {'ai_cadence': ['--output', '{out}/ai_cadence_discovery.json'], 'ai_update_caches': [], 'ai_weight_cache': [],
-               'alloc_cache': [], 'colony_monthly_batch': [], 'flag_scan': [], 'frame_day_batch': [], 'game_epoch': [],
+               'alloc_cache': [], 'ai_decisions_weekly': [], 'colony_monthly_batch': [], 'flag_scan': [], 'frame_day_batch': [], 'game_epoch': [],
                'modifier_cascade_gate': [], 'modifier_coalesce': ['--output', '{out}/modifier_coalesce_discovery.json'],
                'pop_jobs_node_batch': [], 'pop_jobs_single_pass': [], 'save_format': [], 'save_sections': [],
                'save_writer': [], 'spam_guard': [], 'spam_loops': [], 'fleet_ceiling': [], 'split_enablers': [], 'ships_monthly': [], 'verify_research_cadence': [],

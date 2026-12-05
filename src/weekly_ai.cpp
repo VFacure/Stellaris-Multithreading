@@ -79,6 +79,13 @@ bool met_a_human(const void* country) noexcept {
     catch(...) { return true; }
 }
 
+bool ai_planning_off_day(const void* country) noexcept {
+    if(!image || !country || !parallel_work_allowed()) return false;
+    const auto* c=static_cast<const unsigned char*>(country);
+    if(!country_is_ai(c,bound)) return false;
+    return !cadence_day(load<std::uint32_t>(c+bound.country_id_offset),engine_day(image,bound),ai_cadence_days(c));
+}
+
 void enable_unmet_cadence(bool enabled) noexcept {
     unmet_enabled=enabled && bound.relation_flags.size && bound.unmet_cadence_days>bound.cadence_days;
 }

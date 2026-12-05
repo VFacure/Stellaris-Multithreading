@@ -95,6 +95,7 @@ int main() {
         check((build->spam_guard.ethics.entry.size!=0)==((build->features2&smt::bit(smt::Feature2::spam_guard))!=0),"spam guard routines iff offered");
         check(!(build->features2&smt::bit(smt::Feature2::spam_guard)) || build->weekly_ai.game_state_global_rva!=0,"spam guard only with the game day of weekly AI");
         check((build->scripted_trigger_cache.evaluate.size!=0)==((build->features2&smt::bit(smt::Feature2::scripted_trigger_cache))!=0),"scripted trigger evaluation iff offered");
+        check((build->ai_decisions_weekly.planner.size!=0)==((build->features2&smt::bit(smt::Feature2::ai_decisions_weekly))!=0),"decision planner iff offered");
         for(std::size_t i=0;i<build->trace_target_count;++i)check(build->trace_targets[i].id==i+1,"trace ids are 1..7 in order");
         std::size_t forwarded=0;
         for(std::size_t i=0;i<build->trace_target_count;++i) {

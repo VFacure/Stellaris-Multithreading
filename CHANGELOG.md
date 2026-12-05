@@ -18,6 +18,14 @@ All three are exact: the numbers are the engine's.
 - **Any feature can be turned off with one line** under `[features]` in `stellaris_mt.ini`, for example
   `fleet_hibernate = off`. Restart the game after a change.
 
+- **AI empires at war weigh their decisions on their planning days (`ai_decisions_weekly`, on by default).** The AI's
+  decision planner scores every decision on every planet of the empire and enacts at most one; an empire at war ran it
+  every day. It now runs on the days an empire at peace plans: its weekday, or its day of the month when it has not
+  met a human (every AI in observer play). It was the largest script cost on the canon save's main thread, about 9 ms
+  of a 491 ms day; the estimated saving there is about 8 ms a day, and about 5 ms in a player's game. Your empire is
+  unchanged. Where script time goes on that save, and why the other script costs have no exact cache:
+  `research/Script Time on BENCH_2368.md`.
+
 - **The log keeps the extension's start-up lines.** While the game started, the loader held `stellaris_mt.log` so
   that nothing else could write to it, and every line the extension wrote as it started was lost: which features
   installed or stayed off and why, the guards, the clock's phases, the first activity line. The loader now shares

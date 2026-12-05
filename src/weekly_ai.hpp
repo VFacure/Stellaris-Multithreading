@@ -63,6 +63,10 @@ std::uint32_t ai_cadence_days(const void* country) noexcept;
 // True when the country has communications with a human-controlled country today, or the question does not apply (no
 // game date, or a country the day's table does not cover). False for every AI in observer play.
 bool met_a_human(const void* country) noexcept;
+// An AI country (never one a human controls), single player, on a day the planner of an empire at peace would not run:
+// not its weekday, or with ai_unmet_monthly not its day of the month (ai_cadence_days). Its wars are not asked. For AI
+// work that keeps that rhythm at war too (ai_decisions_weekly.hpp).
+bool ai_planning_off_day(const void* country) noexcept;
 using RelationFlags = std::uint32_t* (*)(const void* country, std::uint32_t* out, const void* other);
 // How many planner runs the gate held back, and let through, since start-up (diagnostics).
 std::uint64_t weekly_ai_skipped() noexcept;

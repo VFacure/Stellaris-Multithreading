@@ -109,6 +109,7 @@ reads clean:
 - **The AI cadence:**
   - `weekly_ai`, `ai_unmet_monthly`, `weekly_jobs`, `research_cadence`;
   - `pulse_spread`, `ai_threat_day_cache`, `ai_ship_regen_weekly`.
+  - `ai_decisions_weekly`.
 - **The AI's caches and fixes:**
   - `ai_weight_cache`, `rule_cache`, `opinion_cache`, `scripted_trigger_cache`;
   - `ai_war_plan_check`, `ai_opportunist_wars`, `ai_war_distance`;

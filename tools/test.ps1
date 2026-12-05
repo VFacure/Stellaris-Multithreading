@@ -148,6 +148,8 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'Pulse spread: AI monthly and yearly country pulses on their own day, behind the engine call sites' "$out\pulse_spread_test.exe" @($BuildId, "$FixtureDirectory\pulse_spread.bin") 'pulse_spread'
     # The AI threat day cache (C8, second word): fixture from tools\threat_cache.py --fixture.
     Invoke-RecordedTest 'AI threat day cache: the threat sum kept per day for AI call sites, on the engine routine' "$out\threat_cache_test.exe" @($BuildId, "$FixtureDirectory\threat_cache.bin") 'ai_threat_day_cache'
+    # AI decisions weekly (second word): fixture from tools\ai_decisions_weekly.py --fixture.
+    Invoke-RecordedTest 'AI decisions weekly: an AI weighs its decisions on its planning days, at war too; the engine getter and planner bytes' "$out\ai_decisions_weekly_test.exe" @($BuildId, "$FixtureDirectory\ai_decisions_weekly.bin") 'ai_decisions_weekly'
     # Coalesced modifier recalculation (C4): the cascade gate's fixture, from tools\modifier_cascade_gate.py.
     Invoke-RecordedTest 'modifier coalesce: AI country nodes rebuilt once a day by the gate, children at most a day behind' "$out\modifier_coalesce_test.exe" @($BuildId, "$FixtureDirectory\modifier_cascade_gate.bin") 'modifier_coalesce'
     # Render cap: fixture from tools\render_cap.py --fixture.

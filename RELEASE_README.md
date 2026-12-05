@@ -93,6 +93,8 @@ All of it is on by default, except what says "off by default" below. Each one is
 - Repeated questions inside one AI empire's thinking are answered once: script weights, game rules, opinions, scripted
   triggers and threat estimates.
 - Full-strength AI ships out of combat refresh their repair rates weekly.
+- An AI empire at war weighs its decisions only on its planning day, as an empire at peace does: once a week, or once
+  a month if it has not met you. It still enacts at most one decision each time, and plans everything else as before.
 
 **The engine stops doing work twice**
 - The spam guard: an engine operation that runs far beyond its normal rate without getting anywhere is cut to a few

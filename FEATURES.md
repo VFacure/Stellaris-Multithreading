@@ -14,7 +14,7 @@ them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which t
 `smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every
 feature at once, install without a double detour or an overlapping write.
 
-On 4.6.0 (4_6_0_6b23d65a) 70 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
+On 4.6.0 (4_6_0_6b23d65a) 71 features start by default. Word 1 is `Feature`, word 2 `Feature2` (`smt_api.hpp`); the
 bit is the power of two inside its word. The lane column names the work lane that built the feature. The test group is the recorded test of
 `tools/test.ps1` that covers the feature; the merged-build test (`test_merged_build.py`) covers all of them together.
 
@@ -103,3 +103,4 @@ bit is the power of two inside its word. The lane column names the work lane tha
 | `scripted_trigger_cache` | 2 | 45 | on | lane 3 | standalone passed | disabled | `scripted_trigger_cache_test` | Inside one country's AI update on a thread, a scripted trigger call site asked again for the same scope gets the answer it gave in that update; outside an update every evaluatio... |
 | `save_split` | 2 | 46 | on | lane 3 | standalone passed | disabled | `save_sections_test` | The save sections the manifest marks parallel are written on the worker pool into private memory files and spliced into the save in section order; the first save of a process wr... |
 | `phase_clock` | 2 | 48 | off (observer) | lane 3 | standalone passed | disabled | `phase_clock_install_test` | The per-subsystem clock (phase_clock.hpp): spans on the phase map's routines time the main thread's day; they change nothing in the game. |
+| `ai_decisions_weekly` | 2 | 49 | on | lane 3 | standalone passed | disabled | `ai_decisions_weekly_test` | An AI empire weighs its decisions only on the days an empire at peace plans (its weekday, or its day of the month while ai_unmet_monthly holds it), at war too; one decision at m... |

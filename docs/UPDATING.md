@@ -133,6 +133,7 @@ The newest features and their tools:
 | `fleet_hibernate`, `lod_cold_regions` | `fleet_hibernate.py`, on top of `ship_daily.py` and `logistics_cache.py` (cold regions read the logistics layout's fleet, system and owner chain) | The per-ship daily routines a sleeping ship skips, and fleet movement's "nothing to move" flag. | discovery (`--manifest --output`), fixture (`--fixture <manifest> --output <dir>`) |
 | `fleet_ceiling` | `fleet_ceiling.py` | The add-to-construction-queue command, the military buildable types, the used naval capacity field. | check, write, fixture (`--manifest --fixture <dir>`) |
 | `spam_guard` | `spam_guard.py`, `spam_loops.py` | The guarded repair loops and their caps. | check, write, fixture (`--manifest --fixture <dir>`) |
+| `ai_decisions_weekly` | `ai_decisions_weekly.py` | The decision planner (from the scorer naming "decision." and ".ai_weight"), its one call site, the minister's country getter against the weekly AI registry, and the country virtual that returns itself. | check, write, fixture (`--manifest --fixture <dir>`) |
 
 Each tool's docstring states every fact it proves and how. For the other features, find the tool whose name matches the
 feature or its manifest section; the porter's `FIXTURE_TOOLS`, `CHECK_TOOLS` and `DISCOVERY_TOOLS` list them all.

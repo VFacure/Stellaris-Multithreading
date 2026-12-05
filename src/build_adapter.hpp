@@ -679,6 +679,11 @@ struct PhaseEntry {
 };
 struct PhaseMapLayout { const PhaseEntry* phases=nullptr; std::size_t count=0; };
 
+// AI decisions weekly (feature ai_decisions_weekly, second mask word; ai_decisions_weekly.hpp): the interior minister's
+// decision planner, the minister's country getter it calls first, and the planner's only call site (the minister's
+// call instruction); proven by tools/ai_decisions_weekly.py.
+struct AiDecisionsLayout { Routine planner; Routine country_of; std::uintptr_t call_site=0; };
+
 struct BuildAdapter {
     const char* id;
     const char* game_label;
@@ -777,6 +782,8 @@ struct BuildAdapter {
     ResourceTableMemoLayout resource_table_memo;
     // The subsystem clock's phase map (PhaseMapLayout above).
     PhaseMapLayout phase_map;
+    // AI decisions weekly (AiDecisionsLayout above).
+    AiDecisionsLayout ai_decisions_weekly;
 };
 
 // The adapter for this exact executable hash, or nullptr: unknown builds are left untouched.

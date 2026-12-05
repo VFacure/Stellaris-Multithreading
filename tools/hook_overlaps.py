@@ -128,6 +128,7 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("rule_cache",), "ai_update_caches.game_rule"),
     (("opinion_cache",), "ai_update_caches.country_opinion"),
     (("scripted_trigger_cache",), "scripted_trigger_cache.evaluate"),
+    (("ai_decisions_weekly",), "ai_decisions_weekly.planner"),
     (("flag_simd",), "flag_scan.has_flag"),
     (("flag_expiry_skip",), "flag_scan.update_flags"),
     # One node rebuild hook for both batches (extension.cpp refuses them if their manifests ever name two routines).

@@ -699,6 +699,12 @@
       "state": "disabled",
       "note": "Recovered on 4.6.0 only."
     },
+    "ai_decisions_weekly": {
+      "bit": 562949953421312,
+      "word": 2,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
+    },
     "path_keep_days": {
       "bit": 4194304,
       "word": 2,
