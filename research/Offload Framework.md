@@ -280,3 +280,123 @@ drifted apart by the capture.
 | 3 | The aura apply | 2 to 3 | yes, if the ship modifier update stays in the fleet | decode the ship modifier update |
 | 4 | Loop 1, engagements | 2 to 3 | yes, appends merged in fleet order | decode its four callees |
 | — | Loop 3, orders and combat set-up | 0 for now | not provable statically | checking mode on a live battle, order census |
+
+## GUI and render preparation, decoded
+
+What the main thread does for the interface and the draw on the canon save, what each part reads and writes, and which
+shape fits. Source: the same captures (runs A and B, BENCH_2368, 4.6.1); every main-thread sample is placed by its
+stack, with each unwind chunk folded into its parent routine. Figures are main-thread time per game day, serial only,
+frames drawn inside the tick and between ticks added together. Addresses are 4.6.1.
+
+**Result.** The frame's own work is **44.1 ms a day of serial main-thread time in run B, 146.1 in A**, plus 3.3 (11.2 in
+A) of widget-tree walks whose stacks were cut. A draws many more frames: it has no `render_cap`. Of B's 44.1:
+- **17.6 ms is the draw**, and it stays on the thread that owns the device: the scene, the widgets and Present.
+- **7.0 ms is the GUI framework's widget update.** It writes widgets, so it stays.
+- **15.5 ms is list building, in the GUI slot**: the map icons (8.1), the open windows (3.0), the ships' graphics (2.7),
+  and small parts.
+- The rest, about 4 ms, is the framework's pre-draw and the idler's own work.
+
+Inside that list building, the one game read that is decoded and can leave the main thread is **the planet icons'
+resource tables: 2.8 ms a day in B, 12.5 in A**. An offload frees about 2 ms a day in B (9 in A) on four threads.
+Another icon kind calls game code for about 2 ms more and is not decoded yet. So the feasibility table's 10 to 20 ms for
+this row is too high for this save: it read the whole frame as list building. **Revised: about 2 to 3.5 ms a day in B,
+9 to 12 in A.**
+
+### How a frame runs
+
+- The game loop (`0x21e2860`) calls the framework frame `0x1c05f50` (`frame/draw`). That calls the in-game idler's frame
+  `0x3ceca0` (`frame/idler`).
+- The idler first runs the game-state update `0x1dcf50`, which runs `tick`. Then, in code order:
+  - the idler's slot `+0x118`;
+  - the GUI framework's widget update `0x1dc63c0`;
+  - `0x1dfe100`;
+  - the GUI slot `+0x110` (`0xa33b20`, `frame/gui`);
+  - the framework's pre-draw `0x1c07520`;
+  - last, the scene slot `+0xa8` (`0x3cff10` → `0xa363a0`), which draws and presents.
+- Inside `tick`, `RenderFrame` (`0x2e7760`) enters `0x1c05f50` → `0x3ceca0` again when a frame is due. That nested
+  frame does the same work, without the tick.
+- Run B draws about 7 frames a game day: 5 or 6 nested (`render_cap`, 156 to 183 drawn per 30 days) and 2 between ticks
+  (`frame_day_batch`, 2 GUI passes a day). So each frame costs about 6 ms of the main thread.
+- The bench's camera is the default view after load: the capital's system. `galaxy_offscreen_skip` did no work in run
+  B, so the galaxy map's own entries were not being prepared. The figures are the system view's.
+
+### Where the time goes
+
+| Part | Run B, ms a day | Run A, ms a day | What it is | Writes | Shape |
+|---|---:|---:|---|---|---|
+| Map icons `0x17739b0` | 8.1 | 32.2 | Twelve icon kinds, one sub-update each (`gui.cpp`); see below | icon widgets | see below |
+| GUI framework update `0x1dc63c0` | 7.0 | 23.8 | Every frame it walks every window (`+0x168`, count `+0x174`) and calls the update `+0x38` of each active one (`containerwindow.cpp`). 2.3 ms is the walk itself (cache misses on `+8`) | widgets | stays |
+| Scene draw `0xa36df0` | 5.8 | 17.7 | The scene's render passes (`graphics.cpp`: `0x1c30450`, `0x1c42b40`, `0x1c3cdb0`), ending in the driver | the device | stays |
+| Widget draw `0x1c30860` | 5.6 | 15.9 | The GUI's draw (`0x1dc3160`, `guigraphics.cpp`), ending in the driver | the device | stays |
+| Present `0x1c30c20` | 4.8 | 11.8 | `0x1eab7a0`, then the Steam overlay's hook, then DXGI's Present; part of it waits in the kernel | the swap chain | stays |
+| Open windows: slot `+0x20` → `0x1188620` | 3.0 | 9.4 | The top bar (`button_topbar_government`), the situation view (`situation_progress_subview.cpp`), and other open windows | widgets | stays: small, and it writes widgets |
+| Ships' graphics `0x107b200` → `0x10aec60` | 2.7 | 8.7 | The entities of the ships in view (`pdx_entity.cpp`, `ship_graphics.cpp`): transforms, effects, sounds | entities, sounds | not now: a split per entity needs its writes decoded |
+| Pre-draw `0x1c07520` | 1.7 | 8.2 | Plus 5.0 (10.8) in its own parallel pass (`0x1e8a1a0`) | | already parallel |
+| `0x1078c10` (GUI slot) | 0.9 | 2.3 | Not decoded | | |
+| Idler overlay `0xa372e0` | 0.8 | 1.4 | Text drawn over the scene (`standard_font`) | the device | stays |
+| The rest (`0x1dfe100`, `0xb809c0`, the idler's own, small calls) | 3.7 | 14.7 | | | |
+| **The frame's own work** | **44.1** | **146.1** | 13.5 (29.8) between ticks, 30.6 (116.3) nested | | |
+| Widget-tree walks with cut stacks | 3.3 | 11.2 | `0x1dc2d40` recurses through the widget tree (virtual `+0x78`, then `+0x2b8` per child) past the sampler's stack depth | | stays |
+| Other cut stacks | 11.8 | 13.3 | Stacks with no root: some are tick work, some frame work | | cannot be placed |
+
+### The map icons
+
+`0x17739b0` runs twelve sub-updates, one per icon kind, then two passes of its own over its entry list (`+0x40`, count
+`+0x4c`). Only the planet icons' sub-update is decoded: it makes or drops its entries, runs a job over them (the
+prepare, slot 2), then updates every shown entry (`+0x8c`) serially (slot 3).
+
+| Sub-update | Run B, ms a day | Run A, ms a day | What it is |
+|---|---:|---:|---|
+| `0x17752c0` → `0x1777fa0`: planet icons | 3.9 | 17.9 | One entry per planet of the shown system; decoded below |
+| … of which the planet's resource tables `0xf1dae0` | 2.8 | 12.5 | The game read: every deposit, every country |
+| `0x17776e0` | 2.2 | 4.8 | Another kind. It calls game code (`0xea0b60`; `0xea04e0` → `0xea8700`) and builds resource icon items (`0x17a6570`). Not decoded |
+| `0x1775690` | 0.8 | 3.1 | Names |
+| `0x1774a10` | 0.6 | 3.1 | Has its own parallel-for |
+| `0x17742b0` and the manager's own passes | 0.2 | 2.6 | |
+
+**The planet icons, decoded.**
+- **The entries.** `0x17752c0` keeps one entry per planet of the shown system. The entry is `planet_map_icon`, 0x8c8
+  bytes, vtable `0x2662078`, made by `0x179a220`. It then tail-calls `0x1777fa0`. That runs the prepare as a job
+  (`0x177a660` → the job runner; slot 2 is a bare `ret` for this kind), then a serial loop that calls slot 3 (`0x179b730`)
+  on each shown entry.
+- **The update, slot 3.** It sets the planet's name (`0x179edb0`) and calls `0x179c9a0`, the resource icons.
+  `0x179c9a0` does three things:
+  - it calls the planet's virtual `+0xc8` on its subobject `+0x20` (`0xf1dae0`, `planet.cpp`), at `0x179cd78`, passing
+    the viewing country and three tables it owns (`rbp+0xa8`, `+0x38`, `+0x70`);
+  - it compares those tables, element by element, with the copies the entry keeps (`+0x718`, `+0x738`, …);
+  - only when they differ, it rebuilds its icon items (`0x17a9b60`, `resource_icon_item`).
+- **The game read.** `0xf1dae0` walks the planet's deposits. For each deposit of the shown category it calls `0x774210`
+  (`deposit.cpp`). That builds a mask over every country (`[0x334a8b8]+0x58`, count `+0x64`): `0x4d9cd0` with a range
+  of 100,000, then `0x9b3a60` per country. Then it adds the deposit's output to the three tables. The cost is
+  planets × deposits × countries, every frame.
+- **It reads** the planet, its deposits, every country and the galaxy's graph (`0x4d9cd0`). **It writes** only the
+  three tables the caller passes.
+- **Evidence for workers, not proof.** The engine runs `0x4d9cd0` and `0x9b3a60` on its own workers, in its parallel
+  passes (under `0xeb1810`, reached from the AI's update among others): `0x4d9cd0` in 11 worker samples in A and 4 in
+  B, `0x9b3a60` in 11 and 14. `0x774210` and `0xf1dae0` themselves ran only on the main thread in the captures.
+- **Shape: parallel items, inside the frame.**
+  - Before the serial loop starts, the workers compute the three tables of every shown planet.
+  - The loop's call at `0x179cd78` then takes its planet's tables instead of computing them.
+  - The check runs the engine's call on the same planet and compares the tables.
+  - The tables are the only output, so the offload is exact.
+- **What must be proven before building:**
+  - the tables' type, how they are made, and how they are copied;
+  - that no routine under `0x774210` writes shared state: the guard on checked passes, and the check;
+  - that the call sees the same inputs on the workers as in the loop. Nothing between the fork and the loop writes the
+    game: the loop only writes icons.
+- **Gain.** About 2 of the 2.8 ms a day in B on four threads, 9 of 12.5 in A. More in any system with many planets and
+  deposits, in a galaxy with many countries.
+
+### The order of the offloads
+
+| # | Part | Frees, ms a day, run B (A) | Exact | First proof |
+|---|---|---:|---|---|
+| 1 | The planet icons' resource tables | about 2 (9) | yes | decode the tables; the check against the engine's call, table by table |
+| 2 | The other icon kind's game reads (`0x17776e0`) | up to 1.5 (3.5) | to decode | decode `0xea0b60` and `0xea04e0` |
+| — | The ships' graphics | 0 for now | | it writes entities and sounds; decode first |
+| — | The widget update, the draw, Present | 0 | | the device's thread, or widgets |
+
+**What this does not cover.** These are the system view's numbers. The galaxy view's own heavy work, its system entries,
+already runs on the workers (`galaxy_offscreen_skip`). A capture with the camera on the galaxy map, and one with the
+outliner open, would rank those views' lists. The stutters on view switches and fleet selection are loads and builds
+(`research/Stutter Plan.md`), not this per-frame work.
