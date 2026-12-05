@@ -599,11 +599,6 @@
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
     },
-    "opinion_cache": {
-      "bit": 549755813888,
-      "state": "disabled",
-      "note": "Not recovered on 4.4.6."
-    },
     "ai_colony_ships": {
       "bit": 4503599627370496,
       "state": "disabled",

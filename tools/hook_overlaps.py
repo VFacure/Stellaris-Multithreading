@@ -118,11 +118,10 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("save_fast_writer",), "save_writer.write_indent"), (("save_fast_writer",), "save_writer.write_key"),
     (("save_fast_writer",), "save_writer.write_string"),
     (("modifier_cascade_gate",), "modifier_cascade_gate.cascade"),
-    # The country AI update window serves the three caches and the scripted trigger cache.
-    (("ai_weight_cache", "rule_cache", "opinion_cache", "scripted_trigger_cache"), "ai_weight_cache.country_update"),
+    # The country AI update window serves the two caches and the scripted trigger cache.
+    (("ai_weight_cache", "rule_cache", "scripted_trigger_cache"), "ai_weight_cache.country_update"),
     (("ai_weight_cache",), "ai_weight_cache.weight_factor"),
     (("rule_cache",), "ai_update_caches.game_rule"),
-    (("opinion_cache",), "ai_update_caches.country_opinion"),
     (("scripted_trigger_cache",), "scripted_trigger_cache.evaluate"),
     (("ai_decisions_weekly",), "ai_decisions_weekly.planner"),
     # The job system's start-up spawn routine, at its entry (engine_task_threads.hpp).

@@ -266,9 +266,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Planet icon resources test build failed' }
 # AI weight cache: the engine's weight routine, country AI update and scope constructor around the hooks (feature ai_weight_cache).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$projectRoot\tests" -I "$minhook\include" "$projectRoot\tests\ai_weight_cache_test.cpp" "$projectRoot\src\ai_weight_cache.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\ai_weight_cache_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'AI weight cache test build failed' }
-# Rule and opinion caches: the engine's game rule evaluator inside its country AI update (features rule_cache, opinion_cache).
+# Rule cache: the engine's game rule evaluator inside its country AI update (feature rule_cache).
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$projectRoot\tests" -I "$minhook\include" "$projectRoot\tests\ai_update_caches_test.cpp" "$projectRoot\src\ai_update_caches.cpp" "$projectRoot\src\ai_weight_cache.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\ai_update_caches_test.exe"
-if ($LASTEXITCODE -ne 0) { throw 'Rule and opinion cache test build failed' }
+if ($LASTEXITCODE -ne 0) { throw 'Rule cache test build failed' }
 # Scripted trigger cache (C7, second word): the engine's scripted trigger evaluation inside its country AI update.
 & $compiler --target=x86_64-w64-mingw32 -std=c++20 -O2 -g -Wall -Wextra -static -I "$projectRoot\src" -I "$projectRoot\tests" -I "$minhook\include" "$projectRoot\tests\scripted_trigger_cache_test.cpp" "$projectRoot\src\scripted_trigger_cache.cpp" "$projectRoot\src\script_sampler.cpp" "$projectRoot\src\ai_weight_cache.cpp" "$projectRoot\src\build_guard.cpp" "$projectRoot\src\build_adapter.cpp" @objects -lbcrypt -o "$out\scripted_trigger_cache_test.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Scripted trigger cache test build failed' }

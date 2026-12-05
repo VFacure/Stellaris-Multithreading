@@ -1,23 +1,18 @@
-"""Check the game rule and opinion caches of one reviewed build against the executable, and extract the test fixture
-(features rule_cache and opinion_cache; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs
-the game.
+"""Check the game rule cache of one reviewed build against the executable, and extract the test fixture (feature
+rule_cache; adopted from stellaris-perf by Yidhar, MIT). Static only; never runs the game.
 
     python tools/ai_update_caches.py --exe <stellaris.exe> --manifest research/builds/<id>/manifest.json
                                      [--output research/private/<id>/ai_update_caches_verification.json]
     python tools/ai_update_caches.py --exe <stellaris.exe> --manifest <manifest.json> --fixture research/private/<id>
 
-The features remember a game rule's answer and a country's opinion of another for the length of one country AI
-update (src/ai_update_caches.hpp). This tool checks, from the instructions:
+The feature remembers a game rule's answer for the length of one country AI update (src/ai_update_caches.hpp). This
+tool checks, from the instructions, that the game rule evaluator asks the trigger object at `rule_trigger` of the
+rule, through its virtual at table offset `rule_evaluate_slot`, with the routine's second argument, the scope; that
+with a null third argument, the reason, it then skips the tooltip and returns that answer; and that its only other
+work is behind the script profiler flag `script_profiler_flag`.
 
-- the game rule evaluator asks the trigger object at `rule_trigger` of the rule, through its virtual at table offset
-  `rule_evaluate_slot`, with the routine's second argument, the scope; with a null third argument, the reason, it then
-  skips the tooltip and returns that answer; its only other work is behind the script profiler flag
-  `script_profiler_flag`;
-- the opinion routine hands its first two arguments, the countries, and its third, the reason, to `opinion_core`, and
-  returns what that returns; the core answers the value at `opinion_max` when the two countries are the same.
-
-Exit code 0 when every fact holds, 1 with the first that does not. The fixture ai_update_caches.bin holds both
-routines, and the country AI update and the scope constructor of the AI weight cache, with their external references.
+Exit code 0 when every fact holds, 1 with the first that does not. The fixture ai_update_caches.bin holds the
+evaluator, and the country AI update and the scope constructor of the AI weight cache, with their external references.
 """
 import argparse
 import hashlib
@@ -32,7 +27,7 @@ from binary_query import Binary
 from code_patches import external_records
 from extract_test_kernels import externals
 
-ROUTINES = ('game_rule', 'country_opinion')
+ROUTINES = ('game_rule',)
 # The routines of the AI weight cache the test also runs, in fixture order after ROUTINES.
 WINDOW_ROUTINES = ('country_update', 'scope_constructor')
 
@@ -111,38 +106,10 @@ def check_rule(binary, section, facts):
                  f'other work only behind the script profiler flag {flag:#x}')
 
 
-def check_opinion(binary, section, facts):
-    rva, code = load_routine(binary, 'country_opinion', section['country_opinion'])
-    listing = list(binary.cs.disasm(code, rva))
-    lines = [text(i) for i in listing]
-    country, other, reason = saved(lines, 'rcx', 'country_opinion'), saved(lines, 'rdx', 'country_opinion'), saved(lines, 'r8', 'country_opinion')
-    core = number(section, 'opinion_core')
-    calls = [n for n, ins in enumerate(listing) if ins.mnemonic == 'call' and direct_target(ins) == core]
-    if len(calls) != 1:
-        fail('country_opinion: it must call the opinion core once')
-    arguments = lines[calls[0] - 5:calls[0]]
-    if f'mov rcx, {country}' not in arguments or f'mov rdx, {other}' not in arguments or f'mov r9, {reason}' not in arguments:
-        fail('country_opinion: the core is not given the two countries and the reason')
-    kept = re.fullmatch(r'mov (e\w+), eax', lines[calls[0] + 1])
-    if not kept or f'mov eax, {kept.group(1)}' not in lines[calls[0] + 2:] or lines[-1] != 'ret ':
-        fail('country_opinion: it does not return the core\'s answer')
-    span = binary.enclosing(core)
-    if not span or span[0] != core:
-        fail('opinion_core is not the start of a routine')
-    head = list(binary.cs.disasm(binary.read(core, 0x60), core))
-    same = next((n for n, ins in enumerate(head) if text(ins) == 'cmp rcx, rdx'), None)
-    if same is None or head[same + 1].mnemonic != 'jne' or not re.fullmatch(r'mov eax, dword ptr \[rip [+-] 0x[0-9a-f]+\]', text(head[same + 2])) or \
-            rip_target(head[same + 2]) != number(section, 'opinion_max') or head[same + 3].mnemonic != 'jmp':
-        fail('opinion_core: a country\'s opinion of itself is not the value at opinion_max')
-    facts.append(f'country_opinion: the two countries and the reason go to the core {core:#x}, whose answer is returned; the core '
-                 f'answers the value at {number(section, "opinion_max"):#x} for a country\'s opinion of itself')
-
-
 def verify(binary, manifest):
     section = manifest['ai_update_caches']
     facts = []
     check_rule(binary, section, facts)
-    check_opinion(binary, section, facts)
     return facts
 
 

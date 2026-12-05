@@ -88,7 +88,6 @@ FEATURE_SECTIONS = {
     'path_day_cache': ['path_cache', 'weekly_ai'], 'cursor_eta_throttle': ['path_cache', 'weekly_ai'],
     'route_line_throttle': ['path_cache', 'weekly_ai'], 'path_keep_days': ['path_cache', 'weekly_ai'],
     'ai_unmet_monthly': ['weekly_ai'], 'rule_cache': ['ai_update_caches', 'ai_weight_cache', 'weekly_ai'],
-    'opinion_cache': ['ai_update_caches', 'ai_weight_cache', 'weekly_ai'],
     'scripted_trigger_cache': ['scripted_trigger_cache', 'ai_weight_cache', 'weekly_ai'],
     'ai_colony_ships': ['ai_mid_fixes', 'weekly_ai', 'game_epoch'],
     'ai_construction_ships': ['ai_mid_fixes', 'weekly_ai', 'game_epoch'],

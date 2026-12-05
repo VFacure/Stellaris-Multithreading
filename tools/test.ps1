@@ -246,8 +246,8 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'planet icon resources: the engine planet icon helper and resources routine over a model system, passes behind the hooks equal the engine alone, serving, engine-checked, a new planet, a changed country count and sabotaged' "$out\planet_icon_resources_test.exe" @($BuildId, "$FixtureDirectory\planet_icon_resources.bin") 'planet_icon_resources'
     # AI weight cache: fixture from tools\ai_weight_cache.py --fixture.
     Invoke-RecordedTest 'AI weight cache: the engine weight routine inside its country AI update, repeats remembered, differential' "$out\ai_weight_cache_test.exe" @($BuildId, "$FixtureDirectory\ai_weight_cache.bin") 'ai_weight_cache'
-    # Rule and opinion caches: fixture from tools\ai_update_caches.py --fixture.
-    Invoke-RecordedTest 'rule and opinion caches: game rules and opinions inside the engine country AI update, repeats remembered, differential' "$out\ai_update_caches_test.exe" @($BuildId, "$FixtureDirectory\ai_update_caches.bin") 'rule_cache'
+    # Rule cache: fixture from tools\ai_update_caches.py --fixture.
+    Invoke-RecordedTest 'rule cache: game rules inside the engine country AI update, repeats remembered, differential' "$out\ai_update_caches_test.exe" @($BuildId, "$FixtureDirectory\ai_update_caches.bin") 'rule_cache'
     # Scripted trigger cache (C7, second word): fixture from tools\scripted_trigger_cache.py --fixture.
     Invoke-RecordedTest 'scripted trigger cache: the engine scripted trigger evaluation inside its country AI update, repeats remembered, differential' "$out\scripted_trigger_cache_test.exe" @($BuildId, "$FixtureDirectory\scripted_trigger_cache.bin") 'scripted_trigger_cache'
     Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard' "$out\parallel_pool_test.exe" @()

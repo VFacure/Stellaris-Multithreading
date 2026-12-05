@@ -269,10 +269,9 @@ struct AiWeightLayout {
     std::size_t scope_identity=0, scope_identity_size=0, scope_root=0, scope_from=0, scope_previous=0, scope_targets=0, scope_parameter_count=0;
 };
 
-// Rule and opinion caches (features rule_cache and opinion_cache; ai_update_caches.hpp): the game rule evaluator
-// and the opinion routine, each hooked by its own feature. tools/ai_update_caches.py checks both against the
-// instructions. Empty when the build offers neither feature.
-struct AiUpdateCachesLayout { Routine game_rule; Routine country_opinion; };
+// Rule cache (feature rule_cache; ai_update_caches.hpp): the game rule evaluator, hooked. tools/ai_update_caches.py
+// checks it against the instructions. Empty when the build does not offer the feature.
+struct AiUpdateCachesLayout { Routine game_rule; };
 
 // Everything version-specific about one exact executable, generated from its
 // reviewed manifest (research/builds/<id>/manifest.json). A feature bit absent

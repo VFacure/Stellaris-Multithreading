@@ -91,8 +91,8 @@ All of it is on by default, except what says "off by default" below. Each one is
 - AI colonies reshuffle jobs once a week, and AI research speed is recomputed weekly.
 - The monthly and yearly "pulse" checks that mods and the game use are spread across the month and the year for AI
   empires, instead of all firing on the 1st. Each one still fires once a month or once a year.
-- Repeated questions inside one AI empire's thinking are answered once: script weights, game rules, opinions, scripted
-  triggers and threat estimates.
+- Repeated questions inside one AI empire's thinking are answered once: script weights, game rules, scripted triggers
+  and threat estimates.
 - Full-strength AI ships out of combat refresh their repair rates weekly.
 - An AI empire at war weighs its decisions only on its planning day, as an empire at peace does: once a week, or once
   a month if it has not met you. It still enacts at most one decision each time, and plans everything else as before.

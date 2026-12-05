@@ -15,7 +15,7 @@ inline constexpr FeatureName feature_names[]={
     {"resource_scale",resource_scale},{"research_cadence",research_cadence},{"fleet_trace",fleet_trace},
     {"fleet_parallel_grain",fleet_parallel_grain},{"combat_no_copy",combat_no_copy},{"render_cap",render_cap},
     {"define_tuning",define_tuning},{"weekly_ai",weekly_ai},{"weekly_jobs",weekly_jobs},
-    {"combat_skip_empty",combat_skip_empty},{"save_fast_writer",save_fast_writer},{"save_fast_format",save_fast_format},{"modifier_cascade_gate",modifier_cascade_gate},{"colony_monthly_batch",colony_monthly_batch},{"flag_simd",flag_simd},{"ai_weight_cache",ai_weight_cache},{"rule_cache",rule_cache},{"opinion_cache",opinion_cache},
+    {"combat_skip_empty",combat_skip_empty},{"save_fast_writer",save_fast_writer},{"save_fast_format",save_fast_format},{"modifier_cascade_gate",modifier_cascade_gate},{"colony_monthly_batch",colony_monthly_batch},{"flag_simd",flag_simd},{"ai_weight_cache",ai_weight_cache},{"rule_cache",rule_cache},
     {"fleet_power_cache",fleet_power_cache},
     {"fleet_upgrade_cache",fleet_upgrade_cache},{"fleet_reinforce_throttle",fleet_reinforce_throttle},
     {"mega_afford_cache",mega_afford_cache},{"tick_batch",tick_batch},
@@ -32,6 +32,7 @@ inline constexpr std::string_view retired_feature_names[]={
     "alloc_cache",
     "pop_jobs_node_batch",
     "flag_expiry_skip",
+    "opinion_cache",
 };
 
 // What `profile_only = on` (settings_file.hpp) starts, whatever the [features] lines say: the measurement alone, so the

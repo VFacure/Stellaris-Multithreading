@@ -135,7 +135,7 @@ Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on
 | `research_cadence` | Holds an AI empire's research speed between its weekdays. | Nothing on Stellaris 4.6: the game itself recomputes research speed only once a month. |
 | `pulse_spread` | The monthly and yearly pulse events of AI empires fire on each empire's own day instead of all on the 1st. | No lag spike on the first of the month and year; each pulse still fires once. |
 | `ai_weight_cache` | Inside one AI empire's update, a scripted weight is computed once per weight and target. | The AI stops asking the same question many times in one update. |
-| `rule_cache`, `opinion_cache` | Inside one AI update, game rules and one empire's opinion of another are computed once. | Same: repeated questions answered from the first answer. |
+| `rule_cache` | Inside one AI update, a game rule asked again for the same target is computed once. | Same: repeated questions answered from the first answer. |
 | `scripted_trigger_cache` | Inside one AI update, a scripted trigger asked again for the same target returns its first answer. | Mods' heavy triggers run once per update instead of many times. |
 | `ai_decisions_weekly` | An AI empire weighs its decisions only on the days an empire at peace plans (its weekday, or once a month if it has not met you), at war too. It still enacts at most one decision each time. | Weighing every decision on every planet, a large script cost in modded games, stops running daily for empires at war. |
 | `ai_threat_day_cache` | The AI's system threat sums are kept for the day, for AI empires only. | Threat estimates stop being recomputed for every decision. |

@@ -669,16 +669,15 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // AI weight cache: the weight factor routine and the country AI update, which it hooks, and the scope
     // constructor its scope layout was read from.
-    // The country AI update window serves the AI weight cache, the rule cache and the opinion cache: the
-    // country AI update it hooks and the scope constructor the scope key was read from, then each feature's own routine.
-    constexpr std::uint64_t ai_update_features=smt::ai_weight_cache|smt::rule_cache|smt::opinion_cache;
+    // The country AI update window serves the AI weight cache and the rule cache: the country AI update it hooks and
+    // the scope constructor the scope key was read from, then each feature's own routine.
+    constexpr std::uint64_t ai_update_features=smt::ai_weight_cache|smt::rule_cache;
     // The scripted trigger cache (C7, second word) uses the same window.
     const bool scripted_triggers=(config.features2&smt::bit(smt::Feature2::scripted_trigger_cache))!=0;
     const bool ai_update_window=(config.features&ai_update_features) || scripted_triggers;
     if((ai_update_window && !smt::ai_weight_routines_match(base,*build)) ||
        (scripted_triggers && !smt::scripted_trigger_routine_matches(base,*build)) ||
-       ((config.features&smt::rule_cache) && !smt::rule_cache_routine_matches(base,*build)) ||
-       ((config.features&smt::opinion_cache) && !smt::opinion_cache_routine_matches(base,*build))) {
+       ((config.features&smt::rule_cache) && !smt::rule_cache_routine_matches(base,*build))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Flag scan: the has-flag evaluator, which it hooks.
@@ -1499,12 +1498,6 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         void* rule=base+build->ai_update_caches.game_rule.rva;
         if(MH_CreateHook(rule,reinterpret_cast<void*>(&smt::game_rule_entry),
                          reinterpret_cast<void**>(&smt::original_game_rule))!=MH_OK || MH_QueueEnableHook(rule)!=MH_OK)
-            return smt::hook_error;
-    }
-    if(config.features&smt::opinion_cache) {
-        void* opinion=base+build->ai_update_caches.country_opinion.rva;
-        if(MH_CreateHook(opinion,reinterpret_cast<void*>(&smt::country_opinion_entry),
-                         reinterpret_cast<void**>(&smt::original_country_opinion))!=MH_OK || MH_QueueEnableHook(opinion)!=MH_OK)
             return smt::hook_error;
     }
     if(scripted_triggers) {

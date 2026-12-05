@@ -83,7 +83,7 @@ int main() {
         check((build->colony_monthly_batch.monthly_pass.size!=0)==((build->features&smt::colony_monthly_batch)!=0),"colony batch routines iff offered");
         check((build->flag_scan.has_flag.size!=0)==((build->features&smt::flag_simd)!=0),"flag scan routine iff offered");
         check((build->ai_weight_cache.weight_factor.size!=0)==((build->features&smt::ai_weight_cache)!=0),"AI weight cache routines iff offered");
-        check((build->ai_update_caches.game_rule.size!=0)==((build->features&(smt::rule_cache|smt::opinion_cache))!=0),"rule and opinion cache routines iff offered");
+        check((build->ai_update_caches.game_rule.size!=0)==((build->features&smt::rule_cache)!=0),"rule cache routine iff offered");
         check((build->logistics_class_cache.class_routine.size!=0)==((build->features&smt::logistics_class_cache)!=0),"logistics class cache routines iff offered");
         check((build->path_cache.request.size!=0)==((build->features&(smt::path_day_cache|smt::cursor_eta_throttle))!=0),"path cache routines iff offered");
         check((build->galaxy_offscreen.prepare.size!=0)==((build->features2&smt::bit(smt::Feature2::galaxy_offscreen_skip))!=0),"galaxy off-screen routines iff offered");
@@ -135,7 +135,7 @@ int main() {
     check(current->fleet_trace_count==14 && current->fleet_traces[0].rva==0x3a1a60 && current->fleet_traces[13].rva==0x1843ec0,
           "4.6.0 observes fourteen fleet and ship kernels, ship daily update first, fleet upkeep state last");
     const auto* prototype=smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a");
-    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::save_fast_format|smt::modifier_cascade_gate|smt::colony_monthly_batch|smt::flag_simd|smt::ai_weight_cache|smt::rule_cache|smt::opinion_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::ship_exp_idle|smt::ai_ship_regen_weekly|smt::mimalloc_heap|smt::ai_war_distance|smt::ai_survey_monthly|smt::modifier_coalesce|smt::logistics_class_cache|smt::path_day_cache|smt::cursor_eta_throttle|smt::ai_unmet_monthly|smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars|smt::ai_war_plan_check|smt::ai_build_plan_keep|smt::ai_build_plan_skip)),
+    check(prototype && prototype->features==(smt::all_features&~(smt::define_tuning|smt::fleet_trace|smt::weekly_ai|smt::fleet_parallel_grain|smt::combat_no_copy|smt::render_cap|smt::weekly_jobs|smt::research_cadence|smt::fleet_power_cache|smt::fleet_upgrade_cache|smt::fleet_reinforce_throttle|smt::combat_skip_empty|smt::mega_afford_cache|smt::save_fast_writer|smt::tick_batch|smt::save_fast_format|smt::modifier_cascade_gate|smt::colony_monthly_batch|smt::flag_simd|smt::ai_weight_cache|smt::rule_cache|smt::tooltip_cache|smt::cursor_path_cache|smt::ship_exp_idle|smt::ai_ship_regen_weekly|smt::mimalloc_heap|smt::ai_war_distance|smt::ai_survey_monthly|smt::modifier_coalesce|smt::logistics_class_cache|smt::path_day_cache|smt::cursor_eta_throttle|smt::ai_unmet_monthly|smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars|smt::ai_war_plan_check|smt::ai_build_plan_keep|smt::ai_build_plan_skip)),
           "4.4.6 prototype keeps every feature but define tuning, fleet tracing, weekly AI and jobs, the code patches, the render cap and research cadence");
     check(prototype->fleet_trace_count==0 && prototype->fleet_traces==nullptr,"4.4.6 lists no fleet kernels");
     check(prototype->features2==0 && prototype->country_write_watch.candidate_count==0,"4.4.6 offers nothing of the second mask word");
@@ -205,9 +205,8 @@ int main() {
           current->ai_weight_cache.scope_parameter_count==0x84,
           "4.6.0 weight factor routine, country AI update, scope constructor and the scope fields");
     check(prototype->ai_weight_cache.weight_factor.size==0,"4.4.6 has no AI weight cache");
-    check(current->ai_update_caches.game_rule.rva==0x626b20 && current->ai_update_caches.country_opinion.rva==0x7d2d30,
-          "4.6.0 game rule evaluator and opinion routine");
-    check(prototype->ai_update_caches.game_rule.size==0,"4.4.6 has no rule or opinion cache");
+    check(current->ai_update_caches.game_rule.rva==0x626b20,"4.6.0 game rule evaluator");
+    check(prototype->ai_update_caches.game_rule.size==0,"4.4.6 has no rule cache");
     // Code patches: a patch table iff a patch feature is offered; 4.6.0's two sites, each inside its routine.
     check((build_has_patches(*current)) && current->code_patch_count==4 && current->code_patches[2].site==0xd5204d &&
           current->code_patches[2].routine.rva==0xd519f0 && current->code_patches[3].site==0xcc1c36 &&
