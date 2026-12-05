@@ -24,6 +24,7 @@ import bench_report as br  # noqa: E402
 START = br.day_of_date("2377.01.22")
 DAYS = 360
 PAUSED = 200  # a day the clock did not see: no row
+UNWRITTEN = 3  # the last days the clock had not yet written to its file (it writes every 5 days)
 PHASES = {"tick": "tick", "day/countries": "countries and diplomacy", "day/jobs": "pops and jobs",
           "modifiers/flush": "modifiers", "day/fleets": "fleets and movement", "fleets/paths": "fleets and movement",
           "textures": "texture loads"}
@@ -57,7 +58,7 @@ def write_run(folder: Path, warm_ms: float, ms_per_day: float, us: dict[str, int
     header = ["day"] + [f"{p}_us" for p in PHASES] + [f"{k}_us" for k in day_us] + [f"{p}_calls" for p in PHASES]
     lines = ["# phase_clock 1; phases: " + ";".join(f"{p}={s}" for p, s in PHASES.items()), ",".join(header)]
     for d in range(DAYS + 1):
-        if d == PAUSED:
+        if d == PAUSED or d > DAYS - UNWRITTEN:
             continue
         scale = 10 if d < 60 else 1  # a warm-up day costs ten times as much: it must not count
         values = ["" if us[p] is None else str(us[p] * scale) for p in PHASES] + [str(v * scale) for v in day_us.values()]
@@ -94,14 +95,16 @@ def main() -> int:
         run_b = br.read_run(b, 60)
         check(run_b.first_day == first and run_b.last_day == START + DAYS, "the measured days start after the warm-up")
         check(abs(run_b.ms_per_day - 200.0) < 0.01, f"ms per game day over the measured days only: {run_b.ms_per_day}")
-        check(run_b.clock_days == DAYS - 60, f"every measured clock day is read once, the paused one absent: {run_b.clock_days}")
+        check(run_b.clock_days == DAYS - 60 - UNWRITTEN,
+              f"every measured clock day is read once, the paused one and the unwritten last ones absent: {run_b.clock_days}")
         check(run_b.parts["texture loads"] is None, "a phase the clock did not arm is missing, not 0")
         check(run_b.phases["day/fleets"] == ("fleets and movement", 6.0, 24.0), f"a phase's ms and calls: {run_b.phases['day/fleets']}")
         check(run_b.activity == {"weekly_ai": (1500, None), "war_front_cadence": (120, None), "flag_simd": (0, None),
                                  "byte_compare": (0, 1)},
               f"work counts only measured windows, labels with commas and digits keep their count, a state is not summed: "
               f"{run_b.activity}")
-        check(any("did not arm: textures" in p for p in run_b.problems) and any("300 of the 301" in p for p in run_b.problems),
+        check(any("did not arm: textures" in p for p in run_b.problems) and any("297 of the 298" in p for p in run_b.problems) and
+              not any("ends at" in p for p in run_b.problems),
               f"the unarmed phase and the paused day are reported: {run_b.problems}")
 
         budget = Path(temp) / "budget.json"
@@ -144,6 +147,12 @@ def main() -> int:
         clock = bad / "stellaris_mt_clock.csv"
         clock.write_text("\n".join(clock.read_text(encoding="utf-8").splitlines()[1:]) + "\n", encoding="utf-8")
         check(any("not a phase_clock header" in p for p in br.read_run(bad, 60).problems), "a clock file without its header is reported")
+        late = Path(temp) / "E"
+        write_run(late, 600.0, 200.0, {p: 1000 for p in PHASES}, {"total": 9000}, [])
+        clock = late / "stellaris_mt_clock.csv"
+        clock.write_text("\n".join(clock.read_text(encoding="utf-8").splitlines()[:-20]) + "\n", encoding="utf-8")
+        check(any("ends at" in p and "23 days before" in p for p in br.read_run(late, 60).problems),
+              "a clock file that stops well before the run is reported")
         check(br.main([str(Path(temp) / "nothing")]) == 2, "a run that is not a folder is refused")
     print("bench report: ms per game day after the warm-up, the clock's day, subsystems with the frame and the part no phase "
           "covers, deltas, budget, top 5, phases with calls, activity work and missing data, from two synthetic runs")

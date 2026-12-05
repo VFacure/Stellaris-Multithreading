@@ -38,6 +38,9 @@ from pathlib import Path
 import subsystem_clock
 
 CLOCK_FILE = "stellaris_mt_clock.csv"
+# The clock writes its file every this many game days, so a burst's last days may not be in it yet; they are dropped
+# like the warm-up (tools/subsystem_clock.py).
+CLOCK_WRITE_DAYS = 5
 OTHER = "other (no span)"
 # subsystem_clock.per_subsystem's own rows that are not a part of the day: the waiting overlaps the phases, and the
 # clock's cost is reported on its own.
@@ -167,13 +170,16 @@ def read_clock(run: Run) -> None:
     if run.first_day is None:
         run.problems.append(f"{CLOCK_FILE} is not read without the measured days from watch.csv")
         return
-    days = [d for d in clock.days if run.first_day <= d["day"] <= run.last_day]
+    end = min(run.last_day, max((d["day"] for d in clock.days), default=run.first_day - 1))
+    days = [d for d in clock.days if run.first_day <= d["day"] <= end]
     run.clock_days = len(days)
     if not days:
         run.problems.append(f"{CLOCK_FILE} holds no measured day")
         return
+    if run.last_day - end >= CLOCK_WRITE_DAYS:
+        run.problems.append(f"{CLOCK_FILE} ends at {date_of_day(end)}, {run.last_day - end} days before the run's last date")
     run.total_ms, run.cpu_ms = mean_ms(days, "total_us"), mean_ms(days, "cpu_us")
-    table = subsystem_clock.per_subsystem(clock, run.first_day, run.last_day)
+    table = subsystem_clock.per_subsystem(clock, run.first_day, end)
     run.waiting_ms, run.overhead_ms = table.get("waiting"), table.get("clock")
     run.parts = {name: value for name, value in table.items() if name not in NOT_PARTS}
     for phase, subsystem in clock.phases.items():
@@ -181,8 +187,8 @@ def read_clock(run: Run) -> None:
     unarmed = [p for p, (_, value, _) in run.phases.items() if value is None]
     if unarmed:
         run.problems.append(f"phases the clock did not arm: {', '.join(unarmed)} (stellaris_mt.log says why)")
-    if len(days) < run.last_day - run.first_day + 1:
-        run.problems.append(f"{CLOCK_FILE} has {len(days)} of the {run.last_day - run.first_day + 1} measured days "
+    if len(days) < end - run.first_day + 1:
+        run.problems.append(f"{CLOCK_FILE} has {len(days)} of the {end - run.first_day + 1} measured days "
                             "(a paused or loading day has no row)")
 
 
