@@ -90,6 +90,7 @@
 #include "planet_icon_resources.hpp"
 #include "component_weights.hpp"
 #include "mega_scores.hpp"
+#include "job_values.hpp"
 #include "ai_item_order.hpp"
 #include "multiplayer_latch.hpp"
 #include "heap_swap.hpp"
@@ -152,9 +153,9 @@ static smt::MultiplayerState latch_read(void*) { return smt::armed_multiplayer_s
 // first stops the define reader hooks from tuning again. A patch revert that meets a thread inside its range is
 // retried at the next poll; the steps already done are not repeated.
 // The redirected calls: the tooltip cache's two (tooltip_cache.hpp), then the fleet prefetch's two
-// (fleet_prefetch.hpp), the micro prefetch's two (micro_prefetch.hpp) and the megastructure placement scores' three
-// (mega_scores.hpp). Written together, put back together.
-static smt::CallRedirect call_redirects[2+smt::fleet_prefetch_sites+smt::micro_prefetch_sites+smt::strike_craft_prefetch_sites+smt::daily_ship_prefetch_sites+smt::combat_map_lean_sites+smt::mega_scores_sites];
+// (fleet_prefetch.hpp), the micro prefetch's two (micro_prefetch.hpp), the megastructure placement scores' three
+// (mega_scores.hpp) and the job values' two (job_values.hpp). Written together, put back together.
+static smt::CallRedirect call_redirects[2+smt::fleet_prefetch_sites+smt::micro_prefetch_sites+smt::strike_craft_prefetch_sites+smt::daily_ship_prefetch_sites+smt::combat_map_lean_sites+smt::mega_scores_sites+smt::job_values_sites];
 static std::size_t call_redirect_count=0;
 static bool calls_redirected=false;
 // The mid-routine AI fixes (ai_mid_fixes.hpp, then ai_build_plan.hpp's two runs after them), then the galaxy
@@ -163,10 +164,11 @@ static bool calls_redirected=false;
 // runs (aura_apply_skip.hpp), then the tech scan's three runs (tech_scan.hpp), then the planet icon resources'
 // four runs (planet_icon_resources.hpp), then the
 // component weights' three (component_weights.hpp), then the megastructure placement scores' fork (mega_scores.hpp),
+// then the job values' two forks (job_values.hpp),
 // then the spam guard's retry loop runs (spam_guard.hpp): their
 // prepared runs, and whether they are written.
 static smt::MidHook ai_mid_hooks[9+smt::strike_craft_speed_runs+smt::strike_craft_skip_runs+smt::ship_step_skip_runs+smt::aura_apply_skip_runs+smt::tech_scan_runs+
-                                 smt::planet_icon_resources_runs+smt::component_weights_runs+smt::mega_scores_runs+
+                                 smt::planet_icon_resources_runs+smt::component_weights_runs+smt::mega_scores_runs+smt::job_values_runs+
                                  smt::spam_loop_capacity];
 static std::size_t ai_mid_count=0;
 static bool ai_mid_written=false;
@@ -267,6 +269,8 @@ static void report_guards() {
         if(active.second&smt::bit(smt::Feature2::ai_item_order)) smt::ai_item_order_report();
         // The placement searches, their passes and what they served (mega_scores.hpp).
         if(active.second&smt::bit(smt::Feature2::mega_scores)) smt::mega_scores_report(smt::ActivitySummary::window_days);
+        // The construction-currency guard's loops, their passes and what they served (job_values.hpp).
+        if(active.second&smt::bit(smt::Feature2::job_values)) smt::job_values_report(smt::ActivitySummary::window_days);
     }
     ReleaseSRWLockExclusive(&guard_report_lock);
 }
@@ -678,6 +682,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        !smt::mega_scores_routines_match(base,build->mega_scores)) {
         InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
+    // Job values: the guard, the job routine, the table constructor, the reduced-slots routine, the two forks' runs
+    // and the two calls.
+    if((config.features2&smt::bit(smt::Feature2::job_values)) &&
+       !smt::job_values_routines_match(base,build->job_values)) {
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
+    }
     if((config.features&smt::fleet_trace) && !smt::fleet_kernels_match(base,*build)) {
         InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
@@ -828,8 +838,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     const bool item_window=(config.features2&smt::bit(smt::Feature2::ai_item_order))!=0;
     // The megastructure placement scores fork only inside the window (mega_scores.hpp).
     const bool mega_window=(config.features2&smt::bit(smt::Feature2::mega_scores))!=0;
+    // The job values fork only inside the window (job_values.hpp).
+    const bool job_window=(config.features2&smt::bit(smt::Feature2::job_values))!=0;
     const bool ai_update_window=(config.features&ai_update_features) || scripted_triggers || component_window ||
-                                item_window || mega_window;
+                                item_window || mega_window || job_window;
     if((ai_update_window && !smt::ai_weight_routines_match(base,*build)) ||
        (scripted_triggers && !smt::scripted_trigger_routine_matches(base,*build)) ||
        ((config.features&smt::rule_cache) && !smt::rule_cache_routine_matches(base,*build))) {
@@ -1529,6 +1541,17 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return SMT_FAILED(smt::hook_error);
         ai_mid_count+=runs;
     }
+    if(config.features2&smt::bit(smt::Feature2::job_values)) {
+        // The construction-currency guard's job values on the worker pool (started once for every offload), then
+        // the guard's two fork runs, written with the other runs; its two calls are redirected with the others below.
+        smt::set_offload_log(&smt::append_dll_log);
+        smt::start_offload(0);
+        smt::configure_job_values(base,build->job_values);
+        smt::MidHookSpec specs[smt::job_values_runs];
+        const std::size_t runs=smt::job_values_specs(base,build->job_values,specs);
+        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return SMT_FAILED(smt::hook_error);
+        ai_mid_count+=runs;
+    }
     if(config.features2&smt::bit(smt::Feature2::spam_guard)) {
         // The retry loops' control runs, registered with the spam guard configured above; written with the other runs.
         smt::MidHookSpec specs[smt::spam_loop_capacity];
@@ -1818,6 +1841,13 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(config.features2&smt::bit(smt::Feature2::mega_scores)) {
         smt::CallRedirect made[smt::mega_scores_sites];
         const std::size_t sites=smt::prepare_mega_scores(base,build->mega_scores,made);
+        if(!sites) return SMT_FAILED(smt::hook_error);
+        for(std::size_t i=0;i<sites;++i) call_redirects[call_redirect_count++]=made[i];
+    }
+    // The job values' two calls in the guard's loops, written with the others.
+    if(config.features2&smt::bit(smt::Feature2::job_values)) {
+        smt::CallRedirect made[smt::job_values_sites];
+        const std::size_t sites=smt::prepare_job_values(base,build->job_values,made);
         if(!sites) return SMT_FAILED(smt::hook_error);
         for(std::size_t i=0;i<sites;++i) call_redirects[call_redirect_count++]=made[i];
     }

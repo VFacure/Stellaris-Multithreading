@@ -687,6 +687,94 @@ Off by default until its bench.
   the search (`0xce72a0` asks it per type before searching, 2.9 ms a day) and the rest of `BuildStation` (`0xccc9a0`,
   4.9 ms a day).
 
+## The rest of the long item, ranked, and the construction-currency guard (run O)
+
+The pieces of a large empire's weekly planning that `mega_scores` leaves, ranked by what could leave the long item
+exactly, and the top one decoded and built. Source: run O's capture (1.4.8, every thread), the instructions of 4.6.1 and
+4.6.0. Scripts: `research/private/m124/` (`long_o.py`, `disasm.py`, `find_guard.py`, `define_name.py`, `norm_dump.py`).
+
+**The long items on run O.** The AI dispatcher's items cost 53.1 ms a game day on every thread; runs of two samples
+or more on one thread (the long items) 17.1 of it, and the longest runs (three samples, 94 to 141 ms) 5.9. By the
+pieces the item names (ms a day in the long items; in brackets the share of the longest runs):
+
+| Piece | Where | Long items | Longest | Exact on the `mega_scores` shape? |
+|---|---|---|---|---|
+| Stage 3's jobs | `0xcc9780` | 3.23 | 23.5% | Yes: one read-only job value per job, the commands serial (below) |
+| The diplomatic stance | `0xd51d20` → `0xd53ad0` | 2.96 | 20.9% | Not at a usable grain (below) |
+| Stage 2's station searches | `0xccd940` | 4.58 | 20.2% | The megastructure search is only 1.4% of the longest runs. The rest is the station sites' scoring `0xccc9a0` (2.6 ms a day in the long items): per candidate the station check `0xf242d0` (CanBuildStation; its localised reasons only when asked) and resource tables. The next candidate on the same shape; not decoded |
+| Stage 2's decision planner | `0xcdd940` | 1.19 | 10.3% | Likely: every decision's `potential`/`allowed` per planet, triggers that read |
+| Stage 3's building plans | `0xc4e410` | 1.39 | 7.7% | Mostly the engine's own parallel pass and its wait already |
+| Stage 1's resource tables | `0xcc6160` → `0xc183b0` | 0.91 | 0.9% | Short items: off the phase's critical path |
+
+- **The diplomatic stance.** 96% of it is one acceptance the stance asks for every other country, a research
+  agreement's (`0xca2e20`): it counts, twice, the technologies one country has that the other can research
+  (`0x8fe360`: per technology its prerequisites and its `potential` trigger, `0x8004b0` → `0x858730`). A count is a sum,
+  so its order is free, but one count is microseconds: a fork per count costs more than it saves. A fork at the stance's
+  own loop over countries would take the whole acceptance (`0xc99aa0` and its 29 callees: opinion, threat, the AI's
+  attitudes), which is not decoded: not exact on what is known.
+- **The station searches.** `mega_scores` takes the megastructure placement search, but in the longest runs that search
+  is 1.4% of the item: the long items' station work is the rest of `BuildStation`.
+
+### The construction-currency guard, decoded
+
+- **What it is.** `0xcc9780` (4.6.0 `0xcc7e40`) is the one routine that reads the define
+  `AI_DEATH_SPIRAL_MONTHS_OF_COVER`. Its minister's country, the main construction currency
+  (`AI_MAIN_CONSTRUCTION_CURRENCY`), and from the stock, the income and `AI_MAIN_CONSTRUCTION_CURRENCY_*` a target. Short
+  of the target with too little income (and the AI's flag 0x1000 set) it runs the lowering loop; with enough, the
+  raising loop. In run O the job routine under it is 4.46 ms a day over every item: 1.80 in the lowering loop, 2.66 in
+  the raising one; in the long items 3.23 (0.98 and 2.25).
+- **Both loops.** Every planet of the country (ids at `+0x2b40`, looked up in the colony registry, else its null
+  planet), passed over when its object at `+8` says not valid or its dword at `+0x2c` is zero; the raising loop also
+  passes over a planet whose lowered jobs sum to zero (`0xefcee0`, which only reads). Then every job of the planet (ids
+  at `+0x38`, looked up in the job registry, else its null job): a record on the frame is zeroed, its two resource
+  tables built (`0x17bbc70`), and the job routine (`0xc5bf10`) called with the job's type, 100000, the country, the
+  planet and the planet's scope (`+0x170`). The loop reads the second table at the currency's index; a job that costs
+  the currency (and, raising, keeps the stock above the target without it) gets a command, checked (`0x783910`, which
+  reads) and queued on the AI (`0xc8ab10`; the AI's commands run after the AI phase), and **the loop leaves the planet**.
+  The tables are freed through their allocator's slot 2 after every job.
+- **The job routine** writes only the record it is given: three counters (`+0`, `+8`, `+0x10`), a fourth (`+0x58`), a
+  flag byte (`+0x60`) and the two tables (`+0x18`, `+0x38`), all added into. It gets nothing of the job but its type,
+  so a record is a function of the type, the planet, the country and the state the routine reads; its profiler path
+  runs only with the script profiler's flag set. The engine already runs it concurrently on its workers, for
+  different countries' planning at once.
+- **So every job's record can be computed before a loop**, and the loop's call can take it. The engine asks an ordered
+  part of the jobs (a planet is left at its first command), so a call takes the first job at or after the pass's next
+  one with its type and planet, and the jobs it leaves are computed and not used.
+
+### Built: `job_values`
+
+Feature `job_values` (second word, bit 14; `src/job_values.hpp`, `tools/job_values.py`, `tests/job_values_test.cpp`).
+Off by default until its bench.
+- **The forks.** Two mid-routine runs, one before each loop (4.6.1 `0xcc9adc` and `0xcc9dd8`, `mov rcx,[rax+0x2b40]`,
+  right after the country's planets are known), each fork one offloaded pass: the loop's planets with the loop's own
+  checks, made on the guard's thread (the planets' validity and, raising, the reduced slots, the same calls the loop
+  makes), and every job's record computed on the worker pool, each in a record built as the guard builds it (the
+  engine's constructor) and freed as it frees it. The tool proves that no branch from outside a loop lands inside it.
+- **The serve.** The loops' two calls of the job routine are redirected (`0xcc9c10`, `0xcc9f11`). A call takes the
+  record of the first job at or after the pass's next with its type and planet, when the country, the multiplier and
+  the scope are the pass's and the guard's tables have the pass's length; it adds the record into the guard's, as the
+  routine does. Anything else ends the pass and the engine answers. The checks, the commands and the queue are the
+  engine's.
+- **Where it forks.** As `mega_scores`: only inside a country's AI update, never with the profiler's flag set, and only
+  for 32 jobs or more. The guard thread's AI-update caches are suspended while it computes; the engine's own calls keep
+  theirs.
+- **The checks.** The framework checks the first 64 passes both ways, then one in 64. Engine-checked passes (the first
+  256, then one in 32) serve nothing: each engine record is compared with the pass's, word for word. A difference ends
+  the feature for the session, with a line naming the job type, the planet, the field, the engine's value, the
+  workers' and the engine's again with the caches suspended. The 30-day line gives the loops, the passes, the jobs
+  valued on the workers, the guard threads' time in the passes a game day, what was served and checked, the jobs
+  passed over, and the mismatches.
+- **Proof.** `tests/job_values_test.cpp` runs the engine's guard at its RVA in a fake image over a model empire (planets
+  and jobs in their registries, ids that are not there, invalid and empty planets, lowered jobs), with a model job
+  routine and a model constructor over a counting allocator whose free hashes the whole record the guard frees. Every
+  guard call must match on both builds: both loops, serving (also with the lean passes), every pass engine-checked,
+  outside an update, the profiler on, below the minimum, eight threads at once with their own AIs, and sabotage (the
+  command check changes a later planet: the check ends the feature). Every table built is freed.
+- **Expected.** The parallel part is the job routine under the guard: 3.23 ms a game day of the long items' thread
+  time, 23.5% of the longest runs. With the pool's threads free while the long item runs last, that item shortens by
+  most of it, less the jobs passed over; the main thread waits for that item. Under 0.5 ms a game day on the bench,
+  the feature is cut.
+
 ## The modifier flush's task graph, decoded (run M)
 
 Row 4 of *What is left in 1.4.6, ranked*. Source: run M's capture and `pass_grain`'s lines; scripts

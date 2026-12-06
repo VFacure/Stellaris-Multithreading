@@ -575,6 +575,7 @@ inline constexpr FeatureSpan spans_4_6_0_6b23d65a[]={
     {0xc40c28,1,"pass_grain",0x0ull,0x100000000000000ull},
     {0xc4cad0,3113,"ai_build_plan",0x0ull,0x0ull},
     {0xc52fc0,601,"phase_map",0x0ull,0x0ull},
+    {0xc5a5d0,3234,"job_values",0x0ull,0x4000ull},
     {0xc5eaa0,111,"ai_build_plan",0x0ull,0x0ull},
     {0xc5edf0,552,"phase_map",0x0ull,0x0ull},
     {0xc5ee78,1,"pass_grain",0x0ull,0x100000000000000ull},
@@ -607,6 +608,9 @@ inline constexpr FeatureSpan spans_4_6_0_6b23d65a[]={
     {0xcc1c36,2,"ai_survey_monthly",0x4000000000000ull,0x0ull},
     {0xcc2a70,2728,"ai_mid_fixes",0x0ull,0x0ull},
     {0xcc2b7e,6,"ai_mid_fixes",0x0ull,0x0ull},
+    {0xcc7e40,2365,"job_values",0x0ull,0x4000ull},
+    {0xcc819c,7,"job_values",0x0ull,0x4000ull},
+    {0xcc8498,7,"job_values",0x0ull,0x4000ull},
     {0xcca5d0,2568,"ai_mid_fixes",0x0ull,0x0ull},
     {0xccae25,7,"ai_mid_fixes",0x0ull,0x0ull},
     {0xccafe0,3985,"ai_mid_fixes",0x0ull,0x0ull},
@@ -721,6 +725,7 @@ inline constexpr FeatureSpan spans_4_6_0_6b23d65a[]={
     {0xee2a50,592,"colony_monthly_batch",0x200000000ull,0x0ull},
     {0xef15b0,252,"ai_build_plan",0x0ull,0x0ull},
     {0xef5d90,57,"colony_monthly_batch",0x200000000ull,0x0ull},
+    {0xefb380,208,"job_values",0x0ull,0x4000ull},
     {0xefd0a0,2498,"phase_map",0x0ull,0x0ull},
     {0xf23271,488,"phase_map",0x0ull,0x0ull},
     {0xf3cca0,735,"phase_map",0x0ull,0x0ull},
@@ -850,6 +855,7 @@ inline constexpr FeatureSpan spans_4_6_0_6b23d65a[]={
     {0x17b5500,3887,"fleet_power_cache",0x800000ull,0x0ull},
     {0x17b58f0,1,"fleet_power_cache",0x800000ull,0x0ull},
     {0x17b6180,1,"fleet_power_cache",0x800000ull,0x0ull},
+    {0x17b8fa0,132,"job_values",0x0ull,0x4000ull},
     {0x17de540,775,"logistics_class_cache",0x80000000000ull,0x0ull},
     {0x17ede00,2762,"resource_table_memo",0x0ull,0x1000000000ull},
     {0x1810540,2762,"resource_table_memo",0x0ull,0x1000000000ull},
@@ -1670,6 +1676,7 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
     {0xc42568,1,"pass_grain",0x0ull,0x100000000000000ull},
     {0xc4e410,3113,"ai_build_plan",0x0ull,0x0ull},
     {0xc54900,601,"phase_map",0x0ull,0x0ull},
+    {0xc5bf10,3234,"job_values",0x0ull,0x4000ull},
     {0xc603e0,111,"ai_build_plan",0x0ull,0x0ull},
     {0xc60730,552,"phase_map",0x0ull,0x0ull},
     {0xc607b8,1,"pass_grain",0x0ull,0x100000000000000ull},
@@ -1702,6 +1709,9 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
     {0xcc3576,2,"ai_survey_monthly",0x4000000000000ull,0x0ull},
     {0xcc43b0,2728,"ai_mid_fixes",0x0ull,0x0ull},
     {0xcc44be,6,"ai_mid_fixes",0x0ull,0x0ull},
+    {0xcc9780,2365,"job_values",0x0ull,0x4000ull},
+    {0xcc9adc,7,"job_values",0x0ull,0x4000ull},
+    {0xcc9dd8,7,"job_values",0x0ull,0x4000ull},
     {0xccbf90,2568,"ai_mid_fixes",0x0ull,0x0ull},
     {0xccc7e5,7,"ai_mid_fixes",0x0ull,0x0ull},
     {0xccc9a0,3985,"ai_mid_fixes",0x0ull,0x0ull},
@@ -1818,6 +1828,7 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
     {0xee44c0,592,"colony_monthly_batch",0x200000000ull,0x0ull},
     {0xef3110,252,"ai_build_plan",0x0ull,0x0ull},
     {0xef78f0,57,"colony_monthly_batch",0x200000000ull,0x0ull},
+    {0xefcee0,208,"job_values",0x0ull,0x4000ull},
     {0xefec00,2498,"phase_map",0x0ull,0x0ull},
     {0xf24dd1,488,"phase_map",0x0ull,0x0ull},
     {0xf3e800,735,"phase_map",0x0ull,0x0ull},
@@ -1952,6 +1963,7 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
     {0x17b81d0,3887,"fleet_power_cache",0x800000ull,0x0ull},
     {0x17b85c0,1,"fleet_power_cache",0x800000ull,0x0ull},
     {0x17b8e50,1,"fleet_power_cache",0x800000ull,0x0ull},
+    {0x17bbc70,132,"job_values",0x0ull,0x4000ull},
     {0x17e1700,775,"logistics_class_cache",0x80000000000ull,0x0ull},
     {0x17f1bc0,2762,"resource_table_memo",0x0ull,0x1000000000ull},
     {0x1813c60,2762,"resource_table_memo",0x0ull,0x1000000000ull},
@@ -2197,5 +2209,5 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
 };
 }
 namespace smt {
-inline constexpr BuildSpans feature_spans[]={{"4_4_6_bc451c72",adapters::spans_4_4_6_bc451c72,14},{"4_6_0_6b23d65a",adapters::spans_4_6_0_6b23d65a,1059},{"4_6_1_9b78ebc2",adapters::spans_4_6_1_9b78ebc2,1113}};
+inline constexpr BuildSpans feature_spans[]={{"4_4_6_bc451c72",adapters::spans_4_4_6_bc451c72,14},{"4_6_0_6b23d65a",adapters::spans_4_6_0_6b23d65a,1065},{"4_6_1_9b78ebc2",adapters::spans_4_6_1_9b78ebc2,1119}};
 }

@@ -94,6 +94,7 @@ int main() {
         check((build->engine_task_threads.spawn.size!=0)==((build->features2&smt::bit(smt::Feature2::engine_task_threads))!=0),"engine task threads iff offered");
         check((build->ai_item_order.dispatcher.size!=0)==((build->features2&smt::bit(smt::Feature2::ai_item_order))!=0),"AI item order iff offered");
         check((build->mega_scores.search.size!=0)==((build->features2&smt::bit(smt::Feature2::mega_scores))!=0),"megastructure placement scores iff offered");
+        check((build->job_values.guard.size!=0)==((build->features2&smt::bit(smt::Feature2::job_values))!=0),"job values iff offered");
         check((build->component_weights.best.size!=0)==((build->features2&smt::bit(smt::Feature2::component_weights))!=0),"component weights iff offered");
         check((build->pass_grain.split.size!=0)==((build->features2&smt::bit(smt::Feature2::pass_grain))!=0),"pass grain iff offered");
         check((build->strike_craft_speed.update.size!=0)==((build->features2&smt::bit(smt::Feature2::strike_craft_speed))!=0),"strike craft update iff offered");

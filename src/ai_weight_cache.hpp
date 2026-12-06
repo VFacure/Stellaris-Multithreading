@@ -35,7 +35,7 @@ std::uint64_t ai_update_open() noexcept;
 // While one is alive on a thread, the AI-update caches on that thread answer nothing and keep nothing: the weight cache,
 // the rule cache and the scripted trigger cache evaluate through the engine, as they do outside an update. The window
 // itself stays open (ai_update_open). An offload whose workers evaluate outside every update suspends them while it
-// computes on the thread that forked it, so both sides evaluate the same way (mega_scores.hpp).
+// computes on the thread that forked it, so both sides evaluate the same way (mega_scores.hpp, job_values.hpp).
 struct AiCacheSuspend {
     AiCacheSuspend() noexcept;
     ~AiCacheSuspend();

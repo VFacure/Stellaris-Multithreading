@@ -106,6 +106,8 @@ FEATURE_SECTIONS = {
     # The placement search comes from the mega_afford_cache section; the asks' flag and block from the component
     # weights' and the AI weight cache's sections.
     'mega_scores': ['mega_scores', 'mega_afford_cache', 'component_weights', 'ai_weight_cache'],
+    # The guard comes from its define's storage; the profiler's flag is the component weights' section's.
+    'job_values': ['job_values', 'component_weights'],
     # The search's tool reads the clock's parallel-for and the AI weight cache's scope layout and weight block.
     'component_weights': ['component_weights', 'phase_map', 'ai_weight_cache'],
     'pass_grain': ['pass_grain', 'engine_task_threads'],
@@ -134,6 +136,7 @@ FIXTURE_TOOLS = [
     ('engine_task_threads', 'B'),
     ('ai_item_order', 'B'),
     ('mega_scores', 'B'),
+    ('job_values', 'B'),
     ('component_weights', 'B'),
     ('pass_grain', 'B'),
 ]
@@ -617,7 +620,7 @@ DISCOVERY_SECTION = {'ai_code_patches': 'code_patches', 'fleet_kernels': 'fleet_
                      'heap_swap': 'mimalloc_heap', 'threat_cache': 'ai_threat_day_cache'}
 # Check modes (--exe --manifest [extra]): each re-derives its facts and exits non-zero on a difference.
 CHECK_TOOLS = {'ai_cadence': ['--output', '{out}/ai_cadence_discovery.json'], 'ai_update_caches': [], 'ai_weight_cache': [],
-               'ai_decisions_weekly': [], 'engine_task_threads': [], 'ai_item_order': [], 'mega_scores': [], 'component_weights': [], 'pass_grain': [], 'colony_monthly_batch': [], 'flag_scan': [], 'game_epoch': [],
+               'ai_decisions_weekly': [], 'engine_task_threads': [], 'ai_item_order': [], 'mega_scores': [], 'job_values': [], 'component_weights': [], 'pass_grain': [], 'colony_monthly_batch': [], 'flag_scan': [], 'game_epoch': [],
                'modifier_cascade_gate': [], 'modifier_coalesce': ['--output', '{out}/modifier_coalesce_discovery.json'],
                'save_format': [], 'save_sections': [],
                'save_writer': [], 'spam_guard': [], 'spam_loops': [], 'fleet_ceiling': [], 'split_enablers': [], 'ships_monthly': [], 'verify_research_cadence': [],

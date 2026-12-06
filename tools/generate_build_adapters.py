@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, ai_item_order=2**8, mega_scores=2**9, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fixed_sine=2**7, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60, micro_prefetch=2**62, combat_map_lean=2**40, daily_ship_prefetch=2**41, pool_wake_tree=2**39, strike_craft_prefetch=2**38)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, ai_item_order=2**8, mega_scores=2**9, job_values=2**14, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fixed_sine=2**7, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60, micro_prefetch=2**62, combat_map_lean=2**40, daily_ship_prefetch=2**41, pool_wake_tree=2**39, strike_craft_prefetch=2**38)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -1793,6 +1793,44 @@ def mega_scores_literal(manifest, mask):
                            [s['profiler_flag_global']]) + '}')
 
 
+# Job values (src/job_values.hpp); tools/job_values.py proves every value.
+JOB_ROUTINES = ('guard', 'job_value', 'table_init', 'reduced_slots')
+JOB_POINTS = ('lower_resume', 'raise_resume', 'lower_call', 'raise_call')
+JOB_GLOBALS = ('planet_registry_global', 'null_planet_global', 'job_registry_global', 'null_job_global',
+               'resource_database_global', 'profiler_flag_global')
+
+
+def check_job_values(build, s):
+    name = f'{build}.job_values'
+    for key in JOB_ROUTINES:
+        check_routine(f'{name}.{key}', s[key])
+    for key in JOB_POINTS + JOB_GLOBALS:
+        hexnum(s[key], f'{name}.{key}')
+    start, size = int(s['guard']['rva'], 16), s['guard']['size']
+    for fork in ('fork_lower', 'fork_raise'):
+        site, original = hexnum(s[fork]['site'], f'{name}.{fork}.site'), bytes.fromhex(s[fork]['original'])
+        if s[fork]['length'] != len(original) or not 5 <= len(original) <= 16 or \
+                not start <= site <= start + size - len(original):
+            raise SystemExit(f'{name}.{fork}: 5 to 16 reviewed bytes inside the guard')
+    for key in ('lower_call', 'raise_call'):
+        if not start <= int(s[key], 16) <= start + size - 5:
+            raise SystemExit(f'{name}.{key}: a call inside the guard')
+
+
+def job_values_literal(manifest, mask):
+    if not mask & FEATURES['job_values']:
+        return '{}'
+    s = manifest['job_values']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+
+    def fork(key):
+        original = bytes.fromhex(s[key]['original'])
+        return ('{' + routine(s['guard']) + f',{s[key]["site"]},{len(original)},{{' +
+                ','.join(f'0x{b:02x}' for b in original) + '}}')
+    return ('{' + ','.join([routine(s[k]) for k in JOB_ROUTINES] + [fork('fork_lower'), fork('fork_raise')] +
+                           [s[k] for k in JOB_POINTS] + [s[k] for k in JOB_GLOBALS]) + '}')
+
+
 # Component weights (src/component_weights.hpp); tools/component_weights.py proves every value.
 COMPONENT_RUNS = ('fork', 'serve', 'check')
 COMPONENT_POINTS = ('fork_resume', 'weight_call', 'after_call', 'check_next', 'check_skip')
@@ -2984,6 +3022,10 @@ def load(path):
         check_mega_scores(build, manifest['mega_scores'])
     elif 'mega_scores' in manifest:
         raise SystemExit(f'{build}: megastructure placement scores data present while the feature is not qualified')
+    if mask & FEATURES['job_values']:
+        check_job_values(build, manifest['job_values'])
+    elif 'job_values' in manifest:
+        raise SystemExit(f'{build}: job values data present while the feature is not qualified')
     if mask & FEATURES['component_weights']:
         check_component_weights(build, manifest['component_weights'])
     elif 'component_weights' in manifest:
@@ -3308,6 +3350,7 @@ def adapter_header(manifest, mask):
               f'    {engine_task_threads_literal(manifest, mask)},',
               f'    {ai_item_order_literal(manifest, mask)},',
               f'    {mega_scores_literal(manifest, mask)},',
+              f'    {job_values_literal(manifest, mask)},',
               f'    {component_weights_literal(manifest, mask)},',
               f'    {grain},',
               f'    {strike_craft_skip_literal(manifest, mask)},',

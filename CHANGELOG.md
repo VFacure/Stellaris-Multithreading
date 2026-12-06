@@ -218,6 +218,18 @@ All three are exact: the numbers are the engine's.
   in the engine's order. The first 256 searches, and one in 32 after them, let the engine answer every ask and
   compare; any difference turns the feature off for the session with a line in `stellaris_mt.log` that says
   which answer differed and whether the AI caches explain it. `mega_scores = on` under `[features]` turns it on.
+- **The AI's construction-currency guard can value its jobs on the idle cores (`job_values`, off until its
+  bench).** When an empire plans, its interior minister checks its stock of the main construction currency. Short
+  of its target it walks every job of every planet, asks what one job of each produces and costs (the job's
+  resource tables with the planet's and the empire's triggered modifiers, all script from the game and its mods),
+  and lowers the first job of a planet that costs the currency; with enough stock it walks the planets whose jobs
+  it lowered and raises them back. On the canon save that guard is the largest part of a large empire's weekly
+  planning, the AI phase's longest item. With this on, every job's values are computed on the worker pool right
+  before each of the guard's two walks, inside the empire's AI update, and the walk takes them from there. The
+  checks of the currency and the commands stay the engine's, in the engine's order. The first 256 walks, and one
+  in 32 after them, let the engine value every job and compare; any difference turns the feature off for the
+  session with a line in `stellaris_mt.log` that names the job and whether the AI caches explain it.
+  `job_values = on` under `[features]` turns it on.
 - **The component weights stay out of the AI's own update.** On their first bench (run M, 1.4.6) a weight computed
   on the worker pool differed from the main thread's on the seventh pass, and the feature turned itself off as
   designed: nothing it computed was used. The search had also run on the main thread inside the AI dispatcher,

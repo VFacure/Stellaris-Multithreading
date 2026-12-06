@@ -812,6 +812,19 @@ struct MegaScoresLayout {
     std::uintptr_t profiler_flag_global_rva=0;
 };
 
+// Job values (feature job_values, second mask word; job_values.hpp): the interior minister's construction-currency
+// guard, the job routine it asks for each job, the resource table constructor and the routine that sums a planet's
+// lowered jobs (all hash-checked); the two runs the fork hooks replace before the guard's loops and where they
+// resume; the loops' two direct calls of the job routine; the planet and job registries and their null objects, the
+// resource database and the script profiler's flag. Proven by tools/job_values.py. Empty when not offered.
+struct JobValuesLayout {
+    Routine guard, job_value, table_init, reduced_slots;
+    MidSite fork_lower, fork_raise;
+    std::uintptr_t lower_resume=0, raise_resume=0, lower_call=0, raise_call=0;
+    std::uintptr_t planet_registry_global_rva=0, null_planet_global_rva=0, job_registry_global_rva=0,
+                   null_job_global_rva=0, resource_database_global_rva=0, profiler_flag_global_rva=0;
+};
+
 // Component weights (feature component_weights, second mask word; component_weights.hpp): the ship designer's
 // best-component search, the component weight it calls for each candidate and the engine's parallel-for (all
 // hash-checked); the three runs the mid-routine hooks replace in the search; where they resume (the loop after the
@@ -946,6 +959,8 @@ struct BuildAdapter {
     AiItemOrderLayout ai_item_order;
     // Megastructure placement scores (MegaScoresLayout above).
     MegaScoresLayout mega_scores;
+    // Job values (JobValuesLayout above).
+    JobValuesLayout job_values;
     // Component weights (ComponentWeightsLayout above).
     ComponentWeightsLayout component_weights;
     // Pass grain (PassGrainLayout above).
