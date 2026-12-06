@@ -9,7 +9,9 @@ Usage: test_merged_build.py BUILD_DIRECTORY
 - tools/hook_overlaps.py passes for both reviewed builds, with the release defaults and with every feature on, and
   reports the write watch and the research split as refused together.
 - Mutations of a copied manifest are each caught: a second detour on a hooked routine, a code patch in a detour's
-  prologue, two written ranges that overlap, and a written range the check does not map.
+  prologue, two written ranges that overlap, a written range the check does not map, and a range written inside a
+  routine that a later feature hashes again when it installs. Each such check's "reads beneath our patches" flag is
+  its source's.
 - FEATURES.md is current (tools/features_table.py).
 """
 from __future__ import annotations
@@ -181,6 +183,27 @@ def main() -> int:
     caught(mutated(lambda x: x["galaxy_offscreen_skip"]["run"].update(
                site=hex(int(x["render_cap"]["micro_update"]["rva"], 16) + 0x40))),
            "subsystem clock", "a run moved into the micro update, which the clock checks, without the clock's test")
+    square_root = m["isqrt_exact"]["sites"][0]["routine"]
+    caught(mutated(lambda x: x["galaxy_offscreen_skip"]["run"].update(site=hex(int(square_root["rva"], 16) + 0x20))),
+           "hashes that routine again", "a run moved into a square root's routine, which isqrt_exact hashes again "
+           "when it installs, after the runs are written")
+
+    # The fault the game showed: strike_angle_wrap's check, when it did not read beneath our patches, met isqrt_exact's
+    # jump inside its body (every feature on, so both are).
+    saved = list(hook_overlaps.RECHECKED_AT_INSTALL)
+    hook_overlaps.RECHECKED_AT_INSTALL[:] = [(f, p, b and f != "strike_angle_wrap") for f, p, b in saved]
+    try:
+        caught(hook_overlaps.check(m, hook_overlaps.feature_set(m, True, None))["problems"], "hashes that routine again",
+               "the angle wrap's body check without our patches beneath, beside the square root's jump in that body")
+    finally:
+        hook_overlaps.RECHECKED_AT_INSTALL[:] = saved
+
+    # Each install-time check's flag is its source's: a check that reads beneath our patches calls the reader.
+    for checker, _, beneath in hook_overlaps.RECHECKED_AT_INSTALL:
+        source = (ROOT / "src" / f"{checker}.cpp").read_text(encoding="utf-8")
+        check(("reviewed_beneath_our_patches" in source) == beneath,
+              f"{checker}: RECHECKED_AT_INSTALL says beneath={beneath}, its source says otherwise")
+        cases += 1
 
     # FEATURES.md is what tools/features_table.py writes from the manifests, smt_api.hpp and test.ps1.
     import features_table  # noqa: E402

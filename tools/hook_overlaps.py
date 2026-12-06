@@ -253,6 +253,22 @@ CLOCK_COVERED = {
                       "the redirect writer",
 }
 
+# The routines a feature hashes again while it installs (src/extension.cpp, SMT_Initialize), after the features that
+# install before it have written their code: the code patches, the call redirects, the mid-routine runs and the numeric
+# fixes come first, then in this order the square roots, the angle wrap and the sine; the save sections and the clock's
+# call sites come last. (feature, the routines it checks, whether the check reads beneath this DLL's own patches:
+# src/code_patch.hpp, reviewed_beneath_our_patches.) A range written earlier inside a routine whose check does not read
+# beneath our patches makes that check fail, and the whole extension starts with nothing on (status 4, hook error):
+# strike_angle_wrap did so beside isqrt_exact until its check read beneath. A feature that adds such a check is listed
+# here; tests/test_merged_build.py checks each flag against the feature's source.
+RECHECKED_AT_INSTALL = [
+    ("isqrt_exact", "isqrt_exact.sites[*].routine", False),
+    ("strike_angle_wrap", "strike_angle_wrap.body", True),
+    ("fixed_sine", "fixed_sine.series", True),
+]
+# The features whose code is written after every check above.
+WRITTEN_AFTER_THE_CHECKS = {"save_split", "phase_clock"}
+
 
 # {site, original} objects the DLL only reads: call sites it tells apart by return address (site + 5), never written.
 READ_ONLY = ["pulse_spread.monthly", "pulse_spread.yearly", "pulse_spread.daily", "ai_threat_day_cache.sites[*]"]
@@ -443,6 +459,22 @@ def check(manifest: dict, active: set[str]) -> dict:
                 problems.append(f"{name} ({feature}) writes inside {what}, which the subsystem clock checks: write it in "
                                 f"tests/phase_clock_install_test.cpp and add it to CLOCK_COVERED")
                 break
+    order = [checker for checker, _, _ in RECHECKED_AT_INSTALL]
+    for checker, path, beneath in RECHECKED_AT_INSTALL:
+        if checker not in active or beneath or path.split(".")[0] not in manifest:
+            continue
+        for routine_name, routine in resolve(manifest, path):
+            begin = number(routine["rva"])
+            end = begin + routine["size"]
+            for site, length, feature, name in ranges:
+                if feature == checker or feature in WRITTEN_AFTER_THE_CHECKS or \
+                        (feature in order and order.index(feature) > order.index(checker)):
+                    continue
+                if site < end and begin < site + length:
+                    problems.append(f"{name} {hex(site)}+{length} ({feature}) is written inside {routine_name} "
+                                    f"{hex(begin)} before {checker} installs, and {checker} hashes that routine again "
+                                    f"then: check it beneath this DLL's own patches (src/code_patch.hpp), or write "
+                                    f"{feature} after it")
     installed = sorted({f for entries in hooks.values() for on, _ in entries for f in on} | {r[2] for r in ranges})
     return {"build_id": manifest["build_id"], "features": sorted(active), "hooks": len(hooks), "writes": len(ranges),
             "installed": installed,
