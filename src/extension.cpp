@@ -76,6 +76,7 @@
 #include "strike_craft_speed.hpp"
 #include "ship_step_skip.hpp"
 #include "aura_apply_skip.hpp"
+#include "tech_scan.hpp"
 #include "fleet_prefetch.hpp"
 #include "engine_task_threads.hpp"
 #include "pass_grain.hpp"
@@ -149,10 +150,11 @@ static bool calls_redirected=false;
 // The mid-routine AI fixes (ai_mid_fixes.hpp, then ai_build_plan.hpp's two runs after them), then the galaxy
 // map update's run (galaxy_offscreen.hpp), then the strike craft speed's five runs and the skip's one
 // (strike_craft_speed.hpp), then the ship step skip's two runs (ship_step_skip.hpp), then the aura apply skip's two
-// runs (aura_apply_skip.hpp), then the planet icon resources' four runs (planet_icon_resources.hpp), then the
+// runs (aura_apply_skip.hpp), then the tech scan's three runs (tech_scan.hpp), then the planet icon resources'
+// four runs (planet_icon_resources.hpp), then the
 // component weights' three (component_weights.hpp), then the spam guard's retry loop runs (spam_guard.hpp): their
 // prepared runs, and whether they are written.
-static smt::MidHook ai_mid_hooks[9+smt::strike_craft_speed_runs+smt::strike_craft_skip_runs+smt::ship_step_skip_runs+smt::aura_apply_skip_runs+
+static smt::MidHook ai_mid_hooks[9+smt::strike_craft_speed_runs+smt::strike_craft_skip_runs+smt::ship_step_skip_runs+smt::aura_apply_skip_runs+smt::tech_scan_runs+
                                  smt::planet_icon_resources_runs+smt::component_weights_runs+smt::spam_loop_capacity];
 static std::size_t ai_mid_count=0;
 static bool ai_mid_written=false;
@@ -548,6 +550,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Fleet prefetch: the micro update, the movement routine, the micro step and the movement apply, and the two calls.
     if((config.features2&smt::bit(smt::Feature2::fleet_prefetch)) &&
        !smt::fleet_prefetch_routines_match(base,build->fleet_prefetch)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Tech scan: the scan and the can-research check, the three runs in the scan, and the daily refresh's call.
+    if((config.features2&smt::bit(smt::Feature2::tech_scan)) &&
+       !smt::tech_scan_routines_match(base,build->tech_scan)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Aura apply skip: the aura dispatcher, the apply, the hash and its inner routine, and the two runs in the loop.
@@ -1349,6 +1356,16 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_aura_apply_skip(base,build->aura_apply_skip);
         smt::MidHookSpec specs[smt::aura_apply_skip_runs];
         const std::size_t runs=smt::aura_apply_skip_specs(base,build->aura_apply_skip,specs);
+        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
+        ai_mid_count+=runs;
+    }
+    if(config.features2&smt::bit(smt::Feature2::tech_scan)) {
+        // The worker pool, then the three runs in the research alternatives' scan, written with the other runs.
+        smt::set_offload_log(&smt::append_dll_log);
+        smt::start_offload(0);
+        smt::configure_tech_scan(base,build->tech_scan);
+        smt::MidHookSpec specs[smt::tech_scan_runs];
+        const std::size_t runs=smt::tech_scan_specs(base,build->tech_scan,specs);
         if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
         ai_mid_count+=runs;
     }

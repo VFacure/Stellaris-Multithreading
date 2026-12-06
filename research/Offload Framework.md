@@ -338,9 +338,9 @@ phase clock's first run replaces these figures.
 | 3 | Frames drawn inside the tick (`0x2e7760`). **Decoded: not buildable, and nothing else in it pays** (*Frames drawn inside the tick, decoded*) | none | 0 | |
 | 4 | Fleet movement's serial part (`0xf4ea20`) and the per-fleet micro step (`0xd774e0`). **Decoded: neither can hand its fleets to the workers exactly; their memory waits are prefetched instead (`fleet_prefetch`, built)** (*Item 4, decoded*) | none; a relay | 4 to 4.5, its bench | Bench `fleet_prefetch = on` |
 | 5 | The three daily-update helpers (`0x348c00`, `0x349c40`, `0x34a300`) | Items | 10 to 15 | Decode one; they share a shape |
-| 6 | `CCountry::DailyUpdate` pieces that only read | Items, behind the write fence | 5 to 8 | The country split and the safety net already carry messages, script and random draws |
+| 6 | `CCountry::DailyUpdate` pieces that only read. **Decoded (run I), and `tech_scan` built for the one that only reads** (*Item 6, decoded (run I)*): the tech alternatives' can-research checks, 2.8 to 4.4 ms a day; the rest writes from its start, or is item 9's | Items, checked against the engine | 2 to 3.5, its bench | Bench `tech_scan` against run I |
 | 7 | The per-ship target check (`0xdb578c`) and the aura dispatcher's apply (`0xeac510`) | Items | 5 to 10 | The capture named in `research/Combat Threads.md` |
-| 8 | The monthly colony job pass (`0xf686c0`) | Items | 3 to 5 | Per planet; the AI's already runs weekly |
+| 8 | The monthly colony job pass (`0xf686c0`). **Decoded: nothing exact to move** (*Item 8, decoded (run I)*): the engine already computes each colony's month on its workers, and the serial apply writes from its first step | none | 0 | |
 | 9 | Script triggers at a call site that only reads. **Ranked, and `component_weights` built for the hottest** (*Script triggers at a call site that only reads*): serial triggers are 12.7 ms a day in run I, spread over askers of 1 to 3 ms | Items, with the check per call site | 3 to 10 | Bench `component_weights` against run I |
 | 10 | The passes' tails: the main thread waits 84 ms a day for the workers' last tasks in run I, 28 of them in the strike craft pass (4 in run H). **Decoded, and `pass_grain` built** (*The passes' tails, decoded*) | Items, a finer split | up to 25 | Bench `pass_grain`: its line compares the wait per pass on the engine's chunks and on finer ones |
 
@@ -870,7 +870,80 @@ it reads a marked object's name. That is the script watch's own cost, booked to 
 
 Both large parts evaluate script triggers, draw random numbers and write the country's own lists or designs. That is
 item 9's shape (triggers at a call site, with a check per call site), or a snapshot, compute and apply on the country's
-own random stream (`src/country_rng.*`). It is not a read-only piece behind the write fence, and it is not built here.
+own random stream (`src/country_rng.*`). Run I splits it further: the scan's can-research checks only read, and are
+built as `tech_scan` (*Item 6, decoded (run I)*); the draws and every write stay the engine's.
+
+### Item 6, decoded (run I): the tech alternatives' scan, and `tech_scan`
+
+What `day/countries` (`CCountry::DailyUpdate`, 4.6.1 `0x7bf460`) spends on the main thread with seven engine workers
+(runs I, K and L), where each piece first writes, and the one piece that only reads. Each main-thread sample is placed by
+its stack, every caller of the job runner counted as a parallel marker. Scripts: `research/private/c154/`
+(`day_split.py --wide`, `on_workers.py`, `rdis154.py`, `twins.py`).
+
+| Piece (serial, ms a game day) | I | K | L | First write |
+|---|---:|---:|---:|---|
+| `day/countries`, all of it | 12.0 | 14.4 | 11.3 | |
+| The tech alternatives' scan `0x8fe530` (under the daily refresh `0x8f9a70`) | 3.8 | 4.7 | 3.2 | The draw: the shared random generator, then the area's list. The loop before it writes only its stack |
+| of which the can-research check `0x85b090` | 3.3 | 4.4 | 2.8 | None, with no tooltip and the script profiler off |
+| The refresh's component search (`0x8faa40` to `0xe56130`) | 1.4 | | | Item 9's `component_weights` serves the search |
+| The AI ship designer `0x7b47a0` | 3.2 | 5.9 | 5.7 | Item 9's `component_weights` |
+| `0x7c0e20`: every ship of the country's fleets | 1.2 | 1.5 | 1.2 | Its first ship: `0xdbabb0` resets a stale link |
+| The leader pool `0x8da1f0` | 1.1 | 1.0 | 0 | Refresh messages and new leaders |
+| `0x2d9ed0` | 0.7 | 0.2 | 0.3 | Under 1 ms |
+
+**The scan** (4.6.1 `0x8fe530`, 4.6.0 `0x8fcf40`; `technology_status.cpp`). Each day the country's daily update calls
+the daily refresh, which calls the scan once per area. When the area has enough alternatives the scan returns at once;
+when it has too few, after research completes, it builds the area's tech list, marks the current alternatives on its
+stack and loops. A tech that is already an alternative (unless the scan rerolls) or flagged never is passed over; every
+other tech is asked the can-research check, and those that pass are weighed (`0x8fca50`, never sampled) and kept in two
+stack arrays. Then the scan draws the new alternatives with the shared random generator and writes the area's list.
+
+**The check** (4.6.1 `0x85b090`, 4.6.0 `0x8599f0`): the tech's `potential` trigger (`0x858730`), the research queue,
+what is researched, the prerequisites (`0xb1caf0`) and the previous tier's count (`0x8fd9f0`, which builds a temporary
+list on the heap). With no tooltip and the script profiler's flag clear, every instruction it can reach writes only its
+stack. The engine's AI update already runs the same potentials and prerequisites on its workers (run I: 34 and 4 worker
+samples, under the AI's research planner `0xca2e20`).
+
+**Modifiers read on a worker.** A trigger that reads a modifier node the day left dirty rebuilds it on the spot
+(`0x2d1a20`): under the node's lock (`+0x110`) the dirty byte is exchanged with 0, and the node is rebuilt only if it
+was still dirty. Two workers that read one dirty node take turns, and the second finds it clean: the path the AI
+update's workers already take.
+
+**Built: `tech_scan`** (second word, bit 59; `src/tech_scan.hpp`, `tools/tech_scan.py`, `tests/tech_scan_test.cpp`). Off
+until its bench.
+- Three mid-routine hooks in the scan. The fork, before the loop, computes the check of every tech the loop will ask,
+  on the worker pool, while the main thread waits. The serve, at the check's arguments, hands the loop a usable answer
+  and skips the call. The check, after a real call, compares on engine-checked passes: the first 32, then one in 32.
+- A pass forks only on the game's main thread, for the daily refresh's call (the scan's return address), with the
+  profiler's flag clear and at least 16 techs. The daily refresh has one caller, `day/countries`, whose one caller is
+  `tick/day`, and nothing else points at either, so a scan never forks inside an engine pass. Every path into the loop
+  passes the fork, so a call that does not fork leaves nothing to serve from.
+- Inside the loop the scan writes only its frame and its stack arrays, and calls only the check and the weight
+  (`tools/tech_scan.py` proves both on 4.6.1 and 4.6.0). The weight reads; engine-checked passes watch that rule in the
+  game, and a weight that changed a later check would end the feature for the session, with a log line.
+- The weight, the marks, the draws and every write stay the engine's.
+- **Proof.** `tests/tech_scan_test.cpp` runs the engine's scan, its stack probe and its flag test in a fake image over a
+  model world (12 countries, 360 techs, 60 days, rerolls and rare slots). Every day equals the engine's in these cases:
+  serving; engine-checked; left to the engine (another call site, another thread, the profiler on, too few techs). A
+  weight that flips a later tech's check is caught and ends the feature; left unchecked, it changes the days. Fifteen
+  source mutants, each making the feature act where the engine would not, are caught.
+- **Gain.** For its bench. The check is 2.8 to 4.4 ms a game day in runs I, K and L. With eight hardware threads the
+  main thread keeps about an eighth of it and waits for the last check: about 2 to 3.5 ms a day.
+
+### Item 8, decoded (run I): the monthly colony job pass
+
+`0xf686c0` (4.6.1), once a month: 3.7 ms a game day serial in run I (2.8 in L), and 1.9 inside engine passes.
+- The engine already splits it. `0xf68b40` computes each colony's month on its workers, into a table of one entry per
+  colony; the serial loop `0xf69380` then calls the colony's apply (`0xee44c0`, `colony.cpp`) with its entry, and may
+  draw a frame every twentieth colony.
+- The apply is a chain of monthly steps for one colony (`0xec9ee0`, `0xee2d20`, `0xedc560`, `0xee0cf0` with the
+  colony's entry, `0xee1740`, `0xee1bc0`, then the armies), each writing the colony.
+- The largest serial piece is the last step, the defense armies (`0xa516b0` to `0xa50e20`, `army.cpp`; 1.7 ms a day in
+  I, 0.9 in L). It evaluates each army type's `potential` and `spawn_chance` for the colony and creates the armies. It
+  reads the colony after its own month was applied, and after the colonies before it spawned theirs.
+- **Nothing exact to move.** A pass before the loop would read every colony before its month; a serve checked against
+  the engine would fail whenever an army spawns or a colony's month changes what the triggers read. Under 2 ms a day is
+  at stake. Not built.
 
 ### The engine's worker count, and `engine_task_threads`
 

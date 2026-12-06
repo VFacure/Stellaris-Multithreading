@@ -507,6 +507,18 @@ struct ShipStepSkipLayout {
     std::uintptr_t ship_count_global_rva=0, ship_list_global_rva=0, fleet_table_global_rva=0, null_fleet_global_rva=0;
 };
 
+// Tech scan (feature tech_scan, second mask word; tech_scan.hpp): the research alternatives' scan and the
+// can-research check it asks per tech (hash-checked); the three runs the mid-routine hooks replace in the scan; where
+// they resume (the loop after the fork run; the check's call, its passed path and the loop's next tech from the serve
+// run and the check run); the daily refresh's return address after its call of the scan; and the script profiler's
+// flag. tools/tech_scan.py proves every value. Empty when not offered.
+struct TechScanLayout {
+    Routine scan, can_research;
+    MidSite fork, serve, check;
+    std::uintptr_t fork_resume=0, call=0, passed=0, skipped=0, daily_return=0;
+    std::uintptr_t profiler_flag_global_rva=0;
+};
+
 // Aura apply skip (feature aura_apply_skip; aura_apply_skip.hpp): the aura dispatcher, the per-fleet apply its serial
 // loop calls, the hash the apply runs and the hash's inner routine (hash-checked); the two runs the mid-routine hooks
 // replace in the loop, each with the dispatcher; where they resume (the loop after the prepare run, the apply call and
@@ -841,6 +853,8 @@ struct BuildAdapter {
     PlanetIconResourcesLayout planet_icon_resources;
     // The subsystem clock's phase map (PhaseMapLayout above).
     PhaseMapLayout phase_map;
+    // Tech scan (TechScanLayout above).
+    TechScanLayout tech_scan;
     // AI decisions weekly (AiDecisionsLayout above).
     AiDecisionsLayout ai_decisions_weekly;
     // Engine task threads (EngineTaskThreadsLayout above).

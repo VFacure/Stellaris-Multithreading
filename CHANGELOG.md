@@ -78,6 +78,17 @@ All three are exact: the numbers are the engine's.
   compute exactly what they did. Handing these fleets to the worker threads would not be exact: a fleet arriving in
   a system runs the game's on-actions in the middle of the loop, and those can change any later fleet. It starts off
   until its first bench; `fleet_prefetch = on` under `[features]` turns it on.
+- **The research options are checked on the worker threads (`tech_scan`, off by default).** When research
+  completes, an empire draws new research options: the game walks every tech of the area and checks whether the
+  empire may research it (its `potential` script, the queue, the prerequisites and the previous tier), one tech after
+  another on the main thread, about 3 to 4 ms of the day on the canon late-game save. Those checks only read the game,
+  and the engine's own AI already runs them on its worker threads. They are now computed on the worker threads before
+  the walk, and the walk takes each answer. The weights and the draw of the new options stay the game's, with its own
+  random numbers. The first walks, and one in 32 after them, let the engine check every tech itself and compare. It
+  starts off until its first bench; `tech_scan = on` under `[features]` turns it on.
+- **The monthly colony pass stays as it is.** The engine already computes each colony's month on its worker threads;
+  what is left on the main thread applies it, colony after colony, and each step reads what the step before it wrote
+  (`research/Offload Framework.md`, *Item 8, decoded*).
 - **The engine's low-priority workers stay as they are.** They write autosaves and build the map's border textures,
   and on the canon save the main thread never waits for them, so growing them as `engine_task_threads` grows the
   main group would gain nothing (`research/Offload Framework.md`, *Other pools sized from the cores*).

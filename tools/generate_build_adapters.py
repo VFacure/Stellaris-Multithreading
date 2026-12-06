@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, fleet_prefetch=2**57)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, fleet_prefetch=2**57, tech_scan=2**59)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -2092,6 +2092,39 @@ def ship_step_skip_literal(manifest, mask):
                            [s[k] for k in SHIP_STEP_POINTS + SHIP_STEP_GLOBALS]) + '}')
 
 
+# Tech scan (src/tech_scan.hpp); tools/tech_scan.py proves every value.
+TECH_SCAN_RUNS = ('fork', 'serve', 'check')
+TECH_SCAN_POINTS = ('fork_resume', 'call', 'passed', 'skipped', 'daily_return')
+
+
+def check_tech_scan(build, s):
+    name = f'{build}.tech_scan'
+    for key in ('scan', 'can_research'):
+        check_routine(f'{name}.{key}', s[key])
+    for key in TECH_SCAN_POINTS + ('profiler_flag_global',):
+        hexnum(s[key], f'{name}.{key}')
+    start, size = int(s['scan']['rva'], 16), s['scan']['size']
+    for key in TECH_SCAN_RUNS:
+        site, original = hexnum(s[key]['site'], f'{name}.{key}.site'), bytes.fromhex(s[key]['original'])
+        if s[key]['length'] != len(original) or not 5 <= len(original) <= 16 or \
+                not start <= site <= start + size - len(original):
+            raise SystemExit(f'{name}.{key}: 5 to 16 reviewed bytes inside the scan')
+
+
+def tech_scan_literal(manifest, mask):
+    if not mask & FEATURES['tech_scan']:
+        return '{}'
+    s = manifest['tech_scan']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+
+    def run(key):
+        original = bytes.fromhex(s[key]['original'])
+        return ('{' + routine(s['scan']) + f',{s[key]["site"]},{len(original)},{{' +
+                ','.join(f'0x{b:02x}' for b in original) + '}}')
+    return ('{' + ','.join([routine(s['scan']), routine(s['can_research'])] + [run(k) for k in TECH_SCAN_RUNS] +
+                           [s[k] for k in TECH_SCAN_POINTS] + [s['profiler_flag_global']]) + '}')
+
+
 # Aura apply skip (src/aura_apply_skip.hpp); tools/aura_apply_skip.py proves every value.
 AURA_RUNS = ('prepare', 'serve')
 AURA_POINTS = ('loop', 'apply_call', 'after_apply')
@@ -2792,6 +2825,10 @@ def load(path):
         check_ship_step_skip(build, manifest['ship_step_skip'])
     elif 'ship_step_skip' in manifest:
         raise SystemExit(f'{build}: ship step skip data present while the feature is not qualified')
+    if mask & FEATURES['tech_scan']:
+        check_tech_scan(build, manifest['tech_scan'])
+    elif 'tech_scan' in manifest:
+        raise SystemExit(f'{build}: tech scan data present while the feature is not qualified')
     if mask & FEATURES['aura_apply_skip']:
         check_aura_apply_skip(build, manifest['aura_apply_skip'])
     elif 'aura_apply_skip' in manifest:
@@ -3016,6 +3053,7 @@ def adapter_header(manifest, mask):
               f'    {aura_apply_skip_literal(manifest, mask)},',
               f'    {planet_icon_resources_literal(manifest, mask)},',
               f'    {phase_map},',
+              f'    {tech_scan_literal(manifest, mask)},',
               f'    {ai_decisions_literal(manifest, mask)},',
               f'    {engine_task_threads_literal(manifest, mask)},',
               f'    {component_weights_literal(manifest, mask)},',

@@ -1804,6 +1804,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Second mask word, bit 58. Three mid-routine runs in the ship designer's best-component search (0xe56130): before its loop the weight of every distinct candidate (the component weight 0x722980, the template's ai_weight block) is computed on the worker pool with the search's scope, and the loop's call takes it from that pass. Forked only on the main thread, outside the parallel-for (0x1d02390), with the script profiler's flag (0x338e1e3) clear; the scope's header is compared after each pass. Engine-checked passes (the first 32, then one in 32) serve nothing and compare every engine weight. Off by default until its first bench. Proof: tests/component_weights_test.cpp, discovery: tools/component_weights.py."
+    },
+    "tech_scan": {
+      "bit": 576460752303423488,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 59. Every day each country refreshes its research alternatives (0x8f9a70) one area at a time through the scan (0x8fe530). When an area has too few alternatives left, the scan walks every tech of the area and asks the can-research check (0x85b090: the potential trigger, the queue, what is researched, the prerequisites and the previous tier) for each tech that is not already an alternative. The feature computes those checks on the worker pool before the loop (fork run 0x8fe739), and the loop takes each answer instead of calling (serve run 0x8fe78b); on engine-checked passes the engine asks every check and each answer is compared (check run 0x8fe79a). Only the daily refresh's call on the main thread forks, never with the script profiler on. The weight, the draws and every write stay the engine's. Off by default until its first bench. Proof: tests/tech_scan_test.cpp, discovery: tools/tech_scan.py."
     }
   },
   "defines": {
@@ -48239,5 +48245,400 @@
     "after_call": "0xe562ef",
     "check_next": "0xe562fa",
     "check_skip": "0xe568ca"
+  },
+  "tech_scan": {
+    "scan": {
+      "rva": "0x8fe530",
+      "size": 2071,
+      "sha256": "9dbbd2e633770525c06eb705c1c962863ba004647bd90e21301d80dc0a388e84",
+      "externals": [
+        {
+          "kind": "call",
+          "offset": "0x39",
+          "target": "0x8f84c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x59",
+          "target": "0x8fe2c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x8f",
+          "target": "0x85b090"
+        },
+        {
+          "kind": "call",
+          "offset": "0xa6",
+          "target": "0x28cbd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xe1",
+          "target": "0x334a600"
+        },
+        {
+          "kind": "call",
+          "offset": "0xe8",
+          "target": "0x85e650"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xee",
+          "target": "0x334a600"
+        },
+        {
+          "kind": "call",
+          "offset": "0x117",
+          "target": "0x21e38c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x129",
+          "target": "0x21e5bd0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1cc",
+          "target": "0x21e38c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1f8",
+          "target": "0x21e38c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x265",
+          "target": "0x85b090"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x2b5",
+          "target": "0x2a35d20"
+        },
+        {
+          "kind": "call",
+          "offset": "0x391",
+          "target": "0x8fca50"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x3ac",
+          "target": "0x338a1d0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x48c",
+          "target": "0x334a600"
+        },
+        {
+          "kind": "call",
+          "offset": "0x4c2",
+          "target": "0x1c8d90"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x507",
+          "target": "0x2585f80"
+        },
+        {
+          "kind": "call",
+          "offset": "0x50e",
+          "target": "0x1c35680"
+        },
+        {
+          "kind": "call",
+          "offset": "0x51f",
+          "target": "0x1d0ae20"
+        },
+        {
+          "kind": "call",
+          "offset": "0x543",
+          "target": "0x3449d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x551",
+          "target": "0x3449d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x572",
+          "target": "0x296d90"
+        },
+        {
+          "kind": "call",
+          "offset": "0x58e",
+          "target": "0x296d90"
+        },
+        {
+          "kind": "call",
+          "offset": "0x617",
+          "target": "0x8ff980"
+        },
+        {
+          "kind": "call",
+          "offset": "0x709",
+          "target": "0x1f6d40"
+        },
+        {
+          "kind": "call",
+          "offset": "0x76e",
+          "target": "0x296d90"
+        },
+        {
+          "kind": "call",
+          "offset": "0x7b9",
+          "target": "0x857c70"
+        },
+        {
+          "kind": "call",
+          "offset": "0x7cd",
+          "target": "0x85b090"
+        },
+        {
+          "kind": "call",
+          "offset": "0x7e0",
+          "target": "0x296d90"
+        },
+        {
+          "kind": "call",
+          "offset": "0x7f1",
+          "target": "0x1c6d60"
+        },
+        {
+          "kind": "call",
+          "offset": "0x7fe",
+          "target": "0x1c6d60"
+        }
+      ]
+    },
+    "can_research": {
+      "rva": "0x85b090",
+      "size": 858,
+      "sha256": "dd6c9e7695ddaa7a7e779b6c7e4b1e0b8060a1913f5e166e3301cfa4ce8ae688",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x50",
+          "target": "0x338e1e3"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x74",
+          "target": "0x2552b10"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x81",
+          "target": "0x2552b18"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xa7",
+          "target": "0x257db38"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xb4",
+          "target": "0x257db40"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xbf",
+          "target": "0x257db42"
+        },
+        {
+          "kind": "call",
+          "offset": "0xea",
+          "target": "0x1ce9920"
+        },
+        {
+          "kind": "call",
+          "offset": "0xfb",
+          "target": "0x173d20"
+        },
+        {
+          "kind": "call",
+          "offset": "0x108",
+          "target": "0x21e2a60"
+        },
+        {
+          "kind": "call",
+          "offset": "0x11d",
+          "target": "0x1cf7e50"
+        },
+        {
+          "kind": "call",
+          "offset": "0x12d",
+          "target": "0x1741f0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x144",
+          "target": "0x1d23cd0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x15b",
+          "target": "0x1d23cd0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x166",
+          "target": "0x858730"
+        },
+        {
+          "kind": "call",
+          "offset": "0x180",
+          "target": "0x8f8460"
+        },
+        {
+          "kind": "call",
+          "offset": "0x19a",
+          "target": "0x2d5c00"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x19f",
+          "target": "0x25810b8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1c6",
+          "target": "0x185b60"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1d2",
+          "target": "0x1ce8150"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1dc",
+          "target": "0x1741f0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1f1",
+          "target": "0x8fa970"
+        },
+        {
+          "kind": "call",
+          "offset": "0x20b",
+          "target": "0x2d5c00"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x210",
+          "target": "0x25810d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x237",
+          "target": "0x185b60"
+        },
+        {
+          "kind": "call",
+          "offset": "0x243",
+          "target": "0x1ce8150"
+        },
+        {
+          "kind": "call",
+          "offset": "0x24d",
+          "target": "0x1741f0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x29e",
+          "target": "0xb1caf0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2c5",
+          "target": "0x8fd9f0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2de",
+          "target": "0x2d5c00"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x2e3",
+          "target": "0x25810e8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x30a",
+          "target": "0x185b60"
+        },
+        {
+          "kind": "call",
+          "offset": "0x316",
+          "target": "0x1ce8150"
+        },
+        {
+          "kind": "call",
+          "offset": "0x320",
+          "target": "0x1741f0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x332",
+          "target": "0x3e0600"
+        }
+      ]
+    },
+    "chkstk": {
+      "rva": "0x21e38c0",
+      "size": 78,
+      "sha256": "24ba2f8e6f97e3f8dec9771f775f11294b7da43ba09efabbb1bd3c079ac25b6e",
+      "externals": [
+        {
+          "kind": "gs",
+          "offset": "0x1c",
+          "target": "0x10"
+        }
+      ]
+    },
+    "flag_test": {
+      "rva": "0x3449d0",
+      "size": 10,
+      "sha256": "acc527c5456238ab59ab14d630fa5ff8b1c2e059053198888c1e58c3acc59a76",
+      "externals": []
+    },
+    "shape": {
+      "scan": "3188c0a250928c43ce4d3a1ecaa71a74c69f3703ff4bcba8739a37c7ae19658d",
+      "can_research": "863622af5ed4c0622acbabc211cde5494663550afb7863c3a1e23d9615345894",
+      "daily": "14990b5a86f10d39a0685f9c762cf47ee399a287a93f4b7890eea4307e95e51f"
+    },
+    "daily_refresh": "0x8f9a70",
+    "daily_return": "0x8fa8de",
+    "country_daily_update": "0x7bf460",
+    "game_daily_update": "0x2f8e00",
+    "profiler_flag_global": "0x338e1e3",
+    "loop_instructions": 128,
+    "check_instructions": 99,
+    "fork": {
+      "site": "0x8fe739",
+      "length": 14,
+      "original": "486385940000004c8bb588000000"
+    },
+    "serve": {
+      "site": "0x8fe78b",
+      "length": 10,
+      "original": "4533c0488b5710488bcb"
+    },
+    "check": {
+      "site": "0x8fe79a",
+      "length": 8,
+      "original": "84c00f840d020000"
+    },
+    "fork_resume": "0x8fe747",
+    "call": "0x8fe795",
+    "passed": "0x8fe7a2",
+    "skipped": "0x8fe9af"
   }
 }
