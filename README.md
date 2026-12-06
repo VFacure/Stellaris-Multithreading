@@ -268,6 +268,11 @@ powershell -ExecutionPolicy Bypass -File tools\test.ps1 -BuildId 4_6_1_9b78ebc2 
 powershell -ExecutionPolicy Bypass -File tools\package_release.ps1 -BuildDirectory build-merged
 ```
 
+The build is reproducible: the same commit built with the pinned toolchain gives the same bytes in any folder on any
+machine (no build time or folder path goes into the files), so a release's `SHA256SUMS` can be checked by rebuilding its
+tag. The suite proves it on every build: `tests/test_reproducible_build.py` rebuilds the shipped files and compares them
+byte for byte.
+
 The tests read fixtures extracted from your own copy of the game (`tools/extract_*.py` and each feature's tool); no game
 file is in this repository. `TESTING.md` explains the tests, `PROFILING.md` the measuring kit, `docs/UPDATING.md` how a
 new game version is supported, `docs/VERSIONING.md` the version history, and `research/` holds the evidence behind each

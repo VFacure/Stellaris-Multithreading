@@ -266,6 +266,14 @@ note, plus the version, the game build and each file's SHA-256) and `SHA256SUMS`
 has a passing suite record (`research\private\<build id>\validation_<build folder>.json`), and refuses an output
 folder that holds anything it did not make. It neither zips nor publishes. `tests/test_package_release.py` checks it.
 
+**The reproducible build.** `tests/test_reproducible_build.py <build>` (in the suite) rebuilds the shipped files
+(`tools\build.ps1 -ReleaseOnly`, with `-Stable` when the folder's loader is the stable one) into `<build>-reproduce\`,
+which it makes and clears itself, and fails unless each is byte for byte the build folder's and none names this
+checkout's folder, the toolchain's or the home folder. The build keeps no link time (lld's `/Brepro` stamps a hash of the
+image) and no folder path (`-ffile-prefix-map` turns the project root into `.` and the toolchain into its folder name in
+the debug data), so the same commit and toolchain give the same bytes anywhere. The release-only rebuild takes about two
+minutes (the DLL is most of it).
+
 **The narrow re-verify of projects and diplomacy**: one 31-day run with `projects,diplomacy,heap` and no save.
 `research/A3 Diagnostic Run.md`, *The narrow re-verify*, has the injector line and the three commands that read it.
 

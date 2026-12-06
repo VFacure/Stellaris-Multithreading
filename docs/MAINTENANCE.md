@@ -74,7 +74,8 @@ A patch release is a port or a fix, never a new feature.
    - It copies the three player files byte for byte.
    - It writes `RELEASE_README.md` and `SHA256SUMS` into `release\`.
 5. **Checksums.** Inside `release\`, `sha256sum -c SHA256SUMS` must pass. Players compare these hashes, so never replace
-   a published file without a new version.
+   a published file without a new version. The build is reproducible, so anyone can rebuild the tag with the pinned
+   toolchain and get the same hashes; the suite's reproducible build test checks it on every build.
 6. **Publish:**
    - commit and push;
    - tag the commit the files were built from (`git tag -a v<version>`), and push the tag;

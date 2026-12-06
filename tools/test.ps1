@@ -318,6 +318,9 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     # I3: the shipped DLL and loader write no script, defines, localisation or mod file; only the script watch reads the
     # playset's event files, read-only (tools\i3_audit.py).
     Invoke-RecordedTest 'I3 audit: the shipped binaries read and write only their own files and name no script path' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_i3_audit.py", $out)
+    # Reproducible builds: the shipped files rebuild byte for byte (tools\build.ps1 -ReleaseOnly, beside the build folder)
+    # and name no folder of this machine, so the same commit gives the same bytes from any folder.
+    Invoke-RecordedTest 'reproducible build: the shipped files rebuild byte for byte and name no folder of this machine' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_reproducible_build.py", $out)
     Invoke-RecordedTest 'heap guards: the trigger instance lock and the modifier links install whatever the heap (mimalloc_heap off too)' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_heap_guards.py")
     # The long-run watcher: rows, autosave copies, the stop date, the exit code and the files collected, on a stand-in game.
     Invoke-RecordedTest 'run watcher: rows every interval, autosaves copied before rotation, stop date, exit code, logs and dumps collected' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_run_watch.py")
