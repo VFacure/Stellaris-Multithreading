@@ -35,6 +35,7 @@
 #include "ai_update_caches.hpp"
 #include "save_format.hpp"
 #include "combat_skip_empty.hpp"
+#include "combat_map_lean.hpp"
 #include "mega_afford_cache.hpp"
 #include "tick_batch.hpp"
 #include "spam_guard.hpp"
@@ -149,7 +150,7 @@ static smt::MultiplayerState latch_read(void*) { return smt::armed_multiplayer_s
 // retried at the next poll; the steps already done are not repeated.
 // The redirected calls: the tooltip cache's two (tooltip_cache.hpp), then the fleet prefetch's two
 // (fleet_prefetch.hpp) and the micro prefetch's two (micro_prefetch.hpp). Written together, put back together.
-static smt::CallRedirect call_redirects[2+smt::fleet_prefetch_sites+smt::micro_prefetch_sites];
+static smt::CallRedirect call_redirects[2+smt::fleet_prefetch_sites+smt::micro_prefetch_sites+smt::combat_map_lean_sites];
 static std::size_t call_redirect_count=0;
 static bool calls_redirected=false;
 // The mid-routine AI fixes (ai_mid_fixes.hpp, then ai_build_plan.hpp's two runs after them), then the galaxy
@@ -601,6 +602,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Fleet prefetch: the micro update, the movement routine, the micro step and the movement apply, and the two calls.
     if((config.features2&smt::bit(smt::Feature2::fleet_prefetch)) &&
        !smt::fleet_prefetch_routines_match(base,build->fleet_prefetch)) {
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
+    }
+    // Combat map lean: the micro update, the map's lookup and the fifth loop's two calls.
+    if((config.features2&smt::bit(smt::Feature2::combat_map_lean)) &&
+       !smt::combat_map_lean_routines_match(base,build->combat_map_lean)) {
         InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Micro prefetch: the micro update and its two calls.
@@ -1235,6 +1241,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         void* insert=base+build->combat_skip_empty.insert.rva;
         smt::configure_combat_skip_empty(reinterpret_cast<const std::int32_t*>(base+build->combat_skip_empty.count_rva),
                                          build->combat_skip_empty);
+        // combat_map_lean answers from the lean path's record of the inserts (combat_map_lean.hpp).
+        smt::set_combat_insert_lean((config.features2&smt::bit(smt::Feature2::combat_map_lean))!=0);
         if(MH_CreateHook(insert,reinterpret_cast<void*>(&smt::combat_insert_entry),
                          reinterpret_cast<void**>(&smt::original_combat_insert))!=MH_OK || MH_QueueEnableHook(insert)!=MH_OK)
             return SMT_FAILED(smt::hook_error);
@@ -1764,6 +1772,19 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_micro_prefetch(base,build->micro_prefetch);
         smt::CallRedirect made[smt::micro_prefetch_sites];
         const std::size_t sites=smt::prepare_micro_prefetch(base,build->micro_prefetch,made);
+        if(!sites) return SMT_FAILED(smt::hook_error);
+        for(std::size_t i=0;i<sites;++i) call_redirects[call_redirect_count++]=made[i];
+    }
+    // The combat map's two redirected calls in the micro update's fifth loop, written with the others. It needs
+    // combat_skip_empty, whose hook keeps the record of the inserts it answers from.
+    if((config.features2&smt::bit(smt::Feature2::combat_map_lean)) && !(config.features&smt::combat_skip_empty)) {
+        smt::crash_note("combat_map_lean: needs combat_skip_empty on");
+        declined2|=smt::bit(smt::Feature2::combat_map_lean);
+    } else if(config.features2&smt::bit(smt::Feature2::combat_map_lean)) {
+        smt::set_combat_map_lean_sink(&smt::append_dll_log);
+        smt::configure_combat_map_lean(base,build->combat_map_lean);
+        smt::CallRedirect made[smt::combat_map_lean_sites];
+        const std::size_t sites=smt::prepare_combat_map_lean(base,build->combat_map_lean,made);
         if(!sites) return SMT_FAILED(smt::hook_error);
         for(std::size_t i=0;i<sites;++i) call_redirects[call_redirect_count++]=made[i];
     }

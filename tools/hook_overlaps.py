@@ -34,7 +34,7 @@ QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "perfor
 OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "combat_capture", "phase_clock"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
-EVIDENCE_GATED = {"strike_angle_wrap", "fixed_sine", "piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "offload_lean", "ai_item_order", "component_weights", "tech_scan", "hangar_refill", "micro_prefetch"}
+EVIDENCE_GATED = {"strike_angle_wrap", "fixed_sine", "piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "offload_lean", "ai_item_order", "component_weights", "tech_scan", "hangar_refill", "micro_prefetch", "combat_map_lean"}
 # Off in a fresh install by the 1.4 release decision (feature_names.hpp, release_off_features).
 RELEASE_OFF = {"piece_projects", "research_split", "piece_diplomacy"}
 # What profile_only starts (feature_names.hpp, profile_features): the measurement alone. With nothing else on, the race
@@ -235,6 +235,9 @@ WRITES: list[tuple[str, str, int | None]] = [
     # The micro prefetch's redirected direct calls, likewise (micro_prefetch.hpp).
     ("micro_prefetch", "micro_prefetch.engage_call", 5),
     ("micro_prefetch", "micro_prefetch.alive_call", 5),
+    # The combat map's redirected direct calls in the micro update's fifth loop (combat_map_lean.hpp).
+    ("combat_map_lean", "combat_map_lean.lookup_call", 5),
+    ("combat_map_lean", "combat_map_lean.missile_call", 5),
 ]
 
 
@@ -251,6 +254,8 @@ CLOCK_COVERED = {
                       "and the redirect writer",
     "micro_prefetch": "its two redirected calls, inside tick/micro's routine, written through its own preparation and "
                       "the redirect writer",
+    "combat_map_lean": "its two redirected calls, inside tick/micro's routine, written through its own preparation and "
+                       "the redirect writer",
 }
 
 # The routines a feature hashes again while it installs (src/extension.cpp, SMT_Initialize), after the features that

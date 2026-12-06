@@ -172,6 +172,7 @@ inline constexpr FeatureSpan spans_4_6_0_6b23d65a[]={
     {0x2ee100,765,"fleet_parallel_grain",0x1000ull,0x0ull},
     {0x2ee100,765,"phase_map",0x0ull,0x0ull},
     {0x2ee32a,5,"fleet_parallel_grain",0x1000ull,0x0ull},
+    {0x2ee400,4569,"combat_map_lean",0x0ull,0x10000000000ull},
     {0x2ee400,4569,"combat_skip_empty",0x40000ull,0x0ull},
     {0x2ee400,4569,"fleet_prefetch",0x0ull,0x200000000000000ull},
     {0x2ee400,4569,"micro_prefetch",0x0ull,0x4000000000000000ull},
@@ -267,6 +268,7 @@ inline constexpr FeatureSpan spans_4_6_0_6b23d65a[]={
     {0x34e1b4,3,"combat_capture",0x0ull,0x100000000ull},
     {0x34e206,3,"combat_capture",0x0ull,0x100000000ull},
     {0x34ef50,548,"modifier_scratch_getter",0x0ull,0x0ull},
+    {0x350d40,177,"combat_map_lean",0x0ull,0x10000000000ull},
     {0x350e00,584,"phase_map",0x0ull,0x0ull},
     {0x350e8f,1,"pass_grain",0x0ull,0x100000000000000ull},
     {0x351050,1232,"phase_map",0x0ull,0x0ull},
@@ -1226,6 +1228,7 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
     {0x2ee790,765,"fleet_parallel_grain",0x1000ull,0x0ull},
     {0x2ee790,765,"phase_map",0x0ull,0x0ull},
     {0x2ee9ba,5,"fleet_parallel_grain",0x1000ull,0x0ull},
+    {0x2eea90,4569,"combat_map_lean",0x0ull,0x10000000000ull},
     {0x2eea90,4569,"combat_skip_empty",0x40000ull,0x0ull},
     {0x2eea90,4569,"fleet_prefetch",0x0ull,0x200000000000000ull},
     {0x2eea90,4569,"micro_prefetch",0x0ull,0x4000000000000000ull},
@@ -1328,6 +1331,7 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
     {0x34f466,3,"combat_capture",0x0ull,0x100000000ull},
     {0x34f51e,3,"combat_capture",0x0ull,0x100000000ull},
     {0x34f6f0,548,"modifier_scratch_getter",0x0ull,0x0ull},
+    {0x3516c0,177,"combat_map_lean",0x0ull,0x10000000000ull},
     {0x351780,584,"phase_map",0x0ull,0x0ull},
     {0x35180f,1,"pass_grain",0x0ull,0x100000000000000ull},
     {0x3519d0,1232,"phase_map",0x0ull,0x0ull},
@@ -2177,5 +2181,5 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
 };
 }
 namespace smt {
-inline constexpr BuildSpans feature_spans[]={{"4_4_6_bc451c72",adapters::spans_4_4_6_bc451c72,14},{"4_6_0_6b23d65a",adapters::spans_4_6_0_6b23d65a,1049},{"4_6_1_9b78ebc2",adapters::spans_4_6_1_9b78ebc2,1103}};
+inline constexpr BuildSpans feature_spans[]={{"4_4_6_bc451c72",adapters::spans_4_4_6_bc451c72,14},{"4_6_0_6b23d65a",adapters::spans_4_6_0_6b23d65a,1051},{"4_6_1_9b78ebc2",adapters::spans_4_6_1_9b78ebc2,1105}};
 }

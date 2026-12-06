@@ -897,6 +897,12 @@
       "word": 2,
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
+    },
+    "combat_map_lean": {
+      "bit": 1099511627776,
+      "word": 2,
+      "state": "disabled",
+      "note": "Not recovered on 4.4.6."
     }
   }
 }

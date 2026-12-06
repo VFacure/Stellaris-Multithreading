@@ -138,6 +138,12 @@ All three are exact: the numbers are the engine's.
   test suites also start every feature of the latest bench settings at once on each supported game version's own
   executable, so two features that clash fail the tests instead of the game; 1.4.7's first bench met one such clash
   in the game (`strike_angle_wrap` checked the strike craft code after `isqrt_exact` had written into it).
+- **Fleets in combat hand their missiles the combat map's own data (`combat_map_lean`, off by default).** Ten times a
+  game day the game looks every fleet up in a map of the fleets in combat, then copies what it finds before its
+  missiles use it. The extension now answers "not in combat" from its own record of what went into the map, without
+  searching, and lets a fleet in combat read the map's data in place instead of a copy: about 2 ms of a 343 ms day on
+  the canon late-game save. Nothing the game computes changes. It needs `combat_skip_empty`; `combat_map_lean = on`
+  under `[features]` turns it on.
 - **A rule asked inside another rule stays remembered.** The AI's caches for game rules, weights and scripted
   triggers lost one of the two answers when the inner one landed in the same slot as the outer one; both are now
   kept. Two tests that failed now and then for reasons of their own (this, and a path cache count that depended on

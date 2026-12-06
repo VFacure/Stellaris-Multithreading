@@ -31,6 +31,17 @@ bool combat_participants_empty(const unsigned char* value, const CombatSkipEmpty
 CombatInsertResult* combat_insert_entry(void* map, CombatInsertResult* out, std::uint32_t hash, const std::uint32_t* id,
                                         const unsigned char* value);
 
+// The lean path (feature combat_map_lean, combat_map_lean.hpp). The ids passed to the engine since the map was last
+// empty are kept as a set of fleet indices (an index stands for every id that has it, so the set holds at least the
+// map's keys), the counters are the main thread's plain stores, and the thread is read from its environment block.
+// An empty participants set is skipped exactly when no id of its index was passed: never more often than before.
+// Set once, before the hook is enabled.
+void set_combat_insert_lean(bool on) noexcept;
+// Lean path, the micro update's thread: false only when the map holds no entry for `id` (no id with its index went to
+// the engine's insert since the map was last seen empty). True, so the engine is asked, whenever the record cannot
+// say: the map not yet seen empty since the start, or an insert made on another thread.
+bool combat_id_maybe_in_map(std::uint32_t id) noexcept;
+
 // Inserts skipped and inserts passed to the engine since configure (diagnostics and tests).
 std::uint64_t combat_inserts_skipped() noexcept;
 std::uint64_t combat_inserts_passed() noexcept;

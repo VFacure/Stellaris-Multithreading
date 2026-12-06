@@ -29,6 +29,7 @@
 #include "code_patch.hpp"
 #include "fleet_prefetch.hpp"
 #include "micro_prefetch.hpp"
+#include "combat_map_lean.hpp"
 #include "mid_hook.hpp"
 #include "phase_clock.hpp"
 #include "phase_clock_install.hpp"
@@ -138,7 +139,7 @@ struct FeaturesOn {
     std::vector<smt::LivePatch> patches;      // the reviewed code patches
     smt::MidHook hooks[smt::ship_step_skip_runs + smt::aura_apply_skip_runs]{};
     std::size_t hook_count = 0;
-    smt::CallRedirect redirects[smt::fleet_prefetch_sites + smt::micro_prefetch_sites]{};   // fleet_prefetch's two, micro_prefetch's two
+    smt::CallRedirect redirects[smt::fleet_prefetch_sites + smt::micro_prefetch_sites + smt::combat_map_lean_sites]{};   // fleet_prefetch's two, micro_prefetch's two
     std::size_t redirect_count = 0;
     std::uint32_t aura_dispatcher = 0;        // the routine holding aura_apply_skip's runs
     std::set<std::uint32_t> holders;          // every routine holding a range
@@ -212,6 +213,21 @@ FeaturesOn turn_on_features(unsigned char* base, const smt::BuildAdapter& build)
     }
     check(on.redirect_count == smt::fleet_prefetch_sites + smt::micro_prefetch_sites || !micro.micro.size,
           "the micro prefetch's calls lie inside the fixture's routines on this build");
+    const smt::CombatMapLeanLayout& map = build.combat_map_lean;
+    const std::size_t before_map = on.redirect_count;
+    if (map.micro.size && holder(map.lookup_call, smt::direct_call_length) == map.micro.rva &&
+        holder(map.missile_call, smt::direct_call_length) == map.micro.rva) {
+        smt::configure_combat_map_lean(base, map);
+        smt::CallRedirect made[smt::combat_map_lean_sites];
+        check(smt::prepare_combat_map_lean(base, map, made) == smt::combat_map_lean_sites &&
+                  smt::apply_call_redirects(made, smt::combat_map_lean_sites),
+              "the combat map's calls are redirected");
+        for (const smt::CallRedirect& r : made) on.redirects[on.redirect_count++] = r;
+        on.holders.insert(map.micro.rva);
+        name("combat_map_lean");
+    }
+    check(on.redirect_count == before_map + smt::combat_map_lean_sites || !map.micro.size,
+          "the combat map's calls lie inside the fixture's routines on this build");
     return on;
 }
 

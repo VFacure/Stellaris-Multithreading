@@ -103,6 +103,7 @@ int main() {
         check((build->tech_scan.scan.size!=0)==((build->features2&smt::bit(smt::Feature2::tech_scan))!=0),"tech scan iff offered");
         check((build->fleet_prefetch.apply.size!=0)==((build->features2&smt::bit(smt::Feature2::fleet_prefetch))!=0),"fleet prefetch apply iff offered");
         check((build->micro_prefetch.micro.size!=0)==((build->features2&smt::bit(smt::Feature2::micro_prefetch))!=0),"micro prefetch iff offered");
+        check((build->combat_map_lean.micro.size!=0)==((build->features2&smt::bit(smt::Feature2::combat_map_lean))!=0),"combat map lean iff offered");
         check((build->planet_icon_resources.helper.size!=0)==((build->features2&smt::bit(smt::Feature2::planet_icon_resources))!=0),"planet icon helper iff offered");
         for(std::size_t i=0;i<build->trace_target_count;++i)check(build->trace_targets[i].id==i+1,"trace ids are 1..7 in order");
         std::size_t forwarded=0;

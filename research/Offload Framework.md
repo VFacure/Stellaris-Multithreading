@@ -1007,6 +1007,39 @@ evidence-gated until its bench.
 - Expected: most of the three loops' stalls, about 2 of loop 1's, 1.5 of the alive list's and 3 to 4 of loop 4's:
   6 to 7 ms a game day, for its bench (the clock's `tick/micro` and the activity line).
 
+### Row 6, built: the combat map without probe or copy (`combat_map_lean`)
+
+Feature `combat_map_lean` (second word, bit 40; `src/combat_map_lean.*`, `src/combat_skip_empty.*`,
+`tools/combat_map_lean.py`, `tests/combat_map_lean_test.cpp`). Off by default until its bench; needs
+`combat_skip_empty`.
+- **What it costs in run M.** The fifth loop of the micro update looks every fleet up in the map of combat
+  participants. With `combat_skip_empty` only fleets in combat have an entry, so most lookups miss: their probe waits
+  on the slot's first byte (1.3 ms a game day; run M's samples sit after that load). A fleet found is copied out (seven
+  arrays allocated and filled) and freed after its missile update: 0.7 ms, and 0.25 for the frees.
+  `combat_skip_empty`'s own hook costs 0.7 more (a locked counter, the thread id from the system, a search of the ids
+  it passed).
+- **The record.** The hook's lean path keeps the fleet indices it hands to the engine's insert since it last saw the
+  map empty, one bit each. Every key enters the map through that insert (the discovery tool proves the insert's
+  callers, the third loop and its own rehash, and that every instruction naming the map lies in the micro update, the
+  per-ship pass, the insert or a static initializer), so the record holds every key. Before the hook has seen the map
+  empty, and after any insert on another thread, it answers nothing. The rehash moves entries itself and the insert
+  then re-inserts its own key through the hook with the count above zero, so a grow never wipes the record.
+- **The lookup** (the fifth loop's call, redirected): a fleet whose index is not in the record gets the engine's
+  "absent" (the end slot the loop compares with) with no probe. Otherwise the engine probes; a fleet it finds is
+  answered "absent" too, and its participants are kept for the next call.
+- **The missile update** (its call, redirected through `combat_map_lean_relay.S`): the kept participants go in rdx in
+  place of the empty set the loop built. Nothing reads the map after the loop visits a fleet until the next sub-tick
+  empties it (the per-ship pass reads it before the loop; the loop's list is the micro update's own copy of the fleet
+  ids, each once), so the update sees the same participants as with a copy, and whatever it does with them is never
+  read, as with the copy it frees.
+- **Checked.** The first 64 lookups and one in 64 take the engine's own path; the record's answer is compared with the
+  probe, and a difference ends the feature for the session, with a log line.
+- **Proof.** `tests/combat_map_lean_test.cpp` runs the engine's fifth loop and its lookup at their RVAs in a fake image,
+  over a model map filled through the real hook: every missile update gets the engine's participants, a record that
+  misses a key is caught by a checked lookup, and nothing is answered from the record before the map is seen empty or
+  after another thread's insert. Source mutants: see the commit.
+- **Expected.** Most of the probe and the copies, and part of the hook's cost: about 2 to 2.5 ms a game day.
+
 ## GUI and render preparation, decoded
 
 What the main thread does for the interface and the draw on the canon save, what each part reads and writes, and which
@@ -1339,6 +1372,32 @@ until its bench.
   source mutants, each making the feature act where the engine would not, are caught.
 - **Gain.** For its bench. The check is 2.8 to 4.4 ms a game day in runs I, K and L. With eight hardware threads the
   main thread keeps about an eighth of it and waits for the last check: about 2 to 3.5 ms a day.
+
+### Item 6 in run M: what is left of the country daily update
+
+What `day/countries` holds in run M (1.4.6) beyond `tech_scan`'s checks and the designer's component search, and why
+nothing of it is worth a feature. Source: run M's clock (every day of the year) and its capture, split into burst and
+steady samples (a burst: four or more `day/countries` samples less than 120 ms apart). Scripts:
+`research/private/c157/` (`countries_split.py`, `callsites.py`, `leaves.py`).
+
+- **The clock: a steady 7 ms a day, and bursts.** The median day spends 7.1 ms in `day/countries` (7.3 to 7.4 in runs
+  I, K and L); the mean is 23.6 (15.3 to 15.6). The top 5% of days hold 16.5 ms of the mean in run M (8.0 to 8.2), one
+  day alone 5.6 s: a wave of about 8,000 designer searches (`component_weights`' activity line), served serially in
+  run M because that feature had ended itself on its seventh pass (*Run M, and the repair*). The bursts are the
+  designer's, in run M and in I, K and L alike (in the capture's burst samples the component search is 85 to 90% of
+  the designer); `component_weights`, repaired, is their feature.
+- **The steady part, in the capture (10 ms a day):** the tech alternatives' scan 5.2 (its check 5.0: `tech_scan`), the
+  designer 1.1, `0x7c0e20` 1.8, the leader pool 0.7, everything else under 0.2 each.
+- **`0x7c0e20` is two loops.** The first walks the country's leaders and checks each one's place (`0xac7960`, the
+  location's class mask, which for a fleet walks its ships; `0xac5c20`, the assignment rules) and unassigns a leader
+  whose place is no longer valid (`0xac6330`, `leader_location.cpp`): it only reads, almost always. The second walks
+  every ship of the country's fleets and resets a stale link. Over runs G, I, K, L and M the whole routine is 1.2 to
+  1.8 ms a day, the leaders' checks 0.3 to 1.5.
+- **Why it is not built.** The leaders' checks are the largest piece left that only reads, and they come 48 times a
+  day, about 20 microseconds a country. A pass on the worker pool per country pays its wake and join for each (the
+  pool's workers sleep between passes, `parallel_pool.cpp`), which is the size of the work itself. One pass for all
+  countries before the loop is not exact: a country's daily update and its events may move, kill or reassign another
+  country's leaders and fleets before that country's turn. Under the 0.5 ms rule either way.
 
 ### Item 8, decoded (run I): the monthly colony job pass
 

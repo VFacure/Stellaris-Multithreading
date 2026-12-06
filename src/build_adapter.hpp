@@ -747,6 +747,14 @@ struct MicroPrefetchLayout {
     std::uintptr_t fleet_list_global_rva=0, fleet_table_global_rva=0, ship_table_global_rva=0;
 };
 
+// Combat map lean (feature combat_map_lean, second mask word, on combat_skip_empty; combat_map_lean.hpp): the micro
+// update and the map's lookup (both hash-checked), the fifth loop's call of the lookup and of the missile update with
+// their targets, and the map object. tools/combat_map_lean.py proves every value. Empty when not offered.
+struct CombatMapLeanLayout {
+    Routine micro; Routine lookup;
+    std::uintptr_t lookup_call=0, lookup_target=0, missile_call=0, missile_target=0, map_global_rva=0;
+};
+
 // Hangar refill (feature hangar_refill, second mask word, on ship_step_skip; ship_step_skip.hpp): the hangar update
 // the per-ship step calls for every hangar and the capacity it asks (hash-checked), and the step's call of the update.
 // tools/hangar_refill.py proves every value. Empty when not offered.
@@ -921,6 +929,8 @@ struct BuildAdapter {
     FleetPrefetchLayout fleet_prefetch;
     // Micro prefetch (MicroPrefetchLayout above).
     MicroPrefetchLayout micro_prefetch;
+    // Combat map lean (CombatMapLeanLayout above).
+    CombatMapLeanLayout combat_map_lean;
     // The stable release's fixed feature set for this build (the manifest's `stable` list; both words zero when the
     // build has none): what SMT_InitializeStable starts, with no settings file. Last, after every feature's layout.
     std::uint64_t stable_features=0, stable_features2=0;
