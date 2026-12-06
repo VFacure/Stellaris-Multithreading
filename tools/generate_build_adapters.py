@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, ai_item_order=2**8, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fixed_sine=2**7, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60, micro_prefetch=2**62, combat_map_lean=2**40)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, ai_item_order=2**8, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fixed_sine=2**7, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60, micro_prefetch=2**62, combat_map_lean=2**40, daily_ship_prefetch=2**41)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -2267,6 +2267,28 @@ def combat_map_lean_literal(manifest, mask):
     return '{' + ','.join(routines + [s[k] for k in COMBAT_MAP_LEAN_POINTS]) + '}'
 
 
+# Daily ship prefetch (src/daily_ship_prefetch.hpp); tools/daily_ship_prefetch.py proves every value.
+DAILY_SHIP_PREFETCH_POINTS = ('ship_call', 'ship_target', 'ship_table_global')
+
+
+def check_daily_ship_prefetch(build, s):
+    name = f'{build}.daily_ship_prefetch'
+    check_routine(f'{name}.day', s['day'])
+    for key in DAILY_SHIP_PREFETCH_POINTS:
+        hexnum(s[key], f'{name}.{key}')
+    start = int(s['day']['rva'], 16)
+    if not start <= int(s['ship_call'], 16) <= start + s['day']['size'] - 5:
+        raise SystemExit(f'{name}.ship_call: a five-byte call inside the daily update')
+
+
+def daily_ship_prefetch_literal(manifest, mask):
+    if not mask & FEATURES['daily_ship_prefetch']:
+        return '{}'
+    s = manifest['daily_ship_prefetch']
+    r = s['day']
+    return '{' + ','.join([f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'] + [s[k] for k in DAILY_SHIP_PREFETCH_POINTS]) + '}'
+
+
 # Micro prefetch (src/micro_prefetch.hpp); tools/micro_prefetch.py proves every value.
 MICRO_PREFETCH_POINTS = ('engage_call', 'engage_target', 'alive_call', 'alive_target', 'fleet_list_global',
                          'fleet_table_global', 'ship_table_global')
@@ -2989,6 +3011,13 @@ def load(path):
         check_combat_map_lean(build, manifest['combat_map_lean'])
     elif 'combat_map_lean' in manifest:
         raise SystemExit(f'{build}: combat map lean data present while the feature is not qualified')
+    if mask & FEATURES['daily_ship_prefetch']:
+        for needed in ('fleet_hibernate', 'ai_ship_regen_weekly', 'weekly_ai'):
+            if not mask & FEATURES[needed]:
+                raise SystemExit(f'{build}: daily_ship_prefetch reads the {needed} layout, which is not qualified')
+        check_daily_ship_prefetch(build, manifest['daily_ship_prefetch'])
+    elif 'daily_ship_prefetch' in manifest:
+        raise SystemExit(f'{build}: daily ship prefetch data present while the feature is not qualified')
     if mask & FEATURES['micro_prefetch']:
         check_micro_prefetch(build, manifest['micro_prefetch'])
     elif 'micro_prefetch' in manifest:
@@ -3222,6 +3251,7 @@ def adapter_header(manifest, mask):
               f'    {fleet_prefetch_literal(manifest, mask)},',
               f'    {micro_prefetch_literal(manifest, mask)},',
               f'    {combat_map_lean_literal(manifest, mask)}',
+              f'    ,{daily_ship_prefetch_literal(manifest, mask)}',
               *stable_lines(manifest, mask), '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

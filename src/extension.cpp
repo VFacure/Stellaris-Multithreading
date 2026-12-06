@@ -82,6 +82,7 @@
 #include "tech_scan.hpp"
 #include "fleet_prefetch.hpp"
 #include "micro_prefetch.hpp"
+#include "daily_ship_prefetch.hpp"
 #include "start_report.hpp"
 #include "engine_task_threads.hpp"
 #include "pass_grain.hpp"
@@ -150,7 +151,7 @@ static smt::MultiplayerState latch_read(void*) { return smt::armed_multiplayer_s
 // retried at the next poll; the steps already done are not repeated.
 // The redirected calls: the tooltip cache's two (tooltip_cache.hpp), then the fleet prefetch's two
 // (fleet_prefetch.hpp) and the micro prefetch's two (micro_prefetch.hpp). Written together, put back together.
-static smt::CallRedirect call_redirects[2+smt::fleet_prefetch_sites+smt::micro_prefetch_sites+smt::combat_map_lean_sites];
+static smt::CallRedirect call_redirects[2+smt::fleet_prefetch_sites+smt::micro_prefetch_sites+smt::daily_ship_prefetch_sites+smt::combat_map_lean_sites];
 static std::size_t call_redirect_count=0;
 static bool calls_redirected=false;
 // The mid-routine AI fixes (ai_mid_fixes.hpp, then ai_build_plan.hpp's two runs after them), then the galaxy
@@ -607,6 +608,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Combat map lean: the micro update, the map's lookup and the fifth loop's two calls.
     if((config.features2&smt::bit(smt::Feature2::combat_map_lean)) &&
        !smt::combat_map_lean_routines_match(base,build->combat_map_lean)) {
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
+    }
+    // Daily ship prefetch: the daily update and its ship loop's call.
+    if((config.features2&smt::bit(smt::Feature2::daily_ship_prefetch)) &&
+       !smt::daily_ship_prefetch_routines_match(base,build->daily_ship_prefetch)) {
         InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Micro prefetch: the micro update and its two calls.
@@ -1785,6 +1791,15 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_combat_map_lean(base,build->combat_map_lean);
         smt::CallRedirect made[smt::combat_map_lean_sites];
         const std::size_t sites=smt::prepare_combat_map_lean(base,build->combat_map_lean,made);
+        if(!sites) return SMT_FAILED(smt::hook_error);
+        for(std::size_t i=0;i<sites;++i) call_redirects[call_redirect_count++]=made[i];
+    }
+    // The daily ship prefetch's relay: the day's ship loop's call, written with the others.
+    if(config.features2&smt::bit(smt::Feature2::daily_ship_prefetch)) {
+        smt::configure_daily_ship_prefetch(base,build->daily_ship_prefetch,build->ship_daily,build->weekly_ai,
+                                           build->fleet_hibernate.fleet_flags);
+        smt::CallRedirect made[smt::daily_ship_prefetch_sites];
+        const std::size_t sites=smt::prepare_daily_ship_prefetch(base,build->daily_ship_prefetch,made);
         if(!sites) return SMT_FAILED(smt::hook_error);
         for(std::size_t i=0;i<sites;++i) call_redirects[call_redirect_count++]=made[i];
     }

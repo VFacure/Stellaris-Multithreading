@@ -755,6 +755,15 @@ struct CombatMapLeanLayout {
     std::uintptr_t lookup_call=0, lookup_target=0, missile_call=0, missile_target=0, map_global_rva=0;
 };
 
+// Daily ship prefetch (feature daily_ship_prefetch, second mask word; daily_ship_prefetch.hpp): the daily update (hash-
+// checked), its ship loop's call of the ship's serial update with the call's target, and the ship table the loop reads.
+// The fleet table and the fields come from the ship daily, weekly AI and fleet hibernate layouts.
+// tools/daily_ship_prefetch.py proves every value. Empty when not offered.
+struct DailyShipPrefetchLayout {
+    Routine day;
+    std::uintptr_t ship_call=0, ship_target=0, ship_table_global_rva=0;
+};
+
 // Hangar refill (feature hangar_refill, second mask word, on ship_step_skip; ship_step_skip.hpp): the hangar update
 // the per-ship step calls for every hangar and the capacity it asks (hash-checked), and the step's call of the update.
 // tools/hangar_refill.py proves every value. Empty when not offered.
@@ -931,6 +940,8 @@ struct BuildAdapter {
     MicroPrefetchLayout micro_prefetch;
     // Combat map lean (CombatMapLeanLayout above).
     CombatMapLeanLayout combat_map_lean;
+    // Daily ship prefetch (DailyShipPrefetchLayout above).
+    DailyShipPrefetchLayout daily_ship_prefetch;
     // The stable release's fixed feature set for this build (the manifest's `stable` list; both words zero when the
     // build has none): what SMT_InitializeStable starts, with no settings file. Last, after every feature's layout.
     std::uint64_t stable_features=0, stable_features2=0;

@@ -29,6 +29,7 @@
 #include "code_patch.hpp"
 #include "fleet_prefetch.hpp"
 #include "micro_prefetch.hpp"
+#include "daily_ship_prefetch.hpp"
 #include "combat_map_lean.hpp"
 #include "mid_hook.hpp"
 #include "phase_clock.hpp"
@@ -139,7 +140,7 @@ struct FeaturesOn {
     std::vector<smt::LivePatch> patches;      // the reviewed code patches
     smt::MidHook hooks[smt::ship_step_skip_runs + smt::aura_apply_skip_runs]{};
     std::size_t hook_count = 0;
-    smt::CallRedirect redirects[smt::fleet_prefetch_sites + smt::micro_prefetch_sites + smt::combat_map_lean_sites]{};   // fleet_prefetch's two, micro_prefetch's two
+    smt::CallRedirect redirects[smt::fleet_prefetch_sites + smt::micro_prefetch_sites + smt::daily_ship_prefetch_sites + smt::combat_map_lean_sites]{};   // fleet_prefetch's two, micro_prefetch's two
     std::size_t redirect_count = 0;
     std::uint32_t aura_dispatcher = 0;        // the routine holding aura_apply_skip's runs
     std::set<std::uint32_t> holders;          // every routine holding a range
@@ -228,6 +229,20 @@ FeaturesOn turn_on_features(unsigned char* base, const smt::BuildAdapter& build)
     }
     check(on.redirect_count == before_map + smt::combat_map_lean_sites || !map.micro.size,
           "the combat map's calls lie inside the fixture's routines on this build");
+    const smt::DailyShipPrefetchLayout& day = build.daily_ship_prefetch;
+    const std::size_t before_day = on.redirect_count;
+    if (day.day.size && holder(day.ship_call, smt::direct_call_length) == day.day.rva) {
+        smt::configure_daily_ship_prefetch(base, day, build.ship_daily, build.weekly_ai, build.fleet_hibernate.fleet_flags);
+        smt::CallRedirect made[smt::daily_ship_prefetch_sites];
+        check(smt::prepare_daily_ship_prefetch(base, day, made) == smt::daily_ship_prefetch_sites &&
+                  smt::apply_call_redirects(made, smt::daily_ship_prefetch_sites),
+              "the daily ship prefetch's call is redirected");
+        for (const smt::CallRedirect& r : made) on.redirects[on.redirect_count++] = r;
+        on.holders.insert(day.day.rva);
+        name("daily_ship_prefetch");
+    }
+    check(on.redirect_count == before_day + smt::daily_ship_prefetch_sites || !day.day.size,
+          "the daily ship prefetch's call lies inside the fixture's routines on this build");
     return on;
 }
 

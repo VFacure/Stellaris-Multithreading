@@ -1040,6 +1040,24 @@ Feature `combat_map_lean` (second word, bit 40; `src/combat_map_lean.*`, `src/co
   after another thread's insert. Source mutants: see the commit.
 - **Expected.** Most of the probe and the copies, and part of the hook's cost: about 2 to 2.5 ms a game day.
 
+### Row 5, built: the day's ship loop reads ahead (`daily_ship_prefetch`)
+
+Feature `daily_ship_prefetch` (second word, bit 41; `src/daily_ship_prefetch.*`, `tools/daily_ship_prefetch.py`,
+`tests/daily_ship_prefetch_test.cpp`). Off by default until its bench.
+- **What it costs in run M.** The daily update's ship loop (`0xdb1310` for every ship, 4.8 ms a game day serial) waits
+  on memory: `fleet_hibernate`'s sleep test 1.3 (the fleet's slot and line 0.4, its combat part 0.3, the owner country
+  0.3, the day 0.1), the update's first look at the ship (its flags line, 0.4), and the repair's own reads.
+- **Not moved, read ahead.** Each ship's update writes the ship, and its events may move any fleet, so the ships cannot
+  go to the pool exactly, and a sleep decision taken ahead could be stale at its call. A cheaper sleep test is the same
+  test without the waits: the loop's call goes through a relay that asks, one to six ships ahead, for the ship's slot,
+  its flags and fleet id lines, the fleet's slot, the fleet's id, owner, flags and combat lines, the combat part's
+  count line, the country's slot and its id line. Each stage resolves its ship, fleet and country through the tables
+  at that moment, so it reads only live objects; nothing found in an earlier call is kept.
+- **Proof.** `tests/daily_ship_prefetch_test.cpp` runs the engine's ship loop at its RVA in a fake image, alone and
+  through the relay: the same calls with the same registers and stack, exactly the named lines asked for, nothing read
+  past the list (it ends at a guard page) or from a stale slot. Source mutants: see the commit.
+- **Expected.** Most of the sleep test's 1.3 ms and of the ship's first line: about 1.5 ms a game day.
+
 ## GUI and render preparation, decoded
 
 What the main thread does for the interface and the draw on the canon save, what each part reads and writes, and which

@@ -144,6 +144,10 @@ All three are exact: the numbers are the engine's.
   searching, and lets a fleet in combat read the map's data in place instead of a copy: about 2 ms of a 343 ms day on
   the canon late-game save. Nothing the game computes changes. It needs `combat_skip_empty`; `combat_map_lean = on`
   under `[features]` turns it on.
+- **The daily ship update waits less on memory (`daily_ship_prefetch`, off by default).** Once a game day the game
+  walks every ship and updates it; most of that time is spent waiting for the ship's, its fleet's and its empire's
+  data. The extension now asks for that data a few ships ahead: about 1.5 ms of the day. Nothing the game computes
+  changes. `daily_ship_prefetch = on` under `[features]` turns it on.
 - **A rule asked inside another rule stays remembered.** The AI's caches for game rules, weights and scripted
   triggers lost one of the two answers when the inner one landed in the same slot as the outer one; both are now
   kept. Two tests that failed now and then for reasons of their own (this, and a path cache count that depended on
