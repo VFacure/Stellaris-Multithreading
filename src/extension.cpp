@@ -80,6 +80,7 @@
 #include "engine_task_threads.hpp"
 #include "pass_grain.hpp"
 #include "planet_icon_resources.hpp"
+#include "component_weights.hpp"
 #include "multiplayer_latch.hpp"
 #include "heap_swap.hpp"
 #include "block_guard.hpp"
@@ -148,10 +149,11 @@ static bool calls_redirected=false;
 // The mid-routine AI fixes (ai_mid_fixes.hpp, then ai_build_plan.hpp's two runs after them), then the galaxy
 // map update's run (galaxy_offscreen.hpp), then the strike craft speed's five runs and the skip's one
 // (strike_craft_speed.hpp), then the ship step skip's two runs (ship_step_skip.hpp), then the aura apply skip's two
-// runs (aura_apply_skip.hpp), then the planet icon resources' four runs (planet_icon_resources.hpp), then the spam
-// guard's retry loop runs (spam_guard.hpp): their prepared runs, and whether they are written.
+// runs (aura_apply_skip.hpp), then the planet icon resources' four runs (planet_icon_resources.hpp), then the
+// component weights' three (component_weights.hpp), then the spam guard's retry loop runs (spam_guard.hpp): their
+// prepared runs, and whether they are written.
 static smt::MidHook ai_mid_hooks[9+smt::strike_craft_speed_runs+smt::strike_craft_skip_runs+smt::ship_step_skip_runs+smt::aura_apply_skip_runs+
-                                 smt::planet_icon_resources_runs+smt::spam_loop_capacity];
+                                 smt::planet_icon_resources_runs+smt::component_weights_runs+smt::spam_loop_capacity];
 static std::size_t ai_mid_count=0;
 static bool ai_mid_written=false;
 constexpr std::uint64_t ai_mid_features=smt::ai_colony_ships|smt::ai_construction_ships|smt::ai_boss_threat_floor|smt::ai_opportunist_wars|smt::ai_war_plan_check;
@@ -569,6 +571,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Planet icon resources: the icons' update helper, the icon's resources routine and the four runs inside them.
     if((config.features2&smt::bit(smt::Feature2::planet_icon_resources)) &&
        !smt::planet_icon_resources_routines_match(base,build->planet_icon_resources)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Component weights: the designer's best-component search, the component weight, the parallel-for and the three
+    // runs inside the search.
+    if((config.features2&smt::bit(smt::Feature2::component_weights)) &&
+       !smt::component_weights_routines_match(base,build->component_weights)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     if((config.features&smt::fleet_trace) && !smt::fleet_kernels_match(base,*build)) {
@@ -1352,6 +1360,17 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_planet_icon_resources(base,build->planet_icon_resources);
         smt::MidHookSpec specs[smt::planet_icon_resources_runs];
         const std::size_t runs=smt::planet_icon_resources_specs(base,build->planet_icon_resources,specs);
+        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
+        ai_mid_count+=runs;
+    }
+    if(config.features2&smt::bit(smt::Feature2::component_weights)) {
+        // The ship designer's component weights on the worker pool (started once for every offload), then the
+        // search's three runs, written with the other runs. The main thread is the process's first.
+        smt::set_offload_log(&smt::append_dll_log);
+        smt::start_offload(0);
+        smt::configure_component_weights(base,build->component_weights);
+        smt::MidHookSpec specs[smt::component_weights_runs];
+        const std::size_t runs=smt::component_weights_specs(base,build->component_weights,specs);
         if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
         ai_mid_count+=runs;
     }

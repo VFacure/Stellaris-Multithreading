@@ -92,6 +92,7 @@ int main() {
         check((build->scripted_trigger_cache.evaluate.size!=0)==((build->features2&smt::bit(smt::Feature2::scripted_trigger_cache))!=0),"scripted trigger evaluation iff offered");
         check((build->ai_decisions_weekly.planner.size!=0)==((build->features2&smt::bit(smt::Feature2::ai_decisions_weekly))!=0),"decision planner iff offered");
         check((build->engine_task_threads.spawn.size!=0)==((build->features2&smt::bit(smt::Feature2::engine_task_threads))!=0),"engine task threads iff offered");
+        check((build->component_weights.best.size!=0)==((build->features2&smt::bit(smt::Feature2::component_weights))!=0),"component weights iff offered");
         check((build->pass_grain.split.size!=0)==((build->features2&smt::bit(smt::Feature2::pass_grain))!=0),"pass grain iff offered");
         check((build->strike_craft_speed.update.size!=0)==((build->features2&smt::bit(smt::Feature2::strike_craft_speed))!=0),"strike craft update iff offered");
         check((build->strike_craft_skip.lookup.size!=0)==((build->features2&smt::bit(smt::Feature2::strike_craft_skip))!=0),"strike craft lookup iff offered");

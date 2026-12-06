@@ -11,7 +11,9 @@
 //
 // The stub never uses `call`/`ret` to leave or enter the engine, so a hardware shadow stack sees nothing. It pushes the
 // run's end address where a return address would be and registers unwind data for itself, so a stack walk from inside
-// the handler passes through the stub into the engine routine as if the routine were at the site. A run therefore must
+// the handler passes through the stub into the engine routine as if the routine were at the site. That holds for a walk
+// that unwinds frame by frame (RtlLookupFunctionEntry, RtlVirtualUnwind); RtlCaptureStackBackTrace stops at the stub,
+// whose unwind data is registered at runtime (component_weights.cpp walks the stack itself for this). A run therefore must
 // not move rsp (no push, pop or stack adjustment), which the discovery tool proves. Stubs are never
 // freed: a thread may be about to run one when its site is restored.
 //

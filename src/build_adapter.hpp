@@ -719,6 +719,19 @@ struct EngineTaskThreadsLayout {
     std::uint32_t normal_group=0, count_offset=0, capacity=0;
 };
 
+// Component weights (feature component_weights, second mask word; component_weights.hpp): the ship designer's
+// best-component search, the component weight it calls for each candidate and the engine's parallel-for (all
+// hash-checked); the three runs the mid-routine hooks replace in the search; where they resume (the loop after the
+// fork run, the weight's call or the instruction after it from the serve run, the loop's next instruction or its
+// skip from the check run); and the script profiler's flag. Proven by tools/component_weights.py. Empty when not
+// offered.
+struct ComponentWeightsLayout {
+    Routine best, weight, parallel_for;
+    MidSite fork, serve, check;
+    std::uintptr_t fork_resume=0, weight_call=0, after_call=0, check_next=0, check_skip=0;
+    std::uintptr_t profiler_flag_global_rva=0;
+};
+
 // Pass grain (feature pass_grain, second mask word; pass_grain.hpp): the engine's range split and its task wait,
 // both hooked at their entry, and the split's call sites whose descriptor goes to code that sizes its tasks by the
 // thread count (each a 5-byte call; RVAs of the call). Proven by tools/pass_grain.py. Empty when not offered.
@@ -832,6 +845,8 @@ struct BuildAdapter {
     AiDecisionsLayout ai_decisions_weekly;
     // Engine task threads (EngineTaskThreadsLayout above).
     EngineTaskThreadsLayout engine_task_threads;
+    // Component weights (ComponentWeightsLayout above).
+    ComponentWeightsLayout component_weights;
     // Pass grain (PassGrainLayout above).
     PassGrainLayout pass_grain;
     // Strike craft skip (feature strike_craft_skip, second mask word; strike_craft_speed.hpp).

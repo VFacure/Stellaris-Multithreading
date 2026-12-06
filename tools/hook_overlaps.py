@@ -34,7 +34,7 @@ QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "perfor
 OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "combat_capture", "phase_clock"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
-EVIDENCE_GATED = {"strike_craft_skip", "piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "pass_grain", "fleet_prefetch"}
+EVIDENCE_GATED = {"strike_craft_skip", "piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "component_weights", "pass_grain", "fleet_prefetch"}
 # Off in a fresh install by the 1.4 release decision (feature_names.hpp, release_off_features).
 RELEASE_OFF = {"piece_projects", "research_split", "piece_diplomacy"}
 # What profile_only starts (feature_names.hpp, profile_features): the measurement alone. With nothing else on, the race
@@ -202,6 +202,10 @@ WRITES: list[tuple[str, str, int | None]] = [
     ("planet_icon_resources", "planet_icon_resources.end", None),
     ("planet_icon_resources", "planet_icon_resources.serve", None),
     ("planet_icon_resources", "planet_icon_resources.check", None),
+    # The component weights' runs in the ship designer's best-component search (component_weights.hpp).
+    ("component_weights", "component_weights.fork", None),
+    ("component_weights", "component_weights.serve", None),
+    ("component_weights", "component_weights.check", None),
     # The spam guard's retry loop runs (tools/spam_loops.py).
     ("spam_guard", "spam_guard.loops[*]", None),
     # The modifier links' run before the link pass's loop (the engine race guards, always on).

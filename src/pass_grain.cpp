@@ -1,7 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include <tlhelp32.h>
 #include "pass_grain.hpp"
+#include "first_thread.hpp"
 #include "dll_files.hpp"
 #include "engine_caller.hpp"
 #include "feature_activity.hpp"
@@ -70,30 +70,6 @@ bool on_main_thread() noexcept {
 
 bool proven(std::uintptr_t return_address) noexcept {
     return std::binary_search(allowed, allowed + allowed_count, return_address);
-}
-
-// The process's first thread: the one the game loop runs on (its WinMain).
-DWORD first_thread() noexcept {
-    const DWORD process = GetCurrentProcessId();
-    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
-    if (snapshot == INVALID_HANDLE_VALUE) return 0;
-    THREADENTRY32 entry{};
-    entry.dwSize = sizeof entry;
-    DWORD best = 0;
-    ULONGLONG earliest = ~0ull;
-    for (BOOL more = Thread32First(snapshot, &entry); more; more = Thread32Next(snapshot, &entry)) {
-        if (entry.th32OwnerProcessID != process) continue;
-        HANDLE thread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ThreadID);
-        if (!thread) continue;
-        FILETIME created{}, exited{}, kernel{}, user{};
-        if (GetThreadTimes(thread, &created, &exited, &kernel, &user)) {
-            const ULONGLONG at = (static_cast<ULONGLONG>(created.dwHighDateTime) << 32) | created.dwLowDateTime;
-            if (at < earliest) { earliest = at; best = entry.th32ThreadID; }
-        }
-        CloseHandle(thread);
-    }
-    CloseHandle(snapshot);
-    return best;
 }
 
 // The routine a return address lies in, as an RVA: the primary entry of its unwind chain. The call site (return
@@ -189,7 +165,7 @@ void configure_pass_grain(unsigned char* base, const PassGrainLayout& layout, Pa
     LARGE_INTEGER frequency{};
     QueryPerformanceFrequency(&frequency);
     ms_per_tick = frequency.QuadPart ? 1000.0 / static_cast<double>(frequency.QuadPart) : 0;
-    main_thread.store(thread ? thread : first_thread(), std::memory_order_relaxed);
+    main_thread.store(thread ? thread : process_first_thread(), std::memory_order_relaxed);
 }
 
 void* engine_split_entry(void* out, std::int32_t begin, std::int32_t end, std::int32_t mode, void* unused,

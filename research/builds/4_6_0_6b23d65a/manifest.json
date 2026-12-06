@@ -1776,6 +1776,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Second mask word, bit 57. The micro update (0x2ee400) runs two serial loops over every fleet on the main thread: its third loop calls the per-fleet micro step (0xd75af0) at 0x2ee9e8, and the movement routine (0xf4cec0) calls the movement apply (0xf4f4a0) for every fleet's movement record at 0xf4d0b8. Both calls go through a relay that keeps every argument register and the stack, asks for the lines the routine reads a few fleets ahead (the record's fleet, flags, ship counts, kind and owner; the fleet's id, combat part, orders and flags) and jumps to the routine. Prefetches change no memory, so the loops run as the engine's. Off by default until its first bench. Proof: tests/fleet_prefetch_test.cpp, discovery: tools/fleet_prefetch.py."
+    },
+    "component_weights": {
+      "bit": 288230376151711744,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 58. The same three runs in the best-component search (0xe54680) around the component weight (0x7214e0), the parallel-for (0x1cfac90) and the profiler's flag (0x3382023); the routines' instructions are the same as on 4.6.1. Off by default until its first bench. Proof: tests/component_weights_test.cpp, discovery: tools/component_weights.py."
     }
   },
   "defines": {
@@ -47968,5 +47974,204 @@
       "ai_build_plan_skip"
     ],
     "note": "The stable release's fixed feature set on this build: the canon bench's settings of run I (BENCH_2368, 2026-12-05, 348.4 ms a game day), less the features cut since (frame_day_batch, alloc_cache, pop_jobs_node_batch, flag_expiry_skip, opinion_cache, pop_jobs_single_pass, income_target_rounds, fleet_intel_cache). The stable start (SMT_InitializeStable) starts exactly these and reads no settings file."
+  },
+  "component_weights": {
+    "note": "The ship designer's best-component search (best), the component weight it asks per candidate (weight), the three runs its mid-routine hooks replace, where they resume, the script profiler's flag and the engine's parallel-for. Proven by tools/component_weights.py.",
+    "best": {
+      "rva": "0xe54680",
+      "size": 2009,
+      "sha256": "46d4ba5a9e30f251fa35f0494fa9b1cf5f25db9f93bfa2cde42b133dcefe91c3",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x39",
+          "target": "0x333f3d8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xcd",
+          "target": "0x2ac2988"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x100",
+          "target": "0x2ac2988"
+        },
+        {
+          "kind": "call",
+          "offset": "0x107",
+          "target": "0x1d6a990"
+        },
+        {
+          "kind": "call",
+          "offset": "0x16e",
+          "target": "0x21dafd0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1ba",
+          "target": "0x7214e0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1e9",
+          "target": "0x5e1220"
+        },
+        {
+          "kind": "call",
+          "offset": "0x203",
+          "target": "0x5e12c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x372",
+          "target": "0x21dd480"
+        },
+        {
+          "kind": "call",
+          "offset": "0x3cf",
+          "target": "0x71f580"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x3fd",
+          "target": "0x337d5f0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x404",
+          "target": "0x337d600"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x4b1",
+          "target": "0x337d5f8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x53f",
+          "target": "0x337d5e8"
+        }
+      ]
+    },
+    "weight": {
+      "rva": "0x7214e0",
+      "size": 417,
+      "sha256": "a3c52013d17b9e2497d07b5aa5f379d68d9e668565bad3cfb95a41bb18610d22",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x34",
+          "target": "0x3382023"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x58",
+          "target": "0x2548bd8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x65",
+          "target": "0x2548be0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x90",
+          "target": "0x21da170"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xa5",
+          "target": "0x256b5d8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xaf",
+          "target": "0x256b5e8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xba",
+          "target": "0x256b5ea"
+        },
+        {
+          "kind": "call",
+          "offset": "0xe8",
+          "target": "0x1ce2220"
+        },
+        {
+          "kind": "call",
+          "offset": "0xf9",
+          "target": "0x173a80"
+        },
+        {
+          "kind": "call",
+          "offset": "0x106",
+          "target": "0x21da170"
+        },
+        {
+          "kind": "call",
+          "offset": "0x11b",
+          "target": "0x1cf0750"
+        },
+        {
+          "kind": "call",
+          "offset": "0x12b",
+          "target": "0x173f50"
+        },
+        {
+          "kind": "call",
+          "offset": "0x142",
+          "target": "0x1d1c5d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x15c",
+          "target": "0x1d1c5d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x16e",
+          "target": "0x3d7640"
+        },
+        {
+          "kind": "call",
+          "offset": "0x17c",
+          "target": "0x3dfc80"
+        }
+      ]
+    },
+    "parallel_for": {
+      "rva": "0x1cfac90",
+      "size": 532,
+      "sha256": "eebe92db0210c11a9373ac22ab2defcc30eac78d458e9895f75fff9c3d085c4b"
+    },
+    "shape": {
+      "best": "9b7f3b418fa0e33a21eecb371767ea64b635e7e47517228abdac09685beccfe1",
+      "weight": "5750d519c3a6afae798e72c6d7e0addb7ffe1efcfb6f79a14d2dc7fdab8d47a4"
+    },
+    "profiler_flag_global": "0x3382023",
+    "weight_block": "0x3d7640",
+    "scope_header": "0x88",
+    "fork": {
+      "site": "0xe54808",
+      "length": 14,
+      "original": "488b9db8000000488bb5b0000000"
+    },
+    "serve": {
+      "site": "0xe5482f",
+      "length": 11,
+      "original": "4c8b24c8498bcc4c896530"
+    },
+    "check": {
+      "site": "0xe5483f",
+      "length": 11,
+      "original": "48837d20000f8ed0050000"
+    },
+    "fork_resume": "0xe54816",
+    "weight_call": "0xe5483a",
+    "after_call": "0xe5483f",
+    "check_next": "0xe5484a",
+    "check_skip": "0xe54e1a"
   }
 }

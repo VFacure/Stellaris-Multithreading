@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, pass_grain=2**56, strike_craft_skip=2**55, fleet_prefetch=2**57)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, fleet_prefetch=2**57)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -1739,6 +1739,43 @@ def engine_task_threads_literal(manifest, mask):
             f'{d["normal_group"]},{d["count_offset"]},{d["capacity"]}}}')
 
 
+# Component weights (src/component_weights.hpp); tools/component_weights.py proves every value.
+COMPONENT_RUNS = ('fork', 'serve', 'check')
+COMPONENT_POINTS = ('fork_resume', 'weight_call', 'after_call', 'check_next', 'check_skip')
+
+
+def check_component_weights(build, s):
+    name = f'{build}.component_weights'
+    for key in ('best', 'weight'):
+        check_routine(f'{name}.{key}', s[key])
+    hexnum(s['parallel_for']['rva'], f'{name}.parallel_for.rva')
+    if not isinstance(s['parallel_for']['size'], int) or not re.fullmatch(r'[0-9a-f]{64}', s['parallel_for']['sha256']):
+        raise SystemExit(f'{name}.parallel_for: a size and a sha256')
+    for key in COMPONENT_POINTS + ('profiler_flag_global',):
+        hexnum(s[key], f'{name}.{key}')
+    start, size = int(s['best']['rva'], 16), s['best']['size']
+    for key in COMPONENT_RUNS:
+        site, original = hexnum(s[key]['site'], f'{name}.{key}.site'), bytes.fromhex(s[key]['original'])
+        if s[key]['length'] != len(original) or not 5 <= len(original) <= 16 or \
+                not start <= site <= start + size - len(original):
+            raise SystemExit(f'{name}.{key}: 5 to 16 reviewed bytes inside the search')
+
+
+def component_weights_literal(manifest, mask):
+    if not mask & FEATURES['component_weights']:
+        return '{}'
+    s = manifest['component_weights']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+
+    def run(key):
+        original = bytes.fromhex(s[key]['original'])
+        return ('{' + routine(s['best']) + f',{s[key]["site"]},{len(original)},{{' +
+                ','.join(f'0x{b:02x}' for b in original) + '}}')
+    return ('{' + ','.join([routine(s['best']), routine(s['weight']), routine(s['parallel_for'])] +
+                           [run(k) for k in COMPONENT_RUNS] + [s[k] for k in COMPONENT_POINTS] +
+                           [s['profiler_flag_global']]) + '}')
+
+
 # Pass grain: the range split and the task wait (hooked), and the split's call sites proven to size their tasks by the
 # thread count; tools/pass_grain.py proves them.
 def check_pass_grain(build, d):
@@ -2700,6 +2737,10 @@ def load(path):
         check_engine_task_threads(build, manifest['engine_task_threads'])
     elif 'engine_task_threads' in manifest:
         raise SystemExit(f'{build}: engine task threads data present while the feature is not qualified')
+    if mask & FEATURES['component_weights']:
+        check_component_weights(build, manifest['component_weights'])
+    elif 'component_weights' in manifest:
+        raise SystemExit(f'{build}: component weights data present while the feature is not qualified')
     if mask & FEATURES['pass_grain']:
         check_pass_grain(build, manifest['pass_grain'])
     elif 'pass_grain' in manifest:
@@ -2977,6 +3018,7 @@ def adapter_header(manifest, mask):
               f'    {phase_map},',
               f'    {ai_decisions_literal(manifest, mask)},',
               f'    {engine_task_threads_literal(manifest, mask)},',
+              f'    {component_weights_literal(manifest, mask)},',
               f'    {grain},',
               f'    {strike_craft_skip_literal(manifest, mask)},',
               f'    {fleet_prefetch_literal(manifest, mask)}',

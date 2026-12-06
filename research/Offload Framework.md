@@ -341,7 +341,7 @@ phase clock's first run replaces these figures.
 | 6 | `CCountry::DailyUpdate` pieces that only read | Items, behind the write fence | 5 to 8 | The country split and the safety net already carry messages, script and random draws |
 | 7 | The per-ship target check (`0xdb578c`) and the aura dispatcher's apply (`0xeac510`) | Items | 5 to 10 | The capture named in `research/Combat Threads.md` |
 | 8 | The monthly colony job pass (`0xf686c0`) | Items | 3 to 5 | Per planet; the AI's already runs weekly |
-| 9 | Script triggers at a call site that only reads | Items, with the check per call site | 10 to 20 | The script watch names the hot call sites |
+| 9 | Script triggers at a call site that only reads. **Ranked, and `component_weights` built for the hottest** (*Script triggers at a call site that only reads*): serial triggers are 12.7 ms a day in run I, spread over askers of 1 to 3 ms | Items, with the check per call site | 3 to 10 | Bench `component_weights` against run I |
 | 10 | The passes' tails: the main thread waits 84 ms a day for the workers' last tasks in run I, 28 of them in the strike craft pass (4 in run H). **Decoded, and `pass_grain` built** (*The passes' tails, decoded*) | Items, a finer split | up to 25 | Bench `pass_grain`: its line compares the wait per pass on the engine's chunks and on finer ones |
 
 ## The rest of the micro update, decoded
@@ -1061,3 +1061,102 @@ Feature `pass_grain` (second word, bit 56; `src/pass_grain.hpp`, `tools/pass_gra
     hardware threads less two), and the same line measures it.
 - **Estimate.** Up to about 25 ms a day: the strike craft pass's 28, plus 2 to 4 over the other passes it reaches
   (`0xf57dd0`, `0xf57b90`, `0x3476f0`). The control days keep a quarter of the old wait.
+
+## Script triggers at a call site that only reads (run I)
+
+Where the main thread's script time goes in run I, which call site's triggers can leave it, and the offload built for
+the hottest one. Source: the captures of runs G, H, I and L (every thread), the instructions of 4.6.1 and 4.6.0. The
+scripts are in `research/private/m119/` (`classes461.py`, `sites.py`, `owners.py`, `subtree.py`, `workers.py`).
+
+**Result.**
+- **Script is 28.6 ms a game day of run I's main thread (8.4%), and the serial trigger time is 12.7 of it.** Effects
+  outside every engine pass are 6.7, triggers already inside engine passes 7.2, and stacks cut before their asker 1.6.
+  So this item can free at most about 12 ms a day, the low end of its estimate.
+- **No call site holds much of it.** Booked to the engine work that asks (through the trigger machinery: the evaluate
+  wrapper, composite triggers, weight blocks, script values), the largest owners are each 1 to 3 ms a day.
+- **The hottest single call site is the ship designer's best-component search** (4.6.1 `0xe56130`): 4.0 ms a day in
+  run I, 4.1 in G and 13.6 in L, all serial, 88% of it at one call, each candidate's `ai_weight`. Its cost comes in
+  bursts: AIs redesign ships on their own day of the month, and every finished research re-ranks a country's
+  components.
+- **Its triggers only read, and the engine already runs them on its workers.** The AI update calls the same designer,
+  search and weight on the engine's workers (runs I and L: `0xe56130` under `0xcc5780`, under the AI dispatcher). With the
+  script profiler off, the weight and the weight block write nothing but their result.
+- **Built: `component_weights`** (second word, bit 58, off until its bench). The weights of the search's candidates
+  are computed on the worker pool before its loop, and the loop takes them from that pass.
+
+**Serial trigger time by owner** (ms a game day on the main thread; run I, with G and L for comparison):
+
+| Owner | I | G | L |
+|---|---:|---:|---:|
+| Tech alternatives: `technology.potential`, the tech weights, the swaps (`0x8f9a70`) | 2.75 | 2.58 | 1.89 |
+| The ship designer's component weights (`0x7e0310`) | 2.27 | 2.68 | 3.04 |
+| The country pulse events' triggers (`0xa77770`) | 1.52 | 0.89 | 0.28 |
+| The monthly colony job pass: `army_type.potential` and others (`0xf686c0`) | 1.20 | 0.59 | 0.94 |
+| Opinion modifiers (`0x77af00`) | 0.76 | 0.10 | 0.28 |
+| Event triggers (script/events) | 0.71 | 0.72 | 0.55 |
+| Game rules (`CGameRules::Evaluate`, `0x627f70`) | 0.63 | 1.63 | 1.27 |
+| Everything else | under 0.6 each | | |
+
+The tech alternatives' row includes the component weights asked when research completes (`0x811890` calls the same
+search), so the search's own figures above are the cleaner measure of that call site.
+
+### The search, decoded
+
+- **The weight** (4.6.1 `0x722980`, 4.6.0 `0x7214e0`) takes a component template, an out value and a scope. When the
+  script profiler's flag (`0x338e1e3`, `0x3382023`) is clear, it goes straight to the template's `ai_weight` block (`+0x860`)
+  and evaluates it with the weight block routine the AI weight cache already hooks: the block writes its base into the
+  out value and lets each modifier (a trigger and a factor) scale it. Only the profiler's path writes anything else.
+- **The search** (`0xe56130`, `0xe54680`) takes a list of candidates (`+0x50`, `+0x5c` of them) and the designer's scope.
+  For each candidate it asks the weight into its frame (`[rbp + 0x20]`), skips the candidate when the weight is not
+  positive, checks the rest (valid for the country, not forbidden, its power and cost) and keeps the best score. Nothing
+  in the loop writes the list, the candidates or the scope.
+- Both routines are the same instruction for instruction on 4.6.0 and 4.6.1.
+
+### The offload: `component_weights`
+
+Feature `component_weights` (second word, bit 58; `src/component_weights.hpp`, `tools/component_weights.py`,
+`tests/component_weights_test.cpp`). Off by default until its bench.
+
+- **The runs.** Three mid-routine hooks in the search:
+  - the fork, before the loop: one offloaded pass computes the weight of each distinct candidate on the workers, with the
+    search's scope, while the main thread waits;
+  - the serve, before the weight's call: a candidate with a usable result takes it and skips the call;
+  - the check, after the call: on engine-checked passes the engine's weight is compared with the pass's.
+- **The rule that keeps a pass valid.** The workers run while the main thread waits. Between the fork and the loop's last
+  call the main thread runs only the search's own checks of earlier candidates. A served candidate must be the one the
+  pass computed at that index of the same list, in the same call of the search. `tools/component_weights.py` proves that
+  every call reaches the loop through the fork.
+- **What keeps the workers' evaluation to reads.**
+  - A pass is forked only on the game's main thread, and never on a stack that holds the engine's parallel-for. The AI
+    update and the ship passes run there, and the engine's workers would be busy beside it.
+  - The feature finds the parallel-for by unwinding the stack frame by frame. `RtlCaptureStackBackTrace` stops at the
+    mid-routine hook's own stub, whose unwind data is registered at runtime, so it never sees the engine's frames above
+    it. The test found this. A frame without unwind data, or a stack deeper than the walk, counts as inside.
+  - Never with the profiler's flag set.
+  - Each distinct candidate is one item, so no two workers evaluate the same weight block at once.
+  - The workers share the search's scope object: its header (the bytes the AI weight cache's key reads) is compared after
+    every pass, and a change ends the feature.
+- **The checks.** The framework computes checked passes both ways and compares them. On engine-checked passes (the first
+  32, then one in 32) nothing is served: the engine computes every weight and each is compared with the pass's. A
+  difference ends the feature for the session, with a log line.
+- **What the log shows.** The activity line counts the weights served, the passes, the weights computed, the engine
+  weights checked equal, and the searches left to the engine: on another thread, inside an engine pass, or not offloaded
+  (the profiler on, fewer than eight distinct candidates, or the framework's refusal). The offload line gives the main
+  thread's time in the passes per game day.
+- **Proof.** `tests/component_weights_test.cpp` runs the engine's search and weight, with their own unwind data, over a
+  model designer, alone and behind the hooks. Every search must be the same in these cases:
+  - serving every pass, and every pass engine-checked;
+  - duplicates, a short list that keeps the last search's candidates while their weights change, and a list
+    reordered inside the loop;
+  - the search on another thread, inside a stand-in for the parallel-for, and with the profiler on;
+  - under sabotage: a check that changes a later candidate's weight inside the loop, and a weight that writes the scope.
+- **Gain.** For its bench. The weights are 88% of the search: on run I's capture that is 3.5 ms a day, on run L's 12.2.
+  With eight hardware threads the main thread keeps its own share of a pass and waits for the last weight, so the
+  estimate is 3 to 10 ms a game day. The bench year replaces it.
+
+### What is next for scripts
+
+- The tech alternatives (`0x8fe530`) are the next largest: a scan of an area's techs with their `potential` triggers,
+  then random draws and writes to the country's lists. The scan's triggers are the same kind of work as the weights. They
+  need the scan split from the draws: the draws use the shared random generator, and the lists are the country's own.
+- The other owners are each under about 1.5 ms a day of serial trigger time on this save.

@@ -264,6 +264,10 @@ enum class Feature2 : std::uint64_t {
     // engine-checked passes compare each decision with the engine's update (strike_craft_speed.hpp). Needs
     // strike_craft_speed. Off until its first bench.
     strike_craft_skip = 1ull<<55,
+    // The ship designer's component weights (each candidate's ai_weight: script triggers and factors at a call site
+    // that only reads) are computed on the worker pool before its search's loop, which takes them from that pass;
+    // engine-checked passes compare every weight with the engine's (component_weights.hpp). Off until its bench.
+    component_weights = 1ull<<58,
     // The engine's parallel passes hand out their items in finer chunks: every split of a range from a call site
     // proven to size its tasks by the thread count gives each task 16 claims instead of one to seven, so a run of
     // costly items no longer keeps the threads that finished first waiting; the main thread's wait is timed per
@@ -275,7 +279,7 @@ enum class Feature2 : std::uint64_t {
     // no memory. Off until its first bench.
     fleet_prefetch = 1ull<<57 };
 constexpr std::uint64_t bit(Feature2 feature) noexcept { return static_cast<std::uint64_t>(feature); }
-constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::piece_research)|bit(Feature2::piece_projects)|bit(Feature2::piece_diplomacy)|bit(Feature2::piece_detection)|bit(Feature2::ships_monthly)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days)|bit(Feature2::route_line_throttle)|bit(Feature2::save_split)|bit(Feature2::freed_block_guard)|bit(Feature2::spam_guard)|bit(Feature2::script_watch)|bit(Feature2::fleet_ceiling)|bit(Feature2::fleet_hibernate)|bit(Feature2::lod_cold_regions)|bit(Feature2::combat_capture)|bit(Feature2::resource_table_memo)|bit(Feature2::modifier_scan)|bit(Feature2::map_end_guard)|bit(Feature2::isqrt_exact)|bit(Feature2::asset_read_ahead)|bit(Feature2::war_front_cadence)|bit(Feature2::phase_clock)|bit(Feature2::ai_decisions_weekly)|bit(Feature2::strike_craft_speed)|bit(Feature2::ship_step_skip)|bit(Feature2::aura_apply_skip)|bit(Feature2::planet_icon_resources)|bit(Feature2::engine_task_threads)|bit(Feature2::strike_craft_skip)|bit(Feature2::pass_grain)|bit(Feature2::fleet_prefetch);
+constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::piece_research)|bit(Feature2::piece_projects)|bit(Feature2::piece_diplomacy)|bit(Feature2::piece_detection)|bit(Feature2::ships_monthly)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days)|bit(Feature2::route_line_throttle)|bit(Feature2::save_split)|bit(Feature2::freed_block_guard)|bit(Feature2::spam_guard)|bit(Feature2::script_watch)|bit(Feature2::fleet_ceiling)|bit(Feature2::fleet_hibernate)|bit(Feature2::lod_cold_regions)|bit(Feature2::combat_capture)|bit(Feature2::resource_table_memo)|bit(Feature2::modifier_scan)|bit(Feature2::map_end_guard)|bit(Feature2::isqrt_exact)|bit(Feature2::asset_read_ahead)|bit(Feature2::war_front_cadence)|bit(Feature2::phase_clock)|bit(Feature2::ai_decisions_weekly)|bit(Feature2::strike_craft_speed)|bit(Feature2::ship_step_skip)|bit(Feature2::aura_apply_skip)|bit(Feature2::planet_icon_resources)|bit(Feature2::engine_task_threads)|bit(Feature2::strike_craft_skip)|bit(Feature2::component_weights)|bit(Feature2::pass_grain)|bit(Feature2::fleet_prefetch);
 
 // Both words as one value: what the settings file, the installer and the injector pass around. A first-word bit or mask
 // converts by itself, and so does a Feature2.

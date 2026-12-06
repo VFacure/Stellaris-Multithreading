@@ -104,6 +104,14 @@ All three are exact: the numbers are the engine's.
   engine's own count, because the engine already starts at least three workers there. `engine_task_threads = off`
   under `[features]` turns it off.
 
+- **The ship designer's component weights can be computed on the idle cores (`component_weights`, off until its
+  bench).** When an AI designs ships, and when any country finishes a research, the game ranks every candidate
+  component for each slot by its `ai_weight`: script triggers and factors from the game and its mods. On the canon
+  save that search holds 4 to 14 ms of the main thread a game day, in bursts. With this on, the weights are computed
+  on the worker pool right before the search's loop, and the loop takes them from there. The choices stay the
+  engine's: the first searches, and one in 32 after them, let the engine compute every weight and compare, and any
+  difference turns the feature off for the session with a line in `stellaris_mt.log`. `component_weights = on`
+  under `[features]` turns it on.
 - **The engine's parallel passes can hand out their items in finer chunks (`pass_grain`, off until its bench).**
   Each pass hands out its items to the threads from one shared counter, in claims of one to seven per thread.
   In the strike craft pass that is 1,250 craft at a time, and on the canon save the main thread waited 28 ms a
