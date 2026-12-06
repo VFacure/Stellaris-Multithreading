@@ -167,6 +167,11 @@ All three are exact: the numbers are the engine's.
   fetch that definition again. The extension now stores the mark only when it is not set yet. The memory ends exactly as
   before. On the canon late-game save this is expected to shorten the modifier update's wait by up to about 1 ms of a
   game day; its benchmark decides. `modifier_mark_once = on` under `[features]` turns it on.
+- **The micro update's last fleet loop waits less on memory (`fleet_loop5_prefetch`, off by default).** Ten times a
+  game day the game walks every fleet a fifth time to look it up in its map of fleets in combat, and the main thread
+  waited about 2.3 ms a game day finding each fleet in the fleet table on the canon late-game save. The extension now
+  asks for the next fleets' data ahead. It works alone or with `combat_map_lean`, which uses the same call. Nothing
+  the game computes changes. `fleet_loop5_prefetch = on` under `[features]` turns it on.
 - **A rule asked inside another rule stays remembered.** The AI's caches for game rules, weights and scripted
   triggers lost one of the two answers when the inner one landed in the same slot as the outer one; both are now
   kept. Two tests that failed now and then for reasons of their own (this, and a path cache count that depended on

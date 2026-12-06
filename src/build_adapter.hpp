@@ -781,6 +781,15 @@ constexpr std::size_t modifier_mark_capacity=8;
 struct ModifierMarkSite { Routine routine; std::uintptr_t site=0; std::uint8_t sib=0; };
 struct ModifierMarkLayout { ModifierMarkSite sites[modifier_mark_capacity]; std::size_t count=0; };
 
+// Fleet loop 5 prefetch (feature fleet_loop5_prefetch, second mask word; fleet_loop5_prefetch.hpp): the micro update
+// (hash-checked), its fifth loop's call of the combat map's lookup with the call's target (the site combat_map_lean
+// also redirects), and the fleet list and table the loop reads. tools/fleet_loop5_prefetch.py proves every value.
+// Empty when not offered.
+struct FleetLoop5PrefetchLayout {
+    Routine micro;
+    std::uintptr_t lookup_call=0, lookup_target=0, fleet_list_global_rva=0, fleet_table_global_rva=0;
+};
+
 // Hangar refill (feature hangar_refill, second mask word, on ship_step_skip; ship_step_skip.hpp): the hangar update
 // the per-ship step calls for every hangar and the capacity it asks (hash-checked), and the step's call of the update.
 // tools/hangar_refill.py proves every value. Empty when not offered.
@@ -976,6 +985,8 @@ struct BuildAdapter {
     StrikeCraftPrefetchLayout strike_craft_prefetch;
     // Modifier mark once (ModifierMarkLayout above).
     ModifierMarkLayout modifier_mark_once;
+    // Fleet loop 5 prefetch (FleetLoop5PrefetchLayout above).
+    FleetLoop5PrefetchLayout fleet_loop5_prefetch;
     // The stable release's fixed feature set for this build (the manifest's `stable` list; both words zero when the
     // build has none): what SMT_InitializeStable starts, with no settings file. Last, after every feature's layout.
     std::uint64_t stable_features=0, stable_features2=0;

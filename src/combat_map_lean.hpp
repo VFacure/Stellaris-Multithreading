@@ -49,8 +49,10 @@ bool combat_map_lean_routines_match(const unsigned char* base, const CombatMapLe
 void configure_combat_map_lean(unsigned char* base, const CombatMapLeanLayout& layout) noexcept;
 constexpr std::size_t combat_map_lean_sites = 2;
 // Prepares the two call redirects into `out`; written with the other redirects. 0 on failure.
+// `through`, when not null, is what the lookup call is redirected to instead of this feature's lookup: the fifth
+// loop's read-ahead relay (fleet_loop5_prefetch.hpp), which then jumps to this feature's lookup. One write either way.
 std::size_t prepare_combat_map_lean(unsigned char* base, const CombatMapLeanLayout& layout,
-                                    CallRedirect (&out)[combat_map_lean_sites]) noexcept;
+                                    CallRedirect (&out)[combat_map_lean_sites], const void* through = nullptr) noexcept;
 
 // Since start-up (the activity line and the tests). Written by the main thread only.
 struct CombatMapLeanTotals {

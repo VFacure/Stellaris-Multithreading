@@ -1844,6 +1844,49 @@ What the strike craft pass's per-item loop waits on in run O (1.4.8), and the re
 - **The trade.** The relay costs tens of nanoseconds an item against about 57 ns of waiting it can hide, so its
   bench decides; under 0.5 ms a day it is cut.
 
+## The micro update outside strike craft (run O)
+
+What the micro update spends on the main thread outside the strike craft pass in run O (1.4.8), ranked by what an
+exact change can take. Source: run O's capture (`research/private/b80/split_O.md` for the parts, instants for the
+pass bodies), run M's for the comparison, and the instructions of 4.6.1 and 4.6.0. The scripts are in
+`research/private/c163/` (`body_leaves_run.py`).
+
+**Why the context lookup rose from 1.2 to 3.2 ms a day.** Every sample of the lookup (`0x3516c0`) sits on one
+instruction, right after its probe loop's `jbe` (`0x351742`): 9 samples in run M, 26 in run O, on the same save. So
+each probe costs more; there is no more work. Between the two runs the fleet loops' only new read-ahead is
+`micro_prefetch`, on in run O and off in run M. Its fourth-loop read-ahead (eight ships ahead and their fleets) runs
+between the third loop's inserts into the map and the fifth loop's lookups, and plausibly evicts the slot lines the
+inserts had warmed. The third loop's combat context fell from 8.4 to 6.6 ms as the fifth rose. `combat_map_lean`
+(1.4.9) answers a fleet the map never saw without probing, so run P should show the lookup fall back. If it does not,
+`micro_prefetch`'s fourth-loop distance is the next thing to try.
+
+| Part | ms a day, main thread | What an exact change can take |
+|---|---:|---|
+| The fifth loop's own reads | about 2.3 serial | **Built: `fleet_loop5_prefetch`** (below): the fleet's table slot and id line, read ahead |
+| The fifth loop's context lookup | 3.2 | `combat_map_lean` (1.4.9) |
+| Fleet movement | 13.8 | Mostly the main thread's share of the movement passes. Their body `0xf5d860` (25.6 ms of thread time) holds 33 samples on the sine series' division (`fixed_sine`, 1.4.9) and about 70 on pointer-chase loads (a ship's `+0xa28`, the fleet's `+0xeb0`, the alive test at `+0xae0`): a read-ahead there reaches the main thread at about its share, near 0.7 ms |
+| Auras | 6.0 | Their body `0xeb0360` (9.5 ms of thread time) holds 34 of 76 samples on a table slot and the object's `+0x9dc`: a read-ahead near 0.5 ms |
+| The third loop's combat context and micro step | 6.6 and 5.6 | Serial; `fleet_prefetch` serves its step call; not decoded further here |
+| The first loop's engagements | 3.7 | `micro_prefetch` serves it |
+| Frames in the tick | 6.7 | What the player sees |
+
+**Built: `fleet_loop5_prefetch`** (second word, bit 13; `src/fleet_loop5_prefetch.cpp`,
+`tools/fleet_loop5_prefetch.py`, `tests/fleet_loop5_prefetch_test.cpp`; off until its bench).
+- **What it reads ahead.** The fifth loop walks the fleet id list with its place in r15 and its count in r12, finds
+  each fleet in the fleet table (its slot, then its id at +0x30), and calls the combat map's lookup (4.6.1
+  `0x2ef582`). Through a relay at that call, it asks for the slot two fleets ahead and the id line one fleet ahead,
+  checked by its id as the loop checks it.
+- **One write shared with `combat_map_lean`.** The call is the one `combat_map_lean` redirects. The site holds one
+  redirect, its target fixed from both settings before anything is written: `combat_map_lean`'s lookup alone, the
+  relay then the engine's lookup, or the relay then `combat_map_lean`'s lookup. So the order the two install in
+  cannot change the final jump.
+- **The overlap check knows the pair.** `tools/hook_overlaps.py` lists the pair in `CHAINED_WRITES`, so any third
+  feature writing that site is still reported.
+- **The proof.** `tools/fleet_loop5_prefetch.py` proves on both builds the micro update's shape, the loop's lines,
+  that it reads the same list and table as `fleet_prefetch`, that the call is `combat_map_lean`'s, and that nothing in
+  the loop body writes r15 or r12 but its step (271 instructions). The test runs the real call site in all four
+  settings and both orders.
+
 ## The modifier flush's wait, and the definitions' mark (run O)
 
 What the main thread waits on in the modifier flush, what would shorten it, and where the daily helper passes' time

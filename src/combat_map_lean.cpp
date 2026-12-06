@@ -82,9 +82,9 @@ void configure_combat_map_lean(unsigned char* base, const CombatMapLeanLayout& l
 }
 
 std::size_t prepare_combat_map_lean(unsigned char* base, const CombatMapLeanLayout& l,
-                                    CallRedirect (&out)[combat_map_lean_sites]) noexcept {
+                                    CallRedirect (&out)[combat_map_lean_sites], const void* through) noexcept {
     const DirectCallTarget targets[combat_map_lean_sites] = {
-        {base + l.lookup_call, base + l.lookup_target, reinterpret_cast<const void*>(&smt_combat_map_lookup)},
+        {base + l.lookup_call, base + l.lookup_target, through ? through : reinterpret_cast<const void*>(&smt_combat_map_lookup)},
         {base + l.missile_call, base + l.missile_target, reinterpret_cast<const void*>(&smt_combat_map_missile_relay)}};
     return prepare_direct_call_redirects(targets, combat_map_lean_sites, out) ? combat_map_lean_sites : 0;
 }

@@ -105,6 +105,7 @@ int main() {
         check((build->fleet_prefetch.apply.size!=0)==((build->features2&smt::bit(smt::Feature2::fleet_prefetch))!=0),"fleet prefetch apply iff offered");
         check((build->micro_prefetch.micro.size!=0)==((build->features2&smt::bit(smt::Feature2::micro_prefetch))!=0),"micro prefetch iff offered");
         check((build->daily_ship_prefetch.day.size!=0)==((build->features2&smt::bit(smt::Feature2::daily_ship_prefetch))!=0),"daily ship prefetch iff offered");
+        check((build->fleet_loop5_prefetch.micro.size!=0)==((build->features2&smt::bit(smt::Feature2::fleet_loop5_prefetch))!=0),"fleet loop 5 prefetch iff offered");
         check((build->strike_craft_prefetch.loop.size!=0)==((build->features2&smt::bit(smt::Feature2::strike_craft_prefetch))!=0),"strike craft prefetch iff offered");
         check((build->modifier_mark_once.count!=0)==((build->features2&smt::bit(smt::Feature2::modifier_mark_once))!=0),"modifier mark once iff offered");
         check((build->combat_map_lean.micro.size!=0)==((build->features2&smt::bit(smt::Feature2::combat_map_lean))!=0),"combat map lean iff offered");

@@ -34,7 +34,7 @@ QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "perfor
 OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "combat_capture", "phase_clock"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
-EVIDENCE_GATED = {"strike_angle_wrap", "fixed_sine", "piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "offload_lean", "ai_item_order", "mega_scores", "component_weights", "tech_scan", "hangar_refill", "micro_prefetch", "combat_map_lean", "daily_ship_prefetch", "pool_wake_tree", "strike_craft_prefetch", "modifier_mark_once"}
+EVIDENCE_GATED = {"strike_angle_wrap", "fixed_sine", "piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "offload_lean", "ai_item_order", "mega_scores", "component_weights", "tech_scan", "hangar_refill", "micro_prefetch", "combat_map_lean", "daily_ship_prefetch", "pool_wake_tree", "strike_craft_prefetch", "modifier_mark_once", "fleet_loop5_prefetch"}
 # Off in a fresh install by the 1.4 release decision (feature_names.hpp, release_off_features).
 RELEASE_OFF = {"piece_projects", "research_split", "piece_diplomacy"}
 # What profile_only starts (feature_names.hpp, profile_features): the measurement alone. With nothing else on, the race
@@ -249,6 +249,8 @@ WRITES: list[tuple[str, str, int | None]] = [
     ("strike_craft_prefetch", "strike_craft_prefetch.item_call", 5),
     # The combat map's redirected direct calls in the micro update's fifth loop (combat_map_lean.hpp).
     ("combat_map_lean", "combat_map_lean.lookup_call", 5),
+    # The fifth loop's read-ahead relay on the same call: one write with combat_map_lean (CHAINED_WRITES below).
+    ("fleet_loop5_prefetch", "fleet_loop5_prefetch.lookup_call", 5),
     ("combat_map_lean", "combat_map_lean.missile_call", 5),
 ]
 
@@ -270,6 +272,15 @@ CLOCK_COVERED = {
                            "preparation and the redirect writer",
     "combat_map_lean": "its two redirected calls, inside tick/micro's routine, written through its own preparation and "
                        "the redirect writer",
+    "fleet_loop5_prefetch": "the redirected lookup call it shares with combat_map_lean, inside tick/micro's routine, "
+                            "written through combat_map_lean's preparation chained through its relay",
+}
+
+# Writes that two features make as one: the same range, written once, its target chosen from both settings before the
+# write (src/extension.cpp). Any other feature writing there is still an overlap.
+CHAINED_WRITES = {
+    frozenset(("combat_map_lean.lookup_call", "fleet_loop5_prefetch.lookup_call")):
+        "combat_map_lean redirects through fleet_loop5_prefetch's relay when both are on",
 }
 
 # The routines a feature hashes again while it installs (src/extension.cpp, SMT_Initialize), after the features that
@@ -457,6 +468,8 @@ def check(manifest: dict, active: set[str]) -> dict:
                     ranges.append((number(site["rva"]) + 1, 4, "phase_clock", f"phase_map.{phase['name']}.sites[{k}]"))
     ranges.sort()
     for (a_site, a_len, a_feature, a_name), (b_site, b_len, b_feature, b_name) in zip(ranges, ranges[1:]):
+        if b_site < a_site + a_len and (a_site, a_len) == (b_site, b_len) and frozenset((a_name, b_name)) in CHAINED_WRITES:
+            continue
         if b_site < a_site + a_len:
             problems.append(f"written ranges overlap: {a_name} {hex(a_site)}+{a_len} ({a_feature}) and "
                             f"{b_name} {hex(b_site)}+{b_len} ({b_feature})")

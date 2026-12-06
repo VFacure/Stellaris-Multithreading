@@ -83,6 +83,7 @@
 #include "tech_scan.hpp"
 #include "fleet_prefetch.hpp"
 #include "micro_prefetch.hpp"
+#include "fleet_loop5_prefetch.hpp"
 #include "strike_craft_prefetch.hpp"
 #include "daily_ship_prefetch.hpp"
 #include "start_report.hpp"
@@ -155,7 +156,7 @@ static smt::MultiplayerState latch_read(void*) { return smt::armed_multiplayer_s
 // The redirected calls: the tooltip cache's two (tooltip_cache.hpp), then the fleet prefetch's two
 // (fleet_prefetch.hpp), the micro prefetch's two (micro_prefetch.hpp) and the megastructure placement scores' three
 // (mega_scores.hpp). Written together, put back together.
-static smt::CallRedirect call_redirects[2+smt::fleet_prefetch_sites+smt::micro_prefetch_sites+smt::strike_craft_prefetch_sites+smt::daily_ship_prefetch_sites+smt::combat_map_lean_sites+smt::mega_scores_sites];
+static smt::CallRedirect call_redirects[2+smt::fleet_prefetch_sites+smt::micro_prefetch_sites+smt::fleet_loop5_prefetch_sites+smt::strike_craft_prefetch_sites+smt::daily_ship_prefetch_sites+smt::combat_map_lean_sites+smt::mega_scores_sites];
 static std::size_t call_redirect_count=0;
 static bool calls_redirected=false;
 // The mid-routine AI fixes (ai_mid_fixes.hpp, then ai_build_plan.hpp's two runs after them), then the galaxy
@@ -636,6 +637,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Strike craft prefetch: the strike craft pass's task body and its per-item call.
     if((config.features2&smt::bit(smt::Feature2::strike_craft_prefetch)) &&
        !smt::strike_craft_prefetch_routines_match(base,build->strike_craft_prefetch)) {
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
+    }
+    // Fleet loop 5 prefetch: the micro update and its fifth loop's lookup call.
+    if((config.features2&smt::bit(smt::Feature2::fleet_loop5_prefetch)) &&
+       !smt::fleet_loop5_prefetch_routines_match(base,build->fleet_loop5_prefetch)) {
         InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Micro prefetch: the micro update and its two calls.
@@ -1840,8 +1846,24 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     } else if(config.features2&smt::bit(smt::Feature2::combat_map_lean)) {
         smt::set_combat_map_lean_sink(&smt::append_dll_log);
         smt::configure_combat_map_lean(base,build->combat_map_lean);
+        // With the fifth loop's read-ahead on, the shared lookup site goes through its relay, which jumps to this
+        // feature's lookup: one write, its target fixed here from both settings (fleet_loop5_prefetch.hpp).
+        const bool loop5=(config.features2&smt::bit(smt::Feature2::fleet_loop5_prefetch))!=0;
+        if(loop5) smt::configure_fleet_loop5_prefetch(base,build->fleet_loop5_prefetch,
+                                                      reinterpret_cast<const void*>(&smt_combat_map_lookup));
         smt::CallRedirect made[smt::combat_map_lean_sites];
-        const std::size_t sites=smt::prepare_combat_map_lean(base,build->combat_map_lean,made);
+        const std::size_t sites=smt::prepare_combat_map_lean(base,build->combat_map_lean,made,
+                                                             loop5?smt::fleet_loop5_prefetch_relay_address():nullptr);
+        if(!sites) return SMT_FAILED(smt::hook_error);
+        for(std::size_t i=0;i<sites;++i) call_redirects[call_redirect_count++]=made[i];
+    }
+    // The fifth loop's read-ahead alone (combat_map_lean off): the shared site to its relay, which jumps to the engine's
+    // lookup. With combat_map_lean on, its own preparation above wrote the site through the relay.
+    if((config.features2&smt::bit(smt::Feature2::fleet_loop5_prefetch)) &&
+       !(config.features2&smt::bit(smt::Feature2::combat_map_lean))) {
+        smt::configure_fleet_loop5_prefetch(base,build->fleet_loop5_prefetch);
+        smt::CallRedirect made[smt::fleet_loop5_prefetch_sites];
+        const std::size_t sites=smt::prepare_fleet_loop5_prefetch(base,build->fleet_loop5_prefetch,made);
         if(!sites) return SMT_FAILED(smt::hook_error);
         for(std::size_t i=0;i<sites;++i) call_redirects[call_redirect_count++]=made[i];
     }

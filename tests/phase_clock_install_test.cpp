@@ -31,6 +31,7 @@
 #include "micro_prefetch.hpp"
 #include "daily_ship_prefetch.hpp"
 #include "combat_map_lean.hpp"
+#include "fleet_loop5_prefetch.hpp"
 #include "mid_hook.hpp"
 #include "phase_clock.hpp"
 #include "phase_clock_install.hpp"
@@ -219,13 +220,19 @@ FeaturesOn turn_on_features(unsigned char* base, const smt::BuildAdapter& build)
     if (map.micro.size && holder(map.lookup_call, smt::direct_call_length) == map.micro.rva &&
         holder(map.missile_call, smt::direct_call_length) == map.micro.rva) {
         smt::configure_combat_map_lean(base, map);
+        // With the fifth loop's read-ahead offered, the shared lookup site is written chained through its relay.
+        const bool loop5 = build.fleet_loop5_prefetch.micro.size != 0;
+        if (loop5) smt::configure_fleet_loop5_prefetch(base, build.fleet_loop5_prefetch,
+                                                       reinterpret_cast<const void*>(&smt_combat_map_lookup));
         smt::CallRedirect made[smt::combat_map_lean_sites];
-        check(smt::prepare_combat_map_lean(base, map, made) == smt::combat_map_lean_sites &&
+        check(smt::prepare_combat_map_lean(base, map, made, loop5 ? smt::fleet_loop5_prefetch_relay_address() : nullptr) ==
+                  smt::combat_map_lean_sites &&
                   smt::apply_call_redirects(made, smt::combat_map_lean_sites),
               "the combat map's calls are redirected");
         for (const smt::CallRedirect& r : made) on.redirects[on.redirect_count++] = r;
         on.holders.insert(map.micro.rva);
         name("combat_map_lean");
+        if (loop5) name("fleet_loop5_prefetch");
     }
     check(on.redirect_count == before_map + smt::combat_map_lean_sites || !map.micro.size,
           "the combat map's calls lie inside the fixture's routines on this build");

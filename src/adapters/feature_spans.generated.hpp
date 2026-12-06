@@ -180,6 +180,7 @@ inline constexpr FeatureSpan spans_4_6_0_6b23d65a[]={
     {0x2ee32a,5,"fleet_parallel_grain",0x1000ull,0x0ull},
     {0x2ee400,4569,"combat_map_lean",0x0ull,0x10000000000ull},
     {0x2ee400,4569,"combat_skip_empty",0x40000ull,0x0ull},
+    {0x2ee400,4569,"fleet_loop5_prefetch",0x0ull,0x2000ull},
     {0x2ee400,4569,"fleet_prefetch",0x0ull,0x200000000000000ull},
     {0x2ee400,4569,"micro_prefetch",0x0ull,0x4000000000000000ull},
     {0x2ee400,4569,"phase_map",0x0ull,0x0ull},
@@ -1254,6 +1255,7 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
     {0x2ee9ba,5,"fleet_parallel_grain",0x1000ull,0x0ull},
     {0x2eea90,4569,"combat_map_lean",0x0ull,0x10000000000ull},
     {0x2eea90,4569,"combat_skip_empty",0x40000ull,0x0ull},
+    {0x2eea90,4569,"fleet_loop5_prefetch",0x0ull,0x2000ull},
     {0x2eea90,4569,"fleet_prefetch",0x0ull,0x200000000000000ull},
     {0x2eea90,4569,"micro_prefetch",0x0ull,0x4000000000000000ull},
     {0x2eea90,4569,"phase_map",0x0ull,0x0ull},
@@ -2217,5 +2219,5 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
 };
 }
 namespace smt {
-inline constexpr BuildSpans feature_spans[]={{"4_4_6_bc451c72",adapters::spans_4_4_6_bc451c72,14},{"4_6_0_6b23d65a",adapters::spans_4_6_0_6b23d65a,1069},{"4_6_1_9b78ebc2",adapters::spans_4_6_1_9b78ebc2,1123}};
+inline constexpr BuildSpans feature_spans[]={{"4_4_6_bc451c72",adapters::spans_4_4_6_bc451c72,14},{"4_6_0_6b23d65a",adapters::spans_4_6_0_6b23d65a,1070},{"4_6_1_9b78ebc2",adapters::spans_4_6_1_9b78ebc2,1124}};
 }
