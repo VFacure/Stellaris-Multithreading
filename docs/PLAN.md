@@ -17,6 +17,7 @@ numbers change the order, change the order here and say why.
   uses 406% of the CPU, up from 277%), 1.4.6 with pass_grain, fleet_prefetch, component_weights and the whole-pass
   strike craft skip 343 corrected (1.99x, 410% CPU). The 1.5x floor is met; now as
   far past it as the engine allows. One-year bursts on this save vary by about 4% run to run, so a step must beat that.
+- **What is left in 1.4.6 (run M), ranked:** `research/Offload Framework.md`, *What is left in 1.4.6*. First the framework's own cost on the main thread: about 40 ms a day of run M's capture is the offload sites' applies, result buffers and joins, 35 of it the strike craft site's. Built: `offload_lean` (the workers apply, the join is lean), with the strike craft site opted in; off until its bench. Then the AI dispatcher's long item: about 27 ms a day of `tick/ai` is the main thread spinning while one worker finishes the last AI item. Then `component_weights`, repaired after it served nothing in run M (it had forked inside the AI dispatcher).
 - 1.4.2 clock split (ms per game day, vanilla then ours): fleets and movement 291 / 232 (the micro update 286 / 227),
   GUI and outliner 211 / 58, other (the tick's own day) 74 / 73, AI 72 / 45, countries 19 / 18, modifiers 12 / 14,
   scripts 2 / 4. The micro update is now over half the main thread: the offload pilot's target.

@@ -733,9 +733,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // The country AI update window serves the AI weight cache and the rule cache: the country AI update it hooks and
     // the scope constructor the scope key was read from, then each feature's own routine.
     constexpr std::uint64_t ai_update_features=smt::ai_weight_cache|smt::rule_cache;
-    // The scripted trigger cache (C7, second word) uses the same window.
+    // The scripted trigger cache (C7, second word) uses the same window, and the component weights refuse to fork inside
+    // it (component_weights.hpp), so they need it installed too.
     const bool scripted_triggers=(config.features2&smt::bit(smt::Feature2::scripted_trigger_cache))!=0;
-    const bool ai_update_window=(config.features&ai_update_features) || scripted_triggers;
+    const bool component_window=(config.features2&smt::bit(smt::Feature2::component_weights))!=0;
+    const bool ai_update_window=(config.features&ai_update_features) || scripted_triggers || component_window;
     if((ai_update_window && !smt::ai_weight_routines_match(base,*build)) ||
        (scripted_triggers && !smt::scripted_trigger_routine_matches(base,*build)) ||
        ((config.features&smt::rule_cache) && !smt::rule_cache_routine_matches(base,*build))) {
@@ -1321,6 +1323,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(!smt::prepare_mid_hooks(&spec,1,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
         ai_mid_count+=1;
     }
+    // The lean offload passes (offload.hpp): set before any site's first pass; each site opts in per pass.
+    if(config.features2&smt::bit(smt::Feature2::offload_lean)) smt::set_offload_lean(true);
     if(config.features2&smt::bit(smt::Feature2::strike_craft_speed)) {
         // The offload pilot: the worker pool, then the manager's and the update's runs, written with the other runs.
         smt::set_offload_log(&smt::append_dll_log);

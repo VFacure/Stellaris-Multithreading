@@ -27,6 +27,8 @@
 //   - with every pass engine-checked: nothing skipped, each decided update compared with its decision;
 //   - with a few targets whose validity is the test's own code, which writes the speed of another craft in the list:
 //     the first such update ends the pass's skipping, so no craft is skipped on a stale decision;
+//   - the mild world and the calm world again with the offload framework's lean passes on (the workers write each
+//     craft's entry and decision, and raise the flag for a craft that is not idle): the same passes, speeds and skips;
 //   - a calm world, where no craft dies, returns or arrives: a pass whose craft are all idle is skipped whole, and
 //     with every pass engine-checked none is;
 //   - with too few craft for a fork.
@@ -611,6 +613,23 @@ int main(int argc, char** argv) {
                 "%llu without a usable entry\n", static_cast<unsigned long long>(t.served), static_cast<unsigned long long>(t.served_after_hit),
                 static_cast<unsigned long long>(t.same_after_hit), static_cast<unsigned long long>(t.no_entry));
 
+    // The mild world again with the offload framework's lean passes on: the workers write the table's entries, and the
+    // update takes the same speeds.
+    {
+        const std::uint64_t served_plain = t.served;
+        smt::set_offload_lean(true);
+        harsh = false;
+        smt::reset_strike_craft_speed_for_tests(0, 0);
+        const std::uint64_t lean_before = smt::offload_lean_totals().items;
+        same(engine_mild, run_passes(seed, crafts, passes), "serving after a hit, lean");
+        harsh = true;
+        t = smt::strike_craft_speed_totals();
+        check(t.passes == passes && t.served == served_plain && t.mismatches == 0 && smt::strike_craft_speed_active(),
+              "with the workers applying, the update takes the same speeds from the table");
+        check(smt::offload_lean_totals().items > lean_before, "the workers applied the craft's entries");
+        smt::set_offload_lean(false);
+    }
+
     // The harsh world under the strict rule: from the first hit or removal the rest of the pass is the engine's.
     smt::reset_strike_craft_speed_for_tests(0, 0, false);
     same(engine, run_passes(seed, crafts, passes), "serving, the strict rule");
@@ -717,6 +736,20 @@ int main(int argc, char** argv) {
     check(k.whole_passes > 0 && k.whole_passes < k.passes, "passes whose craft are all idle are skipped whole, the others are not");
     std::printf("calm world: %llu of %llu passes skipped whole, %llu craft skipped\n", static_cast<unsigned long long>(k.whole_passes),
                 static_cast<unsigned long long>(k.passes), static_cast<unsigned long long>(k.skipped));
+    // The same calm world with the lean passes on: the workers write each craft's entry and decision and raise the flag
+    // for a craft that is not idle; the passes equal the engine's, and the same passes are skipped whole.
+    {
+        const std::uint64_t whole_plain = k.whole_passes, skipped_plain = k.skipped;
+        smt::set_offload_lean(true);
+        smt::reset_strike_craft_speed_for_tests(0, 0, false);
+        const std::uint64_t lean_before = smt::offload_lean_totals().items;
+        same(engine_calm, run_passes(seed, crafts, passes), "the skip in a calm world, lean");
+        k = smt::strike_craft_skip_totals();
+        check(k.mismatches == 0 && smt::strike_craft_skip_active() && k.whole_passes == whole_plain && k.skipped == skipped_plain,
+              "with the workers applying, the same craft and passes are skipped and nothing differed");
+        check(smt::offload_lean_totals().items > lean_before, "the workers applied the craft's decisions");
+        smt::set_offload_lean(false);
+    }
     smt::reset_strike_craft_speed_for_tests(1u << 30, 0, false);
     same(engine_calm, run_passes(seed, crafts, passes), "the skip engine-checked in a calm world");
     k = smt::strike_craft_skip_totals();

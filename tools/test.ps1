@@ -254,7 +254,7 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     # Planet icon resources: fixture from tools\planet_icon_resources.py --fixture.
     Invoke-RecordedTest 'planet icon resources: the engine planet icon helper and resources routine over a model system, passes behind the hooks equal the engine alone, serving, engine-checked, a new planet, a changed country count and sabotaged' "$out\planet_icon_resources_test.exe" @($BuildId, "$FixtureDirectory\planet_icon_resources.bin") 'planet_icon_resources'
     # Component weights: fixture from tools\component_weights.py --fixture.
-    Invoke-RecordedTest 'component weights: the engine best-component search and component weight over a model designer, searches behind the hooks equal the engine alone, serving, engine-checked, duplicates, a list below the minimum, another thread, inside an engine pass, the profiler on, a scope written and a candidate changed inside the loop' "$out\component_weights_test.exe" @($BuildId, "$FixtureDirectory\component_weights.bin") 'component_weights'
+    Invoke-RecordedTest 'component weights: the engine best-component search and component weight over a model designer, searches behind the hooks equal the engine alone, serving, engine-checked, duplicates, a list below the minimum, another thread, inside an engine pass, inside an AI update, the profiler on, a scope written and a candidate changed inside the loop' "$out\component_weights_test.exe" @($BuildId, "$FixtureDirectory\component_weights.bin") 'component_weights'
     # AI weight cache: fixture from tools\ai_weight_cache.py --fixture.
     Invoke-RecordedTest 'AI weight cache: the engine weight routine inside its country AI update, repeats remembered, differential' "$out\ai_weight_cache_test.exe" @($BuildId, "$FixtureDirectory\ai_weight_cache.bin") 'ai_weight_cache'
     # Rule cache: fixture from tools\ai_update_caches.py --fixture.
@@ -262,7 +262,7 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     # Scripted trigger cache (C7, second word): fixture from tools\scripted_trigger_cache.py --fixture.
     Invoke-RecordedTest 'scripted trigger cache: the engine scripted trigger evaluation inside its country AI update, repeats remembered, differential' "$out\scripted_trigger_cache_test.exe" @($BuildId, "$FixtureDirectory\scripted_trigger_cache.bin") 'scripted_trigger_cache'
     Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard' "$out\parallel_pool_test.exe" @()
-    Invoke-RecordedTest 'offload framework: items in order, a task beside the caller, the check, the guard, stepping aside, the fallback' "$out\offload_test.exe" @()
+    Invoke-RecordedTest 'offload framework: items in order, a task beside the caller, the check, the guard, stepping aside, the fallback, the lean passes (the workers apply, the lean join)' "$out\offload_test.exe" @()
     Invoke-RecordedTest 'country split: one pass per country, serial replay in order, streams, failure' "$out\country_split_test.exe" @()
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.
     Invoke-RecordedTest 'phase clock core: the relay forwards arguments, results and exceptions; each day adds up exactly and matches the thread CPU; a late-game day of spans costs under 0.5 percent' "$out\phase_clock_test.exe" @("$out") 'phase_clock'

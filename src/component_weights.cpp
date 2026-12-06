@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "component_weights.hpp"
+#include "ai_weight_cache.hpp"
 #include "build_guard.hpp"
 #include "feature_activity.hpp"
 #include "first_thread.hpp"
@@ -107,7 +108,9 @@ void begin_pass(const unsigned char* list, const void* scope, std::uintptr_t fra
     pass.active = false;
     pass.pending = none;
     if (load<std::uint8_t>(image + bound.profiler_flag_global_rva)) { count(declined); return; }
-    if (inside_engine_pass()) { count(in_engine_pass); return; }
+    // Inside a country's AI update the main thread is running one of the AI dispatcher's items while the engine's
+    // workers run the others, and the AI-update caches answer on this thread but not on the pool's: the engine's.
+    if (ai_update_open() || inside_engine_pass()) { count(in_engine_pass); return; }
     const std::int32_t total = load<std::int32_t>(list + list_count);
     const unsigned char* entries = load<const unsigned char*>(list + list_entries);
     if (!scope || !entries || total < static_cast<std::int32_t>(component_minimum) || total > candidate_limit) {
@@ -145,6 +148,7 @@ void begin_pass(const unsigned char* list, const void* scope, std::uintptr_t fra
         items.apply = &keep_weight;
         items.chunk = 1;                        // one weight is a whole script evaluation
         items.minimum = component_minimum;
+        items.apply_anywhere = true;            // keep_weight writes only its candidate's slot of `kept`, read once active
         pass.active = offload_items(site, items);
         if (pass.active && std::memcmp(header, scope, scope_header) != 0) {
             pass.active = false;
@@ -236,7 +240,7 @@ ActivityCounter weights_activity{"component_weights", Feature2::component_weight
                                   {activity_other, "weights computed on the workers"},
                                   {activity_other, "engine weights checked equal"},
                                   {activity_declined, "searches on another thread"},
-                                  {activity_declined, "searches inside an engine pass"},
+                                  {activity_declined, "searches inside an engine pass or an AI update"},
                                   {activity_declined, "searches not offloaded"},
                                   {activity_declined, "no usable result"}},
                                  &read_activity};

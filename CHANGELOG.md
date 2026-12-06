@@ -132,6 +132,19 @@ All three are exact: the numbers are the engine's.
   difference turns the feature off for the session with a line in `stellaris_mt.log`. On its bench year (1.4.6) it
   took no weight from its workers: 7 searches ran on them, all equal to the engine's, and the other 24,367 ran on
   another thread or were not offloaded. So it stays off; `component_weights = on` under `[features]` turns it on.
+- **The component weights stay out of the AI's own update.** On their first bench (run M, 1.4.6) a weight computed
+  on the worker pool differed from the main thread's on the seventh pass, and the feature turned itself off as
+  designed: nothing it computed was used. The search had also run on the main thread inside the AI dispatcher,
+  where the main thread takes some countries' AI while the engine's workers run the others, and where the AI
+  caches answer on the main thread but not on the pool. A search inside a country's AI update is now the engine's,
+  and the AI update's window is marked whenever the feature is on.
+- **Offloaded passes cost the main thread less (`offload_lean`, off until its bench).** On the canon save the
+  framework itself held about 40 ms of the main thread a game day: each pass zeroed a buffer of every result,
+  then copied each result into place, one by one, on the main thread, and was woken once per finishing worker.
+  With this on, a site whose results each belong to one slot (the strike craft speeds and the designer's weights)
+  lets the workers put them in place, and the main thread waits for the last worker by spinning briefly before it
+  sleeps, woken once. The results are the same; checked passes run as before. `offload_lean = on` under
+  `[features]` turns it on.
 - **The engine's parallel passes can hand out their items in finer chunks (`pass_grain`, on by default).**
   Each pass hands out its items to the threads from one shared counter, in claims of one to seven per thread.
   In the strike craft pass that is 1,250 craft at a time, and on the canon save the main thread waited 28 ms a

@@ -3,8 +3,12 @@
 #include <atomic>
 #include <condition_variable>
 #include <exception>
+#include <immintrin.h>
 #include <mutex>
 #include <thread>
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
 
 namespace smt {
 namespace {
@@ -15,13 +19,18 @@ struct Job {
     std::atomic<std::size_t> next{0};
     std::atomic<std::size_t> done{0};       // indices finished or skipped
     std::atomic<bool> failed{false};
-    std::size_t active=0;                   // workers inside work(); guarded by pool_mutex
+    // Workers inside work(). Changed only under pool_mutex; the lean join also reads it without the lock, and a worker's
+    // decrement releases everything it wrote for the job.
+    std::atomic<std::size_t> active{0};
     std::exception_ptr error;               // written once, by whoever sets `failed` first
 };
 
 thread_local bool in_parallel=false;
 std::atomic<bool> test_override{false};
 std::atomic<std::uint64_t> parallel_count{0}, serial_count{0};
+std::atomic<bool> lean_join{false};
+std::atomic<std::uint64_t> lean_joins{0}, lean_slept{0};
+constexpr std::int64_t lean_spin_us=50;     // how long the caller spins for the last worker before it sleeps
 
 std::mutex pool_mutex;                      // guards `current`, `generation`, Job::active
 std::condition_variable wake, finished;
@@ -59,13 +68,15 @@ void worker_loop() {
             seen=generation;
             job=current;                    // null when the job already finished: nothing to do
             if(!job) continue;
-            ++job->active;                  // the submitter cannot free `job` while this is non-zero
+            job->active.fetch_add(1,std::memory_order_relaxed);   // the submitter cannot free `job` while non-zero
         }
         work(*job);
         {
             std::lock_guard lock(pool_mutex);
-            --job->active;
-            finished.notify_all();
+            // Nothing reads `job` after this decrement: under the lean join the submitter may return the moment it sees
+            // zero. The lean join is woken only by the last worker to leave.
+            const bool last=job->active.fetch_sub(1,std::memory_order_acq_rel)==1;
+            if(last || !lean_join.load(std::memory_order_relaxed)) finished.notify_all();
         }
     }
 }
@@ -98,6 +109,8 @@ bool start_detached_thread(void (*loop)() noexcept) noexcept {
 void allow_parallel_without_guard_for_tests(bool allow) noexcept { test_override.store(allow); }
 bool inside_parallel_for() noexcept { return in_parallel; }
 ParallelStats parallel_stats() noexcept { return {parallel_count.load(),serial_count.load()}; }
+void set_parallel_lean_join(bool on) noexcept { lean_join.store(on); }
+ParallelJoinStats parallel_join_stats() noexcept { return {lean_joins.load(),lean_slept.load()}; }
 
 void parallel_for(std::size_t count,ParallelBody body,void* context,std::size_t chunk,std::size_t minimum_parallel) {
     if(!chunk) chunk=1;
@@ -114,10 +127,34 @@ void parallel_for(std::size_t count,ParallelBody body,void* context,std::size_t 
     }
     wake.notify_all();
     work(job);                              // the caller claims chunks too
-    {
+    if(!lean_join.load(std::memory_order_relaxed)) {
         std::unique_lock lock(pool_mutex);
         current=nullptr;                    // workers waking from now on take nothing
-        finished.wait(lock,[&]{ return job.active==0; });
+        finished.wait(lock,[&]{ return job.active.load(std::memory_order_acquire)==0; });
+    } else {
+        {
+            std::lock_guard lock(pool_mutex);
+            current=nullptr;                // workers waking from now on take nothing; the rest are counted in `active`
+        }
+        // Every chunk is claimed: the workers still inside are finishing their last one. Spin for them first, then sleep
+        // until the last one leaves (it wakes this thread under the lock, after its decrement).
+        if(job.active.load(std::memory_order_acquire)!=0) {
+            static const std::int64_t frequency=[] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return f.QuadPart; }();
+            LARGE_INTEGER start, now;
+            QueryPerformanceCounter(&start);
+            for(unsigned round=1; job.active.load(std::memory_order_acquire)!=0; ++round) {
+                _mm_pause();
+                if(round%16) continue;
+                QueryPerformanceCounter(&now);
+                if((now.QuadPart-start.QuadPart)*1000000>=lean_spin_us*frequency) break;
+            }
+        }
+        if(job.active.load(std::memory_order_acquire)!=0) {
+            lean_slept.fetch_add(1,std::memory_order_relaxed);
+            std::unique_lock lock(pool_mutex);
+            finished.wait(lock,[&]{ return job.active.load(std::memory_order_acquire)==0; });
+        }
+        lean_joins.fetch_add(1,std::memory_order_relaxed);
     }
     // The caller's own work() returned only when every chunk was claimed, and every worker that claimed one has
     // left work(), so every index ran (or was skipped after a failure) exactly once.

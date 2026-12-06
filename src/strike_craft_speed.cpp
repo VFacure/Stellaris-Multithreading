@@ -179,13 +179,15 @@ struct Decision { std::uint32_t id = 0; StrikeCraftVerdict verdict = StrikeCraft
 std::vector<Decision> decisions;
 struct SkipPass {
     bool live = false;                          // every craft of the pass so far was skipped, or idle and engine-checked
-    std::size_t count = 0;                      // the decisions the workers made
-    std::size_t idle = 0;                       // of them, idle
+    std::size_t count = 0;                      // the decisions the workers made (whether all are idle: not_idle)
     // Engine-checked: the craft whose update the engine is running, what its decision expects, and what was seen.
     const Decision* expected = nullptr;
     bool speed_seen = false, hit_seen = false;
 };
 SkipPass skip_pass;
+// Set by any craft of the pass whose decision is not idle; read once the pass has joined. Workers set it under the lean
+// passes (offload.hpp, apply_anywhere), so it is a flag set at most once a pass, not a count.
+std::atomic<bool> not_idle{false};
 std::atomic<std::uint64_t> skipped{0}, skip_passes{0}, whole_passes{0}, idle_checked{0}, busy_checked{0}, after_engine{0},
     busy_craft{0}, unknown_craft{0}, skip_mismatches{0};
 
@@ -250,14 +252,17 @@ void compute_speed(void* context, std::size_t index, void* result) {
     std::memcpy(result, &out, sizeof out);
 }
 
-// On the main thread, in index order: the table's entry for the craft, and the craft's decision at its loop index.
+// The table's entry for the craft, and the craft's decision at its loop index: on the main thread in index order, or on
+// the workers under the lean passes. Each writes only its own craft's slot (live craft of one pass have distinct slots)
+// and its own index's decision.
 void keep_speed(void*, std::size_t index, const void* result) {
     Computed in;
     std::memcpy(&in, result, sizeof in);
     const std::uint32_t slot = in.id & slot_mask;
     if (in.valid && slot < table.size()) table[slot] = {in.id, pass.number, in.container, in.type, in.speed};
     if (index < decisions.size()) decisions[index] = {in.id, in.verdict, in.craft, in.new_speed};
-    if (in.verdict == StrikeCraftVerdict::idle) ++skip_pass.idle;
+    if (in.verdict != StrikeCraftVerdict::idle && !not_idle.load(std::memory_order_relaxed))
+        not_idle.store(true, std::memory_order_relaxed);
 }
 
 void begin_pass(const unsigned char* manager, std::int32_t crafts) noexcept {
@@ -296,6 +301,8 @@ void begin_pass(const unsigned char* manager, std::int32_t crafts) noexcept {
             items.apply = &keep_speed;
             items.chunk = 128;
             items.minimum = 256;
+            items.apply_anywhere = true;        // keep_speed: one slot and one decision per craft, a flag at most
+            not_idle.store(false, std::memory_order_relaxed);
             offloaded = offload_items(site, items);
         } catch (...) {}
     }
@@ -396,7 +403,7 @@ void head_run(MidContext& c) noexcept {
 // return, and no craft would be removed, so the loop's only effect is those stores, each to its own craft, in any
 // order. They are made here, in one loop, and the manager goes on at its epilogue. True when the pass was skipped.
 bool skip_whole_pass() noexcept {
-    if (!skip_pass.live || pass.engine_checked || skip_pass.idle != skip_pass.count ||
+    if (!skip_pass.live || pass.engine_checked || not_idle.load(std::memory_order_relaxed) ||
         !skip_on.load(std::memory_order_relaxed) || site.state() != OffloadState::active)
         return false;
     for (std::size_t i = 0; i < skip_pass.count; ++i) {

@@ -9,8 +9,9 @@
 //   - serving every pass, and every pass engine-checked (nothing served; each engine weight compared with the pass's);
 //   - lists holding a candidate twice (one item, two served calls), a list below the fork's minimum that keeps the
 //     last search's first candidates while their weights change, and a list reordered inside the loop;
-//   - the search on another thread, inside the engine's parallel-for (a stand-in at its RVA, with unwind data), and with
-//     the script profiler's flag set: each search is the engine's alone;
+//   - the search on another thread, inside the engine's parallel-for (a stand-in at its RVA, with unwind data), inside a
+//     country's AI update (the AI weight cache's country-update hook around it, as when the main thread takes the AI
+//     dispatcher's items), and with the script profiler's flag set: each search is the engine's alone;
 //   - under sabotage: a candidate's check changes a later candidate's weight inside the loop, which no rule of the
 //     feature expects; the engine check sees it, the feature ends with a log line, and the searches still equal the
 //     engine's;
@@ -20,6 +21,7 @@
 // Usage: component_weights_test.exe <build-id> <component_weights.bin>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "ai_weight_cache.hpp"
 #include "build_adapter.hpp"
 #include "component_weights.hpp"
 #include "mid_hook.hpp"
@@ -246,12 +248,19 @@ static const unsigned char* run_search() {
     return best(list, other_list, scope, fourth, fifth, spare, spare, 0, spare, spare);
 }
 
-// How a search is entered: directly on this thread, on another thread, or from inside the engine's parallel-for.
-enum class Entry { direct, other_thread, parallel_for };
+// How a search is entered: directly on this thread, on another thread, from inside the engine's parallel-for, or from
+// inside a country's AI update (the production hook on the update, its engine routine a stand-in that searches).
+enum class Entry { direct, other_thread, parallel_for, ai_update };
 static const unsigned char* search_result = nullptr;
 static void search_from_pass() { search_result = run_search(); }
+static std::uintptr_t search_from_update(void*) { search_result = run_search(); return 0; }
 static const unsigned char* run_one(Entry entry) {
     if (entry == Entry::direct) return run_search();
+    if (entry == Entry::ai_update) {
+        smt::original_country_ai_update = &search_from_update;
+        smt::country_ai_update_entry(nullptr);
+        return search_result;
+    }
     if (entry == Entry::other_thread) {
         const unsigned char* result = nullptr;
         std::thread t([&] { result = run_search(); });
@@ -457,6 +466,17 @@ int main(int argc, char** argv) {
                 static_cast<unsigned long long>(t.passes), static_cast<unsigned long long>(t.weights),
                 static_cast<unsigned long long>(t.served), static_cast<unsigned long long>(t.declined));
 
+    // Serving every pass with the offload framework's lean passes on: the workers put each weight in its slot.
+    smt::set_offload_lean(true);
+    smt::reset_component_weights_for_tests(0, 0);
+    const std::uint64_t lean_before = smt::offload_lean_totals().items;
+    same(engine, run_searches(seed, length, passes), "serving, lean");
+    t = smt::component_weights_totals();
+    check(t.mismatches == 0 && t.passes == passes - 1 && t.served > engine_weights * 3 / 4 && smt::component_weights_active(),
+          "the lean passes serve the same weights");
+    check(smt::offload_lean_totals().items > lean_before, "the workers applied the weights");
+    smt::set_offload_lean(false);
+
     // The list reordered inside the loop: a candidate that is not the one the pass computed at its index is the engine's.
     reorder = true;
     smt::reset_component_weights_for_tests(0, 0);
@@ -488,6 +508,11 @@ int main(int argc, char** argv) {
     same(engine, run_searches(seed, length, passes, Entry::parallel_for), "inside the parallel-for");
     t = smt::component_weights_totals();
     check(t.passes == 0 && t.served == 0 && t.in_engine_pass == passes, "a search inside an engine pass is the engine's");
+    smt::reset_component_weights_for_tests(0, 0);
+    same(engine, run_searches(seed, length, passes, Entry::ai_update), "inside an AI update");
+    t = smt::component_weights_totals();
+    check(t.passes == 0 && t.served == 0 && t.in_engine_pass == passes, "a search inside a country's AI update is the engine's");
+    check(smt::ai_update_open() == 0, "the AI update's window closes with the update");
 
     // The profiler's flag set: the engine's alone (its path in the weight writes the profiler's globals).
     smt::reset_component_weights_for_tests(0, 0);

@@ -24,6 +24,13 @@ void allow_parallel_without_guard_for_tests(bool allow) noexcept;
 void parallel_for(std::size_t count,ParallelBody body,void* context,std::size_t chunk=1,std::size_t minimum_parallel=2);
 ParallelStats parallel_stats() noexcept;
 bool inside_parallel_for() noexcept;
+// The lean join (feature offload_lean, offload.hpp): once the caller has run out of chunks it spins briefly while the
+// workers finish theirs, and sleeps only if one is still inside the job after that; a worker wakes it only when it is
+// the last to leave. Off: the caller sleeps at once and every leaving worker wakes it. Either way parallel_for returns
+// only after every index ran. Set once at start-up, before any parallel_for.
+void set_parallel_lean_join(bool on) noexcept;
+struct ParallelJoinStats { std::uint64_t lean = 0, slept = 0; };   // lean joins, and of them those that slept
+ParallelJoinStats parallel_join_stats() noexcept;
 // Starts one more detached thread that runs `loop` until the process ends (the offload lanes, offload.hpp). Every
 // std::thread of the DLL starts in parallel_pool.cpp, which is what the lifecycle audit checks. False when the system
 // refuses the thread.

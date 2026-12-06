@@ -90,6 +90,64 @@ bool applied_in_order(const Model& model) {
     return true;
 }
 
+// A lean model (OffloadItems::apply_anywhere): apply writes only its index's slot. Each compute reads the result it was
+// handed (it must be zero), writes the value, and dirties the spare word, so a scratch reused without zeroing shows.
+struct LeanModel {
+    std::vector<std::uint64_t> input, slots;
+    std::vector<unsigned char> zero_seen;       // per index: the handed result was all zero
+    std::atomic<std::uint64_t> computes{0}, applies{0}, applied_off_caller{0};
+    std::thread::id caller = std::this_thread::get_id();
+    bool throws = false;                        // item 11 throws
+    bool slow_worker = false;                   // the first item a worker takes sleeps 20 ms
+    std::atomic<bool> slept{false};
+};
+struct LeanResult { std::uint64_t value, spare; };
+void lean_compute(void* context, std::size_t index, void* result) {
+    auto& model = *static_cast<LeanModel*>(context);
+    model.computes.fetch_add(1);
+    LeanResult handed;
+    std::memcpy(&handed, result, sizeof handed);
+    model.zero_seen[index] = handed.value == 0 && handed.spare == 0;
+    if (model.throws && index == 11) throw std::runtime_error("item 11");
+    spin_microseconds(10);
+    bool expected = false;
+    if (model.slow_worker && std::this_thread::get_id() != model.caller && model.slept.compare_exchange_strong(expected, true))
+        Sleep(20);
+    const LeanResult out{mix(model.input[index]), 1};
+    std::memcpy(result, &out, sizeof out);
+}
+void lean_apply(void* context, std::size_t index, const void* result) {
+    auto& model = *static_cast<LeanModel*>(context);
+    LeanResult in;
+    std::memcpy(&in, result, sizeof in);
+    model.slots[index] = in.value;
+    model.applies.fetch_add(1);
+    if (std::this_thread::get_id() != model.caller) model.applied_off_caller.fetch_add(1);
+}
+void lean_fill(LeanModel& model, std::size_t count) {
+    model.input.resize(count);
+    model.slots.assign(count, 0);
+    model.zero_seen.assign(count, 0);
+    for (std::size_t i = 0; i < count; ++i) model.input[i] = i * 104729 + 11;
+}
+smt::OffloadItems lean_items(LeanModel& model, bool anywhere) {
+    smt::OffloadItems pass;
+    pass.count = model.input.size();
+    pass.result_size = sizeof(LeanResult);
+    pass.context = &model;
+    pass.compute = &lean_compute;
+    pass.apply = &lean_apply;
+    pass.chunk = 2;
+    pass.minimum = 8;
+    pass.apply_anywhere = anywhere;
+    return pass;
+}
+bool lean_values(const LeanModel& model) {
+    for (std::size_t i = 0; i < model.input.size(); ++i)
+        if (model.slots[i] != mix(model.input[i]) || !model.zero_seen[i]) return false;
+    return model.applies.load() == model.input.size();
+}
+
 smt::OffloadSite items_site{"test_items"};
 smt::OffloadSite task_site{"test_task"};
 smt::OffloadSite other_site{"test_other"};
@@ -182,6 +240,70 @@ int main() {
         check(items_site.totals().checked == 1 && items_site.totals().mismatches == 0, "the check is counted");
         check(smt::offload_items(items_site, items_of(model)) && model.computes.load() == 1500, "the next pass is not checked");
     }
+
+    // The lean passes. Off: a site that allows the workers to apply is still applied on the calling thread.
+    {
+        check(!smt::offload_lean(), "the lean passes start off");
+        LeanModel model; lean_fill(model, 400);
+        items_site.reset_for_tests(unchecked);
+        check(smt::offload_items(items_site, lean_items(model, true)) && lean_values(model), "a pass with the lean passes off");
+        check(model.applied_off_caller.load() == 0, "off, every item is applied on the calling thread");
+        check(smt::offload_lean_totals().passes == 0 && smt::offload_lean_totals().joins == 0, "off, nothing is lean");
+    }
+    smt::set_offload_lean(true);
+    // On, unchecked: the workers compute and apply each item once, each into a result zeroed for it alone.
+    {
+        LeanModel model; lean_fill(model, 400);
+        items_site.reset_for_tests(unchecked);
+        const smt::OffloadLeanTotals before = smt::offload_lean_totals();
+        check(smt::offload_items(items_site, lean_items(model, true)), "a lean pass runs");
+        check(model.computes.load() == 400 && lean_values(model), "each item is computed and applied once, with the serial values");
+        check(model.applied_off_caller.load() > 0, "the workers apply items");
+        const smt::OffloadLeanTotals after = smt::offload_lean_totals();
+        check(after.passes == before.passes + 1 && after.items == before.items + 400 && after.joins > before.joins,
+              "the lean pass and its join are counted");
+        check(items_site.totals().offloaded == 1 && items_site.totals().items == 400, "the site counts the pass");
+    }
+    // On, checked: both ways, compared, applied in index order on the calling thread, as without the lean passes.
+    {
+        LeanModel model; lean_fill(model, 400);
+        items_site.reset_for_tests(first_checked);
+        const std::uint64_t lean_before = smt::offload_lean_totals().passes;
+        check(smt::offload_items(items_site, lean_items(model, true)), "a checked pass with the lean passes on");
+        check(model.computes.load() == 800 && model.applies.load() == 400 && model.applied_off_caller.load() == 0,
+              "a checked pass computes both ways and applies on the calling thread");
+        check(items_site.state() == smt::OffloadState::active && items_site.totals().checked == 1, "the check passes");
+        check(smt::offload_lean_totals().passes == lean_before, "a checked pass is not a lean one");
+        for (std::size_t i = 0; i < 400; ++i) check(model.slots[i] == mix(model.input[i]), "checked values");
+    }
+    // On, a site that does not allow it: applied in index order on the calling thread.
+    {
+        Model model; fill(model, 1000);
+        items_site.reset_for_tests(unchecked);
+        const std::uint64_t lean_before = smt::offload_lean_totals().passes;
+        check(smt::offload_items(items_site, items_of(model)) && applied_in_order(model), "a site without apply_anywhere");
+        check(smt::offload_lean_totals().passes == lean_before, "a site without apply_anywhere is not applied on the workers");
+    }
+    // On, a slow last worker: the join spins, then sleeps, and returns only once every item is applied.
+    {
+        LeanModel model; lean_fill(model, 400);
+        model.slow_worker = true;
+        items_site.reset_for_tests(unchecked);
+        const std::uint64_t slept_before = smt::offload_lean_totals().joins_slept;
+        check(smt::offload_items(items_site, lean_items(model, true)), "a pass with a slow worker");
+        check(model.slept.load() && lean_values(model), "every item is applied before the pass returns");
+        check(smt::offload_lean_totals().joins_slept > slept_before, "the join slept for the slow worker");
+    }
+    // On, a throwing compute: the pass is handed back and the site fails; the site reads none of what was applied.
+    {
+        LeanModel model; lean_fill(model, 400);
+        model.throws = true;
+        items_site.reset_for_tests(unchecked);
+        check(!smt::offload_items(items_site, lean_items(model, true)), "a throwing lean pass is handed back");
+        check(items_site.state() == smt::OffloadState::failed && items_site.reason() == smt::OffloadReason::error,
+              "a throwing lean pass fails the site");
+    }
+    smt::set_offload_lean(false);
 
     // The check: a compute that is not repeatable fails the site; the serial run's results are the ones applied.
     {

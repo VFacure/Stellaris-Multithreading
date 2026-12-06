@@ -1794,6 +1794,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Second mask word, bit 60, on ship_step_skip. The per-ship step (0xdb3c50) calls the hangar update (0x72cce0) for every hangar of a ship; out of combat it only refills the hangar's stock and launch progress, from the hangar, its type, the ship's modifiers and the capacity (0xbbc600). The ship walk on the worker pool also runs the engine's update on a copy of each hangar of a ship out of combat, and the micro update's loop stores the two values and skips the step for a ship still out of combat; engine-checked passes let the step run and compare the stored fields. Off by default until its first bench. Proof: tests/hangar_refill_test.cpp, discovery: tools/hangar_refill.py."
+    },
+    "offload_lean": {
+      "bit": 2305843009213693952,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 61. The offload framework's lean passes (offload.hpp): on unchecked passes a site that declares apply_anywhere has its items applied on the workers (each into a result zeroed for it), so the calling thread neither applies nor holds a buffer of results; every parallel pass joins lean (the caller spins up to 50 us for the last worker, and only the last worker to leave wakes it). No engine code of its own: it changes only how the framework runs the sites' passes. Off by default until its first bench. Proof: tests/offload_test.cpp."
     }
   },
   "defines": {

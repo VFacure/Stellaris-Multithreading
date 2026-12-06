@@ -25,8 +25,11 @@
 // in the same call of the search (its frame).
 //
 // What keeps the workers' evaluation to reads: a pass is forked only on the game's main thread, never on a stack that
-// holds the engine's parallel-for (inside an engine pass the engine's workers are busy), and never with the script
-// profiler's flag set (its path in the weight writes the profiler's globals). Each distinct candidate is one item, so no
+// holds the engine's parallel-for (inside an engine pass the engine's workers are busy), never inside a country's AI
+// update (the main thread takes the AI dispatcher's items too, while the engine's workers run the others; and there the
+// AI-update caches answer on the main thread but not on the pool's threads, so the two sides could differ: run M's
+// mismatch), and never with the script profiler's flag set (its path in the weight writes the profiler's globals). The
+// AI update's window is the country-update hook (ai_weight_cache.hpp), installed whenever this feature is on. Each distinct candidate is one item, so no
 // two workers evaluate the same weight block at once. The workers share the search's scope object: its header is
 // compared after every pass, and a change ends the feature.
 //
@@ -65,7 +68,7 @@ struct ComponentWeightsTotals {
     std::uint64_t weights = 0;          // weights computed on the workers (distinct candidates)
     std::uint64_t engine_checked = 0;   // engine weights on engine-checked passes, equal to the pass's
     std::uint64_t other_thread = 0;     // searches on another thread than the game's main thread
-    std::uint64_t in_engine_pass = 0;   // searches on the main thread inside an engine pass
+    std::uint64_t in_engine_pass = 0;   // searches on the main thread inside an engine pass or a country's AI update
     std::uint64_t declined = 0;         // searches left to the engine: the profiler on, too few candidates, or the
                                         // framework handed the pass back
     std::uint64_t no_entry = 0;         // calls during a pass without a usable result

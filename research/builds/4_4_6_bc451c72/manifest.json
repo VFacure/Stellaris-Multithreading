@@ -867,6 +867,12 @@
       "word": 2,
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
+    },
+    "offload_lean": {
+      "bit": 2305843009213693952,
+      "word": 2,
+      "state": "disabled",
+      "note": "No offload site on 4.4.6."
     }
   }
 }

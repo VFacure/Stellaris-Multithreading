@@ -328,6 +328,9 @@ needs `strike_craft_speed`: it is a second use of the same pass.
 
 ## The offloads to take next, ranked
 
+The first list, from runs A and B. Items 1 to 10 are built or decoded; what is left in 1.4.6 is ranked again below
+(*What is left in 1.4.6, ranked*).
+
 Each is one item for one agent, built on `offload.hpp` by the steps above. "Frees" is from the canon-save table; the
 phase clock's first run replaces these figures.
 
@@ -343,6 +346,80 @@ phase clock's first run replaces these figures.
 | 8 | The monthly colony job pass (`0xf686c0`). **Decoded: nothing exact to move** (*Item 8, decoded (run I)*): the engine already computes each colony's month on its workers, and the serial apply writes from its first step | none | 0 | |
 | 9 | Script triggers at a call site that only reads. **Ranked, and `component_weights` built for the hottest** (*Script triggers at a call site that only reads*): serial triggers are 12.7 ms a day in run I, spread over askers of 1 to 3 ms | Items, with the check per call site | 3 to 10 | Bench `component_weights` against run I |
 | 10 | The passes' tails: the main thread waits 84 ms a day for the workers' last tasks in run I, 28 of them in the strike craft pass (4 in run H). **Decoded, and `pass_grain` built** (*The passes' tails, decoded*) | Items, a finer split | up to 25 | Bench `pass_grain`: its line compares the wait per pass on the engine's chunks and on finer ones |
+
+## What is left in 1.4.6, ranked (run M)
+
+What the main thread still does in 1.4.6 (run M: 343.2 ms a game day corrected, 1.99x, 410% CPU), where it can go, and
+the order to take it. The 1.0 bar is about 272 ms a day: about 70 ms more. Source: run M's clock (the year) and its
+capture (`sample.jsonl`, 2,522 main-thread samples, about 0.13 ms a day each), placed as in *The tick's own day*: every
+caller of the job runner counts as a pass, the task wait and the frame-smoothing loops' spins as waiting, unwind chunks
+folded into their routines, our DLL's frames named from its symbols. Scripts: `research/private/m120/` (`split.py`).
+
+**Result.**
+- **The capture books 335 ms a day to the main thread: 87 in the engine's passes, 86 waiting, 163 serial.** The waits
+  are inflated by the capture: the sampler is a ninth busy thread on eight hardware threads, and it takes one from the
+  worker that holds a pass's last claim. The strike craft pass's tail is 25.8 ms a day in the capture and 1.1 to 1.5 in
+  `pass_grain`'s year-long lines on finer days. Waits are ranked from those lines and the clock, not from the capture.
+- **The largest serial item is our own.** Our DLL holds 58 ms a day of the main thread outside waits. 35 of it is the
+  strike craft offload's prepare run: the framework's serial apply (`keep_speed`, 18), waking and joining the pool
+  (6.8), zeroing a buffer of every result (3.8), the run itself (3.6) and the rest of `offload_items` (1.8). The ship
+  and aura sites' prepare runs add 4.4 (their apply `keep_entry` 1.3, the pool 2.3). The strike craft site's own timer
+  puts its passes at 20 to 26 ms of the main thread a day over the year. Each item's apply reads a result another core
+  wrote and stores it into a table: cache traffic, one item at a time, on the one thread that is the wall.
+- **The AI phase is one long item a day, not a balance problem.** `tick/ai` is 38.2 ms a day. The main thread runs about
+  8 ms of AI items and 3 of frames, then spins about 27 while a worker finishes. All threads together spend about 55 ms
+  a day on AI items, so eight threads could finish them in about 8. Of the workers sampled within 12 ms of the main
+  thread's spin, about one in eight is busy: on average one of the seven.
+- **`component_weights` served nothing in run M.** On its seventh pass one weight computed on the pool differed from the
+  main thread's, and the site ended itself, as designed (*Run M, and the repair* below).
+
+| # | Pathway | Where it is in run M | Frees (ms a day) | Shape | Exact | First step |
+|---|---|---|---:|---|---|---|
+| 1 | **The framework's own cost on the main thread.** The workers apply what belongs to one slot; the join spins briefly, then sleeps and is woken once | The strike craft site 35 and the ship and aura sites 4.4 in the capture; the strike craft site's timer 20 to 26 a day | 10 to 15 (most of it the strike craft site's apply and buffer) | Items, applied on the workers | yes: the same writes, each to its own slot; checked passes run as before | **Built: `offload_lean`** (below), with the strike craft site opted in (its apply raises a flag for "a craft is not idle" instead of counting the idle ones). Bench it against run M |
+| 2 | **The AI dispatcher's long item** | `tick/ai`: about 27 of its 38 ms is the main thread spinning while one worker finishes the last AI item | ordering: up to 5; the long item itself: up to 20 | Order the costliest first; split the long item | ordering: yes (the items already run in any interleaving); a split needs decoding | Time each item per dispatch (which country, and which of `0x1cb8670`, `0x1cb8e00`, `0x1cb9160` holds it), then decide between ordering and a split |
+| 3 | **`component_weights`, repaired** | The search 5.4 ms a day on the main thread in the capture (4.0 in run I, 13.6 in run L), in bursts: the top 1% of days hold 300 to 400 ms in `day/countries` | 3 to 5 | Items | yes, checked against the engine | **Built** (below): no fork inside a country's AI update. Bench it with `offload_lean` |
+| 4 | The modifier cascade's task list (`0x1d08480`, `modifiers/flush`) | 10.1 a day; its wait 3.5 to 11 a day in `pass_grain`'s lines, on the engine's chunks and finer alike: not a range split | 3 to 8 | Order or split the long jobs | ordering: yes | Decode `0x34e220`'s task list: which jobs are long |
+| 5 | The ships' daily pass (`0xdb1310`, `tick/day`) | 4.8 serial: the repair under `fleet_hibernate`'s wrapper 2.6 (our sleep test 1.3, the engine's repair 1.3), the rest under 0.9 each | 2 to 3 | A cheaper sleep test; then items per ship | yes | Profile the wrapper's own test (`ship_repair_sleeps`) |
+| 6 | The per-fleet context map in the micro update (loops 3 and 5) | Its insert 1.2 and its lookup and copy 1.2 (2.4 in run B) | about 2 | A move in place of the copy (*Each part*, 5) | yes | The fleet loops' lane |
+| 7 | The idler's game-state update outside the tick (`0x1dcf50` → `0x1c13520` → `0x1c145f0`) | 4.6, spread over the commands it runs (`0xefcfb0` 1.9, `0x792810` 0.8, nothing else above 0.5) | under 1 each | none | | Not worth a feature |
+| 8 | Draw, widgets, nested frames (`frame/idler` 34.5, `frame/gui` 12.9) | The device's thread and the widgets (*Frames drawn inside the tick, decoded*) | 0 | none | | Stays |
+| 9 | `tick/month` | 14.2 a day with the game's one-off month spread; the colony job pass 4.9 (decoded: nothing exact to move), the rest under 1 | 0 | | | Decoded |
+| 10 | Trigger call sites after `component_weights` | The tech alternatives (the country daily pieces' lane), the country pulse events' triggers 1.5 (run I), the colony job pass's 1.2, opinion modifiers 0.8 | under 1.5 each | Items | | No site of an item's size is left |
+
+The country daily pieces, the strike craft loop and the fleet loops have their own lanes; rows 6 and 10 name what falls
+in them. Row 1's strike craft change is the five lines of its apply, made with the framework's.
+
+### Built: the lean passes (`offload_lean`)
+
+Feature `offload_lean` (second word, bit 61; `src/offload.hpp`, `src/parallel_pool.hpp`). Off by default until its
+bench. It has no engine code of its own: it changes how the framework runs the sites' passes.
+- **The workers apply.** A site may declare that its apply writes only what belongs to its own index, into tables the
+  site reads only after the pass returned true (`OffloadItems::apply_anywhere`). On an unchecked pass, each worker then
+  computes an item into a result zeroed for it alone and applies it at once. The calling thread neither applies nor
+  holds a buffer of every result, and no such buffer is zeroed or read. Checked passes run as before: both ways,
+  compared, applied in index order on the calling thread.
+- **The lean join.** Every parallel pass, offloaded or not: once the calling thread has run out of claims it spins up to
+  50 microseconds for the workers still finishing theirs, and sleeps only if one is still inside after that. Only the
+  last worker to leave wakes it; before, every leaving worker did.
+- **Why the results are the engine's.** An item's compute and apply are the same functions with the same input; only
+  the thread that runs the apply changes, and no two items write the same byte. A pass that throws returns false, as
+  before, and the site reads none of what was applied.
+- **Who opts in.** The strike craft site, which is the one that pays: its apply writes the craft's table slot (live craft
+  of one pass have distinct slots) and its decision at its loop index. It used to count the idle craft to know whether
+  a whole pass was idle; it now raises a flag when a craft is not idle, which a worker writes at most once a pass.
+  `component_weights` too (its apply fills its candidate's slot). The ship and aura sites can follow the same way.
+- **What the log shows.** The activity line counts the passes joined lean, the items the workers applied, the passes
+  they applied and the joins that slept after the spin. Each site's offload line gives its main-thread time per day,
+  comparable with run M's.
+- **Proof.** `tests/offload_test.cpp`: off, nothing changes; on, each item is computed and applied once on the workers
+  with the serial values, each into a zeroed result; a checked pass applies in order on the calling thread; a site that
+  does not opt in is applied in order; a slow worker makes the join sleep, and the pass returns only after every item;
+  a throwing pass is handed back. `tests/strike_craft_speed_test.cpp` runs the mild world and the calm world again with
+  the lean passes on: the same speeds served, the same craft and passes skipped, equal to the engine.
+  `tests/component_weights_test.cpp` serves every search with the lean passes on, equal to the engine. Source mutants:
+  see the commit.
+- **Expected.** Most of the strike craft site's apply and buffer (about 22 ms a day of the capture, 10 to 15 on its
+  timer) and part of the pool's waking, in every site's passes.
 
 ## The rest of the micro update, decoded
 
@@ -1271,6 +1348,28 @@ Feature `component_weights` (second word, bit 58; `src/component_weights.hpp`, `
 - **Gain.** For its bench. The weights are 88% of the search: on run I's capture that is 3.5 ms a day, on run L's 12.2.
   With eight hardware threads the main thread keeps its own share of a pass and waits for the last weight, so the
   estimate is 3 to 10 ms a game day. The bench year replaces it.
+
+### Run M, and the repair
+
+- **What happened.** Run M (1.4.6) forked 7 passes in its first 30 days, 10,311 weights. On one checked pass the
+  framework's comparison found candidate 342's weight on the pool different from the main thread's serial run, and the
+  site ended itself for the session: nothing it computed was served. The engine-checked comparisons (10,311 weights)
+  were all equal: the main thread's serial run equals the engine, and a worker's did not.
+- **Where the fork ran.** The search also runs on the main thread inside the AI dispatcher (`0xc93990`): the main
+  thread takes some countries' AI items while the engine's workers run the others (run M's capture: the search under
+  the dispatcher, with the country AI update's hook on the stack). The fork refused only the parallel-for, not the
+  dispatcher's own loop. There, two things break the rule that the workers only read what nothing writes:
+  - the engine's workers are running other countries' AI updates beside the pool;
+  - inside a country's AI update the AI weight cache, the rule cache and the scripted trigger cache answer repeats on
+    the main thread, and the pool's threads are outside every update, so the two sides need not agree.
+- **The repair.** A search inside a country's AI update (`ai_update_open`) is the engine's, counted with the searches
+  inside an engine pass. The AI update's window (the country-update hook) is installed whenever `component_weights` is
+  on, not only with the caches. `tests/component_weights_test.cpp` runs the search inside the production hook on the
+  update and requires the engine's searches and no fork.
+- **If a worker still differs.** Then the cause is in what the triggers read, not where the fork runs: a lazily rebuilt
+  value that one country's candidates all reach at once (the engine's AI pass evaluates one country per thread; the
+  pool evaluates one country's candidates on every thread). The framework still catches it and hands the search back;
+  the next step would be a capture of the differing candidate's weight block.
 
 ### What is next for scripts
 

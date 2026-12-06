@@ -1,4 +1,5 @@
 #include "offload.hpp"
+#include "feature_activity.hpp"
 #include "parallel_guard.hpp"
 #include "parallel_pool.hpp"
 #include <algorithm>
@@ -365,6 +366,47 @@ void compute_item(void* context, std::size_t index) {
     } catch (...) { --worker_role; throw; }
     --worker_role;
 }
+
+// The lean passes (set_offload_lean). Set once at start-up.
+std::atomic<bool> lean{false};
+std::atomic<std::uint64_t> lean_passes{0}, lean_items{0};
+
+// A lean pass's item, on whichever thread claimed it: computed into this thread's own result, zeroed for it as the
+// compute's contract says, then applied at once. Nothing of it is left for the calling thread.
+void compute_apply_item(void* context, std::size_t index) {
+    const OffloadItems& pass = *static_cast<const OffloadItems*>(context);
+    thread_local std::vector<unsigned char> scratch;
+    if (scratch.size() < pass.result_size) scratch.resize(pass.result_size);
+    std::memset(scratch.data(), 0, pass.result_size);
+    ++worker_role;
+    try {
+        pass.compute(pass.context, index, scratch.data());
+    } catch (...) { --worker_role; throw; }
+    --worker_role;
+    pass.apply(pass.context, index, scratch.data());
+}
+
+void read_lean(std::uint64_t (&out)[activity_slots]) noexcept {
+    const OffloadLeanTotals t = offload_lean_totals();
+    out[0] = t.joins; out[1] = t.items; out[2] = t.passes; out[3] = t.joins_slept;
+}
+ActivityCounter lean_activity{"offload_lean", Feature2::offload_lean,
+                              {{activity_work, "parallel passes joined lean"},
+                               {activity_work, "items applied on the workers"},
+                               {activity_other, "passes applied on the workers"},
+                               {activity_other, "joins that slept after the spin"}},
+                              &read_lean};
+}
+
+void set_offload_lean(bool on) noexcept {
+    lean.store(on, std::memory_order_relaxed);
+    set_parallel_lean_join(on);
+}
+bool offload_lean() noexcept { return lean.load(std::memory_order_relaxed); }
+OffloadLeanTotals offload_lean_totals() noexcept {
+    const ParallelJoinStats joins = parallel_join_stats();
+    return {lean_passes.load(std::memory_order_relaxed), lean_items.load(std::memory_order_relaxed), joins.lean,
+            joins.slept};
 }
 
 bool offload_items(OffloadSite& site, const OffloadItems& pass) {
@@ -377,6 +419,21 @@ bool offload_items(OffloadSite& site, const OffloadItems& pass) {
     const std::size_t bytes = pass.count * pass.result_size;
     const bool checked = pass_is_checked(OffloadAccess::policy(site), OffloadAccess::next_pass(site));
     const std::uint64_t begin = now_ticks();
+    if (!checked && pass.apply_anywhere && lean.load(std::memory_order_relaxed)) {
+        // Lean: the workers compute and apply each item; no buffer of results, no apply on this thread.
+        try {
+            parallel_for(pass.count, &compute_apply_item, const_cast<OffloadItems*>(&pass), pass.chunk ? pass.chunk : 1, 2);
+        } catch (...) {
+            // Some items may be applied; the site reads none of them, since the pass returns false (apply_anywhere).
+            site.leave(OffloadState::failed, OffloadReason::error);
+            OffloadAccess::refused(site);
+            return false;
+        }
+        lean_passes.fetch_add(1, std::memory_order_relaxed);
+        lean_items.fetch_add(pass.count, std::memory_order_relaxed);
+        OffloadAccess::ran(site, pass.count, now_ticks() - begin);
+        return true;
+    }
     try {
         offloaded.assign(bytes, 0);
         if (checked) serial.assign(bytes, 0);

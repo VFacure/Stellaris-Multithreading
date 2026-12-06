@@ -8,7 +8,8 @@
 //
 //   1. Items (offload_items): the work splits into items. Workers compute each item's result into a slot of its own
 //      while the calling thread waits; the calling thread then applies the results in index order. The engine's state
-//      is written only by apply, on the calling thread, so the merge is deterministic.
+//      is written only by apply, on the calling thread, so the merge is deterministic. A site whose apply writes only
+//      its own per-index slots may let the workers apply instead (OffloadItems::apply_anywhere, the lean passes).
 //   2. Snapshot, compute, apply (offload_start, offload_join): the caller copies what the work reads into the task's
 //      context, a background lane computes while the main thread goes on, and the caller joins at a fixed point and
 //      applies the result there.
@@ -115,11 +116,32 @@ struct OffloadItems {
     std::size_t guard_count = 0;
     std::size_t chunk = 16;                     // items a worker claims at once
     std::size_t minimum = 64;                   // fewer items than this are not worth a fork
+    // The site's apply writes only what belongs to its own index (no two indices write the same byte, no shared
+    // counter), and only into the site's own tables, which the site reads after offload_items returned true. Then, on
+    // an unchecked pass with the lean passes on (set_offload_lean), each worker applies an item right after computing
+    // it, into a result zeroed for it alone: the calling thread neither applies nor holds the results, and no buffer of
+    // every result is filled or read. Checked passes keep the order above. A pass that throws may have applied some
+    // items; it returns false as before, and the site reads none of them.
+    bool apply_anywhere = false;
 };
 
 // Runs one pass. True: every item was computed and applied. False: nothing was done (the site is not active, the pool
 // may not split work now, or there are too few items) and the caller runs the engine's serial path.
 bool offload_items(OffloadSite& site, const OffloadItems& pass);
+
+// The lean passes (feature offload_lean, second word, bit 61; off by default until its bench). On: sites that allow it
+// (OffloadItems::apply_anywhere) apply on the workers on unchecked passes, and every pass of the pool joins lean (the
+// calling thread spins briefly for the last worker before it sleeps, and is woken once, by the last worker to leave:
+// parallel_pool.hpp). Set once at start-up, before any pass.
+void set_offload_lean(bool on) noexcept;
+bool offload_lean() noexcept;
+struct OffloadLeanTotals {
+    std::uint64_t passes = 0;           // unchecked passes whose items the workers applied
+    std::uint64_t items = 0;            // items applied on the workers
+    std::uint64_t joins = 0;            // the pool's lean joins (every parallel pass while on)
+    std::uint64_t joins_slept = 0;      // of them, joins whose caller slept for the last worker after its spin
+};
+OffloadLeanTotals offload_lean_totals() noexcept;
 
 // --- Shapes 2 and 3: a task beside the main thread -------------------------------------------------------------
 // The task: runs once, on a background lane or, when no lane took it before the join, on the joining thread. It
