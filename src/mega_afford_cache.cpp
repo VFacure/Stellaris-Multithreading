@@ -49,6 +49,8 @@ ActivityCounter mega_activity{"mega_afford_cache", mega_afford_cache,
 }
 
 bool mega_can_afford_entry(const void* type, const void* country, void* why) {
+    // search_depth is the calling thread's. The worker pool's threads that score a search's systems for mega_scores are
+    // inside no search of their own, so their calls always ask the engine.
     if (search_depth == 0 || why) {
         mega_activity.add(2);
         return original_mega_can_afford(type, country, why);

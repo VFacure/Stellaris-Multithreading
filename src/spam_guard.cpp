@@ -269,6 +269,7 @@ std::uintptr_t spam_govern_call(std::size_t index, const SpamArgs& args) {
     const std::int64_t key = world.day_key ? world.day_key(world.context) : 0;
     if (key <= 0 || (world.allowed && !world.allowed(world.context))) return engine();
     const std::uint64_t epoch = static_cast<std::uint64_t>(key) >> 32;
+    // A day key is (epoch << 32) | (day + 1), game_epoch.hpp.
     const std::int32_t day = static_cast<std::int32_t>(key & 0xffffffff) - 1;
     const std::uint64_t scope = op.scope(args);
     const std::uint64_t inputs = op.inputs(args);
@@ -434,6 +435,7 @@ std::uint64_t parity_flag(std::uint32_t value) noexcept {
 // The flags `cmp a, b` sets on 32-bit operands (CF, PF, AF, ZF, SF, OF), merged into rflags.
 std::uint64_t cmp32_flags(std::uint64_t rflags, std::uint32_t a, std::uint32_t b) noexcept {
     const std::uint32_t r = a - b;
+    // The six status flags cmp writes: CF 0x1, PF 0x4, AF 0x10, ZF 0x40, SF 0x80, OF 0x800.
     std::uint64_t f = rflags & ~0x8d5ull;
     if (a < b) f |= 0x1;
     f |= parity_flag(r);
@@ -445,6 +447,7 @@ std::uint64_t cmp32_flags(std::uint64_t rflags, std::uint32_t a, std::uint32_t b
 }
 // The flags `test a, a` sets (CF and OF clear; AF is left as it was, the instruction leaves it undefined).
 std::uint64_t test32_flags(std::uint64_t rflags, std::uint32_t a) noexcept {
+    // The five flags test writes: CF 0x1, PF 0x4, ZF 0x40, SF 0x80, OF 0x800 (CF and OF cleared).
     std::uint64_t f = rflags & ~0x8c5ull;
     f |= parity_flag(a);
     if (a == 0) f |= 0x40;
@@ -568,6 +571,7 @@ bool spam_govern_try(std::size_t index, std::uint32_t tries, bool exhausted, con
         call = LoopCall{};
         call.generation = generation;
         call.epoch = static_cast<std::uint64_t>(key) >> 32;
+        // A day key is (epoch << 32) | (day + 1), game_epoch.hpp.
         call.day = static_cast<std::int32_t>(key & 0xffffffff) - 1;
         call.scope = slot.loop.caller(context, slot.loop.site);
         call.budget = 0xffffffffu;

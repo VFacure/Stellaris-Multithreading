@@ -38,6 +38,7 @@ std::size_t slot(std::uint32_t system, std::uint32_t country, std::int32_t mode)
 bool reviewed_site(std::uintptr_t caller) noexcept {
     const std::uintptr_t rva = caller - reinterpret_cast<std::uintptr_t>(image);
     for (std::uint32_t i = 0; i < bound.site_count; ++i)
+        // A call returns to its site plus the five bytes of its `call rel32`.
         if (rva == bound.sites[i].site + 5) return true;
     return false;
 }
@@ -52,6 +53,7 @@ bool threat_cache_match(const unsigned char* base, const ThreatCacheLayout& l, s
         const ThreatSite& s = l.sites[i];
         std::int32_t rel; std::memcpy(&rel, s.original + 1, 4);
         if (s.original[0] != 0xe8 || static_cast<std::int64_t>(s.site + 5) + rel != static_cast<std::int64_t>(l.threat.rva) ||
+            // No cached site may be the script trigger's call: a script always gets the engine's answer of the moment.
             s.site < s.routine.rva || s.site + 5 > s.routine.rva + s.routine.size || s.site == l.trigger_site ||
             !expected_code(base + s.routine.rva, s.routine.size, s.routine.sha256) ||
             std::memcmp(base + s.site, s.original, 5) != 0)
@@ -73,6 +75,7 @@ std::int64_t* threat_sum(std::int64_t* out, void* system, void* country, std::in
         return original_threat_sum(out, system, country, mode);
     }
     const std::int64_t day = game_day_key(image, weekly);
+    // A day key of 0 marks an empty entry, and game_day_key gives 0 while no game day is known: nothing is kept then.
     if (!day) return original_threat_sum(out, system, country, mode);
     const auto s = load<std::uint32_t>(static_cast<const unsigned char*>(system) + bound.system_id_offset);
     const auto c = load<std::uint32_t>(static_cast<const unsigned char*>(country) + weekly.country_id_offset);

@@ -5,7 +5,9 @@ it starts nothing, and the player sees one warning at launch saying the extensio
 without the speedup. The same happens when any feature it was asked to start cannot start: all of it runs, or none.
 Nothing ports on its own and nothing watches for updates; the owner decides whether to revert the game or port the
 extension. This guide is how anyone, for example someone who forked this repository, ports the extension to the new
-build. Most of the work is one command and a review of what it reports.
+build. Most of the work is one command and a review of what it reports. The order of work from the update to a
+stable release, and the proof that release needs, are in [`NEW_GAME_BUILD.md`](NEW_GAME_BUILD.md); this page holds
+the detail of each step.
 
 **The stable set.** A ported build's manifest also names its `stable` list: the features a stable release starts on
 that build (`SMT_InitializeStable`, with no settings file). A build without the list is refused by the stable loader

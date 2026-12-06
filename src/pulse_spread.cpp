@@ -67,7 +67,11 @@ void fire(unsigned char* country, std::size_t slot) noexcept {
     using Ctor = void* (*)(void* scope, std::uint32_t seed);
     using Dtor = void (*)(void* scope);
     alignas(16) unsigned char scope[0x200];
+    // The scope is built on this frame. A build whose scope is larger fires nothing; pulse_spread_match refuses such a
+    // build at start-up, so this never happens in a started game.
     if (bound.scope_size > sizeof scope) return;
+    // The seed is drawn the way the engine's own pulse site draws it: the game's random routine, with that site's
+    // reviewed source file and line.
     const std::uint32_t seed = reinterpret_cast<Random>(const_cast<unsigned char*>(image + bound.random.rva))(
         image + bound.random_file_rva, bound.random_line);
     reinterpret_cast<Ctor>(const_cast<unsigned char*>(image + bound.scope_ctor.rva))(scope, seed);
@@ -115,10 +119,14 @@ bool pulse_held(const void* country, Pulse pulse, std::int32_t day) noexcept {
 bool pulse_due(const void* country, Pulse pulse, std::int32_t day) noexcept {
     if (!spread_applies(country, day)) return false;
     const std::uint32_t now = today(day, pulse);
+    // Day 0 of the month or year is the engine's own pulse day: its site runs the pulse for each country whose own day
+    // is 0 (pulse_held lets those through), so the daily site never fires on day 0, or that pulse would run twice.
     return now != 0 && pulse_day(id_of(static_cast<const unsigned char*>(country)), pulse) == now;
 }
 
 std::uint32_t fire_due_pulses(unsigned char* country) noexcept {
+    // Fire only for a live country (the registry answers its id with this object) whose type fires pulses at all, the
+    // test the engine makes in front of both pulse sites.
     if (!image || !country || country_by_id(image, weekly, id_of(country)) != country || !fires_pulses(country)) return 0;
     const std::int32_t day = engine_day(image, weekly);
     std::uint32_t n = 0;
@@ -131,6 +139,8 @@ bool on_action_runner_entry(void* unused, void* on_action, void* scope, std::uin
     const auto caller = reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0)));
     if (image) {
         const std::uintptr_t rva = caller - reinterpret_cast<std::uintptr_t>(image);
+        // The runner serves every on_action of the game; only the calls from the monthly and the yearly pulse sites
+        // (their reviewed return addresses) are moved to the country's own day.
         const bool monthly = rva == bound.monthly.resume, yearly = rva == bound.yearly.resume;
         if ((monthly || yearly) &&
             pulse_held(scope_country(scope), monthly ? Pulse::monthly : Pulse::yearly, engine_day(image, weekly))) {
@@ -145,6 +155,8 @@ bool on_action_runner_entry(void* unused, void* on_action, void* scope, std::uin
 std::uintptr_t pulse_daily_callee_entry(void* object) {
     const auto caller = reinterpret_cast<std::uintptr_t>(smt::engine_caller(__builtin_return_address(0)));
     const std::uintptr_t result = original_pulse_daily_callee(object);
+    // The daily callee runs once a day for every country, from its reviewed site; its object is the country at
+    // daily_argument_offset. The country's due pulses fire right after it, on the country's own day.
     if (image && object && caller - reinterpret_cast<std::uintptr_t>(image) == bound.daily.resume)
         fire_due_pulses(static_cast<unsigned char*>(object) - bound.daily_argument_offset);
     return result;

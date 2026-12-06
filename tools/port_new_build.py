@@ -304,6 +304,18 @@ class Translator:
 
     def walk(self, section: str, path: str, node, old_node):
         if isinstance(node, dict):
+            # A table keyed by address (combat_map_lean.map_references): its keys are translated like any address,
+            # in their order, and the old table is read through the same renaming.
+            renamed = {key: hex(self.address(section, f'{path}[{key}]', int(key, 16))) for key in node
+                       if HEX.fullmatch(key) and int(key, 16) >= ADDRESS_FLOOR}
+            if renamed:
+                if len(set(renamed.values())) != len(renamed):
+                    self.problems[section].append(dict(path=path, old=None, reason='two address keys map to one: re-derive it'))
+                items = [(renamed.get(k, k), v) for k, v in node.items()]
+                node.clear()
+                node.update(items)
+                if isinstance(old_node, dict):
+                    old_node = {renamed.get(k, k): v for k, v in old_node.items()}
             for key, value in node.items():
                 child = f'{path}.{key}'
                 if isinstance(value, str) and key != 'offset' and not key.endswith('mask') and HEX.fullmatch(value) \
@@ -410,41 +422,19 @@ class Translator:
         return HEX.sub(one, value)
 
 
-def port(args) -> dict:
-    new_exe = Path(args.new_exe)
-    new_sha = sha256(new_exe)
-    build_id = f"{args.version.replace('.', '_')}_{new_sha[:8]}"
-    old_manifest_path = ROOT / 'research' / 'builds' / args.old_build / 'manifest.json'
-    old_manifest = json.loads(old_manifest_path.read_text(encoding='utf-8'))
-    old_exe = Path(args.old_exe) if args.old_exe else ARCHIVE / f'{args.old_build}.exe'
-    if not old_exe.exists():
-        raise SystemExit(f'The previous executable is needed: {old_exe} (pass --old-exe)')
-    if sha256(old_exe) != old_manifest['executable']['sha256']:
-        raise SystemExit(f'{old_exe} is not the executable of {args.old_build}')
-    builds, private = ROOT / 'research' / 'builds' / build_id, ROOT / 'research' / 'private' / build_id
-    builds.mkdir(parents=True, exist_ok=True)
-    private.mkdir(parents=True, exist_ok=True)
-    # The defines map, read from the new executable (tools that resolve defines by name read it).
-    rows = defines_map.scan(build_map.Image(new_exe))
-    (private / 'defines_map.json').write_text(json.dumps(rows, indent=1) + '\n', encoding='utf-8', newline='\n')
-    print(f'defines: {len(rows)}')
-    started = time.time()
-    old_rows = defines_map.scan(build_map.Image(old_exe))
+def fill_define_moves(old_rows: list, rows: list) -> None:
+    """Maps every define global of the previous build to the new one by (category, name), for translate()."""
     by_name = {(r['category'], r['name']): int(r['address'], 16) for r in rows}
     DEFINE_MOVES.clear()
     DEFINE_MOVES.update({int(r['address'], 16): by_name[(r['category'], r['name'])]
                          for r in old_rows if (r['category'], r['name']) in by_name})
-    bmap = build_map.build(old_exe, new_exe, args.workers)
-    print(f'map: {bmap.paired_count} of {len(bmap.old.ranges)} ranges paired, {len(bmap.refs)} reference targets, '
-          f'{time.time() - started:.0f} s')
 
+
+def grade(old_manifest: dict, bmap: build_map.BuildMap, old_build: str) -> dict:
+    """Translates the previous manifest through the map and grades it, writing nothing: the draft (its features
+    that are not `unique` set to `disabled`), the translator (its diffs and problems), every section's and every
+    feature's status, and the layout numbers the update moved. Call fill_define_moves() first."""
     draft = copy.deepcopy(old_manifest)
-    draft['build_id'] = build_id
-    draft['game_label'] = args.label or f'Stellaris {args.version}'
-    draft['executable'] = dict(sha256=new_sha, file_size=new_exe.stat().st_size, machine=hex(bmap.new.machine),
-                               image_size=bmap.new.image_size, timestamp=bmap.new.timestamp)
-    if args.depots:
-        draft['executable']['steam_depots'] = args.depots
     t = Translator(bmap)
     for section, value in draft.items():
         if section in ('schema', 'build_id', 'game_label', 'executable', 'features'):
@@ -519,8 +509,44 @@ def port(args) -> dict:
         features[name] = dict(status=worst, sections=needs, previous_state=feature.get('state'))
         if worst != 'unique':
             feature['state'] = 'disabled'
-            feature['note'] = f'Draft port from {args.old_build}: {worst} in ' + ', '.join(
+            feature['note'] = f'Draft port from {old_build}: {worst} in ' + ', '.join(
                 s for s in needs if sections[s]['status'] != 'unique') + '. Review before enabling.'
+    return dict(draft=draft, translator=t, sections=sections, features=features, moved=moved)
+
+
+def port(args) -> dict:
+    new_exe = Path(args.new_exe)
+    new_sha = sha256(new_exe)
+    build_id = f"{args.version.replace('.', '_')}_{new_sha[:8]}"
+    old_manifest_path = ROOT / 'research' / 'builds' / args.old_build / 'manifest.json'
+    old_manifest = json.loads(old_manifest_path.read_text(encoding='utf-8'))
+    old_exe = Path(args.old_exe) if args.old_exe else ARCHIVE / f'{args.old_build}.exe'
+    if not old_exe.exists():
+        raise SystemExit(f'The previous executable is needed: {old_exe} (pass --old-exe)')
+    if sha256(old_exe) != old_manifest['executable']['sha256']:
+        raise SystemExit(f'{old_exe} is not the executable of {args.old_build}')
+    builds, private = ROOT / 'research' / 'builds' / build_id, ROOT / 'research' / 'private' / build_id
+    builds.mkdir(parents=True, exist_ok=True)
+    private.mkdir(parents=True, exist_ok=True)
+    # The defines map, read from the new executable (tools that resolve defines by name read it).
+    rows = defines_map.scan(build_map.Image(new_exe))
+    (private / 'defines_map.json').write_text(json.dumps(rows, indent=1) + '\n', encoding='utf-8', newline='\n')
+    print(f'defines: {len(rows)}')
+    started = time.time()
+    fill_define_moves(defines_map.scan(build_map.Image(old_exe)), rows)
+    bmap = build_map.build(old_exe, new_exe, args.workers)
+    print(f'map: {bmap.paired_count} of {len(bmap.old.ranges)} ranges paired, {len(bmap.refs)} reference targets, '
+          f'{time.time() - started:.0f} s')
+
+    graded = grade(old_manifest, bmap, args.old_build)
+    draft, t, sections, features, moved = (graded[k] for k in ('draft', 'translator', 'sections', 'features',
+                                                                  'moved'))
+    draft['build_id'] = build_id
+    draft['game_label'] = args.label or f'Stellaris {args.version}'
+    draft['executable'] = dict(sha256=new_sha, file_size=new_exe.stat().st_size, machine=hex(bmap.new.machine),
+                               image_size=bmap.new.image_size, timestamp=bmap.new.timestamp)
+    if args.depots:
+        draft['executable']['steam_depots'] = args.depots
     (builds / 'manifest.json').write_text(json.dumps(draft, indent=2) + '\n', encoding='utf-8', newline='\n')
     diff_lines = [f'# Changed routines: {args.old_build} to {build_id}', '',
                   'Each routine the previous manifest names whose code changed, with every changed stretch (old above, '
@@ -611,12 +637,13 @@ def apply_review(build_id: str, exe: Path, report: dict) -> None:
 DISCOVERY_TOOLS = ['ai_build_plan', 'ai_code_patches', 'ai_mid_fixes', 'code_patches', 'combat_skip_empty',
                    'cursor_path_cache', 'fleet_kernels', 'fleet_power_cache', 'fleet_reinforce_throttle',
                    'fleet_upgrade_cache', 'galaxy_offscreen', 'heap_swap', 'mega_afford_cache',
-                   'numeric_fixes', 'pulse_spread', 'render_cap', 'scripted_trigger_cache', 'hangar_refill', 'ship_step_skip', 'aura_apply_skip', 'tech_scan', 'fleet_prefetch', 'micro_prefetch', 'strike_craft_prefetch', 'daily_ship_prefetch', 'combat_map_lean', 'strike_craft_speed', 'strike_craft_skip', 'strike_angle_wrap', 'fixed_sine', 'planet_icon_resources', 'threat_cache',
+                   'numeric_fixes', 'pulse_spread', 'render_cap', 'scripted_trigger_cache', 'hangar_refill', 'ship_step_skip', 'aura_apply_skip', 'tech_scan', 'fleet_prefetch', 'micro_prefetch', 'combat_map_lean', 'strike_craft_speed', 'strike_craft_skip', 'strike_angle_wrap', 'fixed_sine', 'planet_icon_resources', 'threat_cache',
                    'tick_batch', 'tooltip_cache']
 DISCOVERY_SECTION = {'ai_code_patches': 'code_patches', 'fleet_kernels': 'fleet_trace', 'galaxy_offscreen': 'galaxy_offscreen_skip',
                      'heap_swap': 'mimalloc_heap', 'threat_cache': 'ai_threat_day_cache'}
 # Check modes (--exe --manifest [extra]): each re-derives its facts and exits non-zero on a difference.
-CHECK_TOOLS = {'ai_cadence': ['--output', '{out}/ai_cadence_discovery.json'], 'ai_update_caches': [], 'ai_weight_cache': [],
+CHECK_TOOLS = {'ai_cadence': ['--output', '{out}/ai_cadence_discovery.json'], 'daily_ship_prefetch': ['--output', '{out}/daily_ship_prefetch_discovery.json'],
+               'strike_craft_prefetch': ['--output', '{out}/strike_craft_prefetch_discovery.json'], 'ai_update_caches': [], 'ai_weight_cache': [],
                'ai_decisions_weekly': [], 'engine_task_threads': [], 'ai_item_order': [], 'mega_scores': [], 'component_weights': [], 'pass_grain': [], 'colony_monthly_batch': [], 'flag_scan': [], 'game_epoch': [],
                'modifier_cascade_gate': [], 'modifier_coalesce': ['--output', '{out}/modifier_coalesce_discovery.json'],
                'save_format': [], 'save_sections': [],

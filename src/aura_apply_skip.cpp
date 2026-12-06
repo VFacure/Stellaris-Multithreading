@@ -68,6 +68,8 @@ void begin_pass(const unsigned char* const* list, std::int64_t fleets) noexcept 
     pass.active = false;
     pass.count = 0;
     pass.list = list;
+    // A table entry carries the number of the pass that wrote it, and a zeroed entry was written by no pass, so the
+    // number never takes 0 when it wraps.
     if (++pass.number == 0) pass.number = 1;
     pass.engine_checked = passes_begun < check_first || (check_every && passes_begun % check_every == 0);
     ++passes_begun;
@@ -78,6 +80,8 @@ void begin_pass(const unsigned char* const* list, std::int64_t fleets) noexcept 
     bool offloaded = false;
     if (list && input.slots && fleets > 0) {
         try {
+            // The table only grows. An entry left from an earlier, longer pass is never read: the serve takes an entry
+            // only when it carries this pass's number and this fleet.
             if (table.size() < static_cast<std::size_t>(fleets)) table.resize(static_cast<std::size_t>(fleets));
             OffloadItems items;
             items.count = static_cast<std::size_t>(fleets);
@@ -115,10 +119,15 @@ void serve_run(MidContext& c) noexcept {
     c.gpr[MidContext::rdx] = index32 * slot_size;
     c.continuation = 0;
     const auto* at = reinterpret_cast<const unsigned char* const*>(c.gpr[MidContext::rbx]);
+    // The loop's place in its list says which entry is this fleet's. A place outside the list the workers read (the
+    // serial side changed the list, or no pass ran) has no entry: the engine applies.
     if (!pass.active || at < pass.list || at >= pass.list + pass.count) { count(no_entry); return; }
     const std::size_t index = static_cast<std::size_t>(at - pass.list);
     const Entry& entry = table[index];
+    // An entry of an earlier pass, or of another fleet at this place, does not answer for this fleet.
     if (entry.pass != pass.number || entry.fleet != fleet) { count(no_entry); return; }
+    // An engine-checked pass skips nothing. It compares again on this thread, now, with the engine's own hash, and a
+    // different answer ends the feature: the workers' answer was wrong or went stale before the call.
     if (pass.engine_checked) {
         const unsigned char* slots = load<const unsigned char*>(image + bound.result_table_global_rva);
         if (aura_slot_matches(fleet, slot_of(fleet, slots), engine_hash()) != static_cast<bool>(entry.matches)) {
@@ -129,9 +138,11 @@ void serve_run(MidContext& c) noexcept {
         }
         return;
     }
+    // The fleet's auras changed since the engine last applied them: the engine applies.
     if (!entry.matches) { count(changed); return; }
     if (site.state() != OffloadState::active) { count(no_entry); return; }
     count(skipped);
+    // Skip the call: resume at the instruction after it. The apply would have left the fleet as it is.
     c.continuation = 1;
 }
 
@@ -157,6 +168,8 @@ ActivityCounter aura_activity{"aura_apply_skip", Feature2::aura_apply_skip,
 }
 
 bool aura_slot_matches(const unsigned char* fleet, const unsigned char* slot, AuraHash hash) noexcept {
+    // The apply leaves a fleet unchanged when each of its three aura lists has the slot's count and the hash the engine
+    // stored for it (the engine's own hash over the slot's data), and its last value is the slot's.
     for (int k = 0; k < 3; ++k) {
         const std::uint32_t count = load<std::uint32_t>(slot + slot_count[k]);
         if (load<std::uint32_t>(fleet + fleet_count[k]) != count) return false;

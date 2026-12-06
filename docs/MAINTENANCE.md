@@ -11,27 +11,11 @@ test (the last section).
 On a build it does not know, the extension switches every feature off and the game runs normally, only without the
 speed-up. Players lose nothing but speed until the port ships.
 
-1. **Get both executables.** The new one is in the game folder. The previous one is in
-   `Documents\Paradox Interactive\Stellaris\stellaris_mt_exe_archive\<build id>.exe` if the installer saw it.
-   Otherwise download it with Steam's `download_depot`, using the depot manifests in its
-   `research/builds/<id>/manifest.json`. The porter refuses to run without the previous executable.
-2. **Port in one command:** `tools/port_new_build.py ... --checks --fixtures`.
-   - It drafts `research/builds/<new id>/manifest.json` and writes `port_report.md`: each feature is `unique`, `review`
-     or `changed`, and only `unique` ones stay on.
-   - `docs/UPDATING.md`, step 3, has the full command.
-3. **Review every `review` and `changed` row.**
-   - Read the routine diff, then run the feature's tool (`docs/UPDATING.md`, "Each feature's tool").
-   - Record each decision in `research/builds/<new id>/review.json` and run the porter again.
-   - A feature whose contract changed stays off for that build, with the reason written down.
-4. **Build and test:** `tools/generate_build_adapters.py`, `tools/build.ps1`, then `tools/test.ps1` on the new build
-   **and** on every build still supported. Every suite must pass.
-5. **Write the record:** `research/builds/<new id>/RECOVERY.md`, the baseline table in `VERSION_MAINTENANCE.md`, and
-   the supported builds in `README.md`.
-6. **Smoke test in the game:**
-   - a copied save, a few months at the fastest speed, save and load;
-   - `stellaris_mt.log` ends with `status 0 (ok)` and names the new build;
-   - no new crash folder appears.
-7. **Release it as a patch release** (below).
+The order of work, from the warning to a stable release for the new build, and the proof that release needs:
+[`NEW_GAME_BUILD.md`](NEW_GAME_BUILD.md). It starts with `tools/port_triage.py`, which lists the features whose
+routines changed, and links to [`UPDATING.md`](UPDATING.md) for the detail of each step. A port also writes its
+record: `research/builds/<new id>/RECOVERY.md`, the baseline table in `VERSION_MAINTENANCE.md`, and the supported
+builds in `README.md`. It ships as a patch release (below).
 
 Background: `VERSION_MAINTENANCE.md` explains why addresses are never copied blindly.
 
