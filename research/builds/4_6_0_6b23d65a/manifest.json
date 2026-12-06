@@ -1788,6 +1788,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Second mask word, bit 59. Every day each country refreshes its research alternatives (0x8f8480) one area at a time through the scan (0x8fcf40). When an area has too few alternatives left, the scan walks every tech of the area and asks the can-research check (0x8599f0: the potential trigger, the queue, what is researched, the prerequisites and the previous tier) for each tech that is not already an alternative. The feature computes those checks on the worker pool before the loop (fork run 0x8fd149), and the loop takes each answer instead of calling (serve run 0x8fd19b); on engine-checked passes the engine asks every check and each answer is compared (check run 0x8fd1aa). Only the daily refresh's call on the main thread forks, never with the script profiler on. The weight, the draws and every write stay the engine's. Off by default until its first bench. Proof: tests/tech_scan_test.cpp, discovery: tools/tech_scan.py."
+    },
+    "hangar_refill": {
+      "bit": 1152921504606846976,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 60, on ship_step_skip. The per-ship step (0xdb3c50) calls the hangar update (0x72cce0) for every hangar of a ship; out of combat it only refills the hangar's stock and launch progress, from the hangar, its type, the ship's modifiers and the capacity (0xbbc600). The ship walk on the worker pool also runs the engine's update on a copy of each hangar of a ship out of combat, and the micro update's loop stores the two values and skips the step for a ship still out of combat; engine-checked passes let the step run and compare the stored fields. Off by default until its first bench. Proof: tests/hangar_refill_test.cpp, discovery: tools/hangar_refill.py."
     }
   },
   "defines": {
@@ -48574,5 +48580,62 @@
     "call": "0x8fd1a5",
     "passed": "0x8fd1b2",
     "skipped": "0x8fd3bf"
+  },
+  "hangar_refill": {
+    "update": {
+      "rva": "0x72cce0",
+      "size": 951,
+      "sha256": "289f7bda9d6106782acf57a9199e1f07c8dba835a2ee72e5e017bdc92d00c929",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x17",
+          "target": "0x3340f50"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x58",
+          "target": "0x333f4f8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xb7",
+          "target": "0x2a29cf0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x29f",
+          "target": "0x91be40"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x2bb",
+          "target": "0x337d5c8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x34c",
+          "target": "0xbbc600"
+        }
+      ]
+    },
+    "capacity": {
+      "rva": "0xbbc600",
+      "size": 451,
+      "sha256": "0f9b18a46a27f6c83567a36ba297dc2d3498a1366ad63d0de8a67d5bead571a6",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x10",
+          "target": "0x2a29cf0"
+        }
+      ]
+    },
+    "shape": {
+      "update": "78796acbc2f677471a29aaadd00bdcfc678f7d067ea3285c911a20dd828240a7",
+      "capacity": "cea94f8190693e070d84ea9c3efdb583d937f453a9e1e11f67d8e4ba5a968350"
+    },
+    "hangar_call": "0xdb3e8f",
+    "out_of_combat_instructions": 193
   }
 }

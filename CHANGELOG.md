@@ -93,6 +93,14 @@ All three are exact: the numbers are the engine's.
   and on the canon save the main thread never waits for them, so growing them as `engine_task_threads` grows the
   main group would gain nothing (`research/Offload Framework.md`, *Other pools sized from the cores*).
 
+- **Carriers out of combat refill their hangars from the worker threads (`hangar_refill`, off by default).** Ten
+  times a game day every ship with hangars refills them on the main thread: for each hangar the game reads the
+  ship's modifiers twice, about 2 to 3 ms of the day on the canon late-game save. For a ship out of combat that
+  refill is all its update does, so the worker threads now run the game's own refill on a copy of each hangar
+  while they check the ships for `ship_step_skip`, and the main thread stores the two values. A fleet that enters
+  combat keeps the game's own update. The first passes, and one in 64 after them, let the game refill and compare.
+  It needs `ship_step_skip` and starts off until its first bench; `hangar_refill = on` under `[features]` turns it on.
+
 - **All or nothing: the extension runs whole, or not at all, and says so.** On a game version it was not made for, or
   when any feature it was asked to start cannot start (a prerequisite off, a processor without the instructions one
   needs, the clock unable to place its spans), nothing of it stays on: every patch already written goes back before

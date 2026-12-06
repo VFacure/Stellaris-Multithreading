@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, fleet_prefetch=2**57, tech_scan=2**59)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -2174,6 +2174,22 @@ def strike_craft_speed_literal(manifest, mask):
                            [s[k] for k in STRIKE_POINTS + STRIKE_GLOBALS]) + '}')
 
 
+# Hangar refill (src/ship_step_skip.hpp); tools/hangar_refill.py proves every value.
+def check_hangar_refill(build, s):
+    name = f'{build}.hangar_refill'
+    for key in ('update', 'capacity'):
+        check_routine(f'{name}.{key}', s[key])
+    hexnum(s['hangar_call'], f'{name}.hangar_call')
+
+
+def hangar_refill_literal(manifest, mask):
+    if not mask & FEATURES['hangar_refill']:
+        return '{}'
+    s = manifest['hangar_refill']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return '{' + ','.join([routine(s['update']), routine(s['capacity']), s['hangar_call']]) + '}'
+
+
 # Strike craft skip (src/strike_craft_speed.hpp); tools/strike_craft_skip.py proves every value.
 STRIKE_SKIP_ROUTINES = ('manager', 'lookup', 'distance')
 STRIKE_SKIP_POINTS = ('head_resume', 'next_craft', 'null_target_global')
@@ -2833,6 +2849,12 @@ def load(path):
         check_aura_apply_skip(build, manifest['aura_apply_skip'])
     elif 'aura_apply_skip' in manifest:
         raise SystemExit(f'{build}: aura apply skip data present while the feature is not qualified')
+    if mask & FEATURES['hangar_refill']:
+        if not mask & FEATURES['ship_step_skip']:
+            raise SystemExit(f'{build}: hangar refill offered without ship step skip')
+        check_hangar_refill(build, manifest['hangar_refill'])
+    elif 'hangar_refill' in manifest:
+        raise SystemExit(f'{build}: hangar refill data present while the feature is not qualified')
     if mask & FEATURES['fleet_prefetch']:
         check_fleet_prefetch(build, manifest['fleet_prefetch'])
     elif 'fleet_prefetch' in manifest:
@@ -3055,6 +3077,7 @@ def adapter_header(manifest, mask):
               f'    {phase_map},',
               f'    {tech_scan_literal(manifest, mask)},',
               f'    {ai_decisions_literal(manifest, mask)},',
+              f'    {hangar_refill_literal(manifest, mask)},',
               f'    {engine_task_threads_literal(manifest, mask)},',
               f'    {component_weights_literal(manifest, mask)},',
               f'    {grain},',

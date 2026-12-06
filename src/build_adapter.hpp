@@ -720,6 +720,14 @@ struct FleetPrefetchLayout {
     std::uintptr_t fleet_list_global_rva=0, fleet_table_global_rva=0;
 };
 
+// Hangar refill (feature hangar_refill, second mask word, on ship_step_skip; ship_step_skip.hpp): the hangar update
+// the per-ship step calls for every hangar and the capacity it asks (hash-checked), and the step's call of the update.
+// tools/hangar_refill.py proves every value. Empty when not offered.
+struct HangarRefillLayout {
+    Routine update, capacity;
+    std::uintptr_t hangar_call=0;
+};
+
 // Engine task threads (feature engine_task_threads, second mask word; engine_task_threads.hpp): the job system's
 // start-up spawn routine (hooked), the routine it hands the new pool to, which stores it in the pool global, and the
 // routine that sets one priority group's worker count (pool, count, group); the normal group's code, its count's offset
@@ -857,6 +865,8 @@ struct BuildAdapter {
     TechScanLayout tech_scan;
     // AI decisions weekly (AiDecisionsLayout above).
     AiDecisionsLayout ai_decisions_weekly;
+    // Hangar refill (HangarRefillLayout above).
+    HangarRefillLayout hangar_refill;
     // Engine task threads (EngineTaskThreadsLayout above).
     EngineTaskThreadsLayout engine_task_threads;
     // Component weights (ComponentWeightsLayout above).

@@ -97,6 +97,7 @@ int main() {
         check((build->strike_craft_speed.update.size!=0)==((build->features2&smt::bit(smt::Feature2::strike_craft_speed))!=0),"strike craft update iff offered");
         check((build->strike_craft_skip.lookup.size!=0)==((build->features2&smt::bit(smt::Feature2::strike_craft_skip))!=0),"strike craft lookup iff offered");
         check((build->ship_step_skip.step.size!=0)==((build->features2&smt::bit(smt::Feature2::ship_step_skip))!=0),"ship step iff offered");
+        check((build->hangar_refill.update.size!=0)==((build->features2&smt::bit(smt::Feature2::hangar_refill))!=0),"hangar refill iff offered");
         check((build->aura_apply_skip.apply.size!=0)==((build->features2&smt::bit(smt::Feature2::aura_apply_skip))!=0),"aura apply iff offered");
         check((build->tech_scan.scan.size!=0)==((build->features2&smt::bit(smt::Feature2::tech_scan))!=0),"tech scan iff offered");
         check((build->fleet_prefetch.apply.size!=0)==((build->features2&smt::bit(smt::Feature2::fleet_prefetch))!=0),"fleet prefetch apply iff offered");

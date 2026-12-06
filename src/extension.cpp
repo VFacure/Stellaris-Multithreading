@@ -547,6 +547,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        !smt::ship_step_skip_routines_match(base,build->ship_step_skip)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
+    // Hangar refill: the hangar update and the capacity, and the per-ship step's call of the update.
+    if((config.features2&smt::bit(smt::Feature2::hangar_refill)) &&
+       !smt::hangar_refill_routines_match(base,build->hangar_refill)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     // Fleet prefetch: the micro update, the movement routine, the micro step and the movement apply, and the two calls.
     if((config.features2&smt::bit(smt::Feature2::fleet_prefetch)) &&
        !smt::fleet_prefetch_routines_match(base,build->fleet_prefetch)) {
@@ -1344,10 +1349,16 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::set_offload_log(&smt::append_dll_log);
         smt::start_offload(0);
         smt::configure_ship_step_skip(base,build->ship_step_skip);
+        // The hangar refill rides on the walk and the serve run: a second pass, no run of its own.
+        if(config.features2&smt::bit(smt::Feature2::hangar_refill)) smt::configure_hangar_refill(base,build->hangar_refill);
         smt::MidHookSpec specs[smt::ship_step_skip_runs];
         const std::size_t runs=smt::ship_step_skip_specs(base,build->ship_step_skip,specs);
         if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
         ai_mid_count+=runs;
+    }
+    if((config.features2&smt::bit(smt::Feature2::hangar_refill)) && !(config.features2&smt::bit(smt::Feature2::ship_step_skip))) {
+        smt::crash_note("hangar_refill: needs ship_step_skip on");
+        declined2|=smt::bit(smt::Feature2::hangar_refill);
     }
     if(config.features2&smt::bit(smt::Feature2::aura_apply_skip)) {
         // The worker pool, then the two runs in the aura dispatcher's serial loop, written with the other runs.

@@ -35,7 +35,11 @@ bool in_combat(const unsigned char* fleet, bool& known) noexcept {
 }
 
 // The two facts the step's walk gives: the combat byte, and whether any group holds a hangar.
-struct Walk { bool known = false, combat = false, hangars = false; const unsigned char* fleet = nullptr; };
+struct Walk {
+    bool known = false, combat = false, hangars = false;
+    std::uint32_t hangar_total = 0;
+    const unsigned char* fleet = nullptr;
+};
 Walk walk(const unsigned char* ship, const unsigned char* fleets, const unsigned char* null_fleet) noexcept {
     Walk w;
     if (!ship) return w;
@@ -47,7 +51,8 @@ Walk walk(const unsigned char* ship, const unsigned char* fleets, const unsigned
     for (std::int32_t g = 0; g < groups; ++g) {
         const unsigned char* group = list ? load<const unsigned char*>(list + static_cast<std::size_t>(g) * 8) : nullptr;
         if (!group) { w.known = false; return w; }
-        if (load<std::int32_t>(group + group_hangar_count) > 0) { w.hangars = true; break; }
+        const std::int32_t held = load<std::int32_t>(group + group_hangar_count);
+        if (held > 0) { w.hangars = true; w.hangar_total += static_cast<std::uint32_t>(held); }
     }
     return w;
 }
@@ -64,7 +69,12 @@ ShipStepSkipLayout bound{};
 OffloadSite site{"ship_step_skip"};
 
 // By the loop's index; an entry counts only with this pass's number and the same ship.
-struct Entry { const unsigned char* ship = nullptr; std::uint32_t pass = 0; std::uint8_t known = 0, combat = 0, hangars = 0; };
+struct Entry {
+    const unsigned char* ship = nullptr;
+    std::uint32_t pass = 0;
+    std::uint8_t known = 0, combat = 0, hangars = 0;
+    std::uint32_t refill = 0;                   // 1-based into `refills` of this pass; 0: the engine's step
+};
 std::vector<Entry> table;
 
 struct Pass {
@@ -88,7 +98,7 @@ struct PassInput {
     const unsigned char* null_fleet = nullptr;
 };
 // One ship's result; every byte is written, so two runs compare byte for byte.
-struct Walked { const unsigned char* ship; std::uint8_t known, combat, hangars, unused[5]; };
+struct Walked { const unsigned char* ship; std::uint8_t known, combat, hangars, refillable, unused[4]; };
 
 // On a worker. Reads the ship, its fleet, the fleet's combat part and the ship's groups; writes only `result`. It also
 // loads the lines the loop itself reads next (the ship's kind, flags and counter, the fleet's kind), so the main
@@ -101,6 +111,7 @@ void walk_ship(void* context, std::size_t index, void* result) {
     out.known = w.known;
     out.combat = w.combat;
     out.hangars = w.hangars;
+    out.refillable = w.known && !w.combat && w.hangars && w.hangar_total <= hangar_refill_max;
     if (out.ship && w.fleet) {
         const volatile unsigned char* lines[] = {out.ship + ship_kind, out.ship + ship_flags, out.ship + ship_counter,
                                                  w.fleet + fleet_kind};
@@ -109,16 +120,142 @@ void walk_ship(void* context, std::size_t index, void* result) {
     std::memcpy(result, &out, sizeof out);
 }
 
+// --- The hangar refill (feature hangar_refill), a second pass in the same prepare run -----------------------------
+bool refill_armed = false;
+HangarRefillLayout refill_bound{};
+OffloadSite refill_site{"hangar_refill"};
+constexpr std::size_t none = static_cast<std::size_t>(-1);
+
+// One hangar's two values, as the update stored them in the copy.
+struct Refill { const unsigned char* hangar; std::int64_t stock, progress; };
+// One ship's hangars; every byte is written, so two runs compare byte for byte.
+struct ShipRefill {
+    const unsigned char* ship;
+    std::uint32_t index, count;                 // the ship's place in the loop's list; its hangars (0: none usable)
+    Refill hangar[hangar_refill_max];
+};
+std::vector<std::uint32_t> refill_ships;        // the loop's indices of the ships the walk found refillable
+std::vector<ShipRefill> refills;
+struct RefillPass { bool active = false, engine_checked = false; };
+RefillPass refill_pass;
+std::size_t refill_pending = none;              // a ship whose step ran beside its refill: compared at the next ship
+std::uint64_t refills_begun = 0;
+std::uint32_t refill_first = hangar_refill_check_first, refill_every = hangar_refill_check_every;
+std::atomic<std::uint64_t> refilled{0}, refill_hangars{0}, refill_passes{0}, refill_declined{0}, refill_too_many{0},
+    refill_checked{0}, refill_mismatches{0};
+
 // On the main thread, in index order: the table's entry for the ship.
 void keep_entry(void*, std::size_t index, const void* result) {
     Walked in;
     std::memcpy(&in, result, sizeof in);
-    table[index] = {in.ship, pass.number, in.known, in.combat, in.hangars};
+    table[index] = {in.ship, pass.number, in.known, in.combat, in.hangars, 0};
+    if (refill_armed && in.refillable) refill_ships.push_back(static_cast<std::uint32_t>(index));
+}
+
+struct RefillInput {
+    const std::uint32_t* ships = nullptr;
+    const Entry* entries = nullptr;
+    const unsigned char* fleets = nullptr;
+    const unsigned char* null_fleet = nullptr;
+    HangarUpdate update = nullptr;
+};
+
+// On a worker. The engine's hangar update on a copy of each of the ship's hangars, with the step's context and its
+// combat byte clear; writes only `result` (and the copies on its own stack).
+void refill_ship(void* context, std::size_t k, void* result) {
+    const auto& in = *static_cast<const RefillInput*>(context);
+    ShipRefill out{};
+    out.index = in.ships[k];
+    out.ship = in.entries[out.index].ship;
+    const HangarContext step_context{out.ship, fleet_of(out.ship, in.fleets, in.null_fleet), 0, {}};
+    const std::int32_t groups = load<std::int32_t>(out.ship + ship_group_count);
+    const unsigned char* list = load<const unsigned char*>(out.ship + ship_groups);
+    std::uint32_t count = 0;
+    bool usable = list != nullptr;
+    for (std::int32_t g = 0; usable && g < groups; ++g) {
+        const unsigned char* group = load<const unsigned char*>(list + static_cast<std::size_t>(g) * 8);
+        const std::int32_t held = group ? load<std::int32_t>(group + group_hangar_count) : -1;
+        const unsigned char* hangars = held > 0 ? load<const unsigned char*>(group + group_hangars) : nullptr;
+        if (!group || (held > 0 && !hangars)) { usable = false; break; }
+        for (std::int32_t h = 0; h < held; ++h) {
+            const unsigned char* hangar = load<const unsigned char*>(hangars + static_cast<std::size_t>(h) * 8);
+            if (!hangar || count == hangar_refill_max) { usable = false; break; }
+            alignas(16) unsigned char copy[hangar_size];
+            std::memcpy(copy, hangar, hangar_size);
+            in.update(copy, &step_context);
+            out.hangar[count++] = {hangar, load<std::int64_t>(copy + hangar_stock), load<std::int64_t>(copy + hangar_progress)};
+        }
+    }
+    out.count = usable ? count : 0;
+    if (!usable) std::memset(out.hangar, 0, sizeof out.hangar);
+    std::memcpy(result, &out, sizeof out);
+}
+
+// On the main thread, in order: the ship's entry points at its refill.
+void keep_refill(void*, std::size_t k, const void* result) {
+    std::memcpy(&refills[k], result, sizeof(ShipRefill));
+    if (refills[k].count) table[refills[k].index].refill = static_cast<std::uint32_t>(k + 1);
+    else count(refill_too_many);
+}
+
+void begin_refill(const unsigned char* fleets, const unsigned char* null_fleet) noexcept {
+    refill_pass = RefillPass{};
+    if (refill_ships.empty()) return;
+    refill_pass.engine_checked = refills_begun < refill_first || (refill_every && refills_begun % refill_every == 0);
+    ++refills_begun;
+    bool offloaded = false;
+    try {
+        refills.resize(refill_ships.size());
+        static RefillInput input;
+        input.ships = refill_ships.data();
+        input.entries = table.data();
+        input.fleets = fleets;
+        input.null_fleet = null_fleet;
+        input.update = reinterpret_cast<HangarUpdate>(image + refill_bound.update.rva);
+        OffloadItems items;
+        items.count = refill_ships.size();
+        items.result_size = sizeof(ShipRefill);
+        items.context = &input;
+        items.compute = &refill_ship;
+        items.apply = &keep_refill;
+        items.chunk = 4;
+        items.minimum = 8;
+        offloaded = offload_items(refill_site, items);
+    } catch (...) {}
+    refill_pass.active = offloaded;
+    count(offloaded ? refill_passes : refill_declined);
+}
+
+// The ship before this one ran its step beside a refill: every hangar must hold the pass's two values.
+void compare_pending() noexcept {
+    if (refill_pending == none) return;
+    const std::size_t k = refill_pending;
+    refill_pending = none;
+    if (!refill_pass.active || k >= refills.size()) return;
+    const ShipRefill& r = refills[k];
+    for (std::uint32_t h = 0; h < r.count; ++h)
+        if (load<std::int64_t>(r.hangar[h].hangar + hangar_stock) != r.hangar[h].stock ||
+            load<std::int64_t>(r.hangar[h].hangar + hangar_progress) != r.hangar[h].progress) {
+            count(refill_mismatches);
+            refill_site.leave(OffloadState::failed, OffloadReason::mismatch, r.index);
+            return;
+        }
+    count(refill_checked);
+}
+
+// The ship's refill, when the pass made one for it and it is still this ship's.
+const ShipRefill* refill_of(const Entry& entry, const unsigned char* ship) noexcept {
+    if (!refill_pass.active || entry.refill == 0 || entry.refill > refills.size()) return nullptr;
+    const ShipRefill& r = refills[entry.refill - 1];
+    return r.ship == ship && r.count ? &r : nullptr;
 }
 
 void begin_pass(std::int64_t loop_count) noexcept {
     pass.active = false;
     pass.count = 0;
+    refill_pass = RefillPass{};
+    refill_pending = none;
+    refill_ships.clear();
     if (++pass.number == 0) pass.number = 1;
     pass.engine_checked = passes_begun < check_first || (check_every && passes_begun % check_every == 0);
     ++passes_begun;
@@ -146,6 +283,7 @@ void begin_pass(std::int64_t loop_count) noexcept {
     pass.active = offloaded;
     if (offloaded) pass.count = static_cast<std::size_t>(ships);
     count(offloaded ? passes : passes_declined);
+    if (offloaded && refill_armed) begin_refill(input.fleets, input.null_fleet);
 }
 
 // prepare: `mov r15d,esi ; mov rdi,rsi`, the loop's set-up; then the offloaded pass. r12 holds the loop's count.
@@ -159,6 +297,7 @@ void prepare_run(MidContext& c) noexcept {
 // serve: `shr ecx,8 ; test cl,1 ; jne after ; mov rcx,rbx`, right before the step call. rbx is the ship and rdi its
 // index in the loop's list. Continuation 0 is the step call, 1 the instruction after it.
 void serve_run(MidContext& c) noexcept {
+    compare_pending();
     const std::uint32_t flags = static_cast<std::uint32_t>(c.gpr[MidContext::rcx]) >> 8;
     c.gpr[MidContext::rcx] = flags;
     if (flags & 1) { c.continuation = 1; return; }      // the engine's own branch past the step
@@ -182,10 +321,31 @@ void serve_run(MidContext& c) noexcept {
         } else {
             count(engine_checked);
         }
+        if (now.known && !now.combat && refill_of(entry, ship)) refill_pending = entry.refill - 1;
         return;
     }
     if (entry.combat) { count(combat_steps); return; }
-    if (entry.hangars) { count(hangar_steps); return; }
+    if (entry.hangars) {
+        const ShipRefill* r = refill_of(entry, ship);
+        if (!r) { count(hangar_steps); return; }
+        bool known_now = false;
+        if (in_combat(fleet_of(ship, fleets, null_fleet), known_now) || !known_now) { count(combat_began); return; }
+        if (refill_pass.engine_checked || refill_site.state() != OffloadState::active ||
+            site.state() != OffloadState::active) {
+            refill_pending = entry.refill - 1;
+            count(hangar_steps);
+            return;
+        }
+        for (std::uint32_t h = 0; h < r->count; ++h) {
+            auto* hangar = const_cast<unsigned char*>(r->hangar[h].hangar);
+            std::memcpy(hangar + hangar_stock, &r->hangar[h].stock, sizeof(std::int64_t));
+            std::memcpy(hangar + hangar_progress, &r->hangar[h].progress, sizeof(std::int64_t));
+        }
+        count(refilled);
+        refill_hangars.fetch_add(r->count, std::memory_order_relaxed);
+        c.continuation = 1;
+        return;
+    }
     if (site.state() != OffloadState::active) { count(no_entry); return; }
     bool known = false;
     if (in_combat(fleet_of(ship, fleets, null_fleet), known) || !known) { count(combat_began); return; }
@@ -214,6 +374,20 @@ ActivityCounter ship_step_activity{"ship_step_skip", Feature2::ship_step_skip,
                                     {activity_declined, "combat began before the step"},
                                     {activity_declined, "no usable entry"}},
                                    &read_activity};
+
+void read_refill_activity(std::uint64_t (&out)[activity_slots]) noexcept {
+    const HangarRefillTotals t = hangar_refill_totals();
+    out[0] = t.refilled; out[1] = t.hangars; out[2] = t.passes; out[3] = t.engine_checked; out[4] = t.declined;
+    out[5] = t.too_many; out[6] = 0; out[7] = 0;
+}
+ActivityCounter hangar_refill_activity{"hangar_refill", Feature2::hangar_refill,
+                                       {{activity_work, "ship steps skipped: hangars refilled from the workers"},
+                                        {activity_other, "hangars refilled"},
+                                        {activity_other, "refill passes on the workers"},
+                                        {activity_other, "engine-checked ships equal"},
+                                        {activity_declined, "refill pass not offloaded"},
+                                        {activity_declined, "ship with hangars not refilled"}},
+                                       &read_refill_activity};
 }
 
 ShipStepState classify_ship_step(const unsigned char* ship, const unsigned char* fleets, const unsigned char* null_fleet) noexcept {
@@ -262,6 +436,45 @@ ShipStepSkipTotals ship_step_skip_totals() noexcept {
 }
 
 bool ship_step_skip_active() noexcept { return site.state() == OffloadState::active; }
+
+bool hangar_refill_routines_match(const unsigned char* base, const HangarRefillLayout& l) noexcept {
+    for (const Routine* r : {&l.update, &l.capacity})
+        if (!r->size || !expected_code(base + r->rva, r->size, r->sha256)) return false;
+    if (!l.hangar_call || base[l.hangar_call] != 0xe8) return false;
+    std::int32_t rel;
+    std::memcpy(&rel, base + l.hangar_call + 1, sizeof rel);
+    return l.hangar_call + 5 + static_cast<std::uintptr_t>(static_cast<std::intptr_t>(rel)) == l.update.rva;
+}
+
+void configure_hangar_refill(unsigned char*, const HangarRefillLayout& layout) noexcept {
+    refill_bound = layout;
+    refill_armed = true;
+    refill_pass = RefillPass{};
+    refill_pending = none;
+}
+
+HangarRefillTotals hangar_refill_totals() noexcept {
+    HangarRefillTotals t;
+    t.refilled = refilled.load(); t.hangars = refill_hangars.load(); t.passes = refill_passes.load();
+    t.declined = refill_declined.load(); t.too_many = refill_too_many.load(); t.engine_checked = refill_checked.load();
+    t.mismatches = refill_mismatches.load();
+    return t;
+}
+
+bool hangar_refill_active() noexcept { return refill_site.state() == OffloadState::active; }
+
+void reset_hangar_refill_for_tests(std::uint32_t first, std::uint32_t every) noexcept {
+    refill_first = first;
+    refill_every = every;
+    refills_begun = 0;
+    refill_armed = false;
+    refill_pass = RefillPass{};
+    refill_pending = none;
+    refill_site.reset_for_tests({first, every, false});
+    for (auto* counter : {&refilled, &refill_hangars, &refill_passes, &refill_declined, &refill_too_many, &refill_checked,
+                          &refill_mismatches})
+        counter->store(0);
+}
 
 void reset_ship_step_skip_for_tests(std::uint32_t first, std::uint32_t every) noexcept {
     check_first = first;

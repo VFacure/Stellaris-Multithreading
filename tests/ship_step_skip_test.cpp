@@ -81,10 +81,9 @@ static unsigned char* take(std::size_t size) {
 }
 
 constexpr std::size_t ship_size = 0xc00, fleet_size = 0x1400, combat_size = 0x400, group_size = 0x80, weapon_size = 0xc0,
-                      hangar_size = 0x40;
-constexpr std::size_t group_weapons = 0x58, group_weapon_count = 0x64, group_hangars = 0x70;
+                      hangar_bytes = 0x40;   // the model's hangars (the update reads the first hangar_size)
+constexpr std::size_t group_weapons = 0x58, group_weapon_count = 0x64;
 constexpr std::size_t weapon_fired = 0xb9, weapon_target_kind = 0xb0, weapon_hit = 0xb8;
-constexpr std::size_t hangar_stock = 0x20, hangar_progress = 0x28;
 constexpr std::size_t ship_active = 0xb80, ship_index = 0xb88, fleet_alive = 0x1300;  // the model's own fields
 constexpr int max_ships = 4000, max_fleets = 400;
 static std::mt19937_64 rng;
@@ -144,7 +143,7 @@ static void build_world(std::uint64_t seed, int count) {
     put<void**>(null_fleet + fleet_kind, fleet_kind_vtable);
     put<unsigned char*>(null_fleet + fleet_combat, new_combat(false));
     null_fleet[fleet_alive] = 1;                                // the step must run for a ship without a fleet too
-    spare_hangars = take(hangar_size * 64);
+    spare_hangars = take(hangar_bytes * 64);
     ship_list = take(static_cast<std::size_t>(count) * 8);
     for (int s = 0; s < count; ++s) {
         unsigned char* ship = ships[s] = take(ship_size);
@@ -180,7 +179,7 @@ static void build_world(std::uint64_t seed, int count) {
             const int hangars = pick(0, 4) == 0 ? static_cast<int>(pick(1, 2)) : 0;
             unsigned char* hl = take(4 * 8);                         // room for a hangar the sabotage adds
             for (int h = 0; h < hangars; ++h) {
-                unsigned char* hangar = take(hangar_size);
+                unsigned char* hangar = take(hangar_bytes);
                 put<std::int64_t>(hangar + hangar_stock, pick(0, 500000));
                 put<unsigned char*>(hl + h * 8, hangar);
             }
@@ -245,7 +244,7 @@ static void stub_hangar(unsigned char* hangar, const unsigned char* context) {
             unsigned char* group = get<unsigned char*>(get<unsigned char*>(later + ship_groups));
             const std::int32_t held = get<std::int32_t>(group + group_hangar_count);
             if (held < 4) {
-                put<unsigned char*>(get<unsigned char*>(group + group_hangars) + held * 8, spare_hangars + (n % 64) * hangar_size);
+                put<unsigned char*>(get<unsigned char*>(group + group_hangars) + held * 8, spare_hangars + (n % 64) * hangar_bytes);
                 put<std::int32_t>(group + group_hangar_count, held + 1);
             }
         }

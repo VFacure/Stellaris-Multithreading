@@ -339,7 +339,7 @@ phase clock's first run replaces these figures.
 | 4 | Fleet movement's serial part (`0xf4ea20`) and the per-fleet micro step (`0xd774e0`). **Decoded: neither can hand its fleets to the workers exactly; their memory waits are prefetched instead (`fleet_prefetch`, built)** (*Item 4, decoded*) | none; a relay | 4 to 4.5, its bench | Bench `fleet_prefetch = on` |
 | 5 | The three daily-update helpers (`0x348c00`, `0x349c40`, `0x34a300`) | Items | 10 to 15 | Decode one; they share a shape |
 | 6 | `CCountry::DailyUpdate` pieces that only read. **Decoded (run I), and `tech_scan` built for the one that only reads** (*Item 6, decoded (run I)*): the tech alternatives' can-research checks, 2.8 to 4.4 ms a day; the rest writes from its start, or is item 9's | Items, checked against the engine | 2 to 3.5, its bench | Bench `tech_scan` against run I |
-| 7 | The per-ship target check (`0xdb578c`) and the aura dispatcher's apply (`0xeac510`) | Items | 5 to 10 | The capture named in `research/Combat Threads.md` |
+| 7 | The per-ship target check (`0xdb578c`) and the aura dispatcher's apply (`0xeac510`). **Decoded (run I), and `hangar_refill` built** (*Item 7, decoded (run I)*): the target check is the step's in-combat weapons; the out-of-combat hangar refills move to the workers; the aura dispatcher keeps nothing worth moving | Items, on the ship walk | 2 to 3, its bench | Bench `hangar_refill` with `ship_step_skip` against run I |
 | 8 | The monthly colony job pass (`0xf686c0`). **Decoded: nothing exact to move** (*Item 8, decoded (run I)*): the engine already computes each colony's month on its workers, and the serial apply writes from its first step | none | 0 | |
 | 9 | Script triggers at a call site that only reads. **Ranked, and `component_weights` built for the hottest** (*Script triggers at a call site that only reads*): serial triggers are 12.7 ms a day in run I, spread over askers of 1 to 3 ms | Items, with the check per call site | 3 to 10 | Bench `component_weights` against run I |
 | 10 | The passes' tails: the main thread waits 84 ms a day for the workers' last tasks in run I, 28 of them in the strike craft pass (4 in run H). **Decoded, and `pass_grain` built** (*The passes' tails, decoded*) | Items, a finer split | up to 25 | Bench `pass_grain`: its line compares the wait per pass on the engine's chunks and on finer ones |
@@ -596,6 +596,51 @@ lines the engine reads a few fleets later.
   address and stack, exactly the named lines asked for, and nothing read past the arrays.
 - Expected: most of the stalls, about 3 ms a day in the movement loop and 1 to 1.5 in loop 3. Off by default until
   its bench, which reads the clock's `tick/micro` and the activity line (fleets read ahead).
+
+### Item 7, decoded (run I): the per-ship step's hangars, and `hangar_refill`
+
+What is left of ranked item 7 with `ship_step_skip` and `aura_apply_skip` on (runs I, K and L, the micro update split by
+its call sites, every caller of the job runner a parallel marker; scripts in `research/private/c154/` and `c155/`).
+
+| Piece (serial, ms a game day) | I | K | L | What it is |
+|---|---:|---:|---:|---|
+| The per-ship step `0xdb5700` | 4.5 | 4.2 | 5.2 | The ships `ship_step_skip` leaves to the engine: in combat, or with hangars |
+| of which the hangar update `0x72e280` | 2.2 | 2.6 | 3.3 | The ship's modifier list read twice (rate `0x1bf`; capacity `0x1c1`, `0x1c0` in `0xbbdf40`), each a cache miss |
+| of which the weapons in combat (`0x72a740`) | 0.7 | 0.6 | 0.1 | The ranked list's "target check" `0xdb578c` is this chunk of the step: it writes targets |
+| The aura dispatcher `0xeac510` | 2.9 | 3.4 | 2.3 | Its list of valid fleets, a clear (`0xeadf90`, 0.4 to 1.2), `aura_apply_skip`'s own per-fleet serve (about 1 in K), the applies of changed fleets |
+
+**The hangar update** (4.6.1 `0x72e280`, 4.6.0 `0x72cce0`). The step calls it for every hangar of every group with its
+context: the ship, its fleet and the combat byte. It finds the hangar's ship in the ship table, reads the ship's
+modifier list, scales the hangar type's refill rate, and only in combat launches a craft. Then it asks the capacity
+(`0xbbdf40`, 4.6.0 `0xbbc600`) and stores the hangar's stock, at most the capacity, and its launch progress, at most the
+type's maximum. With the combat byte clear it writes nothing but those two fields: so for a ship out of combat the
+whole step is two stores per hangar, from values that depend only on the hangar, its type, the ship's modifiers and
+the game rules (`tools/hangar_refill.py` proves it on both builds).
+
+**Built: `hangar_refill`** (second word, bit 60, on `ship_step_skip`; `src/ship_step_skip.*`, `tools/hangar_refill.py`,
+`tests/hangar_refill_test.cpp`). Off until its bench.
+- No run of its own. After the ship walk, in the same prepare run, a second offloaded pass takes every ship the walk
+  found out of combat with at most eight hangars, and runs the engine's own update on a copy of each hangar (its first
+  0x30 bytes, all the update reads) with the step's context and the combat byte clear. Each copy holds the two values
+  the update would store.
+- At the step call, a ship whose fleet is still out of combat takes its hangars' two values and skips the step. A fleet
+  that entered combat inside the loop keeps the engine's step.
+- Engine-checked refill passes (the first 64, then one in 64) and every engine-checked walk let the step run, and at
+  the next ship the main thread compares every hangar's two fields with the pass's values. A difference ends the
+  refill for the session, with a log line; the skip goes on. The refill has its own offload site, so the framework
+  checks and steps it aside on its own.
+- **Proof.** `tests/hangar_refill_test.cpp` runs the engine's micro update loop, step, hangar update and capacity in a
+  fake image over a model world (3,000 ships, carriers with one to nine hangars, empty to over-full hangars, negative
+  and clamped rates, stale ship ids, both settings of the game rules, launches in combat). Every pass equals the
+  engine's in these cases: refilling; refill passes engine-checked; walks engine-checked; the refill disarmed. A
+  launch that changes a later carrier's refill rate is caught and ends the refill; left unchecked, it changes the
+  passes. Twelve source mutants are caught.
+- **Gain.** For its bench: most of the update's 2.2 to 3.3 ms a game day, less the stores and the second fork.
+
+**The aura dispatcher.** Nothing in it is worth moving beyond the skip `aura_apply_skip` already makes: its list of
+valid fleets and its clear are under 2 ms together, and the applies of changed fleets write ship modifiers. The skip's
+own per-fleet serve costs about 1 ms a day in run K; as with the strike craft loop (`strike_craft_skip`), skipping
+the whole loop when every fleet matches would remove it.
 
 ## GUI and render preparation, decoded
 
