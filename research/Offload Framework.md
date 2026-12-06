@@ -442,6 +442,55 @@ it makes engine code cheaper wherever it runs.
 - **Gain.** Still to bench. The loops' samples suggest about 4 to 6 ms a game day directly on the main thread, and a
   shorter strike craft pass.
 
+### The target search's candidate lists: `strike_target_lists`
+
+Feature `strike_target_lists` (second word, bit 11; `src/strike_target_lists.hpp`). Off by default until its bench.
+
+- **What run O shows** (1.4.8). Under the strike craft pass's per-item callback, the target check (4.6.1 `0xbb26d0`) is
+  about 15% of the worker threads' work, and the target search it calls (`0xbb2a00`) most of that. The search starts
+  with two builders (`0xd959d0`, `0xd95aa0`): for every fleet in its owner's fleet's combat list (`[fleet + 0x7a8]`, a
+  16-byte entry per engaged fleet), the listed fleet's first id array (`+0x920`) or its second (`+0x940`), appended into
+  an engine vector that grows a fleet at a time. The builders and the allocations behind their appends are about 8% of
+  the pass's worker time, and every searching craft of a fleet repeats them.
+- **The context is the owner's fleet.** The target check looks `[owner + 0xa58]` up in the same table, with the same
+  default, as the builders look up the engaged fleets: the search's context is a fleet, not an engagement object.
+- **Nothing the pass runs writes the lists' sources.** The wrapper is the pass's call, so nothing runs between the
+  build and the pass. Inside it, the 87 routines both per-item loops reach by direct calls (leaf routines followed too)
+  store to no field in `0x7a8`-`0x7b7` or `0x920`-`0x94f` and form no pointer to one. The virtual calls of the check
+  and the search (slots `+8`, `+0x70`, `+0x78` of the object the type lookup returns) resolve through the constructors
+  that install them (this executable has almost no RTTI) to read-only getters of the ship, strike craft and type-1
+  classes; the ship's `+0x70` makes one more virtual call, to a getter too. Those twelve routines store nothing at all.
+- **Every buffer the search frees is one the engine's operator new handed out.** The search reads only its vectors'
+  data and size, never their capacity, and never grows them. Each of its three exits frees a buffer through the engine's
+  operator delete when it is not null, and its C++ unwind data (`__CxxFrameHandler4`) holds exactly one action per
+  vector, the engine's vector destructor, which does the same. The builder calls run in the unwind states that destroy
+  nothing (list a) or only list a (list b). The append grows through the same operator new.
+- **The pass's scratch.** Above its home area the pass writes its caller's fifth-argument slot as scratch; the manager
+  reserves six arguments' room there. The wrapper calls the pass with six arguments, and the tool proves the pass only
+  writes that area, within 0x30 bytes.
+- **The feature.** The manager's call of the pass goes to a wrapper. It walks the pass's crafts as the pass will (the
+  craft, its owner, the owner's busy flag, the owner's fleet), builds both lists of every fleet it meets with the
+  engine's builders, publishes them, calls the pass and destroys them with the engine's vector destructor. The search's
+  two builder calls go to a filler. A search the target check made (its return address, read from the search's frame,
+  is the check's; the tool derives the slot from the search's prologue) on a built fleet gets one operator new
+  allocation holding the built list, or none for an empty one, exactly as the engine's builder leaves it but for the
+  capacity. Every other search uses the engine's builder.
+- **Checked passes.** The first 64 passes, then one in 64, serve nothing: every search uses the engine's builder and
+  compares its list with the built one, element by element. The first difference turns the feature off at once for
+  every worker, and no list is compared or served after it. The activity line gives the lists served, the fleets
+  built, the lists compared equal and different, and the searches left to the engine (another caller, a fleet not
+  built).
+- **Proof.** `tests/strike_target_lists_test.cpp` runs the engine's search, builders, append, deallocate, destructor,
+  rotate and distance at their own addresses in a fake image, over model worlds of fleets with combat lists, ships and
+  candidates, stale and missing ids among them, the pass a test routine calling the search from the check's own call
+  site. Each pass runs with the engine's builders and through the feature; every search must return the engine's target
+  and visit the engine's candidates in its order, every freed buffer must be one operator new handed out and still
+  live, nothing may stay live after a pass, and the checked and served passes and the counts must add up. A fleet array
+  changed inside a checked pass must be caught once and turn the feature off; one changed between passes must be
+  rebuilt and served right. Fourteen broken variants of the module are each caught.
+- **Gain.** Still to bench: up to about 8% of the strike craft pass's worker time, less the walk and one copy per
+  search.
+
 ## The offloads to take next, ranked
 
 The first list, from runs A and B. Items 1 to 10 are built or decoded; what is left in 1.4.6 is ranked again below

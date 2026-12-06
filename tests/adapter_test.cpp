@@ -102,7 +102,7 @@ int main() {
         check((build->hangar_refill.update.size!=0)==((build->features2&smt::bit(smt::Feature2::hangar_refill))!=0),"hangar refill iff offered");
         check((build->aura_apply_skip.apply.size!=0)==((build->features2&smt::bit(smt::Feature2::aura_apply_skip))!=0),"aura apply iff offered");
         check((build->tech_scan.scan.size!=0)==((build->features2&smt::bit(smt::Feature2::tech_scan))!=0),"tech scan iff offered");
-        check((build->fleet_prefetch.apply.size!=0)==((build->features2&smt::bit(smt::Feature2::fleet_prefetch))!=0),"fleet prefetch apply iff offered");
+        check((build->fleet_prefetch.apply.size!=0)==((build->features2&smt::bit(smt::Feature2::fleet_prefetch))!=0),"fleet prefetch apply iff offered");check((build->strike_target_lists.search.size!=0)==((build->features2&smt::bit(smt::Feature2::strike_target_lists))!=0),"strike target lists search iff offered");
         check((build->micro_prefetch.micro.size!=0)==((build->features2&smt::bit(smt::Feature2::micro_prefetch))!=0),"micro prefetch iff offered");
         check((build->daily_ship_prefetch.day.size!=0)==((build->features2&smt::bit(smt::Feature2::daily_ship_prefetch))!=0),"daily ship prefetch iff offered");
         check((build->strike_craft_prefetch.loop.size!=0)==((build->features2&smt::bit(smt::Feature2::strike_craft_prefetch))!=0),"strike craft prefetch iff offered");

@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, ai_item_order=2**8, mega_scores=2**9, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fixed_sine=2**7, inline_id_scan=2**10, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60, micro_prefetch=2**62, combat_map_lean=2**40, daily_ship_prefetch=2**41, pool_wake_tree=2**39, strike_craft_prefetch=2**38)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, ai_item_order=2**8, mega_scores=2**9, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fixed_sine=2**7, inline_id_scan=2**10, fleet_prefetch=2**57, strike_target_lists=2**11, tech_scan=2**59, hangar_refill=2**60, micro_prefetch=2**62, combat_map_lean=2**40, daily_ship_prefetch=2**41, pool_wake_tree=2**39, strike_craft_prefetch=2**38)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -2369,6 +2369,42 @@ def micro_prefetch_literal(manifest, mask):
     return '{' + ','.join([f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'] + [s[k] for k in MICRO_PREFETCH_POINTS]) + '}'
 
 
+# Strike target lists (src/strike_target_lists.hpp); tools/strike_target_lists.py proves every value.
+STL_ROUTINES = ('manager', 'pass_routine', 'check', 'search', 'builder_a', 'builder_b', 'new', 'dtor')
+STL_POINTS = ('pass_call', 'search_call_a', 'search_call_b', 'check_return')
+STL_GLOBALS = ('vector_vtable', 'craft_table_global', 'null_craft_global', 'ship_table_global', 'null_ship_global',
+               'fleet_table_global', 'default_fleet_global')
+
+
+def check_strike_target_lists(build, s):
+    name = f'{build}.strike_target_lists'
+    for key in STL_ROUTINES:
+        check_routine(f'{name}.{key}', s[key])
+    for key in STL_POINTS + STL_GLOBALS:
+        hexnum(s[key], f'{name}.{key}')
+    for site, holder in (('pass_call', 'manager'), ('search_call_a', 'search'), ('search_call_b', 'search')):
+        start, at = int(s[holder]['rva'], 16), int(s[site], 16)
+        if not start <= at <= start + s[holder]['size'] - 5:
+            raise SystemExit(f'{name}.{site}: a five-byte call inside the {holder}')
+    start, at = int(s['check']['rva'], 16), int(s['check_return'], 16)
+    if not start + 5 <= at < start + s['check']['size']:
+        raise SystemExit(f'{name}.check_return: an instruction of the target check after its search call')
+    slot, area = s['search_return_slot'], s['pass_outgoing_area']
+    if not isinstance(slot, int) or slot % 8 or not 8 <= slot < 0x1000:
+        raise SystemExit(f'{name}.search_return_slot: a multiple of 8 below 0x1000')
+    if not isinstance(area, int) or not 0 <= area <= 0x30:
+        raise SystemExit(f'{name}.pass_outgoing_area: at most the six arguments the wrapper passes (0x30)')
+
+
+def strike_target_lists_literal(manifest, mask):
+    if not mask & FEATURES['strike_target_lists']:
+        return '{}'
+    s = manifest['strike_target_lists']
+    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
+    return ('{' + ','.join([routine(s[k]) for k in STL_ROUTINES] + [s[k] for k in STL_POINTS] +
+                           [str(s['search_return_slot']), str(s['pass_outgoing_area'])] + [s[k] for k in STL_GLOBALS]) + '}')
+
+
 # Fleet prefetch (src/fleet_prefetch.hpp); tools/fleet_prefetch.py proves every value.
 FLEET_PREFETCH_ROUTINES = ('micro', 'step', 'movement', 'apply')
 FLEET_PREFETCH_POINTS = ('step_call', 'apply_call', 'fleet_list_global', 'fleet_table_global')
@@ -3122,6 +3158,10 @@ def load(path):
         check_hangar_refill(build, manifest['hangar_refill'])
     elif 'hangar_refill' in manifest:
         raise SystemExit(f'{build}: hangar refill data present while the feature is not qualified')
+    if mask & FEATURES['strike_target_lists']:
+        check_strike_target_lists(build, manifest['strike_target_lists'])
+    elif 'strike_target_lists' in manifest:
+        raise SystemExit(f'{build}: strike target lists data present while the feature is not qualified')
     if mask & FEATURES['fleet_prefetch']:
         check_fleet_prefetch(build, manifest['fleet_prefetch'])
     elif 'fleet_prefetch' in manifest:
@@ -3376,6 +3416,7 @@ def adapter_header(manifest, mask):
               f'    {fixed_sine_literal(manifest, mask)},',
               f'    {inline_id_scan_literal(manifest, mask)},',
               f'    {fleet_prefetch_literal(manifest, mask)},',
+              f'    {strike_target_lists_literal(manifest, mask)},',
               f'    {micro_prefetch_literal(manifest, mask)},',
               f'    {combat_map_lean_literal(manifest, mask)}',
               f'    ,{daily_ship_prefetch_literal(manifest, mask)}',

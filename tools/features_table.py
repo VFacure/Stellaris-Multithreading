@@ -53,7 +53,7 @@ EXTRA_TESTS = {"research_split": ["research_split_test"], "ai_war_plan_check": [
 
 
 # Features that took a bit outside their lane's range, once the ranges were no longer binding (smt_api.hpp).
-OWNERS = {"fixed_sine": "lane 3", "inline_id_scan": "lane 3"}
+OWNERS = {"fixed_sine": "lane 3", "inline_id_scan": "lane 3", "strike_target_lists": "lane 3"}
 
 
 def owner(word: int, value: int, name: str = "") -> str:

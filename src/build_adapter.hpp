@@ -752,6 +752,20 @@ struct FleetPrefetchLayout {
     std::uintptr_t fleet_list_global_rva=0, fleet_table_global_rva=0;
 };
 
+// Strike target lists (feature strike_target_lists, second mask word; strike_target_lists.hpp): the strike craft
+// manager, the pass, the target check, the target search, its two list builders, the engine's operator new and its
+// vector destructor (all hash-checked); the manager's call of the pass, the search's two builder calls, the search's
+// return address in the target check and where the search's frame holds it; the outgoing area the pass writes; the
+// lists' vector vtable; and the globals the wrapper's walk reads: the craft, ship and fleet tables and their default
+// objects. tools/strike_target_lists.py proves every value. Empty when not offered.
+struct StrikeTargetListsLayout {
+    Routine manager, pass, check, search, builder_a, builder_b, new_routine, dtor;
+    std::uintptr_t pass_call=0, search_call_a=0, search_call_b=0, check_return=0;
+    std::uint32_t search_return_slot=0, pass_outgoing_area=0;
+    std::uintptr_t vector_vtable=0, craft_table_global_rva=0, null_craft_global_rva=0, ship_table_global_rva=0,
+                   null_ship_global_rva=0, fleet_table_global_rva=0, default_fleet_global_rva=0;
+};
+
 // Micro prefetch (feature micro_prefetch, second mask word; micro_prefetch.hpp): the micro update (hash-checked),
 // its engagement loop's call of the engagement update and its alive list loop's call of the push, with each call's
 // target; and the globals the loops read: the fleet id list, the fleet table and the ship table.
@@ -975,6 +989,8 @@ struct BuildAdapter {
     IdScanLayout inline_id_scan;
     // Fleet prefetch (FleetPrefetchLayout above).
     FleetPrefetchLayout fleet_prefetch;
+    // Strike target lists (StrikeTargetListsLayout above).
+    StrikeTargetListsLayout strike_target_lists;
     // Micro prefetch (MicroPrefetchLayout above).
     MicroPrefetchLayout micro_prefetch;
     // Combat map lean (CombatMapLeanLayout above).

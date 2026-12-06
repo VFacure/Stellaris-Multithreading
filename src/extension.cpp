@@ -82,6 +82,7 @@
 #include "aura_apply_skip.hpp"
 #include "tech_scan.hpp"
 #include "fleet_prefetch.hpp"
+#include "strike_target_lists.hpp"
 #include "micro_prefetch.hpp"
 #include "strike_craft_prefetch.hpp"
 #include "daily_ship_prefetch.hpp"
@@ -155,7 +156,7 @@ static smt::MultiplayerState latch_read(void*) { return smt::armed_multiplayer_s
 // The redirected calls: the tooltip cache's two (tooltip_cache.hpp), then the fleet prefetch's two
 // (fleet_prefetch.hpp), the micro prefetch's two (micro_prefetch.hpp) and the megastructure placement scores' three
 // (mega_scores.hpp). Written together, put back together.
-static smt::CallRedirect call_redirects[2+smt::fleet_prefetch_sites+smt::micro_prefetch_sites+smt::strike_craft_prefetch_sites+smt::daily_ship_prefetch_sites+smt::combat_map_lean_sites+smt::mega_scores_sites];
+static smt::CallRedirect call_redirects[2+smt::fleet_prefetch_sites+smt::strike_target_lists_sites+smt::micro_prefetch_sites+smt::strike_craft_prefetch_sites+smt::daily_ship_prefetch_sites+smt::combat_map_lean_sites+smt::mega_scores_sites];
 static std::size_t call_redirect_count=0;
 static bool calls_redirected=false;
 // The mid-routine AI fixes (ai_mid_fixes.hpp, then ai_build_plan.hpp's two runs after them), then the galaxy
@@ -620,6 +621,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Fleet prefetch: the micro update, the movement routine, the micro step and the movement apply, and the two calls.
     if((config.features2&smt::bit(smt::Feature2::fleet_prefetch)) &&
        !smt::fleet_prefetch_routines_match(base,build->fleet_prefetch)) {
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
+    }
+    // Strike target lists: the manager, the pass, the target check, the search, its builders, operator new and the
+    // vector destructor, and the three calls.
+    if((config.features2&smt::bit(smt::Feature2::strike_target_lists)) &&
+       !smt::strike_target_lists_routines_match(base,build->strike_target_lists)) {
         InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Combat map lean: the micro update, the map's lookup and the fifth loop's two calls.
@@ -1813,6 +1820,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_fleet_prefetch(base,build->fleet_prefetch);
         smt::CallRedirect made[smt::fleet_prefetch_sites];
         const std::size_t sites=smt::prepare_fleet_prefetch(base,build->fleet_prefetch,made);
+        if(!sites) return SMT_FAILED(smt::hook_error);
+        for(std::size_t i=0;i<sites;++i) call_redirects[call_redirect_count++]=made[i];
+    }
+    // The strike target lists: the manager's call of the pass and the search's two builder calls, written with the others.
+    if(config.features2&smt::bit(smt::Feature2::strike_target_lists)) {
+        smt::configure_strike_target_lists(base,build->strike_target_lists);
+        smt::CallRedirect made[smt::strike_target_lists_sites];
+        const std::size_t sites=smt::prepare_strike_target_lists(base,build->strike_target_lists,made);
         if(!sites) return SMT_FAILED(smt::hook_error);
         for(std::size_t i=0;i<sites;++i) call_redirects[call_redirect_count++]=made[i];
     }

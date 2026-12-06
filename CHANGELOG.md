@@ -97,6 +97,15 @@ All three are exact: the numbers are the engine's.
   both of their exits, and compares every register and flag. It starts off until its first bench;
   `inline_id_scan = on` under `[features]` turns it on.
 
+- **Strike craft looking for a target share their candidate lists (`strike_target_lists`, off by default).** When a
+  strike craft needs a new target, the engine first lists every ship and craft of the fleets its carrier's fleet is
+  fighting, then picks the nearest. Every craft of that fleet made the same two lists again, growing them a fleet at a
+  time: about 8% of the strike craft pass on the worker threads. The lists are now built once per fleet before the
+  pass, by the engine's own code, and each craft that searches gets its own copy, so the engine frees it as it freed
+  its own. The first passes, and one in 64 after them, build every list the engine's way and compare; the first list
+  that differs turns the feature off for the session, with a line in the log. It starts off until its first bench;
+  `strike_target_lists = on` under `[features]` turns it on.
+
 - **`strike_angle_wrap = on` no longer stops the whole extension.** Its install checked the strike craft body against
   the reviewed bytes after `isqrt_exact` had already rewritten a square root loop inside that body, found it changed,
   and the extension started with nothing on (status 4, hook error). The check now reads the body beneath the

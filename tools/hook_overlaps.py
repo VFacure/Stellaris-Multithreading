@@ -34,7 +34,7 @@ QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "perfor
 OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "combat_capture", "phase_clock"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
-EVIDENCE_GATED = {"strike_angle_wrap", "fixed_sine", "inline_id_scan", "piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "offload_lean", "ai_item_order", "mega_scores", "component_weights", "tech_scan", "hangar_refill", "micro_prefetch", "combat_map_lean", "daily_ship_prefetch", "pool_wake_tree", "strike_craft_prefetch"}
+EVIDENCE_GATED = {"strike_angle_wrap", "fixed_sine", "strike_target_lists", "inline_id_scan", "piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "offload_lean", "ai_item_order", "mega_scores", "component_weights", "tech_scan", "hangar_refill", "micro_prefetch", "combat_map_lean", "daily_ship_prefetch", "pool_wake_tree", "strike_craft_prefetch"}
 # Off in a fresh install by the 1.4 release decision (feature_names.hpp, release_off_features).
 RELEASE_OFF = {"piece_projects", "research_split", "piece_diplomacy"}
 # What profile_only starts (feature_names.hpp, profile_features): the measurement alone. With nothing else on, the race
@@ -236,6 +236,10 @@ WRITES: list[tuple[str, str, int | None]] = [
     # The fleet prefetch's redirected direct calls: `call rel32` is five bytes (fleet_prefetch.hpp).
     ("fleet_prefetch", "fleet_prefetch.step_call", 5),
     ("fleet_prefetch", "fleet_prefetch.apply_call", 5),
+    # The strike target lists' redirected direct calls: the manager's call of the pass, the search's builder calls.
+    ("strike_target_lists", "strike_target_lists.pass_call", 5),
+    ("strike_target_lists", "strike_target_lists.search_call_a", 5),
+    ("strike_target_lists", "strike_target_lists.search_call_b", 5),
     # The micro prefetch's redirected direct calls, likewise (micro_prefetch.hpp).
     ("micro_prefetch", "micro_prefetch.engage_call", 5),
     ("micro_prefetch", "micro_prefetch.alive_call", 5),
