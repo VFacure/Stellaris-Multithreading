@@ -35,7 +35,7 @@ SUSPECTS = {
     'off_weekly_ai': ['weekly_ai', 'ai_unmet_monthly'],
     'off_war_front': ['war_front_cadence'],
     'off_fleet_ceiling': ['fleet_ceiling'],
-    'off_fleet_hibernate': ['fleet_hibernate', 'lod_cold_regions'],
+    'off_fleet_hibernate': ['fleet_hibernate'],
 }
 LINE = re.compile(r'^(\s*)([a-z0-9_]+)(\s*=\s*)(on|off)(\s*)$')
 

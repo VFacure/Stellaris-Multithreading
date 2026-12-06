@@ -34,7 +34,7 @@ QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "perfor
 OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "phase_clock"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
-EVIDENCE_GATED = {"strike_angle_wrap", "fixed_sine", "piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "offload_lean", "mega_scores", "component_weights", "tech_scan", "hangar_refill", "micro_prefetch", "combat_map_lean", "daily_ship_prefetch", "strike_craft_prefetch"}
+EVIDENCE_GATED = {"strike_angle_wrap", "fixed_sine", "piece_research", "piece_detection", "ships_monthly", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "offload_lean", "mega_scores", "component_weights", "tech_scan", "hangar_refill", "micro_prefetch", "combat_map_lean", "daily_ship_prefetch", "strike_craft_prefetch"}
 # Off in a fresh install by the 1.4 release decision (feature_names.hpp, release_off_features).
 RELEASE_OFF = {"piece_projects", "research_split", "piece_diplomacy"}
 # What profile_only starts (feature_names.hpp, profile_features): the measurement alone. With nothing else on, the race

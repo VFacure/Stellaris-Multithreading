@@ -23,10 +23,6 @@ const unsigned char* image = nullptr;
 WeeklyAiLayout weekly{};
 FleetHibernateLayout bound{};
 ShipDailyLayout daily{};
-// Cold regions (feature lod_cold_regions): the logistics layout's proven fleet -> system -> owner chain; off when null.
-LogisticsCacheLayout cold{};
-bool cold_on = false;
-std::atomic<std::uint64_t> cold_checks{0}, cold_sleeps{0};
 std::uintptr_t repair_return = 0;
 std::atomic<std::uint64_t> update_skipped{0}, update_run{0}, repair_skipped{0}, repair_run{0};
 std::atomic<std::uint64_t> reason_counts[sleep_reason_count];
@@ -52,35 +48,6 @@ __attribute__((noinline)) std::uintptr_t repair(void* ship, std::uintptr_t from)
 }
 }
 
-namespace {
-const unsigned char* registry_object(std::uintptr_t registry_rva, std::size_t id_offset, std::uintptr_t null_rva, std::uint32_t id) noexcept {
-    // The engine's registry lookup: index = low 24 bits, the entry's object must carry the full id, else the null object.
-    const auto* registry = load<const unsigned char*>(image + registry_rva);
-    if (registry && (id & 0xffffffu) < load<std::uint32_t>(registry + weekly.registry_count_offset)) {
-        const auto* entries = load<const unsigned char*>(registry + weekly.registry_entries_offset);
-        const auto* object = load<const unsigned char*>(entries + (id & 0xffffffu) * weekly.registry_entry_stride +
-                                                        weekly.registry_entry_object_offset);
-        if (object && load<std::uint32_t>(object + id_offset) == id) return object;
-    }
-    return load<const unsigned char*>(image + null_rva);
-}
-}
-
-bool fleet_in_own_system(const unsigned char* fleet, std::uint32_t owner_id) noexcept {
-    // The chain the logistics class routine takes (logistics_cache.cpp): the fleet's location virtual, its system id,
-    // the system, that system's owner id.
-    using Location = const unsigned char* (*)(const unsigned char*);
-    const unsigned char* self = fleet + cold.location_offset;
-    const auto* vtable = load<const unsigned char*>(self);
-    if (!vtable) return false;
-    const unsigned char* location = load<Location>(vtable + cold.location_slot)(self);
-    if (!location) return false;
-    const unsigned char* system = registry_object(cold.system_registry_rva, cold.system_id, cold.null_system_rva,
-                                                  load<std::uint32_t>(location + cold.location_system_id));
-    if (!system || system == load<const unsigned char*>(image + cold.null_system_rva)) return false;
-    return load<std::uint32_t>(system + cold.system_owner_id) == owner_id;
-}
-
 bool fleet_moving(const unsigned char* fleet) noexcept {
     return ((load<std::uint32_t>(fleet + bound.fleet_flags) >> bound.fleet_moving_bit) & 1u) != 0;
 }
@@ -90,7 +57,7 @@ SleepReason ship_sleep_reason(const unsigned char* ship) noexcept {
     // The engine's null fleet stands in for a stale id: such a ship never sleeps.
     if (!fleet || fleet == load<const unsigned char*>(image + daily.null_fleet_rva)) return SleepReason::stale_fleet;
     // The weekly cadence even for a country on ai_unmet_monthly's monthly planning: a ship's state refreshes weekly.
-    if (!ai_week_off_day(country_by_id(image, weekly, load<std::uint32_t>(fleet + daily.fleet_owner_id)), false))
+    if (!ai_week_off_day(country_by_id(image, weekly, load<std::uint32_t>(fleet + daily.fleet_owner_id))))
         return SleepReason::owner_day;
     if (fleet_in_combat(fleet)) return SleepReason::combat;
     if (fleet_moving(fleet)) return SleepReason::moving;
@@ -100,22 +67,7 @@ SleepReason ship_sleep_reason(const unsigned char* ship) noexcept {
 
 bool ship_sleeps(const unsigned char* ship) noexcept { return ship_sleep_reason(ship) == SleepReason::slept; }
 
-bool ship_repair_sleeps(const unsigned char* ship) noexcept {
-    if (ship_sleeps(ship)) return true;
-    // Cold regions: an AI country at war, on an off day, whose idle fleet sits in a system the country itself owns. Only the
-    // repair core sleeps: the daily self-update (drive cooldowns, timed entries, regen) keeps running, so what a war reads
-    // stays daily. Enemies that arrive start combat, which wakes the ship the same tick.
-    if (!cold_on) return false;
-    const unsigned char* fleet = ship_fleet(ship);
-    if (!fleet || fleet == load<const unsigned char*>(image + daily.null_fleet_rva)) return false;
-    if (fleet_in_combat(fleet) || fleet_moving(fleet) || !ship_at_full_strength(ship)) return false;
-    const std::uint32_t owner_id = load<std::uint32_t>(fleet + daily.fleet_owner_id);
-    if (!ai_week_off_day(country_by_id(image, weekly, owner_id), true)) return false;
-    cold_checks.fetch_add(1, std::memory_order_relaxed);
-    if (!fleet_in_own_system(fleet, owner_id)) return false;
-    cold_sleeps.fetch_add(1, std::memory_order_relaxed);
-    return true;
-}
+bool ship_repair_sleeps(const unsigned char* ship) noexcept { return ship_sleeps(ship); }
 
 bool fleet_hibernate_routines_match(const unsigned char* base, const ShipDailyLayout& ship_daily, const FleetHibernateLayout& layout) noexcept {
     const Routine* routines[] = {&layout.update, &layout.serial_update, &layout.repair};
@@ -133,11 +85,8 @@ bool fleet_hibernate_routines_match(const unsigned char* base, const ShipDailyLa
 }
 
 void configure_fleet_hibernate(const unsigned char* base, const WeeklyAiLayout& weekly_layout, const ShipDailyLayout& ship_daily,
-                               const FleetHibernateLayout& layout, const LogisticsCacheLayout* cold_regions) noexcept {
+                               const FleetHibernateLayout& layout) noexcept {
     daily = ship_daily;
-    cold_on = cold_regions != nullptr;
-    if (cold_regions) cold = *cold_regions;
-    cold_checks = 0; cold_sleeps = 0;
     image = base;
     weekly = weekly_layout;
     bound = layout;
@@ -164,14 +113,13 @@ std::uintptr_t sleep_repair_entry(void* ship) {
 
 FleetHibernateTotals fleet_hibernate_totals() noexcept {
     FleetHibernateTotals t{update_skipped.load(std::memory_order_relaxed), update_run.load(std::memory_order_relaxed),
-                           repair_skipped.load(std::memory_order_relaxed), repair_run.load(std::memory_order_relaxed),
-                           cold_checks.load(std::memory_order_relaxed), cold_sleeps.load(std::memory_order_relaxed)};
+                           repair_skipped.load(std::memory_order_relaxed), repair_run.load(std::memory_order_relaxed)};
     for (int i = 0; i < sleep_reason_count; ++i) t.reasons[i] = reason_counts[i].load(std::memory_order_relaxed);
     return t;
 }
 
 bool fleet_hibernate_window_line(const FleetHibernateTotals& d, std::int32_t first_day, std::int32_t last_day, const char* when,
-                                 bool cold_regions, char* out, std::size_t size) noexcept {
+                                 char* out, std::size_t size) noexcept {
     const auto r = [&](SleepReason w) { return static_cast<unsigned long long>(d.reasons[static_cast<int>(w)]); };
     const unsigned long long slept = r(SleepReason::slept);
     const unsigned long long off_days = slept + r(SleepReason::combat) + r(SleepReason::moving) + r(SleepReason::damaged);
@@ -183,9 +131,6 @@ bool fleet_hibernate_window_line(const FleetHibernateTotals& d, std::int32_t fir
                           off_days, r(SleepReason::combat), r(SleepReason::moving), r(SleepReason::damaged), r(SleepReason::owner_day),
                           r(SleepReason::stale_fleet), static_cast<unsigned long long>(d.repair_skipped),
                           static_cast<unsigned long long>(d.repair_run));
-    if (n > 0 && cold_regions && static_cast<std::size_t>(n) < size)
-        n += std::snprintf(out + n, size - n, "; cold regions: %llu checks, %llu slept",
-                           static_cast<unsigned long long>(d.cold_checks), static_cast<unsigned long long>(d.cold_sleeps));
     return n > 0 && static_cast<std::size_t>(n) < size;
 }
 
@@ -209,14 +154,12 @@ void note_window() noexcept {
     d.update_run = now.update_run - window_base.update_run;
     d.repair_skipped = now.repair_skipped - window_base.repair_skipped;
     d.repair_run = now.repair_run - window_base.repair_run;
-    d.cold_checks = now.cold_checks - window_base.cold_checks;
-    d.cold_sleeps = now.cold_sleeps - window_base.cold_sleeps;
     for (int i = 0; i < sleep_reason_count; ++i) d.reasons[i] = now.reasons[i] - window_base.reasons[i];
     SYSTEMTIME t;
     GetLocalTime(&t);
     char when[32], line[512];
     std::snprintf(when, sizeof when, "%04u-%02u-%02u %02u:%02u:%02u", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
-    if (fleet_hibernate_window_line(d, window_first, day - 1, when, cold_on, line, sizeof line)) {
+    if (fleet_hibernate_window_line(d, window_first, day - 1, when, line, sizeof line)) {
         if (log_sink) log_sink(line); else append_dll_log(line);
     }
     window_first = day; window_base = now;

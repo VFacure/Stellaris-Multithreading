@@ -1687,12 +1687,6 @@
       "state": "standalone passed",
       "note": "4.6.0: The map end guard: before the engine task that merges per-object id sets runs, any of its tables whose 0xff end marker is 0 gets it back (the marker the engine's grow writes in the table's own block), so the task's unbounded slot skips stop at the table's end. Each repair is logged. Proven by tools/map_end_guard.py."
     },
-    "lod_cold_regions": {
-      "bit": 2147483648,
-      "word": 2,
-      "state": "standalone passed",
-      "note": "The galaxy level of detail, slice 1: the repair core of an idle, full-strength ship of an AI country at war may sleep on off days of its week when its fleet sits in a system the country owns, by the logistics class routine's reviewed fleet -> system -> owner chain (tools/logistics_cache.py); its daily self-update still runs. No new engine data or hook. Changes the simulation; off by default until its A/B. Proof: tests/fleet_hibernate_test.cpp, cold-region cases."
-    },
     "isqrt_exact": {
       "bit": 8589934592,
       "word": 2,

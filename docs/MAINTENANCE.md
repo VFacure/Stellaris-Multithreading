@@ -101,7 +101,7 @@ reads clean:
   - the other `ai_*` fixes;
   - `piece_diplomacy`.
 - **The simulation:**
-  - `fleet_ceiling`, `fleet_hibernate`, `lod_cold_regions`;
+  - `fleet_ceiling`, `fleet_hibernate`;
   - `define_tuning`;
   - the evidence-gated features that are still off (`FEATURES.md`).
 

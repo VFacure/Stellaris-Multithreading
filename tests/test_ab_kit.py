@@ -33,7 +33,7 @@ def check(ok, message):
 
 INI = ('; comment\r\n[features]\r\npiece_diplomacy = on\r\nai_weight_cache = on\r\nai_war_plan_check = on\r\n'
        'ai_opportunist_wars = on\r\nai_war_distance = on\r\nai_threat_day_cache = on\r\npulse_spread = on\r\n'
-       'weekly_ai = on\r\nai_unmet_monthly = on\r\nwar_front_cadence = on\r\nfleet_ceiling = on\r\nfleet_hibernate = on\r\nlod_cold_regions = off\r\n'
+       'weekly_ai = on\r\nai_unmet_monthly = off\r\nwar_front_cadence = on\r\nfleet_ceiling = on\r\nfleet_hibernate = on\r\n'
        'task_trace = off\r\n[spam_guard]\r\ncut = on\r\nthreshold = 64\r\n[fleet_ceiling]\r\nnaval_capacity = 4000\r\n')
 
 
@@ -53,11 +53,11 @@ def profiles_test():
         changed = [(a, b) for a, b in zip(INI.splitlines(), wf.splitlines()) if a != b]
         check(len(changed) == 3 and all(b.endswith('= off') for _, b in changed) and wf.count('\r\n') == INI.count('\r\n'),
               'a suspect profile changes only its own lines, line endings kept')
-        hib = (out / 'off_fleet_hibernate.ini').read_text()
-        check('fleet_hibernate = off' in hib and 'lod_cold_regions = off' in hib, 'a group with one feature already off')
+        weekly = (out / 'off_weekly_ai.ini').read_text()
+        check('weekly_ai = off' in weekly and 'ai_unmet_monthly = off' in weekly, 'a group with one feature already off')
         import json
         listing = json.loads((out / 'profiles.json').read_text())
-        check(listing['profiles']['off_fleet_hibernate']['turns_off'] == ['fleet_hibernate'], 'only the features it turns off')
+        check(listing['profiles']['off_weekly_ai']['turns_off'] == ['weekly_ai'], 'only the features it turns off')
         check(set(listing['profiles']) == {'all_on', 'all_off', *ab.SUSPECTS}, 'every profile listed')
         # A file without a suspect's feature (another build): refused.
         src.write_bytes(INI.replace('pulse_spread = on\r\n', '').encode())

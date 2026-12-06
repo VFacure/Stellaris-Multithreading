@@ -274,8 +274,7 @@ int main(int argc, char** argv) {
             const bool off_day = !smt::cadence_day(now.id[c], base_day + day, W->cadence_days);
             check_day(smt::ai_cadence_skip(k) == (ai && !daily && off_day),
                       "the planner, job pass, regen and research gate follow the front", day, c);
-            check_day(smt::ai_week_off_day(k, false) == (ai && !daily && off_day), "the fleet hibernation gate follows the front", day, c);
-            check_day(smt::ai_week_off_day(k, true) == (ai && off_day), "cold regions still ignore every war", day, c);
+            check_day(smt::ai_week_off_day(k) == (ai && !daily && off_day), "the fleet hibernation gate follows the front", day, c);
             if (ai && at_war && off_day) {
                 ++war_off_days;
                 if (!daily) ++war_off_days_held;

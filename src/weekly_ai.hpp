@@ -52,9 +52,9 @@ void set_war_daily_test(WarDailyTest test) noexcept;
 // that needs one decision for the whole day takes it once and keeps it.
 bool ai_cadence_skip(const void* country) noexcept;
 // An AI country (any type, never one a human controls), single player, on an off day of its WEEK, whatever the unmet
-// cadence says; not kept daily by a war (war_keeps_daily) unless allow_war. For per-ship state that must refresh weekly
+// cadence says; not kept daily by a war (war_keeps_daily). For per-ship state that must refresh weekly
 // (fleet_hibernate.hpp).
-bool ai_week_off_day(const void* country, bool allow_war) noexcept;
+bool ai_week_off_day(const void* country) noexcept;
 
 // Binds the predicate to the running image (features weekly_ai and weekly_jobs). Call once, before any hook that asks
 // ai_cadence_skip is enabled.

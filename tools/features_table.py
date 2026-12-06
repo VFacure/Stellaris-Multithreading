@@ -29,7 +29,7 @@ SIBLING_TESTS = {
     "strike_craft_skip": "strike_craft_speed_test",
     "offload_lean": "offload_test",
     "byte_compare": "kernels_test", "fleet_parallel_grain": "code_patch_test", "ai_survey_monthly": "ai_code_patches_test",
-    "ai_ship_regen_weekly": "ship_daily_test", "lod_cold_regions": "fleet_hibernate_test", "cursor_eta_throttle": "path_cache_test", "path_keep_days": "path_cache_test", "route_line_throttle": "path_cache_test",
+    "ai_ship_regen_weekly": "ship_daily_test", "cursor_eta_throttle": "path_cache_test", "path_keep_days": "path_cache_test", "route_line_throttle": "path_cache_test",
     "ai_construction_ships": "ai_mid_fixes_test",
     "ai_boss_threat_floor": "ai_mid_fixes_test", "ai_opportunist_wars": "ai_mid_fixes_test",
     "ai_war_plan_check": "ai_mid_fixes_test", "ai_build_plan_skip": "ai_build_plan_test",
