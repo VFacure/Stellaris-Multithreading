@@ -50,6 +50,7 @@
 #include "isqrt_exact.hpp"
 #include "strike_angle_wrap.hpp"
 #include "fixed_sine.hpp"
+#include "inline_id_scan.hpp"
 #include "asset_read_ahead.hpp"
 #include "phase_clock_install.hpp"
 #include "combat_capture.hpp"
@@ -186,6 +187,10 @@ static bool angle_written=false;
 // The fixed-point sine series' body with constant divisions (fixed_sine.hpp; second mask word), and whether it is written.
 static smt::LivePatch sine_patch{};
 static bool sine_written=false;
+// The inlined id searches' jumps to their thunks (inline_id_scan.hpp; second mask word), and whether they are written.
+static smt::LivePatch id_scan_patches[smt::id_scan_site_capacity]{};
+static std::size_t id_scan_count=0;
+static bool id_scan_written=false;
 // The save sections' mid-routine hooks (save_split.hpp; the save split or the watch's `save`), once written.
 static bool save_sections_written=false;
 // The per-subsystem clock (phase_clock_install.hpp): its call-site redirects are written, and what its spans read.
@@ -305,6 +310,7 @@ static bool latch_shut_down(void*) {
                      (!isqrt_written || smt::apply_live_patches(isqrt_patches,isqrt_count,true)) &&
                      (!angle_written || smt::apply_live_patches(&angle_patch,1,true)) &&
                      (!sine_written || smt::apply_live_patches(&sine_patch,1,true)) &&
+                     (!id_scan_written || smt::apply_live_patches(id_scan_patches,id_scan_count,true)) &&
                      (!save_sections_written || smt::apply_save_sections(true)) &&
                      (!clock_sites_written || smt::apply_phase_clock_sites(true));
     }
@@ -436,6 +442,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // The exact square root (second word): every site's routine holds its reviewed bytes and its loop its shape.
+    // The inlined id searches (second word): every site's routine holds its reviewed bytes.
+    if((config.features2&smt::bit(smt::Feature2::inline_id_scan)) && !smt::id_scan_sites_match(base,build->inline_id_scan)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     // The fixed-point sine series (second word): the routine holds its reviewed bytes.
     if((config.features2&smt::bit(smt::Feature2::fixed_sine)) && !smt::fixed_sine_matches(base,build->fixed_sine)) {
         InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
@@ -1929,6 +1939,22 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         }
         sine_written=true;
     }
+    if(config.features2&smt::bit(smt::Feature2::inline_id_scan)) {
+        // Each inlined id search's jump to its thunk, written like the square root's jumps.
+        id_scan_count=smt::prepare_id_scan_patches(base,build->inline_id_scan,id_scan_patches,smt::id_scan_site_capacity);
+        if(!id_scan_count || !smt::apply_live_patches(id_scan_patches,id_scan_count)) {
+            if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
+            if(calls_redirected) calls_redirected=!smt::apply_call_redirects(call_redirects,call_redirect_count,true);
+            if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
+            if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
+            if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
+            if(isqrt_written) isqrt_written=!smt::apply_live_patches(isqrt_patches,isqrt_count,true);
+            if(angle_written) angle_written=!smt::apply_live_patches(&angle_patch,1,true);
+            if(sine_written) sine_written=!smt::apply_live_patches(&sine_patch,1,true);
+            return smt::hook_error;
+        }
+        id_scan_written=true;
+    }
     if(save_splitting || save_watching) {
         if(!smt::apply_save_sections()) {
             if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
@@ -1939,6 +1965,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             if(isqrt_written) isqrt_written=!smt::apply_live_patches(isqrt_patches,isqrt_count,true);
             if(angle_written) angle_written=!smt::apply_live_patches(&angle_patch,1,true);
             if(sine_written) sine_written=!smt::apply_live_patches(&sine_patch,1,true);
+            if(id_scan_written) id_scan_written=!smt::apply_live_patches(id_scan_patches,id_scan_count,true);
             return SMT_FAILED(smt::hook_error);
         }
         save_sections_written=true;
@@ -1976,6 +2003,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(isqrt_written) isqrt_written=!smt::apply_live_patches(isqrt_patches,isqrt_count,true);
         if(angle_written) angle_written=!smt::apply_live_patches(&angle_patch,1,true);
         if(sine_written) sine_written=!smt::apply_live_patches(&sine_patch,1,true);
+        if(id_scan_written) id_scan_written=!smt::apply_live_patches(id_scan_patches,id_scan_count,true);
         if(save_sections_written) save_sections_written=!smt::apply_save_sections(true);
         if(clock_sites_written) clock_sites_written=!smt::apply_phase_clock_sites(true);
         smt::stop_asset_read_ahead();
@@ -1995,6 +2023,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(isqrt_written) isqrt_written=!smt::apply_live_patches(isqrt_patches,isqrt_count,true);
         if(angle_written) angle_written=!smt::apply_live_patches(&angle_patch,1,true);
         if(sine_written) sine_written=!smt::apply_live_patches(&sine_patch,1,true);
+        if(id_scan_written) id_scan_written=!smt::apply_live_patches(id_scan_patches,id_scan_count,true);
         if(save_sections_written) save_sections_written=!smt::apply_save_sections(true);
         if(clock_sites_written) clock_sites_written=!smt::apply_phase_clock_sites(true);
         return SMT_FAILED(smt::hook_error);

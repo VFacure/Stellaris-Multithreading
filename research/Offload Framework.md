@@ -402,6 +402,46 @@ it makes engine code cheaper wherever it runs.
 - **Gain.** Still to bench. On the worker threads of the strike craft pass the series is as large as the angle wrap's
   loops were, and most of it is the divisions.
 
+### The engine's inlined id searches: `inline_id_scan`
+
+Feature `inline_id_scan` (second word, bit 10; `src/inline_id_scan.hpp`). Off by default until its bench. Like the sine,
+it makes engine code cheaper wherever it runs.
+
+- **What run O shows** (1.4.8; *The micro update on run O*, below). The strike craft pass's per-craft work calls a
+  modifier sum (4.6.1 `0x91c9b0`): for each of a list's items it looks the item's modifier up in the ship's container,
+  one id per step, and adds the value, capped as the engine's general lookup caps it. That lookup is inlined, so
+  `modifier_scan`, which detours the two lookup routines, never sees it. Its loop is about a seventh of the pass's work
+  on the worker threads. Image-wide, 28 such loops have samples, 6.5 ms a game day on the main thread alone.
+- **The loop.** `movsxd D, I ; cmp dword ptr [A + D*4], K ; je FOUND ; inc I ; cmp I, N ; jl LOOP`, registers varying
+  by site: a do-while from slot I. At FOUND, I and D hold the first slot holding K and the flags are that compare's; at
+  EXIT, I = N, D = N - 1 sign-extended and the flags those of `cmp I, N`.
+- **The thunk.** A jump over the loop's movsxd and compare goes to a thunk built for the site from the loop's own
+  instruction bytes:
+  - slot I is compared and the count tested as the loop does (so a slot at or past N on entry is read as the loop reads
+    it);
+  - with eight or more slots left, four per step with SSE2 (pcmpeqd, then the first matching lane), reading only slots
+    below N; xmm0 and xmm1 are saved below a moved stack pointer and put back whole;
+  - the rest one per step with the loop's own bytes;
+  - every exit runs the loop's own compare on its final slot, so every general register, xmm0, xmm1 and the flags leave
+    the thunk as they leave the loop. The cap and everything after FOUND stay the engine's.
+- **What the log shows.** The activity line gives the sites patched and the searches at the two sites that matter most:
+  the strike craft modifier sum and the AI and script lookups (the manifest's `counted`, per build). Their thunks add 1
+  to the calling thread's shard on entry, as the activity counters do, with D and the flags, which the loop writes
+  next, so the count changes nothing the loop leaves.
+- **What the tool proves** (`tools/inline_id_scan.py`, both builds: 108 sites in 72 routines each): the exact shape
+  (five distinct registers, none rsp; `[A + D*4]` with no displacement; the jl closing the loop), each routine by its
+  hash, no branch into the bytes the jump covers, both exits in the routine. Twelve candidates of other shapes are
+  listed as refused. The manifest claims each whole loop as written, so no other feature may write inside it.
+- **Proof.** `tests/inline_id_scan_test.cpp` runs every site's loop at its own address in a fake image and its thunk on
+  the same states: 1 to 300 ids ending against a page that cannot be read, the key absent, first, last, repeated or at
+  the start, the search starting at 0, inside, at the count or past it, every other register random. An int3 at each
+  exit and a vectored handler record every general register, the flags, xmm0 and xmm1; they must be equal, at the same
+  exit, with no read the loop does not make. Then every jump is written through the DLL's own preparation, every site
+  run through it, and all put back. Before building, a model of the thunk in an emulator of the instructions it uses
+  agreed with every loop on 12,960 states per build, and caught three deliberately broken emitters.
+- **Gain.** Still to bench. The loops' samples suggest about 4 to 6 ms a game day directly on the main thread, and a
+  shorter strike craft pass.
+
 ## The offloads to take next, ranked
 
 The first list, from runs A and B. Items 1 to 10 are built or decoded; what is left in 1.4.6 is ranked again below
@@ -799,6 +839,32 @@ the main thread, 0.133 ms a game day each. The micro update is 126.4 ms a day, a
 - **Inside the per-craft body,** two loops that wrap an angle are about a third of the workers' work in the pass; they
   are the next piece (*The per-craft body's angle wrap*, above). The engine's sine series, which the body calls twice
   per craft, is as large again (*The engine's fixed-point sine*, above).
+
+### The micro update on run O (1.4.8)
+
+Run O (the canon bench year with 1.4.8, the angle wrap on): 2,437 samples of the main thread, 0.122 ms a game day each.
+The clock's tick/micro is 141.9 ms (154.1 in run N); sampled, the micro update is 115.8 ms (126.4 in run M).
+
+| Part | Run O | Run M |
+|---|---:|---:|
+| Strike craft | 54.2 | 56.1 |
+| Fleet movement | 13.8 | 13.9 |
+| The micro update's own instructions | 7.1 | 10.4 |
+| Frames drawn inside the tick | 6.7 | 8.3 |
+| Loop 3: combat context | 6.6 | 8.4 |
+| Auras | 6.0 | 6.3 |
+| Loop 3: micro step | 5.6 | 6.3 |
+| Loop 1: engagements | 3.7 | 2.4 |
+| Loop 5: context lookup | 3.2 | 1.2 |
+| Per-ship pass | 2.6 | 2.4 |
+
+- **Strike craft:** the pass is 45.9, the main thread running its share for 30.2 and waiting 15.7 (24.5 in run M): the
+  angle wrap mostly shortened the wait.
+- **The pass's work on the worker threads** (1,303 samples under its per-item callback): the sine series and its
+  wrappers 17% (`fixed_sine`); the inlined modifier lookup in the modifier sum about 13% (`inline_id_scan`); a cluster
+  of target and engagement routines around `0xbb26d0` about 15%, not decoded yet; the callback's id-to-object lookups
+  9%, cache misses; the fixed-point atan2 (`0x1d06cc8`) and `0xf95310` about 5%. Not worth an exact rewrite: the body's
+  two divisions by a divisor known only at run time (2.3%) and the vector divided by a scalar (`0x3e16b0`, 3%).
 
 ### Each part: what it writes, and its shape
 

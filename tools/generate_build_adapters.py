@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, ai_item_order=2**8, mega_scores=2**9, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fixed_sine=2**7, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60, micro_prefetch=2**62, combat_map_lean=2**40, daily_ship_prefetch=2**41, pool_wake_tree=2**39, strike_craft_prefetch=2**38)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, ai_item_order=2**8, mega_scores=2**9, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fixed_sine=2**7, inline_id_scan=2**10, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60, micro_prefetch=2**62, combat_map_lean=2**40, daily_ship_prefetch=2**41, pool_wake_tree=2**39, strike_craft_prefetch=2**38)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -2394,6 +2394,63 @@ def fleet_prefetch_literal(manifest, mask):
     return '{' + ','.join([routine(s[k]) for k in FLEET_PREFETCH_ROUTINES] + [s[k] for k in FLEET_PREFETCH_POINTS]) + '}'
 
 
+# Inline id scans (src/inline_id_scan.hpp); tools/inline_id_scan.py finds and proves every site.
+ID_SCAN_CAPACITY = 160
+ID_SCAN_PARTS = ('movsxd', 'compare', 'je', 'inc', 'count', 'jl')
+
+
+def check_inline_id_scan(build, g):
+    name = f'{build}.inline_id_scan'
+    sites = g['sites']
+    if not 0 < len(sites) <= ID_SCAN_CAPACITY:
+        raise SystemExit(f'{name}: {len(sites)} sites; the DLL holds 1 to {ID_SCAN_CAPACITY}')
+    if g['routines'] != len({s['routine']['rva'] for s in sites}):
+        raise SystemExit(f'{name}: the routine count disagrees with the sites')
+    loops = set()
+    for n, s in enumerate(sites):
+        where = f'{name}.sites[{n}]'
+        r = s['routine']
+        start = hexnum(r['rva'], f'{where}.routine.rva')
+        size = r['size']
+        if not isinstance(size, int) or size <= 0 or not re.fullmatch(r'[0-9a-f]{64}', r['sha256']):
+            raise SystemExit(f'{where}: bad routine')
+        loop, found, exit_ = (hexnum(s[k], f'{where}.{k}') for k in ('loop', 'found', 'exit'))
+        if not start <= loop < exit_ <= start + size or not start <= found < start + size:
+            raise SystemExit(f'{where}: the loop or an exit is outside its routine')
+        regs = [s[r] for r in 'adikn']
+        if len(set(regs)) != 5 or any(not 0 <= v <= 15 or v == 4 for v in regs):
+            raise SystemExit(f'{where}: five distinct registers, none rsp')
+        p, at = s['parts'], 0
+        for part in ID_SCAN_PARTS:
+            if p[part][0] != at or not 2 <= p[part][1] <= 6:
+                raise SystemExit(f'{where}: the loop\'s instructions are not back to back ({part})')
+            at += p[part][1]
+        if exit_ != loop + at or s['cover'] != p['movsxd'][1] + p['compare'][1] or not 5 <= s['cover'] <= 8:
+            raise SystemExit(f'{where}: the exit or the covered run disagrees with the instructions')
+        if hexnum(s['site'], f'{where}.site') != loop or s['length'] != exit_ - loop:
+            raise SystemExit(f'{where}: the claimed range is the whole loop')
+        if loop in loops:
+            raise SystemExit(f'{where}: a loop listed twice')
+        loops.add(loop)
+    counted = g['counted']
+    if len(counted) != 2 or any(c not in {s['loop'] for s in sites} for c in counted):
+        raise SystemExit(f'{name}.counted: two of its sites, the strike craft modifier sum and the AI and script lookups')
+
+
+def inline_id_scan_literal(manifest, mask):
+    if not mask & FEATURES['inline_id_scan']:
+        return '{}'
+    sites = manifest['inline_id_scan']['sites']
+    def one(s):
+        r, p = s['routine'], s['parts']
+        parts = ','.join(f'{p[k][0]},{p[k][1]}' for k in ID_SCAN_PARTS[1:])
+        return (f'{{{{{r["rva"]},{r["size"]},"{r["sha256"]}"}},{s["loop"]},{s["found"]},{s["exit"]},'
+                f'{s["a"]},{s["d"]},{s["i"]},{s["k"]},{s["n"]},{s["cover"]},{p["movsxd"][1]},{parts}}}')
+    loops = [s['loop'] for s in sites]
+    counted = ','.join(str(loops.index(c)) for c in manifest['inline_id_scan']['counted'])
+    return '{{' + ','.join(one(s) for s in sites) + '},' + str(len(sites)) + ',{' + counted + '}}'
+
+
 # Fixed sine (src/fixed_sine.hpp); tools/fixed_sine.py proves every value.
 FIXED_SINE_OFFSET, FIXED_SINE_LENGTH = 0x1d, 435
 
@@ -3043,6 +3100,10 @@ def load(path):
         check_fixed_sine(build, manifest['fixed_sine'])
     elif 'fixed_sine' in manifest:
         raise SystemExit(f'{build}: fixed sine data present while the feature is not qualified')
+    if mask & FEATURES['inline_id_scan']:
+        check_inline_id_scan(build, manifest['inline_id_scan'])
+    elif 'inline_id_scan' in manifest:
+        raise SystemExit(f'{build}: inline id scan data present while the feature is not qualified')
     if mask & FEATURES['ship_step_skip']:
         check_ship_step_skip(build, manifest['ship_step_skip'])
     elif 'ship_step_skip' in manifest:
@@ -3313,6 +3374,7 @@ def adapter_header(manifest, mask):
               f'    {strike_craft_skip_literal(manifest, mask)},',
               f'    {strike_angle_wrap_literal(manifest, mask)},',
               f'    {fixed_sine_literal(manifest, mask)},',
+              f'    {inline_id_scan_literal(manifest, mask)},',
               f'    {fleet_prefetch_literal(manifest, mask)},',
               f'    {micro_prefetch_literal(manifest, mask)},',
               f'    {combat_map_lean_literal(manifest, mask)}',

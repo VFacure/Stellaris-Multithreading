@@ -88,6 +88,15 @@ All three are exact: the numbers are the engine's.
   test runs the engine's routine and the new one side by side on more than seven million values and compares all of
   it. It starts off until its first bench; `fixed_sine = on` under `[features]` turns it on.
 
+- **The engine's id searches look at four ids at a time (`inline_id_scan`, off by default).** Wherever the engine
+  looks up a modifier, or any id in a list, without calling its lookup routine, it compares one id per step;
+  `modifier_scan` sped up the two lookup routines, not these 108 inlined copies. On the canon late-game save the copies
+  cost about 6.5 ms of the main thread's day, and one of them, in the strike craft's modifier sum, about a seventh of
+  that pass's work on the worker threads. Each copy now jumps to a small routine that compares four ids at once and
+  leaves everything as the engine's loop leaves it: the test runs every copy and its replacement on the same lists, at
+  both of their exits, and compares every register and flag. It starts off until its first bench;
+  `inline_id_scan = on` under `[features]` turns it on.
+
 - **`strike_angle_wrap = on` no longer stops the whole extension.** Its install checked the strike craft body against
   the reviewed bytes after `isqrt_exact` had already rewritten a square root loop inside that body, found it changed,
   and the extension started with nothing on (status 4, hook error). The check now reads the body beneath the

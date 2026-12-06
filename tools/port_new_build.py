@@ -99,7 +99,7 @@ FEATURE_SECTIONS = {
     # watch's reviewed country vtable.
     'ai_decisions_weekly': ['ai_decisions_weekly', 'weekly_ai', 'country_write_watch'],
     'galaxy_offscreen_skip': ['galaxy_offscreen_skip'], 'save_split': ['save_sections', 'save_writer'],
-    'strike_craft_speed': ['strike_craft_speed'], 'strike_craft_skip': ['strike_craft_skip'], 'strike_angle_wrap': ['strike_angle_wrap'], 'fixed_sine': ['fixed_sine'], 'planet_icon_resources': ['planet_icon_resources'], 'ship_step_skip': ['ship_step_skip'], 'hangar_refill': ['ship_step_skip', 'hangar_refill'], 'aura_apply_skip': ['aura_apply_skip'], 'tech_scan': ['tech_scan'], 'fleet_prefetch': ['fleet_prefetch'], 'micro_prefetch': ['micro_prefetch'], 'daily_ship_prefetch': ['daily_ship_prefetch'], 'strike_craft_prefetch': ['strike_craft_prefetch'], 'combat_map_lean': ['combat_map_lean'],
+    'strike_craft_speed': ['strike_craft_speed'], 'strike_craft_skip': ['strike_craft_skip'], 'strike_angle_wrap': ['strike_angle_wrap'], 'fixed_sine': ['fixed_sine'], 'inline_id_scan': ['inline_id_scan'], 'planet_icon_resources': ['planet_icon_resources'], 'ship_step_skip': ['ship_step_skip'], 'hangar_refill': ['ship_step_skip', 'hangar_refill'], 'aura_apply_skip': ['aura_apply_skip'], 'tech_scan': ['tech_scan'], 'fleet_prefetch': ['fleet_prefetch'], 'micro_prefetch': ['micro_prefetch'], 'daily_ship_prefetch': ['daily_ship_prefetch'], 'strike_craft_prefetch': ['strike_craft_prefetch'], 'combat_map_lean': ['combat_map_lean'],
     'engine_task_threads': ['engine_task_threads'],
     # The dispatcher's tool finds it from the clock's tick/ai phase; the hook reads the weekly AI's day and AI layout.
     'ai_item_order': ['ai_item_order', 'phase_map', 'weekly_ai'],
@@ -130,7 +130,7 @@ FIXTURE_TOOLS = [
     ('numeric_fixes', 'A'), ('path_cache', 'A'),
     ('pulse_spread', 'A'), ('render_cap', 'A'), ('save_format', 'B'), ('save_writer', 'B'),
     ('scripted_trigger_cache', 'B'), ('ai_decisions_weekly', 'B'), ('ship_daily', 'A'), ('fleet_hibernate', 'A'), ('spam_guard', 'B'), ('spam_loops', 'B'), ('fleet_ceiling', 'B'), ('map_end_guard', 'A'), ('isqrt_sites', 'A'), ('asset_read_ahead', 'A'), ('threat_cache', 'A'),
-    ('tick_batch', 'A'), ('tooltip_cache', 'A'), ('strike_craft_speed', 'A'), ('strike_craft_skip', 'A'), ('strike_angle_wrap', 'A'), ('fixed_sine', 'A'), ('planet_icon_resources', 'A'), ('ship_step_skip', 'A'), ('hangar_refill', 'A'), ('aura_apply_skip', 'A'), ('tech_scan', 'A'), ('fleet_prefetch', 'A'), ('micro_prefetch', 'A'), ('daily_ship_prefetch', 'A'), ('strike_craft_prefetch', 'A'), ('combat_map_lean', 'A'),
+    ('tick_batch', 'A'), ('tooltip_cache', 'A'), ('strike_craft_speed', 'A'), ('strike_craft_skip', 'A'), ('strike_angle_wrap', 'A'), ('fixed_sine', 'A'), ('inline_id_scan', 'A'), ('planet_icon_resources', 'A'), ('ship_step_skip', 'A'), ('hangar_refill', 'A'), ('aura_apply_skip', 'A'), ('tech_scan', 'A'), ('fleet_prefetch', 'A'), ('micro_prefetch', 'A'), ('daily_ship_prefetch', 'A'), ('strike_craft_prefetch', 'A'), ('combat_map_lean', 'A'),
     ('engine_task_threads', 'B'),
     ('ai_item_order', 'B'),
     ('mega_scores', 'B'),
@@ -611,7 +611,7 @@ def apply_review(build_id: str, exe: Path, report: dict) -> None:
 DISCOVERY_TOOLS = ['ai_build_plan', 'ai_code_patches', 'ai_mid_fixes', 'code_patches', 'combat_skip_empty',
                    'cursor_path_cache', 'fleet_kernels', 'fleet_power_cache', 'fleet_reinforce_throttle',
                    'fleet_upgrade_cache', 'galaxy_offscreen', 'heap_swap', 'mega_afford_cache',
-                   'numeric_fixes', 'pulse_spread', 'render_cap', 'scripted_trigger_cache', 'hangar_refill', 'ship_step_skip', 'aura_apply_skip', 'tech_scan', 'fleet_prefetch', 'micro_prefetch', 'strike_craft_prefetch', 'daily_ship_prefetch', 'combat_map_lean', 'strike_craft_speed', 'strike_craft_skip', 'strike_angle_wrap', 'fixed_sine', 'planet_icon_resources', 'threat_cache',
+                   'numeric_fixes', 'pulse_spread', 'render_cap', 'scripted_trigger_cache', 'hangar_refill', 'ship_step_skip', 'aura_apply_skip', 'tech_scan', 'fleet_prefetch', 'micro_prefetch', 'strike_craft_prefetch', 'daily_ship_prefetch', 'combat_map_lean', 'strike_craft_speed', 'strike_craft_skip', 'strike_angle_wrap', 'fixed_sine', 'inline_id_scan', 'planet_icon_resources', 'threat_cache',
                    'tick_batch', 'tooltip_cache']
 DISCOVERY_SECTION = {'ai_code_patches': 'code_patches', 'fleet_kernels': 'fleet_trace', 'galaxy_offscreen': 'galaxy_offscreen_skip',
                      'heap_swap': 'mimalloc_heap', 'threat_cache': 'ai_threat_day_cache'}

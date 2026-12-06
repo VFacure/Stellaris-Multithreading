@@ -34,7 +34,7 @@ QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "perfor
 OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "combat_capture", "phase_clock"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
-EVIDENCE_GATED = {"strike_angle_wrap", "fixed_sine", "piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "offload_lean", "ai_item_order", "mega_scores", "component_weights", "tech_scan", "hangar_refill", "micro_prefetch", "combat_map_lean", "daily_ship_prefetch", "pool_wake_tree", "strike_craft_prefetch"}
+EVIDENCE_GATED = {"strike_angle_wrap", "fixed_sine", "inline_id_scan", "piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "offload_lean", "ai_item_order", "mega_scores", "component_weights", "tech_scan", "hangar_refill", "micro_prefetch", "combat_map_lean", "daily_ship_prefetch", "pool_wake_tree", "strike_craft_prefetch"}
 # Off in a fresh install by the 1.4 release decision (feature_names.hpp, release_off_features).
 RELEASE_OFF = {"piece_projects", "research_split", "piece_diplomacy"}
 # What profile_only starts (feature_names.hpp, profile_features): the measurement alone. With nothing else on, the race
@@ -197,6 +197,8 @@ WRITES: list[tuple[str, str, int | None]] = [
     ("strike_angle_wrap", "strike_angle_wrap", None),
     # The sine series' body with constant divisions (fixed_sine.hpp).
     ("fixed_sine", "fixed_sine", None),
+    # Each inlined id search, the whole loop (its thunk copies it; inline_id_scan.hpp).
+    ("inline_id_scan", "inline_id_scan.sites[*]", None),
     # The ship step skip's runs in the micro update's per-ship loop (ship_step_skip.hpp).
     ("ship_step_skip", "ship_step_skip.prepare", None),
     ("ship_step_skip", "ship_step_skip.serve", None),
@@ -282,6 +284,7 @@ RECHECKED_AT_INSTALL = [
     ("isqrt_exact", "isqrt_exact.sites[*].routine", True),
     ("strike_angle_wrap", "strike_angle_wrap.body", True),
     ("fixed_sine", "fixed_sine.series", True),
+    ("inline_id_scan", "inline_id_scan.sites[*].routine", True),
 ]
 # The features whose code is written after every check above.
 WRITTEN_AFTER_THE_CHECKS = {"save_split", "phase_clock"}

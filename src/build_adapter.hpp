@@ -507,6 +507,21 @@ struct StrikeAngleWrapLayout {
 
 // Fixed sine (feature fixed_sine; fixed_sine.hpp): the engine's fixed-point sine series (hash-checked); the feature
 // writes its body from fixed_sine_offset to its end. tools/fixed_sine.py proves every value. Empty when not offered.
+// Inline id scans (feature inline_id_scan; inline_id_scan.hpp): every inlined `movsxd D, I ; cmp dword [A + D*4], K ; je
+// FOUND ; inc I ; cmp I, N ; jl LOOP` loop, its routine (hash-checked), its exits, its five registers and where each of
+// its instructions is (offset and length from LOOP); found and proven by tools/inline_id_scan.py.
+constexpr std::size_t id_scan_site_capacity=160;
+struct IdScanSite {
+    Routine routine;
+    std::uintptr_t loop=0, found=0, exit=0;
+    std::uint8_t a=0, d=0, i=0, k=0, n=0, cover=0;
+    std::uint8_t movsxd_len=0, compare_off=0, compare_len=0, je_off=0, je_len=0, inc_off=0, inc_len=0, count_off=0,
+                 count_len=0, jl_off=0, jl_len=0;
+};
+// counted: the sites whose searches the activity line counts (0, the strike craft modifier sum; 1, the AI and script
+// lookups), or 0xffff.
+struct IdScanLayout { IdScanSite sites[id_scan_site_capacity]; std::size_t count=0; std::uint16_t counted[2]{0xffff,0xffff}; };
+
 inline constexpr std::size_t fixed_sine_offset=0x1d, fixed_sine_length=435;
 struct FixedSineLayout {
     Routine series;
@@ -956,6 +971,8 @@ struct BuildAdapter {
     StrikeAngleWrapLayout strike_angle_wrap;
     // Fixed sine (feature fixed_sine, second mask word; fixed_sine.hpp).
     FixedSineLayout fixed_sine;
+    // Inline id scans (feature inline_id_scan, second mask word; inline_id_scan.hpp).
+    IdScanLayout inline_id_scan;
     // Fleet prefetch (FleetPrefetchLayout above).
     FleetPrefetchLayout fleet_prefetch;
     // Micro prefetch (MicroPrefetchLayout above).
