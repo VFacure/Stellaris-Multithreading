@@ -107,7 +107,7 @@ Click OK and play: the game is plain Stellaris for that session. What each reaso
 
 | Reason | What happened | What to do |
 |---|---|---|
-| this version of the game is not one it was made for | Stellaris updated, or you play a beta or an older version. | Report it, with the game version, so a release for it can be prepared. |
+| this version of the game is not one it was made for | Stellaris updated, or you play a beta or an older version. | See [Your Stellaris version is not supported?](#your-stellaris-version-is-not-supported) below. |
 | the game's code is not the code it was made for | Something changed the game's code: often another engine fix that also ships a `winmm.dll`, or a damaged game install. | Remove the other tool, or verify the game files in Steam. If it stays, report it. |
 | not every part of it could start, so none of it runs | One feature could not install, so all stayed off. | Report it, with `stellaris_mt.log`. |
 | it is for single-player games only | The game started in a multiplayer session. | Nothing: it is single-player only. |
@@ -118,19 +118,33 @@ Click OK and play: the game is plain Stellaris for that session. What each reaso
 
 ## Reporting a problem
 
-Open an issue on this repository's [GitHub Issues](https://github.com/VFacure/Stellaris-Multithreading/issues) page
-and attach:
+Open a [Bug or crash](https://github.com/VFacure/Stellaris-Multithreading/issues/new?template=bug_report.yml) issue on
+this repository's [GitHub Issues](https://github.com/VFacure/Stellaris-Multithreading/issues) page and attach:
 
 1. `stellaris_mt.log` from your Stellaris folder;
-2. the warning's text, if one appeared;
-3. your game version (shown on the main menu);
-4. whether you play with mods, and which (or say "no mods").
+2. `stellaris_mt_start.txt` from the same folder (the extension writes it at every launch);
+3. the warning's text, if one appeared;
+4. your game version (shown on the main menu);
+5. whether you play with mods, and which (or say "no mods").
 
 If the game crashed, add `stellaris_mt_crash.log` and any `stellaris_mt_*.dmp` file from the same folder, the newest
 folder in `Documents\Paradox Interactive\Stellaris\crashes\` and `Documents\Paradox Interactive\Stellaris\logs\error.log`,
 and say roughly what was happening. A `.dmp` file holds part of the game's memory at that moment, so attach it only to
 your issue. One test helps more than anything else: does it also crash without the extension? Move `winmm.dll` out of
 the folder and try again.
+
+## Your Stellaris version is not supported?
+
+When Stellaris updates, the launch warning says *this version of the game is not one it was made for*, and the game
+runs without the extension until a release covers the new version.
+
+- **Tell us.** Open an [Unsupported Stellaris version](https://github.com/VFacure/Stellaris-Multithreading/issues/new?template=unsupported_version.yml) issue and attach `stellaris_mt_start.txt` from your
+  Stellaris folder. The extension writes that file at every launch; it names your game version and the executable's
+  hash.
+- **Or port it yourself.** [CONTRIBUTING.md](CONTRIBUTING.md) shows how to port it and open a pull request, by hand or
+  by handing [docs/PORTING_FOR_AGENTS.md](docs/PORTING_FOR_AGENTS.md) to your coding agent.
+
+We verify every port on that game version ourselves before it joins a stable release.
 
 ## What you might notice
 
@@ -255,7 +269,8 @@ All 82 features run together. `FEATURES.md` lists each one with its test.
 - **Single player only.** Multiplayer needs every player to compute exactly the same game, which the AI features
   deliberately do not.
 - **Stellaris 4.6.1 and 4.6.0 only.** A new game version needs its engine routines found and reviewed again; until a
-  release for it comes out, the extension stays off on it (The launch warning, above).
+  release for it comes out, the extension stays off on it (The launch warning, above). You can help: see
+  [Your Stellaris version is not supported?](#your-stellaris-version-is-not-supported).
 
 ## Building from source
 

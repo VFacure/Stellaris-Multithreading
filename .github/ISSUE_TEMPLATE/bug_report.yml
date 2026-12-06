@@ -1,0 +1,73 @@
+name: Bug or crash
+description: Something went wrong with the extension on a supported Stellaris version.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting it. The files below are all in your Stellaris folder (the folder that holds
+        `stellaris.exe`) unless the field says otherwise. One test helps more than anything: does the same thing
+        happen without the extension? Move `winmm.dll` out of the folder and try again.
+  - type: input
+    id: version
+    attributes:
+      label: Game version
+      description: As the main menu shows it.
+    validations:
+      required: true
+  - type: input
+    id: release
+    attributes:
+      label: Extension release
+      description: The release you installed, for example 1.4.9.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, what you were doing, and the launch warning's text if one appeared.
+    validations:
+      required: true
+  - type: dropdown
+    id: without
+    attributes:
+      label: Does it also happen without the extension?
+      options:
+        - I haven't tried
+        - No, only with the extension
+        - Yes, without it too
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: stellaris_mt.log
+      description: Drag the file into this box.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: stellaris_mt_start.txt
+      description: Drag the file into this box.
+    validations:
+      required: false
+  - type: textarea
+    id: crash
+    attributes:
+      label: Crash files
+      description: |
+        If the game crashed, add `stellaris_mt_crash.log` and any `stellaris_mt_*.dmp` file, the newest folder in
+        `Documents\Paradox Interactive\Stellaris\crashes\` (zipped), and
+        `Documents\Paradox Interactive\Stellaris\logs\error.log`. A `.dmp` file holds part of the game's memory, so
+        attach it only here.
+    validations:
+      required: false
+  - type: textarea
+    id: mods
+    attributes:
+      label: Mods
+      description: The mods you play with (the launcher's playset list), or "no mods".
+    validations:
+      required: true

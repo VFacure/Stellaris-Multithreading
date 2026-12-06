@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Port the extension to your Stellaris version
+    url: https://github.com/VFacure/Stellaris-Multithreading/blob/main/CONTRIBUTING.md
+    about: How to port it yourself, or with your coding agent, and open a pull request.

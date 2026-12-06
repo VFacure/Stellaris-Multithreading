@@ -18,3 +18,8 @@ Project Conception.md
 DECISIONS.md
 BACKLOG.md
 SESSION_STATE.md
+
+# The game's files never enter the repository (CONTRIBUTING.md): no executable, no DLL, no extracted bytes.
+*.exe
+*.dll
+*.bin

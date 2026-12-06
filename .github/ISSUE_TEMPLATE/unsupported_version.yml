@@ -1,0 +1,48 @@
+name: Unsupported Stellaris version
+description: The extension says it is off because your game version is not one it was made for.
+title: "Unsupported version: Stellaris "
+labels: ["unsupported version"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling us. The extension checks the exact game executable, so every Stellaris update needs a
+        port before it runs again. Until then your game runs normally, only without the speed-up.
+
+        Attach `stellaris_mt_start.txt` from your Stellaris folder (the folder that holds `stellaris.exe`). The
+        extension writes it at every launch, and it names your version and the executable's hash.
+  - type: input
+    id: version
+    attributes:
+      label: Game version
+      description: As the launcher or the main menu shows it, for example "Corona Borealis v4.6.2".
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: stellaris_mt_start.txt
+      description: Drag the file into this box, or paste its contents.
+    validations:
+      required: true
+  - type: dropdown
+    id: branch
+    attributes:
+      label: Steam branch
+      description: Steam > Stellaris > Properties > Betas.
+      options:
+        - The default (no beta)
+        - A beta or an older version branch
+        - I don't know
+    validations:
+      required: true
+  - type: dropdown
+    id: port
+    attributes:
+      label: Would you like to port it yourself?
+      description: CONTRIBUTING.md explains how. A coding agent can do most of the work.
+      options:
+        - No, I'll wait for a release
+        - Yes, I'll open a pull request
+    validations:
+      required: true
