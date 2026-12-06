@@ -181,8 +181,6 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'texture read-ahead: the routines hold their bytes; the list parsed, deduplicated and capped; each file opened, measured through the PhysFS io, read whole and closed with the holder of the engine; missing, empty, too large and stopped cases' "$out\asset_read_ahead_test.exe" @($BuildId, "$FixtureDirectory\asset_read_ahead.bin") 'asset_read_ahead'
     # Exact square root: fixture from tools\isqrt_sites.py --fixture (every routine holding a square root loop).
     Invoke-RecordedTest 'exact square root: every square root loop of the build run at its own address against its thunk, every register and flag equal; the thunk exact below 2^24, on 10^8 random values and the edges; loop against thunk timed' "$out\isqrt_exact_test.exe" @($BuildId, "$FixtureDirectory\isqrt_exact.bin") 'isqrt_exact'
-    # Combat capture: the diagnostic's trap, call emulation and write watch on generated code (all five site forms).
-    Invoke-RecordedTest 'combat capture: five call site forms trap only inside the step, reach their targets and are logged; watched writes land and are logged' "$out\combat_capture_test.exe" @() 'combat_capture'
     # Modifier value lookups: both engine routines, plain and hooked, over random and mutated containers (modifier_scan.bin).
     Invoke-RecordedTest 'modifier scan: both engine modifier lookups, plain and hooked, equal over random, duplicate, absent, mapped and capped ids and mutated containers' "$out\modifier_scan_test.exe" @($BuildId, "$FixtureDirectory\modifier_scan.bin") 'modifier_scan'
     # Spam guard retry loops: fixture from tools\spam_loops.py --fixture (the engine's four control runs and their routines).

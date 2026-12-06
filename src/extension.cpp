@@ -52,7 +52,6 @@
 #include "fixed_sine.hpp"
 #include "asset_read_ahead.hpp"
 #include "phase_clock_install.hpp"
-#include "combat_capture.hpp"
 #include "modifier_scan.hpp"
 #include "feature_names.hpp"
 #include "settings_file.hpp"
@@ -508,9 +507,6 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     }
     // Script watch: the event trigger and event run routines. Its day is the weekly AI's.
     // Map end guard: the merge task's reviewed bytes and the layout the guard walks.
-    if((config.features2&smt::bit(smt::Feature2::combat_capture)) && !smt::combat_capture_matches(base,*build)) {
-        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
-    }
     if((config.features2&smt::bit(smt::Feature2::modifier_scan)) && !smt::modifier_scan_routines_match(base,*build)) {
         InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
@@ -1150,19 +1146,6 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         void* merge=base+build->map_end_guard.merge_task.rva;
         if(MH_CreateHook(merge,reinterpret_cast<void*>(&smt::merge_task_entry),
                          reinterpret_cast<void**>(&smt::original_merge_task))!=MH_OK || MH_QueueEnableHook(merge)!=MH_OK)
-            return SMT_FAILED(smt::hook_error);
-    }
-    if(config.features2&smt::bit(smt::Feature2::combat_capture)) {
-        // Diagnostic: the combat step's virtual call targets and data writes, logged while battles run.
-        smt::CaptureWritable writable[8];
-        const std::size_t ranges=smt::writable_sections(base,writable,8);
-        const auto& c=build->combat_capture;
-        if(!smt::configure_combat_capture(base,build->image_size,c.sites,c.site_count,writable,ranges,nullptr) ||
-           !smt::start_combat_capture())
-            return smt::system_error;
-        void* step=base+c.step.rva;
-        if(MH_CreateHook(step,reinterpret_cast<void*>(&smt::combat_step_entry),
-                         reinterpret_cast<void**>(&smt::original_combat_step))!=MH_OK || MH_QueueEnableHook(step)!=MH_OK)
             return SMT_FAILED(smt::hook_error);
     }
     if(config.features2&smt::bit(smt::Feature2::modifier_scan)) {

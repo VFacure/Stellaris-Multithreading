@@ -31,7 +31,7 @@ from pathlib import Path
 
 QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "performance accepted"}
 # feature_names.hpp: observer_features and injector_only_features stay off by default.
-OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "combat_capture", "phase_clock"}
+OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "phase_clock"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
 EVIDENCE_GATED = {"strike_angle_wrap", "fixed_sine", "piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "offload_lean", "mega_scores", "component_weights", "tech_scan", "hangar_refill", "micro_prefetch", "combat_map_lean", "daily_ship_prefetch", "pool_wake_tree", "strike_craft_prefetch"}
@@ -69,7 +69,6 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("script_watch",), "script_watch.event_trigger"), (("script_watch",), "script_watch.event_run"),
     (("map_end_guard",), "map_end_guard.merge_task"),
     (("asset_read_ahead",), "asset_read_ahead.texture_load"),
-    (("combat_capture",), "combat_capture.step"),
     (("resource_table_memo",), "resource_table_memo.upkeep_step"), (("resource_table_memo",), "resource_table_memo.second_step"),
     (("modifier_scan",), "modifier_scan.general"),
     (("modifier_scan",), "modifier_scan.paired"),
@@ -224,8 +223,6 @@ WRITES: list[tuple[str, str, int | None]] = [
     # The save sections' mid-routine runs, inside the gamestate writer. The watch's `save` writes the
     # same runs; the DLL refuses it beside the split, so they are listed once.
     ("save_split", "save_sections.sections[*]", None),
-    # The combat capture's int3 bytes: one per indirect call site, written only while the combat step runs.
-    ("combat_capture", "combat_capture.sites[*]", 1),
     # Call redirects: `call [rax+disp32]` is six bytes.
     ("tooltip_cache", "tooltip_cache.handler_site", 6),
     ("tooltip_cache", "tooltip_cache.idler_site", 6),

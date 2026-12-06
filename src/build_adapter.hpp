@@ -6,15 +6,6 @@
 namespace smt {
 // One reviewed routine of one executable. size==0 means the build does not use it.
 struct Routine { std::uintptr_t rva=0; std::size_t size=0; const char* sha256=nullptr; };
-// One reviewed indirect call site of the combat capture (combat_capture.hpp; tools/combat_capture.py).
-struct CombatSite {
-    std::uintptr_t rva;
-    std::uint8_t length, first, call, kind;   // kind: 0 [base + index*scale + disp], 1 register, 2 [rip + disp]
-    std::uint8_t base;                        // x64 register number (rax 0 ... r15 15)
-    std::int8_t index;                        // -1: none
-    std::uint8_t scale;
-    std::int64_t disp;                        // kind 2: the RVA of the pointer the call reads
-};
 // One replaced run of a mid-routine hook (mid_hook.hpp): its routine (hash-checked), the run's address, length and
 // reviewed bytes.
 struct MidSite { Routine routine; std::uintptr_t site=0; std::uint32_t length=0; std::uint8_t original[16]{}; };
@@ -906,9 +897,6 @@ struct BuildAdapter {
     struct { Routine merge_task; struct { std::ptrdiff_t context=0, head=0, chain=0, stride=0, slots=0, mask=0, extra=0; } layout; }
         map_end_guard;
     IsqrtLayout isqrt_exact;
-    // Combat capture (feature combat_capture, second mask word, a diagnostic; combat_capture.hpp): the per-fleet combat
-    // step and the indirect call sites of the routines it reaches; proven by tools/combat_capture.py.
-    struct { Routine step; const CombatSite* sites=nullptr; std::size_t site_count=0; } combat_capture;
     AssetReadAheadLayout asset_read_ahead;
     // Modifier value lookups (feature modifier_scan, second mask word; modifier_scan.hpp): proven by
     // tools/modifier_scan.py against the reviewed listings.

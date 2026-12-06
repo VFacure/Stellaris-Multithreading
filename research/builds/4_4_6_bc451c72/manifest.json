@@ -772,12 +772,6 @@
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
     },
-    "combat_capture": {
-      "bit": 4294967296,
-      "word": 2,
-      "state": "disabled",
-      "note": "Not recovered on 4.4.6."
-    },
     "asset_read_ahead": {
       "bit": 17179869184,
       "word": 2,
