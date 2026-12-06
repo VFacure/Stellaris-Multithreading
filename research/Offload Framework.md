@@ -1844,6 +1844,46 @@ What the strike craft pass's per-item loop waits on in run O (1.4.8), and the re
 - **The trade.** The relay costs tens of nanoseconds an item against about 57 ns of waiting it can hide, so its
   bench decides; under 0.5 ms a day it is cut.
 
+## Two unclaimed blocks of run O: tick/day's remainder and the idler
+
+What the two largest blocks of run O (1.4.8, 305.8 ms a game day) that no item held are made of, and which exact
+pathways (skip, cache, read-ahead, offload) they leave. The blocks: `tick/day`'s own share, 44.4 ms a day after its
+named sub-phases, and `frame/idler`, 35.2 ms in 5 calls a day (with `frame/gui` 13.1). Source: run O's
+`sample.jsonl` (main-thread samples placed by their innermost clock phase; every caller of the job runner counted as a
+parallel marker), its year-long `pass_grain` lines, and the instructions of 4.6.1. The scripts are in
+`research/private/c161/` (`split_O.py`, `dll_in_phase.py`, `names.py`), with run O's DLL for our own frames.
+
+**Result: neither block holds an exact pathway worth building.** Each part is one of three things:
+- the main thread's fair share of an eight-way pass;
+- a wait the capture inflates;
+- per-frame work the player sees;
+- or a tail of routines each below what the capture can tell from noise.
+The 2.5x bar's remaining 34 ms a day has to come from outside these blocks.
+
+**`tick/day`'s remainder** (49.6 ms a day in the capture against the clock's 44.4):
+
+| Part | ms a day | What it is | Exact pathway |
+|---|---:|---|---|
+| The main thread's share of the daily helpers' passes | about 24 | The country pass `0x348c00` 6.5, `0x349c40` 3.7, the job pass `0xf68240` 2.8, `0x348d00` 2.6, `0x3490e0` 2.5, `0x348dd0` 2.3, and smaller ones. Eight threads run each pass; the main thread takes its part. | Only cheaper bodies or more threads shrink it. Every eighth of a body's saving reaches the main thread, and each body is a decode of its own. |
+| The task wait on those passes' last tasks | 8.5 in the capture, under 1 year-long | Spread over five passes, each under 2 ms in the capture. The year-long `pass_grain` lines on the finer days put every daily pass in "the rest", 0.85 ms a day in all. | None needed: the capture's sampler inflates it. |
+| The serial ship update `0xdb1310` | 5.4 | Each ship's daily update. | Taken already: `fleet_hibernate` skips sleeping ships, `daily_ship_prefetch` reads ahead. Its writes and events keep it serial. |
+| Our DLL's hooks | 4.8 | The scripted trigger cache's entry 2.4 (the triggers it wraps), `fleet_hibernate`'s sleep test and repair 2.4. | Their own work, already measured by their activity lines. |
+| The serial tail | about 6 | The game state accessor `0xa53370` 1.0, the pop groups' ethics `0x73ae00` 0.8 (pop.cpp), the archaeological sites manager `0xa730d0` 0.6, and dozens below 0.5. | None proven. Each is 5 to 8 samples spread over many callees, under the 0.5 ms a day a feature must give. |
+
+**`frame/idler`** (24.1 ms a day in the capture; the clock's 35.2 includes what the frame calls into the driver):
+
+| Part | ms a day | What it is |
+|---|---:|---|
+| `0xa363a0` (holds `SCREENSHOT_TAKEN`) | 9.3 | The frame's scene render and present: `0xa36df0` 3.3, `0x1c30c20` 2.8, `0x1c30860` 2.6 |
+| `0x1dc63c0` | 4.7 | The widget update |
+| `0x1c13520` (session.cpp) | 2.4, and 1.3 in its passes | The session's update |
+| `0x1c07520` | 2.4 | The pre-draw (1.9 of it already an engine pass) |
+
+The idler is the frame the player sees, five times a game day at the bench's speed. *Frames drawn inside the tick,
+decoded* (run I) found its parts write the device, the widgets, the entities and the sounds, and the engine runs them
+on the main thread only. Fewer frames would change what the player sees, and so would a stale widget. No pathway here
+is exact and invisible.
+
 ## Script triggers at a call site that only reads (run I)
 
 Where the main thread's script time goes in run I, which call site's triggers can leave it, and the offload built for
