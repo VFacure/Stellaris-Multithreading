@@ -79,6 +79,7 @@
 #include "aura_apply_skip.hpp"
 #include "tech_scan.hpp"
 #include "fleet_prefetch.hpp"
+#include "micro_prefetch.hpp"
 #include "engine_task_threads.hpp"
 #include "pass_grain.hpp"
 #include "planet_icon_resources.hpp"
@@ -144,8 +145,8 @@ static smt::MultiplayerState latch_read(void*) { return smt::armed_multiplayer_s
 // first stops the define reader hooks from tuning again. A patch revert that meets a thread inside its range is
 // retried at the next poll; the steps already done are not repeated.
 // The redirected calls: the tooltip cache's two (tooltip_cache.hpp), then the fleet prefetch's two
-// (fleet_prefetch.hpp). Written together, put back together.
-static smt::CallRedirect call_redirects[2+smt::fleet_prefetch_sites];
+// (fleet_prefetch.hpp) and the micro prefetch's two (micro_prefetch.hpp). Written together, put back together.
+static smt::CallRedirect call_redirects[2+smt::fleet_prefetch_sites+smt::micro_prefetch_sites];
 static std::size_t call_redirect_count=0;
 static bool calls_redirected=false;
 // The mid-routine AI fixes (ai_mid_fixes.hpp, then ai_build_plan.hpp's two runs after them), then the galaxy
@@ -565,6 +566,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Fleet prefetch: the micro update, the movement routine, the micro step and the movement apply, and the two calls.
     if((config.features2&smt::bit(smt::Feature2::fleet_prefetch)) &&
        !smt::fleet_prefetch_routines_match(base,build->fleet_prefetch)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
+    // Micro prefetch: the micro update and its two calls.
+    if((config.features2&smt::bit(smt::Feature2::micro_prefetch)) &&
+       !smt::micro_prefetch_routines_match(base,build->micro_prefetch)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // Tech scan: the scan and the can-research check, the three runs in the scan, and the daily refresh's call.
@@ -1365,6 +1371,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_ship_step_skip(base,build->ship_step_skip);
         // The hangar refill rides on the walk and the serve run: a second pass, no run of its own.
         if(config.features2&smt::bit(smt::Feature2::hangar_refill)) smt::configure_hangar_refill(base,build->hangar_refill);
+        // The micro prefetch's read-ahead in the ship loop rides on the serve run.
+        if(config.features2&smt::bit(smt::Feature2::micro_prefetch)) smt::configure_ship_prefetch(smt::micro_prefetch_ship_counter());
         smt::MidHookSpec specs[smt::ship_step_skip_runs];
         const std::size_t runs=smt::ship_step_skip_specs(base,build->ship_step_skip,specs);
         if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
@@ -1690,6 +1698,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_fleet_prefetch(base,build->fleet_prefetch);
         smt::CallRedirect made[smt::fleet_prefetch_sites];
         const std::size_t sites=smt::prepare_fleet_prefetch(base,build->fleet_prefetch,made);
+        if(!sites) return smt::hook_error;
+        for(std::size_t i=0;i<sites;++i) call_redirects[call_redirect_count++]=made[i];
+    }
+    // The micro prefetch's relays: two direct calls in the micro update, written with the others.
+    if(config.features2&smt::bit(smt::Feature2::micro_prefetch)) {
+        smt::configure_micro_prefetch(base,build->micro_prefetch);
+        smt::CallRedirect made[smt::micro_prefetch_sites];
+        const std::size_t sites=smt::prepare_micro_prefetch(base,build->micro_prefetch,made);
         if(!sites) return smt::hook_error;
         for(std::size_t i=0;i<sites;++i) call_redirects[call_redirect_count++]=made[i];
     }

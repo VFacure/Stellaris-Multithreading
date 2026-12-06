@@ -730,6 +730,16 @@ struct FleetPrefetchLayout {
     std::uintptr_t fleet_list_global_rva=0, fleet_table_global_rva=0;
 };
 
+// Micro prefetch (feature micro_prefetch, second mask word; micro_prefetch.hpp): the micro update (hash-checked),
+// its engagement loop's call of the engagement update and its alive list loop's call of the push, with each call's
+// target; and the globals the loops read: the fleet id list, the fleet table and the ship table.
+// tools/micro_prefetch.py proves every value. Empty when not offered.
+struct MicroPrefetchLayout {
+    Routine micro;
+    std::uintptr_t engage_call=0, engage_target=0, alive_call=0, alive_target=0;
+    std::uintptr_t fleet_list_global_rva=0, fleet_table_global_rva=0, ship_table_global_rva=0;
+};
+
 // Hangar refill (feature hangar_refill, second mask word, on ship_step_skip; ship_step_skip.hpp): the hangar update
 // the per-ship step calls for every hangar and the capacity it asks (hash-checked), and the step's call of the update.
 // tools/hangar_refill.py proves every value. Empty when not offered.
@@ -889,6 +899,8 @@ struct BuildAdapter {
     StrikeAngleWrapLayout strike_angle_wrap;
     // Fleet prefetch (FleetPrefetchLayout above).
     FleetPrefetchLayout fleet_prefetch;
+    // Micro prefetch (MicroPrefetchLayout above).
+    MicroPrefetchLayout micro_prefetch;
     // The stable release's fixed feature set for this build (the manifest's `stable` list; both words zero when the
     // build has none): what SMT_InitializeStable starts, with no settings file. Last, after every feature's layout.
     std::uint64_t stable_features=0, stable_features2=0;

@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstring>
 #include <vector>
+#include <xmmintrin.h>
 
 namespace smt {
 namespace {
@@ -71,6 +72,7 @@ OffloadSite site{"ship_step_skip"};
 // By the loop's index; an entry counts only with this pass's number and the same ship.
 struct Entry {
     const unsigned char* ship = nullptr;
+    const unsigned char* fleet = nullptr;       // the fleet the walk found (micro_prefetch's read-ahead)
     std::uint32_t pass = 0;
     std::uint8_t known = 0, combat = 0, hangars = 0;
     std::uint32_t refill = 0;                   // 1-based into `refills` of this pass; 0: the engine's step
@@ -98,7 +100,7 @@ struct PassInput {
     const unsigned char* null_fleet = nullptr;
 };
 // One ship's result; every byte is written, so two runs compare byte for byte.
-struct Walked { const unsigned char* ship; std::uint8_t known, combat, hangars, refillable, unused[4]; };
+struct Walked { const unsigned char* ship; const unsigned char* fleet; std::uint8_t known, combat, hangars, refillable, unused[4]; };
 
 // On a worker. Reads the ship, its fleet, the fleet's combat part and the ship's groups; writes only `result`. It also
 // loads the lines the loop itself reads next (the ship's kind, flags and counter, the fleet's kind), so the main
@@ -108,6 +110,7 @@ void walk_ship(void* context, std::size_t index, void* result) {
     Walked out{};
     out.ship = in.ships[index];
     const Walk w = walk(out.ship, in.fleets, in.null_fleet);
+    out.fleet = w.fleet;
     out.known = w.known;
     out.combat = w.combat;
     out.hangars = w.hangars;
@@ -148,7 +151,7 @@ std::atomic<std::uint64_t> refilled{0}, refill_hangars{0}, refill_passes{0}, ref
 void keep_entry(void*, std::size_t index, const void* result) {
     Walked in;
     std::memcpy(&in, result, sizeof in);
-    table[index] = {in.ship, pass.number, in.known, in.combat, in.hangars, 0};
+    table[index] = {in.ship, in.fleet, pass.number, in.known, in.combat, in.hangars, 0};
     if (refill_armed && in.refillable) refill_ships.push_back(static_cast<std::uint32_t>(index));
 }
 
@@ -250,9 +253,40 @@ const ShipRefill* refill_of(const Entry& entry, const unsigned char* ship) noexc
     return r.ship == ship && r.count ? &r : nullptr;
 }
 
+// --- micro_prefetch's read-ahead in the ship loop (main thread only) -----------------------------------------------
+std::atomic<std::uint64_t>* prefetch_asked = nullptr;      // armed when non-null: micro_prefetch's ship count
+ShipPrefetchObserver prefetch_observer = nullptr;          // tests only
+std::size_t asked_through = 0;                             // this pass's entries below this were asked for
+const unsigned char* last_fleet_asked = nullptr;
+
+inline void prefetch(const unsigned char* address) noexcept {
+    if (prefetch_observer) prefetch_observer(address);
+    _mm_prefetch(reinterpret_cast<const char*>(address), _MM_HINT_T0);
+}
+
+// At the serve run of the ship at `index`: every entry of this pass up to the distance ahead not asked for yet has its
+// ship's lines asked for, and its fleet's when the entry before it named another fleet. A ship that never reaches the
+// serve run (its flags send it past) is still asked for by the next one that does.
+void ask_ships_ahead(std::size_t index) noexcept {
+    using namespace ship_prefetch_shape;
+    const std::size_t to = index + distance + 1 < pass.count ? index + distance + 1 : pass.count;
+    for (std::size_t k = asked_through > index + 1 ? asked_through : index + 1; k < to; ++k) {
+        const Entry& e = table[k];
+        if (e.pass != pass.number || !e.ship) continue;
+        for (const std::size_t field : ship_fields) prefetch(e.ship + field);
+        if (e.fleet && e.fleet != last_fleet_asked)
+            for (const std::size_t field : fleet_fields) prefetch(e.fleet + field);
+        last_fleet_asked = e.fleet;
+        prefetch_asked->store(prefetch_asked->load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+    }
+    if (to > asked_through) asked_through = to;
+}
+
 void begin_pass(std::int64_t loop_count) noexcept {
     pass.active = false;
     pass.count = 0;
+    asked_through = 0;
+    last_fleet_asked = nullptr;
     refill_pass = RefillPass{};
     refill_pending = none;
     refill_ships.clear();
@@ -298,6 +332,8 @@ void prepare_run(MidContext& c) noexcept {
 // index in the loop's list. Continuation 0 is the step call, 1 the instruction after it.
 void serve_run(MidContext& c) noexcept {
     compare_pending();
+    if (prefetch_asked && pass.active && c.gpr[MidContext::rdi] < pass.count)
+        ask_ships_ahead(static_cast<std::size_t>(c.gpr[MidContext::rdi]));
     const std::uint32_t flags = static_cast<std::uint32_t>(c.gpr[MidContext::rcx]) >> 8;
     c.gpr[MidContext::rcx] = flags;
     if (flags & 1) { c.continuation = 1; return; }      // the engine's own branch past the step
@@ -462,6 +498,14 @@ HangarRefillTotals hangar_refill_totals() noexcept {
 }
 
 bool hangar_refill_active() noexcept { return refill_site.state() == OffloadState::active; }
+
+void configure_ship_prefetch(std::atomic<std::uint64_t>* asked) noexcept {
+    prefetch_asked = asked;
+    asked_through = 0;
+    last_fleet_asked = nullptr;
+}
+
+void set_ship_prefetch_observer(ShipPrefetchObserver observer) noexcept { prefetch_observer = observer; }
 
 void reset_hangar_refill_for_tests(std::uint32_t first, std::uint32_t every) noexcept {
     refill_first = first;

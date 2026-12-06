@@ -14,8 +14,8 @@
 //   - the sites go back to their reviewed bytes on restore;
 //   - with every feature that writes inside a phase routine or a site's caller turned on as SMT_Initialize turns it on
 //     (the reviewed code patches through the patch writer; ship_step_skip's and aura_apply_skip's runs through their own
-//     specs and the mid-hook writer; fleet_prefetch's redirected calls through its own preparation and the redirect
-//     writer), every phase with a span place is still armed and no site is left out: the clock
+//     specs and the mid-hook writer; fleet_prefetch's and micro_prefetch's redirected calls through their own
+//     preparations and the redirect writer), every phase with a span place is still armed and no site is left out: the clock
 //     reads those routines beneath this DLL's own ranges (code_patch.hpp). tools/hook_overlaps.py fails when another
 //     feature writes there (CLOCK_COVERED), so this list cannot fall behind;
 //   - beside them, a byte that is not ours still leaves its phase out (one in tick/micro outside our runs; one inside a
@@ -28,6 +28,7 @@
 #include "build_adapter.hpp"
 #include "code_patch.hpp"
 #include "fleet_prefetch.hpp"
+#include "micro_prefetch.hpp"
 #include "mid_hook.hpp"
 #include "phase_clock.hpp"
 #include "phase_clock_install.hpp"
@@ -137,7 +138,7 @@ struct FeaturesOn {
     std::vector<smt::LivePatch> patches;      // the reviewed code patches
     smt::MidHook hooks[smt::ship_step_skip_runs + smt::aura_apply_skip_runs]{};
     std::size_t hook_count = 0;
-    smt::CallRedirect redirects[smt::fleet_prefetch_sites]{};   // fleet_prefetch's two redirected calls
+    smt::CallRedirect redirects[smt::fleet_prefetch_sites + smt::micro_prefetch_sites]{};   // fleet_prefetch's two, micro_prefetch's two
     std::size_t redirect_count = 0;
     std::uint32_t aura_dispatcher = 0;        // the routine holding aura_apply_skip's runs
     std::set<std::uint32_t> holders;          // every routine holding a range
@@ -186,7 +187,9 @@ FeaturesOn turn_on_features(unsigned char* base, const smt::BuildAdapter& build)
     if (prefetch.micro.size && holder(prefetch.step_call, smt::direct_call_length) == prefetch.micro.rva &&
         holder(prefetch.apply_call, smt::direct_call_length) == prefetch.movement.rva) {
         smt::configure_fleet_prefetch(base, prefetch);
-        on.redirect_count = smt::prepare_fleet_prefetch(base, prefetch, on.redirects);
+        smt::CallRedirect made[smt::fleet_prefetch_sites];
+        on.redirect_count = smt::prepare_fleet_prefetch(base, prefetch, made);
+        for (std::size_t k = 0; k < on.redirect_count; ++k) on.redirects[k] = made[k];
         check(on.redirect_count == smt::fleet_prefetch_sites && smt::apply_call_redirects(on.redirects, on.redirect_count),
               "the fleet prefetch's calls are redirected");
         on.holders.insert(prefetch.micro.rva);
@@ -195,6 +198,20 @@ FeaturesOn turn_on_features(unsigned char* base, const smt::BuildAdapter& build)
     }
     check(on.redirect_count == smt::fleet_prefetch_sites || !prefetch.micro.size,
           "the fleet prefetch's calls lie inside the fixture's routines on this build");
+    const smt::MicroPrefetchLayout& micro = build.micro_prefetch;
+    if (micro.micro.size && holder(micro.engage_call, smt::direct_call_length) == micro.micro.rva &&
+        holder(micro.alive_call, smt::direct_call_length) == micro.micro.rva) {
+        smt::configure_micro_prefetch(base, micro);
+        smt::CallRedirect made[smt::micro_prefetch_sites];
+        check(smt::prepare_micro_prefetch(base, micro, made) == smt::micro_prefetch_sites &&
+                  smt::apply_call_redirects(made, smt::micro_prefetch_sites),
+              "the micro prefetch's calls are redirected");
+        for (const smt::CallRedirect& r : made) on.redirects[on.redirect_count++] = r;
+        on.holders.insert(micro.micro.rva);
+        name("micro_prefetch");
+    }
+    check(on.redirect_count == smt::fleet_prefetch_sites + smt::micro_prefetch_sites || !micro.micro.size,
+          "the micro prefetch's calls lie inside the fixture's routines on this build");
     return on;
 }
 

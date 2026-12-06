@@ -20,6 +20,8 @@
 #include "mid_hook.hpp"
 #include "offload.hpp"
 #include "ship_step_skip.hpp"
+#include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -312,9 +314,18 @@ static void between_passes(int pass) {
     }
 }
 
+// micro_prefetch's read-ahead in the ship loop: every address it asks for, in order, and, while `marking`, each ship
+// the loop asks whether it is alive (the ship's address plus one).
+static std::vector<const unsigned char*> seen;
+static bool marking = false;
+static void see(const unsigned char* address) noexcept { try { seen.push_back(address); } catch (...) {} }
+
 // ---- the stubs -----------------------------------------------------------------------------------------------------
 static bool stub_fleet_alive(const unsigned char* kind) { return (kind - fleet_kind)[fleet_alive] != 0; }
-static bool stub_ship_active(const unsigned char* kind) { return (kind - ship_kind)[ship_active] != 0; }
+static bool stub_ship_active(const unsigned char* kind) {
+    if (marking) see(kind - ship_kind + 1);
+    return (kind - ship_kind)[ship_active] != 0;
+}
 static bool stub_frame_due(const unsigned char* state, int) { note(state == game_state ? 0x11 : 0x12); return true; }
 static void stub_frame() { note(0x13); }
 static void stub_weapon_copy(unsigned char* to, const unsigned char* from) {
@@ -545,6 +556,52 @@ int main(int argc, char** argv) {
                 static_cast<unsigned long long>(t.hangars), static_cast<unsigned long long>(t.combat_began));
     reset(0, 0, 0, 0);
     same(engine_rules, run_passes(seed + 6, count, 40), "refilling, the other game rules");
+
+    // micro_prefetch's read-ahead in the ship loop, on the serve run (feature micro_prefetch, ship_step_skip.hpp): the
+    // passes are still the engine's, and at each ship's serve run the ships up to the distance ahead that were not
+    // asked for yet are, in order, each with its four lines, and its fleet's line when the ship before it named another
+    // fleet. The loop's alive question about each ship marks the log (the ship's address plus one), so the log shows at
+    // which ship each ask was made.
+    {
+        std::atomic<std::uint64_t> asked_ships{0};
+        seen.clear();
+        seen.reserve(1u << 22);
+        smt::set_ship_prefetch_observer(&see);
+        smt::configure_ship_prefetch(&asked_ships);
+        reset(0, 0, 0, 0);
+        marking = true;
+        same(engine, run_passes(seed, count, passes), "reading the ships ahead");
+        marking = false;
+        smt::configure_ship_prefetch(nullptr);
+        smt::set_ship_prefetch_observer(nullptr);
+        using namespace smt::ship_prefetch_shape;
+        std::vector<const unsigned char*> pass_asks;
+        std::uint64_t pass_ships = 0;
+        std::size_t asked_through = 0;
+        const unsigned char* last = nullptr;
+        for (int k = 0; k < count; ++k) {
+            if (!fleet_of_ship(ships[k])[fleet_alive]) continue;                    // the loop asks nothing more of it
+            pass_asks.push_back(ships[k] + 1);                                      // the loop's alive question
+            if (!ships[k][ship_active] || (get<std::uint32_t>(ships[k] + ship_flags) & 0x20)) continue;   // no serve run
+            const std::size_t to = std::min<std::size_t>(static_cast<std::size_t>(k) + distance + 1, static_cast<std::size_t>(count));
+            for (std::size_t j = std::max<std::size_t>(asked_through, static_cast<std::size_t>(k) + 1); j < to; ++j) {
+                for (const std::size_t field : ship_fields) pass_asks.push_back(ships[j] + field);
+                const unsigned char* fleet = fleet_of_ship(ships[j]);
+                if (fleet != last)
+                    for (const std::size_t field : fleet_fields) pass_asks.push_back(fleet + field);
+                last = fleet;
+                ++pass_ships;
+            }
+            asked_through = std::max(asked_through, to);
+        }
+        check(pass_ships + 2 > static_cast<std::uint64_t>(count) - distance, "nearly every ship is asked for ahead");
+        std::vector<const unsigned char*> want;
+        for (int pass = 0; pass < passes; ++pass) want.insert(want.end(), pass_asks.begin(), pass_asks.end());
+        check(seen == want, "at each serve run the ships up to the distance ahead are asked for once, with their fleet's line, in order");
+        check(asked_ships.load() == static_cast<std::uint64_t>(passes) * pass_ships, "the count names every ship asked for");
+        std::printf("reading the ships ahead: %llu ships asked for over %d passes, %zu lines, the passes the engine's\n",
+                    static_cast<unsigned long long>(asked_ships.load()), passes, seen.size());
+    }
 
     // Every refill pass engine-checked: the step runs and every hangar is compared at the next ship.
     reset(0, 0, 1u << 30, 0);

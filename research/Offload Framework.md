@@ -787,6 +787,77 @@ valid fleets and its clear are under 2 ms together, and the applies of changed f
 own per-fleet serve costs about 1 ms a day in run K; as with the strike craft loop (`strike_craft_skip`), skipping
 the whole loop when every fleet matches would remove it.
 
+### The fleet loops in 1.4.6 (run M), and `micro_prefetch`
+
+What the micro update's own loops still cost the main thread in run M (1.4.6: `ship_step_skip`, `aura_apply_skip`,
+`fleet_prefetch` and `strike_craft_skip` on). Each main-thread sample with the micro update on its stack goes to one part
+by the address in the micro update's frame (`research/private/c156/micro_full.py`, every caller of the job runner a
+parallel marker). "Ours" is time whose innermost frame is this extension's; "passes" is the main thread inside an engine
+pass, its own share and its wait; "nested" is a nested clock phase, here frames drawn inside the tick. Milliseconds of
+the main thread per game day; one sample is about 0.13, so a part under 1 ms is a rough figure.
+
+| Part | Engine, serial | Ours | Passes | Nested | Run I, engine serial |
+|---|---:|---:|---:|---:|---:|
+| Fleet list and `0x3476f0` | 0 | 0 | 1.8 | 0 | 0 |
+| Loop 1: engagements | 4.3 | 0 | 0 | 0 | 2.8 |
+| Loop 2: waiting results | 0.4 | 0 | 0 | 0 | 0.5 |
+| Loop 3: combat context and micro step | 6.8 | 2.8 | 5.1 | 0 | 7.8 |
+| Loop 3: map insert and frees | 0 | 0.8 | 0 | 0.5 | 0.1 |
+| The alive-ship list | 2.3 | 0 | 0 | 0 | 2.2 |
+| Fleet movement `0xf4ea20` | 1.6 | 1.0 | 10.5 | 0.5 | 4.8 |
+| Auras `0xeac510` | 2.6 | 0.9 | 2.7 | 0 | 2.0 |
+| The per-ship pass `0x2ee790` | 0.4 | 0 | 0.6 | 1.5 | 0.1 |
+| Loop 4: per ship | 11.2 | 0.1 | 0 | 0.9 | 9.5 |
+| Loop 5: context lookup and copies | 2.2 | 0.3 | 0 | 0 | 1.7 |
+| Loop 5: strike craft `0x91d070` | 3.6 | 0.1 | 54.5 | 0 | 28.8 |
+| Loop 5: `0x8e7e20` and frees | 0.8 | 0 | 0 | 0 | 0.5 |
+| Frames drawn after loop 5 | 0 | 0 | 0 | 7.1 | 0 |
+| **The micro update in the capture** | **36.1** | **6.1** | **75.1** | **10.6** | |
+
+The capture's micro update is 127.8 ms a day against the clock's 154.1 for the year: the capture is 120 s of it.
+
+**Where the serial time of the fleet loops goes.**
+- **Loop 4, 11.2:** the step 5.1 (its hangar update 2.6, which `hangar_refill` takes), and the loop's own reads 5.9:
+  the ship's fleet id (`+0xa58`, 3.0), the fleet's id compare (1.0), the ship's alive question (`0xdc2550`, the line at
+  `+0xb00`, 1.2) and the ship's kind line (0.5). `ship_step_skip`'s walk touches those lines on the workers, but the
+  main thread still waits for them.
+- **Loop 1, 4.3 (2.3 to 3.0 in runs I, K, L):** its own reads of each fleet's flags, ship counts and reinforcement
+  counts (2.0) and the engagement update's first load and early return for a fleet that is not engaged (1.2).
+- **The alive-ship list, 2.3:** one line per ship, its id and kind.
+- **`fleet_prefetch`'s own cost, 2.1:** the step relay 1.2 and the apply relay 0.9, each waiting on a load it makes
+  itself (the table slot; the record's fleet). It still pays: the movement apply fell from 4.8 to 6.1 (I, K, L) to 1.6,
+  and loop 3's engine time from 7.8 to 9.4 to 6.8.
+- **Fleet movement's 10.5 in passes:** the engine's movement passes, 5.1 of it the main thread in the task wait
+  (`pass_grain`'s subject).
+
+**What is exact to move: nothing of these three loops.** Loop 1's engagement update changes the engaged fleets and the
+list loop 2 works through. In loop 4 the ships in combat fire and launch craft in the engine's order, and every ship's
+timer and flag are written inside the loop, between the frames it draws every 1,000 ships. The alive list is a push in
+the order of the ids. What the main thread waits for in all three is memory.
+
+**Built: `micro_prefetch`** (second word, bit 62; `src/micro_prefetch.*`, `src/ship_step_skip.*`). Off by default and
+evidence-gated until its bench.
+- The engagement loop's call of the engagement update (4.6.1 `0x2eed54`) and the alive list's call of its push
+  (`0x2ef3ef`) go through relays (`src/micro_prefetch_relay.S`) that keep rcx, rdx, r8, r9 and xmm0 to xmm3 and jump to
+  the engine's routine with its own stack and return address, as `fleet_prefetch`'s do.
+- Each relay asks in two stages and never waits itself: the table slot of the item twice the distance ahead (its
+  address needs no load), then the object of the item the distance ahead, read from the slot it asked for a distance
+  earlier. For a fleet: the lines run M's samples wait on, its ship counts, combat state (`+0x690`), combat part and
+  reinforcement counts (its kind, id and flags lines are hot from the fleet list's pass). For a ship: its id and kind.
+- In loop 4, `ship_step_skip`'s serve run asks for the lines of every ship up to eight ahead and of its fleet, from
+  the walk's entries (which now keep the fleet): the ship's kind, flags, fleet id and timer lines, and the fleet's
+  kind and id line unless the ship before named the same fleet. Each ship once a pass. The serve run's own reads of
+  the fleet wait about 0.1 ms a day, so they are not asked for: in run M `fleet_prefetch`'s relays wait at their own
+  prefetch instructions, so every line asked for takes a fill buffer the loop's own misses need.
+- `tools/micro_prefetch.py` proves on both builds the micro update's shape, the instructions the relays rely on, and
+  that nothing in either loop body writes the index and count (cursor and end) registers. `tests/micro_prefetch_test.cpp`
+  runs both real loops in a fake image, alone and through the relays: the same calls, registers, return address, stack
+  and pushed ships, exactly the named lines asked for, nothing read past the lists (each ends at a guard page).
+  `tests/hangar_refill_test.cpp` runs the real ship loop behind the skip with the read-ahead armed: the passes are the
+  engine's, and each pass asks for exactly the ships after the first served, in order. 19 source mutants are caught.
+- Expected: most of the three loops' stalls, about 2 of loop 1's, 1.5 of the alive list's and 3 to 4 of loop 4's:
+  6 to 7 ms a game day, for its bench (the clock's `tick/micro` and the activity line).
+
 ## GUI and render preparation, decoded
 
 What the main thread does for the interface and the draw on the canon save, what each part reads and writes, and which

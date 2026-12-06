@@ -1,6 +1,7 @@
 #pragma once
 #include "build_adapter.hpp"
 #include "mid_hook.hpp"
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -123,4 +124,25 @@ HangarRefillTotals hangar_refill_totals() noexcept;
 bool hangar_refill_active() noexcept;
 // For tests: the refill's checks start over, its site is active again, and the refill is disarmed until configured.
 void reset_hangar_refill_for_tests(std::uint32_t check_first, std::uint32_t check_every) noexcept;
+
+// Feature micro_prefetch's part in the ship loop (micro_prefetch.hpp), on ship_step_skip. The loop's own reads of each
+// ship and its fleet wait on memory (about 6 ms a game day in bench run M, besides the step). The walk's entry names
+// the ship and the fleet it found, so at each ship's serve run the lines of the ships up to the distance ahead are
+// asked for, each ship once a pass, and its fleet's unless the ship before it asked for the same fleet. A prefetch
+// changes no memory; the serve run reads only the pass's own table.
+namespace ship_prefetch_shape {
+// The ship: the kind the loop asks whether it is alive, its flags, its fleet id, and its timer (whose line also holds
+// what the alive question reads).
+constexpr std::size_t ship_fields[] = {0x20, 0x510, 0xa58, 0xb00};
+// The fleet: the line of its kind and id, which the loop compares (1.0 ms a day of waiting in run M). The serve run's
+// own reads of the fleet's combat part and engaged count wait about 0.1 ms in all, so they are not asked for: each line
+// asked for takes a fill buffer the loop's own misses need (the relays of fleet_prefetch wait on their prefetches).
+constexpr std::size_t fleet_fields[] = {0x18};
+constexpr std::uint64_t distance = 8;
+}
+// Arms the read-ahead with the counter it adds every ship asked for to (null disarms it).
+void configure_ship_prefetch(std::atomic<std::uint64_t>* asked) noexcept;
+// For tests: sees every address the read-ahead asks for, in order (null, the default, sees nothing).
+using ShipPrefetchObserver = void (*)(const unsigned char* address) noexcept;
+void set_ship_prefetch_observer(ShipPrefetchObserver observer) noexcept;
 }

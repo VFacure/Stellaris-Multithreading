@@ -110,6 +110,18 @@ All three are exact: the numbers are the engine's.
   combat keeps the game's own update. The first passes, and one in 64 after them, let the game refill and compare.
   It needs `ship_step_skip` and starts off until its first bench; `hangar_refill = on` under `[features]` turns it on.
 
+- **The fleet and ship loops wait less on memory (`micro_prefetch`, off by default).** Ten times a game day the
+  game walks every fleet to update its engagements, every ship id to list the ships alive, and every ship to count
+  its timers and run its step, on the main thread. Most of that time is spent waiting for each fleet's and ship's
+  data to arrive from memory: about 10 ms of a 343 ms day on the canon late-game save. The extension now asks for
+  the data of the fleets and ships a few places ahead, so it has arrived when the game reads it, as
+  `fleet_prefetch` does for two other loops. Nothing the game computes changes. The ship loop's part needs
+  `ship_step_skip`. It starts off until its first bench; `micro_prefetch = on` under `[features]` turns it on.
+- **A rule asked inside another rule stays remembered.** The AI's caches for game rules, weights and scripted
+  triggers lost one of the two answers when the inner one landed in the same slot as the outer one; both are now
+  kept. Two tests that failed now and then for reasons of their own (this, and a path cache count that depended on
+  where memory was placed) now fail only on a real fault.
+
 - **All or nothing: the extension runs whole, or not at all, and says so.** On a game version it was not made for, or
   when any feature it was asked to start cannot start (a prerequisite off, a processor without the instructions one
   needs, the clock unable to place its spans), nothing of it stays on: every patch already written goes back before
