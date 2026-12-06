@@ -54,30 +54,30 @@ All three are exact: the numbers are the engine's.
   comparison before the loop, with the engine's own hash, and the loop skips the fleets that match: about 3 ms of
   the day on the canon late-game save. The first passes, and one in 64 after them, let the engine run every apply
   and compare. It starts off until its first bench; `aura_apply_skip = on` under `[features]` turns it on.
-- **Strike craft with nothing to do skip their update (`strike_craft_skip`, off by default).** The strike craft loop
+- **Strike craft with nothing to do skip their update (`strike_craft_skip`, on by default).** The strike craft loop
   looks each craft up, tests its flags and calls its update: three memory waits on the main thread, about 28 ms of
   the day on the canon late-game save with 1.4.4. For most craft the update only adds a step of speed and returns:
   the target is gone, the craft is still speeding up, or the target is out of range. The worker threads now decide
   that for every craft beside its top speed, and the loop skips those craft after storing their new speed. A craft
   is decided only when every piece of code its update would run is proven to change nothing, and from the first
   craft the engine handles in a pass, the rest of that pass is the engine's. The first passes, and one in 64 after
-  them, let the engine run every update and compare. It needs `strike_craft_speed` and starts off until its first
-  bench; `strike_craft_skip = on` under `[features]` turns it on.
+  them, let the engine run every update and compare. It needs `strike_craft_speed`. On its bench year (1.4.6) it
+  skipped 294 million craft, 8,036 passes of them whole, and none differed; `strike_craft_skip = off` under
+  `[features]` turns it off.
 
 - **A pass of strike craft that all have nothing to do is skipped whole.** On its bench the skip took 11.7 million craft a
   month with none differing, but saved under 1 ms a day: the check at the head of the loop, made for each craft,
   cost about what a skipped craft saved. When every craft of a pass has nothing to do, as in most passes of that
-  bench, their new speeds are now stored in one short loop and the manager's loop is not entered at all. Still off
-  by default until its bench.
+  bench, their new speeds are now stored in one short loop and the manager's loop is not entered at all.
 
-- **The micro update's two fleet loops ask for each fleet's memory ahead (`fleet_prefetch`, off by default).** Ten
+- **The micro update's two fleet loops ask for each fleet's memory ahead (`fleet_prefetch`, on by default).** Ten
   times a game day, the movement loop and the loop that steps every fleet visit each of the 2,634 fleets of the
   canon late-game save in turn on the main thread, and mostly wait for its memory: about 5 ms of the day in the
   movement loop alone, most of it on fleets that are not moving. Their calls now pass through a small relay that asks
   for the memory the engine will read a few fleets later and then hands the call over unchanged, so both loops
   compute exactly what they did. Handing these fleets to the worker threads would not be exact: a fleet arriving in
-  a system runs the game's on-actions in the middle of the loop, and those can change any later fleet. It starts off
-  until its first bench; `fleet_prefetch = on` under `[features]` turns it on.
+  a system runs the game's on-actions in the middle of the loop, and those can change any later fleet. On its bench
+  year (1.4.6) it read 41 million fleets ahead; `fleet_prefetch = off` under `[features]` turns it off.
 - **The research options are checked on the worker threads (`tech_scan`, off by default).** When research
   completes, an empire draws new research options: the game walks every tech of the area and checks whether the
   empire may research it (its `potential` script, the queue, the prerequisites and the previous tier), one tech after
@@ -129,16 +129,18 @@ All three are exact: the numbers are the engine's.
   save that search holds 4 to 14 ms of the main thread a game day, in bursts. With this on, the weights are computed
   on the worker pool right before the search's loop, and the loop takes them from there. The choices stay the
   engine's: the first searches, and one in 32 after them, let the engine compute every weight and compare, and any
-  difference turns the feature off for the session with a line in `stellaris_mt.log`. `component_weights = on`
-  under `[features]` turns it on.
-- **The engine's parallel passes can hand out their items in finer chunks (`pass_grain`, off until its bench).**
+  difference turns the feature off for the session with a line in `stellaris_mt.log`. On its bench year (1.4.6) it
+  took no weight from its workers: 7 searches ran on them, all equal to the engine's, and the other 24,367 ran on
+  another thread or were not offloaded. So it stays off; `component_weights = on` under `[features]` turns it on.
+- **The engine's parallel passes can hand out their items in finer chunks (`pass_grain`, on by default).**
   Each pass hands out its items to the threads from one shared counter, in claims of one to seven per thread.
   In the strike craft pass that is 1,250 craft at a time, and on the canon save the main thread waited 28 ms a
   game day for the last claims. With this on, every pass proven to allow it gives each thread about 16 claims,
   234 craft each there. The items, the tasks and the results stay the engine's. One game day in four keeps the
   engine's own claims, and every 30 game days `stellaris_mt.log` shows the main thread's wait per pass on both
   kinds of day. That answers whether finer claims shorten the wait, or whether a busy machine taking a worker away
-  is the cause. `pass_grain = on` under `[features]` turns it on.
+  is the cause. On its bench year (1.4.6) it made 50,254 passes finer; `pass_grain = off` under `[features]`
+  turns it off.
 
 - **The subsystem clock times the micro update with its offloads on.** The clock checks every routine it times
   against the reviewed code before it places a span. `ship_step_skip` writes two runs inside the micro update, so

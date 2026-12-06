@@ -262,7 +262,7 @@ enum class Feature2 : std::uint64_t {
     // The strike craft manager's serial loop skips a craft whose update would only store its new speed and return:
     // the worker pool decides every craft's update beside its top speed, from code proven to write nothing, and
     // engine-checked passes compare each decision with the engine's update (strike_craft_speed.hpp). Needs
-    // strike_craft_speed. Off until its first bench.
+    // strike_craft_speed. On by default since its bench.
     strike_craft_skip = 1ull<<55,
     // The ship designer's component weights (each candidate's ai_weight: script triggers and factors at a call site
     // that only reads) are computed on the worker pool before its search's loop, which takes them from that pass;
@@ -271,12 +271,12 @@ enum class Feature2 : std::uint64_t {
     // The engine's parallel passes hand out their items in finer chunks: every split of a range from a call site
     // proven to size its tasks by the thread count gives each task 16 claims instead of one to seven, so a run of
     // costly items no longer keeps the threads that finished first waiting; the main thread's wait is timed per
-    // pass, with one game day in four on the engine's own chunks (pass_grain.hpp). Off until its first bench.
+    // pass, with one game day in four on the engine's own chunks (pass_grain.hpp). On by default since its bench.
     pass_grain = 1ull<<56,
     // The micro update's two serial fleet loops (the movement apply loop and the micro step loop) call their
     // per-fleet routine through a relay that asks for the lines the routine reads a few fleets ahead, then jumps to
     // it with every argument register and the stack as the loop left them (fleet_prefetch.hpp). Prefetches change
-    // no memory. Off until its first bench.
+    // no memory. On by default since its bench.
     fleet_prefetch = 1ull<<57,
     // The research alternatives' scan asks the can-research check (the tech's potential trigger, the queue, what is
     // researched, the prerequisites, the previous tier) for every tech of an area: those checks are computed on the

@@ -47983,9 +47983,12 @@
       "ai_opportunist_wars",
       "ai_war_plan_check",
       "ai_build_plan_keep",
-      "ai_build_plan_skip"
+      "ai_build_plan_skip",
+      "strike_craft_skip",
+      "pass_grain",
+      "fleet_prefetch"
     ],
-    "note": "The stable release's fixed feature set on this build: the canon bench's settings of run I (BENCH_2368, 2026-12-05, 348.4 ms a game day), less the features cut since (frame_day_batch, alloc_cache, pop_jobs_node_batch, flag_expiry_skip, opinion_cache, pop_jobs_single_pass, income_target_rounds, fleet_intel_cache). The stable start (SMT_InitializeStable) starts exactly these and reads no settings file."
+    "note": "The stable release's fixed feature set on this build: the canon bench's settings of run M (BENCH_2368, 1.4.6, 2026-12-05, 343.2 ms a game day with the one long monthly update taken out), less the features cut since run I (frame_day_batch, alloc_cache, pop_jobs_node_batch, flag_expiry_skip, opinion_cache, pop_jobs_single_pass, income_target_rounds, fleet_intel_cache) and component_weights, which took no weight from its workers in run M. The stable start (SMT_InitializeStable) starts exactly these and reads no settings file."
   },
   "component_weights": {
     "note": "The ship designer's best-component search (best), the component weight it asks per candidate (weight), the three runs its mid-routine hooks replace, where they resume, the script profiler's flag and the engine's parallel-for. Proven by tools/component_weights.py.",

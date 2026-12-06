@@ -59,15 +59,17 @@ inline constexpr FeatureSet injector_only_features=Feature2::country_write_watch
 // same save's bench of 2026-12-05 (run I): 348.4 ms a game day against 420.7 without it, every phase lower, the AI's
 // health equal to vanilla's; a machine with four hardware threads or fewer keeps the engine's own count
 // (research/Offload Framework.md, The engine's worker count).
+// strike_craft_skip, pass_grain and fleet_prefetch left it on that save's bench of 2026-12-05 (run M, 1.4.6): 343.2 ms a
+// game day with the one long monthly update taken out, 9.4% faster than 1.4.5 on the same window, the AI's health
+// unchanged; there the skip took 294 million craft and 8,036 whole passes with none differing, the prefetch read
+// 41 million fleets ahead, and the finer claims split 50,254 passes. component_weights stays: it took no weight
+// from its workers there (research/Offload Framework.md).
 inline constexpr FeatureSet evidence_gated_features=FeatureSet{Feature2::piece_research}|Feature2::piece_detection|
                                                     Feature2::ships_monthly|  // a fleet's ships: the A3 evidence
                                                     Feature2::lod_cold_regions|  // reaches countries at war: its A/B
-                                                    Feature2::strike_craft_skip|  // skips engine updates: its bench
                                                     Feature2::ship_step_skip|  // skips engine steps: its bench
                                                     Feature2::tech_scan|  // research checks on the workers: its bench
-                                                    Feature2::fleet_prefetch|  // relays two fleet loops: its bench
                                                     Feature2::component_weights|  // script weights on the workers: its bench
-                                                    Feature2::pass_grain|  // finer claims in engine passes: its bench
                                                     Feature2::hangar_refill|  // hangar refills from the workers: its bench
                                                     Feature2::aura_apply_skip|  // skips engine applies: its bench
                                                     Feature2::planet_icon_resources;  // workers call the planet's resource virtual: its bench
