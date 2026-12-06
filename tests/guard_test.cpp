@@ -50,8 +50,14 @@ int wmain(int argc,wchar_t** argv) {
     config.size=sizeof(config);config.magic^=1;
     if(init(&config)!=smt::invalid_config) return 25;
     // The second mask word: an unknown bit is refused, alone or beside a known first-word bit.
-    static_assert(!(smt::all_features2&(1ull<<63)));
-    config=smt::StartConfig{};config.features2=1ull<<63;
+    // The bit is the highest one no feature has.
+    constexpr std::uint64_t unknown2=[] {
+        std::uint64_t bit=1ull<<63;
+        while(bit && (smt::all_features2&bit)) bit>>=1;
+        return bit;
+    }();
+    static_assert(unknown2!=0);
+    config=smt::StartConfig{};config.features2=unknown2;
     if(init(&config)!=smt::invalid_config) return 27;
     config.features=smt::byte_compare;
     if(init(&config)!=smt::invalid_config) return 28;

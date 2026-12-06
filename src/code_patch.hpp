@@ -32,6 +32,9 @@ PatchSites code_patch_sites(const unsigned char* base, const BuildAdapter& build
 
 // A patch at an absolute address whose bytes are known only at start-up (call_redirect.hpp builds them). Written by
 // the same rules as the reviewed patches: every other thread suspended, none inside a patched range, all or nothing.
+// A live patch may be longer than a reviewed one: up to live_patch_max_bytes (a routine's body rewritten in place).
+constexpr std::size_t live_patch_max_bytes = 512;
+static_assert(code_patch_max_bytes <= live_patch_max_bytes, "the reviewed patches are written as live patches");
 struct LivePatch { unsigned char* at; std::uint32_t length; const std::uint8_t* original; const std::uint8_t* patched; };
 bool apply_live_patches(const LivePatch* patches, std::size_t count, bool restore = false) noexcept;
 

@@ -47,6 +47,7 @@
 #include "guard_report.hpp"
 #include "feature_activity.hpp"
 #include "isqrt_exact.hpp"
+#include "strike_angle_wrap.hpp"
 #include "asset_read_ahead.hpp"
 #include "phase_clock_install.hpp"
 #include "combat_capture.hpp"
@@ -168,6 +169,9 @@ static bool numeric_written=false;
 static smt::LivePatch isqrt_patches[smt::isqrt_site_capacity];
 static std::size_t isqrt_count=0;
 static bool isqrt_written=false;
+// The strike craft pass's angle wrap in closed form (strike_angle_wrap.hpp; second mask word), and whether it is written.
+static smt::LivePatch angle_patch{};
+static bool angle_written=false;
 // The save sections' mid-routine hooks (save_split.hpp; the save split or the watch's `save`), once written.
 static bool save_sections_written=false;
 // The per-subsystem clock (phase_clock_install.hpp): its call-site redirects are written, and what its spans read.
@@ -277,6 +281,7 @@ static bool latch_shut_down(void*) {
                      (!ai_mid_written || smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true)) &&
                      (!numeric_written || smt::apply_live_patches(numeric_patches,numeric_count,true)) &&
                      (!isqrt_written || smt::apply_live_patches(isqrt_patches,isqrt_count,true)) &&
+                     (!angle_written || smt::apply_live_patches(&angle_patch,1,true)) &&
                      (!save_sections_written || smt::apply_save_sections(true)) &&
                      (!clock_sites_written || smt::apply_phase_clock_sites(true));
     }
@@ -390,6 +395,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
     // The exact square root (second word): every site's routine holds its reviewed bytes and its loop its shape.
+    // The strike craft pass's angle wrap (second word): the body holds its reviewed bytes and the site its loops.
+    if((config.features2&smt::bit(smt::Feature2::strike_angle_wrap)) &&
+       !smt::strike_angle_wrap_matches(base,build->strike_angle_wrap)) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     if((config.features2&smt::bit(smt::Feature2::isqrt_exact)) && !smt::isqrt_sites_match(base,build->isqrt_exact)) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
@@ -1732,6 +1742,20 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         }
         isqrt_written=true;
     }
+    if(config.features2&smt::bit(smt::Feature2::strike_angle_wrap)) {
+        // The closed form over the strike craft pass's two wrap loops, written like the square root's jumps.
+        if(!smt::prepare_strike_angle_wrap(base,build->strike_angle_wrap,angle_patch) ||
+           !smt::apply_live_patches(&angle_patch,1)) {
+            if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
+            if(calls_redirected) calls_redirected=!smt::apply_call_redirects(call_redirects,call_redirect_count,true);
+            if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
+            if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
+            if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
+            if(isqrt_written) isqrt_written=!smt::apply_live_patches(isqrt_patches,isqrt_count,true);
+            return smt::hook_error;
+        }
+        angle_written=true;
+    }
     if(save_splitting || save_watching) {
         if(!smt::apply_save_sections()) {
             if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
@@ -1740,6 +1764,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
             if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
             if(isqrt_written) isqrt_written=!smt::apply_live_patches(isqrt_patches,isqrt_count,true);
+            if(angle_written) angle_written=!smt::apply_live_patches(&angle_patch,1,true);
             return smt::hook_error;
         }
         save_sections_written=true;
@@ -1775,6 +1800,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
         if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
         if(isqrt_written) isqrt_written=!smt::apply_live_patches(isqrt_patches,isqrt_count,true);
+        if(angle_written) angle_written=!smt::apply_live_patches(&angle_patch,1,true);
         if(save_sections_written) save_sections_written=!smt::apply_save_sections(true);
         if(clock_sites_written) clock_sites_written=!smt::apply_phase_clock_sites(true);
         smt::stop_asset_read_ahead();
@@ -1792,6 +1818,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
         if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
         if(isqrt_written) isqrt_written=!smt::apply_live_patches(isqrt_patches,isqrt_count,true);
+        if(angle_written) angle_written=!smt::apply_live_patches(&angle_patch,1,true);
         if(save_sections_written) save_sections_written=!smt::apply_save_sections(true);
         if(clock_sites_written) clock_sites_written=!smt::apply_phase_clock_sites(true);
         return smt::hook_error;

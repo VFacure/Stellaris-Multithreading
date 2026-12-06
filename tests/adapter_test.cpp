@@ -95,7 +95,7 @@ int main() {
         check((build->component_weights.best.size!=0)==((build->features2&smt::bit(smt::Feature2::component_weights))!=0),"component weights iff offered");
         check((build->pass_grain.split.size!=0)==((build->features2&smt::bit(smt::Feature2::pass_grain))!=0),"pass grain iff offered");
         check((build->strike_craft_speed.update.size!=0)==((build->features2&smt::bit(smt::Feature2::strike_craft_speed))!=0),"strike craft update iff offered");
-        check((build->strike_craft_skip.lookup.size!=0)==((build->features2&smt::bit(smt::Feature2::strike_craft_skip))!=0),"strike craft lookup iff offered");
+        check((build->strike_craft_skip.lookup.size!=0)==((build->features2&smt::bit(smt::Feature2::strike_craft_skip))!=0),"strike craft lookup iff offered");check((build->strike_angle_wrap.body.size!=0)==((build->features2&smt::bit(smt::Feature2::strike_angle_wrap))!=0),"strike angle wrap body iff offered");
         check((build->ship_step_skip.step.size!=0)==((build->features2&smt::bit(smt::Feature2::ship_step_skip))!=0),"ship step iff offered");
         check((build->hangar_refill.update.size!=0)==((build->features2&smt::bit(smt::Feature2::hangar_refill))!=0),"hangar refill iff offered");
         check((build->aura_apply_skip.apply.size!=0)==((build->features2&smt::bit(smt::Feature2::aura_apply_skip))!=0),"aura apply iff offered");

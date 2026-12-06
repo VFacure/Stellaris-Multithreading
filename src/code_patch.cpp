@@ -15,7 +15,7 @@ std::atomic<std::uint32_t> thread_conflicts{0};
 struct Written {
     std::uintptr_t at = 0;
     std::uint32_t length = 0;
-    std::uint8_t original[code_patch_max_bytes]{}, patched[code_patch_max_bytes]{};
+    std::uint8_t original[live_patch_max_bytes]{}, patched[live_patch_max_bytes]{};
 };
 SRWLOCK ranges_lock = SRWLOCK_INIT;
 std::vector<Written> our_ranges;
@@ -127,7 +127,7 @@ bool code_patches_match(const unsigned char* base, const BuildAdapter& build, st
 
 bool apply_live_patches(const LivePatch* patches, std::size_t count, bool restore) noexcept {
     for (std::size_t i = 0; i < count; ++i)
-        if (!patches[i].at || !patches[i].length || patches[i].length > code_patch_max_bytes) return false;
+        if (!patches[i].at || !patches[i].length || patches[i].length > live_patch_max_bytes) return false;
     if (!count) return true;
     constexpr int attempts = 50;
     for (int attempt = 0; attempt < attempts; ++attempt) {

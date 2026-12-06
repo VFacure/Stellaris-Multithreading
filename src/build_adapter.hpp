@@ -495,6 +495,16 @@ struct StrikeCraftSkipLayout {
     std::uintptr_t null_target_global_rva=0;
 };
 
+// Strike angle wrap (feature strike_angle_wrap; strike_angle_wrap.hpp): the strike craft pass's per-craft body
+// (hash-checked) and the site of its two angle-wrap loops, with their reviewed original bytes. tools/strike_angle_wrap.py
+// proves every value. Empty when not offered.
+inline constexpr std::size_t strike_angle_wrap_length=70;
+struct StrikeAngleWrapLayout {
+    Routine body;
+    std::uintptr_t site=0;
+    std::uint8_t original[strike_angle_wrap_length]{};
+};
+
 // Ship step skip (feature ship_step_skip; ship_step_skip.hpp): the micro update and the per-ship step its loop calls
 // (hash-checked); the two runs the mid-routine hooks replace in the loop, each with the micro update; where they
 // resume (the loop after the prepare run, the step call and the instruction after it from the serve run); and the
@@ -875,6 +885,8 @@ struct BuildAdapter {
     PassGrainLayout pass_grain;
     // Strike craft skip (feature strike_craft_skip, second mask word; strike_craft_speed.hpp).
     StrikeCraftSkipLayout strike_craft_skip;
+    // Strike angle wrap (feature strike_angle_wrap, second mask word; strike_angle_wrap.hpp).
+    StrikeAngleWrapLayout strike_angle_wrap;
     // Fleet prefetch (FleetPrefetchLayout above).
     FleetPrefetchLayout fleet_prefetch;
     // The stable release's fixed feature set for this build (the manifest's `stable` list; both words zero when the

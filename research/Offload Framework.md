@@ -326,6 +326,46 @@ needs `strike_craft_speed`: it is a second use of the same pass.
   In the busiest window every pass was idle as a whole, so the whole-pass skip removes that cost there; its bench is
   still to run.
 
+### The per-craft body's angle wrap: `strike_angle_wrap`
+
+Feature `strike_angle_wrap` (second word, bit 63; `src/strike_angle_wrap.hpp`). Off by default until its bench. It is
+not an offload: it makes the engine's own per-craft body cheaper wherever it runs.
+
+- **What run M shows** (1.4.6; *The micro update on run M*, below). The engine's parallel pass over the craft holds
+  the main thread 52.5 ms a game day: 28.0 running its own share of the craft and 24.5 waiting in the job wait for the
+  workers' last ones. On the worker threads, 135 of the per-craft body's 429 samples (4.6.1 `0x91b360`) sit in two
+  short loops at its head, `+0x40` and `+0x60`.
+- **What the loops do.** The body takes the angle from the craft's heading to its new direction and wraps it into
+  [-B, B] (B = 314200, pi in fixed point) by taking away or adding the period P (628400, 2 pi) once per turn. A craft's
+  heading is never wrapped back, so on a late-game save the difference holds many turns and the loops run that many
+  times.
+- **The closed form.** With |x| - B - 1 = qP + r for |x| > B, the loops leave:
+  - x - (q + 1)P for x > B;
+  - x + (q + 1)P for x < -B;
+  - otherwise x.
+  It is exact for every 64-bit x when 0 < P <= 2B + 1, and the engine's P is 2B. With a larger P the add loop could
+  undo part of the subtract loop, which the closed form does not do.
+- **The patch.** 70 bytes written over the loops at start-up, with the result in rax and r10 as the loops leave it.
+  - The period's global has one writer, so the patch holds P = 628400 itself. It divides by it with a multiplication
+    by its reciprocal, exact for every value below 2^63; a 64-bit division costs 40 to 90 cycles on the processors of
+    the Skylake family.
+  - It also writes rdx and the flags, which the next instructions write before they read either.
+  - It reads and writes no memory, does not read r8 and calls nothing, so nothing of ours runs per craft. The
+    extension restores the loops' bytes when it unloads.
+- **What the tool proves** (`tools/strike_angle_wrap.py`, both builds): the loops' exact bytes, found once; the lines
+  before them load the difference and the period from one global; no branch from outside lands inside them; the
+  period's global has one writer in the code, storing 628400; and the lines after them read r10 and write rdx and the
+  flags before reading them.
+- **Proof.** `tests/strike_angle_wrap_test.cpp` builds the engine's own loop bytes and the replacement into two
+  functions and requires the same rax and r10 from both. The loops get the engine's period in r8 and the replacement
+  gets junk there. The inputs: every x within four periods of zero, both sides of every turn boundary up to 2,000
+  turns, and random values up to a million turns. Where the loops would run too long, the 64-bit edges, the turn
+  boundaries near them and a million random values are checked against a 128-bit reference that is itself checked
+  against the loop. It then writes the patch into a fake image, restores it, and refuses an image with one byte
+  changed, in the site or outside it.
+- **Gain.** Still to bench. The loops are about a third of the pass's work on the workers, so the main thread's wait
+  in the pass should shrink by up to about 15 ms a game day.
+
 ## The offloads to take next, ranked
 
 The first list, from runs A and B. Items 1 to 10 are built or decoded; what is left in 1.4.6 is ranked again below
@@ -483,6 +523,34 @@ draws (`0x1c358b0`, one value per ship) are 0.03% of the main thread, about 0.1 
 Limit: one 120 s capture per run, about 3,800 main-thread samples, so 0.1% is about four samples. A part under 1 ms
 a day is a rough figure. Run A spent less in fleet movement and more in loop 5 than B; the two runs' galaxies had
 drifted apart by the capture.
+
+### The micro update on run M (1.4.6)
+
+Run M (the canon bench year with 1.4.6, `research/private/bench/RUNS.md`), placed by the same rule: 2,522 samples of
+the main thread, 0.133 ms a game day each. The micro update is 126.4 ms a day, against 203 in run G.
+
+| Part | Run M, ms a day |
+|---|---:|
+| Strike craft | 56.1 |
+| Fleet movement | 13.9 |
+| The micro update's own instructions | 10.4 |
+| Loop 3: combat context | 8.4 |
+| Frames drawn inside the tick | 8.3 |
+| Loop 3: micro step | 6.3 |
+| Auras | 6.3 |
+| Loop 4: per-ship step | 5.5 |
+| Loop 1: engagements | 2.4 |
+| Per-ship pass | 2.4 |
+| Fleet list | 1.7 |
+| The rest, each part under 1.5 | 4.7 |
+
+- **Strike craft** is the engine's parallel pass over the craft, 52.5 ms: the main thread runs its own share of the
+  craft for 28.0 and waits in the job wait (`0x171bc0`, through this extension's wait hook) for 24.5. The manager's own
+  instructions are 2.1 and the serial loop's per-craft update 1.5, since most craft skip it.
+- **The job wait** is 49.9 ms a day as a leaf anywhere on the main thread: the pass's tails are still the largest
+  single cost of the micro update. Half of that wait is the strike craft pass's.
+- **Inside the per-craft body,** two loops that wrap an angle are about a third of the workers' work in the pass; they
+  are the next piece (*The per-craft body's angle wrap*, above).
 
 ### Each part: what it writes, and its shape
 

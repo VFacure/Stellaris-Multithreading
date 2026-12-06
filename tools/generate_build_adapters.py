@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -2246,6 +2246,28 @@ def fleet_prefetch_literal(manifest, mask):
     return '{' + ','.join([routine(s[k]) for k in FLEET_PREFETCH_ROUTINES] + [s[k] for k in FLEET_PREFETCH_POINTS]) + '}'
 
 
+# Strike angle wrap (src/strike_angle_wrap.hpp); tools/strike_angle_wrap.py proves every value.
+STRIKE_ANGLE_LENGTH = 70
+
+
+def check_strike_angle_wrap(build, s):
+    name = f'{build}.strike_angle_wrap'
+    check_routine(f'{name}.body', s['body'])
+    site, original, start = hexnum(s['site'], f'{name}.site'), bytes.fromhex(s['original']), int(s['body']['rva'], 16)
+    if s['length'] != STRIKE_ANGLE_LENGTH or len(original) != STRIKE_ANGLE_LENGTH or \
+            not start <= site <= start + s['body']['size'] - STRIKE_ANGLE_LENGTH:
+        raise SystemExit(f'{name}: {STRIKE_ANGLE_LENGTH} reviewed bytes inside the body')
+
+
+def strike_angle_wrap_literal(manifest, mask):
+    if not mask & FEATURES['strike_angle_wrap']:
+        return '{}'
+    s = manifest['strike_angle_wrap']
+    r = s['body']
+    original = ','.join(f'0x{b:02x}' for b in bytes.fromhex(s['original']))
+    return f'{{{{{r["rva"]},{r["size"]},"{r["sha256"]}"}},{s["site"]},{{{original}}}}}'
+
+
 # Planet icon resources (src/planet_icon_resources.hpp); tools/planet_icon_resources.py proves every value.
 PLANET_RUNS = (('fork', 'helper'), ('end', 'helper'), ('serve', 'resources'), ('check', 'resources'))
 PLANET_POINTS = ('loop', 'exit', 'end_loop', 'call', 'after_call', 'check_resume')
@@ -2837,6 +2859,10 @@ def load(path):
         check_strike_craft_skip(build, manifest['strike_craft_skip'], manifest['strike_craft_speed'])
     elif 'strike_craft_skip' in manifest:
         raise SystemExit(f'{build}: strike craft skip data present while the feature is not qualified')
+    if mask & FEATURES['strike_angle_wrap']:
+        check_strike_angle_wrap(build, manifest['strike_angle_wrap'])
+    elif 'strike_angle_wrap' in manifest:
+        raise SystemExit(f'{build}: strike angle wrap data present while the feature is not qualified')
     if mask & FEATURES['ship_step_skip']:
         check_ship_step_skip(build, manifest['ship_step_skip'])
     elif 'ship_step_skip' in manifest:
@@ -3082,6 +3108,7 @@ def adapter_header(manifest, mask):
               f'    {component_weights_literal(manifest, mask)},',
               f'    {grain},',
               f'    {strike_craft_skip_literal(manifest, mask)},',
+              f'    {strike_angle_wrap_literal(manifest, mask)},',
               f'    {fleet_prefetch_literal(manifest, mask)}',
               *stable_lines(manifest, mask), '};', '}']
     return ident, '\n'.join(lines) + '\n'

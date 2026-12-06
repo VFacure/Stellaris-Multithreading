@@ -70,6 +70,15 @@ All three are exact: the numbers are the engine's.
   cost about what a skipped craft saved. When every craft of a pass has nothing to do, as in most passes of that
   bench, their new speeds are now stored in one short loop and the manager's loop is not entered at all.
 
+- **Strike craft turn without counting their turns (`strike_angle_wrap`, off by default).** Each micro update, every
+  strike craft's movement opens by wrapping the angle to its new direction into half a turn either way, and the engine
+  does it by taking away or adding a whole turn in a loop, once per turn the craft's heading holds. Headings are never
+  wrapped back, so on the canon late-game save those loops were about a third of the strike craft pass on the worker
+  threads, which the main thread waits for. The number of turns is now found with one multiplication, written over the
+  loops' own bytes at start-up. The result is the engine's for every value: the test runs the engine's loop and the new
+  code side by side on every value within four turns of zero, at every turn boundary up to 2,000 turns and on millions
+  of random values. It starts off until its first bench; `strike_angle_wrap = on` under `[features]` turns it on.
+
 - **The micro update's two fleet loops ask for each fleet's memory ahead (`fleet_prefetch`, on by default).** Ten
   times a game day, the movement loop and the loop that steps every fleet visit each of the 2,634 fleets of the
   canon late-game save in turn on the main thread, and mostly wait for its memory: about 5 ms of the day in the

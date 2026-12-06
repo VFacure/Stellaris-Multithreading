@@ -1800,6 +1800,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Second mask word, bit 61. The offload framework's lean passes (offload.hpp): on unchecked passes a site that declares apply_anywhere has its items applied on the workers (each into a result zeroed for it), so the calling thread neither applies nor holds a buffer of results; every parallel pass joins lean (the caller spins up to 50 us for the last worker, and only the last worker to leave wakes it). No engine code of its own: it changes only how the framework runs the sites' passes. Off by default until its first bench. Proof: tests/offload_test.cpp."
+    },
+    "strike_angle_wrap": {
+      "bit": 9223372036854775808,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 63. The strike craft manager's engine parallel pass runs one body per craft (0x919d70); it opens by wrapping an angle difference into [-314200, 314200] with two loops that subtract or add the period once per turn (the period global 0x334dea8 has one writer, 0x1504b0, storing 628400). The feature writes the same result in closed form over the loops' 70 bytes at 0x919d98, exact for every 64-bit difference with that period. Off by default until its first bench. Proof: tests/strike_angle_wrap_test.cpp, discovery: tools/strike_angle_wrap.py."
     }
   },
   "defines": {
@@ -48646,5 +48652,94 @@
     },
     "hangar_call": "0xdb3e8f",
     "out_of_combat_instructions": 193
+  },
+  "strike_angle_wrap": {
+    "body": {
+      "rva": "0x919d70",
+      "size": 1663,
+      "sha256": "bf498ca7f88aaa421256104a9ed4f877304feac8bf38cf234498e48b78018ff4",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x21",
+          "target": "0x334dea8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x6e",
+          "target": "0x337ea38"
+        },
+        {
+          "kind": "call",
+          "offset": "0x2f5",
+          "target": "0x918840"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x302",
+          "target": "0x3340f50"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x33b",
+          "target": "0x333f4f8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x36e",
+          "target": "0xbb65d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x53d",
+          "target": "0x1cfca40"
+        },
+        {
+          "kind": "call",
+          "offset": "0x551",
+          "target": "0x1cfc990"
+        },
+        {
+          "kind": "call",
+          "offset": "0x5c6",
+          "target": "0x3e0d30"
+        },
+        {
+          "kind": "call",
+          "offset": "0x5e9",
+          "target": "0x3e0bc0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x5ee",
+          "target": "0x2766428"
+        },
+        {
+          "kind": "call",
+          "offset": "0x5fd",
+          "target": "0x3e0bc0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x60c",
+          "target": "0x3341100"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x64a",
+          "target": "0x33408f0"
+        },
+        {
+          "kind": "jump",
+          "offset": "0x67a",
+          "target": "0x3e0b30"
+        }
+      ]
+    },
+    "site": "0x919d98",
+    "length": 70,
+    "original": "4c8bd0483d58cb04007e1b0f1f4000660f1f840000000000492bc04c8bd0483d58cb04007ff24981faa834fbff7d17660f1f8400000000004903c04c8bd0483da834fbff7cf2",
+    "period_global": "0x334dea8",
+    "period_writer": "0x1504b0"
   }
 }

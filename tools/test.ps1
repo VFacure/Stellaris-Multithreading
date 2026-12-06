@@ -237,6 +237,8 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     # Strike craft speed: fixture from tools\strike_craft_speed.py --fixture.
     # The same test runs strike_craft_skip, with the lookup and the distance from tools\strike_craft_skip.py --fixture.
     Invoke-RecordedTest 'strike craft speed and skip: the engine strike craft manager and update over a model world, passes behind the hooks equal the engine alone, serving after a hit, under the strict rule, engine-checked, too few craft and sabotaged; idle craft skipped at the loop head, decisions engine-checked, unproven code ending the pass' "$out\strike_craft_speed_test.exe" @($BuildId, "$FixtureDirectory\strike_craft_speed.bin", "$FixtureDirectory\strike_craft_skip.bin") 'strike_craft_speed'
+    # Strike angle wrap: fixture from tools\strike_angle_wrap.py --fixture.
+    Invoke-RecordedTest 'strike angle wrap: the engine angle-wrap loops and the closed form on every difference within four periods, every turn boundary, random turns and the 64-bit edges, every rax and r10 equal; the patch written and put back' "$out\strike_angle_wrap_test.exe" @($BuildId, "$FixtureDirectory\strike_angle_wrap.bin") 'strike_angle_wrap'
     # Hangar refill: fixture from tools\hangar_refill.py --fixture.
     Invoke-RecordedTest 'hangar refill: the engine micro update loop, per-ship step, hangar update and capacity over a model world, the passes behind the skip and the refill equal the engine alone: refilled, engine-checked, combat begun in the loop, too many hangars, a write no rule expects caught and the refill ended' "$out\hangar_refill_test.exe" @($BuildId, "$FixtureDirectory\hangar_refill.bin") 'hangar_refill'
     # Ship step skip: fixture from tools\ship_step_skip.py --fixture.
