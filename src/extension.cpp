@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <cwchar>
 #include "MinHook.h"
+#include "self_locate.hpp"
 #include "build_guard.hpp"
 #include "kernels.hpp"
 #include "smt_api.hpp"
@@ -98,6 +99,9 @@
 #include <initializer_list>
 
 static volatile LONG initialization=0;
+// The stable set's build on an executable no release knows, when self-location found every row (self_locate.hpp);
+// only the stable start sets it.
+static const smt::BuildAdapter* located_build=nullptr;
 static volatile LONG64 active_features=0;
 // The second mask word's active bits (smt_api.hpp, Feature2).
 static volatile LONG64 active_features2=0;
@@ -358,7 +362,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        (!(config.features&smt::economic_batch) && config.economic_maximum_chunk) ||
        (config.features & ~smt::all_features) || (config.features2 & ~smt::all_features2)) return smt::invalid_config;
     if(InterlockedCompareExchange(&initialization,1,0)!=0) return smt::already_initialized;
-    const smt::BuildAdapter* build=test_build?test_build:smt::supported_host();
+    const smt::BuildAdapter* build=test_build?test_build:(smt::supported_host()?smt::supported_host():located_build);
     if(!build) { InterlockedExchange(&initialization,0); return smt::unsupported_build; }
     if(smt::unavailable_features(*build,config.requested()) ||
        // A watch choice that names a candidate this build does not list.
@@ -1871,7 +1875,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
 extern "C" __declspec(dllexport) DWORD WINAPI SMT_MultiplayerState(void*) {
     // After initialization the verified guard answers with two loads; before it, verify the host first.
     if(const auto armed=smt::armed_multiplayer_state(); armed!=smt::MultiplayerState::unknown) return static_cast<DWORD>(armed);
-    const smt::BuildAdapter* build=smt::supported_host();
+    const smt::BuildAdapter* build=smt::supported_host()?smt::supported_host():located_build;
     if(!build || !build->multiplayer.routine.size) return static_cast<DWORD>(smt::MultiplayerState::unknown);
     auto* base=reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr));
     if(!expected_routine(base,build->multiplayer.routine)) return static_cast<DWORD>(smt::MultiplayerState::unknown);
@@ -1879,12 +1883,18 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_MultiplayerState(void*) {
 }
 
 // The stable release's start, called by a loader built without a settings file: the feature set this game build's
-// manifest fixes (BuildAdapter::stable_features), and no stellaris_mt.ini, so every section keeps its defaults. An
-// unknown build, or one without a stable set (a game version with no stable release), starts nothing and answers
-// unsupported_build (build_adapter.hpp, stable_start_refusal), so the player's warning names the game version.
-// Otherwise it is SMT_Initialize with that set, all or nothing.
+// manifest fixes (BuildAdapter::stable_features), and no stellaris_mt.ini, so every section keeps its defaults. On an
+// executable no release knows, the stable set is looked for by self-location (self_locate.hpp): when every stable
+// feature and the build guard are found, the start runs on what was found; otherwise, as for a build without a stable
+// set, nothing starts and the answer is unsupported_build (build_adapter.hpp, stable_start_refusal), so the player's
+// warning says the game version is not supported. Otherwise it is SMT_Initialize with that set, all or nothing.
 extern "C" __declspec(dllexport) DWORD WINAPI SMT_InitializeStable(void*) {
-    const smt::BuildAdapter* build=smt::supported_host();
+    const smt::BuildAdapter* build=test_build?test_build:smt::supported_host();
+    if(!build) {
+        located_build=smt::self_locate::located_host(reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr)),
+                                                     smt::host_sha256(),&smt::append_dll_log);
+        build=located_build;
+    }
     if(const std::uint32_t refusal=smt::stable_start_refusal(build)) return refusal;
     smt::ignore_dll_settings();
     smt::StartConfig config;
@@ -1906,6 +1916,15 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_StartImageForTests(void* param
        !request.config) return smt::invalid_config;
     if(smt::supported_host()) return smt::invalid_config;   // a game's own executable: never a test image
     if(initialization!=0) return smt::already_initialized;
+    // "self-locate": the mapped image as an executable no release knows (tests/start_all_test.cpp, --self-locate): the
+    // build self-location finds in it, then the test's settings as for any build.
+    if(std::strcmp(request.build_id,"self-locate")==0) {
+        const smt::BuildAdapter* located=smt::self_locate::located_host(request.image,"(a test image)",&smt::append_dll_log);
+        if(!located) return smt::unsupported_build;
+        test_image=request.image;
+        test_build=located;
+        return SMT_Initialize(const_cast<smt::StartConfig*>(request.config));
+    }
     const smt::BuildAdapter* build=smt::find_build_id(request.build_id);
     if(!build) return smt::unsupported_build;
     test_image=request.image;
@@ -1936,6 +1955,43 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_ActiveFeatures2(void* mask) {
     return active!=0;
 }
 
+// Self-location's rows (self_locate.hpp) as the start report's (FeatureLocation): only when the stable start
+// self-located (an executable no release knows); on a known build the report builds its own rows.
+static std::uint32_t self_located_rows(smt::FeatureLocation* out, std::uint32_t capacity) noexcept {
+    if(!smt::self_locate::located_source()) return 0;
+    std::uint32_t count=0;
+    const smt::self_locate::RowOutcome* rows=smt::self_locate::located_rows(&count);
+    using R=smt::self_locate::RowResult;
+    count=count<capacity?count:capacity;
+    for(std::uint32_t r=0;r<count;++r) {
+        const auto& row=rows[r];
+        smt::FeatureLocation& f=out[r];
+        f=smt::FeatureLocation{};
+        std::snprintf(f.name,sizeof f.name,"%s",row.name);
+        f.first=row.first; f.second=row.second;
+        // The row's address is in this executable, so it is given only where the map puts the routine; the reviewed
+        // build's address, where a porter finds the routine to compare, goes in the reason.
+        f.routine_rva=row.found_rva;
+        f.first_difference=row.found_rva?row.first_difference:0xffffffffu;
+        std::snprintf(f.routine,sizeof f.routine,"%s",row.routine);
+        if(row.routine_rva)
+            std::snprintf(f.reason,sizeof f.reason,"%s (reviewed at %s+%#x)",row.reason,smt::self_locate::located_source(),
+                          row.routine_rva);
+        else
+            std::snprintf(f.reason,sizeof f.reason,"%s",row.reason);
+        switch(row.result) {
+        case R::located: f.how=smt::LocateHow::self_located; break;
+        case R::located_normalised: f.how=smt::LocateHow::self_located_normalised; break;
+        case R::bytes_differ: f.how=smt::LocateHow::not_located; f.kind=smt::LocateKind::bytes_differ; break;
+        case R::not_unique: f.how=smt::LocateHow::not_located; f.kind=smt::LocateKind::several_candidates; break;
+        case R::references_disagree: f.how=smt::LocateHow::not_located; f.kind=smt::LocateKind::references_disagree; break;
+        case R::address_unresolved: case R::not_reached:
+            f.how=smt::LocateHow::not_located; f.kind=smt::LocateKind::no_candidate; break;
+        }
+    }
+    return count;
+}
+
 // The start report (smt_api.hpp StartReport, locate_report.hpp), for stellaris_mt_start.txt and the start-up console:
 // every feature the last start considered, how its code was found, whether it runs, and where and why not, with the
 // build and the executable's hash. `report` is an smt::StartReport* whose magic and size the caller set, and whose
@@ -1954,6 +2010,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_LocateReport(void* report) {
                    static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features2,0,0))};
     record.noted=record.status!=smt::ok && smt::last_start_note(record.note);
     auto& out=*static_cast<smt::StartReport*>(report);
+    static smt::FeatureLocation located_out[smt::start_report_rows];
+    record.located_rows=self_located_rows(located_out,smt::start_report_rows);
+    record.located=record.located_rows?located_out:nullptr;
     smt::fill_locate_report(out,record,record.build?record.build->executable_sha256:smt::host_sha256());
     // This DLL's own hash, as the release's SHA256SUMS lists it.
     wchar_t self_path[260];

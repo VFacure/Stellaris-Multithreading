@@ -149,6 +149,43 @@ int main() {
                   !has(text, "unsupported_version") && !has(text, "PORTING_FOR_AGENTS"),
               "not located: the bug report form only:\n" + text);
     }
+    {   // A build no release covers, self-located: a routine found by its bytes, one found nowhere in this executable (no
+        // offset here; the reason names the reviewed build's), and one the map puts somewhere (its offset here).
+        auto r = std::make_unique<smt::StartReport>();
+        r->status = smt::unsupported_build;
+        std::snprintf(r->build, sizeof r->build, "unknown");
+        std::memset(r->exe_sha256, 'c', 64);
+        row(*r, "fleet_hibernate", smt::LocateHow::self_located, false);
+        smt::FeatureLocation& nowhere = r->row[r->rows++];
+        std::snprintf(nowhere.name, sizeof nowhere.name, "weekly_jobs");
+        nowhere.how = smt::LocateHow::not_located;
+        nowhere.kind = smt::LocateKind::no_candidate;
+        std::snprintf(nowhere.routine, sizeof nowhere.routine, "weekly_ai.relation_flags");
+        std::snprintf(nowhere.reason, sizeof nowhere.reason, "leaf code no located routine reaches (reviewed at 4_6_1_9b78ebc2+0x7a46c0)");
+        smt::FeatureLocation& moved = r->row[r->rows++];
+        std::snprintf(moved.name, sizeof moved.name, "combat_skip_empty");
+        moved.how = smt::LocateHow::not_located;
+        moved.kind = smt::LocateKind::bytes_differ;
+        moved.routine_rva = 0x365000;
+        moved.first_difference = 0x40;
+        std::snprintf(moved.routine, sizeof moved.routine, "combat_skip_empty.routine");
+        std::snprintf(moved.reason, sizeof moved.reason, "its bytes differ from the reviewed build's from +0x40 (reviewed at 4_6_1_9b78ebc2+0x363850)");
+        const auto f = facts(r.get(), smt::unsupported_build, "unsupported game build");
+        const std::string text = smt::start_text(f);
+        common(text, "self-located");
+        check(smt::start_request(f) == smt::StartRequest::unsupported_version, "self-located: the unsupported-version form");
+        check(has(text, "  off  fleet_hibernate ") && has(text, " located (self-located), not injected\r\n"),
+              "self-located: a routine found by its bytes is located, not injected:\n" + text);
+        check(has(text, "not located: weekly_ai.relation_flags (no candidate): leaf code no located routine reaches "
+                        "(reviewed at 4_6_1_9b78ebc2+0x7a46c0)") &&
+                  !has(text, "weekly_ai.relation_flags at stellaris.exe+"),
+              "self-located: a routine found nowhere has no offset in this executable; the reason names the reviewed one:\n" + text);
+        check(has(text, "not located: combat_skip_empty.routine at stellaris.exe+0x365000, first difference at byte 64 "
+                        "(bytes differ): its bytes differ from the reviewed build's from +0x40 (reviewed at 4_6_1_9b78ebc2+0x363850)"),
+              "self-located: a routine the map puts somewhere has its offset here and its first difference:\n" + text);
+        check(has(text, "2 of 3 features need porting to this game version (1 located here)."),
+              "self-located: the porting count:\n" + text);
+    }
     {   // Stopped before the DLL.
         auto f = facts(nullptr, 0, "");
         f.stopped = "stellaris_mt.dll cannot be loaded";
@@ -175,7 +212,8 @@ int main() {
     }
     if (failures) return 1;
     std::printf("start text: all on, a build no release covers (the unsupported-version form and the agent line), a feature "
-                "not located (routine, offset, first difference; the bug report form), a start stopped before the DLL; the "
+                "not located (routine, offset, first difference; the bug report form), a self-located build (an offset only "
+                "where this executable has the routine), a start stopped before the DLL; the "
                 "links pinned; printable ASCII with CRLF, no path\n");
     return 0;
 }

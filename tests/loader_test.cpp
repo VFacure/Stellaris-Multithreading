@@ -307,16 +307,24 @@ int wmain(int argc,wchar_t** argv) {
     check(logged(real,"status 2 (unsupported game build), active features 0x0, second word 0x0"),"the real extension refuses the stand-in game:\n"+real.log);
     check(real.warning.find("is off: this version of the game is not one it was made for.")!=std::string::npos,
           "an unknown game build warns the player:\n"+real.warning);
-    // The real extension's report on a build no release covers: the executable's and the DLL's hashes, the release's
-    // features listed and not checked, the unsupported-version form and the line for an AI agent.
+    // The real extension's report on a build no release covers: the executable's and the DLL's hashes, the
+    // unsupported-version form and the line for an AI agent. The settings file's start lists the features it was asked
+    // for, not checked; the stable start self-locates, so it lists each stable feature with what self-location found
+    // (here, in a stand-in, almost nothing) and the reviewed build's offset in each reason.
     for(const Run* unknown:{&real,&stable_real})
         check(reported(*unknown,"not supported yet: no release covers this game build") &&
                   hash_after(*unknown,"stellaris.exe SHA-256 ") && hash_after(*unknown,", SHA-256 ") &&
-                  reported(*unknown,"  --   ") && reported(*unknown,"not checked: no release covers this game build yet") &&
                   reported(*unknown,"issues/new?template=unsupported_version.yml") &&
                   reported(*unknown,"blob/main/docs/PORTING_FOR_AGENTS.md") && !reported(*unknown,"bug_report") &&
                   !reported(*unknown,":\\"),
               "the real extension's report on an unknown build asks for the unsupported-version form:\n"+unknown->start);
+    check(reported(real,"  --   ") && reported(real,"not checked: no release covers this game build yet"),
+          "the settings file's start on an unknown build lists its features, not checked:\n"+real.start);
+    check(reported(stable_real,"  OFF  ") && reported(stable_real,"not located: ") &&
+              reported(stable_real,"(reviewed at 4_6_") && !reported(stable_real,"  --   ") &&
+              reported(stable_real,"features need porting to this game version"),
+          "the stable start on an unknown build lists what self-location found for each stable feature, with the "
+          "reviewed build's offsets in the reasons:\n"+stable_real.start);
 
     // The start-up console, with its command line recorded instead of a window: conhost.exe and cmd.exe from the
     // system folder, the report typed from the game folder, shown without taking the focus (SW_SHOWNOACTIVATE = 4).

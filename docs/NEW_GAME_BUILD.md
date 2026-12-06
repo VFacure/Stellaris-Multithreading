@@ -1,9 +1,12 @@
 # A new game build
 
-When Stellaris updates, the extension meets an executable it does not know. It starts nothing, and the player sees one
-warning at launch that it is off. This page is the order of work from that moment to a stable release for the new
-build, and the proof a maintainer gives before that release. Each step names its command. The detail of each step lives
-in [`UPDATING.md`](UPDATING.md); this page links there instead of repeating it.
+When Stellaris updates, the extension meets an executable it does not know. The stable start then looks for the
+stable set of the newest reviewed build in it, byte for byte ([self-location](#self-location), below): when every
+stable feature is found, the stable set starts as on a reviewed build, and the log says so; when any is not, it starts
+nothing, the player sees one warning at launch that it is off, and the log names each feature not found, with its
+routine and why. This page is the order of work from that moment to a stable release for the new build, and the proof
+a maintainer gives before that release. Each step names its command. The detail of each step lives in
+[`UPDATING.md`](UPDATING.md); this page links there instead of repeating it.
 
 Nothing here starts the game, except the smoke test (step 8) and the bench (step 9).
 
@@ -28,6 +31,39 @@ it, and each part has one tool that re-derives it:
 A feature whose code reads a struct offset as a constant (a `*_shape` namespace in its header) has that offset pinned
 by its tool's reviewed lines. When the update moves it, the tool refuses, and the fix is a change to the feature's
 source as well as to the manifest.
+
+## Self-location
+
+A game update often leaves most of the code the stable set relies on unchanged, only moved. The extension carries,
+for each reviewed build with a stable set, a plan (`research/builds/<id>/self_locate.json.gz`, written by
+`tools/self_locate.py`): every routine each stable feature needs, reduced to hashes of its bytes with the fields that
+only say where something is zeroed (RIP-relative displacements, call and jump targets that leave the routine,
+image-relative displacements, relocated pointers), plus two fields whose change is proven harmless (a thread-local
+slot offset, mapped one to one across every routine; a source line passed with its source file to the engine's
+diagnostics). On an unknown executable the stable start (`SMT_InitializeStable`, `src/self_locate.cpp`) finds each
+routine where its bytes hash the same and every field points, consistently, at the counterpart of what it pointed at
+in the reviewed build. It never guesses: a routine with two candidates the rules cannot tell apart is not found, and a
+reference that maps two ways makes every routine behind it unusable. All or nothing: one stable feature not found and
+nothing starts.
+
+The log (`stellaris_mt.log`) names each reviewed build's plan it tried and, when none found everything, each stable
+feature the newest one did not find; for example:
+
+```
+self-location: the stable set of 4_6_1_9b78ebc2 on game executable 6b23d65a93d2a96b: 58 of 83 rows found (7 through a TLS offset or a source line), 701 routines located, 230 ms
+self-location: the stable set of 4_6_0_6b23d65a on game executable 6b23d65a93d2a96b: 83 of 83 rows found (0 through a TLS offset or a source line), 769 routines located, 210 ms
+```
+
+Here the executable was 4.6.0 itself, treated as unknown: the 4.6.1 plan missed 25 features, the 4.6.0 plan found
+everything, and the stable set started. On a build no plan fully finds, the lines that follow name each feature the
+newest plan did not find, for example:
+
+```
+self-location: ai_colony_ships not found: its bytes differ from the reviewed build's (routine game_epoch.load_key at 0x2e4000 of 4_6_1_9b78ebc2)
+```
+
+Each line not found is a feature the port must review (step 4); the routine named is where to start reading. The same
+report, run offline on any executable, is `tools\self_locate.py locate --build <reviewed id> --exe <stellaris.exe>`.
 
 ## The order of work
 
@@ -90,6 +126,21 @@ reads no settings file and starts exactly that set; the suite's loader test runs
 build without a `stable` list. Start the whole set together once: the whole-start test
 (`tests/start_all_test.cpp`) with a settings file that turns on exactly the stable set.
 
+### 7b. Write the self-location plan
+
+A build with a stable set also gets a plan, so a later unknown build can be matched against it, and so the build
+itself, treated as unknown, proves self-location (the suite's self-location test):
+
+```powershell
+.\.venv\Scripts\python.exe tools\self_locate.py plan --build <new id> --exe research\private\<new id>\exe\stellaris.exe
+```
+
+The plan must find every row on its own executable (the tool prints `83 of 83 rows resolve`, or the set's count).
+Commit the plan; the build (`tools\build.ps1`) generates `src/adapters/self_locate.generated.hpp` from the plans, the
+newest build's first, before it compiles (`tools\self_locate_header.py` by hand). It stops if a build's adapter holds a
+value it cannot place (an address in no row of the plan, a value derived from two routines, a byte string it cannot
+read back from the found code); the message names it.
+
 ### 8. Test in the game
 
 [`UPDATING.md`, step 6](UPDATING.md#6-test-in-the-game), with the stable package's files.
@@ -120,8 +171,12 @@ A port is ready for a stable release when every line below holds, and the eviden
 - **The suite passes on every supported build**: the new one and each one before it. The validation records are
   in `research/private/<id>/`.
 - **The whole stable set starts together on the new executable** (the whole-start test with exactly that set).
-- **The game runs**: `stellaris_mt.log` ends with `status 0 (ok)` and names the new build; a save loads again; no new
-  crash folder.
+- **Self-location holds on every supported build**: the suite's self-location test passes on each one (every plan
+  matched against its executable gives the reference matcher's answer, no address differs from the reviewed manifest,
+  the build's own plan finds every row in under a second, and one changed byte refuses).
+- **The game runs**: the `extension:` line near the top of `stellaris_mt.log` reads `status 0 (ok)`;
+  `stellaris_mt_start.txt` names the new build (`supported: build <new id>`) and reads `Start: ok`, with every stable
+  feature located and injected; a save loads again; no new crash folder.
 - **It is no slower**: the bench is within noise of the previous stable build or faster, and the AI's economy, fleets
   and wars are unchanged within noise.
 - **Nothing private is committed**: no executable, no extracted bytes, nothing from `research/private/`.

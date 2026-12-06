@@ -16,13 +16,20 @@
 // folder holds them; its log is read back from there and printed. The start goes through SMT_StartImageForTests, which
 // refuses inside a supported game.
 //
-// Two modes:
-//   (default) every feature of the settings file the build offers starts at once: the start must return ok and its log
-//             must hold no "start-up failed" line;
-//   --clash   the same, after one byte of combat_skip_empty's reviewed insert routine is changed in the image (standing
-//             for a feature that wrote there first): the start must fail with "game code differs" and its log line must
-//             name combat_skip_empty and the routine's address. That proves the stage fails, and names, a clash.
-// Usage: start_all_test.exe <build-id> <stellaris.exe of the build> <stellaris_mt.dll> <settings .ini> <work folder> [--clash]
+// Modes:
+//   (default)     every feature of the settings file the build offers starts at once: the start must return ok and its
+//                 log must hold no "start-up failed" line;
+//   --clash       the same, after one byte of combat_skip_empty's reviewed insert routine is changed in the image
+//                 (standing for a feature that wrote there first): the start must fail with "game code differs" and its
+//                 log line must name combat_skip_empty and the routine's address. That proves the stage fails, and
+//                 names, a clash;
+//   --stable-set  the build's stable set instead of the settings' features (save_fast_format aside, as always);
+//   --self-locate the stable set on the build self-location finds in the image, as on an executable no release knows
+//                 (self_locate.hpp): the log must say every row was found.
+//   --dump <file> after a start that returned ok, every run of bytes it changed in the image ("run <rva> <hex>" lines
+//                 after an "image <base> <size>" line), for tests/test_self_locate_start.py.
+// Usage: start_all_test.exe <build-id> <stellaris.exe of the build> <stellaris_mt.dll> <settings .ini> <work folder>
+//        [--clash | --stable-set | --self-locate] [--dump <file>]
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "build_adapter.hpp"
@@ -198,9 +205,18 @@ const wchar_t* const folder_files[] = {L"stellaris_mt.dll", L"stellaris_mt.ini",
 }
 
 int wmain(int argc, wchar_t** argv) {
-    check(argc == 6 || (argc == 7 && std::wcscmp(argv[6], L"--clash") == 0),
-          "usage: start_all_test <build-id> <stellaris.exe> <stellaris_mt.dll> <settings .ini> <work folder> [--clash]");
-    const bool clash = argc == 7;
+    check(argc >= 6, "usage: start_all_test <build-id> <stellaris.exe> <stellaris_mt.dll> <settings .ini> <work folder> "
+                     "[--clash | --stable-set | --self-locate] [--dump <file>]");
+    bool clash = false, stable_set = false, self_locate = false;
+    std::wstring dump;
+    for (int a = 6; a < argc; ++a) {
+        if (std::wcscmp(argv[a], L"--clash") == 0) clash = true;
+        else if (std::wcscmp(argv[a], L"--stable-set") == 0) stable_set = true;
+        else if (std::wcscmp(argv[a], L"--self-locate") == 0) self_locate = stable_set = true;
+        else if (std::wcscmp(argv[a], L"--dump") == 0 && a + 1 < argc) dump = argv[++a];
+        else check(false, "an unknown option");
+    }
+    check(!(clash && stable_set), "--clash runs the settings' features");
     const std::string id = narrow(argv[1]);
     const smt::BuildAdapter* build = smt::find_build_id(id.c_str());
     check(build != nullptr, "a known build id");
@@ -209,8 +225,11 @@ int wmain(int argc, wchar_t** argv) {
     std::vector<unsigned char> file;
     check(read_file(argv[2], file), "read the build's stellaris.exe");
     char hex[65];
-    check(smt::sha256_memory(file.data(), file.size(), hex) && std::strcmp(hex, build->executable_sha256) == 0,
-          "the executable is the build's (its SHA-256)");
+    check(smt::sha256_memory(file.data(), file.size(), hex), "hash the executable");
+    if (self_locate && std::strcmp(hex, build->executable_sha256) != 0)
+        std::printf("the executable is not %s's own (SHA-256 %s): self-location decides what starts\n", build->id, hex);
+    else
+        check(std::strcmp(hex, build->executable_sha256) == 0, "the executable is the build's (its SHA-256)");
 
     // The settings, as the loader reads them, less what the build does not offer and the one feature that runs the
     // game's code at start.
@@ -249,7 +268,8 @@ int wmain(int argc, wchar_t** argv) {
         if (!unknown.empty()) settings = smt::parse_settings(kept);
     }
     check(settings.valid, "a valid settings file");
-    const smt::FeatureSet started = smt::started_features(settings);
+    const smt::FeatureSet started = stable_set ? smt::FeatureSet{build->stable_features, build->stable_features2}
+                                               : smt::started_features(settings);
     requested = started & smt::FeatureSet{build->features, build->features2};
     const smt::FeatureSet not_offered = started & ~smt::FeatureSet{build->features, build->features2};
     const bool format_asked = (requested.first & smt::save_fast_format) != 0;
@@ -288,7 +308,7 @@ int wmain(int argc, wchar_t** argv) {
     // A game folder of its own: the DLL and the settings beside it.
     std::wstring folder = argv[5];
     if (!folder.empty() && folder.back() != L'\\') folder += L'\\';
-    folder += L"start_all_" + std::wstring(argv[1]) + (clash ? L"_clash\\" : L"\\");
+    folder += L"start_all_" + std::wstring(argv[1]) + (clash ? L"_clash\\" : self_locate ? L"_located\\" : stable_set ? L"_stable\\" : L"\\");
     CreateDirectoryW(argv[5], nullptr);
     CreateDirectoryW(folder.c_str(), nullptr);
     for (const wchar_t* name : folder_files) DeleteFileW((folder + name).c_str());
@@ -305,7 +325,10 @@ int wmain(int argc, wchar_t** argv) {
     config.features2 = requested.second;
     smt::TestStart request;
     request.image = image;
-    request.build_id = build->id;
+    request.build_id = self_locate ? "self-locate" : build->id;
+    // The image as mapped, to name what the start changed (--dump).
+    std::vector<unsigned char> before;
+    if (!dump.empty()) before.assign(image, image + image_size);
     request.config = &config;
     AddVectoredExceptionHandler(1, &fault);
     CreateThread(nullptr, 0, &watchdog, nullptr, 0, nullptr);
@@ -329,10 +352,28 @@ int wmain(int argc, wchar_t** argv) {
     check(locate(report.get()) == smt::ok, "the DLL fills the start report");
     std::size_t listed = 0;
     for (const auto& feature : smt::feature_names) listed += (feature.bit & requested) ? 1u : 0u;
-    check(report->known_build == 1 && std::strcmp(report->build, build->id) == 0 &&
-              std::strcmp(report->exe_sha256, build->executable_sha256) == 0 && std::strlen(report->dll_sha256) == 64,
-          "the report names the build, its executable's hash and the DLL's hash");
-    check(report->rows == listed, "the report lists every requested feature");
+    if (self_locate) {
+        // A self-located start: an executable no release knows (the report names no build; the host is this test),
+        // one row per stable feature and the build guard, each found by self-location, and every row this test
+        // started injected (save_fast_format is left out of a test image: its row is found, not injected).
+        check(report->known_build == 0 && std::strcmp(report->build, "unknown") == 0 && std::strlen(report->dll_sha256) == 64,
+              "the report names no known build, and the DLL's hash");
+        std::size_t found = 0, injected = 0, expected = 0;
+        for (std::uint32_t i = 0; i < report->rows; ++i) {
+            const smt::FeatureLocation& row = report->row[i];
+            found += (row.how == smt::LocateHow::self_located || row.how == smt::LocateHow::self_located_normalised) ? 1u : 0u;
+            const bool started = (row.first & requested.first) || (row.second & requested.second) || (!row.first && !row.second);
+            expected += started ? 1u : 0u;
+            injected += (started && row.injected) ? 1u : 0u;
+        }
+        check(report->rows > listed && found == report->rows, "every stable feature and the guard found by self-location");
+        check(injected == expected, "every row this test started is injected");
+    } else {
+        check(report->known_build == 1 && std::strcmp(report->build, build->id) == 0 &&
+                  std::strcmp(report->exe_sha256, build->executable_sha256) == 0 && std::strlen(report->dll_sha256) == 64,
+              "the report names the build, its executable's hash and the DLL's hash");
+        check(report->rows == listed, "the report lists every requested feature");
+    }
     smt::StartFacts facts;
     facts.mod_version = "(start_all_test)";
     facts.game_version = build->game_label;
@@ -347,14 +388,14 @@ int wmain(int argc, wchar_t** argv) {
               "write stellaris_mt_start.txt");
     }
     std::printf("--- stellaris_mt_start.txt\n%s--- end of the report\n", report_text.c_str());
-    if (!clash) {
+    if (!clash && !self_locate) {
         bool all = true;
         for (std::uint32_t i = 0; i < report->rows; ++i)
             all = all && report->row[i].how == smt::LocateHow::manifest && report->row[i].injected == 1;
         check(all && report->on == 1, "every feature located by its manifest and injected, and the report says ON");
         check(report_text.find("Verdict:  ON. All ") != std::string::npos && report_text.find("issues/new") == std::string::npos,
               "the text says ON and asks nothing");
-    } else {
+    } else if (clash) {
         std::size_t not_located = 0, not_checked = 0;
         const smt::FeatureLocation* failed = nullptr;
         for (std::uint32_t i = 0; i < report->rows; ++i) {
@@ -373,8 +414,33 @@ int wmain(int argc, wchar_t** argv) {
     if (!clash) {
         check(status == smt::ok, "every feature of the settings starts at once");
         check(!failed_line, "the log holds no start-up failure");
-        std::printf("start_all_test on %s: every feature of the settings the build offers started at once on its real "
-                    "executable (save_fast_format aside), status ok\n", build->id);
+        if (self_locate) {
+            check(lines.find("self-location: the stable set of") != std::string::npos, "the log says self-location ran");
+            check(lines.find(" not found: ") == std::string::npos, "the log names no row not found");
+        }
+        if (!dump.empty()) {
+            FILE* out = _wfopen(dump.c_str(), L"w");
+            check(out != nullptr, "open the dump file");
+            std::fprintf(out, "image %p %zu\n", static_cast<void*>(image), image_size);
+            std::size_t runs = 0;
+            for (std::size_t at = 0; at < image_size;) {
+                if (image[at] == before[at]) { ++at; continue; }
+                std::size_t end = at + 1, quiet = 0;
+                for (std::size_t k = at + 1; k < image_size && quiet < 16; ++k) {
+                    if (image[k] != before[k]) { end = k + 1; quiet = 0; } else ++quiet;
+                }
+                std::fprintf(out, "run %zx ", at);
+                for (std::size_t k = at; k < end; ++k) std::fprintf(out, "%02x", image[k]);
+                std::fprintf(out, "\n");
+                ++runs;
+                at = end;
+            }
+            std::fclose(out);
+            std::printf("dumped %zu changed runs to %s\n", runs, narrow(dump.c_str()).c_str());
+        }
+        std::printf("start_all_test on %s: every feature of the %s the build offers started at once on %s "
+                    "(save_fast_format aside), status ok\n", build->id, stable_set ? "stable set" : "settings",
+                    self_locate ? "the build self-location found in its real executable" : "its real executable");
     } else {
         char address[40];
         std::snprintf(address, sizeof address, "stellaris.exe+%#x", static_cast<unsigned>(clash_rva));

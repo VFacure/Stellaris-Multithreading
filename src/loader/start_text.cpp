@@ -64,11 +64,15 @@ void feature_line(std::string& out, const FeatureLocation& row) {
     } else if (row.how == LocateHow::not_located) {
         std::string where;
         if (row.routine[0] || row.routine_rva) {
+            // The routine's offset in this executable, when the row knows it (a routine self-location did not find
+            // has none here; its reason names where the reviewed build has it).
             char at[160];
-            std::snprintf(at, sizeof at, "%s at stellaris.exe+0x%x", ascii(row.routine, sizeof row.routine).c_str(),
-                          static_cast<unsigned>(row.routine_rva));
-            where = at;
-            if (row.first_difference != 0xffffffffu) {
+            where = ascii(row.routine, sizeof row.routine);
+            if (row.routine_rva) {
+                std::snprintf(at, sizeof at, " at stellaris.exe+0x%x", static_cast<unsigned>(row.routine_rva));
+                where += at;
+            }
+            if (row.routine_rva && row.first_difference != 0xffffffffu) {
                 std::snprintf(at, sizeof at, ", first difference at byte %u", static_cast<unsigned>(row.first_difference));
                 where += at;
             }

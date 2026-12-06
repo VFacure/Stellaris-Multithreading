@@ -5,8 +5,9 @@ public release.
 
 ## Unreleased
 
-**In short.** Every start writes a report the player can send us. Code that never shipped is removed. The stable
-set of features is unchanged.
+**In short.** Every start writes a report the player can send us, and on a game build no release knows the stable
+set starts when it finds every routine it needs, byte for byte. Code that never shipped is removed. The stable set
+of features is unchanged.
 
 - **The start report.** At every start the loader writes `stellaris_mt_start.txt` in the game folder and shows it in
   a console window of its own: closing it never closes the game, and it does not take the focus. It names
@@ -18,6 +19,15 @@ set of features is unchanged.
   When the game version is not covered yet, or a supported version did not start whole, it asks the player to send
   the file through the project's GitHub issue forms, and it points an AI agent to `docs/PORTING_FOR_AGENTS.md` and
   `CONTRIBUTING.md`. It holds no path and no user name.
+- **Self-location.** On a `stellaris.exe` no release knows (a game patch), the stable set no longer turns off at
+  once. The DLL looks for every routine, call site and global the stable features need, and starts them only when
+  every one is found with the reviewed build's bytes:
+  - only the parts that say where something is may differ, and two proven ones: a thread-local slot offset, and a
+    source line passed to the engine's own diagnostics;
+  - if any one is not found, nothing starts: the player sees the usual "this version of the game is not supported"
+    warning, and the start report names each feature not found, its routine and why;
+  - no fuzzy matching, no partial set, nothing downloaded and nothing written beside the game; the search takes
+    under a second at start.
 - **Features removed.** Each one was never on in a release, and its bit and name are retired. A settings file that
   names one still reads; the name is ignored.
   - `ai_item_order`: the bench measured no gain.
