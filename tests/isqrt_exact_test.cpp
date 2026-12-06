@@ -121,6 +121,23 @@ int main(int argc, char** argv) {
         smt::IsqrtLayout shifted = L;
         shifted.sites[3].body_length += 1;
         check(!smt::isqrt_sites_match(image, shifted), "a body that does not end in `jl loop` is refused");
+        // Another patch of this DLL in a site's routine, written before this feature installs (a mid-routine run, a code
+        // patch): the routine is checked beneath it. One inside the bytes the thunk copies is refused.
+        const smt::IsqrtSite& s = L.sites[0];
+        const std::uintptr_t clear = s.loop >= s.routine.rva + 6 ? s.routine.rva : s.exit;
+        check(clear + 6 <= s.routine.rva + s.routine.size && (clear + 6 <= s.loop || clear >= s.exit),
+              "six bytes of the routine outside the loop");
+        std::uint8_t clear_before[6], inside_before[6];
+        const std::uint8_t jump[6] = {0xe9, 0, 0, 0, 0, 0x90};
+        std::memcpy(clear_before, image + clear, 6);
+        std::memcpy(inside_before, image + s.loop + 8, 6);
+        const smt::LivePatch ours{image + clear, 6, clear_before, jump}, inside{image + s.loop + 8, 6, inside_before, jump};
+        check(smt::apply_live_patches(&ours, 1), "write a jump of ours in a site's routine, outside its loop");
+        check(smt::isqrt_sites_match(image, L), "the routine is checked beneath this DLL's own patches");
+        check(smt::apply_live_patches(&ours, 1, true), "that jump put back");
+        check(smt::apply_live_patches(&inside, 1), "write a jump of ours inside a loop's body");
+        check(!smt::isqrt_sites_match(image, L), "a patch of ours in the bytes a thunk copies is refused");
+        check(smt::apply_live_patches(&inside, 1, true) && smt::isqrt_sites_match(image, L), "that jump put back");
     }
 
     code_area = static_cast<unsigned char*>(VirtualAlloc(nullptr, 0x100000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));

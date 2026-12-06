@@ -262,7 +262,7 @@ CLOCK_COVERED = {
 # strike_angle_wrap did so beside isqrt_exact until its check read beneath. A feature that adds such a check is listed
 # here; tests/test_merged_build.py checks each flag against the feature's source.
 RECHECKED_AT_INSTALL = [
-    ("isqrt_exact", "isqrt_exact.sites[*].routine", False),
+    ("isqrt_exact", "isqrt_exact.sites[*].routine", True),
     ("strike_angle_wrap", "strike_angle_wrap.body", True),
     ("fixed_sine", "fixed_sine.series", True),
 ]

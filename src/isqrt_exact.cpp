@@ -92,9 +92,13 @@ bool isqrt_sites_match(const unsigned char* base, const IsqrtLayout& layout) noe
     if (!layout.count || layout.count > isqrt_site_capacity) return false;
     for (std::size_t i = 0; i < layout.count; ++i) {
         const IsqrtSite& s = layout.sites[i];
-        if (!s.routine.size || !expected_code(base + s.routine.rva, s.routine.size, s.routine.sha256)) return false;
+        // The routine is checked beneath this DLL's own patches (code_patch.hpp): the features that install first may
+        // have written inside it. The bytes the thunk copies, from the loop to its exit, must hold none of them.
+        if (!s.routine.size || !reviewed_beneath_our_patches(base + s.routine.rva, s.routine.size, s.routine.sha256))
+            return false;
         if (s.cover != 6 || s.body_length < 20 || s.body_length > 64 || s.n > 15 || s.x > 15 || s.p > 15) return false;
         if (s.loop < s.routine.rva || s.exit != s.loop + s.body_length + 2 || s.exit > s.routine.rva + s.routine.size) return false;
+        if (our_ranges_in(base + s.loop, s.exit - s.loop) != 0) return false;
         // The body ends in `jl loop` (rel8).
         const unsigned char* jl = base + s.loop + s.body_length;
         if (jl[0] != 0x7c || s.loop + s.body_length + 2 + static_cast<std::int8_t>(jl[1]) != s.loop) return false;

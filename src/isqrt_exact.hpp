@@ -18,7 +18,9 @@
 // tools/isqrt_sites.py finds every loop by its exact shape on both builds (62 in 45 routines) and proves each site:
 // the guard, the start value, the body, its registers and that no branch lands inside the 6 bytes the jump covers.
 namespace smt {
-// True when every site's routine holds its reviewed bytes and each site's body ends in `jl loop` at loop + body_length.
+// True when every site's routine holds its reviewed bytes beneath this DLL's own patches (features that install first
+// may write inside it), none of them lies in the bytes a thunk copies (the loop to its exit), and each site's body ends
+// in `jl loop` at loop + body_length.
 bool isqrt_sites_match(const unsigned char* base, const IsqrtLayout& layout) noexcept;
 // Writes one thunk per site into executable memory within 2 GB of the image and fills `out` with each site's before and
 // after images (`jmp rel32 thunk ; nop` over the loop's first 6 bytes). Nothing in the engine changes yet. Returns the

@@ -183,10 +183,19 @@ def main() -> int:
     caught(mutated(lambda x: x["galaxy_offscreen_skip"]["run"].update(
                site=hex(int(x["render_cap"]["micro_update"]["rva"], 16) + 0x40))),
            "subsystem clock", "a run moved into the micro update, which the clock checks, without the clock's test")
+    # A run moved into a square root's routine, which isqrt_exact hashes again when it installs, after the runs are
+    # written: harmless while that check reads beneath our patches, caught the moment it does not.
     square_root = m["isqrt_exact"]["sites"][0]["routine"]
-    caught(mutated(lambda x: x["galaxy_offscreen_skip"]["run"].update(site=hex(int(square_root["rva"], 16) + 0x20))),
-           "hashes that routine again", "a run moved into a square root's routine, which isqrt_exact hashes again "
-           "when it installs, after the runs are written")
+    moved = lambda x: x["galaxy_offscreen_skip"]["run"].update(site=hex(int(square_root["rva"], 16) + 0x20))  # noqa: E731
+    check(not any("hashes that routine again" in p for p in mutated(moved)),
+          "a run inside a square root's routine is allowed while isqrt_exact checks beneath our patches")
+    saved = list(hook_overlaps.RECHECKED_AT_INSTALL)
+    hook_overlaps.RECHECKED_AT_INSTALL[:] = [(f, p, b and f != "isqrt_exact") for f, p, b in saved]
+    try:
+        caught(mutated(moved), "hashes that routine again",
+               "a run moved into a square root's routine, with isqrt_exact's check not beneath our patches")
+    finally:
+        hook_overlaps.RECHECKED_AT_INSTALL[:] = saved
 
     # The fault the game showed: strike_angle_wrap's check, when it did not read beneath our patches, met isqrt_exact's
     # jump inside its body (every feature on, so both are).
