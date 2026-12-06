@@ -1,11 +1,16 @@
 # Triaging a player's logs
 
-When a player reports a crash, a slow game or something odd, ask for the files beside `stellaris.exe`:
+When a player reports a crash, a slow game or something odd, ask for what the player pages ask for (README.md and
+RELEASE_README.md, "Reporting a problem"): the launch warning's text if one appeared, the game version, whether mods are
+used, and the files beside `stellaris.exe`:
 
 - `stellaris_mt.log`: start-up, the active features, and the extension's own reports (the spam guard, the fleet
   ceiling, the map end guard and the others);
-- `stellaris_mt_script.log` (and `stellaris_mt_script.previous.log`, if present): the script watch's reports;
-- `stellaris_mt_crash.log` and `stellaris_mt_crash.dmp`, if the game crashed.
+- `stellaris_mt_crash.log` and any `stellaris_mt_*.dmp`, if the game crashed;
+- from a development build only: `stellaris_mt_script.log` (and `stellaris_mt_script.previous.log`, if present), the
+  script watch's reports. The stable release does not run the script watch, and it reads no `stellaris_mt.ini`: its
+  log's `settings:` line says `none`, and the fleet ceiling, the map's frame cap and the tuned defines cannot be
+  changed in it.
 
 Then run, from the project folder:
 
@@ -48,7 +53,7 @@ words.
 The game stays playable. The player can send the log to that mod's author.
 
 **The fleet ceiling.** How many countries reached 4,000 naval capacity, and how many warship orders were not queued.
-Setting `naval_capacity = 0` under `[fleet_ceiling]` turns it off.
+In a development build, `naval_capacity = 0` under `[fleet_ceiling]` turns it off; the stable release has no setting.
 
 **Script cost.** The script watch's last report: the costliest events, scripted triggers and on_actions, and the mods
 behind them. A mod costing several milliseconds a game day on the main thread is worth reporting to its author. Logs

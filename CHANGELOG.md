@@ -3,6 +3,31 @@
 Versions start at 0.01. Each build handed over for a live test bumps the version by 0.01, and 1.0 is the official
 public release.
 
+## 1.4.9 (2026-12-06): the stable release
+
+**In short.** 1.4.9 is the stable release: the last good build of the 1.4 line, with one fixed set of 82 features and
+no settings file.
+
+- **Speed.** On the project's benchmark (BENCH_2368: a 400-star observer game on Stellaris 4.6.1 at 2368, 52 gameplay
+  mods, one game year at the fastest speed), a game day takes 299.2 ms against vanilla's 681.5: **2.28x faster**. The
+  game keeps 455% of the CPU busy. On the same window as 1.4.8 it is 4.1% faster, with the micro update 8 ms a day
+  lower. The AI empires' health is unchanged. Every version's figure is in `docs/VERSIONING.md`.
+- **One fixed set of 82 features**, the set that benchmark ran, for Stellaris 4.6.1 and 4.6.0 (`FEATURES.md`, the
+  Stable column). The measuring and logging tools (`phase_clock`, `script_watch`) are not in it, nor the features the
+  benchmark left off (`research_split`, `piece_projects`, `piece_diplomacy`, `ai_item_order`, `pool_wake_tree`).
+- **No settings file.** The release holds `winmm.dll`, `stellaris_mt.dll`, `RELEASE_README.md` and `SHA256SUMS`. Its
+  loader reads no `stellaris_mt.ini`; one left by an earlier version can be deleted. The fleet ceiling (4,000 naval
+  capacity), the map's 10 frames a second while the game runs and the three tuned engine settings are fixed in it.
+- **All or nothing**, as since 1.4.6: either all 82 start or none does, and a warning at launch says why.
+- **What 1.4.9 adds to 1.4.8** (each has its entry below): strike craft sines in a fixed-point series (`fixed_sine`);
+  the AI's megastructure placement scores on the worker pool (`mega_scores`); read-ahead in the strike craft and ship
+  loops (`strike_craft_prefetch`, `daily_ship_prefetch`); the micro update's combat map without empty probes or copies
+  (`combat_map_lean`); and a failed start now names the feature that failed. Tested and left off: the worker pool
+  waking as a tree (`pool_wake_tree`), which gained nothing.
+- **Player pages rewritten for the stable release** (`README.md`, `RELEASE_README.md`): install, update and uninstall,
+  what the launch warning means, how to report a problem on the project's GitHub Issues, and what the fixed settings
+  change.
+
 ## 1.4 (2026-12-02)
 
 **In short.** 1.4 makes big modded games cheaper to run without changing what the game computes:

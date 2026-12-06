@@ -1,208 +1,261 @@
 # Stellaris Multithreading
 
-**A native engine extension that makes late-game Stellaris run faster: from about 1.2x faster in a vanilla game to
-about 3.4x faster in a heavily modded one.**
+**A native engine extension that makes late-game single-player Stellaris run about 2.3 times faster.** On the
+project's benchmark, a 400-star late game with 52 mods, a game day took 299.2 ms instead of vanilla's 681.5.
 
 It is a DLL that loads with the game and improves the engine from the inside: more of the daily work runs on your other
-CPU cores, the AI empires stop recomputing what has not changed, the interface stops redrawing what nobody sees, and a
-handful of engine operations that repeat for nothing are cut short. It changes no game file, no mod file and no save.
+CPU cores, the AI empires stop recomputing what has not changed, the interface stops redrawing what nobody sees, and
+engine routines that repeat work for nothing are cut short. It changes no game file, no mod file and no save.
 
-- **Stellaris 4.6.1 (Corona Borealis, 419c) and 4.6.0 (3d1a)**, the Steam Windows 64-bit builds. The exact executable is
-  checked.
-- **Single player.** In a multiplayer session it switches every feature off by itself.
-- **On by default, nothing to configure.** Everything 1.3 ran is still on, and 1.4's additions are on too. Three
-  settings start off: `piece_projects` (a race with the engine during new games), and `research_split` and
-  `piece_diplomacy` (no measurable gain, and the same kind of risk). Each can be turned on in `stellaris_mt.ini`.
+- **Version 1.4.9, the stable release.** It runs one fixed set of 82 features, the set measured below, with no
+  settings to choose. Either all of it runs, or none of it does.
+- **Stellaris 4.6.1 and 4.6.0**, the Steam Windows 64-bit builds. It checks the exact game executable (below).
+- **Single player only.** When you open a multiplayer game it switches itself off until you restart the game.
+
+| Game | `stellaris.exe` SHA-256 |
+|---|---|
+| Stellaris 4.6.1 (Corona Borealis, checksum 419c) | `9b78ebc26d2a11e08a9d19bd158cae23e3b01797eb96505c775311f375948c8f` |
+| Stellaris 4.6.0 (checksum 3d1a) | `6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c` |
 
 **Find which mods slow your game:** [profiler/](profiler/) is a separate tool in this repository. It runs the game's own
 script profiler and ranks your mods, and their scripts, by the game time they cost.
 
-**Stellaris updated and the extension switched itself off?** [docs/UPDATING.md](docs/UPDATING.md) shows how to port
-it to the new build yourself, from a fresh clone: mostly one command and a review of what it reports.
-
 ## Speed
 
-Measured with the project's own sitting kit: the same save, the same game days, at the fastest speed, once with the
-game as it ships and once with the extension. The figure is wall-clock time per game day.
+Measured on one fixed benchmark, the same way for every version:
 
-| Game | Without | With | Faster |
-|---|---|---|---|
-| Vanilla (one small content mod), 2352 save, 10 years | 706.5 s | 580.5 s | **1.22x** |
-| Vanilla, the same save, the first 3,553 days of a 50-year run | 687.7 s | 508.5 s | **1.35x** |
-| 61 mods, 2260 save, 220 days, before the spam guard | 1.583 s a day | 1.403 s a day | 1.13x |
-| 61 mods including Ethics and Civics Classic, 2260 save, 220 days | 1.583 s a day | 0.462 s a day | **3.43x** |
+- the save: an observer game on Stellaris 4.6.1, 400 stars, at 2368.01.01, played with the 52 gameplay mods of a
+  63-mod playset (the 11 visual-only mods off);
+- one game year at the fastest speed, timed from 2368.03.01 (the first 60 days after loading are left out);
+- an Intel i7-7700 (4 cores, 8 threads), low graphics, nothing else running;
+- the figure is wall-clock time per game day. Vanilla is the same game with every speed-up off.
 
-**In short: from about 1.2x to about 3.4x faster.** A vanilla game gains 1.22x to 1.35x, and more as the galaxy fills
-(each game year of the 50-year run was 1.24x to 1.43x faster). A heavily modded game spends most of its day in the
-mods' own scripts, which run on one thread, so the general features gain less there. The large gain on the 61-mod
-game comes from the spam guard: one of those mods makes the engine's ethics repair loop 1,000 times a day for nothing,
-and the guard cuts that to two passes.
+| | Time per game day | Faster than vanilla |
+|---|---|---|
+| Vanilla | 681.5 ms | 1.00x |
+| **1.4.9 (this release)** | **299.2 ms** | **2.28x** |
+
+With 1.4.9 the game kept 455% of a CPU busy, four and a half of the machine's eight threads. In the same year the AI
+empires' economies and technology matched vanilla's.
+
+How each version moved the figure (`docs/VERSIONING.md` holds every row):
+
+| Version | Time per game day | Faster than vanilla |
+|---|---|---|
+| 1.4.1 | 491 ms | 1.38x (vanilla 676 ms that run) |
+| 1.4.2 | 443 ms | 1.54x |
+| 1.4.3 | 404 ms | 1.69x |
+| 1.4.4 | 348 ms | 1.96x |
+| 1.4.6 | 343.2 ms | 1.99x |
+| 1.4.7 | 327.2 ms | 2.08x |
+| 1.4.8 | 305.8 ms | 2.23x |
+| 1.4.9 | 299.2 ms | 2.28x |
+
+**What to expect in your own game.** The gain grows with the size and age of the galaxy and with your CPU's core
+count. The benchmark is an observer game, so features that hold back AI empires which have not met a human gain more
+there than in a game you play. A game that spends most of its day in its mods' own scripts gains less, because those
+scripts run on one thread; [profiler/](profiler/) shows which mods those are.
 
 ## Install
 
-Download the release, then put its three files in your Stellaris folder, next to `stellaris.exe`. On Steam that is the
-folder that opens from **Manage → Browse local files**.
+1. Download the release. It holds `winmm.dll`, `stellaris_mt.dll`, the player's guide (`RELEASE_README.md`) and
+   `SHA256SUMS` (each file's SHA-256).
+2. Put `winmm.dll` and `stellaris_mt.dll` in your Stellaris folder, next to `stellaris.exe`. On Steam that is the folder
+   that opens from **Manage → Browse local files**.
+3. Start the game the way you always do.
 
-| File | What it is |
-|---|---|
-| `winmm.dll` | The loader. Windows loads it with the game, and it starts the extension. |
-| `stellaris_mt.dll` | The extension itself. |
-| `stellaris_mt.ini` | The settings: most features on; the ones that start off are listed under [Every feature](#every-feature). |
-
-Start the game the way you always do. Each start writes `stellaris_mt.log` beside the game; its last line says
-`status 0 (ok)` when the extension is running.
-
-**All or nothing.** If the game is a version the extension was not made for, or any part of it cannot start, none of it
-runs and a warning at launch says so: you never play believing it is on when it is not. A stable release (after 1.0)
-has no settings file at all: it runs every feature, or none.
+There is nothing to configure. To check that it runs, open `stellaris_mt.log` beside `stellaris.exe` after the game has
+started: its `extension:` line says `status 0 (ok)`.
 
 **Windows Defender** may flag a DLL that loads itself into a game. If it does, add an exclusion for `winmm.dll` and
-`stellaris_mt.dll` only (Windows Security → Virus & threat protection → Manage settings → Exclusions).
+`stellaris_mt.dll` only (Windows Security → Virus & threat protection → Manage settings → Exclusions → Add an
+exclusion → File). Never exclude the whole folder, and don't turn Defender off.
 
-**Uninstall:** close the game and delete `winmm.dll`, `stellaris_mt.dll`, `stellaris_mt.ini` and `stellaris_mt.log`.
-Nothing else was installed or changed. `RELEASE_README.md` is the player's page that ships with the release.
+## Update
+
+- **To a newer release of this extension:** close the game and replace both DLLs with the new release's. Both must come
+  from the same release. A `stellaris_mt.ini` left by an earlier version can be deleted: the stable release reads no
+  settings file.
+- **When Stellaris updates:** the extension does not update itself and downloads nothing. On a game version it was not
+  made for it stays off, the game runs exactly as without it, and a warning at launch says so (below). Please report
+  it (below), so a release for the new version can be prepared. You can keep playing in the meantime; the warning comes
+  once per start. If you want to port it yourself, [docs/UPDATING.md](docs/UPDATING.md) shows how, from a fresh clone.
+
+## Uninstall
+
+Close the game and delete `winmm.dll` and `stellaris_mt.dll` from your Stellaris folder, and every file there whose name
+starts with `stellaris_mt` (its log, and any crash report or texture list it wrote). Nothing else was installed or
+changed. Your saves are ordinary Stellaris saves: they load with or without the extension.
+
+## All or nothing
+
+When the game starts, the extension first checks that `stellaris.exe` is exactly one of the two builds above. Then
+every feature checks, byte for byte, each engine routine it will change against the copy that was reviewed and
+tested. If anything differs, or any one of the 82 features cannot start, none of them runs: the game runs exactly as
+without the extension, and a warning tells you once at launch. You never play believing it is on when it is not, and
+you never play with only part of it.
+
+## The launch warning
+
+If the extension does not start, a box titled **Stellaris Multithreading** appears once at launch:
+
+> Stellaris Multithreading is off: *reason*.
+>
+> The game runs without it. stellaris_mt.log beside the game says more.
+
+Click OK and play: the game is plain Stellaris for that session. What each reason means:
+
+| Reason | What happened | What to do |
+|---|---|---|
+| this version of the game is not one it was made for | Stellaris updated, or you play a beta or an older version. | Report it, with the game version, so a release for it can be prepared. |
+| the game's code is not the code it was made for | Something changed the game's code: often another engine fix that also ships a `winmm.dll`, or a damaged game install. | Remove the other tool, or verify the game files in Steam. If it stays, report it. |
+| not every part of it could start, so none of it runs | One feature could not install, so all stayed off. | Report it, with `stellaris_mt.log`. |
+| it is for single-player games only | The game started in a multiplayer session. | Nothing: it is single-player only. |
+| stellaris_mt.dll cannot be loaded | The file is missing, or an antivirus blocked it. | Put the file back from the release; see Windows Defender above. |
+| stellaris_mt.dll and winmm.dll come from different versions | One file was updated and the other was not. | Replace both with the files of one release. |
+| stellaris_mt.dll is not complete | The file is damaged. | Download the release again. |
+| anything else | An error the extension could not recover from. | Report it, with `stellaris_mt.log`. |
+
+## Reporting a problem
+
+Open an issue on this repository's [GitHub Issues](https://github.com/VFacure/Stellaris-Multithreading/issues) page
+and attach:
+
+1. `stellaris_mt.log` from your Stellaris folder;
+2. the warning's text, if one appeared;
+3. your game version (shown on the main menu);
+4. whether you play with mods, and which (or say "no mods").
+
+If the game crashed, add `stellaris_mt_crash.log` and any `stellaris_mt_*.dmp` file from the same folder, the newest
+folder in `Documents\Paradox Interactive\Stellaris\crashes\` and `Documents\Paradox Interactive\Stellaris\logs\error.log`,
+and say roughly what was happening. A `.dmp` file holds part of the game's memory at that moment, so attach it only to
+your issue. One test helps more than anything else: does it also crash without the extension? Move `winmm.dll` out of
+the folder and try again.
+
+## What you might notice
+
+The stable release runs these exactly as measured. None of them can be changed in it.
+
+- **No country starts a new warship once it uses 4,000 naval capacity or more**, you included (`fleet_ceiling`). Ships
+  it already has stay, and science, construction and colony ships are never stopped. In ordinary games no country
+  reaches it; it binds when a mod inflates AI economies. Your shipyard order is then not queued, nothing is spent, and
+  `stellaris_mt.log` says why.
+- **The map draws at most 10 frames a second while the game runs** (`render_cap`). Paused, in menus and while loading
+  it draws at full speed.
+- **Three engine settings are cheaper for every empire, yours included** (`define_tuning`): triggered modifiers update
+  every 10 days instead of 5, automated fleets look for work every 60 days instead of 30, and pops change jobs at a
+  threshold of 1.10 instead of 1.05. A mod that sets one of them keeps its own value.
+- **The AI is not exactly vanilla's arithmetic.** AI empires plan on their own day of the week and keep some answers
+  for a day, so their choices can differ slightly from vanilla's. They are as capable; your own empire is computed as
+  in vanilla, apart from the three settings above and the fleet ceiling.
+- **Your fleets' route lines and travel times on the map can lag by up to a quarter of a second**, and a tooltip can
+  show what it showed a quarter of a second earlier.
 
 ## Safety
 
-- **The exact game, the exact bytes.** The DLL starts only on the executable it was built for (SHA-256 checked), and
-  each feature checks the bytes of every engine routine it hooks against the reviewed copy before it hooks anything.
-  On any other version, or any difference, that feature stays off and the game runs unmodified.
-- **What it never changes:** the game's files, your mods, your saves and your settings. Saves made with it load without
-  it, and the other way round. Everything happens in memory while the game runs.
-- **Exact where it counts.** The parallel work runs on a safety net: each result is checked, and anything that would
-  touch shared game state is thrown away and redone the engine's way. Your own empire is computed exactly as vanilla.
-- **Tested.** A full suite of standalone tests runs every feature against the engine's own machine code, plus in-game
-  runs: 10 years of a vanilla late game and 15 years of a 61-mod game without a crash.
-- **When something goes wrong,** the DLL writes a crash report and a minidump beside the game, so a crash can be traced.
+- **The exact game, the exact bytes.** The extension starts only on the executables above (SHA-256 checked), and every
+  feature checks the engine code it changes before anything is changed (All or nothing, above).
+- **What it never changes:** the game's files, your mods, your saves and your settings. Everything happens in memory
+  while the game runs. Saves are written exactly as the game writes them.
+- **Exact where it counts.** Work moved to other cores is checked against the engine's own result: the first passes
+  and one in 64 after them let the engine compute too and compare, and the first difference sends that work back to
+  the engine for the session, with a line in the log.
+- **Tested.** Every feature is tested against the engine's own machine code, extracted from the game, before it ships,
+  and the whole set is benchmarked in the game (Speed, above).
+- **When something goes wrong,** the extension writes a crash report and a memory dump beside the game, so a crash can
+  be traced.
 
-## Limits
+## What it does
 
-- **Single player only.** Multiplayer needs every player to compute exactly the same game, which the AI and caching
-  features deliberately do not.
-- **Stellaris 4.6.1 and 4.6.0 only.** A new game version needs its routines found and reviewed again
-  (`VERSION_MAINTENANCE.md`, "When Stellaris updates"). Until then the extension stays off on it.
-- **The AI is not exactly vanilla's.** AI empires plan on their own weekday and keep some answers for a day, so their
-  choices can differ slightly from vanilla. They are as capable; the player's empire is untouched.
-- **No country builds past 4,000 naval capacity** (`fleet_ceiling`, on by default), you included. It only binds when a
-  mod inflates AI economies: in a 75-year test game with 63 mods and no AI-bonus mod, no country reached it. When it does,
-  your shipyard order is simply not queued and nothing is spent; `stellaris_mt.log` says why. Set `naval_capacity = 0`
-  under `[fleet_ceiling]` to turn it off.
-- **The map draws at most 10 frames a second while the game runs** (`render_cap`). Paused, in menus and while loading
-  it draws at full speed. Set `render_cap = off` if you prefer a smooth map to speed.
-- **Three engine settings are tuned for every empire, yours included** (`define_tuning`): triggered modifiers update
-  every 10 days instead of 5, automated fleets search for work every 60 days instead of 30, and pops change jobs at a
-  slightly higher threshold. Set `define_tuning = off` for vanilla's values.
-
-## If your modded game is slow
-
-Play until it gets slow, close the game, and send `stellaris_mt.log` (it is beside `stellaris.exe`). The extension
-counts the engine work that mods most often make spin, for every empire, planet and call site, every game day. When
-something repeats without getting anywhere, the log says what it is, where, how many times, and whether it was cut.
-Example:
-
-```
-spam_guard name_unique 2026-12-01 18:41:03 day 40: call site 0x6b2f31 tripped after 1000 tries today in calls that ran out; cut to 2 tries a call
-```
-
-In `stellaris_mt.ini`, under `[spam_guard]`, `cut = off` makes it watch and write only: the game then runs exactly as
-without it. `detect = off` silences those lines. Details: `research/Spam Guard.md`, sections 7 and 8.
-
-Send `stellaris_mt_script.log` too. Every 30 game days it lists the events that cost the game the most per day, by
-time and by how often they run, each with the mod that defines it and its Workshop id. An event near the top of the
-"runs" list is usually an on_action or a polled event doing the same work over and over. It only watches. To name the
-mods it reads, and never writes, your playset's event files once at start-up. Under
-`[script_watch]`, `top` sets how many events each list shows, `every_days` how often it writes, and `sampled = 1`
-adds the sampled section (off by default). It cannot see
-decisions, technologies or AI weights, nor tell whether a run changed anything. Details: `research/Script Watch.md`.
-
-## Every feature
-
-Each row is one setting in `stellaris_mt.ini` (`name = on` or `off`). All are on unless the row says otherwise.
-`FEATURES.md` lists the same features with their bits and test groups.
+All 82 features run together. `FEATURES.md` lists each one with its test.
 
 ### More work on more cores
 
-| Setting | What it changes | How it helps |
-|---|---|---|
-| `save_split` | The parts of a save that can be written independently are written in parallel and joined in order. | Saving and autosaving pause the game for less time; the save file is the same. |
-| `fleet_parallel_grain` | The ships' micro update hands one fleet per work item to the engine's thread pool. | The cores share the work evenly instead of one core getting a long run of big fleets. |
-| `economic_batch` | The economy's parallel loop runs through a wrapper that can tune its chunk size. | Lets the engine's own parallel economy pass balance better. |
+| Feature | What changes |
+|---|---|
+| `engine_task_threads` | The engine's parallel passes use every hardware thread, not only one per physical core. |
+| `pass_grain` | Those passes hand out their work in finer pieces, so no core waits on one long piece. |
+| `fleet_parallel_grain` | The ships' update gives each core one fleet at a time, so big fleets spread evenly. |
+| `economic_batch` | The economy's parallel pass runs through a wrapper that balances its chunks. |
+| `strike_craft_speed`, `strike_craft_skip` | Each strike craft's top speed, and whether its update has anything to do, are worked out on the other cores before the serial strike craft loop. |
+| `ship_step_skip`, `hangar_refill` | Ships out of combat are checked on the other cores, and the serial ship loop skips the steps that would change nothing; carriers' hangars refill there too. |
+| `aura_apply_skip` | Fleets whose auras did not change skip the aura update, compared on the other cores. |
+| `planet_icon_resources` | The resource figures of the system view's planet icons are computed on the other cores. |
+| `tech_scan` | The research options' availability checks run on the other cores. |
+| `component_weights` | The ship designer's component scores are computed on the other cores. |
+| `mega_scores` | The AI's megastructure placement scores its candidate systems on the other cores. |
+| `offload_lean` | Work moved to other cores is handed back to the main thread with less waiting. |
+| `save_split` | Parts of a save that are independent are written in parallel and joined in order; the save is the same. |
 
 ### The AI thinks less often, and only when it matters
 
-| Setting | What it changes | How it helps |
-|---|---|---|
-| `weekly_ai` | Each AI empire plans on its own day of the week instead of every day. Empires fighting a war, and your empire, still plan daily. | Spreads the heaviest AI work across the week. |
-| `war_front_cadence` | An AI empire at war plans daily only while the war reaches it: one of its fleets fights, or meets another empire at war across a border, or it joined a war, in the last 30 days. Otherwise it keeps the rhythm of an empire at peace, for planning, jobs, research and idle ships. | Long wars with no fighting stopped the weekly savings for every empire in them; late in a big game that is most of them. |
-| `ai_unmet_monthly` | An AI empire that has not met any human player plans once a month. | Far-away empires stop costing a planning pass every week. |
-| `weekly_jobs` | AI colonies reassign jobs on their empire's weekday. | Job shuffling, a large daily cost, runs a seventh as often for the AI. |
-| `research_cadence` | Holds an AI empire's research speed between its weekdays. | Nothing on Stellaris 4.6: the game itself recomputes research speed only once a month. |
-| `pulse_spread` | The monthly and yearly pulse events of AI empires fire on each empire's own day instead of all on the 1st. | No lag spike on the first of the month and year; each pulse still fires once. |
-| `ai_weight_cache` | Inside one AI empire's update, a scripted weight is computed once per weight and target. | The AI stops asking the same question many times in one update. |
-| `rule_cache` | Inside one AI update, a game rule asked again for the same target is computed once. | Same: repeated questions answered from the first answer. |
-| `scripted_trigger_cache` | Inside one AI update, a scripted trigger asked again for the same target returns its first answer. | Mods' heavy triggers run once per update instead of many times. |
-| `ai_decisions_weekly` | An AI empire weighs its decisions only on the days an empire at peace plans (its weekday, or once a month if it has not met you), at war too. It still enacts at most one decision each time. | Weighing every decision on every planet, a large script cost in modded games, stops running daily for empires at war. |
-| `ai_threat_day_cache` | The AI's system threat sums are kept for the day, for AI empires only. | Threat estimates stop being recomputed for every decision. |
-| `ai_ship_regen_weekly` | A full-strength AI ship out of combat refreshes its repair rates weekly. | Thousands of idle ships stop recomputing a rate they cannot use. |
-| `fleet_hibernate` | Idle AI fleets sleep: a full-strength ship of an AI fleet at peace (or in a war with no front), with nothing to move and out of combat, runs its daily update and repair on its empire's weekday. Any move, battle, damage or war wakes it that day; your ships never sleep. A drive cooldown or timed effect on such a ship can end up to six days late. | Big AI navies sitting in port stop costing a full update every day. |
-| `mega_afford_cache` | One AI megastructure placement search asks each affordability question once. | Cuts a search that repeated the same check for every candidate system. |
+| Feature | What changes |
+|---|---|
+| `weekly_ai` | Each AI empire plans on its own day of the week instead of every day. Your empire plans every day. |
+| `war_front_cadence` | An AI empire at war plans daily only while the war reaches it (a battle, fleets facing an enemy across a border, or a war joined in the last 30 days). |
+| `ai_unmet_monthly` | An AI empire that has not met any human player plans once a month. |
+| `ai_decisions_weekly` | An AI empire weighs its decisions on its planning day, at war too; it still enacts at most one each time. |
+| `weekly_jobs` | AI colonies reassign jobs on their empire's day of the week. |
+| `research_cadence` | An AI empire's research speed is held between its planning days. |
+| `pulse_spread` | AI empires' monthly and yearly pulse events fire on each empire's own day, not all on the 1st; each still fires once. |
+| `ai_weight_cache`, `rule_cache`, `scripted_trigger_cache` | Inside one AI empire's update, a scripted weight, game rule or scripted trigger asked again for the same target gives its first answer. |
+| `ai_threat_day_cache` | The AI's threat estimates are kept for the day, for AI empires only. |
+| `ai_ship_regen_weekly` | A full-strength AI ship out of combat refreshes its repair rates weekly. |
+| `fleet_hibernate` | Idle AI fleets sleep: a full-strength AI ship at peace with nothing to do updates on its empire's day. Any move, battle, damage or war wakes it; your ships never sleep. |
+| `mega_afford_cache` | One AI megastructure placement search asks each affordability question once. |
+| `path_day_cache`, `path_keep_days` | AI fleet paths are kept for the day, then until something on the route changes (borders, hyperlanes, storms, relations). |
 
-### The engine stops doing work twice
+### The engine does less work for the same result
 
-| Setting | What it changes | How it helps |
-|---|---|---|
-| `spam_guard` | An engine operation that repeats far beyond its normal rate without reaching its goal is cut to the fewest passes a day that keep it working. It covers the ethics repair loop that some mods make spin, and the engine's four "try again" loops for names, species names and traits, which leave through the engine's own fallback when cut. Each one found spamming gets a line in `stellaris_mt.log`; `cut = off` only watches. | Removes the largest single cost in a heavily modded game. |
-| `modifier_cascade_gate` | When a country's modifiers are rebuilt, its planets and fleets are invalidated only if the result changed. | Avoids rebuilding thousands of child modifiers for nothing. |
-| `modifier_coalesce` | An AI country whose modifiers are marked dirty many times in a day is rebuilt once. | One rebuild instead of dozens. |
-| `colony_monthly_batch` | During a colony's monthly update, its modifier refreshes are held and made once at the end. | The monthly colony pass stops refreshing the same colony again and again. |
-| `flag_simd` | Flag checks scan eight ids per step. | Flags are everywhere in scripts; a pure saving. |
-| `modifier_scan` | Looking up a modifier's value on a ship, planet, pop or country checks four modifiers per step instead of one, with the same answer. | Heavily modded games carry long modifier lists, and fleet upkeep alone looks them up for every ship. |
-| `byte_compare`, `string_equal` | The engine's byte and string comparisons use vectorised code with the same results. | Faster string work everywhere (11 to 41% on string equality). |
-| `resource_scale`, `modifier_scratch`, `task_context` | Small engine helpers re-implemented with the same results and less overhead. | Hot routines called millions of times get cheaper. |
-| `combat_no_copy` | The ship update passes the combat table itself instead of copying it for every ship. | Large battles stop copying arrays per ship. |
-| `combat_skip_empty` | Empty combat entries are not stored. | Less bookkeeping for fleets that are not fighting. |
-| `ship_exp_idle` | The daily experience routine returns at once on days no ship can gain experience. | Exact, and skips a daily pass over every ship. |
-| `logistics_class_cache` | A fleet's logistics class answer is kept for one run of the economy's fleet pass. | Upkeep for large navies costs less. |
-| `path_day_cache`, `path_keep_days` | AI fleet paths are kept for the day, then across days until something on the route changes (borders, hyperlanes, storms, relations). | Pathfinding for AI fleets, a big late-game cost, runs far less often. |
-| `mimalloc_heap` | The game's memory allocator is replaced by mimalloc for new blocks. | A faster, multithread-friendly allocator for the whole engine. |
-| `piece_projects` | **Off by default.** The special projects piece of each AI empire's daily update runs for every empire on the worker threads. | A race with the engine during new games: a situation ended on a worker changes modifiers in a set the engine writes from other threads, and under the Windows heap new games crashed with heap corruption. |
-| `research_split` | **Off by default.** On the one day a month the game computes research, the AI empires' research speed is computed for all of them at once, on the worker threads. | No measurable gain: the game does this work only once a month. |
-| `piece_diplomacy` | **Off by default.** The diplomacy piece of each AI empire's daily update runs for every empire on the worker threads. | Unproven against a race with the engine (federation law votes reach the same engine path as the projects piece), for no measurable gain. |
-| `save_fast_writer`, `save_fast_format` | Save text and numbers are written by direct code instead of the generic runtime routines; the save is byte for byte the same. | Faster saves and autosaves. |
-| `define_tuning` | Three engine settings get cheaper values in memory: how often triggered modifiers update, how often automated fleets search, and how readily pops change jobs. A mod that sets them keeps its values. | Less periodic work, with no file changed. |
+| Feature | What changes |
+|---|---|
+| `modifier_scan` | Looking up a modifier's value checks four modifiers per step instead of one. |
+| `flag_simd` | Flag checks scan eight flags per step. |
+| `byte_compare`, `string_equal` | Byte and string comparisons use vectorised code. |
+| `resource_scale`, `modifier_scratch`, `task_context` | Small engine helpers called millions of times re-implemented with less overhead. |
+| `isqrt_exact` | Integer square roots (ship movement above all) use the processor's square root instead of a loop of divisions. Needs SSE4.1. |
+| `fixed_sine`, `strike_angle_wrap` | The strike craft's angle maths uses multiplications in place of slow divisions and loops. |
+| `resource_table_memo` | Ship upkeep tables reuse their result when every input repeats (ships of one design in one fleet). |
+| `combat_no_copy`, `combat_skip_empty`, `combat_map_lean` | The ship update stops copying the combat table per ship, storing empty combat entries and looking up fleets that cannot be there. |
+| `ship_exp_idle` | The daily experience routine returns at once on days no ship can gain experience. |
+| `logistics_class_cache` | A fleet's logistics class is kept for one run of the economy's fleet pass. |
+| `modifier_cascade_gate`, `modifier_coalesce`, `colony_monthly_batch` | Modifiers are rebuilt once instead of many times: children only when the parent changed, an AI empire once a day, a colony once per monthly update. |
+| `mimalloc_heap` | New memory comes from the mimalloc allocator, faster with many threads. |
+| `save_fast_writer`, `save_fast_format` | Save text and numbers are written by direct code; the save is byte for byte the same. |
+| `fleet_prefetch`, `micro_prefetch`, `daily_ship_prefetch`, `strike_craft_prefetch` | The serial fleet, ship and strike craft loops ask for the memory of the next items a few items ahead, so they wait less. |
+| `spam_guard` | An engine operation that repeats far beyond its normal rate without getting anywhere is cut to the fewest passes a day that keep it working: the ethics repair loop some mods make spin, and the engine's retry loops for names and traits. Each one is named in `stellaris_mt.log`. |
 
 ### A lighter interface
 
-| Setting | What it changes | How it helps |
-|---|---|---|
-| `tick_batch` | At the fastest speed, each frame runs the game ticks up to the next AI or day tick instead of two. | More simulation per frame. |
-| `render_cap` | While the game runs, the screen redraws at most 10 times a second. Paused it draws at full speed. | More of each second goes to the simulation. |
-| `galaxy_offscreen_skip` | Systems outside the visible part of the galaxy map are not prepared until you scroll to them. | Big galaxies cost less to draw. |
-| `tooltip_cache` | A tooltip's text is kept while nothing it shows could have changed. | Hovering stops rebuilding tooltips every frame. |
-| `cursor_path_cache`, `cursor_eta_throttle`, `route_line_throttle` | The cursor's "can move there" check, its travel-time path and your fleets' route lines are refreshed a few times a second instead of every frame. | Moving the mouse over the map stops costing pathfinding work. |
-| `fleet_power_cache`, `fleet_upgrade_cache`, `fleet_reinforce_throttle` | Fleet power in the interface, and the fleet window's upgrade and reinforcement panels, refresh once a second. | The fleet manager stops recomputing every fleet every frame. |
+| Feature | What changes |
+|---|---|
+| `tick_batch` | At the fastest speed each frame runs more game ticks. |
+| `render_cap` | While the game runs, the map redraws at most 10 times a second. |
+| `galaxy_offscreen_skip` | Systems outside the visible part of the galaxy map are not prepared until you scroll to them. |
+| `tooltip_cache` | A tooltip's text is kept for a quarter of a second while nothing it shows could have changed. |
+| `cursor_path_cache`, `cursor_eta_throttle`, `route_line_throttle` | The cursor's "can move there" check, its travel time and your fleets' route lines refresh a few times a second instead of every frame. |
+| `fleet_power_cache`, `fleet_upgrade_cache`, `fleet_reinforce_throttle` | Fleet power in the interface, and the fleet window's upgrade and reinforcement panels, refresh once a second. |
+| `asset_read_ahead` | Textures the game loaded during earlier sessions are read again at the next start, on a background thread, so loading them later comes from memory. |
 
 ### AI and engine fixes
 
-| Setting | What it changes |
+| Feature | What changes |
 |---|---|
 | `ai_colony_ships`, `ai_construction_ships` | Idle colony ships no longer stop the AI building more, and idle construction ships search wider for work. |
 | `ai_boss_threat_floor` | The AI counts a hostile boss at least at its real fleet power. |
-| `ai_opportunist_wars`, `ai_war_plan_check`, `ai_war_distance` | The AI weighs opportunist wars correctly, scores 0 for wars the rules forbid it to declare, and judges distant war targets by the jumps beyond its range. |
+| `ai_opportunist_wars`, `ai_war_plan_check`, `ai_war_distance` | The AI weighs opportunist wars correctly, gives no score to wars the rules forbid it to declare, and judges distant war targets by the jumps beyond its range. |
 | `ai_build_plan_keep`, `ai_build_plan_skip` | The AI's build plan lasts the month, and it passes over items it cannot order instead of stopping. |
 | `ai_survey_monthly` | AI science ships retry systems they could not survey every month instead of once a year. |
 | `numeric_resource_amount` | Resource totals above 2,147,483,647 no longer wrap round to negative. |
-| `asset_read_ahead` | The textures the game loaded on demand in earlier sessions (ships, planets, portraits, effects) are read again at the next start on a background thread, so loading them later comes from memory instead of the disk. At most 2 GB per start. Pictures are the game's own, unchanged. Each minute, `stellaris_mt.log` gets a line with the time spent loading textures on the main thread. |
-| `resource_table_memo` | Each ship's upkeep and second resource tables remember the step that applies their economic category's modifiers, when the inputs repeat (ships of one design in one fleet). Every input is compared in full, and a ship that carries a modifier one of its category's triggered modifiers waits for always runs the engine, so the numbers are the engine's. |
-| `isqrt_exact` | The engine's integer square roots (ship movement above all) use the processor's square root instead of a loop of 64-bit divisions. The result is bit for bit the same, so nothing in the game changes. Needs SSE4.1. |
-| `map_end_guard` | Before an engine task walks its small id sets, a set whose end marker was overwritten gets it back, so the walk cannot run past the set (a crash in new modded games). Each repair is logged. |
-| `fleet_ceiling` | No country (an AI empire, you, a Fallen Empire, a crisis, anyone) can start a new warship once it uses 4,000 naval capacity or more. Ships it already has stay; science, construction and colony ships are never stopped. Set the number, or 0 for off, under `[fleet_ceiling]` in `stellaris_mt.ini`. Mods that hand the AI huge economies (for example a mod's "hard" AI difficulty) can otherwise build fleets that cost several seconds a month. In games without such a mod no country reaches it. |
+| `map_end_guard` | A crash in new modded games, where an engine task walks past the end of a damaged set, is prevented; each repair is logged. |
+| `fleet_ceiling`, `define_tuning` | The fleet ceiling and the three cheaper engine settings (What you might notice, above). |
 
-### Finding the slow mod
+## Limits
 
-| Setting | What it does |
-|---|---|
-| `script_watch` | Counts every event's trigger checks and runs, and their time, and writes the costliest per game day to `stellaris_mt_script.log`, each with its mod and Workshop id. It only watches; 15 to 30 ns per event call. It reads, never writes, the playset's event files once at start-up to name the mods. |
+- **Single player only.** Multiplayer needs every player to compute exactly the same game, which the AI features
+  deliberately do not.
+- **Stellaris 4.6.1 and 4.6.0 only.** A new game version needs its engine routines found and reviewed again; until a
+  release for it comes out, the extension stays off on it (The launch warning, above).
 
 ## Building from source
 
@@ -211,16 +264,17 @@ Windows, with the project's pinned toolchain:
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1     # the compiler and Python environment
 powershell -ExecutionPolicy Bypass -File tools\build.ps1 -OutputDirectory build-merged
-powershell -ExecutionPolicy Bypass -File tools\test.ps1 -BuildId 4_6_0_6b23d65a -BuildDirectory build-merged -FixtureDirectory research\private\4_6_0_6b23d65a
+powershell -ExecutionPolicy Bypass -File tools\test.ps1 -BuildId 4_6_1_9b78ebc2 -BuildDirectory build-merged -FixtureDirectory research\private\4_6_1_9b78ebc2
 powershell -ExecutionPolicy Bypass -File tools\package_release.ps1 -BuildDirectory build-merged
 ```
 
-The tests read fixtures extracted from your own copy of the game (`tools/extract_*.py`); no game file is in this
-repository. `TESTING.md` explains every test, `PROFILING.md` the measuring kit, `VERSION_MAINTENANCE.md` how a new
-game version is supported, and `research/` holds the evidence behind each feature.
+The tests read fixtures extracted from your own copy of the game (`tools/extract_*.py` and each feature's tool); no game
+file is in this repository. `TESTING.md` explains the tests, `PROFILING.md` the measuring kit, `docs/UPDATING.md` how a
+new game version is supported, `docs/VERSIONING.md` the version history, and `research/` holds the evidence behind each
+feature.
 
 **Maintaining it:** [docs/MAINTENANCE.md](docs/MAINTENANCE.md) is the runbook for after a release: porting to a new
-Stellaris build, triaging a player's logs, cutting a patch release, and which features need an A/B test before they change.
+Stellaris build, triaging a player's logs ([docs/TRIAGE.md](docs/TRIAGE.md)), and cutting a patch release.
 
 ## Credits
 

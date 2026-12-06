@@ -1,5 +1,13 @@
 # Launch draft (not linked; not the live README)
 
+> **Status, 2026-12-06: superseded for the stable release.** The stable release is 1.4.9, and its player pages are
+> `README.md` and `RELEASE_README.md`: the benchmark (299.2 ms a game day against vanilla's 681.5, 2.28x), install,
+> update, uninstall, the launch warning, reporting, and the fixed set of 82 features with no settings file. The
+> numbers below are the 1.4 draft's and are out of date; so is everything that mentions `stellaris_mt.ini`, which the
+> stable release does not read. Answered since: problems are reported on the project's GitHub Issues. Still open for
+> the owner: the announcement (section 3) at 1.4.9's numbers, the download link, Ironman and achievements, and the
+> update promise after a Stellaris patch.
+
 A draft of the player-facing pages for the first public release on Stellaris 4.6.1. Each number names the note it
 comes from. **TODO** marks what is not measured or not known yet; nothing here may be published while a TODO stands
 in its section.
