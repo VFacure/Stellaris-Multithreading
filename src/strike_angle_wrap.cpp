@@ -42,8 +42,10 @@ ActivityCounter activity{"strike_angle_wrap", Feature2::strike_angle_wrap,
 }
 
 bool strike_angle_wrap_matches(const unsigned char* base, const StrikeAngleWrapLayout& l) noexcept {
-    return l.body.size && expected_code(base + l.body.rva, l.body.size, l.body.sha256) && l.site >= l.body.rva &&
-           l.site + strike_angle_wrap_length <= l.body.rva + l.body.size &&
+    // The body is checked beneath this DLL's own patches (code_patch.hpp): isqrt_exact rewrites a square root loop in
+    // it (4.6.1 0x91b8f0, 4.6.0 0x91a300) and installs first. The site itself must hold the engine's loops.
+    return l.body.size && reviewed_beneath_our_patches(base + l.body.rva, l.body.size, l.body.sha256) &&
+           l.site >= l.body.rva && l.site + strike_angle_wrap_length <= l.body.rva + l.body.size &&
            std::memcmp(base + l.site, l.original, strike_angle_wrap_length) == 0;
 }
 

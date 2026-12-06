@@ -29,7 +29,8 @@
 namespace smt {
 // The replacement written over the loops (exposed for the tests).
 extern const std::uint8_t strike_angle_wrap_code[strike_angle_wrap_length];
-// True when the per-craft body holds its reviewed bytes and the site its reviewed original bytes.
+// True when the per-craft body holds its reviewed bytes beneath this DLL's own patches (the square root's jump in it,
+// isqrt_exact) and the site its reviewed original bytes.
 bool strike_angle_wrap_matches(const unsigned char* base, const StrikeAngleWrapLayout& layout) noexcept;
 // The site's before and after images, for apply_live_patches; false when the site does not match. Keeps the patch for
 // the activity line (in place or not).

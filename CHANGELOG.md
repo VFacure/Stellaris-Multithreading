@@ -79,6 +79,12 @@ All three are exact: the numbers are the engine's.
   code side by side on every value within four turns of zero, at every turn boundary up to 2,000 turns and on millions
   of random values. It starts off until its first bench; `strike_angle_wrap = on` under `[features]` turns it on.
 
+- **`strike_angle_wrap = on` no longer stops the whole extension.** Its install checked the strike craft body against
+  the reviewed bytes after `isqrt_exact` had already rewritten a square root loop inside that body, found it changed,
+  and the extension started with nothing on (status 4, hook error). The check now reads the body beneath the
+  extension's own patches, as the subsystem clock does, and the feature's test writes the square root's jump into
+  the body first, as the game has it.
+
 - **The micro update's two fleet loops ask for each fleet's memory ahead (`fleet_prefetch`, on by default).** Ten
   times a game day, the movement loop and the loop that steps every fleet visit each of the 2,634 fleets of the
   canon late-game save in turn on the main thread, and mostly wait for its memory: about 5 ms of the day in the

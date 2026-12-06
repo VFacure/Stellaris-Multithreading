@@ -5,7 +5,8 @@
 // of zero, both sides of every turn's boundary up to 2,000 turns, and random differences up to a million turns. Where
 // the engine's loop would take too many turns to run (the 64-bit edges), the replacement is compared with the loops'
 // arithmetic in 128 bits, a reference that itself equals the loop on every input above. Then the patch is written into
-// a fake image that holds the strike craft body (the fixture), checked, and put back.
+// a fake image that holds the strike craft body (the fixture) with the square root's jump inside it, as isqrt_exact
+// leaves it in the game before this feature installs, checked, and put back.
 // Usage: strike_angle_wrap_test.exe <build-id> <strike_angle_wrap.bin>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -137,6 +138,31 @@ int main(int argc, char** argv) {
     check(image != nullptr, "the fake image");
     std::memcpy(image + rva, body.data(), body.size());
     check(smt::strike_angle_wrap_matches(image, L), "the fake image holds the reviewed body and site");
+    // In the game, isqrt_exact installs first and writes its jump (jmp rel32 ; nop) over a square root loop inside this
+    // body, so the body is checked beneath this DLL's own patches. The same jump, written here first and kept until the
+    // end, as the game has it. (Without it this test once passed while the game refused the feature.)
+    struct Jump { std::uint8_t original[6], patched[6]; };
+    std::vector<Jump> jumps;
+    std::vector<std::uintptr_t> loops;
+    for (std::size_t i = 0; i < build->isqrt_exact.count; ++i) {
+        const smt::IsqrtSite& s = build->isqrt_exact.sites[i];
+        if (s.routine.rva != L.body.rva) continue;
+        Jump j{};
+        std::memcpy(j.original, image + s.loop, 6);
+        const auto rel =   // anywhere in the image: never run here
+            static_cast<std::int32_t>(static_cast<std::int64_t>(L.body.rva) - static_cast<std::int64_t>(s.loop + 5));
+        j.patched[0] = 0xe9;
+        std::memcpy(j.patched + 1, &rel, 4);
+        j.patched[5] = 0x90;
+        jumps.push_back(j);
+        loops.push_back(s.loop);
+    }
+    check(!jumps.empty(), "the build has a square root loop inside the body");
+    std::vector<smt::LivePatch> isqrt_jumps;
+    for (std::size_t k = 0; k < jumps.size(); ++k)
+        isqrt_jumps.push_back(smt::LivePatch{image + loops[k], 6, jumps[k].original, jumps[k].patched});
+    check(smt::apply_live_patches(isqrt_jumps.data(), isqrt_jumps.size()), "write the square root's jump inside the body");
+    check(smt::strike_angle_wrap_matches(image, L), "the body is the reviewed one beneath the square root's jump");
     smt::LivePatch patch{};
     check(smt::prepare_strike_angle_wrap(image, L, patch), "prepare the patch");
     check(smt::apply_live_patches(&patch, 1), "write the patch");
@@ -152,6 +178,13 @@ int main(int argc, char** argv) {
     image[rva] ^= 1;
     check(!smt::strike_angle_wrap_matches(image, L) && !smt::prepare_strike_angle_wrap(image, L, patch),
           "a body changed outside the site is refused");
+    image[rva] ^= 1;
+    image[loops[0] + 1] ^= 1;
+    check(!smt::strike_angle_wrap_matches(image, L) && !smt::prepare_strike_angle_wrap(image, L, patch),
+          "a jump of ours that no longer holds what this DLL wrote is refused");
+    image[loops[0] + 1] ^= 1;
+    check(smt::apply_live_patches(isqrt_jumps.data(), isqrt_jumps.size(), true) && smt::strike_angle_wrap_matches(image, L),
+          "the square root's jump put back, the body is the engine's again");
     std::printf("PASS strike_angle_wrap: %llu inputs equal; the patch written, checked and put back; game was not launched\n",
                 static_cast<unsigned long long>(compared));
     return 0;
