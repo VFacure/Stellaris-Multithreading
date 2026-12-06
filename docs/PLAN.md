@@ -7,7 +7,8 @@ numbers change the order, change the order here and say why.
 ## The finish line (2026-12-05)
 - **Target for 1.0:** 2.5x vanilla on the canon save (about 272 ms per game day) or 500% whole-process CPU, whichever
   comes first. Today: 1.96x and 406%.
-- **When reached:** one full run of that build from the game's first year to the last year our benches cover; then the
+- **When reached:** finish and bench every feature still planned; the best build after the last one is the stable
+  version. If the bar is never reached, keep finding features. Then one full run of the stable version from the game's first year to the last year our benches cover; then the
   stable release on GitHub; then maintainability first (docs, inline comments, future-proofing for game updates).
 
 ## Where we stand (2026-12-05)

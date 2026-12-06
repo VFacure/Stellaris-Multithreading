@@ -25,9 +25,11 @@ offload rules are in `docs/PLAN.md`.
      fleets coming into view, and on switching between system, planet and galaxy views.
 
 ## The finish line for 1.0 (2026-12-05)
-- **1.0 is reached at 2.5x vanilla on the late game, or at 500% whole-process CPU on the canon save, whichever comes
-  first.** Until then: as many short benches as the work needs, and as many pathways tried as we can.
-- **Then one full run of that build**, the stable version: a whole game from its first year to the last year our
+- **The bar for 1.0 is 2.5x vanilla on the late game, or 500% whole-process CPU on the canon save, whichever comes
+  first.** Reaching it does not end the work: every feature already planned at that point is still built and benched,
+  to see how much further it goes, and the best build after the last of them is the stable version. If we never reach
+  the bar, we keep finding new features until we do. Until then: as many short benches and pathways as the work needs.
+- **Then one full run of the stable version:** a whole game from its first year to the last year our
   benches cover, timing every year, to see that it runs to the end and how long it takes. It starts without asking.
 - **Then the stable release**: published on GitHub for each version and hash we support (see *All or nothing*).
 - **Then maintainability comes first:** documentation, inline comments where the engine surgery is not obvious, and
