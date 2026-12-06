@@ -14,6 +14,11 @@ const BuildAdapter* find_build_id(const char* id) noexcept {
         if(std::strcmp(build->id,id)==0) return build;
     return nullptr;
 }
+FeatureSet release_feature_set() noexcept {
+    FeatureSet set{};
+    for(const auto* build:supported_builds) set|=FeatureSet{build->stable_features,build->stable_features2};
+    return set;
+}
 bool routine_matches(const Routine& routine,const void* code,std::size_t available) noexcept {
     char hash[65];
     return routine.size && routine.size<=available && sha256_memory(code,routine.size,hash) &&

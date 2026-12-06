@@ -136,4 +136,29 @@ std::uint32_t report_start_failure(std::uint32_t status, int source_line) noexce
 }
 
 const char* last_start_report() noexcept { return report; }
+
+bool start_report_armed(const char*& build_id, FeatureSet& requested) noexcept {
+    build_id = build;
+    requested = asked;
+    return build != nullptr;
+}
+
+bool last_start_note(StartNote& out) noexcept {
+    out = StartNote{};
+    if (!last.set) return false;
+    copy(out.what, sizeof out.what, last.what);
+    copy(out.reason, sizeof out.reason, last.reason);
+    const auto at = reinterpret_cast<std::uintptr_t>(last.address);
+    const auto base = reinterpret_cast<std::uintptr_t>(image);
+    if (!last.address || !image || at < base || at - base >= image_bytes) return true;
+    out.rva = static_cast<std::uint32_t>(at - base);
+    for (const BuildSpans& b : feature_spans) {
+        if (!build || std::strcmp(b.build_id, build) != 0) continue;
+        for (std::size_t i = 0; i < b.count; ++i) {
+            const FeatureSpan& s = b.spans[i];
+            if (out.rva >= s.rva && out.rva - s.rva < s.size) out.features |= FeatureSet{s.first, s.second};
+        }
+    }
+    return true;
+}
 }

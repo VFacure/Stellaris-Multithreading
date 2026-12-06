@@ -31,7 +31,9 @@
 #include "settings_file.hpp"
 #include "smt_api.hpp"
 #include "start_report.hpp"
+#include "loader/start_text.hpp"
 #include <algorithm>
+#include <memory>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -192,7 +194,7 @@ void map_image(const std::vector<unsigned char>& file, const smt::BuildAdapter& 
 
 // The files of a game folder the DLL reads or writes, cleared before each run.
 const wchar_t* const folder_files[] = {L"stellaris_mt.dll", L"stellaris_mt.ini", L"stellaris_mt.log", L"stellaris_mt_clock.csv",
-                                       L"stellaris_mt_script.log", L"stellaris_mt_assets.txt"};
+                                       L"stellaris_mt_script.log", L"stellaris_mt_assets.txt", L"stellaris_mt_start.txt"};
 }
 
 int wmain(int argc, wchar_t** argv) {
@@ -315,6 +317,59 @@ int wmain(int argc, wchar_t** argv) {
     std::printf("--- stellaris_mt.log\n%s--- end of the log\n", lines.c_str());
     std::printf("status %lu (%s)\n", status, smt::start_status_name(status));
     const bool failed_line = lines.find("start-up failed") != std::string::npos;
+
+    // The start report (SMT_LocateReport) and its text, written as the loader writes stellaris_mt_start.txt for a
+    // player: every requested feature located by the manifest and injected, ON; with --clash, combat_skip_empty not
+    // located at its changed routine (bytes differ), every other feature not checked, OFF.
+    using Locate = DWORD(WINAPI*)(void*);
+    const auto locate = reinterpret_cast<Locate>(reinterpret_cast<void*>(GetProcAddress(dll, "SMT_LocateReport")));
+    check(locate != nullptr, "the DLL exports SMT_LocateReport");
+    auto report = std::make_unique<smt::StartReport>();
+    report->status = status;
+    check(locate(report.get()) == smt::ok, "the DLL fills the start report");
+    std::size_t listed = 0;
+    for (const auto& feature : smt::feature_names) listed += (feature.bit & requested) ? 1u : 0u;
+    check(report->known_build == 1 && std::strcmp(report->build, build->id) == 0 &&
+              std::strcmp(report->exe_sha256, build->executable_sha256) == 0 && std::strlen(report->dll_sha256) == 64,
+          "the report names the build, its executable's hash and the DLL's hash");
+    check(report->rows == listed, "the report lists every requested feature");
+    smt::StartFacts facts;
+    facts.mod_version = "(start_all_test)";
+    facts.game_version = build->game_label;
+    facts.when = "(start_all_test)";
+    facts.status = status;
+    facts.status_name = smt::start_status_name(status);
+    facts.report = report.get();
+    const std::string report_text = smt::start_text(facts);
+    {
+        FILE* out = _wfopen((folder + L"stellaris_mt_start.txt").c_str(), L"wb");
+        check(out != nullptr && std::fwrite(report_text.data(), 1, report_text.size(), out) == report_text.size() && std::fclose(out) == 0,
+              "write stellaris_mt_start.txt");
+    }
+    std::printf("--- stellaris_mt_start.txt\n%s--- end of the report\n", report_text.c_str());
+    if (!clash) {
+        bool all = true;
+        for (std::uint32_t i = 0; i < report->rows; ++i)
+            all = all && report->row[i].how == smt::LocateHow::manifest && report->row[i].injected == 1;
+        check(all && report->on == 1, "every feature located by its manifest and injected, and the report says ON");
+        check(report_text.find("Verdict:  ON. All ") != std::string::npos && report_text.find("issues/new") == std::string::npos,
+              "the text says ON and asks nothing");
+    } else {
+        std::size_t not_located = 0, not_checked = 0;
+        const smt::FeatureLocation* failed = nullptr;
+        for (std::uint32_t i = 0; i < report->rows; ++i) {
+            const smt::FeatureLocation& row = report->row[i];
+            if (row.how == smt::LocateHow::not_located) { ++not_located; failed = &row; }
+            not_checked += row.how == smt::LocateHow::not_checked ? 1u : 0u;
+        }
+        check(not_located == 1 && failed && std::strcmp(failed->name, "combat_skip_empty") == 0 &&
+                  failed->kind == smt::LocateKind::bytes_differ && failed->routine_rva == clash_rva,
+              "exactly combat_skip_empty is not located, at its changed routine, its bytes differing");
+        check(not_checked + 1 == report->rows && report->on == 0, "every other feature is not checked, and the report says OFF");
+        check(report_text.find("  OFF  combat_skip_empty") != std::string::npos &&
+                  report_text.find("issues/new?template=bug_report.yml") != std::string::npos,
+              "the text names the feature and asks for a bug report");
+    }
     if (!clash) {
         check(status == smt::ok, "every feature of the settings starts at once");
         check(!failed_line, "the log holds no start-up failure");

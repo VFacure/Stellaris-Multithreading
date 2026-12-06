@@ -911,6 +911,8 @@ struct BuildAdapter {
 const BuildAdapter* find_build(const char* executable_sha256) noexcept;
 // The adapter with this build id, or nullptr.
 const BuildAdapter* find_build_id(const char* id) noexcept;
+// Every supported build's stable set together: what a start report lists on a build no manifest covers.
+FeatureSet release_feature_set() noexcept;
 // The stable start's refusal before it starts anything (SMT_InitializeStable): an unknown build, or one whose manifest
 // fixes no stable set (a game version without a stable release), is unsupported_build, so the player's warning says the
 // game version is not supported. ok means the stable start goes on.

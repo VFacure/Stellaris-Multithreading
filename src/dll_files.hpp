@@ -11,6 +11,9 @@ void append_dll_log(const char* line) noexcept;
 // The same for another log file beside this DLL (the script watch's stellaris_mt_script.log).
 void append_dll_file_line(const wchar_t* file_name, const char* line) noexcept;
 
+// The full path of `file_name` in this DLL's folder (260 characters at most). False when it does not fit.
+bool dll_file_path(const wchar_t* file_name, wchar_t (&path)[260]) noexcept;
+
 // Reads stellaris_mt.ini beside this DLL into `text`. False when it is missing, unreadable or larger than 64 KB, and
 // always after ignore_dll_settings: the stable start reads no settings file, so every section keeps its defaults.
 bool read_dll_settings(std::string& text) noexcept;

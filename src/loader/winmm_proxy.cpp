@@ -32,9 +32,12 @@
 #include "smt_api.hpp"
 #include "settings_file.hpp"
 #include "game_start.hpp"
+#include "loader/start_text.hpp"
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <memory>
+#include <new>
 #include <string>
 
 #define SMT_STRINGIZE2(x) #x
@@ -46,9 +49,10 @@
 namespace {
 constexpr char loader_version[]=SMT_STRINGIZE(SMT_VERSION);
 constexpr std::size_t jump_size=smt::game_start_jump_size;  // jmp qword ptr [rip+0] ; dq target
-#ifndef SMT_STABLE
-constexpr DWORD max_settings_bytes=65536;
-#endif
+// The start report beside the game (start_text.hpp), its name in one place.
+constexpr wchar_t start_report_name[]=L"stellaris_mt_start.txt";
+// The settings file and the game's launcher-settings.json are read whole, up to this size.
+constexpr DWORD max_small_file_bytes=65536;
 // WinMain(HINSTANCE, HINSTANCE, LPSTR, int): four register arguments, an int result. game_main forwards all four
 // registers unchanged, whatever their types.
 using GameMain=std::uintptr_t (*)(std::uintptr_t,std::uintptr_t,std::uintptr_t,std::uintptr_t);
@@ -175,12 +179,13 @@ const char* player_reason(DWORD status) {
     }
 }
 
-#ifndef SMT_STABLE
-bool read_settings(const std::wstring& path, std::string& text, DWORD& error) {
-    HANDLE file=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+// Reads a small file whole (the settings file, the game's launcher-settings.json).
+bool read_small_file(const std::wstring& path, std::string& text, DWORD& error) {
+    HANDLE file=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,
+                            FILE_ATTRIBUTE_NORMAL,nullptr);
     if(file==INVALID_HANDLE_VALUE) { error=GetLastError(); return false; }
     LARGE_INTEGER size{};
-    bool ok=GetFileSizeEx(file,&size) && size.QuadPart<=max_settings_bytes;
+    bool ok=GetFileSizeEx(file,&size) && size.QuadPart<=max_small_file_bytes;
     if(ok) {
         text.resize(static_cast<std::size_t>(size.QuadPart));
         DWORD got=0;
@@ -190,9 +195,36 @@ bool read_settings(const std::wstring& path, std::string& text, DWORD& error) {
     CloseHandle(file);
     return ok;
 }
-#endif
 
-void start_extension(const std::wstring& folder, Log& log) {
+// The game's own version string ("Corona Borealis v4.6.1 (25d2)"): the "version" value of launcher-settings.json beside
+// the game, which the game's launcher shows. Empty when the file or the value is missing.
+std::string game_version(const std::wstring& folder) {
+    std::string text;
+    DWORD error=0;
+    if(!read_small_file(folder+L"launcher-settings.json",text,error)) return {};
+    const char key[]="\"version\"";
+    const std::size_t at=text.find(key);
+    if(at==std::string::npos) return {};
+    std::size_t i=text.find_first_not_of(" \t\r\n",at+sizeof(key)-1);
+    if(i==std::string::npos || text[i]!=':') return {};
+    i=text.find_first_not_of(" \t\r\n",i+1);
+    if(i==std::string::npos || text[i]!='"') return {};
+    const std::size_t end=text.find('"',i+1);
+    if(end==std::string::npos || end-i-1>96) return {};
+    return text.substr(i+1,end-i-1);
+}
+
+// How a start ended, for the start report: the DLL when it was loaded and is this loader's version, the status its start
+// returned, or the reason the start stopped before it could run.
+struct StartOutcome {
+    HMODULE extension=nullptr;
+    bool ran=false;
+    DWORD status=0;
+    const char* stopped=nullptr;
+    bool start_not_found=false;  // the game's WinMain could not be found (process_attach)
+};
+
+void start_extension(const std::wstring& folder, Log& log, StartOutcome& outcome) {
     const std::wstring game=module_path(nullptr);
     log.line("Stellaris Multithreading loader %s",loader_version);
     log.line("game: %s",utf8(game).c_str());
@@ -201,15 +233,15 @@ void start_extension(const std::wstring& folder, Log& log) {
 #else
     std::string text;
     DWORD error=0;
-    if(!read_settings(folder+L"stellaris_mt.ini",text,error)) {
+    if(!read_small_file(folder+L"stellaris_mt.ini",text,error)) {
         log.line("settings: stellaris_mt.ini cannot be read (error %lu); nothing started",error);
-        warn_player("its settings file, stellaris_mt.ini, cannot be read");
+        warn_player(outcome.stopped="its settings file, stellaris_mt.ini, cannot be read");
         return;
     }
     const auto settings=smt::parse_settings(text);
     if(!settings.valid) {
         log.line("settings: stellaris_mt.ini line %zu: %s; nothing started",settings.error_line,settings.error.c_str());
-        warn_player("its settings file, stellaris_mt.ini, is not valid");
+        warn_player(outcome.stopped="its settings file, stellaris_mt.ini, is not valid");
         return;
     }
     const smt::FeatureSet started=smt::started_features(settings);
@@ -220,14 +252,14 @@ void start_extension(const std::wstring& folder, Log& log) {
     HMODULE extension=LoadLibraryExW(path.c_str(),nullptr,LOAD_WITH_ALTERED_SEARCH_PATH);
     if(!extension) {
         log.line("extension: stellaris_mt.dll cannot be loaded (error %lu); nothing started",GetLastError());
-        warn_player("stellaris_mt.dll cannot be loaded");
+        warn_player(outcome.stopped="stellaris_mt.dll cannot be loaded");
         return;
     }
     const auto version=reinterpret_cast<VersionQuery>(reinterpret_cast<void*>(GetProcAddress(extension,"SMT_Version")));
     const char* found=version?version():nullptr;
     if(!found || std::strcmp(found,loader_version)!=0) {
         log.line("extension: stellaris_mt.dll is version %s, the loader is %s; nothing started",found?found:"(none)",loader_version);
-        warn_player("stellaris_mt.dll and winmm.dll come from different versions");
+        warn_player(outcome.stopped="stellaris_mt.dll and winmm.dll come from different versions");
         FreeLibrary(extension);
         return;
     }
@@ -239,7 +271,7 @@ void start_extension(const std::wstring& folder, Log& log) {
     const auto start=reinterpret_cast<Exported>(reinterpret_cast<void*>(GetProcAddress(extension,entry)));
     if(!start) {
         log.line("extension: %s is missing; nothing started",entry);
-        warn_player("stellaris_mt.dll is not complete");
+        warn_player(outcome.stopped="stellaris_mt.dll is not complete");
         FreeLibrary(extension);
         return;
     }
@@ -252,6 +284,9 @@ void start_extension(const std::wstring& folder, Log& log) {
     config.features2=started.second;
     const DWORD status=start(&config);
 #endif
+    outcome.extension=extension;
+    outcome.ran=true;
+    outcome.status=status;
     std::uint64_t active=0,active2=0;
     if(const auto query=reinterpret_cast<Exported>(reinterpret_cast<void*>(GetProcAddress(extension,"SMT_ActiveFeatures"))))
         query(&active);
@@ -268,8 +303,103 @@ void start_extension(const std::wstring& folder, Log& log) {
             off=turn_off(nullptr);
         log.line("extension: fewer features started than were asked for; everything turned off (%s)",off?"done":"not confirmed");
         warn_player(player_reason(smt::incomplete_feature_set));
+        outcome.status=smt::incomplete_feature_set;
     }
 #endif
+}
+
+// SMT_NO_CONSOLE (any value but 0): every automated run of ours (the suites, the benches, the agents' runs) sets it, and
+// the start-up console stays closed; the report file is still written.
+bool console_suppressed() {
+    wchar_t value[8]{};
+    const DWORD n=GetEnvironmentVariableW(L"SMT_NO_CONSOLE",value,8);
+    return n>0 && n<8 && !(n==1 && value[0]==L'0');
+}
+
+// The start-up console: the start report in a console window of its own process (cmd.exe in the classic console host,
+// started from the game folder), never a console of the game's, so closing it cannot close or stall the game, and the
+// game never waits on it. It opens before the game's window exists and without taking the focus (SW_SHOWNOACTIVATE).
+// SMT_CONSOLE_FILE (the loader test's): the console's command line goes to that file, and no window opens.
+void show_console(const std::wstring& folder) {
+    if(console_suppressed()) return;
+    wchar_t system[MAX_PATH];
+    const UINT n=GetSystemDirectoryW(system,MAX_PATH);
+    if(!n || n>=MAX_PATH) return;
+    const std::wstring host=std::wstring(system)+L"\\conhost.exe";
+    const std::wstring shell=std::wstring(system)+L"\\cmd.exe";
+    const std::wstring script=L"\""+shell+L"\" /d /c \"title Stellaris Multithreading start report & type "+
+        std::wstring(start_report_name)+
+        L" & echo. & echo This window only shows the report. Closing it does not close the game. & pause\"";
+    std::wstring command=L"\""+host+L"\" "+script;
+    std::wstring dry_run(1024,L'\0');
+    const DWORD dry=GetEnvironmentVariableW(L"SMT_CONSOLE_FILE",dry_run.data(),static_cast<DWORD>(dry_run.size()));
+    if(dry && dry<dry_run.size()) {
+        dry_run.resize(dry);
+        Log record(dry_run);
+        record.line("%s",utf8(command).c_str());
+        record.line("folder=%s show=%d",utf8(folder).c_str(),SW_SHOWNOACTIVATE);
+        return;
+    }
+    STARTUPINFOW startup{};
+    startup.cb=sizeof startup;
+    startup.dwFlags=STARTF_USESHOWWINDOW;
+    startup.wShowWindow=SW_SHOWNOACTIVATE;
+    PROCESS_INFORMATION process{};
+    // The classic console host first (a terminal set as the default may ignore the show state); else cmd.exe in a new
+    // console of its own.
+    std::wstring fallback=script;
+    if(CreateProcessW(host.c_str(),command.data(),nullptr,nullptr,FALSE,0,nullptr,folder.c_str(),&startup,&process) ||
+       CreateProcessW(shell.c_str(),fallback.data(),nullptr,nullptr,FALSE,CREATE_NEW_CONSOLE,nullptr,folder.c_str(),&startup,
+                      &process)) {
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+    }
+}
+
+// The start report (start_text.hpp): stellaris_mt_start.txt beside the game, at every start, then the console (not under
+// the loader lock: a start whose WinMain was not found reports from DllMain, with the file only). The DLL's part comes
+// from SMT_LocateReport when the start ran; a start that stopped before the DLL names why.
+void report_start(const std::wstring& folder, const StartOutcome& outcome, bool console) {
+    smt::StartFacts facts;
+    facts.mod_version=loader_version;
+#ifdef SMT_STABLE
+    facts.stable=true;
+#endif
+    const std::string version=game_version(folder);
+    facts.game_version=version.c_str();
+    SYSTEMTIME now{};
+    GetLocalTime(&now);
+    char when[32];
+    std::snprintf(when,sizeof when,"%04u-%02u-%02u %02u:%02u",now.wYear,now.wMonth,now.wDay,now.wHour,now.wMinute);
+    facts.when=when;
+    facts.stopped=outcome.stopped;
+    facts.start_not_found=outcome.start_not_found;
+    facts.status=outcome.status;
+    facts.status_name=outcome.ran?status_name(outcome.status):"";
+    // 30 KB: on the heap, not on the game's main thread's stack.
+    std::unique_ptr<smt::StartReport> report;
+    const auto locate=outcome.ran && outcome.extension?
+        reinterpret_cast<Exported>(reinterpret_cast<void*>(GetProcAddress(outcome.extension,"SMT_LocateReport"))):nullptr;
+    if(locate) {
+        report.reset(new(std::nothrow) smt::StartReport);
+        if(report) {
+            report->status=outcome.status;
+            if(locate(report.get())!=smt::ok) report.reset();
+        }
+    }
+    facts.report=report.get();
+    std::string text;
+    try { text=smt::start_text(facts); } catch(...) { return; }
+    {
+        Log file(folder+start_report_name);
+        for(std::size_t at=0;at<text.size();) {
+            std::size_t end=text.find("\r\n",at);
+            if(end==std::string::npos) end=text.size();
+            file.line("%s",text.substr(at,end-at).c_str());
+            at=end+2;
+        }
+    }
+    if(console) show_console(folder);
 }
 
 // The C runtime has started and calls WinMain; the bytes are back before WinMain runs.
@@ -282,8 +412,12 @@ extern "C" std::uintptr_t game_main(std::uintptr_t instance,std::uintptr_t previ
     }
     {
         const auto folder=own_folder();
-        Log log(folder+L"stellaris_mt.log");
-        if(!folder.empty()) start_extension(folder,log);
+        StartOutcome outcome;
+        {
+            Log log(folder+L"stellaris_mt.log");
+            if(!folder.empty()) start_extension(folder,log,outcome);
+        }
+        if(!folder.empty()) report_start(folder,outcome,true);
     }
     return reinterpret_cast<GameMain>(game_main_routine)(instance,previous,command_line,show);
 }
@@ -334,10 +468,18 @@ __attribute__((noinline)) void process_attach(HINSTANCE instance) {
     self=instance;
     DisableThreadLibraryCalls(instance);
     if(main_module_is_game() && !arm_main_hook()) {
-        Log log(own_folder()+L"stellaris_mt.log");
-        log.line("Stellaris Multithreading loader %s: the game's WinMain cannot be found from its entry point; nothing started",
-                 loader_version);
+        const std::wstring folder=own_folder();
+        {
+            Log log(folder+L"stellaris_mt.log");
+            log.line("Stellaris Multithreading loader %s: the game's WinMain cannot be found from its entry point; nothing started",
+                     loader_version);
+        }
         static char reason[]="the game's start could not be found in its executable";
+        // The report file only (file calls and the runtime's text): no console process under the loader lock.
+        StartOutcome outcome;
+        outcome.stopped=reason;
+        outcome.start_not_found=true;
+        if(!folder.empty()) report_start(folder,outcome,false);
         warn_player_soon(reason);
     }
 }

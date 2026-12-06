@@ -10,6 +10,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "dll_files.hpp"
+#include "feature_names.hpp"
 #include "smt_api.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -113,6 +114,32 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_ActiveFeatures(void* mask) {
 extern "C" __declspec(dllexport) DWORD WINAPI SMT_ActiveFeatures2(void* mask) {
     std::memcpy(mask,&state.features2,sizeof(state.features2));
     return state.features2!=0;
+}
+// The start report as the real DLL gives it (smt_api.hpp StartReport): a known stand-in build, one row per feature it
+// was asked for, located by the manifest and injected when the start succeeded.
+extern "C" __declspec(dllexport) DWORD WINAPI SMT_LocateReport(void* parameter) {
+    auto* report=static_cast<smt::StartReport*>(parameter);
+    if(!report || report->magic!=smt::api_magic || report->size!=sizeof(smt::StartReport)) return smt::invalid_config;
+    const std::uint32_t status=report->status;
+    report->rows=0;
+    report->known_build=1;
+    std::snprintf(report->build,sizeof report->build,"stand_in");
+    std::snprintf(report->game_label,sizeof report->game_label,"the loader test's stand-in game");
+    std::memset(report->exe_sha256,'e',64);
+    std::memset(report->dll_sha256,'f',64);
+    bool all=true;
+    for(const auto& feature:smt::feature_names) {
+        if(!((feature.bit.first&state.features) || (feature.bit.second&state.features2)) || report->rows>=smt::start_report_rows) continue;
+        smt::FeatureLocation& row=report->row[report->rows++];
+        std::snprintf(row.name,sizeof row.name,"%.*s",static_cast<int>(feature.name.size()),feature.name.data());
+        row.first=feature.bit.first;
+        row.second=feature.bit.second;
+        row.how=smt::LocateHow::manifest;
+        row.injected=status==smt::ok;
+        all=all && row.injected;
+    }
+    report->on=status==smt::ok && report->rows && all;
+    return smt::ok;
 }
 // Called by the host's static constructor, during its C runtime start-up.
 extern "C" __declspec(dllexport) void Fake_MarkCrt() { state.crt_at=++state.sequence; }

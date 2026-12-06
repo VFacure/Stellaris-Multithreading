@@ -92,6 +92,7 @@
 #include "modifier_links.hpp"
 #include "ai_decisions_weekly.hpp"
 #include "crash_dump.hpp"
+#include "locate_report.hpp"
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
@@ -1933,6 +1934,33 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_ActiveFeatures2(void* mask) {
     const auto active=static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features2,0,0));
     if(mask) std::memcpy(mask,&active,sizeof(active));
     return active!=0;
+}
+
+// The start report (smt_api.hpp StartReport, locate_report.hpp), for stellaris_mt_start.txt and the start-up console:
+// every feature the last start considered, how its code was found, whether it runs, and where and why not, with the
+// build and the executable's hash. `report` is an smt::StartReport* whose magic and size the caller set, and whose
+// status is the one its SMT_Initialize or SMT_InitializeStable returned; any other layout is refused (invalid_config)
+// before a field past them is read or written. It works after any start, known build or not.
+extern "C" __declspec(dllexport) DWORD WINAPI SMT_LocateReport(void* report) {
+    if(!report) return smt::invalid_config;
+    std::uint32_t identity[3];
+    std::memcpy(identity,report,sizeof(identity));
+    if(identity[0]!=smt::api_magic || identity[1]!=sizeof(smt::StartReport)) return smt::invalid_config;
+    smt::StartRecord record;
+    record.status=identity[2];
+    const char* armed=nullptr;
+    record.build=smt::start_report_armed(armed,record.considered)?smt::find_build_id(armed):smt::supported_host();
+    record.active={static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features,0,0)),
+                   static_cast<std::uint64_t>(InterlockedCompareExchange64(&active_features2,0,0))};
+    record.noted=record.status!=smt::ok && smt::last_start_note(record.note);
+    auto& out=*static_cast<smt::StartReport*>(report);
+    smt::fill_locate_report(out,record,record.build?record.build->executable_sha256:smt::host_sha256());
+    // This DLL's own hash, as the release's SHA256SUMS lists it.
+    wchar_t self_path[260];
+    char self_hex[65];
+    if(smt::dll_file_path(L"stellaris_mt.dll",self_path) && smt::sha256_file(self_path,self_hex))
+        std::memcpy(out.dll_sha256,self_hex,sizeof(self_hex));
+    return smt::ok;
 }
 
 BOOL WINAPI DllMain(HINSTANCE, DWORD, LPVOID) { return TRUE; }

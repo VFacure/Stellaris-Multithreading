@@ -45,4 +45,18 @@ std::size_t features_at(const char* build_id, std::uint32_t rva, FeatureSet requ
 const char* start_status_name(std::uint32_t status) noexcept;
 // For tests: the report's last line, empty when none was written since begin_start_report.
 const char* last_start_report() noexcept;
+
+// The start's last failure note, for the start report (SMT_LocateReport, locate_report.hpp): what failed, its offset
+// in the image (0 when it lies outside), why, and the features whose own spans hold that offset (none when only a
+// section several features share holds it). False when nothing was noted since begin_start_report.
+struct StartNote {
+    char what[48]{};
+    std::uint32_t rva = 0;
+    char reason[200]{};
+    FeatureSet features{};
+};
+bool last_start_note(StartNote& out) noexcept;
+// The build and the features the last armed start was asked for (begin_start_report). False when no start got that far
+// (it was refused before its build was known to offer the features).
+bool start_report_armed(const char*& build_id, FeatureSet& requested) noexcept;
 }

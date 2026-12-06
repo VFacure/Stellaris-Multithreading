@@ -14,6 +14,9 @@ $ErrorActionPreference = 'Stop'
 $env:SMT_TEST_BUILD = $BuildId
 # The loader's warning when the extension stays off goes to this file in the suites, never to a window (winmm_proxy.cpp).
 $env:SMT_WARNING_FILE = Join-Path ([IO.Path]::GetTempPath()) "smt_suite_warnings_$PID.txt"
+# Nor the start-up console (the loader's start report window): suppressed for every program the suite starts; the
+# report file is still written (loader/winmm_proxy.cpp, SMT_NO_CONSOLE).
+$env:SMT_NO_CONSOLE = '1'
 $projectRoot = (Resolve-Path -LiteralPath "$PSScriptRoot\..").Path
 $out = (Resolve-Path -LiteralPath $BuildDirectory).Path
 # The reviewed manifest decides which feature tests apply to this build.
@@ -317,6 +320,8 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     # Delivery (I4): the settings file, the multiplayer latch, the installer on fake game folders, the loader in a
     # stand-in game, and the installer's command line. Never the real game folder.
     Invoke-RecordedTest 'settings file: one name per feature bit, fail-closed reader, round trips, upgrades' "$out\settings_file_test.exe" @()
+    Invoke-RecordedTest 'start report rows: success (manifest, injected, ON), an unknown build (the release''s features, not checked), a noted failure (that feature not located), the locator''s own rows kept as given' "$out\locate_report_test.exe" @()
+    Invoke-RecordedTest 'start report text: ON, an unsupported build (its form and the agent line), a feature not located (routine, offset, the bug report form), a start stopped before the DLL; the links pinned; ASCII, no path' "$out\start_text_test.exe" @()
     Invoke-RecordedTest 'log rotation: the script log moves whole to one previous file at its limit and starts empty' "$out\log_rotation_test.exe" @()
     Invoke-RecordedTest 'multiplayer latch: single-player idle, multiplayer or unknown shuts every feature off once' "$out\multiplayer_latch_test.exe" @()
     Invoke-RecordedTest 'installer: refusals, install, upgrade, rollback, uninstall, foreign files, undone failures (fake game folder)' "$out\installer_test.exe" @()

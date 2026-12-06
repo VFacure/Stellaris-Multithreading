@@ -53,8 +53,11 @@ SETTINGS = ('settings.txt', 'pdx_settings.txt', 'continue_game.json')
 
 def child_env(**extra):
     """The environment for a Windows PowerShell child. PSModulePath is left out: started from pwsh 7, it names pwsh 7's
-    modules, and Windows PowerShell then autoloads no cmdlet. The child builds its own from its defaults."""
+    modules, and Windows PowerShell then autoloads no cmdlet. The child builds its own from its defaults. SMT_NO_CONSOLE
+    keeps the real loader's start-up console closed in the stand-in game (the report file is still written), run by the
+    suite or alone."""
     environment = {k: v for k, v in os.environ.items() if k.upper() != 'PSMODULEPATH'}
+    environment['SMT_NO_CONSOLE'] = '1'
     environment.update(extra)
     return environment
 
@@ -380,9 +383,10 @@ def player_install(build):
     asks for a pause, and puts back what the files replaced."""
     with world_folder() as base:
         world = World(base, build)
-        # The game folder already holds a settings file and an old log under the mod's names.
+        # The game folder already holds a settings file, an old log and an old start report under the mod's names.
         (world.game / 'stellaris_mt.ini').write_text('the player\'s own settings', encoding='utf-8')
         (world.game / 'stellaris_mt.log').write_text('an old log', encoding='utf-8')
+        (world.game / 'stellaris_mt_start.txt').write_text('an old start report', encoding='utf-8')
         # ... and crash evidence from the player's own play, which this start must not overwrite or take.
         (world.game / 'stellaris_mt_crash.log').write_text('an old crash note', encoding='utf-8')
         world.game_before = tree(world.game)
@@ -400,6 +404,8 @@ def player_install(build):
         check(all(any(m['name'] == n and m['sha256'] == files[n] for m in record['modules']) for n in ('winmm.dll', 'stellaris_mt.dll')),
               f'player install: the game loaded both files from its folder ({record["modules"]})')
         check('status 0 (ok)' in (world.out / 'step_P' / 'stellaris_mt.log').read_text(encoding='utf-8'), 'player install: the loader log is kept with the step')
+        check('Verdict:' in (world.out / 'step_P' / 'stellaris_mt_start.txt').read_text(encoding='utf-8'),
+              'player install: this start\'s report is kept with the step')
         check(step['run']['days'] in (12, 13) and step['stats']['mean_seconds_per_day'] > 0 and step['cpu'] and step['sampler']['exit_code'] == 0,
               f'player install: the same timed window as step B ({step["run"]["days"]})')
         comparison = summary['comparison']
@@ -410,7 +416,7 @@ def player_install(build):
         check(not any('PAUSE THE GAME NOW' in text for text in told) and not any(e['event'] == 'paused' for e in world.log_events()),
               'player install: no pause is asked for')
         check(any('never asks you to pause' in text and 'Steam' in text for text in told), 'player install: the first instruction says so')
-        check({r['name'] for r in record['replaced']} == {'stellaris_mt.ini', 'stellaris_mt.log', 'stellaris_mt_crash.log'} and
+        check({r['name'] for r in record['replaced']} == {'stellaris_mt.ini', 'stellaris_mt.log', 'stellaris_mt_start.txt', 'stellaris_mt_crash.log'} and
               record['restore_verified'], f'player install: what the files replaced is backed up and put back ({record})')
         check(record['crash_evidence'] == [] and not (world.out / 'step_P' / 'stellaris_mt_crash.log').exists(),
               f'player install: a clean start brings no crash evidence, and the old note is not taken as this start\'s ({record})')

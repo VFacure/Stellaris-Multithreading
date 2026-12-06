@@ -80,12 +80,15 @@ ALLOWED: dict[tuple[str, str], tuple[int, str]] = {
     ("src/dll_files.cpp", "ReadFile"): (1, "reads stellaris_mt.ini (64 KB at most) and the texture read-ahead's list "
                                         "(8 MB at most)"),
     ("src/dll_files.cpp", "GetModuleFileNameW"): (1, "finds the DLL's own folder for those two files"),
-    ("src/loader/winmm_proxy.cpp", "CreateFileW"): (4, "reads stellaris_mt.ini; empties stellaris_mt.log, then appends to it; "
-                                                   "appends the player's warning to the file SMT_WARNING_FILE names (the suites' "
-                                                   "sink, so no test opens a window; a player's start shows the box)"),
-    ("src/loader/winmm_proxy.cpp", "ReadFile"): (1, "reads stellaris_mt.ini"),
-    ("src/loader/winmm_proxy.cpp", "WriteFile"): (2, "writes stellaris_mt.log, one short file per start; the warning to the "
-                                                 "suites' sink"),
+    ("src/loader/winmm_proxy.cpp", "CreateFileW"): (4, "reads stellaris_mt.ini and the game's launcher-settings.json (its "
+                                                   "version string, read-only); empties stellaris_mt.log or "
+                                                   "stellaris_mt_start.txt, then appends to it (the start report; with "
+                                                   "SMT_CONSOLE_FILE, the console's command line in that file); appends the "
+                                                   "player's warning to the file SMT_WARNING_FILE names (the suites' sink, so "
+                                                   "no test opens a window; a player's start shows the box)"),
+    ("src/loader/winmm_proxy.cpp", "ReadFile"): (1, "reads stellaris_mt.ini and launcher-settings.json"),
+    ("src/loader/winmm_proxy.cpp", "WriteFile"): (2, "writes stellaris_mt.log and stellaris_mt_start.txt, one short file each "
+                                                 "per start; the warning to the suites' sink"),
     ("src/loader/winmm_proxy.cpp", "GetModuleFileNameW"): (1, "module_path: finds its own folder and stellaris.exe's path"),
     ("src/loader/winmm_proxy.cpp", "LoadLibraryExW"): (1, "loads stellaris_mt.dll by full path"),
     ("src/inject.cpp", "GetModuleFileNameW"): (1, "names the module that holds LoadLibraryW, to find it in the game"),
@@ -124,7 +127,7 @@ SCRIPT_PATH = re.compile(
 OWNED_FILES = {"stellaris_mt.dll", "stellaris_mt.ini", "stellaris_mt.log", "stellaris_mt_a3.jsonl", "stellaris_mt_save_parallel.ini",
                "stellaris_mt_save_watch.jsonl", "stellaris_mt_crash.log", "stellaris_mt_crash.dmp", "stellaris_mt_heap.dmp",
                "stellaris_mt_guard.log", "stellaris_mt_modifier_links.jsonl", "stellaris_mt_script.log", "stellaris_mt_textures.log",
-               "stellaris_mt_script.previous.log", "stellaris_mt_clock.csv", "stellaris.exe"}
+               "stellaris_mt_script.previous.log", "stellaris_mt_clock.csv", "stellaris_mt_start.txt", "stellaris.exe"}
 
 
 def owned(text: str) -> bool:
@@ -167,7 +170,13 @@ READ_IMPORTS = {
 }
 # Strings the reader carries to find what it reads; and the one file it reads that the product does not own.
 READ_STRINGS = {"Paradox Interactive", "dlc_load.json"}
-READ_FILES = {"dlc_load.json"}
+# The game's launcher-settings.json is read by the loader for the game's version string (the start report), read-only.
+READ_FILES = {"dlc_load.json", "launcher-settings.json"}
+# Windows' own programs the loader starts for the start-up console (a console host and its shell, from the system
+# folder): not files the product drops or edits.
+SYSTEM_PROGRAMS = {"conhost.exe", "cmd.exe"}
+# The project's own web pages, which the start report links to (its issue forms end in .yml): addresses, not paths.
+PROJECT_LINK = "https://github.com/VFacure/Stellaris-Multithreading"
 FILE_IMPORT = re.compile(r"^(?:CreateFile\w*|OpenFile|ReOpenFile|ReadFile\w*|WriteFile\w*|GetFileSize\w*|"
                          r"GetFullPathName\w*|GetModuleFileName\w*|LoadLibrary\w*|CreateFileMapping\w*|"
                          r"MapViewOfFile\w*|GetTempPath\w*|GetTempFileName\w*)$")
@@ -244,7 +253,8 @@ def check_sources(files: list[Path]) -> tuple[list[str], list[dict]]:
             api = match.group(1)
             counts[(name, api)] = counts.get((name, api), 0) + 1
         for literal in literals:
-            if SCRIPT_PATH.search(literal) and literal not in READ_LITERALS.get(name, ()) and not owned(literal):
+            if (SCRIPT_PATH.search(literal) and literal not in READ_LITERALS.get(name, ()) and not owned(literal) and
+                    literal.find(PROJECT_LINK) != 0):
                 problems.append(f"{name}: string literal names a script or mod path: \"{literal}\"")
         if name in READ_LITERALS:
             for match in WRITE_ACCESS.finditer(code):
@@ -286,14 +296,19 @@ def check_imports(name: str, imports: dict[str, set[str]]) -> tuple[list[str], l
 def check_strings(name: str, strings: set[str]) -> tuple[list[str], list[str]]:
     problems, files = [], set()
     for text in strings:
+        # A printable byte stored just before a string may join its run: the link at its first or second character.
+        if text.find(PROJECT_LINK) in (0, 1):
+            continue
         if SCRIPT_PATH.search(text) and len(text) < 300 and text not in READ_STRINGS and not owned(text):
             problems.append(f"{name}: string names a script or mod path: {text!r}")
         for match in FILE_NAME.finditer(text):
             file_name = match.group().lower()
             # A printable byte stored just before a string joins its run ("xstellaris_mt.dll"): one such character.
-            if file_name not in OWNED_FILES and file_name[1:] in OWNED_FILES:
+            known = OWNED_FILES | READ_FILES | SYSTEM_PROGRAMS
+            if file_name not in known and file_name[1:] in known:
                 file_name = file_name[1:]
-            if file_name in OWNED_FILES or file_name in READ_FILES or SYSTEM_MODULES.match(file_name):
+            if (file_name in OWNED_FILES or file_name in READ_FILES or file_name in SYSTEM_PROGRAMS or
+                    SYSTEM_MODULES.match(file_name)):
                 files.add(file_name)
             elif not re.match(r"(?i)^[\w-]+\.(?:c|cpp|h|hpp)$", file_name):
                 problems.append(f"{name}: names a file the product does not own: {match.group()!r} in {text!r}")

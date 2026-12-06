@@ -396,6 +396,51 @@ constexpr std::uint32_t watch_heap=0x200;
 constexpr std::uint32_t watch_save=0x400;
 constexpr std::uint32_t watch_candidate_bits=0xff;
 constexpr std::uint32_t watch_choice_bits=watch_candidate_bits|watch_reads|watch_heap|watch_save;
+// The start report (SMT_LocateReport): for every feature the start considered, whether its code was found in this
+// executable and how, whether it was injected, and if not, which routine and why. The loader turns it into
+// stellaris_mt_start.txt and the start-up console. The DLL fills it whether the start succeeded or not, on any game
+// build, known or not; all or nothing still holds (a row not located means no feature was injected).
+enum class LocateHow : std::uint8_t {
+    not_checked=0,              // the start stopped before this feature's code was looked at
+    manifest=1,                 // a known build: the reviewed bytes at the manifest's addresses
+    self_located=2,             // an unknown build: found by the routine's exact reviewed bytes
+    self_located_normalised=3,  // an unknown build: found once a known build-to-build change was set aside (a TLS
+                                // slot offset, an assert's line number)
+    not_located=4
+};
+enum class LocateKind : std::uint8_t {
+    none=0, bytes_differ=1, no_candidate=2, several_candidates=3, references_disagree=4, global_not_unique=5,
+    hook_failed=6, not_offered=7  // not_offered: no release covers this feature on this build
+};
+struct FeatureLocation {
+    char name[48]={};             // the feature's name as FEATURES.md and the settings file write it (ASCII)
+    std::uint64_t first=0, second=0;  // its bits, in the first and second mask words
+    LocateHow how=LocateHow::not_checked;
+    LocateKind kind=LocateKind::none;
+    std::uint8_t injected=0;      // 1 when the feature runs: located, and the whole start succeeded
+    std::uint8_t reserved[5]={};
+    std::uint32_t routine_rva=0;  // the first routine that was not located (0 when none)
+    std::uint32_t first_difference=0xffffffffu;  // the offset of its first differing byte, 0xffffffff when none applies
+    char routine[64]={};          // that routine's name in the manifest (ASCII)
+    char reason[96]={};           // why, in a few words (ASCII)
+};
+static_assert(sizeof(FeatureLocation)==240);
+constexpr std::uint32_t start_report_rows=128;
+struct StartReport {
+    std::uint32_t magic=api_magic;
+    std::uint32_t size=sizeof(StartReport);  // the layout's version: SMT_LocateReport refuses any other size
+    std::uint32_t status=0;       // set by the caller: the status its start returned (Status); kept
+    std::uint32_t rows=0;         // rows filled, at most start_report_rows
+    std::uint8_t known_build=0;   // 1 when a manifest covers this executable's hash
+    std::uint8_t on=0;            // the verdict: 1 when every row is injected and the start succeeded
+    std::uint8_t reserved[6]={};
+    char build[32]={};            // the known build's id, or "unknown"
+    char game_label[64]={};       // the known build's label ("Corona Borealis v4.6.1 (419c)"), empty when unknown
+    char exe_sha256[72]={};       // stellaris.exe's SHA-256, 64 lowercase hex digits
+    char dll_sha256[72]={};       // stellaris_mt.dll's own SHA-256, as the release's SHA256SUMS lists it
+    FeatureLocation row[start_report_rows];
+};
+static_assert(sizeof(StartReport)==264+start_report_rows*sizeof(FeatureLocation));
 // The layouts this one replaced (a 32-bit mask, then one 64-bit word); kept only so the size check can never accept
 // one by accident.
 constexpr std::uint32_t retired_start_config_sizes[]={16,24};

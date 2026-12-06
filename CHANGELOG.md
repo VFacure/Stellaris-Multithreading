@@ -5,8 +5,19 @@ public release.
 
 ## Unreleased
 
-**In short.** Code that never shipped is removed. The stable set and what it does are unchanged.
+**In short.** Every start writes a report the player can send us. Code that never shipped is removed. The stable
+set of features is unchanged.
 
+- **The start report.** At every start the loader writes `stellaris_mt_start.txt` in the game folder and shows it in
+  a console window of its own: closing it never closes the game, and it does not take the focus. It names
+  - the game's version and `stellaris.exe`'s SHA-256, the mod's version and `stellaris_mt.dll`'s SHA-256;
+  - every feature with its state: located (by the release or found by itself) and injected, or not, with the
+    routine and the reason;
+  - the verdict: ON with every feature, or OFF.
+
+  When the game version is not covered yet, or a supported version did not start whole, it asks the player to send
+  the file through the project's GitHub issue forms, and it points an AI agent to `docs/PORTING_FOR_AGENTS.md` and
+  `CONTRIBUTING.md`. It holds no path and no user name.
 - **Features removed.** Each one was never on in a release, and its bit and name are retired. A settings file that
   names one still reads; the name is ignored.
   - `ai_item_order`: the bench measured no gain.

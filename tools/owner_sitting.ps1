@@ -253,10 +253,12 @@ if ($DryRun) {
 }
 if (-not (Test-Path -LiteralPath $sampler)) { throw "Missing $sampler" }
 $playerNames = @('winmm.dll', 'stellaris_mt.dll', 'stellaris_mt.ini')
-# What the mod writes beside itself in a game start: the loader's log, the extension's crash evidence
-# (src/crash_dump.hpp) and the modifier links' line (src/modifier_links.hpp). Step P backs up any older copies, keeps
-# this start's with the step and puts the old ones back.
-$playerWrites = @('stellaris_mt.log', 'stellaris_mt_crash.log', 'stellaris_mt_crash.dmp', 'stellaris_mt_heap.dmp', 'stellaris_mt_modifier_links.jsonl')
+# What the mod writes beside itself in a game start: the loader's log and start report (written at every start), the
+# extension's crash evidence (src/crash_dump.hpp) and the modifier links' line (src/modifier_links.hpp). Step P backs up
+# any older copies, keeps this start's with the step and puts the old ones back.
+$playerWrites = @('stellaris_mt.log', 'stellaris_mt_start.txt', 'stellaris_mt_crash.log', 'stellaris_mt_crash.dmp', 'stellaris_mt_heap.dmp', 'stellaris_mt_modifier_links.jsonl')
+# The two that every start writes, so neither is crash evidence.
+$everyStartWrites = @('stellaris_mt.log', 'stellaris_mt_start.txt')
 if ($stepList -contains 'P') {
     $playerSource = (Resolve-Path -LiteralPath $PlayerFiles).Path
     foreach ($name in $playerNames) { if (-not (Test-Path -LiteralPath (Join-Path $playerSource $name))) { throw "Step P needs $name in $playerSource" } }
@@ -498,7 +500,7 @@ function Remove-PlayerFiles($Record, [string]$Into) {
     foreach ($file in @($ours)) {
         if ($script:playerNames -notcontains $file.Name) {
             Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $Into $file.Name) -Force
-            if ($file.Name -ne 'stellaris_mt.log') { $Record.crash_evidence += $file.Name }
+            if ($script:everyStartWrites -notcontains $file.Name) { $Record.crash_evidence += $file.Name }
         }
         try { Remove-Item -LiteralPath $file.FullName -Force; $Record.removed += $file.Name }
         catch { $ok = $false; $Record.errors += "$($file.Name): $($_.Exception.Message)" }

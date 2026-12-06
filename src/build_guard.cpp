@@ -49,12 +49,15 @@ bool sha256_file(const wchar_t* path, char (&hex)[65]) noexcept {
     CloseHandle(file); return ok;
 }
 namespace {
+// The executable's hash, kept for the start report (host_sha256) whether a manifest knows it or not.
+char host_hex[65]={};
 const BuildAdapter* look_up_host() noexcept {
     wchar_t path[32768];
     DWORD n=GetModuleFileNameW(nullptr,path,32768);
     if(!n || n>=32768) return nullptr;
     char hex[65];
     if(!sha256_file(path,hex)) return nullptr;
+    std::memcpy(host_hex,hex,sizeof(host_hex));
     const BuildAdapter* build=find_build(hex);
     if(!build) return nullptr;
     auto* base=reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
@@ -70,6 +73,10 @@ const BuildAdapter* look_up_host() noexcept {
 const BuildAdapter* supported_host() noexcept {
     static const BuildAdapter* const host=look_up_host();
     return host;
+}
+const char* host_sha256() noexcept {
+    supported_host();  // takes the hash once, on first use
+    return host_hex;
 }
 bool executable_range(const void* address,std::size_t size) noexcept {
     MEMORY_BASIC_INFORMATION info{};

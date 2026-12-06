@@ -265,6 +265,17 @@ note, plus the version, the game build and each file's SHA-256) and `SHA256SUMS`
 has a passing suite record (`research\private\<build id>\validation_<build folder>.json`), and refuses an output
 folder that holds anything it did not make. It neither zips nor publishes. `tests/test_package_release.py` checks it.
 
+**The start report and the start-up console.** At every start the loader writes `stellaris_mt_start.txt` beside the
+game (the game's version and executable hash, the mod's version and DLL hash, every feature located and injected or
+not with the routine and why, the verdict, and which issue form to send it with) and shows it in a console window of
+its own process (cmd.exe in the classic console host, without taking the focus; closing it never touches the game). The
+warning box still appears when the mod stays off. `SMT_NO_CONSOLE=1` keeps the window closed and still writes the file:
+`tools\test.ps1`, the sitting kit's test and every bench set it. `tests/start_text_test.cpp` pins the text (verdicts,
+rows, the links); `tests/locate_report_test.cpp` the rows the DLL gives (`SMT_LocateReport`); `tests/loader_test.cpp`
+checks the file in every start case and records the console's command line (`SMT_CONSOLE_FILE`) instead of opening
+it; `tests/start_all_test.cpp` writes the real report of each build's whole start, and with `--clash` shows exactly the
+changed feature not located and OFF.
+
 **The reproducible build.** `tests/test_reproducible_build.py <build>` (in the suite) rebuilds the shipped files
 (`tools\build.ps1 -ReleaseOnly`, with `-Stable` when the folder's loader is the stable one) into `<build>-reproduce\`,
 which it makes and clears itself, and fails unless each is byte for byte the build folder's and none names this

@@ -23,6 +23,9 @@ bool beside_dll(const wchar_t* file_name, wchar_t (&path)[MAX_PATH]) noexcept {
 }
 }
 
+static_assert(MAX_PATH == 260, "dll_file_path's buffer is MAX_PATH characters");
+bool dll_file_path(const wchar_t* file_name, wchar_t (&path)[260]) noexcept { return file_name && beside_dll(file_name, path); }
+
 void append_dll_log(const char* line) noexcept { append_dll_file_line(L"stellaris_mt.log", line); }
 
 void append_dll_file_line(const wchar_t* file_name, const char* line) noexcept {
