@@ -1848,6 +1848,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Second mask word, bit 9. The same run in the placement search 0xce6400 (at 0xce663f) and the same three calls in the scoring routine 0xce5f90 (asks 0xe68490, 0xe64c90, 0xe69530); the five routines' instructions are the same as on 4.6.1. Off by default until its first bench. Proof: tests/mega_scores_test.cpp, discovery: tools/mega_scores.py."
+    },
+    "strike_craft_prefetch": {
+      "bit": 274877906944,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 38. Ten times a game day the strike craft pass runs every craft's update on every engine thread; its per-item loop (in the task body 0x91cf80) looks each craft and its ship up in their tables, and those lookups wait on memory. The loop's first call per item (0x91d026) goes through a relay that keeps every argument register and the stack, asks for the next items' table slots and the craft and ship lines one to four items ahead inside the thread's claim (each stage resolving through the tables as the loop does), and jumps to the engine's routine. Prefetches change no memory, so the pass runs as the engine's. Off by default until its first bench. Proof: tests/strike_craft_prefetch_test.cpp, discovery: tools/strike_craft_prefetch.py."
     }
   },
   "defines": {
@@ -55687,5 +55693,258 @@
     "possible_call": "0xce5fd9",
     "queue_call": "0xce5ff7",
     "weight_call": "0xce6018"
+  },
+  "strike_craft_prefetch": {
+    "span": {
+      "rva": "0x91cf80",
+      "size": 676,
+      "sha256": "0943b1b76032e7b390101543160379c99f7684b0394ecb961487783d41ab5fa3",
+      "externals": [
+        {
+          "kind": "gs",
+          "offset": "0x67",
+          "target": "0x58"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x70",
+          "target": "0x24d3228"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x7a",
+          "target": "0x24d3228"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x81",
+          "target": "0x2766500"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x93",
+          "target": "0x382ffc8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x9f",
+          "target": "0x2ac2f60"
+        },
+        {
+          "kind": "call",
+          "offset": "0xa6",
+          "target": "0x1cfa690"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xab",
+          "target": "0x3341090"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xed",
+          "target": "0x333f540"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xf4",
+          "target": "0x3340f50"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x12d",
+          "target": "0x333f4f8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x146",
+          "target": "0xbb0d90"
+        },
+        {
+          "kind": "call",
+          "offset": "0x14e",
+          "target": "0x918840"
+        },
+        {
+          "kind": "call",
+          "offset": "0x15a",
+          "target": "0x9195c0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x161",
+          "target": "0x9191c0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1be",
+          "target": "0x382ffc8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1c5",
+          "target": "0x21da698"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1ca",
+          "target": "0x382ffc8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1d9",
+          "target": "0x2ac2f68"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1e0",
+          "target": "0x2ac2f60"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1e6",
+          "target": "0x2ac2ff0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1ed",
+          "target": "0x2ac2f78"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1f4",
+          "target": "0x2ac2f88"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1fb",
+          "target": "0x2ac2fb8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x202",
+          "target": "0x2ac2fd0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x209",
+          "target": "0x24d3228"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x210",
+          "target": "0x2ac2fd8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x219",
+          "target": "0x2ac2fec"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x220",
+          "target": "0x2ac2ff4"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x226",
+          "target": "0x2ac2f70"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x22d",
+          "target": "0x2ac2f80"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x234",
+          "target": "0x2ac2f90"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x23a",
+          "target": "0x2ac2f98"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x245",
+          "target": "0x2ac2fa0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x24b",
+          "target": "0x2ac2fa8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x252",
+          "target": "0x2ac2fb0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x259",
+          "target": "0x2ac2fc0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x260",
+          "target": "0x2ac2fc8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x267",
+          "target": "0x2ac2fe0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x26e",
+          "target": "0x2ac2fe8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x274",
+          "target": "0x2ac2ff8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x27b",
+          "target": "0x23e85b8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x281",
+          "target": "0x23d78e0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x288",
+          "target": "0x2ac3000"
+        },
+        {
+          "kind": "call",
+          "offset": "0x28e",
+          "target": "0x21da4c4"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x293",
+          "target": "0x382ffc8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x29a",
+          "target": "0x21da638"
+        }
+      ]
+    },
+    "shape": {
+      "item_loop": "5d4fb1774012300b85deb510534b06cf189ec53e6fd896938d4296add8040f98"
+    },
+    "item_call": "0x91d026",
+    "item_target": "0x1cfa690",
+    "craft_table_global": "0x3341090",
+    "ship_table_global": "0x3340f50",
+    "thunk": "0x91cf50",
+    "loop_instructions": 94
   }
 }

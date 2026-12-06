@@ -460,6 +460,7 @@ inline constexpr FeatureSpan spans_4_6_0_6b23d65a[]={
     {0x91bd0d,8,"strike_craft_speed",0x0ull,0x4000000000000ull},
     {0x91c1c0,574,"phase_map",0x0ull,0x0ull},
     {0x91c24e,1,"pass_grain",0x0ull,0x100000000000000ull},
+    {0x91cf80,676,"strike_craft_prefetch",0x0ull,0x4000000000ull},
     {0x929ec0,4947,"phase_map",0x0ull,0x0ull},
     {0x933df0,292,"phase_map",0x0ull,0x0ull},
     {0x969fd0,267,"isqrt_exact",0x0ull,0x200000000ull},
@@ -1552,6 +1553,7 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
     {0x91d2fd,8,"strike_craft_speed",0x0ull,0x4000000000000ull},
     {0x91d7b0,574,"phase_map",0x0ull,0x0ull},
     {0x91d83e,1,"pass_grain",0x0ull,0x100000000000000ull},
+    {0x91e570,676,"strike_craft_prefetch",0x0ull,0x4000000000ull},
     {0x92b4b0,4947,"phase_map",0x0ull,0x0ull},
     {0x935410,292,"phase_map",0x0ull,0x0ull},
     {0x96b910,267,"isqrt_exact",0x0ull,0x200000000ull},
@@ -2195,5 +2197,5 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
 };
 }
 namespace smt {
-inline constexpr BuildSpans feature_spans[]={{"4_4_6_bc451c72",adapters::spans_4_4_6_bc451c72,14},{"4_6_0_6b23d65a",adapters::spans_4_6_0_6b23d65a,1058},{"4_6_1_9b78ebc2",adapters::spans_4_6_1_9b78ebc2,1112}};
+inline constexpr BuildSpans feature_spans[]={{"4_4_6_bc451c72",adapters::spans_4_4_6_bc451c72,14},{"4_6_0_6b23d65a",adapters::spans_4_6_0_6b23d65a,1059},{"4_6_1_9b78ebc2",adapters::spans_4_6_1_9b78ebc2,1113}};
 }

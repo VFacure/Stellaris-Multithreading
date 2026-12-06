@@ -27,6 +27,7 @@
 #include <windows.h>
 #include "build_adapter.hpp"
 #include "build_guard.hpp"
+#include "feature_names.hpp"
 #include "settings_file.hpp"
 #include "smt_api.hpp"
 #include "start_report.hpp"
@@ -213,7 +214,38 @@ int wmain(int argc, wchar_t** argv) {
     // game's code at start.
     std::vector<unsigned char> text;
     check(read_file(argv[4], text), "read the settings file");
-    const smt::Settings settings = smt::parse_settings(std::string_view(reinterpret_cast<const char*>(text.data()), text.size()));
+    smt::Settings settings = smt::parse_settings(std::string_view(reinterpret_cast<const char*>(text.data()), text.size()));
+    if (!settings.valid) {
+        // The newest bench settings may name a feature that is not in this build yet (written on another branch): its
+        // line under [features] is left out, and the rest must then read as a valid file.
+        std::string kept, unknown;
+        bool in_features = false;
+        std::size_t at = 0;
+        const std::string all(reinterpret_cast<const char*>(text.data()), text.size());
+        while (at < all.size()) {
+            std::size_t end = all.find('\n', at);
+            end = end == std::string::npos ? all.size() : end + 1;
+            const std::string line = all.substr(at, end - at);
+            at = end;
+            const std::size_t first = line.find_first_not_of(" \t");
+            if (first != std::string::npos && line[first] == '[') in_features = line.compare(first, 10, "[features]") == 0;
+            const std::size_t equals = line.find('=');
+            if (in_features && first != std::string::npos && line[first] != ';' && line[first] != '#' && equals != std::string::npos) {
+                std::string name = line.substr(first, equals - first);
+                name.erase(name.find_last_not_of(" \t") + 1);
+                const bool known = std::any_of(std::begin(smt::feature_names), std::end(smt::feature_names),
+                                               [&](const smt::FeatureName& f) { return f.name == name; });
+                if (!known) {
+                    // In the suite's report, so a misspelt name in a bench file cannot pass unseen.
+                    std::printf("SKIPPED unknown feature %s\n", name.c_str());
+                    unknown += name;
+                    continue;
+                }
+            }
+            kept += line;
+        }
+        if (!unknown.empty()) settings = smt::parse_settings(kept);
+    }
     check(settings.valid, "a valid settings file");
     const smt::FeatureSet started = smt::started_features(settings);
     requested = started & smt::FeatureSet{build->features, build->features2};

@@ -1802,6 +1802,48 @@ starts the costliest countries first) and in the per-ship pass.
 visits the threads one after another, so two threads' samples under one stamp are not simultaneous. "What the
 workers do while the main thread runs a pass" cannot be read from it.
 
+## The strike craft pass's lookups, read ahead (run O)
+
+What the strike craft pass's per-item loop waits on in run O (1.4.8), and the read-ahead built for it. Source: run O's
+`sample.jsonl` (the split of the pass's worker samples is in `research/private/b80/split_O.md`), the instructions of
+4.6.1 and 4.6.0. The scripts are in `research/private/c160/` (`leaves.py`, `callee_leaves.py`, `explore.py`).
+
+**Result.**
+- **The loop stalls on six loads.** Each task claims a run of the pass's craft ids from one counter and, per id, looks
+  the craft up in the craft table, then the craft's ship (its id at +0xc0) in the ship table, before it calls the
+  craft's update. Of 1,303 worker samples under the loop, 114 sit right after one of six loads, and 27 of the main
+  thread's 240:
+  - the craft table's slot;
+  - the craft's id line (+8);
+  - the craft's ship id (+0xc0);
+  - the ship table's slot;
+  - the ship's id line (+0x18);
+  - the craft's +0x130.
+  That is about 17 ms a game day of the threads' time, 1 to 2 ms of the day's wall time across eight threads.
+- **The lookup's user is not on those lines.** `0xbb26d0`, called with the craft and ship the loop found, holds 363
+  samples spread over a dozen routines (math, tables, allocation), none on the craft's or ship's lines above.
+- **Built: `strike_craft_prefetch`** (second word, bit 38; `src/strike_craft_prefetch.cpp`,
+  `tools/strike_craft_prefetch.py`, `tests/strike_craft_prefetch_test.cpp`; off until its bench). The loop's first
+  call per item (the engine's per-item routine, 4.6.1 `0x91e616` to `0x1d01d90`) goes through a relay that asks for:
+  - item i + 4: the craft's slot;
+  - i + 3: the craft's three lines;
+  - i + 2: the ship's slot;
+  - i + 1: the ship's id line.
+  It stays inside the thread's claim, resolves each stage through the tables with the loop's own id checks, and
+  jumps to the engine's routine.
+- **Why it is exact and safe on eight threads.** Prefetches change no memory. Every value a stage loads is one the
+  engine loads for the same craft in the same pass, from every engine thread at once and without a lock: the
+  tables' slot arrays and capacities, the craft's id and ship id, the ship's id. So none of them is written while
+  the pass runs. The counters are per thread shard, without a locked instruction.
+- **The proof.** `tools/strike_craft_prefetch.py` finds the loop from the null craft that `strike_craft_speed`'s
+  section names. The loop is one chunk of the pass's task body, the same shape on both builds; a task thunk reaches
+  its root. The tool hashes the body through its thread-safe static's initialisation, and proves that nothing in
+  the loop body, or in the initialisation it may branch to and back, writes the place, the claim's end or the list
+  holder but the step. The test runs the real body at its RVA, as a task calls it, over a model of crafts and ships,
+  alone and through the relay.
+- **The trade.** The relay costs tens of nanoseconds an item against about 57 ns of waiting it can hide, so its
+  bench decides; under 0.5 ms a day it is cut.
+
 ## Script triggers at a call site that only reads (run I)
 
 Where the main thread's script time goes in run I, which call site's triggers can leave it, and the offload built for

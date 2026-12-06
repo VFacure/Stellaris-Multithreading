@@ -34,7 +34,7 @@ QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "perfor
 OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "combat_capture", "phase_clock"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
-EVIDENCE_GATED = {"strike_angle_wrap", "fixed_sine", "piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "offload_lean", "ai_item_order", "mega_scores", "component_weights", "tech_scan", "hangar_refill", "micro_prefetch", "combat_map_lean", "daily_ship_prefetch", "pool_wake_tree"}
+EVIDENCE_GATED = {"strike_angle_wrap", "fixed_sine", "piece_research", "piece_detection", "ships_monthly", "lod_cold_regions", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "offload_lean", "ai_item_order", "mega_scores", "component_weights", "tech_scan", "hangar_refill", "micro_prefetch", "combat_map_lean", "daily_ship_prefetch", "pool_wake_tree", "strike_craft_prefetch"}
 # Off in a fresh install by the 1.4 release decision (feature_names.hpp, release_off_features).
 RELEASE_OFF = {"piece_projects", "research_split", "piece_diplomacy"}
 # What profile_only starts (feature_names.hpp, profile_features): the measurement alone. With nothing else on, the race
@@ -243,6 +243,8 @@ WRITES: list[tuple[str, str, int | None]] = [
     ("mega_scores", "mega_scores.weight_call", 5),
     # The daily ship prefetch's redirected direct call in the day's ship loop (daily_ship_prefetch.hpp).
     ("daily_ship_prefetch", "daily_ship_prefetch.ship_call", 5),
+    # The strike craft prefetch's redirected direct call in the strike craft pass's per-item loop (strike_craft_prefetch.hpp).
+    ("strike_craft_prefetch", "strike_craft_prefetch.item_call", 5),
     # The combat map's redirected direct calls in the micro update's fifth loop (combat_map_lean.hpp).
     ("combat_map_lean", "combat_map_lean.lookup_call", 5),
     ("combat_map_lean", "combat_map_lean.missile_call", 5),

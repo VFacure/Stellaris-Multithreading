@@ -156,6 +156,11 @@ All three are exact: the numbers are the engine's.
   machine). The helpers woken second-hand start a little later, so whether it saves time overall is for the
   benchmark to show. Nothing the game computes changes: every piece of work runs exactly once, and the main thread
   still waits for all of it. `pool_wake_tree = on` under `[features]` turns it on.
+- **The strike craft pass waits less on memory (`strike_craft_prefetch`, off by default).** Ten times a game day every
+  engine thread looks each strike craft and its ship up before updating it. Those lookups waited about 17 ms of the
+  threads' time a game day on the canon late-game save, about 1 to 2 ms of the day. The extension now asks for that
+  data a few craft ahead. Nothing the game computes changes. `strike_craft_prefetch = on` under `[features]` turns it
+  on.
 - **A rule asked inside another rule stays remembered.** The AI's caches for game rules, weights and scripted
   triggers lost one of the two answers when the inner one landed in the same slot as the outer one; both are now
   kept. Two tests that failed now and then for reasons of their own (this, and a path cache count that depended on

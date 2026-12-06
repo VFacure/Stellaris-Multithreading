@@ -764,6 +764,15 @@ struct DailyShipPrefetchLayout {
     std::uintptr_t ship_call=0, ship_target=0, ship_table_global_rva=0;
 };
 
+// Strike craft prefetch (feature strike_craft_prefetch, second mask word; strike_craft_prefetch.hpp): the strike craft
+// pass's task body from its entry through its static's initialisation (hash-checked; it holds the per-item loop), the
+// loop's call of the engine's per-item routine with the call's target, and the craft and ship tables the loop reads.
+// tools/strike_craft_prefetch.py proves every value. Empty when not offered.
+struct StrikeCraftPrefetchLayout {
+    Routine loop;
+    std::uintptr_t item_call=0, item_target=0, craft_table_global_rva=0, ship_table_global_rva=0;
+};
+
 // Hangar refill (feature hangar_refill, second mask word, on ship_step_skip; ship_step_skip.hpp): the hangar update
 // the per-ship step calls for every hangar and the capacity it asks (hash-checked), and the step's call of the update.
 // tools/hangar_refill.py proves every value. Empty when not offered.
@@ -955,6 +964,8 @@ struct BuildAdapter {
     CombatMapLeanLayout combat_map_lean;
     // Daily ship prefetch (DailyShipPrefetchLayout above).
     DailyShipPrefetchLayout daily_ship_prefetch;
+    // Strike craft prefetch (StrikeCraftPrefetchLayout above).
+    StrikeCraftPrefetchLayout strike_craft_prefetch;
     // The stable release's fixed feature set for this build (the manifest's `stable` list; both words zero when the
     // build has none): what SMT_InitializeStable starts, with no settings file. Last, after every feature's layout.
     std::uint64_t stable_features=0, stable_features2=0;
