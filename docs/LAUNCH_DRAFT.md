@@ -109,16 +109,6 @@ one line in `stellaris_mt.ini`, next to `stellaris.exe`. Change `on` to `off` an
 | `define_tuning` | Three engine settings get cheaper values in memory, for every empire, yours included: triggered modifiers update every 10 days instead of 5, automated fleets search for work every 60 days instead of 30, and pops change jobs at a slightly higher threshold. A mod that sets them keeps its values. | Less periodic work, with no file changed. (`research/Defines Quick Wins.md`) | `define_tuning = off` |
 | The AI fixes: `ai_colony_ships`, `ai_construction_ships`, `ai_boss_threat_floor`, `ai_opportunist_wars`, `ai_war_plan_check`, `ai_war_distance`, `ai_build_plan_keep`, `ai_build_plan_skip`, `ai_survey_monthly` | Fixes to how the AI weighs colony and construction ships, hostile bosses and wars, keeps its build plan, and surveys. | The AI makes better use of what it has. (`README.md`, "AI and engine fixes") | each name `= off` |
 
-#### Off by default, and why
-
-Each is one line in `stellaris_mt.ini`; set it to `on` to use it.
-
-| Setting | What it does | Why it starts off |
-|---|---|---|
-| `piece_projects` | Runs each AI empire's special projects and situations on the worker threads. | A race with the engine during new games: a situation that ends on a worker sends modifier changes into a set the engine writes from other threads. Under the Windows heap that corrupted the heap (3 crashes in 6 new-game starts with it on). |
-| `piece_diplomacy` | Runs each AI empire's diplomacy piece (federation law votes, incoming transmissions) on the worker threads. | It can reach the same engine path when a federation law vote passes, and it has not been tested mid-game on the Windows heap. |
-| `research_split` | Computes the AI empires' research speed on the worker threads on the one day a month the game computes research. | No measurable gain: the game does this work only once a month. |
-
 **The AI stays as hard.** **TODO:** state the result of the A/B war-and-peace test (`research/private/ab_kit/PROTOCOL.md`)
 before launch.
 - Known so far: AI warship builds were equal with the project on and off on a 61-mod save. One war that ended in the

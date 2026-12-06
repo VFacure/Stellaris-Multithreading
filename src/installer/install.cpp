@@ -292,8 +292,6 @@ Result install(const Environment& environment, const Payload& payload, bool repl
     if(read_file(join(folder,settings_name),text)) existing=parse_settings(text);
     const auto offered=offered_features(*game.build);
     const auto choices=merged_choices(existing,offered);
-    // The report names the features an upgrade from before 1.4 turned off (settings_file.hpp, safety_reset_features).
-    const auto reset=safety_reset_applied(existing,offered);
     const auto settings=render_settings(offered,choices,payload.version,existing.valid?existing.spam:SpamGuardSettings{},
                                         existing.valid?existing.watch:ScriptWatchSettings{},
                                         existing.valid?existing.fleet:FleetCeilingSettings{});
@@ -331,13 +329,6 @@ Result install(const Environment& environment, const Payload& payload, bool repl
     for(const auto& feature:feature_names)
         if((offered&feature.bit) && !(feature.bit&injector_only_features)) { ++total; on+=static_cast<bool>(choices&feature.bit); }
     result.lines.push_back(L"Installed Stellaris Multithreading "+wide(payload.version)+L" for "+wide(game.build->game_label)+L" in "+folder+L".");
-    if(reset) {
-        std::string names;
-        for(const auto& feature:feature_names)
-            if(reset&feature.bit) { if(!names.empty()) names+=", "; names+=feature.name; }
-        result.lines.push_back(L"Your settings were from before 1.4: "+wide(names)+L" now start off (a race with the engine, or "
-                               L"no measurable gain). Turn one back on in stellaris_mt.ini if you want it.");
-    }
     result.lines.push_back(L"Features on: "+std::to_wstring(on)+L" of "+std::to_wstring(total)+L" (stellaris_mt.ini).");
     if(upgrading) result.lines.push_back(L"Version "+wide(current.version)+L" is kept; the rollback command restores it.");
     for(const auto& name:foreign) result.lines.push_back(L"Moved aside: "+name+L" (uninstall puts it back).");

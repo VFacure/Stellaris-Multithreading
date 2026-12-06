@@ -37,9 +37,9 @@ STATUS = {
 # Not the release defaults: developer switches, features waiting for evidence and the 1.4 release-off features, from
 # the one table that mirrors src/feature_names.hpp (a sibling tool, standard library only).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hook_overlaps import EVIDENCE_GATED, INJECTOR_ONLY, OBSERVERS, RELEASE_OFF  # noqa: E402
+from hook_overlaps import EVIDENCE_GATED, INJECTOR_ONLY, OBSERVERS  # noqa: E402
 
-NOT_DEFAULT = OBSERVERS | INJECTOR_ONLY | EVIDENCE_GATED | RELEASE_OFF
+NOT_DEFAULT = OBSERVERS | INJECTOR_ONLY | EVIDENCE_GATED
 # What each spam guard loop is, for the player.
 LOOPS = {
     'ethics_repair': ('an empire\'s ethics were repaired again and again', 'a mod that changes ethics or ethic points '
@@ -194,13 +194,6 @@ def main_findings(files: list[Path]) -> tuple[list[str], list[str]]:
                     off_default = sorted(set(active) & NOT_DEFAULT)
                     out.append(f'- {len(active)} features active' +
                                (f'; not the release defaults: {", ".join(off_default)}.' if off_default else ', the release defaults.'))
-                    racy = [n for n in off_default if n in ('piece_projects', 'piece_diplomacy')]
-                    if racy:
-                        one = len(racy) == 1
-                        names = ' and '.join(f'`{n}`' for n in racy)
-                        todo.append(f'{names} {"is" if one else "are"} on, but off by default: a race with the engine '
-                                    '(new games crashed with `piece_projects` on). '
-                                    f'Turn {"it" if one else "them"} off in `stellaris_mt.ini` first.')
         if status == 2:
             todo.append('This game version is not supported yet. Remove winmm.dll until a version for it is released.')
         elif status == 3:

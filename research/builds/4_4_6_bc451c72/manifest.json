@@ -393,12 +393,6 @@
       "state": "disabled",
       "note": "Recovered on 4.6.0 only."
     },
-    "research_split": {
-      "bit": 2,
-      "word": 2,
-      "state": "disabled",
-      "note": "Not recovered for this build."
-    },
     "byte_compare": {
       "bit": 1,
       "state": "standalone passed",
@@ -682,30 +676,6 @@
       "state": "disabled",
       "note": "No phase map on 4.4.6."
     },
-    "piece_research": {
-      "bit": 4,
-      "word": 2,
-      "state": "disabled",
-      "note": "Recovered on 4.6.0 only."
-    },
-    "piece_projects": {
-      "bit": 8,
-      "word": 2,
-      "state": "disabled",
-      "note": "Recovered on 4.6.0 only."
-    },
-    "piece_diplomacy": {
-      "bit": 16,
-      "word": 2,
-      "state": "disabled",
-      "note": "Recovered on 4.6.0 only."
-    },
-    "piece_detection": {
-      "bit": 32,
-      "word": 2,
-      "state": "disabled",
-      "note": "Recovered on 4.6.0 only."
-    },
     "save_split": {
       "bit": 70368744177664,
       "word": 2,
@@ -717,12 +687,6 @@
       "word": 2,
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
-    },
-    "ships_monthly": {
-      "bit": 64,
-      "word": 2,
-      "state": "disabled",
-      "note": "Recovered on 4.6.0 only."
     },
     "freed_block_guard": {
       "bit": 33554432,

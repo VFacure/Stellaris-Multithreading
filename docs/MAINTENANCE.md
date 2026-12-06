@@ -98,8 +98,7 @@ reads clean:
 - **The AI's caches and fixes:**
   - `ai_weight_cache`, `rule_cache`, `scripted_trigger_cache`;
   - `ai_war_plan_check`, `ai_opportunist_wars`, `ai_war_distance`;
-  - the other `ai_*` fixes;
-  - `piece_diplomacy`.
+  - the other `ai_*` fixes.
 - **The simulation:**
   - `fleet_ceiling`, `fleet_hibernate`;
   - `define_tuning`;

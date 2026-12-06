@@ -31,7 +31,7 @@ def check(ok, message):
         fail(message)
 
 
-INI = ('; comment\r\n[features]\r\npiece_diplomacy = on\r\nai_weight_cache = on\r\nai_war_plan_check = on\r\n'
+INI = ('; comment\r\n[features]\r\nai_weight_cache = on\r\nai_war_plan_check = on\r\n'
        'ai_opportunist_wars = on\r\nai_war_distance = on\r\nai_threat_day_cache = on\r\npulse_spread = on\r\n'
        'weekly_ai = on\r\nai_unmet_monthly = off\r\nwar_front_cadence = on\r\nfleet_ceiling = on\r\nfleet_hibernate = on\r\n'
        'task_trace = off\r\n[spam_guard]\r\ncut = on\r\nthreshold = 64\r\n[fleet_ceiling]\r\nnaval_capacity = 4000\r\n')

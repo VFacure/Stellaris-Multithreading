@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, map_end_guard=2**30, isqrt_exact=2**33, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, mega_scores=2**9, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fixed_sine=2**7, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60, micro_prefetch=2**62, combat_map_lean=2**40, daily_ship_prefetch=2**41, strike_craft_prefetch=2**38)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, map_end_guard=2**30, isqrt_exact=2**33, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, mega_scores=2**9, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fixed_sine=2**7, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60, micro_prefetch=2**62, combat_map_lean=2**40, daily_ship_prefetch=2**41, strike_craft_prefetch=2**38)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -39,7 +39,7 @@ if len(set(FEATURES.values())) != len(FEATURES) or any(
     raise SystemExit(f'FEATURES: each feature must be one distinct bit below 2**{FEATURE_MASK_BITS}')
 # Bits of features that were cut (smt_api.hpp, retired_features): no feature may take one again. A second-word bit is
 # shifted up by WORD_BITS, as in FEATURES.
-RETIRED = dict(lod_cold_regions=2**31 << WORD_BITS, pool_wake_tree=2**39 << WORD_BITS, combat_capture=2**32 << WORD_BITS, ai_item_order=2**8 << WORD_BITS, fleet_intel_cache=2**29, income_target_rounds=2**30, pop_jobs_single_pass=2**20, alloc_cache=2**32, pop_jobs_node_batch=2**35, flag_expiry_skip=2**37, opinion_cache=2**39, frame_day_batch=2**24 << WORD_BITS)
+RETIRED = dict(ships_monthly=2**6 << WORD_BITS, piece_detection=2**5 << WORD_BITS, piece_diplomacy=2**4 << WORD_BITS, piece_projects=2**3 << WORD_BITS, piece_research=2**2 << WORD_BITS, research_split=2**1 << WORD_BITS, lod_cold_regions=2**31 << WORD_BITS, pool_wake_tree=2**39 << WORD_BITS, combat_capture=2**32 << WORD_BITS, ai_item_order=2**8 << WORD_BITS, fleet_intel_cache=2**29, income_target_rounds=2**30, pop_jobs_single_pass=2**20, alloc_cache=2**32, pop_jobs_node_batch=2**35, flag_expiry_skip=2**37, opinion_cache=2**39, frame_day_batch=2**24 << WORD_BITS)
 if set(RETIRED) & set(FEATURES) or set(RETIRED.values()) & set(FEATURES.values()):
     raise SystemExit('RETIRED: a cut feature is listed again, or its bit is taken')
 # Routines each feature hooks or validates before any code is modified.
@@ -60,13 +60,9 @@ PARALLEL_FEATURES_FROM = 128
 SERIAL_FEATURES = ('define_tuning', 'fleet_trace', 'render_cap', 'combat_skip_empty', 'fleet_power_cache',
                    'mega_afford_cache', 'save_fast_writer', 'tick_batch', 'fleet_upgrade_cache', 'fleet_reinforce_throttle', 'save_fast_format', 'modifier_cascade_gate', 'colony_monthly_batch', 'flag_simd', 'ai_weight_cache', 'rule_cache',
                    'mimalloc_heap', 'tooltip_cache', 'cursor_path_cache', 'ship_exp_idle', 'ai_war_distance', 'ai_survey_monthly', 'modifier_coalesce', 'logistics_class_cache', 'path_day_cache', 'cursor_eta_throttle', 'ai_build_plan_keep', 'ai_build_plan_skip')
-# The second word's features: none needs a routine of the shared list. Only research_split splits work.
+# The second word's features: none needs a routine of the shared list.
 NEEDS.update({name: [] for name in SECOND_WORD_FEATURES})
-# Country pieces (A7 option 1): each runs a whole piece of the country daily update on the worker pool.
-PIECE_FEATURES = ('piece_research', 'piece_projects', 'piece_diplomacy', 'piece_detection')
-# Ships monthly (A6 target #4): the monthly per-fleet work on the safety net.
-SHIPS_FEATURES = ('ships_monthly',)
-SERIAL_FEATURES += tuple(name for name in SECOND_WORD_FEATURES if name != 'research_split' and name not in PIECE_FEATURES + SHIPS_FEATURES)
+SERIAL_FEATURES += tuple(SECOND_WORD_FEATURES)
 # The save split writes save sections on worker threads, so it needs the multiplayer guard.
 SERIAL_FEATURES = tuple(name for name in SERIAL_FEATURES if name != 'save_split')
 # Code patches: features whose only effect is a reviewed in-place patch (src/code_patch.hpp).
@@ -331,7 +327,7 @@ def check_country_write_watch(build, watch, mask):
         raise SystemExit(f'{what}: owned list names must differ')
     scratch = watch.get('thread_scratch')
     if scratch is not None:
-        for name in ('initializer', 'acquire', 'release', 'user'):
+        for name in ('initializer', 'acquire', 'release', 'user', 'operator_new'):
             check_routine(f'{what}.thread_scratch.{name}', dict(scratch[name], externals=[]))
         for key in ('tls_slot_offset', 'tls_guard_offset', 'pool_size', 'buffer_vtable_rva', 'buffer_size', 'element_size'):
             hexnum(scratch[key], f'{what}.thread_scratch.{key}')
@@ -1593,91 +1589,6 @@ def check_scripted_trigger(build, t, mask):
         hexnum(t[key], f'{name}.{key}')
 
 
-# Split enablers (A7 option 1): the routines the four pieces need before they run on workers, and which watch
-# candidate each piece runs. tools/split_enablers.py checks them against the instructions.
-SPLIT_ROUTINES = ('build', 'post', 'post_or_destroy', 'scratch_init', 'default_constructor', 'null_destructor',
-                  'base_deleting_destructor', 'operator_new', 'generator', 'batch_generator', 'scoped_seed',
-                  'kill_check', 'alive_check')
-SPLIT_ADDRESSES = ('scratch_global_rva', 'null_vtable_rva', 'null_secondary_vtable_rva', 'base_vtable_rva',
-                   'base_secondary_vtable_rva')
-PIECE_ARGUMENTS = ('none', 'date')
-SPLIT_PIECE_CAPACITY = 8   # split_piece_capacity (src/build_adapter.hpp)
-
-
-def check_split_enablers(build, enablers, manifest, mask):
-    name = f'{build}.split_enablers'
-    if not mask & FEATURES['country_write_watch'] or not mask & FEATURES['weekly_ai']:
-        raise SystemExit(f'{name}: needs country_write_watch (the pieces) and weekly_ai (the registry) qualified')
-    for key in SPLIT_ROUTINES:
-        check_routine(f'{name}.{key}', dict(enablers[key], externals=[]))
-    if len({enablers[k]['rva'] for k in SPLIT_ROUTINES}) != len(SPLIT_ROUTINES):
-        raise SystemExit(f'{name}: the routines must differ')
-    for key in SPLIT_ADDRESSES:
-        if hexnum(enablers[key], f'{name}.{key}') % 8:
-            raise SystemExit(f'{name}.{key} must be 8-byte aligned')
-    if not 1 <= enablers['primary_slots'] <= 16 or not 2 <= enablers['secondary_slots'] <= 8:
-        raise SystemExit(f'{name}: vtable lengths out of range (primary 1-16, secondary 2-8)')
-    if hexnum(enablers['message_size'], f'{name}.message_size') < 0x100:
-        raise SystemExit(f'{name}.message_size is too small for a message')
-    candidates = [c['name'] for c in manifest['country_write_watch']['candidates']]
-    pieces = enablers['pieces']
-    if not 0 < len(pieces) <= SPLIT_PIECE_CAPACITY:
-        raise SystemExit(f'{name}: 1 to {SPLIT_PIECE_CAPACITY} pieces')
-    for piece in pieces:
-        if piece['feature'] not in PIECE_FEATURES or piece['candidate'] not in candidates or piece['second'] not in PIECE_ARGUMENTS:
-            raise SystemExit(f'{name}: piece {piece} names an unknown feature, candidate or argument')
-    if len({p['feature'] for p in pieces}) != len(pieces) or len({p['candidate'] for p in pieces}) != len(pieces):
-        raise SystemExit(f'{name}: each piece feature and candidate appears once')
-
-
-def split_enablers_literal(ident, manifest, mask, lines):
-    if not any(mask & FEATURES[f] for f in PIECE_FEATURES):
-        return '{}'
-    e = manifest['split_enablers']
-    routine = lambda x: f'{{{x["rva"]},{x["size"]},"{x["sha256"]}"}}'
-    candidates = [c['name'] for c in manifest['country_write_watch']['candidates']]
-    lines.append(f'inline constexpr SplitPiece {ident}_split_pieces[]={{')
-    lines += [f'    {{{SECOND_WORD_FEATURES[p["feature"]]}ull,{candidates.index(p["candidate"])},'
-              f'PieceArgument::{p["second"]}}},' for p in e['pieces']]
-    lines.append('};')
-    head = [routine(e[k]) for k in SPLIT_ROUTINES[:8]]
-    tail = [routine(e[k]) for k in SPLIT_ROUTINES[8:]]
-    return ('{' + ','.join(head + [e[k] for k in SPLIT_ADDRESSES] +
-                           [str(e['primary_slots']), str(e['secondary_slots']), e['message_size']] + tail +
-                           [f'{ident}_split_pieces', str(len(e['pieces']))]) + '}')
-
-
-
-SHIPS_ROUTINES = ('monthly_update', 'fleet_update', 'navy', 'growth', 'fleet_deleting_destructor')
-SHIPS_FIELDS = ('fleet_ids_offset', 'fleet_count_offset', 'fleet_registry_global_rva', 'fleet_id_offset', 'fleet_vtable_rva',
-                'fleet_size', 'owner_offset', 'null_country_global_rva', 'country_type_offset', 'type_flag_offset',
-                'type_flag_mask')
-
-
-def check_ships_monthly(build, ships, mask):
-    name = f'{build}.ships_monthly'
-    if not all(mask & FEATURES[f] for f in ('country_write_watch', 'weekly_ai')) or not any(mask & FEATURES[f] for f in PIECE_FEATURES):
-        raise SystemExit(f'{name}: needs country_write_watch (countries, globals), weekly_ai (registries) and the split '
-                         'enablers (the pieces qualified) for the streams')
-    for key in SHIPS_ROUTINES:
-        check_routine(f'{name}.{key}', dict(ships[key], externals=[]))
-    values = {k: hexnum(ships[k], f'{name}.{k}') for k in SHIPS_FIELDS}
-    if values['fleet_size'] < 0x400 or values['fleet_size'] % 8:
-        raise SystemExit(f'{name}.fleet_size must be a multiple of 8, at least 0x400')
-    if values['owner_offset'] + 4 > values['fleet_size'] or values['fleet_id_offset'] + 4 > values['fleet_size']:
-        raise SystemExit(f'{name}: the owner and id fields lie inside the fleet')
-    if not 0 < values['type_flag_mask'] < 0x100:
-        raise SystemExit(f'{name}.type_flag_mask is one byte')
-
-
-def ships_monthly_literal(manifest, mask):
-    if not mask & FEATURES['ships_monthly']:
-        return '{}'
-    e = manifest['ships_monthly']
-    routine = lambda x: f'{{{x["rva"]},{x["size"]},"{x["sha256"]}"}}'
-    return '{' + ','.join([routine(e[k]) for k in SHIPS_ROUTINES] + [e[k] for k in SHIPS_FIELDS]) + '}'
-
-
 def scripted_trigger_literal(manifest, mask):
     if not mask & FEATURES['scripted_trigger_cache']:
         return '{}'
@@ -2805,19 +2716,6 @@ def load(path):
         check_country_write_watch(build, manifest['country_write_watch'], mask)
     elif 'country_write_watch' in manifest:
         raise SystemExit(f'{build}: country write watch data present while the feature is not qualified')
-    # Research split (A6): the research cadence routines and offsets, and the country class and watched globals
-    # of the write watch, which become its fence.
-    if mask & FEATURES['research_split'] and not (mask & FEATURES['research_cadence'] and mask & FEATURES['country_write_watch']):
-        raise SystemExit(f'{build}.research_split: needs research_cadence and country_write_watch qualified')
-    # Country pieces (A7 option 1): the split enablers, the write watch's candidates and the registry.
-    if any(mask & FEATURES[f] for f in PIECE_FEATURES):
-        check_split_enablers(build, manifest['split_enablers'], manifest, mask)
-    elif 'split_enablers' in manifest:
-        raise SystemExit(f'{build}: split enabler data present while no piece is qualified')
-    if mask & FEATURES['ships_monthly']:
-        check_ships_monthly(build, manifest['ships_monthly'], mask)
-    elif 'ships_monthly' in manifest:
-        raise SystemExit(f'{build}: ships monthly data present while the feature is not qualified')
     if mask & FEATURES['combat_skip_empty']:
         check_combat_skip_empty(build, manifest['combat_skip_empty'])
     elif 'combat_skip_empty' in manifest:
@@ -3167,7 +3065,6 @@ def adapter_header(manifest, mask):
     write_watch = country_write_watch_literal(ident, manifest, mask, lines)
     path_cache = path_cache_literal(ident, manifest, mask, lines)
     grain = pass_grain_literal(ident, manifest, mask, lines)
-    split_enablers = split_enablers_literal(ident, manifest, mask, lines)
     save_sections = save_sections_literal(ident, manifest, mask, lines)
     phase_map = phase_map_literal(ident, manifest, lines)
     lines += [f'inline constexpr BuildAdapter {ident}{{',
@@ -3215,8 +3112,6 @@ def adapter_header(manifest, mask):
               f'    {threat_cache_literal(manifest, mask)},',
               f'    {galaxy_offscreen_literal(manifest, mask)},',
               f'    {scripted_trigger_literal(manifest, mask)},',
-              f'    {split_enablers},',
-              f'    {ships_monthly_literal(manifest, mask)},',
               f'    {save_sections},',
               f'    {game_epoch_literal(manifest, mask)},',
               f'    {spam_guard_literal(manifest, mask)},',

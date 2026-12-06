@@ -29,9 +29,9 @@
 // imprecision: a country that turns from AI to human (or back) between the first and its day may miss or repeat that
 // month's pulse once.
 //
-// Seam with the country split: the daily fire runs on the main thread because the engine's country loop does. If that
-// loop is ever moved off the main thread, its call no longer comes from the reviewed return address and the fire stops,
-// which tests/pulse_spread_test.cpp shows; the pulses must then be fired from the split's serial step.
+// The daily fire runs on the main thread because the engine's country loop does. If that loop were ever moved off the
+// main thread, its call would no longer come from the reviewed return address and the fire would stop, which
+// tests/pulse_spread_test.cpp shows.
 namespace smt {
 constexpr std::uint32_t pulse_month_days = 30, pulse_year_days = 360;
 constexpr std::uint32_t monthly_pulse_day(std::uint32_t country_id) noexcept { return (country_id & 0xffffffu) % pulse_month_days; }

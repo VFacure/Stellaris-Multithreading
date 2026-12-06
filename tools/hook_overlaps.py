@@ -34,9 +34,7 @@ QUALIFIED = {"contract reviewed", "standalone passed", "runtime passed", "perfor
 OBSERVERS = {"task_trace", "fleet_trace", "freed_block_guard", "phase_clock"}
 INJECTOR_ONLY = {"country_write_watch"}
 # Off by default until the A3 sitting reads clean for each (feature_names.hpp, evidence_gated_features).
-EVIDENCE_GATED = {"strike_angle_wrap", "fixed_sine", "piece_research", "piece_detection", "ships_monthly", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "offload_lean", "mega_scores", "component_weights", "tech_scan", "hangar_refill", "micro_prefetch", "combat_map_lean", "daily_ship_prefetch", "strike_craft_prefetch"}
-# Off in a fresh install by the 1.4 release decision (feature_names.hpp, release_off_features).
-RELEASE_OFF = {"piece_projects", "research_split", "piece_diplomacy"}
+EVIDENCE_GATED = {"strike_angle_wrap", "fixed_sine", "planet_icon_resources", "ship_step_skip", "aura_apply_skip", "offload_lean", "mega_scores", "component_weights", "tech_scan", "hangar_refill", "micro_prefetch", "combat_map_lean", "daily_ship_prefetch", "strike_craft_prefetch"}
 # What profile_only starts (feature_names.hpp, profile_features): the measurement alone. With nothing else on, the race
 # guards stay out too (extension.cpp, `behaviour`).
 PROFILE: set[str] = {"phase_clock"}
@@ -44,12 +42,10 @@ PROLOGUE = 16  # MinHook relocates up to the first instructions covering 5 bytes
 
 # The features that listen to the game epoch (extension.cpp's epoch_listeners; src/game_epoch.hpp).
 EPOCH_LISTENERS = ("modifier_coalesce", "ai_colony_ships", "ai_construction_ships", "research_cadence", "ai_threat_day_cache",
-                   "research_split", "piece_research", "piece_projects", "piece_diplomacy", "piece_detection", "ships_monthly",
                    "spam_guard", "fleet_ceiling")
 
 # (features that install it, manifest path of the routine). One entry per MH_CreateHook in extension.cpp and the
 # modules it calls (fleet_trace.cpp queue_fleet_trace_hooks). `*` expands a list.
-PIECES = ("piece_research", "piece_projects", "piece_diplomacy", "piece_detection")
 HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("byte_compare",), "routines.byte_compare"),
     (("string_equal",), "routines.string_equal"),
@@ -82,10 +78,7 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     (("heap_guards",), "mimalloc_heap.value_release"),
     (("mega_afford_cache",), "mega_afford_cache.can_afford"), (("mega_afford_cache",), "mega_afford_cache.find_best"),
     (("combat_skip_empty",), "combat_skip_empty.insert"),
-    (("research_cadence", "research_split"), "research_cadence.modifier"),
-    # The research daily update: research_split's hook, which also serves piece_research when both are on (one hook);
-    # piece_research alone hooks it through the piece entry. Either way one MinHook hook.
-    (("research_split", "piece_research"), "research_cadence.daily_update"),
+    (("research_cadence",), "research_cadence.modifier"),
     (("render_cap",), "render_cap.render_frame"), (("render_cap",), "render_cap.micro_update"),
     (("fleet_power_cache",), "fleet_power_cache.power"),
     (("fleet_upgrade_cache",), "fleet_upgrade_cache.afford"),
@@ -144,16 +137,6 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
     # The game epoch: the load's key handler and galaxy generation, detoured (one hook each) whenever a
     # feature that listens to the epoch is on.
     (EPOCH_LISTENERS, "game_epoch.load_key"), (EPOCH_LISTENERS, "game_epoch.new_game"),
-    # Country pieces (A7 option 1): the split enablers, hooked for any piece, and the other three pieces (the
-    # write watch's candidates 1 to 3; the DLL refuses each piece beside the watch).
-    *[(PIECES + ("ships_monthly",), f"split_enablers.{name}") for name in ("build", "post", "post_or_destroy", "generator",
-                                                                           "batch_generator", "scoped_seed")],
-    # Ships monthly (A6 target #4): the three per-fleet routines of the monthly loop.
-    (("ships_monthly",), "ships_monthly.fleet_update"), (("ships_monthly",), "ships_monthly.navy"),
-    (("ships_monthly",), "ships_monthly.growth"),
-    (("piece_projects",), "country_write_watch.candidates[1]"),
-    (("piece_diplomacy",), "country_write_watch.candidates[2]"),
-    (("piece_detection",), "country_write_watch.candidates[3]"),
 ]
 # Entries that name one routine on purpose and are one MinHook hook in the code: the economic pass with trace target 0
 # (extension.cpp enables `economic` for economic_batch or task_trace), and the colony flush with trace target 6 (with
@@ -161,10 +144,7 @@ HOOKS: list[tuple[tuple[str, ...], str]] = [
 SAME_HOOK = [{"routines.economic_container_pass", "trace.targets[0]"},
              {"colony_monthly_batch.flush", "trace.targets[6]"}]
 # Pairs SMT_Initialize refuses together (invalid_config), so they never hook at once.
-REFUSED = {frozenset({"research_split", "country_write_watch"}): "extension.cpp: if(splitting && watching) return invalid_config",
-           frozenset({"save_split", "country_write_watch"}): "extension.cpp: if(save_splitting && watching) return invalid_config",
-           **{frozenset({piece, "country_write_watch"}): "extension.cpp: if(pieces && watching) return invalid_config"
-              for piece in PIECES},
+REFUSED = {frozenset({"save_split", "country_write_watch"}): "extension.cpp: if(save_splitting && watching) return invalid_config",
            frozenset({"mimalloc_heap", "country_write_watch"}):
                "extension.cpp: the watch's heap fence beside mimalloc_heap returns invalid_config "
                "(without `heap` the watch hooks no allocation routine)"}
@@ -328,7 +308,7 @@ def feature_set(manifest: dict, everything: bool, chosen: list[str] | None) -> s
         if unknown:
             raise SystemExit(f"not offered by {manifest['build_id']}: {', '.join(sorted(unknown))}")
         return set(chosen)
-    return offered if everything else offered - OBSERVERS - INJECTOR_ONLY - EVIDENCE_GATED - RELEASE_OFF
+    return offered if everything else offered - OBSERVERS - INJECTOR_ONLY - EVIDENCE_GATED
 
 
 def mapped_write_paths(manifest: dict) -> set[str]:

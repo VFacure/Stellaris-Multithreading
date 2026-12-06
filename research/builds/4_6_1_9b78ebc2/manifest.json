@@ -1302,11 +1302,16 @@
       }
     ],
     "thread_scratch": {
-      "note": "The executable's thread_local scratch pool: script triggers borrow int buffers from the calling thread's pool (0x1af2540) and give them back (0x297ad0). Diplomacy's three heap sites in the 2026-11-27 sitting (0x1a05107, 0x297bc5/0x297bc9, 0x1af25ef) all write it.",
+      "note": "The executable's thread_local scratch pool: script triggers borrow int buffers from the calling thread's pool (0x1af2540) and give them back (0x297ad0). Diplomacy's three heap sites in the 2026-11-27 sitting (0x1a05107, 0x297bc5/0x297bc9, 0x1af25ef) all write it. operator_new is the engine's operator new, the initializer's one call.",
       "initializer": {
         "rva": "0x12ae90",
         "size": 97,
         "sha256": "686f0ea88197783e75a9157fca46581e27e4125a095fcbf780cae28ac0199a58"
+      },
+      "operator_new": {
+        "rva": "0x21e2a60",
+        "size": 60,
+        "sha256": "1bbeb98cef143dce899f65afa1ec01dc7552c703513fc661880bdef6ace18059"
       },
       "acquire": {
         "rva": "0x1af2540",
@@ -1341,12 +1346,6 @@
       "word": 2,
       "state": "standalone passed",
       "note": "4.6.1, reviewed: The thread scratch slot moved 0x348 to 0x358 (its initializer and acquire); every fact re-derived."
-    },
-    "research_split": {
-      "bit": 2,
-      "word": 2,
-      "state": "standalone passed",
-      "note": "4.6.1, reviewed: The split enablers' generator moved its per-thread offsets 0x10 (the DLL reads none of them)."
     },
     "byte_compare": {
       "bit": 1,
@@ -1637,41 +1636,11 @@
       "state": "standalone passed",
       "note": "Second mask word, bit 48. The per-subsystem clock (src/phase_clock.hpp): spans on the phase_map section's routines time the main thread per game day and per phase; observe only, off by default, started alone by profile_only. Proven by tests/phase_clock_test.cpp and tests/test_subsystem_clock.py."
     },
-    "piece_research": {
-      "bit": 4,
-      "word": 2,
-      "state": "standalone passed",
-      "note": "4.6.1, reviewed: The split enablers' generator moved its per-thread offsets 0x10 (the DLL reads none of them)."
-    },
-    "piece_projects": {
-      "bit": 8,
-      "word": 2,
-      "state": "standalone passed",
-      "note": "4.6.1, reviewed: Its candidate changed in its switch tables only; the split enablers are reviewed."
-    },
-    "piece_diplomacy": {
-      "bit": 16,
-      "word": 2,
-      "state": "standalone passed",
-      "note": "4.6.1, reviewed: The split enablers are reviewed; its candidate is unchanged."
-    },
-    "piece_detection": {
-      "bit": 32,
-      "word": 2,
-      "state": "standalone passed",
-      "note": "4.6.1, reviewed: Its candidate changed in source lines only; the split enablers are reviewed."
-    },
     "route_line_throttle": {
       "bit": 8388608,
       "word": 2,
       "state": "standalone passed",
       "note": "4.6.1, reviewed: Shares the path request hook; path_cache's discovery matches."
-    },
-    "ships_monthly": {
-      "bit": 64,
-      "word": 2,
-      "state": "standalone passed",
-      "note": "4.6.1, reviewed: The routines it hooks or reads changed only in source line numbers passed to the engine's log, assert or random calls."
     },
     "freed_block_guard": {
       "bit": 33554432,
@@ -33663,144 +33632,6 @@
       "token_registry": "0x185be0"
     }
   },
-  "split_enablers": {
-    "note": "A7 option 1. Checked by tools/split_enablers.py; see research/Country Daily Split.md, A7.",
-    "build": {
-      "rva": "0x3c2e90",
-      "size": 264,
-      "sha256": "1c17371e2bf32affad4fa752ad2ee1e8e4beefeed27e7cdd4c6f25ea7bc4df79"
-    },
-    "post": {
-      "rva": "0x3c2fa0",
-      "size": 336,
-      "sha256": "8d5a17c581d2de10c72e788e44ea86bacde0d380937cea50da6afe5471559ad2"
-    },
-    "post_or_destroy": {
-      "rva": "0x3c30f0",
-      "size": 158,
-      "sha256": "02779804813566d9e35b77cb9604210b20b03e61ac9823d911cdf19508659b3c"
-    },
-    "scratch_init": {
-      "rva": "0x1ec8f0",
-      "size": 202,
-      "sha256": "19e84ab436bdfe81725d509f81be30b60139bc82bf131e4c6ec90f0b42c85f5d"
-    },
-    "default_constructor": {
-      "rva": "0x3ba3c0",
-      "size": 1200,
-      "sha256": "303342dcf101fdeb801465d9b391c82edbdd82c5680c15849abe301374637383"
-    },
-    "null_destructor": {
-      "rva": "0x20e690",
-      "size": 158,
-      "sha256": "f102adb33294fa1170196f95b1cad275299e28f58a0b80f6ed7ed9297b79e376"
-    },
-    "base_deleting_destructor": {
-      "rva": "0x3ba870",
-      "size": 52,
-      "sha256": "cb14df7964b7c91c190128fa02685232bd5416bc4d91447c4eae549bac1e8a1e"
-    },
-    "operator_new": {
-      "rva": "0x21e2a60",
-      "size": 60,
-      "sha256": "1bbeb98cef143dce899f65afa1ec01dc7552c703513fc661880bdef6ace18059"
-    },
-    "scratch_global_rva": "0x334ba10",
-    "null_vtable_rva": "0x2522000",
-    "null_secondary_vtable_rva": "0x2522040",
-    "base_vtable_rva": "0x252ec18",
-    "base_secondary_vtable_rva": "0x252ec08",
-    "primary_slots": 8,
-    "secondary_slots": 2,
-    "message_size": "0xd00",
-    "generator": {
-      "rva": "0x1c35680",
-      "size": 263,
-      "sha256": "6345c5db469d08b7f1dd83a14198d5830bd2e4d870a0552d0403ce974ecd4fd9"
-    },
-    "batch_generator": {
-      "rva": "0x1c358b0",
-      "size": 536,
-      "sha256": "7651e8930497c154399bd27b17f1e61e04dc8690bce0d82a8eaac29fe55b49f9"
-    },
-    "scoped_seed": {
-      "rva": "0x10e0610",
-      "size": 933,
-      "sha256": "6514fa5b867716d464c510cc34f98665fcea61c13eaf674e325b5c8b4e1d2ca1"
-    },
-    "kill_check": {
-      "rva": "0x7b91d0",
-      "size": 40,
-      "sha256": "e6d5e2de3248b6b1048c381e2d922208acce5abbd9925ab87545b1a6d7159d80"
-    },
-    "alive_check": {
-      "rva": "0x7b92d0",
-      "size": 195,
-      "sha256": "cf1a0af8bebee4df47382519fe6a5667bd03620cc590496311abfe9a0e64f5d9"
-    },
-    "pieces": [
-      {
-        "feature": "piece_research",
-        "candidate": "research",
-        "second": "none"
-      },
-      {
-        "feature": "piece_projects",
-        "candidate": "projects",
-        "second": "none"
-      },
-      {
-        "feature": "piece_diplomacy",
-        "candidate": "diplomacy",
-        "second": "date"
-      },
-      {
-        "feature": "piece_detection",
-        "candidate": "detection",
-        "second": "none"
-      }
-    ]
-  },
-  "ships_monthly": {
-    "note": "A6 target #4. CGameState::MonthlyUpdate's fleet loop 0x2fde70..0x2fdf63. Checked by tools/ships_monthly.py; see research/Serial Targets.md, target 4.",
-    "monthly_update": {
-      "rva": "0x2fd760",
-      "size": 6014,
-      "sha256": "5c95b91bc23e153f9b72e3724ef5376856086401a7e1696144cedb82a3dd115b"
-    },
-    "fleet_update": {
-      "rva": "0xd79110",
-      "size": 39,
-      "sha256": "820de0ab9bcf1bfcd32833c97b5946dfcee46acfb3407b5e9433125f85214694"
-    },
-    "navy": {
-      "rva": "0xd785a0",
-      "size": 2913,
-      "sha256": "41cb82167d510e2b82051a476219ce25b7dfef8a3d83b774659cb0f5ecff64a7"
-    },
-    "growth": {
-      "rva": "0xd77e60",
-      "size": 1850,
-      "sha256": "22da45f5e4e3ed99aecdf3beb76eaf91bc9113fbc01d56846e97d3fc3298bd28"
-    },
-    "fleet_deleting_destructor": {
-      "rva": "0xd73930",
-      "size": 52,
-      "sha256": "e701bcdeb859838dab247d92809299c82340629fd2195dea8a46fe7a39559a70"
-    },
-    "fleet_ids_offset": "0x2f0",
-    "fleet_count_offset": "0x2fc",
-    "fleet_registry_global_rva": "0x334a9a0",
-    "fleet_id_offset": "0x30",
-    "fleet_vtable_rva": "0x25b8b70",
-    "fleet_size": "0x13a8",
-    "owner_offset": "0x448",
-    "null_country_global_rva": "0x334af20",
-    "country_type_offset": "0x2ee8",
-    "type_flag_offset": "0x86",
-    "type_flag_mask": "0x1",
-    "access_flag_rva": "0x334d198"
-  },
   "game_epoch": {
     "load_key": {
       "rva": "0x2e4000",
@@ -37617,8 +37448,13 @@
     }
   },
   "phase_map": {
-    "note": "The subsystem clock's phase map (research/Phase Clock.md): one engine routine per phase and every direct call of it. tools/phase_map.py finds each from the routines reviewed above and checks every byte; calls_per_day is a late-game order of magnitude for the clock's overhead budget. frame/idler and frame/gui are slots +0x58 and +0x110 of the in-game idler's vtable at idler_vtable_rva; the per-frame slot is the one that calls CheckTick directly, once. Another idler class shares the frame, so the vtable is named here, not searched for.",
+    "note": "The subsystem clock's phase map (research/Phase Clock.md): one engine routine per phase and every direct call of it. tools/phase_map.py finds each from the routines reviewed above and checks every byte; calls_per_day is a late-game order of magnitude for the clock's overhead budget. frame/idler and frame/gui are slots +0x58 and +0x110 of the in-game idler's vtable at idler_vtable_rva; the per-frame slot is the one that calls CheckTick directly, once. Another idler class shares the frame, so the vtable is named here, not searched for. monthly_update is CGameState::MonthlyUpdate, the routine tick/month times; it must be one of the turn tick's direct callees.",
     "idler_vtable_rva": "0x25926f8",
+    "monthly_update": {
+      "rva": "0x2fd760",
+      "size": 6014,
+      "sha256": "5c95b91bc23e153f9b72e3724ef5376856086401a7e1696144cedb82a3dd115b"
+    },
     "phases": [
       {
         "name": "tick",

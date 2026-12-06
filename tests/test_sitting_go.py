@@ -5,13 +5,11 @@
 Each case writes a model write watch log in a results folder laid out as tools/owner_sitting.ps1 leaves it, runs the
 analyser on it as the kit does in the pause, then runs sitting_go and checks the go it writes (or that it refuses):
 
-- the base log: a clean piece and a generator-only piece go in; a piece that writes another country, a piece with no
-  window, a save section that writes the heap or draws from the generator, and a section whose window never ran stay
-  out; any clean section brings `save_split`; ships_monthly, which the watch does not cover, stays out;
+- the base log: a clean save section goes in and brings `save_split`; a section that writes the heap or draws from the
+  generator, and a section whose window never ran, stay out; the country candidates, clean or not, switch nothing;
 - each way a run can be untrustworthy (no totals line, dropped trips, protection failures, no heap fence) switches
   nothing on, and --allow-unfenced takes the fence back;
-- each way a candidate can be dirty or unproven (another thread, the scratch message, zero windows, too few windows,
-  a log before window counts, a second run that disagrees) keeps that one out;
+- each way a section can be dirty or unproven (another thread, no window, a run that disagrees) keeps that one out;
 - a summary that is not of this log, or a manifest without the names, refuses and writes no go;
 - the go is exactly {"enable", "save_parallel"}, every name in the manifest, as the kit's pause reads it.
 
@@ -35,7 +33,8 @@ NO_WINDOW = (subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' and not ctyp
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / 'research' / 'builds' / '4_6_0_6b23d65a' / 'manifest.json'
 ANALYSER = ROOT / 'tools' / 'analyze_write_watch.py'
-PIECES = ['research', 'projects', 'diplomacy', 'detection']
+# The watch's country candidates (subtrees of the country daily update): watched, and switching nothing.
+CANDIDATES = ['research', 'projects', 'diplomacy', 'detection']
 
 
 def check(ok, message):
@@ -50,7 +49,7 @@ class Log:
         self.lines = []
         self.key = 0
 
-    def start(self, candidates=PIECES, heap=True, save=True):
+    def start(self, candidates=CANDIDATES, heap=True, save=True):
         self.lines.append(dict(type='start', reads=False, heap=heap, save=save, country_size=15432, candidates=list(candidates),
                                globals=['random_state', 'random_last', 'scratch_message']))
         return self
@@ -77,7 +76,7 @@ class Log:
         return self
 
     def totals(self, windows=None, **extra):
-        counted = {name: 120 for name in PIECES} if windows is None else windows
+        counted = {name: 120 for name in CANDIDATES} if windows is None else windows
         record = dict(type='totals', calls=600, windows=sum(v for v in (counted or {}).values()), unknown_callers=0, nested=0,
                       trips=self.key, bystander_trips=0, neighbour_trips=0, distinct=self.key, dropped=0, protect_failures=0,
                       unwatched_objects=0, image_trips=0, heap_trips=0, own_trips=0, own_overflow=0, fenced_regions=9000,
@@ -100,7 +99,7 @@ class Log:
 
 
 def base_log(**totals):
-    """research clean, projects draws from the generator, diplomacy writes another country, detection never ran;
+    """projects draws from the generator, diplomacy writes another country, detection never ran, research is clean;
     the save's `country` section clean, `ships` writes the heap, `date` draws from the generator, `fleet` never ran."""
     log = Log().start()
     log.trip('projects', 'global', count=40, glob='random_state').trip('projects', 'global', glob='random_last')
@@ -170,14 +169,15 @@ def cases(world):
         check(done.returncode != 0 and go is None, f'{message}: refused and no go written (exit {done.returncode}, go {go})')
         count += 1
 
-    base_enable = ['piece_research', 'piece_projects', 'save_split']
+    base_enable = ['save_split']
     done, results = expect(base_log(), base_enable, ['country'], 'the base log')
     reasons = json.loads((results / 'sitting_go_reasons.json').read_text(encoding='utf-8'))
-    check('another country' in ' '.join(reasons['pieces']['piece_diplomacy']['why']), 'the reasons name diplomacy\'s cross-write')
-    check('0 windows' in ' '.join(reasons['pieces']['piece_detection']['why']), 'the reasons name detection\'s missing window')
-    check('no candidate' in ' '.join(reasons['pieces']['ships_monthly']['why']), 'the reasons say the watch has no ships_monthly candidate')
     check('random_state' in ' '.join(reasons['save_sections']['date']['why']), 'a save section that draws from the generator stays serial')
+    check('heap' in ' '.join(reasons['save_sections']['ships']['why']), 'a save section that writes the heap stays serial')
     check(not reasons['save_sections']['fleet']['parallel'], 'a save section whose window never ran stays serial')
+    check(all(f'candidate {name} switches no feature' in ' '.join(reasons['warnings']) for name in CANDIDATES),
+          'the country candidates are reported, and switch nothing')
+    check('pieces' not in reasons, 'the reasons hold no country pieces')
     check(reasons['inputs']['log_sha256'] and reasons['inputs']['summary_sha256'], 'the reasons hash the inputs')
 
     # The run as a whole.
@@ -201,50 +201,32 @@ def cases(world):
     unnamed = base_log(unfenced_regions=3)
     unnamed.unfenced(2)
     expect(unnamed, [], [], 'a totals line that counts a hole the log does not name')
-    owned = base_log()
-    owned.lines.insert(1, dict(type='trip', key=502, candidate='research', access='write', target='owned', offset='0x0',
-                               code='0x8f9600', thread='watched', subject_country=3, address='0x1', stack=[]))
-    expect(owned, base_enable, ['country'], 'writes into owned memory (its lists\' objects, its thread\'s scratch) do not count')
+    own = base_log()
+    own.lines.insert(1, dict(type='trip', key=502, candidate='save', access='write', target='own', offset='0x0',
+                             section='country', site='0x2e1000', code='0x8f9600', thread='watched', subject_country=3,
+                             address='0x1', stack=[]))
+    expect(own, base_enable, ['country'], 'a section\'s writes into its own blocks do not count')
 
-    # One candidate at a time.
+    # One section at a time.
     log = base_log()
     log.trip('research', 'country', thread='other')
-    expect(log, ['piece_projects', 'save_split'], ['country'], 'research touched by another thread in its windows')
-    log = base_log()
-    log.lines.insert(1, dict(type='trip', key=500, candidate='research', access='write', target='global', **{'global': 'scratch_message'},
-                             offset='0x10', code='0x8f9500', thread='watched', subject_country=3, address='0x1', stack=[]))
-    expect(log, ['piece_projects', 'save_split'], ['country'], 'research writes the scratch message')
-    log = base_log()
-    log.lines.insert(1, dict(type='trip', key=501, candidate='projects', access='write', target='heap', offset='0x0',
-                             code='0x8e3300', thread='watched', subject_country=3, address='0x1', stack=[]))
-    expect(log, ['piece_research', 'save_split'], ['country'], 'projects writes the heap beside the generator')
-    expect(Log().start().totals(windows=dict(research=0, projects=120, diplomacy=0, detection=0)).section('country'),
-           ['piece_projects', 'save_split'], ['country'], 'research with no window')
-    expect(base_log(), ['save_split'], ['country'], 'too few windows for the tester', args=['--min-windows', '121'])
+    expect(log, base_enable, ['country'], 'a country candidate touched by another thread keeps no section out')
     old = Log().start().totals(windows=False).section('country')
-    expect(old, ['save_split'], ['country'], 'a log from a build before window counts')
-    two = base_log()
-    two.lines += Log().start().trip('research', 'country').totals().section('country').lines
-    expect(two, ['piece_projects', 'save_split'], ['country'], 'a second run that finds research dirty')
-    two = Log().start().trip('research', 'country').totals().section('country')
-    two.lines += base_log().lines
-    expect(two, ['piece_projects', 'save_split'], ['country'], 'a first run that finds research dirty')
+    expect(old, base_enable, ['country'], 'a log from a build before window counts: sections by their own lines')
     two = Log().start().trip('save', 'heap', section='country').totals().section('country')
     two.lines += base_log().lines
-    expect(two, ['piece_research', 'piece_projects'], [], 'a first run that finds the country section dirty')
+    expect(two, [], [], 'a first run that finds the country section dirty')
+    two = base_log()
+    two.lines += Log().start().trip('save', 'heap', section='country').totals().section('country').lines
+    expect(two, [], [], 'a second run that finds the country section dirty')
     two = base_log()
     two.lines += Log().start(heap=False).totals().lines
     expect(two, [], [], 'a second run without the heap fence')
-    expect(Log().start(save=False).totals(), ['piece_research', 'piece_projects', 'piece_diplomacy', 'piece_detection'], [],
-           'no save watch: every piece clean, no section, no save_split')
+    expect(Log().start(save=False).totals(), [], [], 'no save watch: no section, no save_split')
     cut = Log().start().trip('save', 'own', section='country').totals()
-    expect(cut, ['piece_research', 'piece_projects', 'piece_diplomacy', 'piece_detection'], [],
-           'a section that wrote only its own blocks but whose window never closed (no save_section line)')
+    expect(cut, [], [], 'a section that wrote only its own blocks but whose window never closed (no save_section line)')
     side = Log().start().trip('save', 'country', thread='other', section='country').totals().section('country')
-    expect(side, ['piece_research', 'piece_projects', 'piece_diplomacy', 'piece_detection'], [], 'a section touched by another thread')
-    future = Log().start(candidates=PIECES + ['ships_monthly']).totals(windows=dict(research=1, projects=1, diplomacy=1, detection=1, ships_monthly=31))
-    expect(future, ['piece_research', 'piece_projects', 'piece_diplomacy', 'piece_detection', 'ships_monthly'], [],
-           'a watch with a ships_monthly candidate, clean')
+    expect(side, [], [], 'a section touched by another thread')
     expect(base_log(), base_enable, ['country'], 'no analyser summary: the log alone', summary=False)
 
     # Refusals.
@@ -255,8 +237,8 @@ def cases(world):
     refuse(base_log(), 'a summary from an analyser before window counts',
            summary_change=lambda s: [c.pop('windows') for c in s[0]['candidates'].values()])
     trimmed = copy.deepcopy(manifest)
-    del trimmed['features']['piece_research']
-    refuse(base_log(), 'a manifest without piece_research', manifest=trimmed)
+    del trimmed['features']['save_split']
+    refuse(base_log(), 'a manifest without save_split', manifest=trimmed)
     refuse('{"type":"trip","key":0}\n', 'a log with no start line', summary=False)
     done, go, results = world.run(base_log(), args=['--print-only'])
     check(done.returncode == 0 and go is None and not (results / 'sitting_go_reasons.json').exists() and '"enable"' in done.stdout,
@@ -266,12 +248,9 @@ def cases(world):
 
 # One change each to tools/sitting_go.py; the cases must fail on every one.
 MUTATIONS = [
-    ("PIECE_CLEAN = {'clean', 'clean apart from the random generator'}", "PIECE_CLEAN = {'clean', 'clean apart from the random generator', 'touches shared state'}"),
-    ("    if candidate['verdict'] != 'clean':", "    if candidate['verdict'] not in PIECE_CLEAN:"),
-    ("    if windows < min_windows:\n        return f'{windows} windows (at least {min_windows} needed)'\n    if candidate['verdict'] not in",
-     "    if windows < 0:\n        return f'{windows} windows (at least {min_windows} needed)'\n    if candidate['verdict'] not in"),
-    ("    if candidate['other_threads']:\n        return f'{candidate[\"other_threads\"]} accesses by another thread during its windows'\n    return None\n\n\ndef judge_section",
-     "    return None\n\n\ndef judge_section"),
+    ("    if candidate['verdict'] != 'clean':", "    if candidate['verdict'] not in ('clean', 'clean apart from the random generator'):"),
+    ("    if candidate['other_threads']:\n        return f'{candidate[\"other_threads\"]} accesses by another thread during its windows'\n    return None\n\n\ndef decide",
+     "    return None\n\n\ndef decide"),
     ("    if totals.get('dropped'):", "    if False:"),
     ("    if totals.get('protect_failures'):", "    if False:"),
     ("    if holes > named:", "    if False:"),
@@ -281,13 +260,10 @@ MUTATIONS = [
     ("    if save_parallel:\n        enable.append(SAVE_FEATURE)", "    if False:\n        enable.append(SAVE_FEATURE)"),
     ("            differ = [f for f in COMPARED if f in other and candidate.get(f) != other.get(f)]", "            differ = []"),
     ("    if len(runs) != len(summaries):", "    if False:"),
-    ("    if windows is None:\n        return 'no window count", "    if windows is None:\n        windows = 10 ** 9\n    if False:\n        return 'no window count"),
     ("    if unknown:\n        raise ValueError", "    if False:\n        raise ValueError"),
-    ("                pieces[feature] += [f'run {number}: {why}'] if why else []", "                pieces[feature] = [f'run {number}: {why}'] if why else []"),
     ("                sections[key] += [f'run {number}: {why}'] if why else []", "                sections[key] = [f'run {number}: {why}'] if why else []"),
     ("    temporary.replace(args.results / 'sitting_go.json')", "    temporary.replace(args.results / 'sitting_go.json.tmp')"),
     ("        why = (blocking or sections[key]) if sections_seen[key]", "        why = sections[key] if sections_seen[key]"),
-    ("            why = blocking or pieces[feature]", "            why = pieces[feature]"),
     ("    if windows < 1:\n        return 'no window: its save_section line is missing'", "    if False:\n        return 'no window: its save_section line is missing'"),
 ]
 

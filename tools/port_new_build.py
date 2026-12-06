@@ -66,7 +66,6 @@ FEATURE_SECTIONS = {
     'ai_war_distance': ['code_patches'], 'ai_survey_monthly': ['code_patches'],
     'render_cap': ['render_cap'], 'weekly_jobs': ['weekly_jobs', 'weekly_ai'],
     'research_cadence': ['research_cadence', 'weekly_ai', 'game_epoch'],
-    'research_split': ['research_cadence', 'weekly_ai', 'game_epoch', 'split_enablers', 'country_write_watch'],
     'country_write_watch': ['country_write_watch', 'weekly_ai', 'mimalloc_heap', 'save_sections'],
     'combat_skip_empty': ['combat_skip_empty'], 'fleet_power_cache': ['fleet_power_cache', 'weekly_ai'],
     'mega_afford_cache': ['mega_afford_cache'], 'save_fast_writer': ['save_writer'], 'tick_batch': ['tick_batch'],
@@ -107,11 +106,6 @@ FEATURE_SECTIONS = {
     # The search's tool reads the clock's parallel-for and the AI weight cache's scope layout and weight block.
     'component_weights': ['component_weights', 'phase_map', 'ai_weight_cache'],
     'pass_grain': ['pass_grain', 'engine_task_threads'],
-    'piece_research': ['research_cadence', 'split_enablers', 'weekly_ai', 'game_epoch'],
-    'piece_projects': ['country_write_watch', 'split_enablers', 'weekly_ai', 'game_epoch'],
-    'piece_diplomacy': ['country_write_watch', 'split_enablers', 'weekly_ai', 'game_epoch'],
-    'piece_detection': ['country_write_watch', 'split_enablers', 'weekly_ai', 'game_epoch'],
-    'ships_monthly': ['ships_monthly', 'split_enablers', 'weekly_ai', 'game_epoch'],
     'spam_guard': ['spam_guard', 'weekly_ai', 'game_epoch', 'defines'],
 }
 
@@ -644,7 +638,7 @@ CHECK_TOOLS = {'ai_cadence': ['--output', '{out}/ai_cadence_discovery.json'], 'd
                'ai_decisions_weekly': [], 'engine_task_threads': [], 'mega_scores': [], 'component_weights': [], 'pass_grain': [], 'colony_monthly_batch': [], 'flag_scan': [], 'game_epoch': [],
                'modifier_cascade_gate': [], 'modifier_coalesce': ['--output', '{out}/modifier_coalesce_discovery.json'],
                'save_format': [], 'save_sections': [],
-               'save_writer': [], 'spam_guard': [], 'spam_loops': [], 'fleet_ceiling': [], 'split_enablers': [], 'ships_monthly': [], 'verify_research_cadence': [],
+               'save_writer': [], 'spam_guard': [], 'spam_loops': [], 'fleet_ceiling': [], 'verify_research_cadence': [],
                'country_write_watch': [], 'logistics_cache': ['--output', '{out}/logistics_cache_verification.json'],
                'path_cache': ['--output', '{out}/path_cache_verification.json'],
                'ship_daily': ['--output', '{out}/ship_daily_verification.json'],

@@ -210,9 +210,8 @@ needed while the project folder is excluded. `tests/test_owner_sitting.py` runs 
 stand-in game and injector, from both PowerShell editions, including a pause in which `tools/sitting_go.py` makes the go.
 
 **The go** (I9): in the pause, run `.\.venv\Scripts\python.exe tools\sitting_go.py <results folder>`. It reads
-`step_C\a3_combined.jsonl` and the kit's analysis of it, checks they agree, and writes `sitting_go.json` with every country
-piece that opened a window and reads clean (or clean apart from the random generator) and every save section whose window
-ran and reads clean, plus `save_split` when there is one. `sitting_go_reasons.json` beside it says why each switch is in or
+`step_C\a3_combined.jsonl` and the kit's analysis of it, checks they agree, and writes `sitting_go.json` with every save section
+whose window ran and reads clean, plus `save_split` when there is one. `sitting_go_reasons.json` beside it says why each switch is in or
 out. A run with dropped trips, protection failures, no totals line or no heap fence switches nothing on
 (`--allow-unfenced` accepts a `-WithoutHeap` run). Regions the system would not let the fence protect are named in the
 log (`unfenced` lines): up to `--max-unfenced` (16) of them a run are accepted and listed; a hole the totals count
@@ -286,38 +285,6 @@ returns, and spliced in their order. The first save of a session writes them bot
 turns the split off for the session. In the profile, expect a shorter save pause, never a different save file. Roll back
 by turning it off. A live test should load a save written with it on, and compare it byte for byte with one written
 with it off at the same paused moment.
-
-## Second-word bit 2: the research split
-
-`research_split` is off by default since 1.4: the game computes research only once a month, so it saves almost
-nothing. The game's research daily update computes research on its research day only, day 1 of every 30-day month
-(`ResearchCadenceLayout::month_days` and `research_day`, which `tools/verify_research_cadence.py` reads from its
-instructions). Turned on, on that day, at the first empire's research update, every AI empire's research speed
-modifiers are computed on worker threads; the rest of the day's research runs as before, and no other day runs a pass.
-In the profile, expect one short burst of worker activity at the start of each research day, and the research update to
-cost less that day. Its `activity research_split` line counts the values handed back, the passes (one a month) and the
-empires computed on the main thread. A run that the safety net discards is computed again at
-once on the main thread, so discards cost time, never a wrong value. The DLL keeps the counts: `SMT_ResearchSplitCounts`
-reports passes, kept and discarded runs and why. Roll back by turning it off in `stellaris_mt.ini`. A live test
-should watch for a stutter at the change of day and for any error popup.
-
-## Second-word bits 2 to 6: the country pieces and ships monthly
-
-`piece_research`, `piece_detection` and `ships_monthly` are off by default and stay off until the A3 sitting reads clean
-for their piece (`research/A3 Diagnostic Run.md`, *Reading the result*). `piece_projects` and `piece_diplomacy` read
-clean in the sitting of 2026-11-27 (`research/Sitting 2026-11-27.md`), but are off by default since 1.4:
-- `piece_projects` races the engine during new games. A situation that ends on a worker sends modifier changes into a
-  set the engine writes from other threads, and under the Windows heap that corrupted the heap.
-- `piece_diplomacy` can reach the same engine path when a federation law vote passes, and it has no mid-game time on
-  the Windows heap behind it.
-
-That sitting, like every long run before 1.4, ran with `mimalloc_heap` on, which hides such a race. Turned on,
-a piece runs for every AI empire on worker threads at its first call of the day, and ships monthly runs every fleet's
-monthly work on the safety net. In the profile, expect one burst of worker activity per piece at the start of each day
-(for ships, of each month), and a shorter country loop. `SMT_CountryPieceCounts` and `SMT_ShipsMonthlyCounts` report
-passes, empires or fleets, skipped calls, deferred and refused posts, and the net's counts. Roll back by turning the bit
-off in `stellaris_mt.ini`. A live test should watch for an error popup, a message that arrives twice or never, and a
-stutter at the change of day.
 
 ## What to measure
 

@@ -1,7 +1,7 @@
 <#
 Puts one settings profile from tools\ab_profiles.py in the game folder, for an A/B test of the game's difficulty.
 
-    tools\ab_swap_ini.ps1 -Profile off_piece_diplomacy -ProfileDirectory <folder ab_profiles.py wrote> [-GameDirectory <game>]
+    tools\ab_swap_ini.ps1 -Profile off_weekly_ai -ProfileDirectory <folder ab_profiles.py wrote> [-GameDirectory <game>]
     tools\ab_swap_ini.ps1 -Restore -ProfileDirectory <folder> [-GameDirectory <game>]
 
 - The game must be closed: the game reads stellaris_mt.ini when it starts.

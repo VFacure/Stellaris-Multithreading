@@ -4,13 +4,12 @@
 #include <cstdint>
 
 // What a country owns outside its object, for one write watch candidate (WatchOwnedList): the objects its lists
-// name. The write watch counts a write into one of them as the country's own (`owned`), and the country pieces refuse
-// a day's split when two empires name the same object, so each owned object is written by one worker only.
+// name. The write watch counts a write into one of them as the country's own (`owned`).
 //
-// Header-only: the watch and the pieces read the same lists the same way. Reads only; every list and registry is
-// checked before it is read. An entry that names no object of the list's class (a null pointer, an id the registry
-// does not hold, an object of another class), and a list whose count is out of range, is `unresolved`: the engine
-// would fall back to a shared null object there (the situation lookup does), so the pieces refuse such a day.
+// Header-only. Reads only; every list and registry is checked before it is read. An entry that names no object of the
+// list's class (a null pointer, an id the registry does not hold, an object of another class), and a list whose count
+// is out of range, is `unresolved`: the engine would fall back to a shared null object there (the situation lookup
+// does).
 namespace smt {
 constexpr std::uint32_t owned_list_limit=4096;   // entries one list may hold; a larger count is not a list of ours
 

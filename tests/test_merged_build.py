@@ -7,7 +7,7 @@ Usage: test_merged_build.py BUILD_DIRECTORY
   stellaris_mt.ini is that file, byte for byte. Usage errors and unknown builds are refused.
 - smt_inject accepts `defaults` in place of the mask and refuses a misspelling, and `defaults` with a watch choice.
 - tools/hook_overlaps.py passes for both reviewed builds, with the release defaults and with every feature on, and
-  reports the write watch and the research split as refused together.
+  reports the write watch's heap fence and mimalloc_heap as refused together.
 - Mutations of a copied manifest are each caught: a second detour on a hooked routine, a code patch in a detour's
   prologue, two written ranges that overlap, a written range the check does not map, and a range written inside a
   routine that a later feature hashes again when it installs. Each such check's "reads beneath our patches" flag is
@@ -100,9 +100,9 @@ def main() -> int:
     # Release defaults, derived from the manifest without the C++ tables.
     m = manifest(RELEASE)
     offered = {n for n, f in m["features"].items() if f.get("state") in hook_overlaps.QUALIFIED}
-    # Developer tools and unvalidated features are not written while off; the release-off features are written, off.
+    # Developer tools and unvalidated features are not written while off; every other offered feature is written, on.
     expected_named = offered - hook_overlaps.INJECTOR_ONLY - hook_overlaps.OBSERVERS - hook_overlaps.EVIDENCE_GATED
-    expected_on = expected_named - hook_overlaps.RELEASE_OFF
+    expected_on = expected_named
     written = subprocess.run([str(settings), RELEASE], capture_output=True, creationflags=NO_WINDOW)
     check(written.returncode == 0, f"smt_settings {RELEASE} exits 0, got {written.returncode}")
     values = parse_ini(written.stdout.decode("ascii"))
@@ -147,24 +147,20 @@ def main() -> int:
             check(not result["problems"], f"{build} {'all' if everything else 'defaults'}: {result['problems']}")
             cases += 1
     everything = hook_overlaps.check(m, hook_overlaps.feature_set(m, True, None))
-    check(any({"research_split", "country_write_watch"} <= set(r["features"]) for r in everything["refused_pairs"]),
-          "the write watch and the research split are reported as refused together")
+    check(any({"mimalloc_heap", "country_write_watch"} <= set(r["features"]) for r in everything["refused_pairs"]),
+          "the write watch's heap fence and mimalloc_heap are reported as refused together")
     defaults = hook_overlaps.check(m, hook_overlaps.feature_set(m, False, None))
     check(not defaults["refused_pairs"], "no refused pair among the release defaults")
     check(any(n.startswith("code_patches") and "ai_war_plan_check" in n for n in defaults["stacked_writes"]),
           "the war distance patch is listed inside the war score detour")
     cases += 3
 
-    # Mutations are checked with what a player can run: the release defaults plus the features the release leaves off
-    # but keeps in the settings file (the three split pieces), so faults in their hooks and writes are
-    # still caught. (Every feature at once would bring in the injector-only write watch, whose heap fence the check
-    # reports as a refused pair instead.)
+    # Mutations are checked with what a player runs: the release defaults. (Every feature at once would bring in the
+    # injector-only write watch, whose heap fence the check reports as a refused pair instead.)
     def mutated(edit) -> list[str]:
         copy_of = copy.deepcopy(m)
         edit(copy_of)
-        offered = hook_overlaps.feature_set(copy_of, True, None)
-        playable = hook_overlaps.feature_set(copy_of, False, None) | (hook_overlaps.RELEASE_OFF & offered)
-        return hook_overlaps.check(copy_of, playable)["problems"]
+        return hook_overlaps.check(copy_of, hook_overlaps.feature_set(copy_of, False, None))["problems"]
 
     def caught(problems: list[str], word: str, what: str) -> None:
         nonlocal mutations

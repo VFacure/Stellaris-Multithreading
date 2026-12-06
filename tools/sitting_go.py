@@ -1,7 +1,7 @@
 """The go for the sitting (task I9): step C's verdicts as `sitting_go.json`.
 
     python tools/sitting_go.py RESULTS [--manifest research/builds/<id>/manifest.json] [--allow-unfenced]
-                                    [--min-windows N] [--max-unfenced N] [--print-only]
+                                    [--max-unfenced N] [--print-only]
 
 RESULTS is the sitting's results folder (tools/owner_sitting.ps1 names it). The script reads step C's write watch log
 (`step_C/a3_combined.jsonl`) and the analyser's summary of it (`step_C/a3_combined.jsonl.summary.json`, written by
@@ -12,15 +12,10 @@ and writes `RESULTS/sitting_go.json`:
 
 which the kit's pause is waiting for. Beside it, `sitting_go_reasons.json` says why each switch is in or out.
 
-What goes in, and nothing else:
-- A country piece (`piece_research`, `piece_projects`, `piece_diplomacy`, `piece_detection`) whose candidate opened at
-  least --min-windows windows and reads `clean` or `clean apart from the random generator` (the per-country streams
-  cover the generator), with no access by another thread. Any other cross-write keeps it out.
-- `ships_monthly`, by the same rule, once the watch has a `ships_monthly` candidate. The current watch has none (a
-  fleet's ships would need a watch of their own, research/A3 Diagnostic Run.md), so it is reported as having no window.
-- A save section whose window ran (its `save_section` line) and reads `clean`: the random streams do not cover a save,
-  so here even the generator keeps a section out. Any clean section also switches on `save_split`, without which the
-  parallel list does nothing.
+What goes in, and nothing else: a save section whose window ran (its `save_section` line) and reads `clean`. Even a
+draw from the random generator keeps a section out. Any clean section also switches on `save_split`, without which the
+parallel list does nothing. The watch's other candidates (subtrees of the country daily update) are reported among the
+warnings and switch nothing.
 
 Every run of the log has to pass for a switch to go in. A run with no totals line, dropped trips or protection failures
 is not the whole picture, and while the log holds one, nothing is switched on at all. A run without the heap fence (`-WithoutHeap`) saw only
@@ -41,10 +36,6 @@ from analyze_write_watch import allocator_ranges, read_log, summarise  # noqa: E
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MANIFEST = ROOT / 'research' / 'builds' / '4_6_0_6b23d65a' / 'manifest.json'
-# Watch candidate -> the evidence-gated feature its verdict switches (research/A3 Diagnostic Run.md).
-PIECES = {'research': 'piece_research', 'projects': 'piece_projects', 'diplomacy': 'piece_diplomacy',
-          'detection': 'piece_detection', 'ships_monthly': 'ships_monthly'}
-PIECE_CLEAN = {'clean', 'clean apart from the random generator'}
 SAVE_FEATURE = 'save_split'
 # The fields a summary and a fresh reading of the log must agree on (the routines differ: the kit's summary has the
 # executable's routine starts, a reading without it has addresses).
@@ -94,19 +85,6 @@ def run_warnings(run):
     return warnings
 
 
-def judge_piece(candidate, min_windows):
-    windows = candidate.get('windows')
-    if windows is None:
-        return 'no window count: the log is from a build before candidate_windows'
-    if windows < min_windows:
-        return f'{windows} windows (at least {min_windows} needed)'
-    if candidate['verdict'] not in PIECE_CLEAN:
-        return f'{candidate["verdict"]}: {", ".join(candidate["shared"])}'
-    if candidate['other_threads']:
-        return f'{candidate["other_threads"]} accesses by another thread during its windows'
-    return None
-
-
 def judge_section(candidate):
     # One save writes each section once, so one window is the evidence a section can have.
     windows = candidate.get('windows') or 0
@@ -119,7 +97,7 @@ def judge_section(candidate):
     return None
 
 
-def decide(runs, summaries, manifest, allow_unfenced=False, min_windows=1, max_unfenced=MAX_UNFENCED):
+def decide(runs, summaries, manifest, allow_unfenced=False, max_unfenced=MAX_UNFENCED):
     """(go, reasons). `runs` are read_log's runs, `summaries` the analyser's, one per run (None: read from the log alone)."""
     features = set(manifest['features'])
     keys = [s['key'] for s in manifest.get('save_sections', {}).get('sections', [])]
@@ -138,11 +116,9 @@ def decide(runs, summaries, manifest, allow_unfenced=False, min_windows=1, max_u
             if differ or 'windows' not in other:
                 raise ValueError(f'run {number}, {name}: the summary disagrees with the log on '
                                  f'{", ".join(differ) or "windows (missing: an analyser before window counts)"}')
-    pieces = {feature: [] for feature in PIECES.values()}      # feature -> reasons against it, per run
-    pieces_seen = {feature: 0 for feature in PIECES.values()}
     sections = {key: [] for key in keys}
     sections_seen = {key: 0 for key in keys}
-    reasons = dict(runs=[], pieces={}, save_sections={}, warnings=[])
+    reasons = dict(runs=[], save_sections={}, warnings=[])
     # One untrustworthy run is enough to switch nothing on: its reasons stand for every switch.
     blocking = [f'run {n}: {p}' for n, run in enumerate(runs, 1) for p in run_problems(run, allow_unfenced, max_unfenced)]
     for number, (run, summary) in enumerate(zip(runs, fresh), 1):
@@ -158,23 +134,9 @@ def decide(runs, summaries, manifest, allow_unfenced=False, min_windows=1, max_u
                 sections_seen[key] += 1
                 why = judge_section(candidate)
                 sections[key] += [f'run {number}: {why}'] if why else []
-            elif name in PIECES:
-                feature = PIECES[name]
-                pieces_seen[feature] += 1
-                why = judge_piece(candidate, min_windows)
-                pieces[feature] += [f'run {number}: {why}'] if why else []
             else:
                 reasons['warnings'].append(f'run {number}: candidate {name} switches no feature; left out')
     enable, save_parallel = [], []
-    for feature in PIECES.values():
-        if not pieces_seen[feature]:
-            why = ['not watched in any run: the watch has no candidate for it' if feature == 'ships_monthly'
-                   else 'not watched in any run']
-        else:
-            why = blocking or pieces[feature]
-        reasons['pieces'][feature] = dict(enable=not why, why=why)
-        if not why:
-            enable.append(feature)
     for key in keys:
         why = (blocking or sections[key]) if sections_seen[key] else ['not watched: no save, or its window never ran']
         reasons['save_sections'][key] = dict(parallel=not why, why=why)
@@ -196,12 +158,9 @@ def main(argv=None):
     parser.add_argument('--log', type=Path, help='default: RESULTS/step_C/a3_combined.jsonl')
     parser.add_argument('--summary', type=Path, help='default: the log path + .summary.json')
     parser.add_argument('--allow-unfenced', action='store_true', help='accept a run without the heap fence')
-    parser.add_argument('--min-windows', type=int, default=1, help='windows a country piece needs (a save section needs one)')
     parser.add_argument('--max-unfenced', type=int, default=MAX_UNFENCED, help='regions a run may leave unfenced, each named')
     parser.add_argument('--print-only', action='store_true', help='print the go, write nothing')
     args = parser.parse_args(argv)
-    if args.min_windows < 1:
-        parser.error('--min-windows must be at least 1')
     if args.max_unfenced < 0:
         parser.error('--max-unfenced must not be negative')
     log = args.log or args.results / 'step_C' / 'a3_combined.jsonl'
@@ -218,17 +177,15 @@ def main(argv=None):
             print(f'note: no analyser summary ({summary_path}); the verdicts come from the log alone')
         elif not isinstance(summaries, list):
             raise ValueError('the summary is not a list of runs')
-        go, reasons = decide(runs, summaries, manifest, args.allow_unfenced, args.min_windows, args.max_unfenced)
+        go, reasons = decide(runs, summaries, manifest, args.allow_unfenced, args.max_unfenced)
     except (ValueError, KeyError, TypeError, json.JSONDecodeError, SystemExit) as error:
         print(f'sitting_go: {error}; no go written', file=sys.stderr)
         return 1
     reasons['inputs'] = dict(log=str(log), log_sha256=sha256(log), summary=str(summary_path),
                              summary_sha256=sha256(summary_path) if summary_path.is_file() else None,
-                             manifest=str(args.manifest), allow_unfenced=args.allow_unfenced, min_windows=args.min_windows,
+                             manifest=str(args.manifest), allow_unfenced=args.allow_unfenced,
                              max_unfenced=args.max_unfenced)
     reasons['go'] = go
-    for feature, verdict in reasons['pieces'].items():
-        print(f'{"ON " if verdict["enable"] else "off"}  {feature}' + ('' if verdict['enable'] else f': {"; ".join(verdict["why"])}'))
     print(f'{"ON " if reasons["save_split"]["enable"] else "off"}  {SAVE_FEATURE}: {len(go["save_parallel"])} of '
           f'{len(reasons["save_sections"])} sections clean' + (f' ({", ".join(go["save_parallel"])})' if go['save_parallel'] else ''))
     for warning in reasons['warnings']:

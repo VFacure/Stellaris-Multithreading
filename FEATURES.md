@@ -7,8 +7,7 @@ is stale.
 **The release defaults** are one function, `release_features()` in `src/release_defaults.hpp`: every feature the
 running build offers, except the observers (`task_trace`, `fleet_trace`), which only time spans, and the
 injector-only `country_write_watch`, a diagnostic, and the evidence-gated features (default `off (waits for the
-A3 sitting)` below), each of which waits for the sitting to read clean for it, and the release-off features
-(default `off (release default)`): the 1.4 release turns them off and keeps them in the settings file. The
+A3 sitting)` below), each of which waits for the sitting to read clean for it. The
 settings file lists the observers and the evidence-gated features only when one is on. `tools/build.ps1` writes
 them into the build folder's `stellaris_mt.ini` with `smt_settings.exe`, which the loader reads, and
 `smt_inject PID DLL defaults` starts the same set. `tools/hook_overlaps.py` checks that all of them, and every
@@ -31,7 +30,7 @@ whether a feature is in it on 4.6.0.
 | `task_trace` | 1 | 4 | off (observer) | original (V1 review) | standalone passed | standalone passed | `task_trace_test` | Timing spans of the engine's parallel passes for the profiling kit; observes only. | no |
 | `modifier_scratch` | 1 | 5 | on | original (V1 review) | standalone passed | standalone passed | `modifier_scratch_test` | The modifier scratch getter answers hits from its inline slots and leaves misses to the engine. | yes |
 | `resource_scale` | 1 | 6 | on | original (V1 review) | standalone passed | standalone passed | `resource_scale_test` | The engine's fixed-point resource scaling, re-implemented with the same results. | yes |
-| `research_cadence` | 1 | 8 | on | lane 1 | standalone passed | disabled | `research_cadence_test` | Range 128-1024; 128 is kept for the country split. | yes |
+| `research_cadence` | 1 | 8 | on | lane 1 | standalone passed | disabled | `research_cadence_test` | An AI empire's research speed modifier settles on its own weekday; human empires, and AI empires at war, compute it every time (research_cadence.hpp). | yes |
 | `fleet_trace` | 1 | 11 | off (observer) | lane 2 | standalone passed | disabled | `fleet_trace_test` | Worker spans of the fleet and ship kernels, observed only (fleet_trace.hpp). | no |
 | `fleet_parallel_grain` | 1 | 12 | on | lane 2 | standalone passed | disabled | `code_patch_test` | Code patches from stellaris-perf (Yidhar, MIT), re-implemented (code_patch.hpp): one fleet per work chunk in the ship micro update's parallel-for (same results, better balance); | yes |
 | `combat_no_copy` | 1 | 13 | on | lane 2 | standalone passed | disabled | `code_patch_test` | The ship micro update passes the combat table's own participants object instead of a deep copy per ship. | yes |
@@ -71,13 +70,7 @@ whether a feature is in it on 4.6.0.
 | `ai_war_plan_check` | 1 | 61 | on | lane 3 | standalone passed | disabled | `ai_mid_fixes_test`, `ai_code_patches_test` | A war the game's own rules forbid declaring scores 0 for an AI's war plan, and a stopped preparation asks for a strategic refresh (ai_mid_fixes.hpp; from stellaris-engine-fixes,... | yes |
 | `ai_build_plan_keep` | 1 | 62 | on | lane 3 | standalone passed | disabled | `ai_build_plan_test` | The AI build plan (ai_build_plan.hpp; from stellaris-engine-fixes, Anodarai, MIT): the plan the monthly update makes lasts the month, and items whose colony cannot build now wai... | yes |
 | `ai_build_plan_skip` | 1 | 63 | on | lane 3 | standalone passed | disabled | `ai_build_plan_test` | The weekly walk passes over an item it cannot order instead of stopping there. | yes |
-| `country_write_watch` | 2 | 0 | off (injector only) | lane 1 | standalone passed | disabled | `country_write_watch_test` | Diagnostic for the country split: while a chosen subtree of one country's daily update runs, every other country and the listed shared globals are write-protected, and each acce... | no |
-| `research_split` | 2 | 1 | off (release default) | lane 1 | standalone passed | disabled | `country_safety_net_test`, `research_split_test` | The research speed modifiers of the AI empires are computed in parallel at the start of the monthly research day, on the safety net: every country object and the watched globals... | no |
-| `piece_research` | 2 | 2 | off (waits for the A3 sitting) | lane 1 | standalone passed | disabled | `country_pieces_test` | One whole piece of the country daily update runs for every AI empire on the worker pool at the start of the day, with each empire's own random stream, its own null message and i... | no |
-| `piece_projects` | 2 | 3 | off (release default) | lane 1 | standalone passed | disabled | `country_pieces_test` | Second mask word, bit 3 (A7 option 1). | no |
-| `piece_diplomacy` | 2 | 4 | off (release default) | lane 1 | standalone passed | disabled | `country_pieces_test` | Second mask word, bit 4 (A7 option 1). | no |
-| `piece_detection` | 2 | 5 | off (waits for the A3 sitting) | lane 1 | standalone passed | disabled | `country_pieces_test` | Second mask word, bit 5 (A7 option 1). | no |
-| `ships_monthly` | 2 | 6 | off (waits for the A3 sitting) | lane 1 | standalone passed | disabled | `ships_monthly_test` | CGameState::MonthlyUpdate's per-fleet work runs on the safety net, one run per fleet, each fleet its run's own range on the sub-page fence; off by default until the A3 evidence... | no |
+| `country_write_watch` | 2 | 0 | off (injector only) | lane 1 | standalone passed | disabled | `country_write_watch_test` | Diagnostic: while a chosen subtree of one country's daily update runs, every other country and the listed shared globals are write-protected, and each access that trips is logge... | no |
 | `fixed_sine` | 2 | 7 | off (waits for the A3 sitting) | lane 3 | standalone passed | disabled | `fixed_sine_test` | The engine's fixed-point sine series divides its terms by 6 and 120 with a multiplication instead of a 64-bit division, in a body written over the routine's that leaves every re... | yes |
 | `mega_scores` | 2 | 9 | off (waits for the A3 sitting) | lane 1 | standalone passed | disabled | `mega_scores_test` | The megastructure placement search's system scores (each reachable system's possible, CanQueue and ai_weight) are computed on the worker pool before the search's loop, inside a... | yes |
 | `galaxy_offscreen_skip` | 2 | 21 | on | lane 2 | standalone passed | disabled | `galaxy_offscreen_test` | A galaxy map system entry that is due but projects outside the viewport is neither prepared nor updated; it is refreshed with the engine's own refresh byte when it comes back on... | yes |

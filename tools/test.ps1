@@ -118,18 +118,9 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     # Country write watch: no fixture; the engine's candidates are checked by tools\country_write_watch.py. The test
     # runs the write-only mode itself and the mode with reads in a child process, because a process binds the watch once.
     Invoke-RecordedTest 'country write watch: accesses to other countries and watched globals logged and let through, pages restored, with and without reads' "$out\country_write_watch_test.exe" @($BuildId) 'country_write_watch'
-    # Safety net and research split (A6): model countries and a model galaxy; no fixture.
-    Invoke-RecordedTest 'safety net: fenced runs kept or discarded and run serially, results equal the serial run, threads beside the pass wait' "$out\country_safety_net_test.exe" @() 'research_split'
-    Invoke-RecordedTest 'research split: on the monthly research day only, every AI empire computed ahead on the net, lazy writers serial, humans and tooltips on the engine path, no pass in multiplayer' "$out\research_split_test.exe" @($BuildId) 'research_split'
-    # The net's sub-page fence and the country pieces on the split enablers (A7 option 1): models; no fixture.
-    Invoke-RecordedTest 'safety net owners: objects smaller than a page, each owned by one run, discarded own writes put back, results equal the serial run' "$out\safety_net_owner_test.exe" @() 'research_split'
-    Invoke-RecordedTest 'country pieces: each AI empire piece runs ahead once a day with its own null messages, posts replayed in country order, streams, no pass in multiplayer' "$out\country_pieces_test.exe" @($BuildId) 'piece_diplomacy'
-    Invoke-RecordedTest 'ships monthly: each fleet on the net as its run own range, cross-fleet writers serial, each call once a month, no pass in multiplayer' "$out\ships_monthly_test.exe" @($BuildId) 'ships_monthly'
     # Multiplayer guard: only a build whose manifest has the guard routine; its fixture comes from tools\extract_parallel_fixtures.py.
     if ($manifest.routines.PSObject.Properties.Name -contains 'multiplayer_flag') {
         Invoke-RecordedTest 'multiplayer guard against the engine is_multiplayer evaluator' "$out\parallel_guard_test.exe" @($BuildId, "$FixtureDirectory\multiplayer_flag.bin")
-        # Country split: the engine's random entry, from the same extractor.
-        Invoke-RecordedTest 'per-country random streams against the engine generator' "$out\country_rng_test.exe" @("$FixtureDirectory\country_random.bin")
     }
     # Fleet line: fixture from tools\fleet_kernels.py --fixture.
     Invoke-RecordedTest 'fleet and ship kernel observation' "$out\fleet_trace_test.exe" @($BuildId, "$FixtureDirectory\fleet_kernels.bin") 'fleet_trace'
@@ -218,7 +209,7 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     # The game epoch: no fixture; tools\game_epoch.py checks its two routines against the executable.
     Invoke-RecordedTest 'game epoch: the load and new-game entries move it with every argument kept; a backwards day and another game state move it once' "$out\game_epoch_test.exe" @($BuildId)
     Invoke-RecordedTest 'save sections: the 71 section runs match the executable, wrong manifests caught, the save verdicts need a watched window' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_save_sections.py")
-    Invoke-RecordedTest "I9 the go: step C's verdicts as sitting_go.json, only clean pieces with a window and clean save sections, untrustworthy runs switch nothing on" "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_sitting_go.py")
+    Invoke-RecordedTest "I9 the go: step C's verdicts as sitting_go.json, only clean save sections, untrustworthy runs switch nothing on" "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_sitting_go.py")
     # Fast save formats: fixture from tools\save_format.py --fixture.
     Invoke-RecordedTest 'fast save formats: the engine printf thunks, plain and hooked, against the C runtime' "$out\save_format_test.exe" @($BuildId, "$FixtureDirectory\save_format.bin") 'save_fast_format'
     # Modifier cascade gate: fixture from tools\modifier_cascade_gate.py --fixture.
@@ -285,7 +276,6 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'scripted trigger cache: the engine scripted trigger evaluation inside its country AI update, repeats remembered, differential' "$out\scripted_trigger_cache_test.exe" @($BuildId, "$FixtureDirectory\scripted_trigger_cache.bin") 'scripted_trigger_cache'
     Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard, plain and lean joins' "$out\parallel_pool_test.exe" @()
     Invoke-RecordedTest 'offload framework: items in order, a task beside the caller, the check, the guard, stepping aside, the fallback, the lean passes (the workers apply, the lean join)' "$out\offload_test.exe" @()
-    Invoke-RecordedTest 'country split: one pass per country, serial replay in order, streams, failure' "$out\country_split_test.exe" @()
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.
     Invoke-RecordedTest 'phase clock core: the relay forwards arguments, results and exceptions; each day adds up exactly and matches the thread CPU; a late-game day of spans costs under 0.5 percent' "$out\phase_clock_test.exe" @("$out") 'phase_clock'
     Invoke-RecordedTest 'phase clock: spans add up to the wall time and CPU of each day, the relay forwards arguments and exceptions, a day of spans costs under 0.5 percent; the reader reads the files the clock writes' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_subsystem_clock.py", "$out\phase_clock_test.exe")

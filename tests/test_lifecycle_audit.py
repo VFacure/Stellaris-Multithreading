@@ -48,7 +48,7 @@ def main() -> None:
 
     ext = "extension.cpp"
     mutations = [
-        ("a second thread creator", mutate(sources, "country_split.cpp", "namespace smt {", "namespace smt {\nstatic void x(){CreateThread(nullptr,0,nullptr,nullptr,0,nullptr);}", 1)),
+        ("a second thread creator", mutate(sources, "research_cadence.cpp", "namespace smt {", "namespace smt {\nstatic void x(){CreateThread(nullptr,0,nullptr,nullptr,0,nullptr);}", 1)),
         ("a std::thread outside the pool", mutate(sources, "weekly_ai.cpp", "namespace smt {", "namespace smt {\nstatic void x(){std::thread([]{}).detach();}", 1)),
         ("a joined pool worker", mutate(sources, "parallel_pool.cpp", "std::thread(worker_loop).detach();", "std::thread(worker_loop).join();")),
         ("a DllMain that works", mutate(sources, ext, "BOOL WINAPI DllMain(HINSTANCE, DWORD, LPVOID) { return TRUE; }", "BOOL WINAPI DllMain(HINSTANCE, DWORD, LPVOID) { Sleep(1); return TRUE; }")),

@@ -28,7 +28,6 @@ import sys
 from pathlib import Path
 
 SUSPECTS = {
-    'off_piece_diplomacy': ['piece_diplomacy'],
     'off_ai_weight_cache': ['ai_weight_cache'],
     'off_war_fixes': ['ai_war_plan_check', 'ai_opportunist_wars', 'ai_war_distance'],
     'off_threat_pulse': ['ai_threat_day_cache', 'pulse_spread'],

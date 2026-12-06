@@ -9,7 +9,8 @@ at the routine's entry, or, when a feature already hooks that entry, at each cal
 hash-checked too). Each phase is found from routines the manifest already reviews, by these rules:
 
 - tick, tick/micro, tick/day, tick/month, tick/year: the turn tick (tick_batch.turn_tick) and the four updates it
-  calls (render_cap.micro_update, pulse_spread.daily_update, ships_monthly.monthly_update, pulse_spread.yearly_update).
+  calls (render_cap.micro_update, pulse_spread.daily_update, phase_map.monthly_update, pulse_spread.yearly_update).
+  The monthly update is reviewed in this section, and it must be one of the turn tick's direct callees.
 - tick/ai: the turn tick's one direct callee that itself calls the country AI constructor
   (weekly_ai.country_ai_constructor): the AI update the tick runs at its AI sub-tick.
 - day/countries, day/country_pulses, day/jobs: country_write_watch.daily_update, pulse_spread.daily_callee and
@@ -60,7 +61,7 @@ REVIEWED = {
     'tick': 'tick_batch.turn_tick',
     'tick/micro': 'render_cap.micro_update',
     'tick/day': 'pulse_spread.daily_update',
-    'tick/month': 'ships_monthly.monthly_update',
+    'tick/month': 'phase_map.monthly_update',
     'tick/year': 'pulse_spread.yearly_update',
     'day/countries': 'country_write_watch.daily_update',
     'day/country_pulses': 'pulse_spread.daily_callee',
@@ -199,6 +200,9 @@ def discover(binary, manifest):
     found = {name: routine_at(manifest, path) for name, path in REVIEWED.items()}
     found['frame/idler'], found['frame/gui'] = idler_routines(binary, manifest, code)
     tick, day = found['tick'], found['tick/day']
+    # The monthly update, reviewed in this section: one of the turn tick's direct callees.
+    if found['tick/month'] not in {target for _, target in code.callees(tick)}:
+        raise SystemExit('tick/month: phase_map.monthly_update is not a direct callee of the turn tick')
     # The AI update: the turn tick's one callee that calls the country AI constructor.
     constructor = routine_at(manifest, 'weekly_ai.country_ai_constructor')
     ai = {target for _, target in code.callees(tick) if any(t == constructor for _, t in code.callees(target))}

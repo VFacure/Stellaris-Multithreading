@@ -13,7 +13,7 @@
 //
 // The decision reads only the engine's date and the country's own two fields: no lock, no allocation, no write.
 // It is fixed for a whole day, because the engine moves the date once, before the daily tick, so any thread asking
-// at any time of that day gets the same answer (the per-country split depends on this).
+// at any time of that day gets the same answer.
 namespace smt {
 // The engine's AI test, exactly as the `is_ai` trigger evaluates it: no human player controls the country.
 inline bool country_is_ai(const unsigned char* country, const WeeklyAiLayout& layout) noexcept {
@@ -47,7 +47,7 @@ void set_war_daily_test(WarDailyTest test) noexcept;
 // its weekday. Answers false for a human country, an AI whose war keeps it daily (its daily response), an unknown day, a
 // null country, an unarmed feature, or a session that reads as multiplayer. Every weekly gate (the planner here, the job
 // pass in weekly_jobs.hpp) asks this.
-// The seam with the per-country split: his parallel pre-pass may call this, read-only, from any thread.
+// Read-only: any thread may call it.
 // The date part is fixed for the whole day. The war part changes when a war starts or ends during the day, so a caller
 // that needs one decision for the whole day takes it once and keeps it.
 bool ai_cadence_skip(const void* country) noexcept;

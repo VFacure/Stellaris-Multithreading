@@ -196,29 +196,10 @@ std::string render_settings(FeatureSet offered, FeatureSet enabled, std::string_
     return file;
 }
 
-namespace {
-// True when `version` ("1.3", "1.10", "0.42") is older than 1.4, or empty (a file without the installer's line).
-bool before_1_4(const std::string& version) {
-    if(version.empty()) return true;
-    unsigned major=0,minor=0;
-    std::size_t i=0;
-    while(i<version.size() && version[i]>='0' && version[i]<='9') major=major*10+static_cast<unsigned>(version[i++]-'0');
-    if(i<version.size() && version[i]=='.') ++i;
-    while(i<version.size() && version[i]>='0' && version[i]<='9') minor=minor*10+static_cast<unsigned>(version[i++]-'0');
-    return major<1 || (major==1 && minor<4);
-}
-}
-
-FeatureSet safety_reset_applied(const Settings& existing, FeatureSet offered) {
-    if(!existing.valid || !before_1_4(existing.version)) return {};
-    return existing.enabled&existing.named&safety_reset_features&offered&~default_features(offered);
-}
-
 FeatureSet merged_choices(const Settings& existing, FeatureSet offered) {
     const auto defaults=default_features(offered);
     if(!existing.valid) return defaults;
-    FeatureSet kept=existing.named;
-    if(before_1_4(existing.version)) kept=kept&~safety_reset_features;
+    const FeatureSet kept=existing.named;
     return ((existing.enabled&kept)|(defaults&~kept))&offered&~injector_only_features;
 }
 }

@@ -32,9 +32,7 @@ words.
   - the loader and the DLL are from different releases;
   - the settings file could not be read.
 
-**Features.** How many are active, and which active ones are not the release defaults. `piece_projects` or
-`piece_diplomacy` being on is called out: they are off by default, because they race the engine (new games crashed with
-`piece_projects` on).
+**Features.** How many are active, and which active ones are not the release defaults.
 
 **Crashes.** The faulting module and address, then where it is:
 - **in `stellaris_mt.dll`:** the extension's own code. Ask for the dump.

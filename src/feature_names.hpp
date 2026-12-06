@@ -9,7 +9,7 @@
 namespace smt {
 struct FeatureName { std::string_view name; FeatureSet bit; };
 inline constexpr FeatureName feature_names[]={
-    {"country_write_watch",Feature2::country_write_watch},{"research_split",Feature2::research_split},{"piece_research",Feature2::piece_research},{"piece_projects",Feature2::piece_projects},{"piece_diplomacy",Feature2::piece_diplomacy},{"piece_detection",Feature2::piece_detection},{"ships_monthly",Feature2::ships_monthly},{"numeric_resource_amount",Feature2::numeric_resource_amount},{"pulse_spread",Feature2::pulse_spread},{"ai_threat_day_cache",Feature2::ai_threat_day_cache},{"scripted_trigger_cache",Feature2::scripted_trigger_cache},{"galaxy_offscreen_skip",Feature2::galaxy_offscreen_skip},{"path_keep_days",Feature2::path_keep_days},{"route_line_throttle",Feature2::route_line_throttle},{"save_split",Feature2::save_split},{"freed_block_guard",Feature2::freed_block_guard},{"spam_guard",Feature2::spam_guard},{"script_watch",Feature2::script_watch},{"fleet_ceiling",Feature2::fleet_ceiling},{"fleet_hibernate",Feature2::fleet_hibernate},{"map_end_guard",Feature2::map_end_guard},{"resource_table_memo",Feature2::resource_table_memo},{"modifier_scan",Feature2::modifier_scan},{"isqrt_exact",Feature2::isqrt_exact},{"asset_read_ahead",Feature2::asset_read_ahead},{"phase_clock",Feature2::phase_clock},{"strike_craft_speed",Feature2::strike_craft_speed},{"strike_craft_skip",Feature2::strike_craft_skip},{"strike_angle_wrap",Feature2::strike_angle_wrap},{"fixed_sine",Feature2::fixed_sine},{"planet_icon_resources",Feature2::planet_icon_resources},{"ship_step_skip",Feature2::ship_step_skip},{"hangar_refill",Feature2::hangar_refill},{"aura_apply_skip",Feature2::aura_apply_skip},{"tech_scan",Feature2::tech_scan},{"fleet_prefetch",Feature2::fleet_prefetch},{"micro_prefetch",Feature2::micro_prefetch},{"strike_craft_prefetch",Feature2::strike_craft_prefetch},{"daily_ship_prefetch",Feature2::daily_ship_prefetch},{"combat_map_lean",Feature2::combat_map_lean},{"engine_task_threads",Feature2::engine_task_threads},{"offload_lean",Feature2::offload_lean},{"mega_scores",Feature2::mega_scores},{"component_weights",Feature2::component_weights},{"pass_grain",Feature2::pass_grain},{"war_front_cadence",Feature2::war_front_cadence},{"ai_decisions_weekly",Feature2::ai_decisions_weekly},
+    {"country_write_watch",Feature2::country_write_watch},{"numeric_resource_amount",Feature2::numeric_resource_amount},{"pulse_spread",Feature2::pulse_spread},{"ai_threat_day_cache",Feature2::ai_threat_day_cache},{"scripted_trigger_cache",Feature2::scripted_trigger_cache},{"galaxy_offscreen_skip",Feature2::galaxy_offscreen_skip},{"path_keep_days",Feature2::path_keep_days},{"route_line_throttle",Feature2::route_line_throttle},{"save_split",Feature2::save_split},{"freed_block_guard",Feature2::freed_block_guard},{"spam_guard",Feature2::spam_guard},{"script_watch",Feature2::script_watch},{"fleet_ceiling",Feature2::fleet_ceiling},{"fleet_hibernate",Feature2::fleet_hibernate},{"map_end_guard",Feature2::map_end_guard},{"resource_table_memo",Feature2::resource_table_memo},{"modifier_scan",Feature2::modifier_scan},{"isqrt_exact",Feature2::isqrt_exact},{"asset_read_ahead",Feature2::asset_read_ahead},{"phase_clock",Feature2::phase_clock},{"strike_craft_speed",Feature2::strike_craft_speed},{"strike_craft_skip",Feature2::strike_craft_skip},{"strike_angle_wrap",Feature2::strike_angle_wrap},{"fixed_sine",Feature2::fixed_sine},{"planet_icon_resources",Feature2::planet_icon_resources},{"ship_step_skip",Feature2::ship_step_skip},{"hangar_refill",Feature2::hangar_refill},{"aura_apply_skip",Feature2::aura_apply_skip},{"tech_scan",Feature2::tech_scan},{"fleet_prefetch",Feature2::fleet_prefetch},{"micro_prefetch",Feature2::micro_prefetch},{"strike_craft_prefetch",Feature2::strike_craft_prefetch},{"daily_ship_prefetch",Feature2::daily_ship_prefetch},{"combat_map_lean",Feature2::combat_map_lean},{"engine_task_threads",Feature2::engine_task_threads},{"offload_lean",Feature2::offload_lean},{"mega_scores",Feature2::mega_scores},{"component_weights",Feature2::component_weights},{"pass_grain",Feature2::pass_grain},{"war_front_cadence",Feature2::war_front_cadence},{"ai_decisions_weekly",Feature2::ai_decisions_weekly},
     {"byte_compare",byte_compare},{"string_equal",string_equal},{"economic_batch",economic_batch},
     {"task_context",task_context},{"task_trace",task_trace},{"modifier_scratch",modifier_scratch},
     {"resource_scale",resource_scale},{"research_cadence",research_cadence},{"fleet_trace",fleet_trace},
@@ -26,6 +26,12 @@ inline constexpr FeatureName feature_names[]={
 // off, and ignores it, so a file written before the cut still parses and never asks the DLL for a feature no build
 // offers; the writer lists none of them.
 inline constexpr std::string_view retired_feature_names[]={
+    "ships_monthly",
+    "piece_detection",
+    "piece_diplomacy",
+    "piece_projects",
+    "piece_research",
+    "research_split",
     "lod_cold_regions",
     "pool_wake_tree",
     "combat_capture",
@@ -54,9 +60,9 @@ inline constexpr FeatureSet observer_features=FeatureSet{task_trace|fleet_trace}
 inline constexpr FeatureSet injector_only_features=Feature2::country_write_watch;
 // Features that wait for evidence: each runs engine code on workers that only the A3 sitting can show writes
 // nothing shared (research/A3 Diagnostic Run.md). The settings file may name one; a fresh install leaves them off until
-// the sitting's verdict for that piece reads clean, and then the bit leaves this set. piece_projects and
-// piece_diplomacy left it on the sitting of 2026-11-27 (research/Sitting 2026-11-27.md, Second round), and save_split
-// on that sitting's save watch: the manifest marks its 62 clean sections parallel, and the first save of a process
+// its verdict reads clean, and then the bit leaves this set. save_split left it on the save watch of the sitting of
+// 2026-11-27 (research/Sitting 2026-11-27.md, Second round): the manifest marks its 62 clean sections parallel, and the
+// first save of a process
 // still writes both ways and turns the split off on any difference. strike_craft_speed, whose workers call the
 // engine's modifier getter, left it on the canon bench of 2026-12-05: a game year with no mismatch, no guard hit and
 // no speed that differed after a hit (research/Offload Framework.md, The pilot). engine_task_threads left it on the
@@ -68,9 +74,7 @@ inline constexpr FeatureSet injector_only_features=Feature2::country_write_watch
 // unchanged; there the skip took 294 million craft and 8,036 whole passes with none differing, the prefetch read
 // 41 million fleets ahead, and the finer claims split 50,254 passes. component_weights stays: it took no weight
 // from its workers there (research/Offload Framework.md).
-inline constexpr FeatureSet evidence_gated_features=FeatureSet{Feature2::piece_research}|Feature2::piece_detection|
-                                                    Feature2::ships_monthly|  // a fleet's ships: the A3 evidence
-                                                    Feature2::strike_angle_wrap|  // rewrites engine code: its bench
+inline constexpr FeatureSet evidence_gated_features=FeatureSet{Feature2::strike_angle_wrap}|  // rewrites engine code: its bench
                                                     Feature2::fixed_sine|  // rewrites engine code: its bench
                                                     Feature2::ship_step_skip|  // skips engine steps: its bench
                                                     Feature2::micro_prefetch|  // reads three loops ahead: its bench
@@ -84,22 +88,11 @@ inline constexpr FeatureSet evidence_gated_features=FeatureSet{Feature2::piece_r
                                                     Feature2::hangar_refill|  // hangar refills from the workers: its bench
                                                     Feature2::aura_apply_skip|  // skips engine applies: its bench
                                                     Feature2::planet_icon_resources;  // workers call the planet's resource virtual: its bench
-// Features a fresh install leaves off by the 1.4 release decision, the only features on in 1.3 that 1.4 turns off:
-// piece_projects (a race with the engine during new games: a situation ended on a split worker runs the engine's
-// modifier cascade, which grows an id set other threads write, and the Windows heap caught a double free),
-// research_split (no measurable gain: the engine computes the research modifier only once a month) and piece_diplomacy
-// (unproven against the same race: federation law votes reach the engine's modifier cascade). Each stays available in
-// the settings file. Every other feature of 1.3 stays on, and 1.4's own additions start on too.
-inline constexpr FeatureSet release_off_features=FeatureSet{Feature2::piece_projects}|Feature2::research_split|
-                                                 Feature2::piece_diplomacy;
-// Features an upgrade from a settings file written before 1.4 sets back to the 1.4 default (off), whatever the old file
-// said: the three split pieces, turned off for a race with the engine. A 1.4 file keeps the player's choice for them.
-inline constexpr FeatureSet safety_reset_features=release_off_features;
 // Features the settings file the installer writes does not list unless they are on: the developer tools and the
 // features still waiting for evidence. A player or a tester who adds one by hand still gets it: the reader accepts
 // every name in feature_names.
 inline constexpr FeatureSet unlisted_features=observer_features|evidence_gated_features;
 constexpr FeatureSet default_features(FeatureSet offered) noexcept {
-    return offered&~observer_features&~injector_only_features&~evidence_gated_features&~release_off_features;
+    return offered&~observer_features&~injector_only_features&~evidence_gated_features;
 }
 }

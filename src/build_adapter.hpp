@@ -570,31 +570,6 @@ struct GalaxyOffscreenLayout {
     std::uint32_t margin_px=0;
 };
 
-// The split enablers (A7 option 1; split_enablers.hpp): what the country pieces need before they run on workers.
-// Messages: the build that hands an AI empire the one shared null message, the post and the post-or-destroy wrapper
-// (hooked), the null message's one-time initialiser, its default constructor and its deleting destructor (hash-checked;
-// the destructor clears the shared pointer, which is why a worker's own null message gets another one), the ordinary
-// message's deleting destructor, and the engine's operator new. The null message's two vtables and the ordinary
-// message's, with their lengths. Random numbers: the generator, its batch form and the scoped-seed routine (hooked).
-// Pieces: the loop's kill predicate, and which watch candidate each piece feature runs and whether it takes the game
-// date as its second argument.
-// tools/split_enablers.py checks every value against the instructions. Empty when the build does not offer it.
-enum class PieceArgument : std::uint8_t { none=0, date=1 };
-struct SplitPiece { std::uint64_t feature2=0; std::size_t candidate=0; PieceArgument second=PieceArgument::none; };
-constexpr std::size_t split_piece_capacity=8;
-struct SplitEnablersLayout {
-    Routine build, post, post_or_destroy, scratch_init, default_constructor, null_destructor, base_deleting_destructor,
-        operator_new;
-    std::uintptr_t scratch_global_rva=0;
-    std::uintptr_t null_vtable_rva=0, null_secondary_vtable_rva=0, base_vtable_rva=0, base_secondary_vtable_rva=0;
-    std::size_t primary_slots=0, secondary_slots=0, message_size=0;
-    Routine generator, batch_generator, scoped_seed;
-    // The country loop's kill predicate (country) -> bool and the alive check it calls: both read only. A country the
-    // loop kills today runs no piece ahead.
-    Routine kill_check, alive_check;
-    const SplitPiece* pieces=nullptr; std::size_t piece_count=0;
-};
-
 // Save sections (save_split.hpp): the gamestate writer (hash-checked; its section sites are mid-routine
 // hooks), then each section: its key, its run (the site, its length and reviewed bytes) and the register moves the run
 // makes before its `call [rax+8]`, and whether the save split may write it on a worker (`parallel`, false until the
@@ -609,20 +584,6 @@ struct SaveSectionsLayout {
     Routine writer;
     const SaveSection* sections=nullptr; std::size_t section_count=0;
     std::size_t writer_clone_size=0, file_clone_size=0, blob_clone_size=0;
-};
-
-// Ships monthly (Feature2::ships_monthly, A6 target #4; ships_monthly.hpp): CGameState::MonthlyUpdate's loop over
-// the game state's fleet ids calls three routines per fleet (the update, then the navy and growth pair for an owner whose
-// type has the flag), each hooked. The loop's routine (hash-checked), the fleet id array and count in the game state, the
-// fleet registry (the weekly AI layout's registry shape) and the fleet's id field, the fleet class (vtable, size, and the
-// deleting destructor the size was read from), the owner id field, and the owner type's flag. Empty when not offered.
-struct ShipsMonthlyLayout {
-    Routine monthly_update, fleet_update, navy, growth, fleet_deleting_destructor;
-    std::size_t fleet_ids_offset=0, fleet_count_offset=0;
-    std::uintptr_t fleet_registry_global_rva=0; std::size_t fleet_id_offset=0;
-    std::uintptr_t fleet_vtable_rva=0; std::size_t fleet_size=0;
-    std::size_t owner_offset=0; std::uintptr_t null_country_global_rva=0;
-    std::size_t country_type_offset=0, type_flag_offset=0; std::uint8_t type_flag_mask=0;
 };
 
 // The game epoch (game_epoch.hpp): the load's key handler and galaxy generation, each detoured at its
@@ -877,8 +838,6 @@ struct BuildAdapter {
     ThreatCacheLayout ai_threat_day_cache;
     GalaxyOffscreenLayout galaxy_offscreen;
     ScriptedTriggerLayout scripted_trigger_cache;
-    SplitEnablersLayout split_enablers;
-    ShipsMonthlyLayout ships_monthly;
     SaveSectionsLayout save_sections;
     GameEpochLayout game_epoch;
     SpamGuardLayout spam_guard;

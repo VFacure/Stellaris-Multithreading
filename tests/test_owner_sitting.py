@@ -186,7 +186,7 @@ def full_sitting(build):
     with world_folder() as base:
         world = World(base, build)
         world.out.mkdir()
-        (world.out / 'sitting_go.json').write_text(json.dumps(dict(enable=['save_split', 'piece_research'], save_parallel=['country', 'ships'])),
+        (world.out / 'sitting_go.json').write_text(json.dumps(dict(enable=['save_split'], save_parallel=['country', 'ships'])),
                                                 encoding='utf-8')
         list_file = world.build / 'stellaris_mt_save_parallel.ini'
         result, summary = world.run()
@@ -194,7 +194,7 @@ def full_sitting(build):
               f'full sitting: the kit passes ({result.returncode}): {result.stderr[-2000:]} {summary and summary["steps"]}')
         steps = summary['steps']
         check(list(steps) == ['C', 'B', 'A'] and all(s['status'] == 'passed' for s in steps.values()), 'full sitting: three passed steps, C first')
-        check(summary['sitting_go']['status'] == 'accepted' and summary['sitting_go']['enable'] == ['save_split', 'piece_research'],
+        check(summary['sitting_go']['status'] == 'accepted' and summary['sitting_go']['enable'] == ['save_split'],
               f'full sitting: the tester\'s go is read ({summary["sitting_go"]})')
         check(steps['C']['save'] and steps['C']['save']['file'] == 'manual_save.sav', 'full sitting: the tester saves once in the diagnostic')
         check(not list_file.exists(), 'full sitting: the save sections list beside the DLL is gone afterwards')
@@ -231,7 +231,7 @@ def full_sitting(build):
               f'full sitting: vanilla against modded main-thread CPU per day ({comparison})')
         injected = world.injections()
         check(steps['A']['injection'] is None and len(injected) == 2, 'full sitting: the vanilla session injects nothing, the others once each')
-        check(injected[1]['mask'] == 'defaults+save_split+piece_research' and injected[1]['chunk'] == '0' and not injected[1]['watch'],
+        check(injected[1]['mask'] == 'defaults+save_split' and injected[1]['chunk'] == '0' and not injected[1]['watch'],
               'full sitting: the modded session injects the release defaults and the go\'s features')
         check(injected[0]['mask'] == '0,1' and injected[0]['watch'] == 'research,projects,diplomacy,detection,save,heap',
               'full sitting: the diagnostic injects the watch alone, on all four candidates, the save and the heap in one run')
@@ -363,13 +363,12 @@ def sitting_go_in_the_pause(build):
         run = made.get('run')
         check(run is not None and run.returncode == 0, f'sitting go in the pause: sitting_go.py ran in the pause ({run and run.stdout + run.stderr})')
         go = json.loads((world.out / 'sitting_go.json').read_text(encoding='utf-8'))
-        pieces = ['piece_research', 'piece_projects', 'piece_diplomacy', 'piece_detection']
-        check(go == dict(enable=pieces + ['save_split'], save_parallel=['country', 'ships']),
-              f'sitting go in the pause: the four clean pieces with their windows, and the two watched sections ({go})')
+        check(go == dict(enable=['save_split'], save_parallel=['country', 'ships']),
+              f'sitting go in the pause: the two watched sections, which switch on the save split ({go})')
         check(result.returncode == 0 and summary['sitting_go']['status'] == 'accepted' and summary['steps']['B']['status'] == 'passed',
               f'sitting go in the pause: the kit accepts the go and the modded session passes ({summary["sitting_go"]})')
         injected = world.injections()
-        check(len(injected) == 2 and injected[1]['mask'] == 'defaults+' + '+'.join(pieces + ['save_split']),
+        check(len(injected) == 2 and injected[1]['mask'] == 'defaults+save_split',
               f'sitting go in the pause: the modded session injects the release defaults and the go ({injected[-1]["mask"]})')
         check(not (world.build / 'stellaris_mt_save_parallel.ini').exists() and world.restored() and no_stand_in_left(world),
               'sitting go in the pause: the sections list is gone, the files are restored and the game closed')

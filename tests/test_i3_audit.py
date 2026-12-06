@@ -44,7 +44,7 @@ def main() -> int:
     touches = result["touches"]
     check(len(touches["define_writes"]) == 3, "the inventory does not list the three tuned defines")
     hooked = {f for hook in touches["hooks"] for f in hook["features"]}
-    for feature in ("define_tuning", "research_split", "scripted_trigger_cache", "save_fast_writer"):
+    for feature in ("define_tuning", "research_cadence", "scripted_trigger_cache", "save_fast_writer"):
         check(feature in hooked, f"the inventory lists no hook for {feature}")
     check("src/loader/winmm_proxy.cpp" in result["sources"] and "src/extension.cpp" in result["sources"],
           "the shipped sources were not read from build.ps1")

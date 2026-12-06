@@ -14,13 +14,13 @@ name (a project, a situation) and the watching thread's own scratch pool, which 
 started (src/country_owned.hpp); an object another country's list names too stays `heap`. A region the system would not
 let the fence protect is an `unfenced` line: the summary lists them under `unfenced`, a hole in the picture, not a write. Accesses by other threads during a window are reported apart
 too: they are not the candidate's. Each candidate gets a verdict: `clean` (nothing outside its own country), `clean
-apart from the random generator` (only random_state and random_last, which the per-country streams cover), or
+apart from the random generator` (only random_state and random_last), or
 `touches shared state`.
 
 With the save watch (choice `save`, save_split.hpp) each section of a save is its own candidate, `save:<key>`. Its
 writes into its own output (the writer, the memory file, the blob and its storage) are not trapped, so a section that
-writes nothing else reads `clean`. Only `clean` lets a section be written on a worker: the random streams do not cover a
-save. The summary lists those sections under `save_parallel`, with their sites, for the manifest's `parallel` flags. With
+writes nothing else reads `clean`. Only `clean` lets a section be written on a worker, so a section that draws from the
+generator stays serial. The summary lists those sections under `save_parallel`, with their sites, for the manifest's `parallel` flags. With
 --manifest, a section that was never trapped is listed too, but only when a `save_section` line shows its window ran.
 A section's heap write made inside ntdll, on a call chain that climbs through ntdll alone to one of the executable's C
 runtime allocation routines (the manifest's `mimalloc_heap` routines), is the allocator's own bookkeeping: the
@@ -42,7 +42,7 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-# Globals the per-country random streams stand in for (src/country_rng.hpp): a write there is not a cross-empire one.
+# The engine's random generator state: a run that writes only these reads `clean apart from the random generator`.
 RANDOM_GLOBALS = {'random_state', 'random_last'}
 TARGET_NAMES = {'country': 'another country', 'image': 'game data', 'heap': 'heap', 'own': 'own blocks', 'owned': 'owned memory'}
 # Writes the run makes into memory that is its own: reported apart, never against the candidate.

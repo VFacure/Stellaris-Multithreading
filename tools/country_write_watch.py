@@ -336,11 +336,13 @@ def check_owned_list(binary, section, owned, candidate_code):
     return dict(fact, registry_lookups=sites)
 
 
-def check_thread_scratch(binary, scratch, operator_new):
+def check_thread_scratch(binary, scratch):
     slot, guard = int(scratch['tls_slot_offset'], 16), int(scratch['tls_guard_offset'], 16)
     pool, buffer_size = int(scratch['pool_size'], 16), int(scratch['buffer_size'], 16)
     element = int(scratch['element_size'], 16)
     init = checked(binary, 'thread_scratch.initializer', scratch['initializer'])
+    checked(binary, 'thread_scratch.operator_new', scratch['operator_new'])
+    operator_new = int(scratch['operator_new']['rva'], 16)
     texts = [text(i) for i in init]
     for wanted in [r'mov rax, qword ptr gs:\[0x58\]', rf'mov e\w+, {slot:#x}', r'add r\w+, qword ptr \[rax\]',
                    rf'mov ecx, {pool:#x}', r'mov qword ptr \[r\w\w\], rax']:
@@ -374,7 +376,7 @@ def check_thread_scratch(binary, scratch, operator_new):
     return dict(slot=hex(slot), guard=hex(guard), pool_size=hex(pool), buffer_size=hex(buffer_size), element_size=element)
 
 
-def verify(binary, section, operator_new=None):
+def verify(binary, section):
     facts = {}
     candidate_code = {}
     digest, daily = decode(binary, 'daily_update', section['daily_update'])
@@ -401,8 +403,7 @@ def verify(binary, section, operator_new=None):
     for owned in section.get('owned_lists', []):
         facts[f'owned:{owned["name"]}'] = check_owned_list(binary, section, owned, candidate_code)
     if section.get('thread_scratch'):
-        require(operator_new is not None, "thread_scratch: needs the split enablers' operator new")
-        facts['thread_scratch'] = check_thread_scratch(binary, section['thread_scratch'], operator_new)
+        facts['thread_scratch'] = check_thread_scratch(binary, section['thread_scratch'])
     return facts
 
 
@@ -435,8 +436,7 @@ def main():
         print(json.dumps(describe(binary, section), indent=2))
         return
     try:
-        operator_new = manifest.get('split_enablers', {}).get('operator_new', {}).get('rva')
-        facts = verify(binary, section, int(operator_new, 16) if operator_new else None)
+        facts = verify(binary, section)
     except Refused as refused:
         parser.exit(1, f'country_write_watch: refused: {refused}\n')
     result = dict(build_id=manifest['build_id'], status='passed', facts=facts,

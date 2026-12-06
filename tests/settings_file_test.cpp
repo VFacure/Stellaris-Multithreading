@@ -38,20 +38,14 @@ int main() {
     check((smt::observer_features&smt::every_feature)==smt::observer_features &&
           (smt::injector_only_features&smt::every_feature)==smt::injector_only_features &&
           (smt::evidence_gated_features&smt::every_feature)==smt::evidence_gated_features &&
-          (smt::release_off_features&smt::every_feature)==smt::release_off_features &&
-          smt::default_features(smt::every_feature)==(startable&~smt::observer_features&~smt::evidence_gated_features&
-                                                      ~smt::release_off_features),
-          "defaults are every offered feature but the observers, the injector-only, the evidence-gated and the release-off ones");
-    const smt::FeatureSet three_pieces=smt::FeatureSet{smt::Feature2::piece_projects}|smt::Feature2::research_split|
-                                       smt::Feature2::piece_diplomacy;
-    check(smt::release_off_features==three_pieces,
-          "the release-off features are exactly piece_projects, research_split and piece_diplomacy");
-    // 1.4 adds to 1.3 and turns off nothing else: every feature 1.3's installer started (its stellaris_mt.log, settings
-    // line) starts in 1.4 too, but the three pieces.
+          smt::default_features(smt::every_feature)==(startable&~smt::observer_features&~smt::evidence_gated_features),
+          "defaults are every offered feature but the observers, the injector-only and the evidence-gated ones");
+    // Every feature 1.3's installer started (its stellaris_mt.log, settings line) starts in a fresh install too, but the
+    // features cut since (among them the three split pieces 1.4 turned off).
     const smt::FeatureSet started_by_1_3{0xf0ff3fff7ffff16full,0x7c027de0001aull};
-    const smt::FeatureSet kept_from_1_3=started_by_1_3&~three_pieces&~smt::retired_feature_set;
+    const smt::FeatureSet kept_from_1_3=started_by_1_3&~smt::retired_feature_set;
     check((kept_from_1_3&smt::default_features(smt::every_feature))==kept_from_1_3,
-          "every feature 1.3 started is on in a fresh 1.4 install, but the three pieces and the features cut since");
+          "every feature 1.3 started is on in a fresh install, but the features cut since");
     const smt::FeatureSet restored=smt::FeatureSet{smt::render_cap|smt::define_tuning|smt::mimalloc_heap}|
                                    smt::Feature2::asset_read_ahead;
     check((smt::default_features(smt::every_feature)&restored)==restored,
@@ -62,9 +56,6 @@ int main() {
         for(const auto& feature:smt::feature_names)
             if(feature.bit&smt::unlisted_features)
                 check(fresh.find(std::string(feature.name)+" = ")==std::string::npos,std::string(feature.name)+" is not listed when off");
-        check(fresh.find("piece_projects = off")!=std::string::npos && fresh.find("research_split = off")!=std::string::npos &&
-              fresh.find("piece_diplomacy = off")!=std::string::npos,
-              "release-off features are listed, off");
         check(fresh.find("render_cap = on")!=std::string::npos && fresh.find("define_tuning = on")!=std::string::npos &&
               fresh.find("mimalloc_heap = on")!=std::string::npos && fresh.find("asset_read_ahead = on")!=std::string::npos,
               "render_cap, define_tuning, mimalloc_heap and asset_read_ahead are listed, on");
@@ -201,31 +192,18 @@ int main() {
     check(smt::merged_choices(smt::parse_settings("[features]\nnope = on\n"),smt::every_feature)==smt::default_features(smt::every_feature),
           "an invalid file gives the defaults");
     check(!(smt::merged_choices(player,smt::every_feature&~smt::FeatureSet(smt::task_trace))&smt::task_trace),"a choice the build no longer offers is dropped");
-    // The safety reset: a file from before 1.4 (or without the installer's version line) takes the 1.4 default for the
-    // split pieces, whatever it said; a 1.4 file keeps the player's choice; the rest is kept as before.
+    // A 1.3 file that named the split pieces on (cut since): an upgrade keeps its other choices and starts none of them.
     {
-        const smt::FeatureSet risky=three_pieces;
-        const char* all_on="[features]\nmimalloc_heap = on\nrender_cap = on\ndefine_tuning = on\npiece_projects = on\n"
-                           "research_split = on\npiece_diplomacy = on\nweekly_ai = off\n";
-        const auto old13=smt::parse_settings(std::string("; Stellaris Multithreading 1.3. The game reads this file when it starts.\n")+all_on);
+        const auto old13=smt::parse_settings("; Stellaris Multithreading 1.3. The game reads this file when it starts.\n"
+                                             "[features]\nmimalloc_heap = on\nrender_cap = on\ndefine_tuning = on\npiece_projects = on\n"
+                                             "research_split = on\npiece_diplomacy = on\nweekly_ai = off\n");
         check(old13.valid && old13.version=="1.3","the version line is read");
         const auto from13=smt::merged_choices(old13,smt::every_feature);
-        check(!(from13&risky),"a 1.3 file's split pieces are set back to the 1.4 default (off)");
+        check(!(from13&smt::retired_feature_set),"the cut split pieces start nothing");
         check(!(from13&smt::weekly_ai) && (from13&smt::tick_batch),"a 1.3 file's other choices are kept");
         check((from13&smt::mimalloc_heap) && (from13&smt::render_cap) && (from13&smt::define_tuning) &&
               (from13&smt::Feature2::asset_read_ahead),
               "a 1.3 file keeps mimalloc_heap, render_cap and define_tuning on, and asset_read_ahead (new) takes its default, on");
-        check(smt::safety_reset_applied(old13,smt::every_feature)==risky,"the reset names the three pieces it turned off");
-        const auto nameless=smt::parse_settings(all_on);
-        check(nameless.version.empty() && !(smt::merged_choices(nameless,smt::every_feature)&risky),
-              "a file without the version line is treated as from before 1.4");
-        const auto own14=smt::parse_settings(std::string("; Stellaris Multithreading 1.4. The game reads this file when it starts.\n")+all_on);
-        check((smt::merged_choices(own14,smt::every_feature)&risky)==risky && !smt::safety_reset_applied(own14,smt::every_feature),
-              "a 1.4 file keeps the player's choice for them");
-        const auto later=smt::parse_settings(std::string("; Stellaris Multithreading 1.10.\n")+all_on);
-        check(later.version=="1.10" && (smt::merged_choices(later,smt::every_feature)&risky)==risky,"1.10 is after 1.4");
-        const auto old12=smt::parse_settings(std::string("; Stellaris Multithreading 1.2.\n[features]\npiece_projects = off\n"));
-        check(!smt::safety_reset_applied(old12,smt::every_feature),"a feature already off is not reported as reset");
     }
     // profile_only: one line in [features] starts the measurement alone (profile_features), whatever the other lines say.
     {

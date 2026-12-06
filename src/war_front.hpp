@@ -21,7 +21,7 @@
 // pass; a war joined during the day keeps the empire daily at once.
 //
 // The answers are taken once per game day, by the first thread that asks, from one pass over the fleet registry:
-// so ai_cadence_skip stays fixed for the day, as the per-country split needs. The pass reads only (registries, ids,
+// so ai_cadence_skip stays fixed for the day, whichever thread asks. The pass reads only (registries, ids,
 // war counts, combat records, the location virtual the engine's logistics pass calls from its workers) and holds the
 // last day each empire had a front. A new game state (a load, a new game) starts the history again.
 //
