@@ -204,6 +204,15 @@ All three are exact: the numbers are the engine's.
   same weekday of an earlier week, so the long items start first. Every country's AI runs exactly once, as before;
   only the order the threads start them in changes. One day in four keeps the engine's order, and the log compares
   the two and names the longest items by country. `ai_item_order = on` under `[features]` turns it on.
+- **The AI's megastructure placement searches can score their systems on the idle cores (`mega_scores`, off
+  until its bench).** When an empire plans a megastructure for a construction ship, the game scores every system
+  the ship can reach: is the megastructure possible there, can it be queued, and its `ai_weight`, all script from
+  the game and its mods. That search is part of a large empire's weekly planning, the AI phase's longest item. With
+  this on, every system's three answers are computed on the worker pool right before the search's loop, inside
+  the empire's AI update, and the loop takes them from there. The random part and the choice stay the engine's,
+  in the engine's order. The first 256 searches, and one in 32 after them, let the engine answer every ask and
+  compare; any difference turns the feature off for the session with a line in `stellaris_mt.log` that says
+  which answer differed and whether the AI caches explain it. `mega_scores = on` under `[features]` turns it on.
 - **The component weights stay out of the AI's own update.** On their first bench (run M, 1.4.6) a weight computed
   on the worker pool differed from the main thread's on the seventh pass, and the feature turned itself off as
   designed: nothing it computed was used. The search had also run on the main thread inside the AI dispatcher,

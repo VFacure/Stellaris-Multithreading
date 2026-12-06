@@ -63,7 +63,7 @@ bool scripted_trigger_routine_matches(const unsigned char* base, const BuildAdap
 }
 
 bool scripted_trigger_entry(const void* trigger, void* scope) {
-    const std::uint64_t update = ai_update_open();
+    const std::uint64_t update = ai_cache_update();
     if (!update) return engine_evaluation(trigger, scope);
     Key key;
     if (!ai_scope_key(scope, key.scope)) {

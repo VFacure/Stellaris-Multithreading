@@ -32,6 +32,18 @@ void configure_ai_weight_cache(const unsigned char* base, const AiWeightLayout& 
 // The country AI update open on the calling thread: its number, or zero when none is open. Other memories that last for
 // one update (ai_update_caches.hpp) ask this. The number of an update is never zero and never used again on its thread.
 std::uint64_t ai_update_open() noexcept;
+// While one is alive on a thread, the AI-update caches on that thread answer nothing and keep nothing: the weight cache,
+// the rule cache and the scripted trigger cache evaluate through the engine, as they do outside an update. The window
+// itself stays open (ai_update_open). An offload whose workers evaluate outside every update suspends them while it
+// computes on the thread that forked it, so both sides evaluate the same way (mega_scores.hpp).
+struct AiCacheSuspend {
+    AiCacheSuspend() noexcept;
+    ~AiCacheSuspend();
+    AiCacheSuspend(const AiCacheSuspend&) = delete;
+    AiCacheSuspend& operator=(const AiCacheSuspend&) = delete;
+};
+// The update the caches answer for on this thread: ai_update_open(), or zero while an AiCacheSuspend is alive.
+std::uint64_t ai_cache_update() noexcept;
 // What tells one scope from another: its identity bytes, and those of each scope it links to when the link points to
 // another scope. `links` has bit n set when linked scope n is in slot n + 1. Unused bytes are zero, so two keys of the
 // same scope compare equal byte for byte.

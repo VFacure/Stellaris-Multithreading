@@ -573,6 +573,13 @@ Feature `ai_item_order` (second word, bit 8; `src/ai_item_order.hpp`, `tools/ai_
   the long item itself, 60 to 90 ms on two days a week. The bench's control days give the figure; under 0.5 ms a game
   day, the feature is cut.
 
+### Bench O: the order gains nothing
+
+On bench O (1.4.8) the longest item already started 0.03 to 0.10 ms after the dispatch began, on the engine's days and
+on the ordered days alike, and the dispatch took the same time on both. `ai_item_order` stays off, cut by its own rule.
+The single longest items ran 113 to 189 ms: one country's weekly planning. The phase's floor is that item's own
+length, so the next lever is to shorten it from inside (*The megastructure placement search*, below).
+
 ### Splitting the long item: not exact on what is known
 
 - **The engine runs one country's AI on one thread.** Every path of the dispatcher calls each item's update once, on
@@ -587,6 +594,98 @@ Feature `ai_item_order` (second word, bit 8; `src/ai_item_order.hpp`, `tools/ai_
   searches read what the AI chose for the earlier ships is not decoded (the searches and their 34 callees).
 - **Next step for a split.** The cause of run M's difference first: a capture of the differing weight's block. Then the
   station searches' reads of the AI's own state, ship by ship. Until both are known, a split is not exact.
+- **Inside one search instead.** One placement search scores every system the ship reaches with three asks that only
+  read; those split exactly, inside the country's own update, while the choice stays serial (*The megastructure
+  placement search, decoded*). Its engine check also tells the caches from a second thread, which is run M's question.
+
+## The megastructure placement search, decoded (run N)
+
+One exact piece of the long item, decoded and built: the systems a megastructure placement search scores. Source: run
+N's capture (1.4.7, every thread), the instructions of 4.6.1 and 4.6.0. Scripts: `research/private/m123/`
+(`subtree.py`, `long_share.py`, `calltree.py`).
+
+**Result.**
+- **Where its time goes.** `BuildStation` (`0xccd940`) is 17.9 ms a game day on every thread in run N; 12.8 of it is
+  its megastructure part (`0xce72a0`), and 8.3 is the placement search (`0xce7dc0`, the interior minister's
+  `FindBestPositionForMegaStructure`). 7.95 of the 8.3 run on the engine's workers, inside the AI dispatcher's items.
+  Inside long items (a thread in AI items on two or more consecutive sweeps, 15.2 ms a day) the search is 3.2 ms a
+  day, 2.6 of it the per-system scoring.
+- **What the search does.** It builds the list of systems the construction ship reaches (`0x60cbd0`, 1.75 ms a day),
+  a scope of the ship on its frame, and a counter-based random state seeded from its sixth argument, asks the
+  minister's country, and calls the scoring routine (`0xce7950`, 6.6 ms a day) once per listed system, in the list's
+  order.
+- **What scoring one system does.** Three asks, each stopping the system at the first false:
+  - possible, `0xe69f40` (1.85 ms a day): the type's system check (`0x963ea0`, no
+    waystations) and its `possible` trigger, evaluated on the system's scope with the country as `from` and the ship
+    as `fromfrom`;
+  - queue, `0xe66740` (0.66): CanQueue, which reads the type and the country's megastructures and asks CanAfford
+    (already cached per search by `mega_afford_cache`);
+  - weight, `0xe6afe0` (3.75): the type's `ai_weight` block (type + 0x2520) on the system's scope with the country as
+    `from`, through the weight block routine the AI weight cache hooks.
+  A zero weight ends the system. A weight of 100.0 or more gets a random part of up to 2% from the shared counter. Then
+  the type's placement mode (type + 0x2660) decides: 0 asks the planet search (`0xcf2d80`, 0.3 ms a day) and keeps the
+  best total; 1 draws one of the system's own positions; 2 draws a random system of the galaxy. Modes 1 and 2 draw only
+  when the system beats the running best, so the counter's sequence depends on the order.
+- **What it writes.** The three asks build their scopes on their own stack and, with the script profiler's flag clear
+  and no reason text asked, write nothing else; they receive the type, the country, the system and the ship's scope,
+  never the counter, the caller's best or the result. Only the choice writes outside the frame: the counter (on the
+  search's frame), the caller's best and the search's result. The planet search writes only its out value.
+- **So the asks are the parallel part, and the choice stays serial.** The engine already evaluates the same three asks
+  concurrently, for different countries, on its workers. Inside one country's AI update the AI only queues its actions,
+  so what they read does not change during the search.
+
+### Built: `mega_scores`
+
+Feature `mega_scores` (second word, bit 9; `src/mega_scores.hpp`, `tools/mega_scores.py`, `tests/mega_scores_test.cpp`).
+Off by default until its bench.
+- **The fork.** A mid-routine run in the search (4.6.1 `0xce7fff`, `mov rcx,[rbp+0x130]`, right after the country is
+  known and before the loop) forks one offloaded pass: each listed system's three answers, computed on the worker pool
+  in the engine's order of asking (queue only when possible, the weight only when both). Every call of the search
+  passes the run, and the tool proves the loop is entered only through it.
+- **The serve.** The scoring routine's three direct calls are redirected (`0xce7999`, `0xce79b7`, `0xce79d8`). A call
+  takes the pass's answer when its system is the pass's next one and its type, country and ship scope are the pass's;
+  anything else ends the pass, and the engine answers. The random part, the planet search and the choice are the
+  engine's, on the searching thread, in the list's order.
+- **Where it forks.** Only inside a country's AI update (the country-update window, installed with the feature), never
+  with the profiler's flag set, and only for 24 systems or more. The search runs on the engine's workers there, so this
+  is the first offload forked from inside an engine pass: the pool's threads take the long item's systems while the
+  other items finish, and the pool serves one fork at a time. The searching thread waits in the join, so an ask that
+  took a lock the searching thread holds for its whole update would stall it. The asks' direct paths take none with
+  the profiler off and no reason text asked (only the profiler's scopes and the reason's localisation lock); their
+  triggers' virtual calls are the code the engine already runs on its workers for every country at once.
+- **The caches.** The pool's threads run outside every AI update, so the AI-update caches (weights, game rules,
+  scripted triggers) answer nothing there. The searching thread takes items of the pass too, and runs the serial side
+  of checked passes; while it computes, its caches are suspended (`AiCacheSuspend`, `ai_weight_cache.hpp`), so both
+  sides evaluate the same way. The engine's own calls keep their caches.
+- **The checks.** The framework checks the first 64 passes both ways, then one in 64. Engine-checked passes (the first
+  256, then one in 32) serve nothing: each engine answer is compared with the pass's. A difference ends the feature for
+  the session, with a line naming the type, the system, the ask, the engine's answer, the workers' answer and the
+  engine's answer again with the caches suspended. The 30-day line gives the searches, the passes, the systems scored on
+  the workers, the searching threads' time in the passes a game day, what was served and checked, and the mismatches
+  by ask. The workers share the ship's scope object; its 0x170 bytes are
+  compared after every pass, and a change ends the feature.
+- **Run M's question.** That line settles it for this search. If the engine's answer differs from the workers' but its
+  answer with the caches suspended equals them, the AI-update caches answered differently from a fresh evaluation. If
+  all three differ, a value changed during the update. If the engine's two answers agree and the workers' differs, the
+  difference is the second thread's.
+- **Proof.** `tests/mega_scores_test.cpp` runs the engine's search and scoring routine at their RVAs in a fake image over
+  a model galaxy, in all four placement modes, with the engine alone and behind the run and the three calls. Every search
+  must match on both builds:
+  - serving every pass (also with the lean passes), and every pass engine-checked with the framework's both-ways check;
+  - a list reordered inside the loop by the serial side, a system listed twice, and a list below the minimum that keeps
+    the last search's first systems while their answers change;
+  - outside an AI update and with the profiler on (the engine's alone);
+  - eight threads searching at once, each inside its own update;
+  - under sabotage (the planet search flips a later system's answer: the check ends the feature) and an ask that writes
+    the ship's scope (the compare ends it).
+  The test also requires that no ask of a served search is made where the AI caches answer.
+- **Expected.** The parallel part is 2.6 ms a game day of the long items' thread time (6.3 of 6.6 ms a day over every
+  item). With the pool's threads free while the long item runs last, the long item shortens by up to about 2 ms a game
+  day. The main thread waits for that item, so it gains as much, plus about 0.4 ms of searches it runs itself. Under
+  0.5 ms a game day on the bench, the feature is cut.
+- **Not built.** The reachable-systems list (`0x60cbd0`, 1.75 ms a day) stays serial; so do CanQueue's calls outside
+  the search (`0xce72a0` asks it per type before searching, 2.9 ms a day) and the rest of `BuildStation` (`0xccc9a0`,
+  4.9 ms a day).
 
 ## The modifier flush's task graph, decoded (run M)
 

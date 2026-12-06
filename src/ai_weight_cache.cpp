@@ -38,6 +38,7 @@ struct Memory {
     std::unique_ptr<Set[]> sets;
 };
 thread_local Memory memory;
+thread_local std::uint32_t suspended = 0;   // AiCacheSuspend objects alive on the thread
 std::atomic<AiUpdateTiming> update_timing{nullptr};
 
 constexpr std::uint32_t batch = 1024;
@@ -82,6 +83,9 @@ struct UpdateScope {
 }
 
 std::uint64_t ai_update_open() noexcept { return memory.depth ? memory.update : 0; }
+std::uint64_t ai_cache_update() noexcept { return memory.depth && !suspended ? memory.update : 0; }
+AiCacheSuspend::AiCacheSuspend() noexcept { ++suspended; }
+AiCacheSuspend::~AiCacheSuspend() { --suspended; }
 
 bool ai_scope_key(const void* object, AiScopeKey& key) noexcept {
     const auto* scope = static_cast<const unsigned char*>(object);
@@ -133,7 +137,7 @@ std::uintptr_t country_ai_update_entry(void* ai) {
 
 void* weight_factor_entry(void* weight, void* out, const void* scope) {
     Memory& mine = memory;
-    if (!mine.depth) return original_weight_factor(weight, out, scope);
+    if (!mine.depth || suspended) return original_weight_factor(weight, out, scope);
     Key key;
     if (!ai_scope_key(scope, key.scope)) {
         tally(passed);

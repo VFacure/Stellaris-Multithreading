@@ -531,7 +531,7 @@ void read_activity(std::uint64_t (&out)[activity_slots]) noexcept {
 }
 ActivityCounter strike_activity{"strike_craft_speed", Feature2::strike_craft_speed,
                                 {{activity_work, "speeds taken from the workers' table"},
-                                 {activity_other, "passes computed on the workers"},
+                                 {activity_work, "passes computed on the workers (served, or stored by the whole-pass skip)"},
                                  {activity_other, "engine speeds checked equal"},
                                  {activity_other, "after a hit: taken from the table"},
                                  {activity_other, "after a hit: checked equal"},

@@ -69,7 +69,7 @@ bool rule_cache_routine_matches(const unsigned char* base, const BuildAdapter& b
 }
 
 bool game_rule_entry(const void* rule, void* scope, void* reason, std::uint8_t tooltip_mode, std::uint8_t tooltip_flag) {
-    const std::uint64_t update = ai_update_open();
+    const std::uint64_t update = ai_cache_update();
     if (!update) return original_game_rule(rule, scope, reason, tooltip_mode, tooltip_flag);
     RuleKey key;
     if (reason || !ai_scope_key(scope, key.scope)) {

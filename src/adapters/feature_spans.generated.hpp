@@ -616,7 +616,10 @@ inline constexpr FeatureSpan spans_4_6_0_6b23d65a[]={
     {0xcd031a,10,"ai_build_plan",0x0ull,0x0ull},
     {0xcd0340,1448,"ai_build_plan",0x0ull,0x0ull},
     {0xcdbf80,1109,"ai_decisions_weekly",0x0ull,0x2000000000000ull},
+    {0xce5f90,1134,"mega_scores",0x0ull,0x200ull},
     {0xce6400,1047,"mega_afford_cache",0x8000000ull,0x0ull},
+    {0xce6400,1047,"mega_scores",0x0ull,0x200ull},
+    {0xce663f,7,"mega_scores",0x0ull,0x200ull},
     {0xcf7220,552,"phase_map",0x0ull,0x0ull},
     {0xcf72a8,1,"pass_grain",0x0ull,0x100000000000000ull},
     {0xcf7450,552,"phase_map",0x0ull,0x0ull},
@@ -688,7 +691,10 @@ inline constexpr FeatureSpan spans_4_6_0_6b23d65a[]={
     {0xe54808,14,"component_weights",0x0ull,0x400000000000000ull},
     {0xe5482f,11,"component_weights",0x0ull,0x400000000000000ull},
     {0xe5483f,11,"component_weights",0x0ull,0x400000000000000ull},
+    {0xe64c90,670,"mega_scores",0x0ull,0x200ull},
+    {0xe68490,1722,"mega_scores",0x0ull,0x200ull},
     {0xe69400,299,"mega_afford_cache",0x8000000ull,0x0ull},
+    {0xe69530,1604,"mega_scores",0x0ull,0x200ull},
     {0xe7fba0,574,"phase_map",0x0ull,0x0ull},
     {0xe7fc2b,1,"pass_grain",0x0ull,0x100000000000000ull},
     {0xe876b0,1930,"fleet_ceiling",0x0ull,0x8000000ull},
@@ -1704,7 +1710,10 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
     {0xcd1cda,10,"ai_build_plan",0x0ull,0x0ull},
     {0xcd1d00,1448,"ai_build_plan",0x0ull,0x0ull},
     {0xcdd940,1109,"ai_decisions_weekly",0x0ull,0x2000000000000ull},
+    {0xce7950,1134,"mega_scores",0x0ull,0x200ull},
     {0xce7dc0,1047,"mega_afford_cache",0x8000000ull,0x0ull},
+    {0xce7dc0,1047,"mega_scores",0x0ull,0x200ull},
+    {0xce7fff,7,"mega_scores",0x0ull,0x200ull},
     {0xcf8be0,552,"phase_map",0x0ull,0x0ull},
     {0xcf8c68,1,"pass_grain",0x0ull,0x100000000000000ull},
     {0xcf8e10,552,"phase_map",0x0ull,0x0ull},
@@ -1778,7 +1787,10 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
     {0xe562b8,14,"component_weights",0x0ull,0x400000000000000ull},
     {0xe562df,11,"component_weights",0x0ull,0x400000000000000ull},
     {0xe562ef,11,"component_weights",0x0ull,0x400000000000000ull},
+    {0xe66740,670,"mega_scores",0x0ull,0x200ull},
+    {0xe69f40,1722,"mega_scores",0x0ull,0x200ull},
     {0xe6aeb0,299,"mega_afford_cache",0x8000000ull,0x0ull},
+    {0xe6afe0,1604,"mega_scores",0x0ull,0x200ull},
     {0xe81650,574,"phase_map",0x0ull,0x0ull},
     {0xe816db,1,"pass_grain",0x0ull,0x100000000000000ull},
     {0xe89160,1930,"fleet_ceiling",0x0ull,0x8000000ull},
@@ -2183,5 +2195,5 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
 };
 }
 namespace smt {
-inline constexpr BuildSpans feature_spans[]={{"4_4_6_bc451c72",adapters::spans_4_4_6_bc451c72,14},{"4_6_0_6b23d65a",adapters::spans_4_6_0_6b23d65a,1052},{"4_6_1_9b78ebc2",adapters::spans_4_6_1_9b78ebc2,1106}};
+inline constexpr BuildSpans feature_spans[]={{"4_4_6_bc451c72",adapters::spans_4_4_6_bc451c72,14},{"4_6_0_6b23d65a",adapters::spans_4_6_0_6b23d65a,1058},{"4_6_1_9b78ebc2",adapters::spans_4_6_1_9b78ebc2,1112}};
 }

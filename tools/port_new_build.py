@@ -103,6 +103,9 @@ FEATURE_SECTIONS = {
     'engine_task_threads': ['engine_task_threads'],
     # The dispatcher's tool finds it from the clock's tick/ai phase; the hook reads the weekly AI's day and AI layout.
     'ai_item_order': ['ai_item_order', 'phase_map', 'weekly_ai'],
+    # The placement search comes from the mega_afford_cache section; the asks' flag and block from the component
+    # weights' and the AI weight cache's sections.
+    'mega_scores': ['mega_scores', 'mega_afford_cache', 'component_weights', 'ai_weight_cache'],
     # The search's tool reads the clock's parallel-for and the AI weight cache's scope layout and weight block.
     'component_weights': ['component_weights', 'phase_map', 'ai_weight_cache'],
     'pass_grain': ['pass_grain', 'engine_task_threads'],
@@ -130,6 +133,7 @@ FIXTURE_TOOLS = [
     ('tick_batch', 'A'), ('tooltip_cache', 'A'), ('strike_craft_speed', 'A'), ('strike_craft_skip', 'A'), ('strike_angle_wrap', 'A'), ('fixed_sine', 'A'), ('planet_icon_resources', 'A'), ('ship_step_skip', 'A'), ('hangar_refill', 'A'), ('aura_apply_skip', 'A'), ('tech_scan', 'A'), ('fleet_prefetch', 'A'), ('micro_prefetch', 'A'), ('daily_ship_prefetch', 'A'), ('combat_map_lean', 'A'),
     ('engine_task_threads', 'B'),
     ('ai_item_order', 'B'),
+    ('mega_scores', 'B'),
     ('component_weights', 'B'),
     ('pass_grain', 'B'),
 ]
@@ -613,7 +617,7 @@ DISCOVERY_SECTION = {'ai_code_patches': 'code_patches', 'fleet_kernels': 'fleet_
                      'heap_swap': 'mimalloc_heap', 'threat_cache': 'ai_threat_day_cache'}
 # Check modes (--exe --manifest [extra]): each re-derives its facts and exits non-zero on a difference.
 CHECK_TOOLS = {'ai_cadence': ['--output', '{out}/ai_cadence_discovery.json'], 'ai_update_caches': [], 'ai_weight_cache': [],
-               'ai_decisions_weekly': [], 'engine_task_threads': [], 'ai_item_order': [], 'component_weights': [], 'pass_grain': [], 'colony_monthly_batch': [], 'flag_scan': [], 'game_epoch': [],
+               'ai_decisions_weekly': [], 'engine_task_threads': [], 'ai_item_order': [], 'mega_scores': [], 'component_weights': [], 'pass_grain': [], 'colony_monthly_batch': [], 'flag_scan': [], 'game_epoch': [],
                'modifier_cascade_gate': [], 'modifier_coalesce': ['--output', '{out}/modifier_coalesce_discovery.json'],
                'save_format': [], 'save_sections': [],
                'save_writer': [], 'spam_guard': [], 'spam_loops': [], 'fleet_ceiling': [], 'split_enablers': [], 'ships_monthly': [], 'verify_research_cadence': [],

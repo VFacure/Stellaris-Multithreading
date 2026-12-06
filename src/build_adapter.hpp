@@ -792,6 +792,17 @@ struct AiItemOrderLayout {
     std::uintptr_t debug_flag_rva=0, task_threads_flag_rva=0, ticks_per_turn_rva=0;
 };
 
+// Megastructure placement scores (feature mega_scores, second mask word; mega_scores.hpp): the interior minister's
+// placement search, the routine that scores one system and the three routines it asks (all hash-checked); the run
+// the fork hook replaces in the search and where it resumes; the scoring routine's three direct calls; and the
+// script profiler's flag. Proven by tools/mega_scores.py. Empty when not offered.
+struct MegaScoresLayout {
+    Routine search, score_system, is_possible, can_queue, ai_weight;
+    MidSite fork;
+    std::uintptr_t fork_resume=0, possible_call=0, queue_call=0, weight_call=0;
+    std::uintptr_t profiler_flag_global_rva=0;
+};
+
 // Component weights (feature component_weights, second mask word; component_weights.hpp): the ship designer's
 // best-component search, the component weight it calls for each candidate and the engine's parallel-for (all
 // hash-checked); the three runs the mid-routine hooks replace in the search; where they resume (the loop after the
@@ -924,6 +935,8 @@ struct BuildAdapter {
     EngineTaskThreadsLayout engine_task_threads;
     // AI item order (AiItemOrderLayout above).
     AiItemOrderLayout ai_item_order;
+    // Megastructure placement scores (MegaScoresLayout above).
+    MegaScoresLayout mega_scores;
     // Component weights (ComponentWeightsLayout above).
     ComponentWeightsLayout component_weights;
     // Pass grain (PassGrainLayout above).
