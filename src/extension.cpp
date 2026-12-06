@@ -2040,12 +2040,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_MultiplayerState(void*) {
 
 // The stable release's start, called by a loader built without a settings file: the feature set this game build's
 // manifest fixes (BuildAdapter::stable_features), and no stellaris_mt.ini, so every section keeps its defaults. An
-// unknown build starts nothing (unsupported_build); a build without a stable set starts nothing (unavailable_feature).
+// unknown build, or one without a stable set (a game version with no stable release), starts nothing and answers
+// unsupported_build (build_adapter.hpp, stable_start_refusal), so the player's warning names the game version.
 // Otherwise it is SMT_Initialize with that set, all or nothing.
 extern "C" __declspec(dllexport) DWORD WINAPI SMT_InitializeStable(void*) {
     const smt::BuildAdapter* build=smt::supported_host();
-    if(!build) return smt::unsupported_build;
-    if(!build->stable_features && !build->stable_features2) return smt::unavailable_feature;
+    if(const std::uint32_t refusal=smt::stable_start_refusal(build)) return refusal;
     smt::ignore_dll_settings();
     smt::StartConfig config;
     config.features=build->stable_features;

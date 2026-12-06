@@ -126,6 +126,17 @@ int main() {
     check(!smt::find_build("0000000000000000000000000000000000000000000000000000000000000000"),"unknown hash selects nothing");
     check(!smt::find_build_id("4_6_0"),"partial build id selects nothing");
     check(!smt::find_build("bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173"),"truncated hash selects nothing");
+    // The stable start refuses an unknown build, and a build without a stable set (4.4.6), as an unsupported game version.
+    check(smt::stable_start_refusal(nullptr)==smt::unsupported_build,"the stable start refuses an unknown build as unsupported");
+    const auto* old_build=smt::find_build_id("4_4_6_bc451c72");
+    check(old_build && !old_build->stable_features && !old_build->stable_features2 &&
+          smt::stable_start_refusal(old_build)==smt::unsupported_build,
+          "the stable start refuses 4.4.6, which has no stable set, as an unsupported game version");
+    for(const char* id:{"4_6_1_9b78ebc2","4_6_0_6b23d65a"}) {
+        const auto* stable_build=smt::find_build_id(id);
+        check(stable_build && (stable_build->stable_features || stable_build->stable_features2) &&
+              smt::stable_start_refusal(stable_build)==smt::ok,"the stable start goes on for 4.6.1 and 4.6.0");
+    }
 
     // The reviewed decisions for the installed 4.6.0 build (research/builds/4_6_0_6b23d65a/manifest.json).
     const auto* current=smt::find_build("6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c");

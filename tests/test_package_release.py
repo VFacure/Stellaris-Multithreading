@@ -65,10 +65,21 @@ class Bench:
         record.update(change)
         self.record.write_text(json.dumps(record), encoding='utf-8-sig')
 
-    def run(self):
+    def stable_build(self, with_stable_loader=True):
+        """A build folder with the stable loader every build makes beside its own (winmm_stable.dll, other bytes than
+        its winmm.dll), or without it."""
+        self.new_build()
+        stable_loader = self.build / 'winmm_stable.dll'
+        if with_stable_loader:
+            stable_loader.write_bytes(os.urandom(2048))
+        else:
+            stable_loader.unlink(missing_ok=True)
+
+    def run(self, stable=False):
         return subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(SCRIPT),
                                '-BuildDirectory', str(self.build), '-OutputDirectory', str(self.out),
-                               '-ValidationRecord', str(self.record)], capture_output=True, text=True, timeout=120, env=child_env(), creationflags=NO_WINDOW)
+                               '-ValidationRecord', str(self.record)] + (['-Stable'] if stable else []),
+                              capture_output=True, text=True, timeout=120, env=child_env(), creationflags=NO_WINDOW)
 
     def release_state(self):
         return {p.name: sha(p) for p in sorted(self.out.iterdir())} if self.out.exists() else None
@@ -126,8 +137,36 @@ def main():
             check(bench.release_state() == before, f'{label}: the output folder is left as it was')
             (bench.out / 'owner_notes.txt').unlink(missing_ok=True)
             check(bench.release_state() == kept, f'{label}: the last release is still there')
+
+        # The stable release: the build's stable loader (its winmm_stable.dll, shipped as winmm.dll) and the DLL only (no
+        # settings file, the last release's one removed), the readme saying so; refused when the build has no stable loader.
+        bench.stable_build()
+        result = bench.run(stable=True)
+        check(result.returncode == 0, f'stable: the script passes ({result.stdout[-1500:]} {result.stderr[-1500:]})')
+        stable_files = ('winmm.dll', 'stellaris_mt.dll')
+        files = sorted(p.name for p in bench.out.iterdir())
+        check(files == sorted(stable_files + ('RELEASE_README.md', 'SHA256SUMS')),
+              f'stable: the release holds the loader, the DLL, the readme and SHA256SUMS, and no settings file ({files})')
+        check((bench.out / 'winmm.dll').read_bytes() == (bench.build / 'winmm_stable.dll').read_bytes(),
+              'stable: winmm.dll is the build\'s stable loader (its winmm_stable.dll), not its settings-file loader')
+        check((bench.out / 'stellaris_mt.dll').read_bytes() == (bench.build / 'stellaris_mt.dll').read_bytes(),
+              'stable: stellaris_mt.dll is the build\'s own bytes')
+        lines = (bench.out / 'SHA256SUMS').read_text(encoding='ascii').splitlines()
+        check(lines == [f'{sha(bench.out / n)}  {n}' for n in sorted(stable_files + ('RELEASE_README.md',))],
+              f'stable: SHA256SUMS lists the three files ({lines})')
+        readme = (bench.out / 'RELEASE_README.md').read_text(encoding='utf-8')
+        version = (ROOT / 'VERSION').read_text(encoding='ascii').strip()
+        check(f'Version {version} (stable)' in readme and 'reads no stellaris_mt.ini' in readme,
+              'stable: the readme says the build is the stable one and reads no settings file')
+        stable_kept = bench.release_state()
+        bench.stable_build(with_stable_loader=False)
+        result = bench.run(stable=True)
+        check(result.returncode != 0 and 'has no winmm_stable.dll' in result.stdout + result.stderr,
+              f'stable without a stable loader: refused ({result.stdout[-800:]} {result.stderr[-800:]})')
+        check(bench.release_state() == stable_kept, 'stable without a stable loader: the output folder is left as it was')
     print('test_package_release: the release folder (the build\'s three files, SHA256SUMS, the readme with its facts), packaged '
-          'again, and six refusals that leave the output folder as it was')
+          'again, six refusals that leave the output folder as it was, and the stable release (the stable loader, no settings '
+          'file; a build without the stable loader refused)')
 
 
 if __name__ == '__main__':
