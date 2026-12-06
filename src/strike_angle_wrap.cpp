@@ -7,6 +7,12 @@ namespace smt {
 // research/private/b80/wrap.s, assembled. y / P is (y M) >> 83 with M = ceil(2^83 / P), exact for every y below 2^63
 // since M P - 2^83 < 2^20; it takes a few cycles where a 64-bit idiv takes 40 to 90 on the processors of the
 // Skylake family. The last four bytes are one NOP, so the code falls through to the instruction after the loops.
+// Why q + 1 turns: for x > B the subtract loop runs until x - kP <= B, that is k = ceil((x - B) / P) times, and with
+// y = x - B - 1 that is floor(y / P) + 1; the add loop mirrors it for x < -B, which is why the code works on |x| and puts
+// the sign back. |x| of the lowest x is 2^63, unsigned, and y stays below 2^63, inside M's exact range.
+// A porter re-checks on a new build (tools/strike_angle_wrap.py does each): the site's 70 bytes are still the two loops,
+// the period's global still has one writer storing 628400 (B and P are constants here), and the registers after the
+// site are still read as described in strike_angle_wrap.hpp (rax and r10 the result, rdx and the flags written first).
 const std::uint8_t strike_angle_wrap_code[strike_angle_wrap_length] = {
     0x49, 0x89, 0xc2,                          // mov r10, rax                   x
     0x48, 0x99,                                // cqo

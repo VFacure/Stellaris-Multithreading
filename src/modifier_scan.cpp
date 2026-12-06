@@ -35,6 +35,11 @@ std::int64_t slot_value(const unsigned char* container, std::int32_t slot, std::
 }
 }
 
+// Exact: _mm_cmpeq_epi32 compares the 32-bit ids for bit equality, as the engine's `cmp` does. movemask_ps takes each
+// lane's sign bit, so bit k of a block's mask is id i + k, and its lowest set bit is the first match in index order, the
+// one the engine's walk stops at. The loads are unaligned (the id array has no alignment promise) and never pass
+// `count`: the block of 16 runs while i + 16 <= count, the block of 4 while i + 4 <= count, and the rest goes one id at
+// a time, so an array that ends at a page boundary is never read past its end.
 std::int32_t first_modifier_slot(const std::int32_t* ids, std::int32_t count, std::int32_t id) noexcept {
     std::int32_t i = 0;
     const __m128i wanted = _mm_set1_epi32(id);
@@ -55,6 +60,10 @@ std::int32_t first_modifier_slot(const std::int32_t* ids, std::int32_t count, st
     return -1;
 }
 
+// What a porter re-checks on a new build. tools/modifier_scan.py compares both routines with their reviewed listings.
+// When a listing changed, the offsets in ModifierScanLayout are read again from the new instructions: the container's
+// ids, count and values, the value stride, the type table's global, stride and flags, the capped bit and the cap. So is
+// the paired routine's one call of the map routine, between its two scans.
 bool modifier_scan_routines_match(const unsigned char* base, const BuildAdapter& build) noexcept {
     const auto& s = build.modifier_scan;
     return s.general.size && s.paired.size && expected_code(base + s.general.rva, s.general.size, s.general.sha256) &&
@@ -76,6 +85,8 @@ void configure_modifier_scan(const unsigned char* base, const ModifierScanLayout
     activity.watch(1, base + layout.paired.rva, reinterpret_cast<const void*>(&paired_lookup_entry));
 }
 
+// The engine's general lookup, step for step: the count is tested before any id is read, *out is written on every path
+// (0 when the id is absent or the count is not positive), and `out` is returned, as the routine returns it in rax.
 std::int64_t* general_lookup_entry(const void* container, std::int64_t* out, std::int32_t id) {
     const auto* c = static_cast<const unsigned char*>(container);
     const auto count = read<std::int32_t>(c + scan.container_count);
@@ -88,6 +99,8 @@ std::int64_t* general_lookup_entry(const void* container, std::int64_t* out, std
     return out;
 }
 
+// The engine's paired lookup, step for step. The map routine is the engine's own (scan.map_rva), called once, between
+// the two scans, where the engine calls it, so anything it reads or does happens in the engine's order.
 std::int64_t* paired_lookup_entry(void* owner, std::int64_t* out, const void* container, std::int32_t id) {
     const auto* c = static_cast<const unsigned char*>(container);
     // The engine reads the count once, before anything, and uses it for both scans.

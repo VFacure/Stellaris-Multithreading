@@ -27,7 +27,10 @@ bool divide(std::int64_t a, std::int64_t b, std::int64_t& quotient) noexcept {
     return true;
 }
 
-// a * b in fixed point: one multiply when both fit, else the larger factor split into whole and rest.
+// a * b in fixed point: one multiply when both fit, else the larger factor split into whole and rest. The fit test is
+// the update's own, kept as it is: x + 0xb504f333 <= 0x16a09e666, unsigned, holds exactly when |x| <= 0xb504f333, about
+// sqrt(2^63), so the plain product of two such factors cannot overflow. Outside it the engine splits as below, and a
+// product that wraps in the engine wraps here too (add, sub and mul wrap as its instructions do).
 std::int64_t multiply_fixed(std::int64_t a, std::int64_t b) noexcept {
     if (static_cast<std::uint64_t>(b) + multiply_bias <= multiply_span && static_cast<std::uint64_t>(a) + multiply_bias <= multiply_span)
         return by_one(mul(a, b));
@@ -36,7 +39,15 @@ std::int64_t multiply_fixed(std::int64_t a, std::int64_t b) noexcept {
     return add(by_one(mul(rest, smaller)), mul(whole, smaller));
 }
 
-// number / divisor in fixed point, by the engine's three ranges.
+// number / divisor in fixed point, by the engine's three ranges, each tested as the update tests it:
+//   - a divisor of 0 gives 0xffffffff, with no division;
+//   - |number| <= 0x53e2d6238da3 (2^63 / 100000, the unsigned test with bias and span): number * 100000 cannot
+//     overflow, so one division;
+//   - otherwise, a divisor below 10^10 (0x2540be400) divides the whole and the rest of number apart and adds them,
+//     carrying the remainder's share; from 10^10 up, number is divided by divisor / 100000 (the divisor's last five
+//     digits are lost, as in the engine).
+// `divide` refuses where idiv would fault. Such a craft gets no table entry: the engine computes it, as it would
+// without the feature.
 bool divide_fixed(std::int64_t number, std::int64_t divisor, std::int64_t& result) noexcept {
     if (divisor == 0) { result = 0xffffffff; return true; }
     if (static_cast<std::uint64_t>(number) + divide_bias <= divide_span) return divide(mul(number, one), divisor, result);
@@ -449,6 +460,12 @@ void end_run(MidContext& c) noexcept {
 
 // serve: rax is the ship's modifier container, rsi the craft. A usable entry skips the engine's computation: the
 // update continues where the speed is first used, with the registers the engine's code leaves there.
+// Those are the five the path through the computation and the check site leaves at `served` (update +0x366) for what
+// follows: rbx the top speed, rax its copy and rcx the craft's speed (the check site's two instructions, which a served
+// craft does not run), r12 the division magic the computation loads at +0x1de, and r14 the 0xffffffff it loads at
+// +0x28a. The update's shape (UPDATE_SHAPE, tools/strike_craft_speed.py) fixes every instruction, so on a build whose
+// shape matches, the code after `served` sees what the engine's own path would leave. On a build whose shape changed,
+// a porter reads again which registers the code after `served` reads before it writes them, and changes this run with it.
 void serve_run(MidContext& c) noexcept {
     const auto* craft = reinterpret_cast<const unsigned char*>(c.gpr[MidContext::rsi]);
     const unsigned char* type = load<const unsigned char*>(craft + craft_type);
@@ -579,6 +596,13 @@ bool strike_craft_top_speed(const unsigned char* container, const unsigned char*
     return true;
 }
 
+// What a porter re-checks on a new build. tools/strike_craft_speed.py finds the update by the strike_craft.cpp path it
+// loads, and both routines by their instruction shapes. A shape that still matches keeps every offset in strike_shape,
+// the five runs and the continuations. A shape that changed needs every REVIEWED_LINES entry, the runs' bytes and the
+// serve run's registers read again before the manifest's state is raised. The relations below are what each run's
+// continuation relies on: the loop starts right after the prepare run, the end run is the exit's first instruction,
+// the serve run's continuations are the instruction after it and the one after the check site, and the hit run's are
+// the instruction after it (the flag clear) and its jump's target, later inside the update.
 bool strike_craft_speed_routines_match(const unsigned char* base, const StrikeCraftSpeedLayout& l) noexcept {
     for (const Routine* r : {&l.update, &l.manager})
         if (!r->size || !expected_code(base + r->rva, r->size, r->sha256)) return false;

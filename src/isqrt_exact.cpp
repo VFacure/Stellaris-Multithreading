@@ -44,6 +44,12 @@ bool isqrt_cpu_supported() noexcept {
     return (info[2] & (1 << 19)) != 0;  // SSE4.1
 }
 
+// Why the correction ends on floor(sqrt(n)) for every n the loop sees (its guard keeps n >= 2, and n is an int64):
+// cvtsi2sd rounds n to 53 bits and sqrtsd rounds once more, so the truncated root can be one off either way, and the two
+// loops below correct any difference. The clamp to root_max keeps every square in range: with rax <= root_max the down
+// loop's rax^2 is at most 2^63 - 1, and the up loop squares rax + 1 only after testing rax < root_max. Down, then up, ends
+// on the largest s with s^2 <= n. Before the replay the thunk writes only rax and rdx, which the body writes anyway, and
+// xmm0, whose low half it keeps in rdx and puts back with pinsrq.
 std::size_t build_isqrt_thunk(unsigned char* out, std::uintptr_t thunk, const unsigned char* body, std::size_t body_length,
                               std::uint8_t n, std::uint8_t x, std::uintptr_t exit) noexcept {
     Emit e{out};
@@ -96,6 +102,10 @@ bool isqrt_sites_match(const unsigned char* base, const IsqrtLayout& layout) noe
         // have written inside it. The bytes the thunk copies, from the loop to its exit, must hold none of them.
         if (!s.routine.size || !reviewed_beneath_our_patches(base + s.routine.rva, s.routine.size, s.routine.sha256))
             return false;
+        // The jump and a nop cover the loop's first 6 bytes (whole instructions, no branch landing inside them: the
+        // tool's proof). The body ends in the 2-byte `jl loop`, so its fall-through, loop + body + 2, is the exit the
+        // thunk jumps back to. On a new build the sites come from tools/isqrt_sites.py, which refuses a loop of any
+        // other shape; nothing here assumes a particular site, register or length beyond these bounds.
         if (s.cover != 6 || s.body_length < 20 || s.body_length > 64 || s.n > 15 || s.x > 15 || s.p > 15) return false;
         if (s.loop < s.routine.rva || s.exit != s.loop + s.body_length + 2 || s.exit > s.routine.rva + s.routine.size) return false;
         if (our_ranges_in(base + s.loop, s.exit - s.loop) != 0) return false;

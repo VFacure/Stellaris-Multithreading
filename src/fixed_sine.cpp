@@ -150,6 +150,11 @@ ActivityCounter activity{"fixed_sine", Feature2::fixed_sine,
                          &read_activity};
 }
 
+// What a porter re-checks on a new build. tools/fixed_sine.py finds the series by its hash and proves its unwind data
+// and that nothing branches into or names the body. The rewrite replaces the whole body: fixed_sine_code holds the
+// engine's pair of products and epilogue byte for byte, with every branch offset fixed to this layout. So a series whose
+// bytes changed at all needs fixed_sine_code rebuilt from the new bytes, and tests/fixed_sine_test.cpp run on them, before
+// the manifest takes the new hash.
 bool fixed_sine_matches(const unsigned char* base, const FixedSineLayout& l) noexcept {
     // The routine is checked beneath this DLL's own patches (code_patch.hpp), whatever order the features install in.
     // The body this feature writes must hold none of them: its before-image is copied from the live bytes.
