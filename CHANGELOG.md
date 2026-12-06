@@ -3,6 +3,26 @@
 Versions start at 0.01. Each build handed over for a live test bumps the version by 0.01, and 1.0 is the official
 public release.
 
+## Unreleased
+
+**In short.** Code that never shipped is removed. The stable set and what it does are unchanged.
+
+- **Features removed.** Each one was never on in a release, and its bit and name are retired. A settings file that
+  names one still reads; the name is ignored.
+  - `ai_item_order`: the bench measured no gain.
+  - `combat_capture`: a logging diagnostic, and the most work to port at each game update (316 call sites per build).
+  - `pool_wake_tree`: the bench measured no gain.
+  - `lod_cold_regions`: never on; its A/B never ran.
+  - The country split: `research_split`, `piece_research`, `piece_projects`, `piece_diplomacy`, `piece_detection`
+    and `ships_monthly`, with the safety net, the per-country random streams and the split enablers they ran on.
+- **What else goes with them.**
+  - The settings file's pre-1.4 reset, and the installer's line about it: they only ever covered three of these.
+  - The DLL's three profile exports for the removed counts.
+- **What stays.**
+  - The write watch (`country_write_watch`), because its save mode is the evidence for the save split's parallel
+    sections.
+  - The sitting's go, which now judges only the save sections.
+
 ## 1.4.9 (2026-12-06): the stable release
 
 **In short.** 1.4.9 is the stable release: the last good build of the 1.4 line, with one fixed set of 82 features and
