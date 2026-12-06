@@ -283,7 +283,7 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'rule cache: game rules inside the engine country AI update, repeats remembered, differential' "$out\ai_update_caches_test.exe" @($BuildId, "$FixtureDirectory\ai_update_caches.bin") 'rule_cache'
     # Scripted trigger cache (C7, second word): fixture from tools\scripted_trigger_cache.py --fixture.
     Invoke-RecordedTest 'scripted trigger cache: the engine scripted trigger evaluation inside its country AI update, repeats remembered, differential' "$out\scripted_trigger_cache_test.exe" @($BuildId, "$FixtureDirectory\scripted_trigger_cache.bin") 'scripted_trigger_cache'
-    Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard' "$out\parallel_pool_test.exe" @()
+    Invoke-RecordedTest 'parallel worker pool: coverage, join, fallbacks, exceptions, live guard, wake tree' "$out\parallel_pool_test.exe" @()
     Invoke-RecordedTest 'offload framework: items in order, a task beside the caller, the check, the guard, stepping aside, the fallback, the lean passes (the workers apply, the lean join)' "$out\offload_test.exe" @()
     Invoke-RecordedTest 'country split: one pass per country, serial replay in order, streams, failure' "$out\country_split_test.exe" @()
     # Build-independent: protocol and analysis tests plus a capture from an owned test process.

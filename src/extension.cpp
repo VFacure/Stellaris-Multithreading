@@ -1411,6 +1411,8 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(!smt::prepare_mid_hooks(&spec,1,ai_mid_hooks+ai_mid_count)) return SMT_FAILED(smt::hook_error);
         ai_mid_count+=1;
     }
+    // The pool's wake tree (parallel_pool.hpp): set before any pass.
+    if(config.features2&smt::bit(smt::Feature2::pool_wake_tree)) smt::set_parallel_wake_tree(true);
     // The lean offload passes (offload.hpp): set before any site's first pass; each site opts in per pass.
     if(config.features2&smt::bit(smt::Feature2::offload_lean)) smt::set_offload_lean(true);
     if(config.features2&smt::bit(smt::Feature2::strike_craft_speed)) {

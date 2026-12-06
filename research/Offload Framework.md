@@ -1622,6 +1622,87 @@ Feature `pass_grain` (second word, bit 56; `src/pass_grain.hpp`, `tools/pass_gra
 - **Estimate.** Up to about 25 ms a day: the strike craft pass's 28, plus 2 to 4 over the other passes it reaches
   (`0xf57dd0`, `0xf57b90`, `0x3476f0`). The control days keep a quarter of the old wait.
 
+## The main thread's share of the passes, and the wakes (run N)
+
+What the main thread spends in the engine's passes and in the extension's own pool in run N (1.4.7, 333.2 ms a game
+day), and what of it an exact change can cut. Source: run N's `sample.jsonl` and year-long log lines, and the
+instructions of 4.6.1. The scripts are in `research/private/c159/` (`pass_share.py`, `watch_cost.py`, `syscalls.py`,
+`callers.py`, `dump.py`).
+
+**Result.**
+- **The script watch's readable check costs nothing now.** It became one `ReadProcessMemory` copy (`copy_out`, see
+  *A cost of our own* above), and no main-thread sample of run N holds it. The whole watch is 1.14 ms a day on the
+  main thread, most of it the triggers it wraps; its own bookkeeping is 0.39.
+- **Wakes are the main thread's largest system-call cost.** Our pool's broadcast (`notify_all`) is 4.6 ms a day of
+  thread-alert calls, one per sleeping worker. The engine's own submits are 5.6.
+- **A wake costs the day less than it costs the main thread.** In a pass whose threads claim from one counter, the
+  other threads take the chunks the main thread had no time for while it woke them. The day loses about an eighth
+  of the main thread's wake calls (about 0.6 ms of the pool's 4.6), plus the time each worker takes to wake.
+- **Built: `pool_wake_tree`** (second word, bit 39; `src/parallel_pool.cpp`, `tests/parallel_pool_test.cpp`; off
+  until its bench). The pool's submitter wakes two workers, and each worker that wakes to unclaimed chunks wakes
+  two more. Every index runs once and the join is unchanged, with the plain join and the lean one.
+  - **The trade.** The main thread makes two wake calls a pass instead of seven, but the five workers woken by other
+    workers start one or two wake latencies later. The tree pays when a wake call costs the main thread about as
+    much as a wake latency (for instance when the woken thread takes the caller's hardware thread), or when a pass
+    is too short for late workers to matter. It loses on long passes where wake latency is far above a call's
+    cost. The capture can measure neither, so the bench decides, and the bit is retired if it loses.
+- **The engine wakes half as many workers as it pushes tasks.** Its submits (279 inlined copies of one pattern, among
+  them the frame-smoothing push `0x361830` and the batch push `0x35b740`) call the wake `0x1cfd500` in a loop: mode
+  0 locks the first sleeping worker's mutex, marks it woken and signals its condition variable. The count is half
+  the tasks, at least one. A worker that finds work while it is the last one searching (`0x1cfc500`) wakes one more.
+  The engine already trades wake calls against latency on purpose. A tree there would touch 279 sites for the
+  trade above, so it waits for `pool_wake_tree`'s bench to say which way the trade goes on this machine.
+
+**The main thread's share of each pass.** Counted by sampled instants: each sample is one sweep of its thread's wall
+time. A worker's `cycles_since_previous` is booked to where it sleeps at the instant, so weighing by cycles
+understates the workers and overstates the main thread's share. With eight engine threads a fair share is one
+eighth.
+
+| Task | Main thread, ms a day | Every thread | Main share | Over its eighth | Threads | Called from |
+|---|---:|---:|---:|---:|---:|---|
+| `0x91e570`, the strike craft body | 31.1 | 223.4 | 14% | 3.1 | 8 | `0x91d7b0` |
+| `0xc953c0`, the AI dispatcher's item | 6.9 | 69.4 | 10% | -1.7 | 8 | `0xc93650` |
+| `0x39fbb0`, the country daily pass | 4.1 | 19.9 | 20% | 1.6 | 8 | `0x348c00` |
+| `0x39cf80`, the per-ship pass's body | 2.2 | 33.2 | 7% | -1.9 | 8 | `0x2ee790` |
+| `0xeb0360`, auras | 2.1 | 15.2 | 14% | 0.2 | 8 | `0xeaea00` |
+| `0x39f8c0` | 1.8 | 14.0 | 13% | 0.1 | 8 | `0x349c40` |
+| `0xf5d860` | 1.7 | 27.1 | 6% | -1.7 | 8 | `0xf57dd0` |
+| `0xf5d5a0`, fleet movement | 1.6 | 5.6 | 28% | 0.9 | 8 | `0xf58010` |
+| `0xf6fcb0` | 1.2 | 11.1 | 11% | -0.2 | 8 | `0xf6a5f0` |
+| `0x3a0750` | 1.0 | 29.6 | 4% | -2.7 | 8 | `0x358320` |
+| `0x39e2a0` | 1.0 | 10.5 | 10% | -0.3 | 8 | `0x361ab0` |
+| `0x39ddc0` | 1.0 | 9.0 | 12% | -0.1 | 8 | `0x361e50` |
+| `0x1848490`, not decoded | 1.0 | 3.3 | 32% | 0.6 | 8 | `0x17e11d0` |
+| `0x39e050` | 0.9 | 12.3 | 7% | -0.6 | 8 | `0x361c80` |
+| `0x39d960` | 0.9 | 6.2 | 15% | 0.1 | 7 | `0x3621e0` |
+
+Rows of 0.8 ms or more on the main thread. Two main-thread-only rows are left out: the AI dispatcher's frame check
+`0xa3fb80` (7.9) and frame `0x2e7760` (2.2), which run inside its wait loop and are not pass work.
+
+**Little is over the eighths, and each pass over has its fix or is too small for one.** Counted by instants, the
+main thread is close to its eighth in most passes. It is under its eighth in the AI dispatcher (`ai_item_order`
+starts the costliest countries first) and in the per-ship pass.
+- **The strike craft body, 3.1 ms over.** It has its own lane (`strike_craft_speed`, `strike_craft_skip`,
+  `strike_angle_wrap`).
+- **The country daily pass `0x39fbb0`, 1.6 over.** Its helper `0x348c00` hands it to a frame-smoothing loop
+  (`0x354400`). The loop pushes the tasks, waking half as many workers as tasks. Then the main thread runs any task
+  no worker has taken, scanning the list from its end, and draws a due frame between tasks. Every task claims
+  countries from one counter, and the helper's split is one of `pass_grain`'s proven sites, so the claims are
+  already finer. What the main thread does over its eighth fits the time it works alone while the workers it woke
+  are still waking. That is the wake, not the order, grain or claim.
+- **Fleet movement's `0xf5d5a0`, 0.9 over, and `0x1848490`, 0.6 over** (not decoded). The first splits at a proven
+  `pass_grain` site (`0xf58010`).
+- **The modifier flush's task list** is not in the table, because the main thread waits there rather than works:
+  6.2 ms a day on `pass_grain`'s finer days. It has nothing to order, since its nodes are themselves parallel passes
+  (*The modifier flush's task graph, decoded*).
+- So no order, grain or claim change pays for a pass where the main thread takes more than its share: outside the
+  strike craft lane the excess is 3 ms a day over three passes. What is left is the wake, and `pool_wake_tree`
+  measures that trade first.
+
+**What the capture cannot show.** A sample's `ms` stamp moves in steps of 15.6 ms (the system tick), and a sweep
+visits the threads one after another, so two threads' samples under one stamp are not simultaneous. "What the
+workers do while the main thread runs a pass" cannot be read from it.
+
 ## Script triggers at a call site that only reads (run I)
 
 Where the main thread's script time goes in run I, which call site's triggers can leave it, and the offload built for

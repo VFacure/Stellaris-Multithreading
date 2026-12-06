@@ -1858,6 +1858,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Second mask word, bit 41. Once a game day the daily update (0x2f8e00) walks every ship and calls its serial daily update (0x2fb798), on the main thread; the update and its repair core (behind fleet_hibernate's sleep test) wait on the ship's flags line, its fleet, the fleet's combat part and the owner country. The call goes through a relay that keeps every argument register and the stack, asks for those lines one to six ships ahead (each stage resolving its ship, fleet and country through the tables at that moment), and jumps to the update. Prefetches change no memory, so the loop runs as the engine's. Off by default until its first bench. Proof: tests/daily_ship_prefetch_test.cpp, discovery: tools/daily_ship_prefetch.py."
+    },
+    "pool_wake_tree": {
+      "bit": 549755813888,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 39. The extension's worker pool wakes as a tree (parallel_pool.hpp): the submitting thread wakes two sleeping workers instead of broadcasting to all, and each worker that wakes to a job with chunks still unclaimed wakes two more. Bench run N: the broadcast was 4.6 ms a game day of thread-alert calls on the main thread. No engine code: every pass runs every index exactly once and returns after the full join, as before. Off by default until its first bench. Proof: tests/parallel_pool_test.cpp."
     }
   },
   "defines": {

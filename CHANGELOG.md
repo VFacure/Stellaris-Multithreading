@@ -148,6 +148,14 @@ All three are exact: the numbers are the engine's.
   walks every ship and updates it; most of that time is spent waiting for the ship's, its fleet's and its empire's
   data. The extension now asks for that data a few ships ahead: about 1.5 ms of the day. Nothing the game computes
   changes. `daily_ship_prefetch = on` under `[features]` turns it on.
+- **The main thread can wake two helper threads instead of all of them (`pool_wake_tree`, off by default).** Each
+  time the extension hands work to its helper threads, the main thread wakes every sleeping helper one by one:
+  about 4.6 ms of a 333 ms day on the canon late-game save, though the helpers already awake take on most of the
+  work it could not do meanwhile. With this on it wakes two, and each helper that wakes to work still waiting wakes
+  two more, so the main thread makes two wake calls a pass instead of one per helper (seven on an eight-thread
+  machine). The helpers woken second-hand start a little later, so whether it saves time overall is for the
+  benchmark to show. Nothing the game computes changes: every piece of work runs exactly once, and the main thread
+  still waits for all of it. `pool_wake_tree = on` under `[features]` turns it on.
 - **A rule asked inside another rule stays remembered.** The AI's caches for game rules, weights and scripted
   triggers lost one of the two answers when the inner one landed in the same slot as the outer one; both are now
   kept. Two tests that failed now and then for reasons of their own (this, and a path cache count that depended on
