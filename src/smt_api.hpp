@@ -316,17 +316,13 @@ enum class Feature2 : std::uint64_t {
     // updates read (the ship, its fleet, the fleet's combat part, its owner country), one to six ships ahead
     // (daily_ship_prefetch.hpp). Prefetches change no memory. Off until its bench.
     daily_ship_prefetch = 1ull<<41,
-    // The worker pool wakes as a tree: the submitting thread wakes two sleeping workers, each woken worker wakes two
-    // more while chunks remain, instead of one broadcast from the main thread (parallel_pool.hpp). Every pass's results
-    // are unchanged. Off until its bench.
-    pool_wake_tree = 1ull<<39,
     // The strike craft pass's per-item loop calls the engine's per-item routine through a relay that asks for the
     // lines the next items' lookups read (the craft table's slot, the craft, the ship table's slot, the ship), one to
     // four items ahead inside the thread's claim (strike_craft_prefetch.hpp). Prefetches change no memory. Off until
     // its bench.
     strike_craft_prefetch = 1ull<<38 };
 constexpr std::uint64_t bit(Feature2 feature) noexcept { return static_cast<std::uint64_t>(feature); }
-constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::piece_research)|bit(Feature2::piece_projects)|bit(Feature2::piece_diplomacy)|bit(Feature2::piece_detection)|bit(Feature2::ships_monthly)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days)|bit(Feature2::route_line_throttle)|bit(Feature2::save_split)|bit(Feature2::freed_block_guard)|bit(Feature2::spam_guard)|bit(Feature2::script_watch)|bit(Feature2::fleet_ceiling)|bit(Feature2::fleet_hibernate)|bit(Feature2::lod_cold_regions)|bit(Feature2::resource_table_memo)|bit(Feature2::modifier_scan)|bit(Feature2::map_end_guard)|bit(Feature2::isqrt_exact)|bit(Feature2::asset_read_ahead)|bit(Feature2::war_front_cadence)|bit(Feature2::phase_clock)|bit(Feature2::ai_decisions_weekly)|bit(Feature2::strike_craft_speed)|bit(Feature2::ship_step_skip)|bit(Feature2::aura_apply_skip)|bit(Feature2::planet_icon_resources)|bit(Feature2::engine_task_threads)|bit(Feature2::strike_craft_skip)|bit(Feature2::strike_angle_wrap)|bit(Feature2::fixed_sine)|bit(Feature2::offload_lean)|bit(Feature2::mega_scores)|bit(Feature2::component_weights)|bit(Feature2::pass_grain)|bit(Feature2::fleet_prefetch)|bit(Feature2::tech_scan)|bit(Feature2::hangar_refill)|bit(Feature2::micro_prefetch)|bit(Feature2::combat_map_lean)|bit(Feature2::daily_ship_prefetch)|bit(Feature2::pool_wake_tree)|bit(Feature2::strike_craft_prefetch);
+constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::piece_research)|bit(Feature2::piece_projects)|bit(Feature2::piece_diplomacy)|bit(Feature2::piece_detection)|bit(Feature2::ships_monthly)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days)|bit(Feature2::route_line_throttle)|bit(Feature2::save_split)|bit(Feature2::freed_block_guard)|bit(Feature2::spam_guard)|bit(Feature2::script_watch)|bit(Feature2::fleet_ceiling)|bit(Feature2::fleet_hibernate)|bit(Feature2::lod_cold_regions)|bit(Feature2::resource_table_memo)|bit(Feature2::modifier_scan)|bit(Feature2::map_end_guard)|bit(Feature2::isqrt_exact)|bit(Feature2::asset_read_ahead)|bit(Feature2::war_front_cadence)|bit(Feature2::phase_clock)|bit(Feature2::ai_decisions_weekly)|bit(Feature2::strike_craft_speed)|bit(Feature2::ship_step_skip)|bit(Feature2::aura_apply_skip)|bit(Feature2::planet_icon_resources)|bit(Feature2::engine_task_threads)|bit(Feature2::strike_craft_skip)|bit(Feature2::strike_angle_wrap)|bit(Feature2::fixed_sine)|bit(Feature2::offload_lean)|bit(Feature2::mega_scores)|bit(Feature2::component_weights)|bit(Feature2::pass_grain)|bit(Feature2::fleet_prefetch)|bit(Feature2::tech_scan)|bit(Feature2::hangar_refill)|bit(Feature2::micro_prefetch)|bit(Feature2::combat_map_lean)|bit(Feature2::daily_ship_prefetch)|bit(Feature2::strike_craft_prefetch);
 
 // Both words as one value: what the settings file, the installer and the injector pass around. A first-word bit or mask
 // converts by itself, and so does a Feature2.
@@ -355,6 +351,7 @@ constexpr std::uint64_t retired_features=0
     |1ull<<39  // opinion_cache
     ;
 constexpr std::uint64_t retired_features2=0
+    |1ull<<39  // pool_wake_tree
     |1ull<<32  // combat_capture
     |1ull<<8  // ai_item_order
     |1ull<<24  // frame_day_batch

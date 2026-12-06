@@ -31,14 +31,6 @@ bool inside_parallel_for() noexcept;
 void set_parallel_lean_join(bool on) noexcept;
 struct ParallelJoinStats { std::uint64_t lean = 0, slept = 0; };   // lean joins, and of them those that slept
 ParallelJoinStats parallel_join_stats() noexcept;
-// The wake tree (feature pool_wake_tree): a submitter wakes two sleeping workers instead of all of them, and each
-// worker that wakes to a job with chunks still unclaimed wakes two more, so the submitting thread (the game's main
-// thread) makes two wake calls a pass instead of one per sleeping worker, and every worker is up within three steps.
-// Who takes which chunk changes; what runs does not: every index runs exactly once and parallel_for returns after the
-// full join, as before. Off: one broadcast wakes every worker. Set once at start-up, before any parallel_for.
-void set_parallel_wake_tree(bool on) noexcept;
-struct ParallelWakeStats { std::uint64_t passes = 0, submitter = 0, workers = 0; };   // tree passes; wake calls by each side
-ParallelWakeStats parallel_wake_stats() noexcept;
 // Starts one more detached thread that runs `loop` until the process ends (the offload lanes, offload.hpp). Every
 // std::thread of the DLL starts in parallel_pool.cpp, which is what the lifecycle audit checks. False when the system
 // refuses the thread.

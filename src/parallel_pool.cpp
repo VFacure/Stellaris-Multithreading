@@ -1,5 +1,4 @@
 #include "parallel_pool.hpp"
-#include "feature_activity.hpp"
 #include "parallel_guard.hpp"
 #include <atomic>
 #include <condition_variable>
@@ -32,10 +31,6 @@ std::atomic<std::uint64_t> parallel_count{0}, serial_count{0};
 std::atomic<bool> lean_join{false};
 std::atomic<std::uint64_t> lean_joins{0}, lean_slept{0};
 constexpr std::int64_t lean_spin_us=50;     // how long the caller spins for the last worker before it sleeps
-// The wake tree (set_parallel_wake_tree): how many sleepers each wake step rouses, and its counts.
-std::atomic<bool> wake_tree{false};
-constexpr unsigned wake_fanout=2;
-std::atomic<std::uint64_t> tree_passes{0}, submitter_wakes{0}, worker_wakes{0};
 
 std::mutex pool_mutex;                      // guards `current`, `generation`, Job::active
 std::condition_variable wake, finished;
@@ -74,11 +69,6 @@ void worker_loop() {
             job=current;                    // null when the job already finished: nothing to do
             if(!job) continue;
             job->active.fetch_add(1,std::memory_order_relaxed);   // the submitter cannot free `job` while non-zero
-        }
-        // The wake tree: chunks still unclaimed, so more hands help; this worker wakes the next ones, off the submitter.
-        if(wake_tree.load(std::memory_order_relaxed) && job->next.load(std::memory_order_relaxed)<job->count) {
-            for(unsigned k=0;k<wake_fanout;++k) wake.notify_one();
-            worker_wakes.fetch_add(wake_fanout,std::memory_order_relaxed);
         }
         work(*job);
         {
@@ -121,21 +111,6 @@ bool inside_parallel_for() noexcept { return in_parallel; }
 ParallelStats parallel_stats() noexcept { return {parallel_count.load(),serial_count.load()}; }
 void set_parallel_lean_join(bool on) noexcept { lean_join.store(on); }
 ParallelJoinStats parallel_join_stats() noexcept { return {lean_joins.load(),lean_slept.load()}; }
-void set_parallel_wake_tree(bool on) noexcept { wake_tree.store(on); }
-ParallelWakeStats parallel_wake_stats() noexcept { return {tree_passes.load(),submitter_wakes.load(),worker_wakes.load()}; }
-
-namespace {
-// The activity summary (feature_activity.hpp): passes woken as a tree, and the wake calls each side made.
-void read_wake_activity(std::uint64_t (&out)[activity_slots]) noexcept {
-    const ParallelWakeStats s=parallel_wake_stats();
-    out[0]=s.passes; out[1]=s.submitter; out[2]=s.workers;
-}
-ActivityCounter wake_activity{"pool_wake_tree",Feature2::pool_wake_tree,
-                              {{activity_work,"passes woken as a tree"},
-                               {activity_other,"wake calls by the submitting thread"},
-                               {activity_other,"wake calls by the workers"}},
-                              &read_wake_activity};
-}
 
 void parallel_for(std::size_t count,ParallelBody body,void* context,std::size_t chunk,std::size_t minimum_parallel) {
     if(!chunk) chunk=1;
@@ -150,14 +125,7 @@ void parallel_for(std::size_t count,ParallelBody body,void* context,std::size_t 
         current=&job;
         ++generation;
     }
-    if(wake_tree.load(std::memory_order_relaxed)) {
-        // Two wake calls; the woken workers wake the rest while chunks remain (worker_loop).
-        for(unsigned k=0;k<wake_fanout;++k) wake.notify_one();
-        tree_passes.fetch_add(1,std::memory_order_relaxed);
-        submitter_wakes.fetch_add(wake_fanout,std::memory_order_relaxed);
-    } else {
-        wake.notify_all();
-    }
+    wake.notify_all();
     work(job);                              // the caller claims chunks too
     if(!lean_join.load(std::memory_order_relaxed)) {
         std::unique_lock lock(pool_mutex);

@@ -898,12 +898,6 @@
       "state": "disabled",
       "note": "Not recovered on 4.4.6."
     },
-    "pool_wake_tree": {
-      "bit": 549755813888,
-      "word": 2,
-      "state": "disabled",
-      "note": "No offload site on 4.4.6."
-    },
     "mega_scores": {
       "bit": 512,
       "word": 2,
