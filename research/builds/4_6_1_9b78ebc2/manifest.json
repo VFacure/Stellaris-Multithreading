@@ -1876,6 +1876,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Second mask word, bit 38. Ten times a game day the strike craft pass runs every craft's update on every engine thread; its per-item loop (in the task body 0x91e570) looks each craft and its ship up in their tables, and those lookups wait on memory. The loop's first call per item (0x91e616) goes through a relay that keeps every argument register and the stack, asks for the next items' table slots and the craft and ship lines one to four items ahead inside the thread's claim (each stage resolving through the tables as the loop does), and jumps to the engine's routine. Prefetches change no memory, so the pass runs as the engine's. Off by default until its first bench. Proof: tests/strike_craft_prefetch_test.cpp, discovery: tools/strike_craft_prefetch.py."
+    },
+    "modifier_mark_once": {
+      "bit": 4096,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 12. Five routines that add a modifier to a running sum end with `or dword ptr [definitions + index * 0xb0 + 0xa8], 0x20000000` (0x2c8fd1, 0x2c9389, 0x2d3ea5, 0x44cce3, 0xe34092), marking the definition used; four run on every engine thread in the modifier flush. The mark stays set, so nearly every later store writes back the value already there and dirties a line the other cores read. Each site becomes a jump to a thunk that tests the bit and runs the engine's own store only when it is clear: memory ends as the engine leaves it. The tool proves SF and PF are written again before anything reads them after every site. Evidence (not relied on): 50 instructions write a +0xa8 field in the routines that load the definitions. Off by default until its first bench. Proof: tests/modifier_mark_once_test.cpp, discovery: tools/modifier_mark_once.py."
     }
   },
   "defines": {
@@ -56012,5 +56018,245 @@
     "ship_table_global": "0x334cfd0",
     "thunk": "0x91e540",
     "loop_instructions": 94
+  },
+  "modifier_mark_once": {
+    "sites": [
+      {
+        "routine": {
+          "rva": "0x2c8f30",
+          "size": 211,
+          "sha256": "3f21f2102c073646eb97d0af19b397cbbc72a7c483b69d568816006408c462c5",
+          "externals": [
+            {
+              "kind": "rip",
+              "offset": "0x11",
+              "target": "0x2a35d20"
+            },
+            {
+              "kind": "call",
+              "offset": "0x6c",
+              "target": "0x2d3ba0"
+            },
+            {
+              "kind": "call",
+              "offset": "0x8a",
+              "target": "0x2c9010"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x9a",
+              "target": "0x2a35d20"
+            }
+          ]
+        },
+        "site": "0x2c8fd1",
+        "sib": 1
+      },
+      {
+        "routine": {
+          "rva": "0x2c9170",
+          "size": 564,
+          "sha256": "b0efdabd58b9a7b53881425f045015328e177b2ca963de97888235f3f21599bd",
+          "externals": [
+            {
+              "kind": "rip",
+              "offset": "0x16",
+              "target": "0x2a35d20"
+            },
+            {
+              "kind": "call",
+              "offset": "0x73",
+              "target": "0x2d3ba0"
+            },
+            {
+              "kind": "call",
+              "offset": "0x202",
+              "target": "0x2c9010"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x212",
+              "target": "0x2a35d20"
+            }
+          ]
+        },
+        "site": "0x2c9389",
+        "sib": 1
+      },
+      {
+        "routine": {
+          "rva": "0x2d3cd0",
+          "size": 553,
+          "sha256": "c0a607d9a6e26e2a3d818eb5c2e5f1d386b7724e342a79f500d76eec8d19ad72",
+          "externals": [
+            {
+              "kind": "rip",
+              "offset": "0x2b",
+              "target": "0x2a35d2c"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x39",
+              "target": "0x2a35d20"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x95",
+              "target": "0x2779d6c"
+            },
+            {
+              "kind": "call",
+              "offset": "0xa3",
+              "target": "0xb7dc10"
+            },
+            {
+              "kind": "call",
+              "offset": "0xca",
+              "target": "0x1d67a00"
+            },
+            {
+              "kind": "call",
+              "offset": "0xd6",
+              "target": "0x1d6a590"
+            },
+            {
+              "kind": "rip",
+              "offset": "0xe9",
+              "target": "0x2a35d20"
+            },
+            {
+              "kind": "call",
+              "offset": "0x106",
+              "target": "0x2d3ba0"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x10f",
+              "target": "0x2a35d20"
+            },
+            {
+              "kind": "call",
+              "offset": "0x137",
+              "target": "0x2c9010"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x13c",
+              "target": "0x2a35d20"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x152",
+              "target": "0x2528e10"
+            },
+            {
+              "kind": "call",
+              "offset": "0x176",
+              "target": "0x1d6d6f0"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x18a",
+              "target": "0x2528dd8"
+            },
+            {
+              "kind": "call",
+              "offset": "0x196",
+              "target": "0x1cf1910"
+            },
+            {
+              "kind": "call",
+              "offset": "0x1b0",
+              "target": "0x1d23cd0"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x1bc",
+              "target": "0x2a35d20"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x1ce",
+              "target": "0x2a35d20"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x1e9",
+              "target": "0x2637398"
+            },
+            {
+              "kind": "call",
+              "offset": "0x1f7",
+              "target": "0xb7dc10"
+            },
+            {
+              "kind": "call",
+              "offset": "0x203",
+              "target": "0x1d6a590"
+            }
+          ]
+        },
+        "site": "0x2d3ea5",
+        "sib": 7
+      },
+      {
+        "routine": {
+          "rva": "0x44cae0",
+          "size": 570,
+          "sha256": "01a89a3443cece8d69e25b9c86684ae79782504ef3cc29ceecdaada91abb4001",
+          "externals": [
+            {
+              "kind": "rip",
+              "offset": "0x35",
+              "target": "0x2a35d20"
+            },
+            {
+              "kind": "call",
+              "offset": "0x8b",
+              "target": "0x2d3ba0"
+            },
+            {
+              "kind": "call",
+              "offset": "0x1e2",
+              "target": "0x2c9010"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x1fc",
+              "target": "0x2a35d20"
+            }
+          ]
+        },
+        "site": "0x44cce3",
+        "sib": 1
+      },
+      {
+        "routine": {
+          "rva": "0xe34020",
+          "size": 147,
+          "sha256": "af1ad7ed6a46450fcb62dda189dceb40d5ab5b202f9881125ed96b4f56ba97fe",
+          "externals": [
+            {
+              "kind": "call",
+              "offset": "0x42",
+              "target": "0x2d3ba0"
+            },
+            {
+              "kind": "call",
+              "offset": "0x58",
+              "target": "0x2c9010"
+            },
+            {
+              "kind": "rip",
+              "offset": "0x6b",
+              "target": "0x2a35d20"
+            }
+          ]
+        },
+        "site": "0xe34092",
+        "sib": 1
+      }
+    ],
+    "definitions_global": "0x2a35d20"
   }
 }

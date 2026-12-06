@@ -161,6 +161,12 @@ All three are exact: the numbers are the engine's.
   threads' time a game day on the canon late-game save, about 1 to 2 ms of the day. The extension now asks for that
   data a few craft ahead. Nothing the game computes changes. `strike_craft_prefetch = on` under `[features]` turns it
   on.
+- **Modifier updates stop rewriting a mark that is already set (`modifier_mark_once`, off by default).** When the game
+  adds a modifier to a running total it marks the modifier's definition as used, every time, from every helper thread
+  at once. The mark stays set, so those stores write back what is already there, but each one makes the other threads
+  fetch that definition again. The extension now stores the mark only when it is not set yet. The memory ends exactly as
+  before. On the canon late-game save this is expected to shorten the modifier update's wait by up to about 1 ms of a
+  game day; its benchmark decides. `modifier_mark_once = on` under `[features]` turns it on.
 - **A rule asked inside another rule stays remembered.** The AI's caches for game rules, weights and scripted
   triggers lost one of the two answers when the inner one landed in the same slot as the outer one; both are now
   kept. Two tests that failed now and then for reasons of their own (this, and a path cache count that depended on

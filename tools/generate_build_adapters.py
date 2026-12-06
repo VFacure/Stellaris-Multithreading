@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, ai_item_order=2**8, mega_scores=2**9, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fixed_sine=2**7, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60, micro_prefetch=2**62, combat_map_lean=2**40, daily_ship_prefetch=2**41, pool_wake_tree=2**39, strike_craft_prefetch=2**38)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, ai_item_order=2**8, mega_scores=2**9, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fixed_sine=2**7, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60, micro_prefetch=2**62, combat_map_lean=2**40, daily_ship_prefetch=2**41, pool_wake_tree=2**39, strike_craft_prefetch=2**38, modifier_mark_once=2**12)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -2345,6 +2345,31 @@ def strike_craft_prefetch_literal(manifest, mask):
     return '{' + ','.join([f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'] + [s[k] for k in STRIKE_CRAFT_PREFETCH_POINTS]) + '}'
 
 
+# Modifier mark once (src/modifier_mark_once.hpp); tools/modifier_mark_once.py proves every value.
+MODIFIER_MARK_CAPACITY = 8
+
+
+def check_modifier_mark_once(build, g):
+    name = f'{build}.modifier_mark_once'
+    sites = g['sites']
+    if not 0 < len(sites) <= MODIFIER_MARK_CAPACITY:
+        raise SystemExit(f'{name}: {len(sites)} sites; the DLL holds 1 to {MODIFIER_MARK_CAPACITY}')
+    for i, s in enumerate(sites):
+        check_routine(f'{name}.sites[{i}].routine', s['routine'])
+        site = hexnum(s['site'], f'{name}.sites[{i}].site')
+        start = int(s['routine']['rva'], 16)
+        if not start <= site <= start + s['routine']['size'] - 11 or not isinstance(s['sib'], int) or not 0 <= s['sib'] < 0x40:
+            raise SystemExit(f'{name}.sites[{i}]: an 11-byte site inside its routine, a SIB of scale 1')
+
+
+def modifier_mark_once_literal(manifest, mask):
+    if not mask & FEATURES['modifier_mark_once']:
+        return '{}'
+    sites = manifest['modifier_mark_once']['sites']
+    items = ','.join(f'{{{{{s["routine"]["rva"]},{s["routine"]["size"]},"{s["routine"]["sha256"]}"}},{s["site"]},{s["sib"]}}}' for s in sites)
+    return '{{' + items + '},' + str(len(sites)) + '}'
+
+
 # Micro prefetch (src/micro_prefetch.hpp); tools/micro_prefetch.py proves every value.
 MICRO_PREFETCH_POINTS = ('engage_call', 'engage_target', 'alive_call', 'alive_target', 'fleet_list_global',
                          'fleet_table_global', 'ship_table_global')
@@ -3082,6 +3107,10 @@ def load(path):
         check_strike_craft_prefetch(build, manifest['strike_craft_prefetch'])
     elif 'strike_craft_prefetch' in manifest:
         raise SystemExit(f'{build}: strike craft prefetch data present while the feature is not qualified')
+    if mask & FEATURES['modifier_mark_once']:
+        check_modifier_mark_once(build, manifest['modifier_mark_once'])
+    elif 'modifier_mark_once' in manifest:
+        raise SystemExit(f'{build}: modifier mark data present while the feature is not qualified')
     if mask & FEATURES['micro_prefetch']:
         check_micro_prefetch(build, manifest['micro_prefetch'])
     elif 'micro_prefetch' in manifest:
@@ -3318,6 +3347,7 @@ def adapter_header(manifest, mask):
               f'    {combat_map_lean_literal(manifest, mask)}',
               f'    ,{daily_ship_prefetch_literal(manifest, mask)}',
               f'    ,{strike_craft_prefetch_literal(manifest, mask)}',
+              f'    ,{modifier_mark_once_literal(manifest, mask)}',
               *stable_lines(manifest, mask), '};', '}']
     return ident, '\n'.join(lines) + '\n'
 

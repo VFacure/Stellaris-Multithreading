@@ -773,6 +773,14 @@ struct StrikeCraftPrefetchLayout {
     std::uintptr_t item_call=0, item_target=0, craft_table_global_rva=0, ship_table_global_rva=0;
 };
 
+// Modifier mark once (feature modifier_mark_once, second mask word; modifier_mark_once.hpp): each site of the five
+// `or dword ptr [base + index + 0xa8], 0x20000000` that mark a modifier definition used, with its routine (hash-checked
+// beneath this DLL's own patches) and its SIB byte. tools/modifier_mark_once.py proves every value. Empty when not
+// offered.
+constexpr std::size_t modifier_mark_capacity=8;
+struct ModifierMarkSite { Routine routine; std::uintptr_t site=0; std::uint8_t sib=0; };
+struct ModifierMarkLayout { ModifierMarkSite sites[modifier_mark_capacity]; std::size_t count=0; };
+
 // Hangar refill (feature hangar_refill, second mask word, on ship_step_skip; ship_step_skip.hpp): the hangar update
 // the per-ship step calls for every hangar and the capacity it asks (hash-checked), and the step's call of the update.
 // tools/hangar_refill.py proves every value. Empty when not offered.
@@ -966,6 +974,8 @@ struct BuildAdapter {
     DailyShipPrefetchLayout daily_ship_prefetch;
     // Strike craft prefetch (StrikeCraftPrefetchLayout above).
     StrikeCraftPrefetchLayout strike_craft_prefetch;
+    // Modifier mark once (ModifierMarkLayout above).
+    ModifierMarkLayout modifier_mark_once;
     // The stable release's fixed feature set for this build (the manifest's `stable` list; both words zero when the
     // build has none): what SMT_InitializeStable starts, with no settings file. Last, after every feature's layout.
     std::uint64_t stable_features=0, stable_features2=0;

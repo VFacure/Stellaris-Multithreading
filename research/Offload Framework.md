@@ -1844,6 +1844,54 @@ What the strike craft pass's per-item loop waits on in run O (1.4.8), and the re
 - **The trade.** The relay costs tens of nanoseconds an item against about 57 ns of waiting it can hide, so its
   bench decides; under 0.5 ms a day it is cut.
 
+## The modifier flush's wait, and the definitions' mark (run O)
+
+What the main thread waits on in the modifier flush, what would shorten it, and where the daily helper passes' time
+goes. Source: run O's capture (instants), its year-long `pass_grain` lines, and the instructions of 4.6.1 and 4.6.0.
+The scripts are in `research/private/c162/` (`body_leaves.py`, `flag_uses.py`), with `research/private/c159/pass_share.py`.
+
+**Result.**
+- **The wait is a node pass's run time, not a tail.** The flush (*The modifier flush's task graph, decoded*) waits
+  about 7.1 ms a game day, year-long, for a graph node a worker holds. That node is itself a parallel pass: `0x358320`,
+  body `0x3a0750`, 28.0 ms a day of thread time in run O, of which the main thread runs 1.25. Joining that pass while
+  waiting gains at most its eighth against seven threads, 28/7 - 28/8 = 0.5 ms a day, through the job system's
+  internals: not built. Making the pass cheaper shortens the wait directly.
+- **The node pass waits on the modifier definitions.** About 90 of its 223 samples sit right after loads from the
+  global array of modifier definitions (`[0x2a35d20]`, 0xb0-byte records): their mask at +0x9c, read and compared, and
+  a store at +0xa8. Five routines that add a modifier to a running sum end with `or dword ptr [definition + 0xa8],
+  0x20000000` (4.6.1 `0x2c8fd1`, `0x2c9389`, `0x2d3ea5`, `0x44cce3`, `0xe34092`), marking the definition used.
+  The mark stays set: nothing found clears bit 29. So nearly every one of those stores writes back the value already
+  there, yet dirties a line that every other core reads in the same pass.
+- **Built: `modifier_mark_once`** (second word, bit 12; `src/modifier_mark_once.cpp`, `tools/modifier_mark_once.py`,
+  `tests/modifier_mark_once_test.cpp`; off until its bench). Each site's 11 bytes jump to a thunk: test the bit, and
+  run the engine's own store only when it is clear. Memory ends as the engine leaves it, whether or not anything ever
+  clears the bit. When it is clear, the engine's store runs. When it is set, the store would have written back the
+  same value. The engine's `or` has no lock, and our skip can only avoid its lost-update case, an outcome the engine
+  already allows. The tool proves on both builds that SF and PF (the flags the skip may leave otherwise) are written
+  again before anything reads them after every site. The hypothesis, that the definitions' read stalls are coherence
+  misses from these stores, is the bench's to confirm: up to about 1 ms a day off the flush's wait if it holds.
+
+**The daily helper passes by thread time** (run O, instants; a cheaper body shrinks the main thread's share by about
+its eighth):
+
+| Body | Called from | ms a day, all threads | Main thread's share | Read-ahead shape |
+|---|---|---:|---:|---|
+| `0x3a5c50` | `0x3476f0` | 17.6 | 7% | yes: 57 of 140 samples on one pointer chase (`[object + 0x78]`, then `+0x690`, and a global) |
+| `0x39fbb0`, the country pass | `0x348c00` | 17.3 | 22% | no: its stalls spread over many routines |
+| `0x39f8c0` | `0x349c40` | 14.2 | 17% | no: spread |
+| `0x39e2a0` | `0x348d00` | 13.1 | 7% | partly: 16 of 104 samples after one global load |
+| `0x39e050` | `0x348dd0` | 11.0 | 7% | partly: 27 of 88 samples on three loads |
+| `0xf6fcb0`, the job pass | `0xf6a5f0` | 10.8 | 19% | no: spread |
+| `0x39ddc0` | `0x3490e0` | 8.9 | 8% | not measured |
+| `0x39f5f0` | `0x34a300` | 8.8 | 6% | not measured |
+| `0x39d960` | `0x3621e0` | 7.7 | 11% | not measured |
+| `0x3a23e0` | `0x34a090` | 6.2 | 16% | not measured |
+| `0x3a1a30` | `0x34acc0` | 6.0 | 13% | not measured |
+
+About 104 ms a day of thread time, of which the main thread runs about 14. A read-ahead that took 15% off a body of 17
+ms would give the main thread under 0.5 ms a day. Only a body whose waits sit on a few loads, as the flush's node
+does, would clear the bar. `research/private/c162/body_leaves.py <body>` tells which.
+
 ## Two unclaimed blocks of run O: tick/day's remainder and the idler
 
 What the two largest blocks of run O (1.4.8, 305.8 ms a game day) that no item held are made of, and which exact
