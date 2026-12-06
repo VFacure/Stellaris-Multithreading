@@ -28,6 +28,11 @@ of features is unchanged.
     warning, and the start report names each feature not found, its routine and why;
   - no fuzzy matching, no partial set, nothing downloaded and nothing written beside the game; the search takes
     under a second at start.
+- **One command ports to a new game build.** `tools\port.py <stellaris.exe>` writes the new build's manifest and
+  adapter for every feature it can port (by self-location; with `--old-exe`, the porter as well), runs the
+  fixtures, and lists every other feature in `PORT_REPORT.md` as NEEDS REVIEW, with the routine, the first changed
+  offset and the old and new code side by side. It never copies the executable and writes nothing outside the
+  repository.
 - **Features removed.** Each one was never on in a release, and its bit and name are retired. A settings file that
   names one still reads; the name is ignored.
   - `ai_item_order`: the bench measured no gain.

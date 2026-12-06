@@ -248,6 +248,7 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     $locateExe = Get-ChildItem -LiteralPath "$FixtureDirectory\exe" -Filter *.exe -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $locateExe) { throw "self-location: no executable of $BuildId in $FixtureDirectory\exe" }
     Invoke-RecordedTest 'self-location: every plan on this executable gives the reference matcher''s rows and addresses, none differing from the reviewed manifest; its own plan finds every row in under a second, and one changed byte in a reviewed routine refuses and names it' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_self_locate.py", $BuildId, $locateExe.FullName, "$out\self_locate_test.exe")
+    Invoke-RecordedTest 'one-command port: this executable treated as new, self-location only and with the newest other build''s executable, ports features whose adapter is the reviewed one line for line, lists the rest for review, writes nothing in the repository and copies no executable' "$projectRoot\.venv\Scripts\python.exe" @("$projectRoot\tests\test_port.py", $BuildId, $locateExe.FullName)
     # The whole start at once: every feature of the newest bench settings file (research\private\bench\ini) on this build's real
     # executable (its copy in the fixture folder's exe\), mapped into the test; then the same with one reviewed byte changed.
     $startExe = Get-ChildItem -LiteralPath "$FixtureDirectory\exe" -Filter *.exe -ErrorAction SilentlyContinue | Select-Object -First 1

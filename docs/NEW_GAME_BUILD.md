@@ -93,6 +93,11 @@ executable must hash to its manifest's `executable.sha256`.
 [`UPDATING.md`, step 3](UPDATING.md#3-port-in-one-command): `tools/port_new_build.py ... --checks --fixtures`. It writes
 the draft manifest, `port_report.md`, the routine diffs (private) and the fixtures.
 
+With only the new executable at hand (a contributor's case), `tools/port.py <stellaris.exe>` does steps 3 and 5 in one
+command: self-location ports the stable set from the newest plan, the porter adds the other features when the previous
+executable is given (`--old-exe`) or archived, and `research/builds/<id>/PORT_REPORT.md` lists each feature ported or
+NEEDS REVIEW with its routine and first difference. Step 4 then starts from that report.
+
 ### 4. Review every row that is not `unique`
 
 [`UPDATING.md`, step 4](UPDATING.md#4-review-the-report). For each `review` or `changed` feature:

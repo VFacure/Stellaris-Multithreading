@@ -336,6 +336,8 @@ class Translator:
                     else:
                         self.problems[section].append(dict(path=path, old=hex(old_site) if old_site else None,
                                                            reason=f'patched window changed: {now.hex()} vs {original.hex()}'))
+                if isinstance(node.get('patched'), str) and old_site is not None:
+                    node['patched'] = self.patched(section, path, old_site, site, node['patched'])
         elif isinstance(node, list):
             for i, value in enumerate(node):
                 child = f'{path}[{i}]'
@@ -343,6 +345,38 @@ class Translator:
                     node[i] = hex(self.address(section, child, int(value, 16)))
                 else:
                     self.walk(section, child, value, old_node[i] if isinstance(old_node, list) and i < len(old_node) else None)
+
+    def patched(self, section: str, path: str, old_site: int, site: int, text: str) -> str:
+        """A patch's bytes for the new place: each RIP displacement or call/jump target in them that reaches outside the
+        routine holding the old site is re-encoded through the map (the rest of a patch does not depend on where it
+        is). A target the map does not know is a problem, and the bytes stay as they were."""
+        import bisect
+        import capstone
+        patched = bytearray(bytes.fromhex(text.replace(' ', '')))
+        ranges = self.map.old.ranges
+        k = bisect.bisect_right(ranges, (old_site, float('inf'))) - 1
+        begin, end = ranges[k] if k >= 0 and ranges[k][0] <= old_site < ranges[k][1] else (old_site, old_site + len(patched))
+        cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
+        cs.detail = True
+        for ins in cs.disasm(bytes(patched), old_site):
+            fields = []
+            if 'rip' in ins.op_str and ins.disp_offset:
+                fields.append((ins.disp_offset, ins.address + ins.size + ins.disp))
+            if ins.imm_size == 4 and (ins.group(capstone.CS_GRP_JUMP) or ins.group(capstone.CS_GRP_CALL)) and \
+                    ins.operands and ins.operands[0].type == capstone.x86.X86_OP_IMM:
+                fields.append((ins.imm_offset, ins.operands[0].imm))
+            for offset, target in fields:
+                if begin <= target < end:
+                    continue                      # inside the routine: moves with it
+                new_target, how = translate(self.map, target)
+                if new_target is None:
+                    self.problems[section].append(dict(path=f'{path}.patched', old=hex(target),
+                                                       reason=f'the patch reaches {target:#x}, which does not map'))
+                    return text
+                at = ins.address - old_site + offset
+                patched[at:at + 4] = (new_target - (site + ins.address - old_site + ins.size)).to_bytes(4, 'little', signed=True)
+        out = bytes(patched)
+        return out.hex() if ' ' not in text else ' '.join(f'{b:02x}' for b in out)
 
     def routine_with_old(self, section: str, path: str, node: dict, old_rva: int) -> None:
         size = node['size']
