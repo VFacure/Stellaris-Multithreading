@@ -2,6 +2,7 @@
 #include "build_guard.hpp"
 #include "feature_activity.hpp"
 #include "offload.hpp"
+#include "parallel_pool.hpp"
 #include <atomic>
 #include <cstring>
 #include <limits>
@@ -399,17 +400,25 @@ void head_run(MidContext& c) noexcept {
     c.continuation = 1;
 }
 
+// One craft's new speed, stored by whichever thread runs its index (skip_whole_pass): each index its own craft.
+void store_new_speed(void*, std::size_t i) noexcept {
+    unsigned char* speed = const_cast<unsigned char*>(decisions[i].craft) + craft_speed;
+    if (load<std::int64_t>(speed) != decisions[i].new_speed) store<std::int64_t>(speed, decisions[i].new_speed);
+}
+// The whole pass's stores run on the worker pool in chunks of this many craft, from this many craft up.
+constexpr std::size_t whole_pass_chunk = 256, whole_pass_parallel_from = 2048;
+
 // The whole pass idle, on a pass that is not engine-checked: every update would store its craft's new speed and
 // return, and no craft would be removed, so the loop's only effect is those stores, each to its own craft, in any
-// order. They are made here, in one loop, and the manager goes on at its epilogue. True when the pass was skipped.
+// order. They are made here and the manager goes on at its epilogue. True when the pass was skipped.
+// The stores run on the worker pool, which returns only after every index ran. One thread walking every craft's line
+// and every decision's line in turn held the main thread about 19 ms a game day in run N: with the lean passes the
+// workers wrote the decisions, so none of those lines was in the main thread's cache.
 bool skip_whole_pass() noexcept {
     if (!skip_pass.live || pass.engine_checked || not_idle.load(std::memory_order_relaxed) ||
         !skip_on.load(std::memory_order_relaxed) || site.state() != OffloadState::active)
         return false;
-    for (std::size_t i = 0; i < skip_pass.count; ++i) {
-        unsigned char* speed = const_cast<unsigned char*>(decisions[i].craft) + craft_speed;
-        if (load<std::int64_t>(speed) != decisions[i].new_speed) store<std::int64_t>(speed, decisions[i].new_speed);
-    }
+    parallel_for(skip_pass.count, &store_new_speed, nullptr, whole_pass_chunk, whole_pass_parallel_from);
     skipped.fetch_add(skip_pass.count, std::memory_order_relaxed);
     count(whole_passes);
     skip_pass.live = false;

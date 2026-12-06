@@ -461,6 +461,22 @@ bench. It has no engine code of its own: it changes how the framework runs the s
 - **Expected.** Most of the strike craft site's apply and buffer (about 22 ms a day of the capture, 10 to 15 on its
   timer) and part of the pool's waking, in every site's passes.
 
+### Run N: the strike craft site's cost moved into the whole-pass skip
+
+- **What run N shows.** `offload_lean` ran: 12 million items a month applied on the workers, about 1,000 passes a
+  month applied there. Yet the strike craft site's offload line still read 19 to 23 ms a day of the main thread, as
+  in run M. In run N's capture 19.3 ms a day of the main thread is `skip_whole_pass` (the whole-pass skip,
+  `strike_craft_speed.cpp`), on its two loads: each decision's craft pointer and that craft's speed field.
+- **Why.** In run M the serial apply (`keep_speed`, 18 ms a day) wrote every decision on the main thread, so the
+  whole-pass loop that follows found those lines in its cache. With the lean passes the workers write the decisions,
+  and the loop then walks about 30,000 decisions and 30,000 craft a pass, every line written or last read by another
+  core. The cost moved from the apply into the next serial reader; it did not move into the join.
+- **The repair.** The whole pass's stores run on the worker pool (`parallel_for`, chunks of 256 craft, from 2,048
+  craft up), which returns only after every store. Each store goes to its own craft and their order is free, as
+  before. `tests/strike_craft_speed_test.cpp`'s calm world (6,000 craft, passes skipped whole, with and without the
+  lean passes) checks the result against the engine. Expected: most of the 19 ms a day, less the pool's round trip
+  (about ten passes a day).
+
 ## The AI dispatcher's long item (run M)
 
 What `tick/ai` holds in run M, what its long item is, whether it splits, and the order built for it. Source: run M's

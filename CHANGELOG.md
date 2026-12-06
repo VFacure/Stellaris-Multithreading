@@ -159,6 +159,10 @@ All three are exact: the numbers are the engine's.
   difference turns the feature off for the session with a line in `stellaris_mt.log`. On its bench year (1.4.6) it
   took no weight from its workers: 7 searches ran on them, all equal to the engine's, and the other 24,367 ran on
   another thread or were not offloaded. So it stays off; `component_weights = on` under `[features]` turns it on.
+- **A strike craft pass skipped whole stores its craft's new speeds on the worker pool.** On the 1.4.7 bench the
+  lean passes moved the strike craft results' writes to the workers, and the one loop that then stored every craft's
+  new speed on the main thread found none of those lines in its cache: about 19 ms of the main thread a game day.
+  The stores now run on the worker pool; each still goes to its own craft, and the pass ends only after all of them.
 - **The AI's items can start costliest first (`ai_item_order`, off until its bench).** Once a tick the engine
   runs every country's AI on the worker threads, one country per claim, in the list's order, and the phase ends
   when the last one ends. On the canon save that was 38 ms a game day, and the main thread spent about 27 of it
