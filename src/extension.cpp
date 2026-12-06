@@ -84,6 +84,7 @@
 #include "pass_grain.hpp"
 #include "planet_icon_resources.hpp"
 #include "component_weights.hpp"
+#include "ai_item_order.hpp"
 #include "multiplayer_latch.hpp"
 #include "heap_swap.hpp"
 #include "block_guard.hpp"
@@ -184,6 +185,10 @@ static std::int32_t clock_day() noexcept { return smt::engine_day(clock_base,*cl
 static unsigned char* grain_base=nullptr;
 static const smt::WeeklyAiLayout* grain_weekly=nullptr;
 static std::int32_t grain_day() noexcept { return smt::engine_day(grain_base,*grain_weekly); }
+// The AI item order's day (ai_item_order.hpp): its control days keep the engine's order; its costs are by weekday.
+static unsigned char* item_base=nullptr;
+static const smt::WeeklyAiLayout* item_weekly=nullptr;
+static std::int32_t item_day() noexcept { return smt::engine_day(item_base,*item_weekly); }
 static void clock_file(const char* line,bool replace) noexcept {
     if(!replace) { smt::append_dll_file_line(L"stellaris_mt_clock.csv",line); return; }
     try { smt::replace_dll_file(L"stellaris_mt_clock.csv",std::string(line)+"\r\n"); } catch(...) {}
@@ -246,6 +251,8 @@ static void report_guards() {
         smt::offload_report(smt::ActivitySummary::window_days);
         // The pass grain's wait per pass, the engine's chunks against finer ones (pass_grain.hpp).
         if(active.second&smt::bit(smt::Feature2::pass_grain)) smt::pass_grain_report();
+        // The AI phase in the engine's order against the costliest first, and its longest items (ai_item_order.hpp).
+        if(active.second&smt::bit(smt::Feature2::ai_item_order)) smt::ai_item_order_report();
     }
     ReleaseSRWLockExclusive(&guard_report_lock);
 }
@@ -596,6 +603,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         !expected_routine(base,build->pass_grain.wait))) {
         InterlockedExchange(&initialization,0);return smt::modified_code;
     }
+    // AI item order: the dispatcher it hooks, the runner and the task body it hands the list to, its three switches,
+    // and the game state the day is read from.
+    if((config.features2&smt::bit(smt::Feature2::ai_item_order)) &&
+       (!build->weekly_ai.game_state_global_rva || !smt::ai_item_order_routines_match(base,build->ai_item_order))) {
+        InterlockedExchange(&initialization,0);return smt::modified_code;
+    }
     // Planet icon resources: the icons' update helper, the icon's resources routine and the four runs inside them.
     if((config.features2&smt::bit(smt::Feature2::planet_icon_resources)) &&
        !smt::planet_icon_resources_routines_match(base,build->planet_icon_resources)) {
@@ -753,7 +766,10 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // it (component_weights.hpp), so they need it installed too.
     const bool scripted_triggers=(config.features2&smt::bit(smt::Feature2::scripted_trigger_cache))!=0;
     const bool component_window=(config.features2&smt::bit(smt::Feature2::component_weights))!=0;
-    const bool ai_update_window=(config.features&ai_update_features) || scripted_triggers || component_window;
+    // The AI item order times each item in the window (ai_item_order.hpp).
+    const bool item_window=(config.features2&smt::bit(smt::Feature2::ai_item_order))!=0;
+    const bool ai_update_window=(config.features&ai_update_features) || scripted_triggers || component_window ||
+                                item_window;
     if((ai_update_window && !smt::ai_weight_routines_match(base,*build)) ||
        (scripted_triggers && !smt::scripted_trigger_routine_matches(base,*build)) ||
        ((config.features&smt::rule_cache) && !smt::rule_cache_routine_matches(base,*build))) {
@@ -937,6 +953,20 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_engine_split))!=MH_OK || MH_QueueEnableHook(split)!=MH_OK ||
            MH_CreateHook(wait,reinterpret_cast<void*>(&smt::engine_task_wait_entry),
                          reinterpret_cast<void**>(&smt::original_engine_task_wait))!=MH_OK || MH_QueueEnableHook(wait)!=MH_OK)
+            return smt::hook_error;
+    }
+    if(config.features2&smt::bit(smt::Feature2::ai_item_order)) {
+        // The AI dispatcher at its entry: the items handed over costliest first, each timed by the country AI update
+        // window. The main thread is the process's first (the game loop's).
+        item_base=base;
+        item_weekly=&build->weekly_ai;
+        smt::configure_ai_item_order(base,build->ai_item_order,&item_day,&smt::parallel_work_allowed,
+                                     build->weekly_ai.ai_country_offset);
+        smt::set_ai_update_timing(&smt::ai_item_timed);
+        void* dispatcher=base+build->ai_item_order.dispatcher.rva;
+        if(MH_CreateHook(dispatcher,reinterpret_cast<void*>(&smt::ai_dispatch_entry),
+                         reinterpret_cast<void**>(&smt::original_ai_dispatch))!=MH_OK ||
+           MH_QueueEnableHook(dispatcher)!=MH_OK)
             return smt::hook_error;
     }
     if(config.features2&smt::bit(smt::Feature2::spam_guard)) {

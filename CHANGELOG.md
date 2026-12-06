@@ -159,6 +159,14 @@ All three are exact: the numbers are the engine's.
   difference turns the feature off for the session with a line in `stellaris_mt.log`. On its bench year (1.4.6) it
   took no weight from its workers: 7 searches ran on them, all equal to the engine's, and the other 24,367 ran on
   another thread or were not offloaded. So it stays off; `component_weights = on` under `[features]` turns it on.
+- **The AI's items can start costliest first (`ai_item_order`, off until its bench).** Once a tick the engine
+  runs every country's AI on the worker threads, one country per claim, in the list's order, and the phase ends
+  when the last one ends. On the canon save that was 38 ms a game day, and the main thread spent about 27 of it
+  waiting for one long item: a large empire planning on its own weekday (twice a week the phase took 61 and 88 ms,
+  the other days 19 to 27). With this on, the engine gets a copy of the list ordered by each country's cost on the
+  same weekday of an earlier week, so the long items start first. Every country's AI runs exactly once, as before;
+  only the order the threads start them in changes. One day in four keeps the engine's order, and the log compares
+  the two and names the longest items by country. `ai_item_order = on` under `[features]` turns it on.
 - **The component weights stay out of the AI's own update.** On their first bench (run M, 1.4.6) a weight computed
   on the worker pool differed from the main thread's on the seventh pass, and the feature turned itself off as
   designed: nothing it computed was used. The search had also run on the main thread inside the AI dispatcher,

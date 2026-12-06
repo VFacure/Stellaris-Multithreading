@@ -416,9 +416,9 @@ folded into their routines, our DLL's frames named from its symbols. Scripts: `r
 | # | Pathway | Where it is in run M | Frees (ms a day) | Shape | Exact | First step |
 |---|---|---|---:|---|---|---|
 | 1 | **The framework's own cost on the main thread.** The workers apply what belongs to one slot; the join spins briefly, then sleeps and is woken once | The strike craft site 35 and the ship and aura sites 4.4 in the capture; the strike craft site's timer 20 to 26 a day | 10 to 15 (most of it the strike craft site's apply and buffer) | Items, applied on the workers | yes: the same writes, each to its own slot; checked passes run as before | **Built: `offload_lean`** (below), with the strike craft site opted in (its apply raises a flag for "a craft is not idle" instead of counting the idle ones). Bench it against run M |
-| 2 | **The AI dispatcher's long item** | `tick/ai`: about 27 of its 38 ms is the main thread spinning while one worker finishes the last AI item | ordering: up to 5; the long item itself: up to 20 | Order the costliest first; split the long item | ordering: yes (the items already run in any interleaving); a split needs decoding | Time each item per dispatch (which country, and which of `0x1cb8670`, `0x1cb8e00`, `0x1cb9160` holds it), then decide between ordering and a split |
+| 2 | **The AI dispatcher's long item. Decoded, and `ai_item_order` built** (*The AI dispatcher's long item*): one large empire's weekly planning, mostly the interior minister's station searches | `tick/ai`: about 27 of its 38 ms is the main thread waiting; 87.7 and 61.2 ms on two weekdays, 19 to 27 on the others | ordering: a few, its bench; a split: not exact on what is known | Order the costliest first (built) | ordering: yes; a split: not on what is known (one country per thread; run M's difference) | Bench `ai_item_order`: its line names the long item's country and compares the control days |
 | 3 | **`component_weights`, repaired** | The search 5.4 ms a day on the main thread in the capture (4.0 in run I, 13.6 in run L), in bursts: the top 1% of days hold 300 to 400 ms in `day/countries` | 3 to 5 | Items | yes, checked against the engine | **Built** (below): no fork inside a country's AI update. Bench it with `offload_lean` |
-| 4 | The modifier cascade's task list (`0x1d08480`, `modifiers/flush`) | 10.1 a day; its wait 3.5 to 11 a day in `pass_grain`'s lines, on the engine's chunks and finer alike: not a range split | 3 to 8 | Order or split the long jobs | ordering: yes | Decode `0x34e220`'s task list: which jobs are long |
+| 4 | The modifier cascade's task list (`0x1d08480`, `modifiers/flush`). **Decoded: nothing to order** (*The modifier flush's task graph, decoded*) | 10.1 a day; its wait 3.5 to 11 a day in `pass_grain`'s lines | under 0.5 | none: its nodes are parallel passes themselves | | The main thread taking part in the held node's pass while it waits (not built) |
 | 5 | The ships' daily pass (`0xdb1310`, `tick/day`) | 4.8 serial: the repair under `fleet_hibernate`'s wrapper 2.6 (our sleep test 1.3, the engine's repair 1.3), the rest under 0.9 each | 2 to 3 | A cheaper sleep test; then items per ship | yes | Profile the wrapper's own test (`ship_repair_sleeps`) |
 | 6 | The per-fleet context map in the micro update (loops 3 and 5) | Its insert 1.2 and its lookup and copy 1.2 (2.4 in run B) | about 2 | A move in place of the copy (*Each part*, 5) | yes | The fleet loops' lane |
 | 7 | The idler's game-state update outside the tick (`0x1dcf50` → `0x1c13520` → `0x1c145f0`) | 4.6, spread over the commands it runs (`0xefcfb0` 1.9, `0x792810` 0.8, nothing else above 0.5) | under 1 each | none | | Not worth a feature |
@@ -460,6 +460,102 @@ bench. It has no engine code of its own: it changes how the framework runs the s
   see the commit.
 - **Expected.** Most of the strike craft site's apply and buffer (about 22 ms a day of the capture, 10 to 15 on its
   timer) and part of the pool's waking, in every site's passes.
+
+## The AI dispatcher's long item (run M)
+
+What `tick/ai` holds in run M, what its long item is, whether it splits, and the order built for it. Source: run M's
+clock (one row a game day) and its capture, placed as in *What is left in 1.4.6, ranked*; the instructions of 4.6.1 and
+4.6.0. Scripts: `research/private/m122/` (`ai_items.py`, `runs.py`, `long_parts.py`, `subtree.py`, `stores.py`).
+
+**Result.**
+- **The phase follows the week.** `tick/ai` averages 38.2 ms a game day; its median is 23.3. By the clock's day modulo
+  seven it is 87.7 and 61.2 ms on two days and 18.8 to 27.5 on the other five. `weekly_ai` plans each empire at peace on
+  its own weekday, so the large empires' planning falls on two days of seven. The days above 60 ms are a quarter of
+  the days and hold 60% of the phase.
+- **The long item is one empire's planning.** The phase's items cost 55.5 ms a day on every thread (46.8 on the
+  workers, 8.7 on the main thread). A worker sampled inside AI items on consecutive sweeps (47 ms apart) was inside one
+  item: the capture holds 13 runs of three to five samples, 62 to 157 ms. The main thread spends 21.7 ms a day in the
+  dispatcher's loop waiting and about 5 more in that loop's frame checks.
+- **What a long item does.** The planner (`0x1cb8670`) runs three stages over the AI's ministers (the planner's slots
+  29 to 31: `0x1cb8ad0`, `0x1cb8e00`, `0x1cb9160`). Inside long items (runs of two samples or more, 15.5 ms a day):
+  - stage 2, 63%: the interior minister's station searches, one `BuildStation` call (`0xccd940`) per construction ship
+    (33%), and the diplomatic stance (`0xd51d20` → `0xd53ad0`, 16%);
+  - stage 3, 32%: the interior minister's jobs (`0xcc9780`, 17%) and building plans (`0xc4e410`, 11%).
+  Over every item the station searches are 19.2 ms a day: about 3 ms a call, six or seven calls a day by
+  `ai_construction_ships`' line. Two fifths of each call is the megastructure placement search (`0xce7dc0`), which
+  scores every system the ship can reach. Stage 1's resource tables (`0xcc6160` → `0xc183b0`) are 11.4 ms a day, in short
+  items.
+- **The order of the items is free.** Once a tick the AI phase (`0x300820`; 4.6.0 `0x300080`) calls the dispatcher
+  (`0xc93650`; `0xc91d10`) with its list of country AIs. With the defaults the dispatcher hands the list to its
+  frame-smoothing runner (`0xc93990`; `0xc92050`): every thread claims one item at a time from one shared counter, in the
+  list's order. An item claimed late starts late, and the phase waits for it. `tools/ai_item_order.py` proves that the
+  dispatcher, the runner and the runner's task body (`0xc953c0`; `0xc93a80`, reached through the job vtable's run thunk)
+  read the list only as data[i] for each i below the count, and call only the item's update on it. The index the body
+  records before each call is read only by the engine's log-line builder, which prints it as `[i%u]`. After the call the
+  AI phase walks its own list, in its own order, for the AIs' commands. So a copy of the list in another order runs
+  every item once, on the same object; only the order the threads start them in changes, and that order already varies
+  with the threads' timing.
+
+### Built: the costliest first (`ai_item_order`)
+
+Feature `ai_item_order` (second word, bit 8; `src/ai_item_order.hpp`, `tools/ai_item_order.py`,
+`tests/ai_item_order_test.cpp`). Off by default until its bench.
+- **The hook.** An entry hook on the dispatcher. On the runner's path (the AI debug flag clear, the task threads on,
+  one tick per turn), on the main thread, in single-player, with 2 to 512 items and a known day, it hands the engine a
+  copy of the list ordered by each item's cost on the same weekday of an earlier week (within 28 days), costliest
+  first, equal costs in the engine's order. Anything else keeps the engine's list.
+- **The costs.** The country AI update window (the update's hook, `ai_weight_cache.cpp`) times each item, on whichever
+  thread runs it; the feature installs the window.
+- **The measurement.** One game day in four keeps the engine's order and is timed the same way. Each 30-day line gives,
+  for both kinds of day, the dispatch's time, its items' time on every thread, the longest item and how long after the
+  dispatch began it started, and names the window's longest items by country and weekday. That line answers which
+  country the long item is.
+- **Proof.** `tests/ai_item_order_test.cpp` runs the engine's dispatcher at its RVA in a fake image behind the
+  production hook, with stand-ins for the runner and the parallel-for that run the engine's claim loop over real
+  threads, and model AIs behind the production update window. On both builds: the engine alone on its three paths; 22
+  days behind the hook, every item once on its own object, the engine's list never written, the order the stable sort
+  of the hook's predictions, the large items of each weekday first from the second week, control days in the engine's
+  order; eight threads; eight paths left to the engine; the window and its line. Source mutants: see the commit.
+- **Expected.** Ordering saves the long item's start delay: the time the threads spend on the items listed before it.
+  With seven workers and a few dozen items that is a few milliseconds on the heavy days, if any. The phase's floor stays
+  the long item itself, 60 to 90 ms on two days a week. The bench's control days give the figure; under 0.5 ms a game
+  day, the feature is cut.
+
+### Splitting the long item: not exact on what is known
+
+- **The engine runs one country's AI on one thread.** Every path of the dispatcher calls each item's update once, on
+  one thread. The AI object's per-update scratch (`+0x4c0`, `+0x4d8`, cleared by the update), its queued commands
+  (`+0x530`), and the AI update caches (one memory per thread and update) all rest on that.
+- **Run M shows that a second thread inside one country's update can disagree.** `component_weights` computed one
+  country's candidate weights on the pool while that country's update ran on the main thread. On its seventh pass, one
+  weight of 10,311 checked differed from the update thread's (*Run M, and the repair*). The cause is not known: the
+  caches, or a value the update builds lazily.
+- **The largest part runs one ship after another.** Each `BuildStation` call ends by allocating that ship's commands
+  (vtables `0x25a46c8`, `0x25b6488`) and queueing them; it writes nothing else outside its frame. Whether the next ship's
+  searches read what the AI chose for the earlier ships is not decoded (the searches and their 34 callees).
+- **Next step for a split.** The cause of run M's difference first: a capture of the differing weight's block. Then the
+  station searches' reads of the AI's own state, ship by ship. Until both are known, a split is not exact.
+
+## The modifier flush's task graph, decoded (run M)
+
+Row 4 of *What is left in 1.4.6, ranked*. Source: run M's capture and `pass_grain`'s lines; scripts
+`research/private/m122/` (`subtree.py`, `flush_jobs.py`).
+- **The graph.** The flush (`0x33c5a0`, `modifiers/flush`) runs the modifier manager's persistent task graph
+  (`[manager + 0x28]`) through the engine's generic graph executor. `0x1d07dd0` sets it up and `0x1d08f10` starts it.
+  The frame-smoothing loop `0x34e220` then runs ready nodes itself (`0x1d08510`) and waits for the nodes a worker holds
+  (`0x1d08480`, then the task wait `0x171bc0`), drawing a frame every tenth round.
+- **Its nodes.** Under the node runner `0x1d083d0` inside that loop: `0x358d10` (→ `0x358320`, 2.9 ms a day on the main
+  thread), `0x358df0` (→ `0x358620`, 0.4) and our own merge task (`map_end_guard`, 0.1). `0x358320` and `0x358620` are
+  frame-smoothing parallel passes themselves.
+- **The wait.** The main thread waits 7.2 ms a day there in the capture: 5.7 in the task wait, 1.5 running a node no
+  worker took. `pass_grain`'s lines give 3.2 to 15 ms a day per 30-day window.
+- **So the long job is a node that is itself a parallel pass.** The main thread waits for the node a worker runs, while
+  that node's items are spread over the workers. Which node the main thread takes decides only whether the other node
+  gets the main thread as one more of its threads. Ordering the two or three nodes saves at most that share, under
+  0.5 ms a game day: not a feature. The nodes' own tails are `pass_grain`'s (`0x358320`: 1.53 ms a day with the
+  engine's chunks, 0.27 with finer ones, in run M's third window).
+- **What would pay instead.** The main thread taking part in the held node's own pass while it waits. Not built: the
+  task wait serves every pass, and the held task does not expose the item list of the pass it runs.
 
 ## The rest of the micro update, decoded
 

@@ -1834,6 +1834,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Second mask word, bit 62. The micro update (0x2eea90) runs serial loops over every fleet and ship on the main thread that mostly wait on memory. Its engagement loop's call of the engagement update (0x2eed54) and its alive ship list loop's call of the push (0x2ef3ef) go through relays that keep every argument register and the stack, ask for the table slot of the item twice the distance ahead and the lines of the item the distance ahead (a fleet's ship counts, combat state, combat part and reinforcement counts; a ship's id and kind), and jump to the routine. With ship_step_skip, its serve run also asks for the lines of the ships ahead and of their fleets, from the walk's entries. Prefetches change no memory, so the loops run as the engine's. Off by default until its first bench. Proof: tests/micro_prefetch_test.cpp and tests/hangar_refill_test.cpp (the ship loop), discovery: tools/micro_prefetch.py."
+    },
+    "ai_item_order": {
+      "bit": 256,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 8. An entry hook on the AI dispatcher (0xc93650, called once a tick by the AI phase 0x300820 with its list of country AIs): on the frame-smoothing path (the AI debug flag 0x338cfe8 clear, the task threads 0x2a35708 on, the ticks per turn 0x2a28844 at 1) it hands the engine a copy of the list ordered by each AI's cost on the same weekday of an earlier week, costliest first; one day in four keeps the engine's order. The runner 0xc93990 and its task body 0xc953c0 read the list only as data[i] and call only the item's update; the AI phase walks its own list afterwards. Items are timed by the country AI update window. Off by default until its first bench. Proof: tests/ai_item_order_test.cpp, discovery: tools/ai_item_order.py."
     }
   },
   "defines": {
@@ -49841,5 +49847,757 @@
     "fleet_list_global": "0x2a28830",
     "fleet_table_global": "0x334a9a0",
     "ship_table_global": "0x334cfd0"
+  },
+  "ai_item_order": {
+    "note": "Feature ai_item_order. Checked by tools/ai_item_order.py; see research/Offload Framework.md, The AI dispatcher's long item.",
+    "ai_phase": "0x300820",
+    "call_site": "0x300a0b",
+    "list_offset": "0x90",
+    "count_offset": "0x9c",
+    "dispatcher": {
+      "rva": "0xc93650",
+      "size": 598,
+      "sha256": "6c5b0e257b8bbcaaec51b083dd30f2c4340b8e2891a1dc2a5bb7ef9a306e6f16",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x19",
+          "target": "0x2a289b8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x24",
+          "target": "0x2a289b8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x30",
+          "target": "0x2a289b8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x3b",
+          "target": "0x338d31c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x41",
+          "target": "0x334c990"
+        },
+        {
+          "kind": "call",
+          "offset": "0x7d",
+          "target": "0x21e2aa4"
+        },
+        {
+          "kind": "call",
+          "offset": "0x91",
+          "target": "0xa7a560"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x97",
+          "target": "0x338ce00"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xa6",
+          "target": "0x338ce00"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xb1",
+          "target": "0x338cfe8"
+        },
+        {
+          "kind": "call",
+          "offset": "0xcd",
+          "target": "0xc938b0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xd2",
+          "target": "0x334d198"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xdd",
+          "target": "0x334d198"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xe8",
+          "target": "0x334d198"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xf3",
+          "target": "0x334c990"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xfa",
+          "target": "0x334d1d0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x10f",
+          "target": "0x2797380"
+        },
+        {
+          "kind": "call",
+          "offset": "0x11a",
+          "target": "0xa3fb80"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x12c",
+          "target": "0x2a28840"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x135",
+          "target": "0x2a28844"
+        },
+        {
+          "kind": "call",
+          "offset": "0x148",
+          "target": "0x2e7760"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x14e",
+          "target": "0x334d198"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x15a",
+          "target": "0x2a28844"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x160",
+          "target": "0x2a35708"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x16a",
+          "target": "0x2a35688"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x175",
+          "target": "0x2a35688"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x17c",
+          "target": "0x383c4b0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1d0",
+          "target": "0x1d02bb0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1d8",
+          "target": "0x1d01d90"
+        },
+        {
+          "kind": "call",
+          "offset": "0x20e",
+          "target": "0xc938b0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x21d",
+          "target": "0xc93990"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x223",
+          "target": "0x2a35688"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x22a",
+          "target": "0x338ce00"
+        },
+        {
+          "kind": "call",
+          "offset": "0x235",
+          "target": "0x21e2a9c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x23b",
+          "target": "0x2a289b8"
+        }
+      ]
+    },
+    "runner": {
+      "rva": "0xc93990",
+      "size": 1686,
+      "sha256": "02ae074e60a0a316977b541b859fb9cf8b75412ad55ca453a0ae473b31bd8aa0",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x39",
+          "target": "0x383c4b0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x64",
+          "target": "0x1d02bb0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x6c",
+          "target": "0x1d01d90"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x8a",
+          "target": "0x338e1b8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x99",
+          "target": "0x1ce6da0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xa8",
+          "target": "0x2a3568c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xba",
+          "target": "0x2a3568c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xc1",
+          "target": "0x334d198"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xcd",
+          "target": "0x334d198"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xd9",
+          "target": "0x334d198"
+        },
+        {
+          "kind": "call",
+          "offset": "0xe5",
+          "target": "0x2da8c0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xeb",
+          "target": "0x334d198"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xf2",
+          "target": "0x2a3568c"
+        },
+        {
+          "kind": "call",
+          "offset": "0xfd",
+          "target": "0x1d02bb0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x10e",
+          "target": "0x1d02bb0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x131",
+          "target": "0x252afe8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x146",
+          "target": "0x359500"
+        },
+        {
+          "kind": "call",
+          "offset": "0x150",
+          "target": "0x359500"
+        },
+        {
+          "kind": "call",
+          "offset": "0x1e6",
+          "target": "0xc94030"
+        },
+        {
+          "kind": "call",
+          "offset": "0x201",
+          "target": "0x1cfa100"
+        },
+        {
+          "kind": "call",
+          "offset": "0x20d",
+          "target": "0x1cfa380"
+        },
+        {
+          "kind": "call",
+          "offset": "0x264",
+          "target": "0x171cf0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x290",
+          "target": "0x338e1b8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x29f",
+          "target": "0x1ce6da0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x2b4",
+          "target": "0x334d198"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x2bb",
+          "target": "0x2797380"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x31a",
+          "target": "0x252afe8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x334",
+          "target": "0x16d430"
+        },
+        {
+          "kind": "call",
+          "offset": "0x35b",
+          "target": "0x1d02bb0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x377",
+          "target": "0x1d02390"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x3f5",
+          "target": "0x2a3568c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x3ff",
+          "target": "0x2a3568c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x40b",
+          "target": "0x334d198"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x417",
+          "target": "0x334d198"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x423",
+          "target": "0x334c990"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x42a",
+          "target": "0x334d1d0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x445",
+          "target": "0xa3fb80"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x457",
+          "target": "0x2a28840"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x460",
+          "target": "0x2a28844"
+        },
+        {
+          "kind": "call",
+          "offset": "0x473",
+          "target": "0x2e7760"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x479",
+          "target": "0x334d198"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x480",
+          "target": "0x2a3568c"
+        },
+        {
+          "kind": "call",
+          "offset": "0x492",
+          "target": "0x1cf9f80"
+        },
+        {
+          "kind": "call",
+          "offset": "0x4b8",
+          "target": "0x171b60"
+        },
+        {
+          "kind": "call",
+          "offset": "0x4c0",
+          "target": "0x171bc0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x4da",
+          "target": "0x21df34c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x549",
+          "target": "0x252afe8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x55a",
+          "target": "0x359500"
+        },
+        {
+          "kind": "call",
+          "offset": "0x587",
+          "target": "0x16d7a0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x58c",
+          "target": "0x258a670"
+        },
+        {
+          "kind": "call",
+          "offset": "0x5d4",
+          "target": "0xc942b0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x5de",
+          "target": "0x1cf9f80"
+        },
+        {
+          "kind": "call",
+          "offset": "0x606",
+          "target": "0x171b60"
+        },
+        {
+          "kind": "call",
+          "offset": "0x60e",
+          "target": "0x171bc0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x621",
+          "target": "0x16d430"
+        },
+        {
+          "kind": "call",
+          "offset": "0x639",
+          "target": "0x16d430"
+        },
+        {
+          "kind": "call",
+          "offset": "0x654",
+          "target": "0x1d02bb0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x65c",
+          "target": "0x1d01d90"
+        }
+      ]
+    },
+    "body": {
+      "rva": "0xc953c0",
+      "size": 629,
+      "sha256": "a5c8e8687dd69ee9669b70971e25f8a4eb5198d4344d7073949f449fa6f97ace",
+      "externals": [
+        {
+          "kind": "rip",
+          "offset": "0x10",
+          "target": "0x338e1b8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x36",
+          "target": "0x1ce6da0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x7b",
+          "target": "0x338e1f8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x85",
+          "target": "0x338e1f8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x8c",
+          "target": "0x23f24b8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x97",
+          "target": "0x23f24b0"
+        },
+        {
+          "kind": "gs",
+          "offset": "0xa5",
+          "target": "0x58"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xae",
+          "target": "0x24dd268"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xb5",
+          "target": "0x24dd268"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xbc",
+          "target": "0x2771090"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xd3",
+          "target": "0x383c4e8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0xdf",
+          "target": "0x2acf0f0"
+        },
+        {
+          "kind": "call",
+          "offset": "0xe6",
+          "target": "0x1d01d90"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x122",
+          "target": "0x338e1f8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x12c",
+          "target": "0x338e1f8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x133",
+          "target": "0x23f24b8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x13e",
+          "target": "0x23f24b0"
+        },
+        {
+          "kind": "call",
+          "offset": "0x14e",
+          "target": "0x2da7f0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x189",
+          "target": "0x383c4e8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x190",
+          "target": "0x21e2f88"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x195",
+          "target": "0x383c4e8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1a4",
+          "target": "0x2acf0f8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1ad",
+          "target": "0x2acf100"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1b4",
+          "target": "0x2acf0f0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1ba",
+          "target": "0x24dd268"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1c1",
+          "target": "0x2acf168"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1ca",
+          "target": "0x2acf108"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1d1",
+          "target": "0x2acf110"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1d8",
+          "target": "0x2acf118"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1df",
+          "target": "0x2acf120"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1e5",
+          "target": "0x2acf130"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1eb",
+          "target": "0x2acf140"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1f2",
+          "target": "0x2acf148"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x1f9",
+          "target": "0x2acf158"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x200",
+          "target": "0x2acf160"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x207",
+          "target": "0x2acf170"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x20e",
+          "target": "0x2acf178"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x214",
+          "target": "0x2acf188"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x21b",
+          "target": "0x2acf180"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x222",
+          "target": "0x2acf17c"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x229",
+          "target": "0x2acf184"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x22f",
+          "target": "0x2acf128"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x23a",
+          "target": "0x2acf138"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x241",
+          "target": "0x2acf150"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x248",
+          "target": "0x23f25b8"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x24e",
+          "target": "0x23e15f0"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x255",
+          "target": "0x2acf190"
+        },
+        {
+          "kind": "call",
+          "offset": "0x25f",
+          "target": "0x21e2db4"
+        },
+        {
+          "kind": "rip",
+          "offset": "0x264",
+          "target": "0x383c4e8"
+        },
+        {
+          "kind": "call",
+          "offset": "0x26b",
+          "target": "0x21e2f28"
+        }
+      ]
+    },
+    "task_builder": "0xc94030",
+    "job_vtable": "0x25b3d48",
+    "job_run_thunk": "0xc95160",
+    "index_getter": "0x1d01d90",
+    "index_writes": 227,
+    "index_reader": "0x1d02170",
+    "debug_flag": "0x338cfe8",
+    "task_threads_flag": "0x2a35708",
+    "ticks_per_turn": "0x2a28844"
   }
 }

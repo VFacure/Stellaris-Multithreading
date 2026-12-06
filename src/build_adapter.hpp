@@ -759,6 +759,15 @@ struct EngineTaskThreadsLayout {
     std::uint32_t normal_group=0, count_offset=0, capacity=0;
 };
 
+// AI item order (feature ai_item_order, second mask word; ai_item_order.hpp): the AI dispatcher, hooked at its entry;
+// the frame-smoothing runner it hands its list to and the runner's task body (both hash-checked); and the three
+// switches that choose the runner's path: the AI debug flag (a byte, clear), the task threads flag (a byte, set) and
+// the ticks per turn (a dword, 1). Proven by tools/ai_item_order.py. Empty when not offered.
+struct AiItemOrderLayout {
+    Routine dispatcher, runner, body;
+    std::uintptr_t debug_flag_rva=0, task_threads_flag_rva=0, ticks_per_turn_rva=0;
+};
+
 // Component weights (feature component_weights, second mask word; component_weights.hpp): the ship designer's
 // best-component search, the component weight it calls for each candidate and the engine's parallel-for (all
 // hash-checked); the three runs the mid-routine hooks replace in the search; where they resume (the loop after the
@@ -889,6 +898,8 @@ struct BuildAdapter {
     HangarRefillLayout hangar_refill;
     // Engine task threads (EngineTaskThreadsLayout above).
     EngineTaskThreadsLayout engine_task_threads;
+    // AI item order (AiItemOrderLayout above).
+    AiItemOrderLayout ai_item_order;
     // Component weights (ComponentWeightsLayout above).
     ComponentWeightsLayout component_weights;
     // Pass grain (PassGrainLayout above).
