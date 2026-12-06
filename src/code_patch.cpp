@@ -110,9 +110,12 @@ bool code_patches_match(const unsigned char* base, const BuildAdapter& build, st
     for (std::size_t i = 0; i < build.code_patch_count; ++i) {
         const auto& patch = build.code_patches[i];
         if (!requested(patch, features)) continue;
-        if (!site_in_routine(patch) || !expected_code(base + patch.routine.rva, patch.routine.size, patch.routine.sha256) ||
-            std::memcmp(base + patch.site, patch.original, patch.length) != 0)
+        if (!site_in_routine(patch) || !expected_code(base + patch.routine.rva, patch.routine.size, patch.routine.sha256))
             return false;
+        if (std::memcmp(base + patch.site, patch.original, patch.length) != 0) {
+            note_failure("code patch", base + patch.site, "the site does not hold its reviewed bytes");
+            return false;
+        }
     }
     // Every requested bit must have at least one patch on this build: a feature with nothing to write is refused,
     // never a silent no-op.
@@ -120,7 +123,10 @@ bool code_patches_match(const unsigned char* base, const BuildAdapter& build, st
         if (!(features & bit)) continue;
         bool listed = false;
         for (std::size_t i = 0; i < build.code_patch_count; ++i) listed |= (build.code_patches[i].feature == bit);
-        if (!listed) return false;
+        if (!listed) {
+            note_failure("code patch", nullptr, "a requested feature has no patch on this build");
+            return false;
+        }
     }
     return true;
 }
@@ -134,7 +140,10 @@ bool apply_live_patches(const LivePatch* patches, std::size_t count, bool restor
         bool complete = false;
         {
             OtherThreads others;
-            if (others.failed()) return false;
+            if (others.failed()) {
+                if (!restore) note_failure("live patch", patches[0].at, "the other threads could not be suspended");
+                return false;
+            }
             bool blocked = false;
             for (std::size_t i = 0; i < count; ++i)
                 if (others.any_inside(reinterpret_cast<std::uintptr_t>(patches[i].at), patches[i].length)) blocked = true;
@@ -144,8 +153,12 @@ bool apply_live_patches(const LivePatch* patches, std::size_t count, bool restor
                     const auto& patch = patches[i];
                     const auto* from = restore ? patch.patched : patch.original;
                     const auto* to = restore ? patch.original : patch.patched;
-                    if (std::memcmp(patch.at, from, patch.length) != 0 && std::memcmp(patch.at, to, patch.length) != 0)
+                    if (std::memcmp(patch.at, from, patch.length) != 0 && std::memcmp(patch.at, to, patch.length) != 0) {
+                        if (!restore)
+                            note_failure("live patch", patch.at, "the site holds neither its reviewed bytes nor the patch "
+                                         "(another feature wrote there first?)");
                         return false;
+                    }
                 }
                 std::size_t written = 0;
                 for (; written < count; ++written) {
@@ -153,6 +166,7 @@ bool apply_live_patches(const LivePatch* patches, std::size_t count, bool restor
                     if (!write_code(patch.at, restore ? patch.original : patch.patched, patch.length)) break;
                 }
                 if (written != count) {
+                    if (!restore) note_failure("live patch", patches[written].at, "the code could not be written");
                     for (std::size_t i = 0; i < written; ++i)
                         write_code(patches[i].at, restore ? patches[i].patched : patches[i].original, patches[i].length);
                     return false;
@@ -170,6 +184,7 @@ bool apply_live_patches(const LivePatch* patches, std::size_t count, bool restor
         }
         Sleep(1);  // let the thread leave the range, then look again
     }
+    if (!restore) note_failure("live patch", patches[0].at, "a thread stayed inside a site through 50 tries");
     return false;
 }
 
@@ -178,7 +193,10 @@ bool apply_code_patches(unsigned char* base, const BuildAdapter& build, std::uin
     for (std::size_t i = 0; i < build.code_patch_count; ++i) {
         const auto& patch = build.code_patches[i];
         if (!requested(patch, features)) continue;
-        if (!site_in_routine(patch)) return false;
+        if (!site_in_routine(patch)) {
+            if (!restore) note_failure("code patch", base + patch.site, "the site lies outside its routine");
+            return false;
+        }
         chosen.push_back({base + patch.site, patch.length, patch.original, patch.patched});
     }
     return apply_live_patches(chosen.data(), chosen.size(), restore);

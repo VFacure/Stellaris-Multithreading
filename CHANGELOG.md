@@ -132,6 +132,12 @@ All three are exact: the numbers are the engine's.
   the data of the fleets and ships a few places ahead, so it has arrived when the game reads it, as
   `fleet_prefetch` does for two other loops. Nothing the game computes changes. The ship loop's part needs
   `ship_step_skip`. It starts off until its first bench; `micro_prefetch = on` under `[features]` turns it on.
+- **A start that fails says why.** When the extension cannot start (a hook it cannot place, game code that differs
+  from the version it was made for), `stellaris_mt.log` now names what failed (a hook, a patch or a code check),
+  where in the game's code, why, and the features whose code it is, before the line that gives the status. The
+  test suites also start every feature of the latest bench settings at once on each supported game version's own
+  executable, so two features that clash fail the tests instead of the game; 1.4.7's first bench met one such clash
+  in the game (`strike_angle_wrap` checked the strike craft code after `isqrt_exact` had written into it).
 - **A rule asked inside another rule stays remembered.** The AI's caches for game rules, weights and scripted
   triggers lost one of the two answers when the inner one landed in the same slot as the outer one; both are now
   kept. Two tests that failed now and then for reasons of their own (this, and a path cache count that depended on

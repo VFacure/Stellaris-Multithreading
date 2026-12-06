@@ -104,8 +104,8 @@ def main() -> None:
     mutations = {
         "the guard removed": source.replace(GUARD, "return smt::ok;"),
         "the guard after MH_Initialize": source.replace(guard_line, "").replace(
-            "if(MH_Initialize()!=MH_OK) return smt::hook_error;",
-            "if(MH_Initialize()!=MH_OK) return smt::hook_error;\n" + guard_line),
+            "if(MH_Initialize()!=MH_OK) return SMT_FAILED(smt::hook_error);",
+            "if(MH_Initialize()!=MH_OK) return SMT_FAILED(smt::hook_error);\n" + guard_line),
         "the guard after the first configure call": source.replace(guard_line, "").replace(
             first_configure, first_configure + guard_line),
     }

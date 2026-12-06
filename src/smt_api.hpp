@@ -376,6 +376,14 @@ struct StartConfig {
     constexpr FeatureSet requested() const noexcept { return {features,features2}; }
 };
 static_assert(sizeof(StartConfig)==32);
+// SMT_StartImageForTests's request (tests/start_all_test.cpp): the mapped executable, its build id and the settings.
+struct TestStart {
+    std::uint32_t magic=api_magic;
+    std::uint32_t size=sizeof(TestStart);
+    unsigned char* image=nullptr;
+    const char* build_id=nullptr;
+    const StartConfig* config=nullptr;
+};
 // StartConfig::write_watch: also trap reads of the other countries (their pages become inaccessible, not read-only).
 constexpr std::uint32_t watch_reads=0x100;
 // StartConfig::write_watch: also fence the rest of the process's writable memory, the heap and the executable's own

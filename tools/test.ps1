@@ -58,7 +58,8 @@ function Invoke-RecordedTest([string]$Name, [string]$Executable, [string[]]$Argu
         $entry.executable=File-Evidence $Executable
         # A folder argument (a build directory the test reads) is recorded by name; files by hash.
         $entry.inputs=@($Arguments | Where-Object { $_ -ne $script:BuildId } | ForEach-Object {
-            if (Test-Path -LiteralPath $_ -PathType Container) { [ordered]@{folder=[IO.Path]::GetFileName($_.TrimEnd('\'))} } else { File-Evidence $_ }
+            if ($_ -like '--*') { [ordered]@{argument=$_} }
+            elseif (Test-Path -LiteralPath $_ -PathType Container) { [ordered]@{folder=[IO.Path]::GetFileName($_.TrimEnd('\'))} } else { File-Evidence $_ }
         })
         $output = & $Executable @Arguments 2>&1 | Out-String
         $code = $LASTEXITCODE
@@ -249,6 +250,15 @@ Invoke-RecordedTest 'stack audit: no frame over 64 KB on game-thread code (256 K
     Invoke-RecordedTest 'fleet prefetch: the engine movement apply loop and micro update fleet loop over a model world, alone and through the relays: the same calls in the same order with the same registers and stack, the later fleets asked for, nothing read past the ends of the arrays the loops read' "$out\fleet_prefetch_test.exe" @($BuildId, "$FixtureDirectory\fleet_prefetch.bin") 'fleet_prefetch'
     # Micro prefetch: fixture from tools\micro_prefetch.py --fixture.
     Invoke-RecordedTest 'micro prefetch: the engine engagement loop and alive ship list loop over a model world, alone and through the relays: the same calls in the same order with the same registers and stack, the later fleets and ships and their slots asked for, nothing read past the ends of the lists' "$out\micro_prefetch_test.exe" @($BuildId, "$FixtureDirectory\micro_prefetch.bin") 'micro_prefetch'
+    # The start-up failure report (start_report.hpp).
+    Invoke-RecordedTest 'start report: a failed start line names the status, the source line, what failed, its address in the image, the reason and the requested features whose reviewed code holds it' "$out\start_report_test.exe" @()
+    # The whole start at once: every feature of the newest bench settings file (research\private\bench\ini) on this build's real
+    # executable (its copy in the fixture folder's exe\), mapped into the test; then the same with one reviewed byte changed.
+    $startExe = Get-ChildItem -LiteralPath "$FixtureDirectory\exe" -Filter *.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+    $benchIni = Get-ChildItem -LiteralPath "$projectRoot\research\private\bench\ini" -Filter *.ini -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+    if (-not $startExe -or -not $benchIni) { throw "start all at once: no executable of $BuildId in $FixtureDirectory\exe, or no bench settings file" }
+    Invoke-RecordedTest 'start all at once: every feature of the newest bench settings the build offers starts together on its real executable mapped into the test (save_fast_format aside), with no start-up failure in the log' "$out\start_all_test.exe" @($BuildId, $startExe.FullName, "$out\stellaris_mt.dll", $benchIni.FullName, $out)
+    Invoke-RecordedTest 'start all at once, a clash: one changed byte in a reviewed routine fails the start, and the log names the feature, the address and the reason before the status line' "$out\start_all_test.exe" @($BuildId, $startExe.FullName, "$out\stellaris_mt.dll", $benchIni.FullName, $out, '--clash')
     # Tech scan: fixture from tools\tech_scan.py --fixture.
     Invoke-RecordedTest 'tech scan: the engine research alternatives scan over a model world of countries, areas and techs, alone and behind the three runs: every alternative and draw the same, served, engine-checked, rerolls, other callers and the profiler left to the engine, a weight that changes a later check caught and the feature ended' "$out\tech_scan_test.exe" @($BuildId, "$FixtureDirectory\tech_scan.bin") 'tech_scan'
     # Aura apply skip: fixture from tools\aura_apply_skip.py --fixture.

@@ -79,9 +79,16 @@ bool executable_range(const void* address,std::size_t size) noexcept {
     auto begin=reinterpret_cast<std::uintptr_t>(address);
     return size<=info.RegionSize && begin-reinterpret_cast<std::uintptr_t>(info.BaseAddress)<=info.RegionSize-size;
 }
+FailureNote failure_note=nullptr;
 bool expected_code(const void* address,std::size_t size,const char* digest) noexcept {
-    if(!executable_range(address,size)) return false;
+    if(!executable_range(address,size)) {
+        note_failure("reviewed code",address,"it is not executable memory of the reviewed size");
+        return false;
+    }
     char hex[65];
-    return sha256_memory(address,size,hex) && std::strcmp(hex,digest)==0;
+    if(sha256_memory(address,size,hex) && std::strcmp(hex,digest)==0) return true;
+    note_failure("reviewed code",address,"its bytes differ from the reviewed ones (a game update, or a feature wrote "
+                 "into it before this check)");
+    return false;
 }
 }

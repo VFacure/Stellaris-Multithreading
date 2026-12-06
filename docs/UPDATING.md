@@ -186,6 +186,10 @@ reads the public manifest):
 ```
 
 Then point the suite at them: `tools\test.ps1 -BuildId <id> -FixtureDirectory research\private\<id> -BuildDirectory build-merged`.
+The suite's whole-start test (`tests/start_all_test.cpp`) also needs the build's own `stellaris.exe`: copy it, unchanged,
+to `research\private\<id>\exe\` (any name ending in `.exe`; the test checks its SHA-256). It maps that
+executable into the test and starts every feature of the newest settings file in `research\private\bench\ini\`
+at once, so a clash between features shows in the suite. The test never runs the game.
 
 ## 6. Test in the game
 

@@ -1,5 +1,6 @@
 #include "call_redirect.hpp"
 #include "code_patch.hpp"
+#include "build_guard.hpp"
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <cstring>

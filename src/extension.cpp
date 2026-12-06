@@ -81,6 +81,7 @@
 #include "tech_scan.hpp"
 #include "fleet_prefetch.hpp"
 #include "micro_prefetch.hpp"
+#include "start_report.hpp"
 #include "engine_task_threads.hpp"
 #include "pass_grain.hpp"
 #include "planet_icon_resources.hpp"
@@ -304,6 +305,22 @@ static bool latch_shut_down(void*) {
     return true;
 }
 
+// The start-up report (start_report.hpp). Every MinHook create and enable notes its failure with its target and
+// MinHook's reason; the macros keep each call's text, which the lifecycle audit counts. A failing return of
+// SMT_Initialize reports once, with its source line.
+static MH_STATUS noted_hook(MH_STATUS status,const char* what,const void* target) noexcept {
+    if(status!=MH_OK) smt::note_start_failure(what,target,MH_StatusToString(status));
+    return status;
+}
+#define MH_CreateHook(target,detour,original) noted_hook(MH_CreateHook(target,detour,original),"hook",(target))
+#define MH_QueueEnableHook(target) noted_hook(MH_QueueEnableHook(target),"hook enable",(target))
+#define SMT_FAILED(status) smt::report_start_failure((status),__LINE__)
+
+// The start test's image (SMT_StartImageForTests): a build's executable mapped into the test's own memory, which
+// SMT_Initialize then works on in place of the process's executable. Null in the game, where that entry refuses.
+static unsigned char* test_image=nullptr;
+static const smt::BuildAdapter* test_build=nullptr;
+
 // The version of this DLL (the project's VERSION file). The loader starts only a DLL of its own version.
 #define SMT_STRINGIZE2(x) #x
 #define SMT_STRINGIZE(x) SMT_STRINGIZE2(x)
@@ -353,7 +370,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        (!(config.features&smt::economic_batch) && config.economic_maximum_chunk) ||
        (config.features & ~smt::all_features) || (config.features2 & ~smt::all_features2)) return smt::invalid_config;
     if(InterlockedCompareExchange(&initialization,1,0)!=0) return smt::already_initialized;
-    const smt::BuildAdapter* build=smt::supported_host();
+    const smt::BuildAdapter* build=test_build?test_build:smt::supported_host();
     if(!build) { InterlockedExchange(&initialization,0); return smt::unsupported_build; }
     if(smt::unavailable_features(*build,config.requested()) ||
        // A watch choice that names a candidate this build does not list.
@@ -361,7 +378,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        ((config.features&smt::task_trace) && build->trace_target_count!=trace_count)) {
         InterlockedExchange(&initialization,0); return smt::unavailable_feature;
     }
-    auto* base=reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr));
+    auto* base=test_image?test_image:reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr));
+    // From here a failing return names what failed in stellaris.exe's log (start_report.hpp).
+    smt::begin_start_report(base,build->image_size,build->id,config.requested(),&smt::append_dll_log);
     // Before the game's C runtime has started, its heap handle is null and the first allocation through the game (the
     // save formats' comparison with the runtime) faults in RtlAllocateHeap (I10).
     if(build->mimalloc_heap.crt_heap_rva &&
@@ -377,76 +396,76 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Validate all dependencies before touching any code, even in a one-feature run.
     if((build->byte_compare.size && !expected_routine(base,build->byte_compare)) ||
        (build->string_equal.size && !expected_routine(base,build->string_equal))) {
-        InterlockedExchange(&initialization,0); return smt::modified_code;
+        InterlockedExchange(&initialization,0); return SMT_FAILED(smt::modified_code);
     }
     if((config.features&(smt::economic_batch|smt::task_trace)) && !expected_routine(base,build->economic_batch)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     if((config.features&smt::task_context) && !expected_routine(base,build->task_context)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     if((config.features&smt::modifier_scratch) && !expected_routine(base,build->modifier_scratch)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Code patches: every requested patch's routine must hold its reviewed bytes before anything is written.
     constexpr std::uint64_t patch_features=smt::fleet_parallel_grain|smt::combat_no_copy|smt::ai_war_distance|smt::ai_survey_monthly;
     if((config.features&patch_features) && !smt::code_patches_match(base,*build,config.features&patch_features)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Mid-routine AI fixes: every routine holding a run, BuildStation and the power getter hold their
     // reviewed bytes, each run its original bytes; the game date comes from the weekly AI layout.
     if((config.features&ai_mid_features) && (!build->weekly_ai.game_state_global_rva ||
        !smt::ai_mid_fixes_match(base,build->ai_mid_fixes,config.features&ai_mid_features))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // The AI build plan: the walk, its runs, the Clear, the item check and the routines keep calls.
     if((config.features&ai_plan_features) && !smt::ai_build_plan_match(base,build->ai_build_plan,config.features&ai_plan_features)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Numeric fixes (second word): AddResource holds its reviewed bytes and each patch site its original.
     if(!smt::numeric_fixes_match(base,build->numeric_fixes,config.features2)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // The exact square root (second word): every site's routine holds its reviewed bytes and its loop its shape.
     // The fixed-point sine series (second word): the routine holds its reviewed bytes.
     if((config.features2&smt::bit(smt::Feature2::fixed_sine)) && !smt::fixed_sine_matches(base,build->fixed_sine)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // The strike craft pass's angle wrap (second word): the body holds its reviewed bytes and the site its loops.
     if((config.features2&smt::bit(smt::Feature2::strike_angle_wrap)) &&
        !smt::strike_angle_wrap_matches(base,build->strike_angle_wrap)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     if((config.features2&smt::bit(smt::Feature2::isqrt_exact)) && !smt::isqrt_sites_match(base,build->isqrt_exact)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Texture read-ahead (second word): the texture load and the file calls hold their reviewed bytes.
     if((config.features2&smt::bit(smt::Feature2::asset_read_ahead)) && !smt::asset_read_ahead_match(base,build->asset_read_ahead)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Pulse spread (C7, second word): the three routines holding the call sites, the runner, the daily callee
     // and the scope routines the fire calls hold their reviewed bytes; the date and registry come from the weekly AI layout.
     if((config.features2&smt::bit(smt::Feature2::pulse_spread)) && (!build->weekly_ai.game_state_global_rva ||
        !smt::pulse_spread_match(base,build->pulse_spread,config.features2))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // AI threat day cache (C8, second word): the threat sum and every AI call site hold their reviewed bytes.
     if((config.features2&smt::bit(smt::Feature2::ai_threat_day_cache)) && (!build->weekly_ai.game_state_global_rva ||
        !smt::threat_cache_match(base,build->ai_threat_day_cache,config.features2))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Combat skip-empty: the map insert it hooks and the micro update that empties and reads the map.
     if((config.features&smt::combat_skip_empty) && !smt::combat_skip_empty_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Megastructure affordability cache: CanAfford and the placement search it scopes.
     if((config.features&smt::mega_afford_cache) && !smt::mega_afford_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // mimalloc heap: the static C runtime's five heap routines, all hooked, and the routines of the trigger
     // instance lock and the modifier links.
     if((config.features&smt::mimalloc_heap) && !smt::heap_swap_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // The engine race guards: on whenever the build offers their routines with their reviewed bytes (not only with
     // mimalloc_heap, which 1.4 turned off by default: without them a new game corrupted the Windows heap).
@@ -463,177 +482,177 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(!behaviour) heap_guards=false;
     // Tick batching: CheckTick, which it hooks, and HandleTurnTick, whose AI and day ticks it respects.
     if((config.features&smt::tick_batch) && !smt::tick_batch_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     if((config.features&smt::render_cap) && !smt::render_cap_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Spam guard: the ethics repair, the recount it calls once per pass, the routine holding the repair's reviewed call
     // site, and both direct calls. Its day and country id are the weekly AI's.
     if((config.features2&smt::bit(smt::Feature2::spam_guard)) &&
        (!build->weekly_ai.game_state_global_rva || !smt::ethics_repair_routines_match(base,build->spam_guard.ethics) ||
         !smt::spam_loops_match(base,build->spam_guard))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Fleet ceiling: the queue add it hooks and the routines that prove its layouts. Its day is the weekly AI's.
     // Resource table memo: the passes, the steps it hooks and every routine they reach. Its day is the weekly AI's.
     if((config.features2&smt::bit(smt::Feature2::resource_table_memo)) &&
        (!build->weekly_ai.game_state_global_rva || !smt::resource_table_memo_routines_match(base,build->resource_table_memo))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     if((config.features2&smt::bit(smt::Feature2::fleet_ceiling)) &&
        (!build->weekly_ai.game_state_global_rva || !smt::fleet_ceiling_routines_match(base,build->fleet_ceiling))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Script watch: the event trigger and event run routines. Its day is the weekly AI's.
     // Map end guard: the merge task's reviewed bytes and the layout the guard walks.
     if((config.features2&smt::bit(smt::Feature2::combat_capture)) && !smt::combat_capture_matches(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     if((config.features2&smt::bit(smt::Feature2::modifier_scan)) && !smt::modifier_scan_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     if((config.features2&smt::bit(smt::Feature2::map_end_guard)) && !smt::map_end_guard_matches(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     if((config.features2&smt::bit(smt::Feature2::script_watch)) &&
        (!build->weekly_ai.game_state_global_rva || !smt::script_watch_routines_match(base,*build))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Fleet power cache: CalcMilitaryPower and every reviewed GUI call site's routine.
     if((config.features&smt::fleet_power_cache) && !smt::fleet_power_cache_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Fleet upgrade cache: CanAffordUpgrade, the CString append it is answered with, the button's routine.
     if((config.features&smt::fleet_upgrade_cache) && !smt::fleet_upgrade_cache_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Fleet reinforce throttle: the grid update and the view update that holds the reviewed call.
     if((config.features&smt::fleet_reinforce_throttle) && !smt::fleet_reinforce_throttle_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Tooltip cache: CTooltipManager::Update and its two provider calls, the CString assign, the reset.
     if((config.features&smt::tooltip_cache) && !smt::tooltip_cache_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Cursor path cache: CalcCanMoveTo and the cursor and hover routines that hold the reviewed calls.
     if((config.features&smt::cursor_path_cache) && !smt::cursor_path_cache_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Ship daily update: task 101's per-ship update, the experience and regen routines it reaches, the owner chain.
     if((config.features&(smt::ship_exp_idle|smt::ai_ship_regen_weekly)) && !smt::ship_daily_routines_match(base,build->ship_daily)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Fleet hibernation: the ship daily routines whose lookups it reuses, and its own update, serial update and repair core.
     if((config.features2&smt::bit(smt::Feature2::fleet_hibernate)) && (!build->ship_daily.update.size || !smt::ship_daily_routines_match(base,build->ship_daily) ||
        !smt::fleet_hibernate_routines_match(base,build->ship_daily,build->fleet_hibernate))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Cold regions: on top of fleet hibernation, through the logistics class routine's reviewed system chain.
     if((config.features2&smt::bit(smt::Feature2::lod_cold_regions)) && (config.features2&smt::bit(smt::Feature2::fleet_hibernate)) && (!build->logistics_class_cache.class_routine.size ||
        !smt::logistics_cache_routines_match(base,build->logistics_class_cache))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Logistics class cache: the class routine and the pass's driver, both hooked, and the kernel that holds the site.
     if((config.features&smt::logistics_class_cache) && !smt::logistics_cache_routines_match(base,build->logistics_class_cache)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Path cache: the path request (hooked), the context builder and append it calls, the table builder and
     // the owner-change handler (both hooked), and every fleet and ETA site's routine.
     const bool route_lines=(config.features2&smt::bit(smt::Feature2::route_line_throttle))!=0;
     if(((config.features&(smt::path_day_cache|smt::cursor_eta_throttle)) || route_lines) && !smt::path_cache_routines_match(base,build->path_cache)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Route lines: the two fleet sites under the selection walk, each a call to the request.
     if(route_lines && !smt::path_route_sites_match(base,build->path_cache)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Paths kept across days: the parameter builder (called), the three table rebuilders, the storm
     // writers and the load fixup, and the live routines (all hooked). Only with the day cache, which it extends.
     if((config.features&smt::path_day_cache) && (config.features2&smt::bit(smt::Feature2::path_keep_days)) &&
        !smt::path_keep_routines_match(base,build->path_cache)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Galaxy map off-screen skip: the system entry's prepare (hooked) and update (its stagger run), the
     // engine's on-screen routine the camera fields come from, and the direction and projection the hook calls.
     if((config.features2&smt::bit(smt::Feature2::galaxy_offscreen_skip)) && !smt::galaxy_offscreen_routines_match(base,build->galaxy_offscreen)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Strike craft speed: the manager, the per-craft update and the five runs inside them.
     if((config.features2&smt::bit(smt::Feature2::strike_craft_speed)) &&
        !smt::strike_craft_speed_routines_match(base,build->strike_craft_speed)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Strike craft skip: the manager (the speed's), the target lookup, the distance and the run at the loop's head.
     if((config.features2&smt::bit(smt::Feature2::strike_craft_skip)) &&
        !smt::strike_craft_skip_routines_match(base,build->strike_craft_speed,build->strike_craft_skip)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Ship step skip: the micro update, the per-ship step and the two runs in the micro update's per-ship loop.
     if((config.features2&smt::bit(smt::Feature2::ship_step_skip)) &&
        !smt::ship_step_skip_routines_match(base,build->ship_step_skip)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Hangar refill: the hangar update and the capacity, and the per-ship step's call of the update.
     if((config.features2&smt::bit(smt::Feature2::hangar_refill)) &&
        !smt::hangar_refill_routines_match(base,build->hangar_refill)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Fleet prefetch: the micro update, the movement routine, the micro step and the movement apply, and the two calls.
     if((config.features2&smt::bit(smt::Feature2::fleet_prefetch)) &&
        !smt::fleet_prefetch_routines_match(base,build->fleet_prefetch)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Micro prefetch: the micro update and its two calls.
     if((config.features2&smt::bit(smt::Feature2::micro_prefetch)) &&
        !smt::micro_prefetch_routines_match(base,build->micro_prefetch)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Tech scan: the scan and the can-research check, the three runs in the scan, and the daily refresh's call.
     if((config.features2&smt::bit(smt::Feature2::tech_scan)) &&
        !smt::tech_scan_routines_match(base,build->tech_scan)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Aura apply skip: the aura dispatcher, the apply, the hash and its inner routine, and the two runs in the loop.
     if((config.features2&smt::bit(smt::Feature2::aura_apply_skip)) &&
        !smt::aura_apply_skip_routines_match(base,build->aura_apply_skip)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Engine task threads: the job system's spawn routine it hooks, the publish routine whose pool global it reads, and
     // the group resize it calls.
     if((config.features2&smt::bit(smt::Feature2::engine_task_threads)) &&
        (!expected_routine(base,build->engine_task_threads.spawn) || !expected_routine(base,build->engine_task_threads.publish) ||
         !expected_routine(base,build->engine_task_threads.resize))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Pass grain: the range split and the task wait it hooks, and the game state the day is read from.
     if((config.features2&smt::bit(smt::Feature2::pass_grain)) &&
        (!build->weekly_ai.game_state_global_rva || !expected_routine(base,build->pass_grain.split) ||
         !expected_routine(base,build->pass_grain.wait))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // AI item order: the dispatcher it hooks, the runner and the task body it hands the list to, its three switches,
     // and the game state the day is read from.
     if((config.features2&smt::bit(smt::Feature2::ai_item_order)) &&
        (!build->weekly_ai.game_state_global_rva || !smt::ai_item_order_routines_match(base,build->ai_item_order))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Planet icon resources: the icons' update helper, the icon's resources routine and the four runs inside them.
     if((config.features2&smt::bit(smt::Feature2::planet_icon_resources)) &&
        !smt::planet_icon_resources_routines_match(base,build->planet_icon_resources)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Component weights: the designer's best-component search, the component weight, the parallel-for and the three
     // runs inside the search.
     if((config.features2&smt::bit(smt::Feature2::component_weights)) &&
        !smt::component_weights_routines_match(base,build->component_weights)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     if((config.features&smt::fleet_trace) && !smt::fleet_kernels_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     if((config.features&smt::define_tuning) && !smt::defines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Weekly AI and weekly jobs share one predicate: the country update holds the field reads it relies on, the
     // is_at_war evaluator the war count. Weekly AI also checks the planner it hooks; weekly jobs the job pass it hooks,
@@ -643,16 +662,16 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     constexpr std::uint64_t cadence_features=smt::weekly_ai|smt::weekly_jobs|smt::research_cadence|smt::ai_ship_regen_weekly;
     if(((config.features&cadence_features) || (config.features2&smt::bit(smt::Feature2::fleet_hibernate))) && (!build->multiplayer.routine.size ||
        !expected_routine(base,build->weekly_ai.country_update) || !expected_routine(base,build->weekly_ai.at_war_evaluator))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     if((config.features&smt::weekly_ai) && !expected_routine(base,build->weekly_ai.planner)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // C6 asks the engine's relation routine, the one has_communications calls, once a day; both are
     // hash-checked. It only lengthens the cadence the gates above ask for.
     if((config.features&smt::ai_unmet_monthly) && (!(config.features&cadence_features) ||
        !expected_routine(base,build->weekly_ai.relation_flags) || !expected_routine(base,build->weekly_ai.has_communications))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // War fronts (second word): the weekly gates' war test, from one pass over the fleets a day. The pass reads the ship
     // daily layout's fleet registry, owner and combat record, and calls the logistics layout's location virtual, so both
@@ -661,11 +680,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          ((config.features&cadence_features) || (config.features2&smt::bit(smt::Feature2::fleet_hibernate)));
     if(war_front && (!build->ship_daily.update.size || !smt::ship_daily_routines_match(base,build->ship_daily) ||
        !build->logistics_class_cache.class_routine.size || !smt::logistics_cache_routines_match(base,build->logistics_class_cache))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     if((config.features&smt::weekly_jobs) && (!expected_routine(base,build->weekly_jobs.daily_jobs) ||
        !expected_routine(base,build->weekly_jobs.job_driver) || !expected_routine(base,build->weekly_jobs.host_resolver))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // AI decisions weekly (second word): the decision planner it hooks, the minister's country getter it calls, and the
     // minister's one call of the planner; and, as for the cadence features, the weekly predicate's own checks (the
@@ -675,12 +694,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        !expected_routine(base,build->weekly_ai.country_update) || !expected_routine(base,build->weekly_ai.at_war_evaluator) ||
        !expected_routine(base,build->ai_decisions_weekly.planner) || !expected_routine(base,build->ai_decisions_weekly.country_of) ||
        !smt::decision_call_matches(base,build->ai_decisions_weekly))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Research cadence: the modifier routine it hooks, and the two callers that tie a research status to its country.
     if((config.features&smt::research_cadence) && (!expected_routine(base,build->research_cadence.modifier) ||
        !expected_routine(base,build->research_cadence.gain) || !expected_routine(base,build->research_cadence.daily_update))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Research split (A6, second word): the research cadence routines (the modifier it computes ahead, the daily
     // update it hooks), and the write watch's routines, whose country class and globals are its fence. The watch hooks
@@ -691,7 +710,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
        !build->weekly_ai.game_state_global_rva || !expected_routine(base,build->research_cadence.modifier) ||
        !expected_routine(base,build->research_cadence.gain) || !expected_routine(base,build->research_cadence.daily_update) ||
        !smt::country_write_watch_routines_match(base,build->country_write_watch))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Country pieces (A7 option 1, second word): the split enablers, the write watch's candidates (the pieces
     // themselves) and the registry. The watch hooks the same candidates, so the two never run together.
@@ -705,26 +724,26 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if(ships && (!expected_routine(base,ships_layout.monthly_update) || !expected_routine(base,ships_layout.fleet_update) ||
        !expected_routine(base,ships_layout.navy) || !expected_routine(base,ships_layout.growth) ||
        !expected_routine(base,ships_layout.fleet_deleting_destructor))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     const bool need_enablers=pieces || ships;
     if(pieces && watching) { InterlockedExchange(&initialization,0); return smt::invalid_config; }
     if(need_enablers && (!build->multiplayer.routine.size || !build->weekly_ai.country_registry_global_rva ||
        !build->weekly_ai.game_state_global_rva || !split_enablers_match(base,build->split_enablers) ||
        !smt::country_write_watch_routines_match(base,build->country_write_watch))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Country write watch: the daily update that holds the candidates' call sites, the deleting destructor the
     // country size was read from, and every candidate; the countries come from the weekly AI layout's registry.
     if(watching && (!build->weekly_ai.country_registry_global_rva ||
        !smt::country_write_watch_routines_match(base,build->country_write_watch))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Its heap fence (A7): the four allocation routines it hooks hold their reviewed bytes.
     if(watch_heap && !build->mimalloc_heap.malloc_base.size) { InterlockedExchange(&initialization,0); return smt::unavailable_feature; }
     if(watch_heap && (!expected_routine(base,build->mimalloc_heap.malloc_base) || !expected_routine(base,build->mimalloc_heap.calloc_base) ||
        !expected_routine(base,build->mimalloc_heap.realloc_base) || !expected_routine(base,build->mimalloc_heap.free_base))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Save sections: the save split, or the write watch's `save` choice. Both mid-hook the gamestate
     // writer's section sites and hook the writer itself, so the two never run together, and both read the memory file,
@@ -737,7 +756,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         InterlockedExchange(&initialization,0); return smt::unavailable_feature;
     }
     if((save_splitting || save_watching) && (!smt::save_sections_routines_match(base,*build) || !smt::save_writer_routines_match(base,*build))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // The game epoch (game_epoch.hpp): every feature that keeps an answer across calls under a day, id or
     // address listens to it. Its two routines are detoured whenever one of them is on and the build offers them.
@@ -750,21 +769,21 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                            smt::bit(smt::Feature2::fleet_ceiling)|smt::bit(smt::Feature2::resource_table_memo)))!=0;
     const bool epoch_hooks=epoch_listeners && build->game_epoch.load_key.size!=0;
     if(epoch_hooks && !smt::game_epoch_routines_match(base,build->game_epoch)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Fast save writer: the five entries it hooks and the nine routines their engine paths rely on.
     if((config.features&smt::save_fast_writer) && !smt::save_writer_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Modifier cascade gate: the cascade routine it hooks, the rebuild routine it calls, the routines its
     // content layout was read from, and every routine that holds a site it acts on.
     if((config.features&smt::modifier_cascade_gate) && !smt::cascade_gate_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Colony monthly batch: the pass, the rebuild, the cached-values routine and the flush, which it hooks, the
     // clear and invalidate routines it calls, and every routine that holds a site it acts on.
     if((config.features&smt::colony_monthly_batch) && !smt::colony_batch_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // AI weight cache: the weight factor routine and the country AI update, which it hooks, and the scope
     // constructor its scope layout was read from.
@@ -782,27 +801,27 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     if((ai_update_window && !smt::ai_weight_routines_match(base,*build)) ||
        (scripted_triggers && !smt::scripted_trigger_routine_matches(base,*build)) ||
        ((config.features&smt::rule_cache) && !smt::rule_cache_routine_matches(base,*build))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Flag scan: the has-flag evaluator, which it hooks.
     if((config.features&smt::flag_simd) && !smt::flag_simd_routine_matches(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Fast save formats: the two printf thunks it hooks, and the runtime routines it calls in their place.
     if((config.features&smt::save_fast_format) && !smt::save_format_routines_match(base,*build)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     if((config.features&smt::resource_scale) && !expected_routine(base,build->resource_scale)) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     if((config.features&smt::task_trace) &&
        (!expected_targets(base,build->trace_targets,build->trace_target_count) ||
         !expected_targets(base,build->trace_dependencies,build->trace_dependency_count))) {
-        InterlockedExchange(&initialization,0);return smt::modified_code;
+        InterlockedExchange(&initialization,0);return SMT_FAILED(smt::modified_code);
     }
     // Single-player only. A build with the guard is checked first; a multiplayer session gets no hook at all.
     if(build->multiplayer.routine.size) {
-        if(!expected_routine(base,build->multiplayer.routine)) { InterlockedExchange(&initialization,0); return smt::modified_code; }
+        if(!expected_routine(base,build->multiplayer.routine)) { InterlockedExchange(&initialization,0); return SMT_FAILED(smt::modified_code); }
         if(smt::read_multiplayer(base,build->multiplayer)!=smt::MultiplayerState::single_player) {
             InterlockedExchange(&initialization,0); return smt::multiplayer_session;
         }
@@ -849,12 +868,12 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
     // Fleet tracing shares the exported buffer; it initializes it when task tracing does not.
     if(!trace_enabled && (config.features&smt::fleet_trace) && !smt::initialize_trace(SMT_TraceData,config.features))
         return smt::system_error;
-    if(MH_Initialize()!=MH_OK) return smt::hook_error;
-    if((config.features&smt::fleet_trace) && !smt::queue_fleet_trace_hooks(base,*build,SMT_TraceData)) return smt::hook_error;
+    if(MH_Initialize()!=MH_OK) return SMT_FAILED(smt::hook_error);
+    if((config.features&smt::fleet_trace) && !smt::queue_fleet_trace_hooks(base,*build,SMT_TraceData)) return SMT_FAILED(smt::hook_error);
     if((config.features&smt::byte_compare) &&
-       MH_CreateHook(compare,reinterpret_cast<void*>(&smt::compare_bytes),nullptr)!=MH_OK) return smt::hook_error;
+       MH_CreateHook(compare,reinterpret_cast<void*>(&smt::compare_bytes),nullptr)!=MH_OK) return SMT_FAILED(smt::hook_error);
     if((config.features&smt::string_equal) &&
-       MH_CreateHook(equality,reinterpret_cast<void*>(&smt::equal_strings),nullptr)!=MH_OK) return smt::hook_error;
+       MH_CreateHook(equality,reinterpret_cast<void*>(&smt::equal_strings),nullptr)!=MH_OK) return SMT_FAILED(smt::hook_error);
     if(config.features&(smt::economic_batch|smt::task_trace)) {
         smt::economic_policy={reinterpret_cast<smt::EconomicCompute>(base+build->economic_callback_rva),static_cast<std::int32_t>(config.economic_maximum_chunk)};
     if(build->economic_id_check.id_table_rva) {
@@ -864,30 +883,30 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         // With tracing off, the existing economic optimization gets no timing
         // branch or observer frame in its hot entry path.
         auto entry=trace_enabled?&traced_economic_entry:&smt::economic_batch_entry;
-        if(MH_CreateHook(economic,reinterpret_cast<void*>(entry),reinterpret_cast<void**>(&smt::original_economic))!=MH_OK)return smt::hook_error;
+        if(MH_CreateHook(economic,reinterpret_cast<void*>(entry),reinterpret_cast<void**>(&smt::original_economic))!=MH_OK)return SMT_FAILED(smt::hook_error);
     }
     if(config.features&smt::task_context) smt::task_context_layout=build->task_context_layout;
     if((config.features&smt::task_context) &&
        MH_CreateHook(context,reinterpret_cast<void*>(&smt::task_context_entry),
-                     reinterpret_cast<void**>(&smt::original_task_context))!=MH_OK)return smt::hook_error;
+                     reinterpret_cast<void**>(&smt::original_task_context))!=MH_OK)return SMT_FAILED(smt::hook_error);
     if(config.features&smt::modifier_scratch) smt::modifier_scratch_layout=build->modifier_scratch_layout;
     if((config.features&smt::modifier_scratch) &&
        MH_CreateHook(scratch,reinterpret_cast<void*>(&smt::modifier_scratch_entry),
-                     reinterpret_cast<void**>(&smt::original_modifier_scratch))!=MH_OK)return smt::hook_error;
+                     reinterpret_cast<void**>(&smt::original_modifier_scratch))!=MH_OK)return SMT_FAILED(smt::hook_error);
     if((config.features&smt::resource_scale) &&
-       MH_CreateHook(resources,reinterpret_cast<void*>(&smt::scale_resources),nullptr)!=MH_OK)return smt::hook_error;
+       MH_CreateHook(resources,reinterpret_cast<void*>(&smt::scale_resources),nullptr)!=MH_OK)return SMT_FAILED(smt::hook_error);
     if(trace_enabled)for(std::size_t i=1;i<trace_count;++i)if(i!=range_trace) {
         if(MH_CreateHook(base+build->trace_targets[i].rva,reinterpret_cast<void*>(traced_entries[i]),
-                         reinterpret_cast<void**>(&original_traced[i]))!=MH_OK)return smt::hook_error;
+                         reinterpret_cast<void**>(&original_traced[i]))!=MH_OK)return SMT_FAILED(smt::hook_error);
     }
     if(trace_enabled && MH_CreateHook(base+build->trace_targets[range_trace].rva,reinterpret_cast<void*>(&traced_modifier_range),
-                                      reinterpret_cast<void**>(&original_modifier_range))!=MH_OK)return smt::hook_error;
-    if((config.features&smt::byte_compare) && MH_QueueEnableHook(compare)!=MH_OK) return smt::hook_error;
-    if((config.features&smt::string_equal) && MH_QueueEnableHook(equality)!=MH_OK) return smt::hook_error;
-    if((config.features&(smt::economic_batch|smt::task_trace)) && MH_QueueEnableHook(economic)!=MH_OK) return smt::hook_error;
-    if((config.features&smt::task_context) && MH_QueueEnableHook(context)!=MH_OK) return smt::hook_error;
-    if((config.features&smt::modifier_scratch) && MH_QueueEnableHook(scratch)!=MH_OK)return smt::hook_error;
-    if((config.features&smt::resource_scale) && MH_QueueEnableHook(resources)!=MH_OK)return smt::hook_error;
+                                      reinterpret_cast<void**>(&original_modifier_range))!=MH_OK)return SMT_FAILED(smt::hook_error);
+    if((config.features&smt::byte_compare) && MH_QueueEnableHook(compare)!=MH_OK) return SMT_FAILED(smt::hook_error);
+    if((config.features&smt::string_equal) && MH_QueueEnableHook(equality)!=MH_OK) return SMT_FAILED(smt::hook_error);
+    if((config.features&(smt::economic_batch|smt::task_trace)) && MH_QueueEnableHook(economic)!=MH_OK) return SMT_FAILED(smt::hook_error);
+    if((config.features&smt::task_context) && MH_QueueEnableHook(context)!=MH_OK) return SMT_FAILED(smt::hook_error);
+    if((config.features&smt::modifier_scratch) && MH_QueueEnableHook(scratch)!=MH_OK)return SMT_FAILED(smt::hook_error);
+    if((config.features&smt::resource_scale) && MH_QueueEnableHook(resources)!=MH_OK)return SMT_FAILED(smt::hook_error);
     // The activity summary watches these detours (feature_activity.hpp); a counter whose bit is off writes nothing.
     compare_activity.watch(0,compare,reinterpret_cast<const void*>(&smt::compare_bytes));
     equal_activity.watch(0,equality,reinterpret_cast<const void*>(&smt::equal_strings));
@@ -904,7 +923,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
            MH_CreateHook(define_readers[1],reinterpret_cast<void*>(&smt::fixed64_reader_entry),
                          reinterpret_cast<void**>(&smt::original_fixed64_reader))!=MH_OK ||
            MH_QueueEnableHook(define_readers[0])!=MH_OK || MH_QueueEnableHook(define_readers[1])!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if((config.features&cadence_features) || (config.features2&smt::bit(smt::Feature2::fleet_hibernate)) || decisions)
         smt::configure_weekly_ai(base,build->weekly_ai);
@@ -916,27 +935,27 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_weekly_jobs(base,build->weekly_ai,build->weekly_jobs);
         if(MH_CreateHook(pass,reinterpret_cast<void*>(&smt::daily_jobs_entry),
                          reinterpret_cast<void**>(&smt::original_daily_jobs))!=MH_OK || MH_QueueEnableHook(pass)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features&smt::weekly_ai) {
         void* planner=base+build->weekly_ai.planner.rva;
         if(MH_CreateHook(planner,reinterpret_cast<void*>(&smt::ai_planner_entry),
                          reinterpret_cast<void**>(&smt::original_ai_planner))!=MH_OK || MH_QueueEnableHook(planner)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(decisions) {
         void* planner=base+build->ai_decisions_weekly.planner.rva;
         smt::configure_ai_decisions_weekly(base,build->weekly_ai,build->ai_decisions_weekly);
         if(MH_CreateHook(planner,reinterpret_cast<void*>(&smt::decision_planner_entry),
                          reinterpret_cast<void**>(&smt::original_decision_planner))!=MH_OK || MH_QueueEnableHook(planner)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features&smt::tick_batch) {
         void* check=base+build->tick_batch.check_tick.rva;
         smt::configure_tick_batch(build->tick_batch,smt::tick_batch_globals(base,build->tick_batch));
         if(MH_CreateHook(check,reinterpret_cast<void*>(&smt::check_tick_entry),
                          reinterpret_cast<void**>(&smt::original_check_tick))!=MH_OK || MH_QueueEnableHook(check)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features2&smt::bit(smt::Feature2::engine_task_threads)) {
         // The job system starts once, on the main thread, after this start (the loader starts at WinMain): the hook on
@@ -947,7 +966,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             void* spawn=base+build->engine_task_threads.spawn.rva;
             if(MH_CreateHook(spawn,reinterpret_cast<void*>(&smt::engine_spawn_entry),
                              reinterpret_cast<void**>(&smt::original_engine_spawn))!=MH_OK || MH_QueueEnableHook(spawn)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
         }
     }
     if(config.features2&smt::bit(smt::Feature2::pass_grain)) {
@@ -962,7 +981,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_engine_split))!=MH_OK || MH_QueueEnableHook(split)!=MH_OK ||
            MH_CreateHook(wait,reinterpret_cast<void*>(&smt::engine_task_wait_entry),
                          reinterpret_cast<void**>(&smt::original_engine_task_wait))!=MH_OK || MH_QueueEnableHook(wait)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features2&smt::bit(smt::Feature2::ai_item_order)) {
         // The AI dispatcher at its entry: the items handed over costliest first, each timed by the country AI update
@@ -976,7 +995,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(MH_CreateHook(dispatcher,reinterpret_cast<void*>(&smt::ai_dispatch_entry),
                          reinterpret_cast<void**>(&smt::original_ai_dispatch))!=MH_OK ||
            MH_QueueEnableHook(dispatcher)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features2&smt::bit(smt::Feature2::spam_guard)) {
         // The [spam_guard] numbers from stellaris_mt.ini beside the DLL; the defaults when it is absent or invalid (the
@@ -1001,14 +1020,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         const std::size_t index=smt::add_spam_operation(
             smt::ethics_repair_operation(ethics,reinterpret_cast<const std::int32_t*>(base+ethics.cap_rva)),
             base+ethics.entry_resume,base+ethics.pass_resume);
-        if(index>=smt::spam_operation_capacity) return smt::hook_error;
+        if(index>=smt::spam_operation_capacity) return SMT_FAILED(smt::hook_error);
         void* repair=base+ethics.entry.rva;
         void* recount=base+ethics.pass.rva;
         if(MH_CreateHook(repair,reinterpret_cast<void*>(smt::spam_entry_detour(index)),
                          reinterpret_cast<void**>(smt::spam_entry_original(index)))!=MH_OK || MH_QueueEnableHook(repair)!=MH_OK ||
            MH_CreateHook(recount,reinterpret_cast<void*>(smt::spam_pass_detour(index)),
                          reinterpret_cast<void**>(smt::spam_pass_original(index)))!=MH_OK || MH_QueueEnableHook(recount)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features2&smt::bit(smt::Feature2::resource_table_memo)) {
         static struct MemoGame { unsigned char* base; const smt::WeeklyAiLayout* weekly; } memo_game{};
@@ -1028,7 +1047,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_upkeep_step))!=MH_OK || MH_QueueEnableHook(upkeep)!=MH_OK ||
            MH_CreateHook(second,reinterpret_cast<void*>(&smt::second_step_entry),
                          reinterpret_cast<void**>(&smt::original_second_step))!=MH_OK || MH_QueueEnableHook(second)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features2&smt::bit(smt::Feature2::fleet_ceiling)) {
         // The [fleet_ceiling] naval capacity from stellaris_mt.ini beside the DLL; the default when absent (the loader
@@ -1052,7 +1071,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         void* add=base+build->fleet_ceiling.queue_add_routine.rva;
         if(MH_CreateHook(add,reinterpret_cast<void*>(&smt::queue_add_entry),
                          reinterpret_cast<void**>(&smt::original_queue_add))!=MH_OK || MH_QueueEnableHook(add)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features2&smt::bit(smt::Feature2::script_watch)) {
         // Detection only: per event, its trigger checks and runs and their time; the [script_watch] numbers from
@@ -1092,14 +1111,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             void* evaluate=base+build->scripted_trigger_cache.evaluate.rva;
             if(MH_CreateHook(evaluate,reinterpret_cast<void*>(&smt::watch_scripted_trigger_entry),
                              reinterpret_cast<void**>(&smt::original_watch_scripted_trigger))!=MH_OK || MH_QueueEnableHook(evaluate)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
         }
         if(watch.sampled && !(config.features2&smt::bit(smt::Feature2::pulse_spread)) && build->pulse_spread.runner.size &&
            smt::expected_code(base+build->pulse_spread.runner.rva,build->pulse_spread.runner.size,build->pulse_spread.runner.sha256)) {
             void* runner=base+build->pulse_spread.runner.rva;
             if(MH_CreateHook(runner,reinterpret_cast<void*>(&smt::watch_on_action_entry),
                              reinterpret_cast<void**>(&smt::original_watch_on_action))!=MH_OK || MH_QueueEnableHook(runner)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
         }
         void* trigger=base+build->script_watch.event_trigger.rva;
         void* run=base+build->script_watch.event_run.rva;
@@ -1107,7 +1126,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_event_trigger))!=MH_OK || MH_QueueEnableHook(trigger)!=MH_OK ||
            MH_CreateHook(run,reinterpret_cast<void*>(&smt::event_run_entry),
                          reinterpret_cast<void**>(&smt::original_event_run))!=MH_OK || MH_QueueEnableHook(run)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features2&smt::bit(smt::Feature2::asset_read_ahead)) {
         // Times each texture load and notes its path; the first load starts the read-ahead of the last sessions' list.
@@ -1115,7 +1134,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         void* load=base+build->asset_read_ahead.texture_load.rva;
         if(MH_CreateHook(load,smt::asset_texture_load_detour(),smt::asset_texture_load_original())!=MH_OK ||
            MH_QueueEnableHook(load)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features2&smt::bit(smt::Feature2::map_end_guard)) {
         // Before the engine walks an id set in the merge task, a 0 end marker gets back the 0xff its grow wrote.
@@ -1128,7 +1147,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         void* merge=base+build->map_end_guard.merge_task.rva;
         if(MH_CreateHook(merge,reinterpret_cast<void*>(&smt::merge_task_entry),
                          reinterpret_cast<void**>(&smt::original_merge_task))!=MH_OK || MH_QueueEnableHook(merge)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features2&smt::bit(smt::Feature2::combat_capture)) {
         // Diagnostic: the combat step's virtual call targets and data writes, logged while battles run.
@@ -1141,7 +1160,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         void* step=base+c.step.rva;
         if(MH_CreateHook(step,reinterpret_cast<void*>(&smt::combat_step_entry),
                          reinterpret_cast<void**>(&smt::original_combat_step))!=MH_OK || MH_QueueEnableHook(step)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features2&smt::bit(smt::Feature2::modifier_scan)) {
         // Both modifier value lookups answer four ids per step; the paired one still calls the engine's map routine.
@@ -1153,7 +1172,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_general_lookup))!=MH_OK || MH_QueueEnableHook(general)!=MH_OK ||
            MH_CreateHook(paired,reinterpret_cast<void*>(&smt::paired_lookup_entry),
                          reinterpret_cast<void**>(&smt::original_paired_lookup))!=MH_OK || MH_QueueEnableHook(paired)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features&smt::mimalloc_heap) {
         const auto& heap=build->mimalloc_heap;
@@ -1165,7 +1184,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             {&heap.msize_base,reinterpret_cast<void*>(&smt::msize_base_entry),reinterpret_cast<void**>(&smt::original_msize_base)}};
         for(const auto& hook:heap_hooks)
             if(MH_CreateHook(base+hook.routine->rva,hook.entry,hook.original)!=MH_OK || MH_QueueEnableHook(base+hook.routine->rva)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
         smt::heap_activity.watch(0,base+heap.malloc_base.rva,heap_hooks[0].entry);
         smt::heap_activity.watch(1,base+heap.free_base.rva,heap_hooks[3].entry);
     }
@@ -1178,16 +1197,16 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             {&heap.instance_release,reinterpret_cast<void*>(&smt::instance_release_entry),reinterpret_cast<void**>(&smt::original_instance_release)}};
         for(const auto& hook:instance_hooks)
             if(MH_CreateHook(base+hook.routine->rva,hook.entry,hook.original)!=MH_OK || MH_QueueEnableHook(base+hook.routine->rva)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
         // The engine's deferred modifier links: the value's destructor records the values destroyed while links
         // name them, and the run before the link pass's loop clears those links. The run is written with the other runs.
         smt::modifier_links_start(base,heap);
         void* release=base+heap.value_release.rva;
         if(MH_CreateHook(release,reinterpret_cast<void*>(&smt::value_release_entry),
                          reinterpret_cast<void**>(&smt::original_value_release))!=MH_OK || MH_QueueEnableHook(release)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
         const smt::MidHookSpec link_spec=smt::modifier_links_pass_spec(base,heap);
-        if(!smt::prepare_mid_hooks(&link_spec,1,&link_hook)) return smt::hook_error;
+        if(!smt::prepare_mid_hooks(&link_spec,1,&link_hook)) return SMT_FAILED(smt::hook_error);
     }
     {
         char line[200];
@@ -1210,7 +1229,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
            MH_CreateHook(search,reinterpret_cast<void*>(&smt::mega_find_best_entry),
                          reinterpret_cast<void**>(&smt::original_mega_find_best))!=MH_OK ||
            MH_QueueEnableHook(afford)!=MH_OK || MH_QueueEnableHook(search)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features&smt::combat_skip_empty) {
         void* insert=base+build->combat_skip_empty.insert.rva;
@@ -1218,7 +1237,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                                          build->combat_skip_empty);
         if(MH_CreateHook(insert,reinterpret_cast<void*>(&smt::combat_insert_entry),
                          reinterpret_cast<void**>(&smt::original_combat_insert))!=MH_OK || MH_QueueEnableHook(insert)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     // The modifier hook serves research_cadence and research_split: the first holds AI empires on their off days, the
     // second hands back the values its pass computed ahead.
@@ -1228,7 +1247,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                                         splitting?&smt::research_split_value:nullptr);
         if(MH_CreateHook(modifier,reinterpret_cast<void*>(&smt::research_modifier_entry),
                          reinterpret_cast<void**>(&smt::original_research_modifier))!=MH_OK || MH_QueueEnableHook(modifier)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(splitting) {
         void* daily=base+build->research_cadence.daily_update.rva;
@@ -1237,7 +1256,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_research_split(base,build->weekly_ai,build->research_cadence,build->country_write_watch);
         if(MH_CreateHook(daily,reinterpret_cast<void*>(&smt::research_daily_entry),
                          reinterpret_cast<void**>(&smt::original_research_daily))!=MH_OK || MH_QueueEnableHook(daily)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     // The country pieces (A7 option 1): the split enablers' hooks, then one hook per switched-on piece. The
     // research piece shares research_split's hook on the research daily update when that is on.
@@ -1256,7 +1275,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             {&enablers.scoped_seed,reinterpret_cast<void*>(&smt::scoped_seed_entry),reinterpret_cast<void**>(&smt::original_scoped_seed)}};
         for(const auto& h:enabler_hooks)
             if(MH_CreateHook(base+h.routine->rva,h.detour,h.original)!=MH_OK || MH_QueueEnableHook(base+h.routine->rva)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
         for(std::size_t i=0;i<enablers.piece_count;++i) {
             const smt::SplitPiece& piece=enablers.pieces[i];
             if(!(pieces&piece.feature2)) continue;
@@ -1269,7 +1288,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             }
             if(MH_CreateHook(routine,smt::piece_entry_for(i),reinterpret_cast<void**>(smt::piece_original_slot(i)))!=MH_OK ||
                MH_QueueEnableHook(routine)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
         }
     }
     // Ships monthly: the net (configured once, here or by research_split above), then the three per-fleet routines.
@@ -1282,11 +1301,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             {&ships_layout.growth,reinterpret_cast<void*>(&smt::fleet_growth_entry),reinterpret_cast<void**>(&smt::original_fleet_growth)}};
         for(const auto& h:fleet_hooks)
             if(MH_CreateHook(base+h.routine->rva,h.detour,h.original)!=MH_OK || MH_QueueEnableHook(base+h.routine->rva)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
     }
     if(trace_enabled)for(std::size_t i=1;i<trace_count;++i)if(i!=range_trace)
-        if(MH_QueueEnableHook(base+build->trace_targets[i].rva)!=MH_OK)return smt::hook_error;
-    if(trace_enabled && MH_QueueEnableHook(base+build->trace_targets[range_trace].rva)!=MH_OK)return smt::hook_error;
+        if(MH_QueueEnableHook(base+build->trace_targets[i].rva)!=MH_OK)return SMT_FAILED(smt::hook_error);
+    if(trace_enabled && MH_QueueEnableHook(base+build->trace_targets[range_trace].rva)!=MH_OK)return SMT_FAILED(smt::hook_error);
     if(config.features&smt::render_cap) {
         void* frame=base+build->render_cap.render_frame.rva;
         void* tick=base+build->render_cap.micro_update.rva;
@@ -1294,28 +1313,28 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(MH_CreateHook(frame,reinterpret_cast<void*>(&smt::render_frame_entry),reinterpret_cast<void**>(&smt::original_render_frame))!=MH_OK ||
            MH_CreateHook(tick,reinterpret_cast<void*>(&smt::micro_update_entry),reinterpret_cast<void**>(&smt::original_micro_update))!=MH_OK ||
            MH_QueueEnableHook(frame)!=MH_OK || MH_QueueEnableHook(tick)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features&smt::fleet_power_cache) {
         void* power=base+build->fleet_power_cache.power.rva;
         smt::configure_fleet_power_cache(base,build->weekly_ai,build->fleet_power_cache);
         if(MH_CreateHook(power,reinterpret_cast<void*>(&smt::calc_military_power_entry),
                          reinterpret_cast<void**>(&smt::original_calc_military_power))!=MH_OK || MH_QueueEnableHook(power)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features&smt::fleet_upgrade_cache) {
         void* afford=base+build->fleet_upgrade_cache.afford.rva;
         smt::configure_fleet_upgrade_cache(base,build->weekly_ai,build->fleet_upgrade_cache);
         if(MH_CreateHook(afford,reinterpret_cast<void*>(&smt::can_afford_upgrade_entry),
                          reinterpret_cast<void**>(&smt::original_can_afford_upgrade))!=MH_OK || MH_QueueEnableHook(afford)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features&smt::cursor_path_cache) {
         void* can_move=base+build->cursor_path_cache.can_move.rva;
         smt::configure_cursor_path_cache(base,build->weekly_ai,build->cursor_path_cache);
         if(MH_CreateHook(can_move,reinterpret_cast<void*>(&smt::calc_can_move_to_entry),
                          reinterpret_cast<void**>(&smt::original_calc_can_move_to))!=MH_OK || MH_QueueEnableHook(can_move)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features&ai_mid_features) {
         smt::configure_ai_mid_fixes(base,build->weekly_ai,build->ai_mid_fixes);
@@ -1323,24 +1342,24 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             void* station=base+build->ai_mid_fixes.build_station.rva;
             if(MH_CreateHook(station,reinterpret_cast<void*>(&smt::build_station_entry),
                              reinterpret_cast<void**>(&smt::original_build_station))!=MH_OK || MH_QueueEnableHook(station)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
         }
         if(config.features&smt::ai_war_plan_check) {
             void* score=base+build->ai_mid_fixes.war_score.rva;
             if(MH_CreateHook(score,reinterpret_cast<void*>(&smt::war_score_entry),
                              reinterpret_cast<void**>(&smt::original_war_score))!=MH_OK || MH_QueueEnableHook(score)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
         }
         smt::MidHookSpec specs[6];
         ai_mid_count=smt::ai_mid_fix_specs(base,build->ai_mid_fixes,config.features&ai_mid_features,specs);
-        if(!smt::prepare_mid_hooks(specs,ai_mid_count,ai_mid_hooks)) return smt::hook_error;
+        if(!smt::prepare_mid_hooks(specs,ai_mid_count,ai_mid_hooks)) return SMT_FAILED(smt::hook_error);
     }
     if(config.features2&smt::bit(smt::Feature2::ai_threat_day_cache)) {
         smt::configure_threat_cache(base,build->weekly_ai,build->ai_threat_day_cache);
         void* threat=base+build->ai_threat_day_cache.threat.rva;
         if(MH_CreateHook(threat,reinterpret_cast<void*>(&smt::threat_sum_entry),
                          reinterpret_cast<void**>(&smt::original_threat_sum))!=MH_OK || MH_QueueEnableHook(threat)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features2&smt::bit(smt::Feature2::pulse_spread)) {
         smt::configure_pulse_spread(base,build->weekly_ai,build->pulse_spread);
@@ -1350,7 +1369,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_on_action_runner))!=MH_OK || MH_QueueEnableHook(runner)!=MH_OK ||
            MH_CreateHook(daily,reinterpret_cast<void*>(&smt::pulse_daily_callee_entry),
                          reinterpret_cast<void**>(&smt::original_pulse_daily_callee))!=MH_OK || MH_QueueEnableHook(daily)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features&ai_plan_features) {
         smt::configure_ai_build_plan(base,build->ai_build_plan);
@@ -1358,11 +1377,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             void* walk=base+build->ai_build_plan.walk.rva;
             if(MH_CreateHook(walk,reinterpret_cast<void*>(&smt::plan_walk_entry),
                              reinterpret_cast<void**>(&smt::original_plan_walk))!=MH_OK || MH_QueueEnableHook(walk)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
         }
         smt::MidHookSpec specs[2];
         const std::size_t runs=smt::ai_build_plan_specs(base,build->ai_build_plan,config.features&ai_plan_features,specs);
-        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
+        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return SMT_FAILED(smt::hook_error);
         ai_mid_count+=runs;
     }
     if(config.features2&smt::bit(smt::Feature2::galaxy_offscreen_skip)) {
@@ -1371,11 +1390,11 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         void* prepare=base+galaxy.prepare.rva;
         if(MH_CreateHook(prepare,reinterpret_cast<void*>(&smt::galaxy_prepare_entry),
                          reinterpret_cast<void**>(&smt::original_galaxy_prepare))!=MH_OK || MH_QueueEnableHook(prepare)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
         // The update's run is written with the other runs, before the prepare's hook is enabled, and restored after it
         // is disabled: an entry the prepare skipped is never updated from a state it did not build.
         smt::MidHookSpec spec=smt::galaxy_offscreen_update_spec(base,galaxy);
-        if(!smt::prepare_mid_hooks(&spec,1,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
+        if(!smt::prepare_mid_hooks(&spec,1,ai_mid_hooks+ai_mid_count)) return SMT_FAILED(smt::hook_error);
         ai_mid_count+=1;
     }
     // The lean offload passes (offload.hpp): set before any site's first pass; each site opts in per pass.
@@ -1387,7 +1406,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_strike_craft_speed(base,build->strike_craft_speed);
         smt::MidHookSpec specs[smt::strike_craft_speed_runs];
         const std::size_t runs=smt::strike_craft_speed_specs(base,build->strike_craft_speed,specs);
-        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
+        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return SMT_FAILED(smt::hook_error);
         ai_mid_count+=runs;
     }
     if(config.features2&smt::bit(smt::Feature2::strike_craft_skip)) {
@@ -1399,7 +1418,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             smt::configure_strike_craft_skip(base,build->image_size,build->strike_craft_skip);
             smt::MidHookSpec specs[smt::strike_craft_skip_runs];
             const std::size_t runs=smt::strike_craft_skip_specs(base,build->strike_craft_skip,specs);
-            if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
+            if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return SMT_FAILED(smt::hook_error);
             ai_mid_count+=runs;
         }
     }
@@ -1414,7 +1433,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(config.features2&smt::bit(smt::Feature2::micro_prefetch)) smt::configure_ship_prefetch(smt::micro_prefetch_ship_counter());
         smt::MidHookSpec specs[smt::ship_step_skip_runs];
         const std::size_t runs=smt::ship_step_skip_specs(base,build->ship_step_skip,specs);
-        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
+        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return SMT_FAILED(smt::hook_error);
         ai_mid_count+=runs;
     }
     if((config.features2&smt::bit(smt::Feature2::hangar_refill)) && !(config.features2&smt::bit(smt::Feature2::ship_step_skip))) {
@@ -1428,7 +1447,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_aura_apply_skip(base,build->aura_apply_skip);
         smt::MidHookSpec specs[smt::aura_apply_skip_runs];
         const std::size_t runs=smt::aura_apply_skip_specs(base,build->aura_apply_skip,specs);
-        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
+        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return SMT_FAILED(smt::hook_error);
         ai_mid_count+=runs;
     }
     if(config.features2&smt::bit(smt::Feature2::tech_scan)) {
@@ -1438,7 +1457,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_tech_scan(base,build->tech_scan);
         smt::MidHookSpec specs[smt::tech_scan_runs];
         const std::size_t runs=smt::tech_scan_specs(base,build->tech_scan,specs);
-        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
+        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return SMT_FAILED(smt::hook_error);
         ai_mid_count+=runs;
     }
     if(config.features2&smt::bit(smt::Feature2::planet_icon_resources)) {
@@ -1449,7 +1468,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_planet_icon_resources(base,build->planet_icon_resources);
         smt::MidHookSpec specs[smt::planet_icon_resources_runs];
         const std::size_t runs=smt::planet_icon_resources_specs(base,build->planet_icon_resources,specs);
-        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
+        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return SMT_FAILED(smt::hook_error);
         ai_mid_count+=runs;
     }
     if(config.features2&smt::bit(smt::Feature2::component_weights)) {
@@ -1460,14 +1479,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_component_weights(base,build->component_weights);
         smt::MidHookSpec specs[smt::component_weights_runs];
         const std::size_t runs=smt::component_weights_specs(base,build->component_weights,specs);
-        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
+        if(!smt::prepare_mid_hooks(specs,runs,ai_mid_hooks+ai_mid_count)) return SMT_FAILED(smt::hook_error);
         ai_mid_count+=runs;
     }
     if(config.features2&smt::bit(smt::Feature2::spam_guard)) {
         // The retry loops' control runs, registered with the spam guard configured above; written with the other runs.
         smt::MidHookSpec specs[smt::spam_loop_capacity];
         const std::size_t loops=smt::spam_loop_specs(base,build->spam_guard,specs);
-        if(loops>smt::spam_loop_capacity || !smt::prepare_mid_hooks(specs,loops,ai_mid_hooks+ai_mid_count)) return smt::hook_error;
+        if(loops>smt::spam_loop_capacity || !smt::prepare_mid_hooks(specs,loops,ai_mid_hooks+ai_mid_count)) return SMT_FAILED(smt::hook_error);
         ai_mid_count+=loops;
     }
     if((config.features&(smt::ship_exp_idle|smt::ai_ship_regen_weekly)) || (config.features2&smt::bit(smt::Feature2::fleet_hibernate))) {
@@ -1484,19 +1503,19 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                              reinterpret_cast<void**>(&smt::original_sleep_update))!=MH_OK || MH_QueueEnableHook(update)!=MH_OK ||
                MH_CreateHook(repair,reinterpret_cast<void*>(&smt::sleep_repair_entry),
                              reinterpret_cast<void**>(&smt::original_sleep_repair))!=MH_OK || MH_QueueEnableHook(repair)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
         }
         if(config.features&smt::ship_exp_idle) {
             void* experience=base+build->ship_daily.experience.rva;
             if(MH_CreateHook(experience,reinterpret_cast<void*>(&smt::ship_experience_entry),
                              reinterpret_cast<void**>(&smt::original_ship_experience))!=MH_OK || MH_QueueEnableHook(experience)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
         }
         if(config.features&smt::ai_ship_regen_weekly) {
             void* regen=base+build->ship_daily.regen.rva;
             if(MH_CreateHook(regen,reinterpret_cast<void*>(&smt::ship_regen_entry),
                              reinterpret_cast<void**>(&smt::original_ship_regen))!=MH_OK || MH_QueueEnableHook(regen)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
         }
     }
     if(config.features&smt::logistics_class_cache) {
@@ -1508,7 +1527,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                          reinterpret_cast<void**>(&smt::original_logistics_class))!=MH_OK ||
            MH_CreateHook(driver,reinterpret_cast<void*>(&smt_logistics_driver_entry),&smt_logistics_original_driver)!=MH_OK ||
            MH_QueueEnableHook(classify)!=MH_OK || MH_QueueEnableHook(driver)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if((config.features&(smt::path_day_cache|smt::cursor_eta_throttle)) || (config.features2&smt::bit(smt::Feature2::route_line_throttle))) {
         const auto& paths=build->path_cache;
@@ -1520,7 +1539,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         const bool keeping=smt::configure_path_cache(base,build->weekly_ai,paths,day,(config.features&smt::cursor_eta_throttle)!=0,nullptr,keep,route);
         if(MH_CreateHook(request,reinterpret_cast<void*>(&smt::path_request_entry),
                          reinterpret_cast<void**>(&smt::original_path_request))!=MH_OK || MH_QueueEnableHook(request)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
         // The epoch writers matter only to the day cache.
         if(day) {
             void* builder=base+paths.builder.rva;
@@ -1528,7 +1547,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             if(MH_CreateHook(builder,reinterpret_cast<void*>(&smt_path_builder_entry),&smt_path_original_builder)!=MH_OK ||
                MH_CreateHook(owner_changed,reinterpret_cast<void*>(&smt_path_owner_changed_entry),&smt_path_original_owner_changed)!=MH_OK ||
                MH_QueueEnableHook(builder)!=MH_OK || MH_QueueEnableHook(owner_changed)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
         }
         // path_keep_days: the rebuilders move the table sequence, the storm writers and the load fixup the epoch, and
         // the live routines mark the computing thread.
@@ -1539,17 +1558,17 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                 void* at=base+rebuilders[i]->rva;
                 if(MH_CreateHook(at,reinterpret_cast<void*>(smt_path_rebuild_entries[i]),&smt_path_original_rebuild[i])!=MH_OK ||
                    MH_QueueEnableHook(at)!=MH_OK)
-                    return smt::hook_error;
+                    return SMT_FAILED(smt::hook_error);
                 at=base+storms[i]->rva;
                 if(MH_CreateHook(at,reinterpret_cast<void*>(smt_path_storm_entries[i]),&smt_path_original_storm[i])!=MH_OK ||
                    MH_QueueEnableHook(at)!=MH_OK)
-                    return smt::hook_error;
+                    return SMT_FAILED(smt::hook_error);
             }
             for(std::size_t i=0;i<paths.live_count;++i) {
                 void* at=base+paths.live[i].rva;
                 if(MH_CreateHook(at,reinterpret_cast<void*>(smt_path_live_entries[i]),&smt_path_original_live[i])!=MH_OK ||
                    MH_QueueEnableHook(at)!=MH_OK)
-                    return smt::hook_error;
+                    return SMT_FAILED(smt::hook_error);
             }
         }
     }
@@ -1558,7 +1577,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_fleet_reinforce_throttle(base,build->fleet_reinforce_throttle);
         if(MH_CreateHook(grid,reinterpret_cast<void*>(&smt::grid_update_entry),
                          reinterpret_cast<void**>(&smt::original_grid_update))!=MH_OK || MH_QueueEnableHook(grid)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(watching) {
         // The log goes beside this DLL.
@@ -1580,7 +1599,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             void* candidate=base+watch.candidates[i].routine.rva;
             if(MH_CreateHook(candidate,reinterpret_cast<void*>(smt::watch_candidate_entries[i]),
                              reinterpret_cast<void**>(&smt::original_watch_candidates[i]))!=MH_OK || MH_QueueEnableHook(candidate)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
         }
         if(watch_heap) {
             const auto& heap=build->mimalloc_heap;
@@ -1591,7 +1610,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
                 {&heap.free_base,reinterpret_cast<void*>(&smt::watch_free_entry),reinterpret_cast<void**>(&smt::original_watch_free)}};
             for(const auto& hook:allocation_hooks)
                 if(MH_CreateHook(base+hook.routine->rva,hook.entry,hook.original)!=MH_OK || MH_QueueEnableHook(base+hook.routine->rva)!=MH_OK)
-                    return smt::hook_error;
+                    return SMT_FAILED(smt::hook_error);
         }
     }
     if(config.features&smt::save_fast_writer) {
@@ -1605,7 +1624,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             {writer.write_string.rva,reinterpret_cast<void*>(&smt::write_string_entry),reinterpret_cast<void**>(&smt::original_write_string)}};
         for(const auto& hook:hooks)
             if(MH_CreateHook(base+hook.rva,hook.entry,hook.original)!=MH_OK || MH_QueueEnableHook(base+hook.rva)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
     }
     if(epoch_hooks) {
         const struct { std::uintptr_t rva; void* entry; void* volatile* original; } epoch[]={
@@ -1613,7 +1632,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             {build->game_epoch.new_game.rva,reinterpret_cast<void*>(&smt::smt_game_new_game_entry),&smt::smt_game_original_new_game}};
         for(const auto& hook:epoch)
             if(MH_CreateHook(base+hook.rva,hook.entry,const_cast<void**>(hook.original))!=MH_OK || MH_QueueEnableHook(base+hook.rva)!=MH_OK)
-                return smt::hook_error;
+                return SMT_FAILED(smt::hook_error);
     }
     if(save_splitting || save_watching) {
         // The split's parallel list, beside this DLL (save_split.hpp).
@@ -1627,20 +1646,20 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(!length || length>=MAX_PATH || folder+sizeof(smt::save_parallel_list_name)/sizeof(wchar_t)>MAX_PATH) return smt::system_error;
         std::memcpy(list_path+folder,smt::save_parallel_list_name,sizeof(smt::save_parallel_list_name));
         if(!smt::configure_save_sections(base,*build,save_splitting?smt::SaveSectionsMode::split:smt::SaveSectionsMode::watch,list_path))
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
         if(save_watching) smt::configure_save_watch(build->save_sections.sections,build->save_sections.section_count);
         if(save_splitting) smt::start_parallel_pool();
         void* writer=base+build->save_sections.writer.rva;
         if(MH_CreateHook(writer,reinterpret_cast<void*>(&smt::gamestate_writer_entry),
                          reinterpret_cast<void**>(&smt::original_gamestate_writer))!=MH_OK || MH_QueueEnableHook(writer)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features&smt::modifier_cascade_gate) {
         void* cascade=base+build->modifier_cascade_gate.cascade.rva;
         smt::configure_cascade_gate(base,*build);
         if(MH_CreateHook(cascade,reinterpret_cast<void*>(&smt::invalidate_children_entry),
                          reinterpret_cast<void**>(&smt::original_invalidate_children))!=MH_OK || MH_QueueEnableHook(cascade)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     // Declines (counted in `declined` and `declined2`): the war fronts with no weekly gate on, the modifier coalescing
     // without its gate, and below the exact square root on a processor without SSE4.1.
@@ -1655,39 +1674,39 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_ai_weight_cache(base,build->ai_weight_cache);
         if(MH_CreateHook(update,reinterpret_cast<void*>(&smt::country_ai_update_entry),
                          reinterpret_cast<void**>(&smt::original_country_ai_update))!=MH_OK || MH_QueueEnableHook(update)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features&smt::ai_weight_cache) {
         void* factor=base+build->ai_weight_cache.weight_factor.rva;
         if(MH_CreateHook(factor,reinterpret_cast<void*>(&smt::weight_factor_entry),
                          reinterpret_cast<void**>(&smt::original_weight_factor))!=MH_OK || MH_QueueEnableHook(factor)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features&smt::rule_cache) {
         void* rule=base+build->ai_update_caches.game_rule.rva;
         if(MH_CreateHook(rule,reinterpret_cast<void*>(&smt::game_rule_entry),
                          reinterpret_cast<void**>(&smt::original_game_rule))!=MH_OK || MH_QueueEnableHook(rule)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(scripted_triggers) {
         void* evaluate=base+build->scripted_trigger_cache.evaluate.rva;
         if(MH_CreateHook(evaluate,reinterpret_cast<void*>(&smt::scripted_trigger_entry),
                          reinterpret_cast<void**>(&smt::original_scripted_trigger))!=MH_OK || MH_QueueEnableHook(evaluate)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features&smt::flag_simd) smt::configure_flag_scan(build->flag_scan);
     if(config.features&smt::flag_simd) {
         void* evaluate=base+build->flag_scan.has_flag.rva;
         if(MH_CreateHook(evaluate,reinterpret_cast<void*>(&smt::has_flag_entry),
                          reinterpret_cast<void**>(&smt::original_has_flag))!=MH_OK || MH_QueueEnableHook(evaluate)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     // The colony batch's node rebuild hook.
     if(config.features&smt::colony_monthly_batch) {
         void* rebuild=base+build->colony_monthly_batch.rebuild.rva;
         if(MH_CreateHook(rebuild,reinterpret_cast<void*>(&smt::node_rebuild_entry),
                          reinterpret_cast<void**>(&smt::original_node_rebuild))!=MH_OK || MH_QueueEnableHook(rebuild)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features&smt::colony_monthly_batch) {
         const auto& colony=build->colony_monthly_batch;
@@ -1700,7 +1719,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
            MH_CreateHook(cached,reinterpret_cast<void*>(&smt::colony_cached_values_entry),
                          reinterpret_cast<void**>(&smt::original_colony_cached_values))!=MH_OK ||
            MH_QueueEnableHook(pass)!=MH_OK || MH_QueueEnableHook(cached)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
         // The task trace observes the flush too, and one routine takes one hook. With the trace on, its observer runs
         // the batch's entry, which runs the engine's flush.
         constexpr std::size_t flush_trace=6;
@@ -1709,7 +1728,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             original_traced[flush_trace]=&smt::modifier_flush_entry;
         } else if(MH_CreateHook(flush,reinterpret_cast<void*>(&smt::modifier_flush_entry),
                                 reinterpret_cast<void**>(&smt::original_modifier_flush))!=MH_OK || MH_QueueEnableHook(flush)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     if(config.features&smt::save_fast_format) {
         void* text=base+build->save_format.sprintf_thunk.rva;
@@ -1719,25 +1738,25 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(MH_CreateHook(text,reinterpret_cast<void*>(&smt::sprintf_entry),nullptr)!=MH_OK ||
            MH_CreateHook(bounded,reinterpret_cast<void*>(&smt::snprintf_entry),nullptr)!=MH_OK ||
            MH_QueueEnableHook(text)!=MH_OK || MH_QueueEnableHook(bounded)!=MH_OK)
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
     }
     // The tooltip cache's relays go near Update first; nothing in the engine changes until they are written below.
     if(config.features&smt::tooltip_cache) {
         const auto& tooltip=build->tooltip_cache;
         smt::configure_tooltip_cache(base,build->weekly_ai,tooltip);
         if(!smt::prepare_tooltip_redirects(base+tooltip.handler_site,base+tooltip.idler_site,tooltip,call_redirects))
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
         call_redirect_count=2;
     }
     // Written with every other thread suspended and outside the patched bytes; nothing is hooked yet if this fails.
     if((config.features&patch_features) && !smt::apply_code_patches(base,*build,config.features&patch_features))
-        return smt::hook_error;
+        return SMT_FAILED(smt::hook_error);
     // The fleet prefetch's relays: two direct calls redirected, written with the tooltip cache's.
     if(config.features2&smt::bit(smt::Feature2::fleet_prefetch)) {
         smt::configure_fleet_prefetch(base,build->fleet_prefetch);
         smt::CallRedirect made[smt::fleet_prefetch_sites];
         const std::size_t sites=smt::prepare_fleet_prefetch(base,build->fleet_prefetch,made);
-        if(!sites) return smt::hook_error;
+        if(!sites) return SMT_FAILED(smt::hook_error);
         for(std::size_t i=0;i<sites;++i) call_redirects[call_redirect_count++]=made[i];
     }
     // The micro prefetch's relays: two direct calls in the micro update, written with the others.
@@ -1745,13 +1764,13 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         smt::configure_micro_prefetch(base,build->micro_prefetch);
         smt::CallRedirect made[smt::micro_prefetch_sites];
         const std::size_t sites=smt::prepare_micro_prefetch(base,build->micro_prefetch,made);
-        if(!sites) return smt::hook_error;
+        if(!sites) return SMT_FAILED(smt::hook_error);
         for(std::size_t i=0;i<sites;++i) call_redirects[call_redirect_count++]=made[i];
     }
     if(call_redirect_count) {
         if(!smt::apply_call_redirects(call_redirects,call_redirect_count)) {
             if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
         }
         calls_redirected=true;
     }
@@ -1759,7 +1778,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count)) {
             if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
             if(calls_redirected) calls_redirected=!smt::apply_call_redirects(call_redirects,call_redirect_count,true);
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
         }
         ai_mid_written=true;
     }
@@ -1768,7 +1787,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             if(config.features&patch_features) smt::apply_code_patches(base,*build,config.features&patch_features,true);
             if(calls_redirected) calls_redirected=!smt::apply_call_redirects(call_redirects,call_redirect_count,true);
             if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
         }
         link_written=true;
     }
@@ -1779,7 +1798,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             if(calls_redirected) calls_redirected=!smt::apply_call_redirects(call_redirects,call_redirect_count,true);
             if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
             if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
         }
         numeric_written=true;
     }
@@ -1793,7 +1812,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             if(ai_mid_written) ai_mid_written=!smt::apply_mid_hooks(ai_mid_hooks,ai_mid_count,true);
             if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
             if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
         }
         isqrt_written=true;
     }
@@ -1807,7 +1826,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             if(link_written) link_written=!smt::apply_mid_hooks(&link_hook,1,true);
             if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
             if(isqrt_written) isqrt_written=!smt::apply_live_patches(isqrt_patches,isqrt_count,true);
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
         }
         angle_written=true;
     }
@@ -1822,7 +1841,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             if(numeric_written) numeric_written=!smt::apply_live_patches(numeric_patches,numeric_count,true);
             if(isqrt_written) isqrt_written=!smt::apply_live_patches(isqrt_patches,isqrt_count,true);
             if(angle_written) angle_written=!smt::apply_live_patches(&angle_patch,1,true);
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
         }
         sine_written=true;
     }
@@ -1836,7 +1855,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
             if(isqrt_written) isqrt_written=!smt::apply_live_patches(isqrt_patches,isqrt_count,true);
             if(angle_written) angle_written=!smt::apply_live_patches(&angle_patch,1,true);
             if(sine_written) sine_written=!smt::apply_live_patches(&sine_patch,1,true);
-            return smt::hook_error;
+            return SMT_FAILED(smt::hook_error);
         }
         save_sections_written=true;
     }
@@ -1894,7 +1913,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_Initialize(void* parameter) {
         if(sine_written) sine_written=!smt::apply_live_patches(&sine_patch,1,true);
         if(save_sections_written) save_sections_written=!smt::apply_save_sections(true);
         if(clock_sites_written) clock_sites_written=!smt::apply_phase_clock_sites(true);
-        return smt::hook_error;
+        return SMT_FAILED(smt::hook_error);
     }
     // Defines the game already read are tuned now; later reads are tuned by the reader hooks.
     if(config.features&smt::define_tuning) smt::tune_loaded_defines();
@@ -1948,6 +1967,26 @@ extern "C" __declspec(dllexport) DWORD WINAPI SMT_InitializeStable(void*) {
     config.features=build->stable_features;
     config.features2=build->stable_features2;
     return SMT_Initialize(&config);
+}
+
+// For the start test only (tests/start_all_test.cpp): SMT_Initialize on `image`, a build's executable that the test
+// mapped into its own memory (each section at its offset, relocated), with the test's settings, so every requested
+// feature installs at once as it would in the game. It refuses inside a supported game, whose own executable is the
+// only image a start may touch, and after any start. Each feature's lines and the report go to stellaris_mt.log
+// beside this DLL, as in the game.
+extern "C" __declspec(dllexport) DWORD WINAPI SMT_StartImageForTests(void* parameter) {
+    if(!parameter) return smt::invalid_config;
+    smt::TestStart request;
+    std::memcpy(&request,parameter,sizeof request);
+    if(request.magic!=smt::api_magic || request.size!=sizeof(smt::TestStart) || !request.image || !request.build_id ||
+       !request.config) return smt::invalid_config;
+    if(smt::supported_host()) return smt::invalid_config;   // a game's own executable: never a test image
+    if(initialization!=0) return smt::already_initialized;
+    const smt::BuildAdapter* build=smt::find_build_id(request.build_id);
+    if(!build) return smt::unsupported_build;
+    test_image=request.image;
+    test_build=build;
+    return SMT_Initialize(const_cast<smt::StartConfig*>(request.config));
 }
 
 // Turns every feature off, as a multiplayer session does: the loader's last resort when a start reports success but

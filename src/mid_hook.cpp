@@ -1,6 +1,7 @@
 #include "mid_hook.hpp"
 #include "call_redirect.hpp"
 #include "code_patch.hpp"
+#include "build_guard.hpp"
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <cstring>
@@ -154,20 +155,33 @@ bool prepare_mid_hooks(const MidHookSpec* specs, std::size_t count, MidHook* out
     if (!count) return false;
     std::size_t stubs = 0;
     for (std::size_t i = 0; i < count; ++i) {
-        if (!well_formed(specs[i])) return false;
+        if (!well_formed(specs[i])) {
+            note_failure("mid-routine hook", specs[i].site, "its run is not well formed (length, bytes or continuations)");
+            return false;
+        }
         stubs += (mid_hook_stub_size(continuations_of(specs[i])) + 15) & ~std::size_t{15};
     }
     const std::size_t tables = count * (table_entry_size + unwind_size);
-    if (stubs + tables > page_size) return false;
+    if (stubs + tables > page_size) {
+        note_failure("mid-routine hook", specs[0].site, "its stubs do not fit one page");
+        return false;
+    }
     unsigned char* page = allocate_code_page_near(reinterpret_cast<std::uintptr_t>(specs[0].site));
-    if (!page) return false;
+    if (!page) {
+        note_failure("mid-routine hook", specs[0].site, "no free page within 2 GB of the site");
+        return false;
+    }
     const unsigned char* end = page + page_size;
     for (std::size_t i = 0; i < count; ++i) {
         const auto& spec = specs[i];
         bool in_reach = reaches(spec.site + 5, page) && reaches(spec.site + 5, end);
         for (std::uint32_t k = 0; k < continuations_of(spec); ++k)
             in_reach = in_reach && reaches(page, continuation(spec, k)) && reaches(end, continuation(spec, k));
-        if (!in_reach) { VirtualFree(page, 0, MEM_RELEASE); return false; }
+        if (!in_reach) {
+            note_failure("mid-routine hook", spec.site, "a continuation lies out of reach of the stub page");
+            VirtualFree(page, 0, MEM_RELEASE);
+            return false;
+        }
     }
     auto* table = reinterpret_cast<RUNTIME_FUNCTION*>(page + page_size - count * table_entry_size);
     unsigned char* unwind = reinterpret_cast<unsigned char*>(table) - count * unwind_size;
@@ -191,6 +205,7 @@ bool prepare_mid_hooks(const MidHookSpec* specs, std::size_t count, MidHook* out
     }
     DWORD old;
     if (!VirtualProtect(page, page_size, PAGE_EXECUTE_READ, &old) || !FlushInstructionCache(GetCurrentProcess(), page, page_size)) {
+        note_failure("mid-routine hook", specs[0].site, "its stub page could not be made executable");
         VirtualFree(page, 0, MEM_RELEASE);
         return false;
     }
