@@ -1818,6 +1818,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Second mask word, bit 8. The same hook on the AI dispatcher (0xc91d10, called by the AI phase 0x300080), with the runner 0xc92050, the body 0xc93a80 and the switches 0x3380e14, 0x2a296d8 and 0x2a1c844; the three routines' instructions are the same as on 4.6.1. Off by default until its first bench. Proof: tests/ai_item_order_test.cpp, discovery: tools/ai_item_order.py."
+    },
+    "fixed_sine": {
+      "bit": 128,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 7. The engine's fixed-point sine series (0x1cfc7c0, called from 18 places through the sine and cosine) divides each of its three terms by its factorial with a 64-bit idiv. The feature writes the routine's body again from 0x1cfc7dd (435 bytes, its prologue kept): the terms by the constants 6 and 120 with a multiplication, the engine's own pair of products run as it runs them, so every register and flag at the return is the engine's. Off by default until its first bench. Proof: tests/fixed_sine_test.cpp, discovery: tools/fixed_sine.py."
     }
   },
   "defines": {
@@ -50533,5 +50539,35 @@
     "debug_flag": "0x3380e14",
     "task_threads_flag": "0x2a296d8",
     "ticks_per_turn": "0x2a1c844"
+  },
+  "fixed_sine": {
+    "series": {
+      "rva": "0x1cfc7c0",
+      "size": 464,
+      "sha256": "bf32fc10f9c29189298998a014149dadb839b65a26f069a89560e96c3f777748",
+      "externals": []
+    },
+    "site": "0x1cfc7dd",
+    "length": 435,
+    "callers": [
+      "0x309b3e",
+      "0x309bdd",
+      "0xa8282e",
+      "0xa8294a",
+      "0xa8a015",
+      "0xa8a0a7",
+      "0xa8c946",
+      "0xa8c9d9",
+      "0xdb6702",
+      "0xf4bbde",
+      "0xf4bd17",
+      "0x1929d2c",
+      "0x1929e3f",
+      "0x192a57f",
+      "0x192a69e",
+      "0x1954a2f",
+      "0x1cfca13",
+      "0x1cfcaca"
+    ]
   }
 }

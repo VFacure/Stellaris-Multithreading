@@ -79,6 +79,15 @@ All three are exact: the numbers are the engine's.
   code side by side on every value within four turns of zero, at every turn boundary up to 2,000 turns and on millions
   of random values. It starts off until its first bench; `strike_angle_wrap = on` under `[features]` turns it on.
 
+- **The engine's sine no longer divides (`fixed_sine`, off by default).** The game's fixed-point sine and cosine, used
+  by strike craft and ship movement among others, add up three terms of a series, and the engine divides each term by
+  its factorial with a 64-bit division: 40 to 90 cycles on the processors of the Skylake family, three times a call. On
+  the canon late-game save the sine was about as large as the strike craft angle wrap on the worker threads. Its body
+  is now written again with the divisions by 6 and 120 done by a multiplication, keeping the engine's own
+  multiplications, so everything it leaves behind, down to the processor's registers and flags, is the engine's. The
+  test runs the engine's routine and the new one side by side on more than seven million values and compares all of
+  it. It starts off until its first bench; `fixed_sine = on` under `[features]` turns it on.
+
 - **`strike_angle_wrap = on` no longer stops the whole extension.** Its install checked the strike craft body against
   the reviewed bytes after `isqrt_exact` had already rewritten a square root loop inside that body, found it changed,
   and the extension started with nothing on (status 4, hook error). The check now reads the body beneath the

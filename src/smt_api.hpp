@@ -125,7 +125,9 @@ enum Feature : std::uint64_t { byte_compare = 1, string_equal = 2, economic_batc
 constexpr std::uint64_t all_features=byte_compare|string_equal|economic_batch|task_context|task_trace|modifier_scratch|resource_scale|define_tuning|fleet_trace|weekly_ai|fleet_parallel_grain|combat_no_copy|render_cap|weekly_jobs|research_cadence|combat_skip_empty|mega_afford_cache|tick_batch|fleet_power_cache|save_fast_writer|fleet_upgrade_cache|fleet_reinforce_throttle|save_fast_format|modifier_cascade_gate|colony_monthly_batch|flag_simd|ai_weight_cache|rule_cache|mimalloc_heap|tooltip_cache|cursor_path_cache|ship_exp_idle|ai_ship_regen_weekly|ai_war_distance|ai_survey_monthly|modifier_coalesce|logistics_class_cache|path_day_cache|cursor_eta_throttle|ai_unmet_monthly|ai_colony_ships|ai_construction_ships|ai_boss_threat_floor|ai_opportunist_wars|ai_war_plan_check|ai_build_plan_keep|ai_build_plan_skip;
 // The second mask word. A scoped enum, so a bit of this word is never mistaken for the same bit of the first: write
 // `Feature2::name` where a FeatureSet is wanted, and `bit(Feature2::name)` against a raw second word.
-// Ranges by work lane: 0-20, 21-41, 42-62.
+// Any bit that was never used and is not retired (retired_features2) may be taken; a new feature names its bit
+// before it is written, so that no two take the same one. Bits were once given out in ranges by work lane
+// (0-20, 21-41, 42-62); those ranges no longer bind.
 enum class Feature2 : std::uint64_t {
     // Diagnostic for the country split: while a chosen subtree of one country's daily update runs, every other
     // country and the listed shared globals are write-protected, and each access that trips is logged and then let
@@ -263,6 +265,10 @@ enum class Feature2 : std::uint64_t {
     // loops: one multiplication gives the same result, exact for the engine's period (strike_angle_wrap.hpp). Off
     // until its first bench.
     strike_angle_wrap = 1ull<<63,
+    // The engine's fixed-point sine series divides its terms by 6 and 120 with a multiplication instead of a 64-bit
+    // division, in a body written over the routine's that leaves every register and flag as the engine's does
+    // (fixed_sine.hpp). Off until its first bench.
+    fixed_sine = 1ull<<7,
     // The strike craft manager's serial loop skips a craft whose update would only store its new speed and return:
     // the worker pool decides every craft's update beside its top speed, from code proven to write nothing, and
     // engine-checked passes compare each decision with the engine's update (strike_craft_speed.hpp). Needs
@@ -305,7 +311,7 @@ enum class Feature2 : std::uint64_t {
     // ship walk's entries (with ship_step_skip) (micro_prefetch.hpp). Prefetches change no memory. Off until its bench.
     micro_prefetch = 1ull<<62 };
 constexpr std::uint64_t bit(Feature2 feature) noexcept { return static_cast<std::uint64_t>(feature); }
-constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::piece_research)|bit(Feature2::piece_projects)|bit(Feature2::piece_diplomacy)|bit(Feature2::piece_detection)|bit(Feature2::ships_monthly)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days)|bit(Feature2::route_line_throttle)|bit(Feature2::save_split)|bit(Feature2::freed_block_guard)|bit(Feature2::spam_guard)|bit(Feature2::script_watch)|bit(Feature2::fleet_ceiling)|bit(Feature2::fleet_hibernate)|bit(Feature2::lod_cold_regions)|bit(Feature2::combat_capture)|bit(Feature2::resource_table_memo)|bit(Feature2::modifier_scan)|bit(Feature2::map_end_guard)|bit(Feature2::isqrt_exact)|bit(Feature2::asset_read_ahead)|bit(Feature2::war_front_cadence)|bit(Feature2::phase_clock)|bit(Feature2::ai_decisions_weekly)|bit(Feature2::strike_craft_speed)|bit(Feature2::ship_step_skip)|bit(Feature2::aura_apply_skip)|bit(Feature2::planet_icon_resources)|bit(Feature2::engine_task_threads)|bit(Feature2::strike_craft_skip)|bit(Feature2::strike_angle_wrap)|bit(Feature2::offload_lean)|bit(Feature2::ai_item_order)|bit(Feature2::component_weights)|bit(Feature2::pass_grain)|bit(Feature2::fleet_prefetch)|bit(Feature2::tech_scan)|bit(Feature2::hangar_refill)|bit(Feature2::micro_prefetch);
+constexpr std::uint64_t all_features2=bit(Feature2::country_write_watch)|bit(Feature2::research_split)|bit(Feature2::piece_research)|bit(Feature2::piece_projects)|bit(Feature2::piece_diplomacy)|bit(Feature2::piece_detection)|bit(Feature2::ships_monthly)|bit(Feature2::numeric_resource_amount)|bit(Feature2::pulse_spread)|bit(Feature2::ai_threat_day_cache)|bit(Feature2::galaxy_offscreen_skip)|bit(Feature2::scripted_trigger_cache)|bit(Feature2::path_keep_days)|bit(Feature2::route_line_throttle)|bit(Feature2::save_split)|bit(Feature2::freed_block_guard)|bit(Feature2::spam_guard)|bit(Feature2::script_watch)|bit(Feature2::fleet_ceiling)|bit(Feature2::fleet_hibernate)|bit(Feature2::lod_cold_regions)|bit(Feature2::combat_capture)|bit(Feature2::resource_table_memo)|bit(Feature2::modifier_scan)|bit(Feature2::map_end_guard)|bit(Feature2::isqrt_exact)|bit(Feature2::asset_read_ahead)|bit(Feature2::war_front_cadence)|bit(Feature2::phase_clock)|bit(Feature2::ai_decisions_weekly)|bit(Feature2::strike_craft_speed)|bit(Feature2::ship_step_skip)|bit(Feature2::aura_apply_skip)|bit(Feature2::planet_icon_resources)|bit(Feature2::engine_task_threads)|bit(Feature2::strike_craft_skip)|bit(Feature2::strike_angle_wrap)|bit(Feature2::fixed_sine)|bit(Feature2::offload_lean)|bit(Feature2::ai_item_order)|bit(Feature2::component_weights)|bit(Feature2::pass_grain)|bit(Feature2::fleet_prefetch)|bit(Feature2::tech_scan)|bit(Feature2::hangar_refill)|bit(Feature2::micro_prefetch);
 
 // Both words as one value: what the settings file, the installer and the injector pass around. A first-word bit or mask
 // converts by itself, and so does a Feature2.

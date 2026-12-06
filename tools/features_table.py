@@ -51,7 +51,13 @@ EXTRA_TESTS = {"research_split": ["research_split_test"], "ai_war_plan_check": [
                "ai_war_distance": ["ai_code_patches_test"]}
 
 
-def owner(word: int, value: int) -> str:
+# Features that took a bit outside their lane's range, once the ranges were no longer binding (smt_api.hpp).
+OWNERS = {"fixed_sine": "lane 3"}
+
+
+def owner(word: int, value: int, name: str = "") -> str:
+    if name in OWNERS:
+        return OWNERS[name]
     bit = value.bit_length() - 1
     if word == 2:
         return "lane 1" if bit <= 20 else "lane 2" if bit <= 41 else "lane 3"
@@ -121,7 +127,7 @@ def render() -> str:
         summary = ORIGINAL_SUMMARIES.get(name) or first_sentence(notes.get(name) or feature.get("note", ""))
         summary = summary[:1].upper() + summary[1:]
         stable = "yes" if name in release.get("stable", {}).get("features", []) else "no"
-        rows.append((word, value, f"| `{name}` | {word} | {value.bit_length() - 1} | {default} | {owner(word, value)} | "
+        rows.append((word, value, f"| `{name}` | {word} | {value.bit_length() - 1} | {default} | {owner(word, value, name)} | "
                      f"{feature.get('state')} | {old} | {', '.join(f'`{g}`' for g in groups)} | {summary} | {stable} |"))
     if missing:
         raise SystemExit(f"no recorded test group for: {', '.join(missing)}")

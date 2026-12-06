@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, ai_item_order=2**8, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60, micro_prefetch=2**62)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, ai_item_order=2**8, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fixed_sine=2**7, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60, micro_prefetch=2**62)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -2290,6 +2290,26 @@ def fleet_prefetch_literal(manifest, mask):
     return '{' + ','.join([routine(s[k]) for k in FLEET_PREFETCH_ROUTINES] + [s[k] for k in FLEET_PREFETCH_POINTS]) + '}'
 
 
+# Fixed sine (src/fixed_sine.hpp); tools/fixed_sine.py proves every value.
+FIXED_SINE_OFFSET, FIXED_SINE_LENGTH = 0x1d, 435
+
+
+def check_fixed_sine(build, s):
+    name = f'{build}.fixed_sine'
+    check_routine(f'{name}.series', s['series'])
+    start, size = int(s['series']['rva'], 16), s['series']['size']
+    if size != FIXED_SINE_OFFSET + FIXED_SINE_LENGTH or hexnum(s['site'], f'{name}.site') != start + FIXED_SINE_OFFSET or \
+            s['length'] != FIXED_SINE_LENGTH:
+        raise SystemExit(f'{name}: the body written is {FIXED_SINE_LENGTH} bytes from +{FIXED_SINE_OFFSET:#x} to the end')
+
+
+def fixed_sine_literal(manifest, mask):
+    if not mask & FEATURES['fixed_sine']:
+        return '{}'
+    r = manifest['fixed_sine']['series']
+    return f'{{{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}}}'
+
+
 # Strike angle wrap (src/strike_angle_wrap.hpp); tools/strike_angle_wrap.py proves every value.
 STRIKE_ANGLE_LENGTH = 70
 
@@ -2911,6 +2931,10 @@ def load(path):
         check_strike_angle_wrap(build, manifest['strike_angle_wrap'])
     elif 'strike_angle_wrap' in manifest:
         raise SystemExit(f'{build}: strike angle wrap data present while the feature is not qualified')
+    if mask & FEATURES['fixed_sine']:
+        check_fixed_sine(build, manifest['fixed_sine'])
+    elif 'fixed_sine' in manifest:
+        raise SystemExit(f'{build}: fixed sine data present while the feature is not qualified')
     if mask & FEATURES['ship_step_skip']:
         check_ship_step_skip(build, manifest['ship_step_skip'])
     elif 'ship_step_skip' in manifest:
@@ -3162,6 +3186,7 @@ def adapter_header(manifest, mask):
               f'    {grain},',
               f'    {strike_craft_skip_literal(manifest, mask)},',
               f'    {strike_angle_wrap_literal(manifest, mask)},',
+              f'    {fixed_sine_literal(manifest, mask)},',
               f'    {fleet_prefetch_literal(manifest, mask)},',
               f'    {micro_prefetch_literal(manifest, mask)}',
               *stable_lines(manifest, mask), '};', '}']

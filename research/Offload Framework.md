@@ -366,6 +366,42 @@ not an offload: it makes the engine's own per-craft body cheaper wherever it run
 - **Gain.** Still to bench. The loops are about a third of the pass's work on the workers, so the main thread's wait
   in the pass should shrink by up to about 15 ms a game day.
 
+### The engine's fixed-point sine: `fixed_sine`
+
+Feature `fixed_sine` (second word, bit 7; `src/fixed_sine.hpp`). Off by default until its bench. Like the angle wrap,
+it makes engine code cheaper wherever it runs.
+
+- **What run M shows.** The engine's sine and cosine reduce the angle to [0, pi/2] and call one routine, the series
+  (4.6.1 `0x1d03ec0`, 18 call sites: the two wrappers and inlined copies). 242 of run M's samples have their leaf in
+  it: 211 on the worker threads, 133 of them in the strike craft pass's per-craft body (as many as the angle wrap's
+  loops), and 31 on the main thread, about 4 ms a game day. 157 of the 242 sit on the instruction right after its
+  division.
+- **What the series does.** x - x^3/3! + x^5/5! in fixed point (1e5 = 1), in three iterations: each divides the power
+  by its factorial with a 64-bit idiv (by 1, 6 and 120), then raises the power by x^2 with a pair of fixed-point
+  products. The pair after the last term is not used. A 64-bit idiv costs 40 to 90 cycles on the Skylake family.
+- **The rewrite.** The routine's body is written again from `+0x1d` (435 bytes); its prologue and epilogue stay, so its
+  unwind data still describes it.
+  - The terms divide by 6 and 120 with a multiplication by the reciprocal, truncating toward zero as idiv does.
+  - The pair of products is the routine's own bytes, copied, and runs three times as in the engine; the loop's counter
+    ends at zero as the engine's does.
+  - So at the return every general register and the arithmetic flags hold what the engine's routine leaves, and the
+    only memory written is the result. No caller can tell the two apart, so none needs to be checked.
+- **What the tool proves** (`tools/fixed_sine.py`, both builds; the 464 bytes are the same on 4.6.0 and 4.6.1):
+  - the routine, by its hash, and its unwind data, exactly;
+  - that it calls nothing and reads no global, and the pair of products it copies;
+  - that no branch from outside lands past its entry (18 direct callers on each build), and that no 8-byte pointer or
+    4-byte RVA in the image's data names its body.
+- **Proof.** `tests/fixed_sine_test.cpp` calls the engine's routine and the rewrite through a small thunk that seeds
+  every general register with the same random values. It compares rax, rcx, rdx, r8 to r11, every callee-saved
+  register, the arithmetic flags and the result, on:
+  - every value within 2^21 (the sine passes 0 to 157,080);
+  - 40,000 values of every magnitude up to 2^63 and their negatives (the products' slow path);
+  - the 64-bit edges, and a million random values.
+  It then writes the patch into a fake image, runs it there, restores it, and refuses a routine with one byte changed
+  in its body or its prologue.
+- **Gain.** Still to bench. On the worker threads of the strike craft pass the series is as large as the angle wrap's
+  loops were, and most of it is the divisions.
+
 ## The offloads to take next, ranked
 
 The first list, from runs A and B. Items 1 to 10 are built or decoded; what is left in 1.4.6 is ranked again below
@@ -662,7 +698,8 @@ the main thread, 0.133 ms a game day each. The micro update is 126.4 ms a day, a
 - **The job wait** is 49.9 ms a day as a leaf anywhere on the main thread: the pass's tails are still the largest
   single cost of the micro update. Half of that wait is the strike craft pass's.
 - **Inside the per-craft body,** two loops that wrap an angle are about a third of the workers' work in the pass; they
-  are the next piece (*The per-craft body's angle wrap*, above).
+  are the next piece (*The per-craft body's angle wrap*, above). The engine's sine series, which the body calls twice
+  per craft, is as large again (*The engine's fixed-point sine*, above).
 
 ### Each part: what it writes, and its shape
 

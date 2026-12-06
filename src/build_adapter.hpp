@@ -505,6 +505,13 @@ struct StrikeAngleWrapLayout {
     std::uint8_t original[strike_angle_wrap_length]{};
 };
 
+// Fixed sine (feature fixed_sine; fixed_sine.hpp): the engine's fixed-point sine series (hash-checked); the feature
+// writes its body from fixed_sine_offset to its end. tools/fixed_sine.py proves every value. Empty when not offered.
+inline constexpr std::size_t fixed_sine_offset=0x1d, fixed_sine_length=435;
+struct FixedSineLayout {
+    Routine series;
+};
+
 // Ship step skip (feature ship_step_skip; ship_step_skip.hpp): the micro update and the per-ship step its loop calls
 // (hash-checked); the two runs the mid-routine hooks replace in the loop, each with the micro update; where they
 // resume (the loop after the prepare run, the step call and the instruction after it from the serve run); and the
@@ -908,6 +915,8 @@ struct BuildAdapter {
     StrikeCraftSkipLayout strike_craft_skip;
     // Strike angle wrap (feature strike_angle_wrap, second mask word; strike_angle_wrap.hpp).
     StrikeAngleWrapLayout strike_angle_wrap;
+    // Fixed sine (feature fixed_sine, second mask word; fixed_sine.hpp).
+    FixedSineLayout fixed_sine;
     // Fleet prefetch (FleetPrefetchLayout above).
     FleetPrefetchLayout fleet_prefetch;
     // Micro prefetch (MicroPrefetchLayout above).

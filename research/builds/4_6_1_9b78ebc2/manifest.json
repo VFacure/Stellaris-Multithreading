@@ -1840,6 +1840,12 @@
       "word": 2,
       "state": "standalone passed",
       "note": "Second mask word, bit 8. An entry hook on the AI dispatcher (0xc93650, called once a tick by the AI phase 0x300820 with its list of country AIs): on the frame-smoothing path (the AI debug flag 0x338cfe8 clear, the task threads 0x2a35708 on, the ticks per turn 0x2a28844 at 1) it hands the engine a copy of the list ordered by each AI's cost on the same weekday of an earlier week, costliest first; one day in four keeps the engine's order. The runner 0xc93990 and its task body 0xc953c0 read the list only as data[i] and call only the item's update; the AI phase walks its own list afterwards. Items are timed by the country AI update window. Off by default until its first bench. Proof: tests/ai_item_order_test.cpp, discovery: tools/ai_item_order.py."
+    },
+    "fixed_sine": {
+      "bit": 128,
+      "word": 2,
+      "state": "standalone passed",
+      "note": "Second mask word, bit 7. The engine's fixed-point sine series (0x1d03ec0, called from 18 places through the sine and cosine) divides each of its three terms by its factorial with a 64-bit idiv. The feature writes the routine's body again from 0x1d03edd (435 bytes, its prologue kept): the terms by the constants 6 and 120 with a multiplication, the engine's own pair of products run as it runs them, so every register and flag at the return is the engine's. Off by default until its first bench. Proof: tests/fixed_sine_test.cpp, discovery: tools/fixed_sine.py."
     }
   },
   "defines": {
@@ -50599,5 +50605,35 @@
     "debug_flag": "0x338cfe8",
     "task_threads_flag": "0x2a35708",
     "ticks_per_turn": "0x2a28844"
+  },
+  "fixed_sine": {
+    "series": {
+      "rva": "0x1d03ec0",
+      "size": 464,
+      "sha256": "bf32fc10f9c29189298998a014149dadb839b65a26f069a89560e96c3f777748",
+      "externals": []
+    },
+    "site": "0x1d03edd",
+    "length": 435,
+    "callers": [
+      "0x30a2de",
+      "0x30a37d",
+      "0xa8416e",
+      "0xa8428a",
+      "0xa8b955",
+      "0xa8b9e7",
+      "0xa8e286",
+      "0xa8e319",
+      "0xdb81b2",
+      "0xf4d73e",
+      "0xf4d877",
+      "0x192d9ac",
+      "0x192dabf",
+      "0x192e1ff",
+      "0x192e31e",
+      "0x19586af",
+      "0x1d04113",
+      "0x1d041ca"
+    ]
   }
 }
