@@ -30,7 +30,7 @@ FEATURES = dict(byte_compare=1, string_equal=2, economic_batch=4, task_context=8
 WORD_BITS = 64
 WORD_MASK = 2**WORD_BITS - 1
 FEATURE_MASK_BITS = 2 * WORD_BITS
-SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, ai_item_order=2**8, mega_scores=2**9, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fixed_sine=2**7, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60, micro_prefetch=2**62, combat_map_lean=2**40, daily_ship_prefetch=2**41, pool_wake_tree=2**39, strike_craft_prefetch=2**38)
+SECOND_WORD_FEATURES = dict(country_write_watch=2**0, research_split=2**1, piece_research=2**2, piece_projects=2**3, piece_diplomacy=2**4, piece_detection=2**5, ships_monthly=2**6, numeric_resource_amount=2**42, pulse_spread=2**43, ai_threat_day_cache=2**44, galaxy_offscreen_skip=2**21, scripted_trigger_cache=2**45, path_keep_days=2**22, save_split=2**46, war_front_cadence=2**47, route_line_throttle=2**23, freed_block_guard=2**25, spam_guard=2**26, script_watch=2**28, fleet_ceiling=2**27, fleet_hibernate=2**29, lod_cold_regions=2**31, map_end_guard=2**30, isqrt_exact=2**33, combat_capture=2**32, asset_read_ahead=2**34, modifier_scan=2**35, resource_table_memo=2**36, phase_clock=2**48, ai_decisions_weekly=2**49, strike_craft_speed=2**50, planet_icon_resources=2**51, ship_step_skip=2**52, aura_apply_skip=2**53, engine_task_threads=2**54, offload_lean=2**61, mega_scores=2**9, component_weights=2**58, pass_grain=2**56, strike_craft_skip=2**55, strike_angle_wrap=2**63, fixed_sine=2**7, fleet_prefetch=2**57, tech_scan=2**59, hangar_refill=2**60, micro_prefetch=2**62, combat_map_lean=2**40, daily_ship_prefetch=2**41, pool_wake_tree=2**39, strike_craft_prefetch=2**38)
 if set(SECOND_WORD_FEATURES) & set(FEATURES):
     raise SystemExit('SECOND_WORD_FEATURES: a name already used in the first word')
 FEATURES.update({name: bit << WORD_BITS for name, bit in SECOND_WORD_FEATURES.items()})
@@ -39,7 +39,7 @@ if len(set(FEATURES.values())) != len(FEATURES) or any(
     raise SystemExit(f'FEATURES: each feature must be one distinct bit below 2**{FEATURE_MASK_BITS}')
 # Bits of features that were cut (smt_api.hpp, retired_features): no feature may take one again. A second-word bit is
 # shifted up by WORD_BITS, as in FEATURES.
-RETIRED = dict(fleet_intel_cache=2**29, income_target_rounds=2**30, pop_jobs_single_pass=2**20, alloc_cache=2**32, pop_jobs_node_batch=2**35, flag_expiry_skip=2**37, opinion_cache=2**39, frame_day_batch=2**24 << WORD_BITS)
+RETIRED = dict(ai_item_order=2**8 << WORD_BITS, fleet_intel_cache=2**29, income_target_rounds=2**30, pop_jobs_single_pass=2**20, alloc_cache=2**32, pop_jobs_node_batch=2**35, flag_expiry_skip=2**37, opinion_cache=2**39, frame_day_batch=2**24 << WORD_BITS)
 if set(RETIRED) & set(FEATURES) or set(RETIRED.values()) & set(FEATURES.values()):
     raise SystemExit('RETIRED: a cut feature is listed again, or its bit is taken')
 # Routines each feature hooks or validates before any code is modified.
@@ -1739,26 +1739,6 @@ def engine_task_threads_literal(manifest, mask):
             f'{d["normal_group"]},{d["count_offset"]},{d["capacity"]}}}')
 
 
-# AI item order (src/ai_item_order.hpp); tools/ai_item_order.py proves every value.
-def check_ai_item_order(build, s):
-    name = f'{build}.ai_item_order'
-    for key in ('dispatcher', 'runner', 'body'):
-        check_routine(f'{name}.{key}', s[key])
-    for key in ('debug_flag', 'task_threads_flag', 'ticks_per_turn'):
-        hexnum(s[key], f'{name}.{key}')
-    if len({s['debug_flag'], s['task_threads_flag'], s['ticks_per_turn']}) != 3:
-        raise SystemExit(f'{name}: the three switches are not three globals')
-
-
-def ai_item_order_literal(manifest, mask):
-    if not mask & FEATURES['ai_item_order']:
-        return '{}'
-    s = manifest['ai_item_order']
-    routine = lambda r: f'{{{r["rva"]},{r["size"]},"{r["sha256"]}"}}'
-    return ('{' + ','.join([routine(s['dispatcher']), routine(s['runner']), routine(s['body']),
-                            s['debug_flag'], s['task_threads_flag'], s['ticks_per_turn']]) + '}')
-
-
 # Megastructure placement scores (src/mega_scores.hpp); tools/mega_scores.py proves every value.
 MEGA_ROUTINES = ('search', 'score_system', 'is_possible', 'can_queue', 'ai_weight')
 MEGA_POINTS = ('fork_resume', 'possible_call', 'queue_call', 'weight_call')
@@ -2976,10 +2956,6 @@ def load(path):
         check_engine_task_threads(build, manifest['engine_task_threads'])
     elif 'engine_task_threads' in manifest:
         raise SystemExit(f'{build}: engine task threads data present while the feature is not qualified')
-    if mask & FEATURES['ai_item_order']:
-        check_ai_item_order(build, manifest['ai_item_order'])
-    elif 'ai_item_order' in manifest:
-        raise SystemExit(f'{build}: AI item order data present while the feature is not qualified')
     if mask & FEATURES['mega_scores']:
         check_mega_scores(build, manifest['mega_scores'])
     elif 'mega_scores' in manifest:
@@ -3306,7 +3282,6 @@ def adapter_header(manifest, mask):
               f'    {ai_decisions_literal(manifest, mask)},',
               f'    {hangar_refill_literal(manifest, mask)},',
               f'    {engine_task_threads_literal(manifest, mask)},',
-              f'    {ai_item_order_literal(manifest, mask)},',
               f'    {mega_scores_literal(manifest, mask)},',
               f'    {component_weights_literal(manifest, mask)},',
               f'    {grain},',

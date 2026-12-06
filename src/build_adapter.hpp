@@ -792,15 +792,6 @@ struct EngineTaskThreadsLayout {
     std::uint32_t normal_group=0, count_offset=0, capacity=0;
 };
 
-// AI item order (feature ai_item_order, second mask word; ai_item_order.hpp): the AI dispatcher, hooked at its entry;
-// the frame-smoothing runner it hands its list to and the runner's task body (both hash-checked); and the three
-// switches that choose the runner's path: the AI debug flag (a byte, clear), the task threads flag (a byte, set) and
-// the ticks per turn (a dword, 1). Proven by tools/ai_item_order.py. Empty when not offered.
-struct AiItemOrderLayout {
-    Routine dispatcher, runner, body;
-    std::uintptr_t debug_flag_rva=0, task_threads_flag_rva=0, ticks_per_turn_rva=0;
-};
-
 // Megastructure placement scores (feature mega_scores, second mask word; mega_scores.hpp): the interior minister's
 // placement search, the routine that scores one system and the three routines it asks (all hash-checked); the run
 // the fork hook replaces in the search and where it resumes; the scoring routine's three direct calls; and the
@@ -942,8 +933,6 @@ struct BuildAdapter {
     HangarRefillLayout hangar_refill;
     // Engine task threads (EngineTaskThreadsLayout above).
     EngineTaskThreadsLayout engine_task_threads;
-    // AI item order (AiItemOrderLayout above).
-    AiItemOrderLayout ai_item_order;
     // Megastructure placement scores (MegaScoresLayout above).
     MegaScoresLayout mega_scores;
     // Component weights (ComponentWeightsLayout above).

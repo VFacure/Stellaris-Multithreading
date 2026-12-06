@@ -102,7 +102,6 @@ FEATURE_SECTIONS = {
     'strike_craft_speed': ['strike_craft_speed'], 'strike_craft_skip': ['strike_craft_skip'], 'strike_angle_wrap': ['strike_angle_wrap'], 'fixed_sine': ['fixed_sine'], 'planet_icon_resources': ['planet_icon_resources'], 'ship_step_skip': ['ship_step_skip'], 'hangar_refill': ['ship_step_skip', 'hangar_refill'], 'aura_apply_skip': ['aura_apply_skip'], 'tech_scan': ['tech_scan'], 'fleet_prefetch': ['fleet_prefetch'], 'micro_prefetch': ['micro_prefetch'], 'daily_ship_prefetch': ['daily_ship_prefetch'], 'strike_craft_prefetch': ['strike_craft_prefetch'], 'combat_map_lean': ['combat_map_lean'],
     'engine_task_threads': ['engine_task_threads'],
     # The dispatcher's tool finds it from the clock's tick/ai phase; the hook reads the weekly AI's day and AI layout.
-    'ai_item_order': ['ai_item_order', 'phase_map', 'weekly_ai'],
     # The placement search comes from the mega_afford_cache section; the asks' flag and block from the component
     # weights' and the AI weight cache's sections.
     'mega_scores': ['mega_scores', 'mega_afford_cache', 'component_weights', 'ai_weight_cache'],
@@ -132,7 +131,6 @@ FIXTURE_TOOLS = [
     ('scripted_trigger_cache', 'B'), ('ai_decisions_weekly', 'B'), ('ship_daily', 'A'), ('fleet_hibernate', 'A'), ('spam_guard', 'B'), ('spam_loops', 'B'), ('fleet_ceiling', 'B'), ('map_end_guard', 'A'), ('isqrt_sites', 'A'), ('asset_read_ahead', 'A'), ('threat_cache', 'A'),
     ('tick_batch', 'A'), ('tooltip_cache', 'A'), ('strike_craft_speed', 'A'), ('strike_craft_skip', 'A'), ('strike_angle_wrap', 'A'), ('fixed_sine', 'A'), ('planet_icon_resources', 'A'), ('ship_step_skip', 'A'), ('hangar_refill', 'A'), ('aura_apply_skip', 'A'), ('tech_scan', 'A'), ('fleet_prefetch', 'A'), ('micro_prefetch', 'A'), ('daily_ship_prefetch', 'A'), ('strike_craft_prefetch', 'A'), ('combat_map_lean', 'A'),
     ('engine_task_threads', 'B'),
-    ('ai_item_order', 'B'),
     ('mega_scores', 'B'),
     ('component_weights', 'B'),
     ('pass_grain', 'B'),
@@ -644,7 +642,7 @@ DISCOVERY_SECTION = {'ai_code_patches': 'code_patches', 'fleet_kernels': 'fleet_
 # Check modes (--exe --manifest [extra]): each re-derives its facts and exits non-zero on a difference.
 CHECK_TOOLS = {'ai_cadence': ['--output', '{out}/ai_cadence_discovery.json'], 'daily_ship_prefetch': ['--output', '{out}/daily_ship_prefetch_discovery.json'],
                'strike_craft_prefetch': ['--output', '{out}/strike_craft_prefetch_discovery.json'], 'ai_update_caches': [], 'ai_weight_cache': [],
-               'ai_decisions_weekly': [], 'engine_task_threads': [], 'ai_item_order': [], 'mega_scores': [], 'component_weights': [], 'pass_grain': [], 'colony_monthly_batch': [], 'flag_scan': [], 'game_epoch': [],
+               'ai_decisions_weekly': [], 'engine_task_threads': [], 'mega_scores': [], 'component_weights': [], 'pass_grain': [], 'colony_monthly_batch': [], 'flag_scan': [], 'game_epoch': [],
                'modifier_cascade_gate': [], 'modifier_coalesce': ['--output', '{out}/modifier_coalesce_discovery.json'],
                'save_format': [], 'save_sections': [],
                'save_writer': [], 'spam_guard': [], 'spam_loops': [], 'fleet_ceiling': [], 'split_enablers': [], 'ships_monthly': [], 'verify_research_cadence': [],

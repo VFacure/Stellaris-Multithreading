@@ -586,13 +586,10 @@ inline constexpr FeatureSpan spans_4_6_0_6b23d65a[]={
     {0xc79860,267,"weekly_ai",0x10000ull,0x0ull},
     {0xc84420,2220,"ai_mid_fixes",0x0ull,0x0ull},
     {0xc847ab,15,"ai_mid_fixes",0x0ull,0x0ull},
-    {0xc91d10,598,"ai_item_order",0x0ull,0x100ull},
     {0xc91f70,210,"phase_map",0x0ull,0x0ull},
     {0xc91ff0,1,"pass_grain",0x0ull,0x100000000000000ull},
     {0xc92050,1248,"phase_map",0x0ull,0x0ull},
-    {0xc92050,1686,"ai_item_order",0x0ull,0x100ull},
     {0xc93860,504,"trace",0x0ull,0x0ull},
-    {0xc93a80,629,"ai_item_order",0x0ull,0x100ull},
     {0xcabba0,552,"phase_map",0x0ull,0x0ull},
     {0xcabc28,1,"pass_grain",0x0ull,0x100000000000000ull},
     {0xcb0bc0,718,"ai_mid_fixes",0x0ull,0x0ull},
@@ -1681,13 +1678,10 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
     {0xc7b1a0,267,"weekly_ai",0x10000ull,0x0ull},
     {0xc85d60,2220,"ai_mid_fixes",0x0ull,0x0ull},
     {0xc860eb,15,"ai_mid_fixes",0x0ull,0x0ull},
-    {0xc93650,598,"ai_item_order",0x0ull,0x100ull},
     {0xc938b0,210,"phase_map",0x0ull,0x0ull},
     {0xc93930,1,"pass_grain",0x0ull,0x100000000000000ull},
     {0xc93990,1248,"phase_map",0x0ull,0x0ull},
-    {0xc93990,1686,"ai_item_order",0x0ull,0x100ull},
     {0xc951a0,504,"trace",0x0ull,0x0ull},
-    {0xc953c0,629,"ai_item_order",0x0ull,0x100ull},
     {0xcad4e0,552,"phase_map",0x0ull,0x0ull},
     {0xcad568,1,"pass_grain",0x0ull,0x100000000000000ull},
     {0xcb2500,718,"ai_mid_fixes",0x0ull,0x0ull},
@@ -2197,5 +2191,5 @@ inline constexpr FeatureSpan spans_4_6_1_9b78ebc2[]={
 };
 }
 namespace smt {
-inline constexpr BuildSpans feature_spans[]={{"4_4_6_bc451c72",adapters::spans_4_4_6_bc451c72,14},{"4_6_0_6b23d65a",adapters::spans_4_6_0_6b23d65a,1059},{"4_6_1_9b78ebc2",adapters::spans_4_6_1_9b78ebc2,1113}};
+inline constexpr BuildSpans feature_spans[]={{"4_4_6_bc451c72",adapters::spans_4_4_6_bc451c72,14},{"4_6_0_6b23d65a",adapters::spans_4_6_0_6b23d65a,1056},{"4_6_1_9b78ebc2",adapters::spans_4_6_1_9b78ebc2,1110}};
 }

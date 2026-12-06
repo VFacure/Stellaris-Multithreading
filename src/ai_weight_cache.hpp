@@ -61,10 +61,6 @@ extern WeightFactor original_weight_factor;
 extern CountryAiUpdate original_country_ai_update;
 void* weight_factor_entry(void* weight, void* out, const void* scope);
 std::uintptr_t country_ai_update_entry(void* ai);
-// The window's timing of each update (ai_item_order.hpp): called on the update's thread after the engine's routine
-// returns, with its QueryPerformanceCounter ticks before and after. Set before the hooks are enabled; null: untimed.
-using AiUpdateTiming = void (*)(void* ai, std::int64_t start, std::int64_t end) noexcept;
-void set_ai_update_timing(AiUpdateTiming timing) noexcept;
 
 // What the cache did since start-up: every thread's counts added in batches, plus the calling thread's own remainder.
 struct AiWeightCounts {

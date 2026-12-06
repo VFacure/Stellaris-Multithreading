@@ -39,7 +39,6 @@ struct Memory {
 };
 thread_local Memory memory;
 thread_local std::uint32_t suspended = 0;   // AiCacheSuspend objects alive on the thread
-std::atomic<AiUpdateTiming> update_timing{nullptr};
 
 constexpr std::uint32_t batch = 1024;
 enum Counter : std::size_t { updates, remembered, evaluated, passed, counters };
@@ -120,19 +119,10 @@ void configure_ai_weight_cache(const unsigned char* base, const AiWeightLayout& 
     scope_table = reinterpret_cast<std::uintptr_t>(base) + layout.scope_table_rva;
 }
 
-void set_ai_update_timing(AiUpdateTiming timing) noexcept { update_timing.store(timing, std::memory_order_release); }
-
 std::uintptr_t country_ai_update_entry(void* ai) {
     const UpdateScope scope;
     tally(updates);
-    const AiUpdateTiming timing = update_timing.load(std::memory_order_acquire);
-    if (!timing) return original_country_ai_update(ai);
-    LARGE_INTEGER start{}, end{};
-    QueryPerformanceCounter(&start);
-    const std::uintptr_t result = original_country_ai_update(ai);
-    QueryPerformanceCounter(&end);
-    timing(ai, start.QuadPart, end.QuadPart);
-    return result;
+    return original_country_ai_update(ai);
 }
 
 void* weight_factor_entry(void* weight, void* out, const void* scope) {
