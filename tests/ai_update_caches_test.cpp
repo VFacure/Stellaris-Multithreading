@@ -349,6 +349,26 @@ int main(int argc, char** argv) {
     requests = {rule_question(6, 4), rule_question(1, 4), rule_question(6, 4)};
     r = update(requests);
     check(r.triggers == 2 && r.got == engine_answers(requests), "hooked: a rule asked inside another rule is remembered too");
+    // Nested rules whose keys share a set of the memory. Each pair is asked in its own update, so every set starts with
+    // no entry of the update; eight pairs per set make it near certain that some pairs share one (a key holds the rule's
+    // address, so which pairs do changes from run to run). Both rules of every pair are kept.
+    {
+        const std::size_t pairs = 8 * smt::rule_cache_sets;
+        std::mt19937_64 pair_random(20261206);
+        std::vector<Rule> inner(pairs), outer(pairs);
+        for (std::size_t i = 0; i < pairs; ++i) {
+            inner[i] = {static_cast<std::int32_t>(i), 0, trigger_table, pair_random(), nullptr};
+            outer[i] = {static_cast<std::int32_t>(i), 0, trigger_table, pair_random(), &inner[i]};
+        }
+        std::size_t lost = 0;
+        for (std::size_t i = 0; i < pairs; ++i) {
+            requests = {{&outer[i], scopes[4].at(), false}, {&inner[i], scopes[4].at(), false}, {&outer[i], scopes[4].at(), false}};
+            r = update(requests);
+            check(r.got == engine_answers(requests), "hooked: every nested pair's answers are the engine's");
+            lost += r.triggers != 2;
+        }
+        check(lost == 0, "hooked: a rule asked inside another rule is kept when both share a set of the memory");
+    }
     // A rule asked for its tooltip inside an update: the engine builds it, with the caller's reason text.
     requests = {rule_question(4, 5), {&rules[4], scopes[5].at(), true, true}, {&rules[4], scopes[5].at(), true, true}};
     r = update(requests);

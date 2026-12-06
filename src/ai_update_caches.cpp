@@ -42,6 +42,15 @@ std::uint64_t mix(std::uint64_t value, std::uint64_t word) noexcept {
     return value ^ (value >> 32);
 }
 
+// Where a new entry of `update` goes in its set: the last way that holds no entry of this update, else the way the hash
+// names.
+RuleEntry* rule_place(RuleSet& set, std::uint64_t hashed, std::uint64_t update) noexcept {
+    RuleEntry* place = &set.way[(hashed >> 40) % rule_cache_ways];
+    for (RuleEntry& entry : set.way)
+        if (entry.update != update) place = &entry;
+    return place;
+}
+
 std::uint64_t hash(const RuleKey& key) noexcept {
     std::uint64_t value = 0x9e3779b97f4a7c15ull;
     const auto* bytes = reinterpret_cast<const unsigned char*>(&key);
@@ -74,17 +83,15 @@ bool game_rule_entry(const void* rule, void* scope, void* reason, std::uint8_t t
     }
     const std::uint64_t hashed = hash(key);
     RuleSet& set = rules[hashed % rule_cache_sets];
-    RuleEntry* place = &set.way[(hashed >> 40) % rule_cache_ways];  // every way holds this update's entries: replace one
-    for (RuleEntry& entry : set.way) {
-        if (entry.update != update) {
-            place = &entry;
-        } else if (!std::memcmp(&entry.key, &key, sizeof key)) {
+    for (const RuleEntry& entry : set.way)
+        if (entry.update == update && !std::memcmp(&entry.key, &key, sizeof key)) {
             tally(rules_remembered);
             return entry.holds;
         }
-    }
     const bool holds = original_game_rule(rule, scope, reason, tooltip_mode, tooltip_flag);
-    // The evaluation may have asked other rules, which may have filled this place meanwhile; that entry is replaced.
+    // The place is chosen after the evaluation, which may have asked other rules and kept them in this set: a way left
+    // from an earlier update is taken, and only when every way holds this update's entries is one replaced.
+    RuleEntry* place = rule_place(set, hashed, update);
     place->key = key;
     place->update = update;
     place->holds = holds;

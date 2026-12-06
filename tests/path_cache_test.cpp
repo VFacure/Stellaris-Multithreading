@@ -28,6 +28,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <random>
 #include <set>
 #include <tuple>
@@ -1037,15 +1038,33 @@ int main(int argc, char** argv) {
             return n;
         };
 
-        // Only the day moves: the kept paths are served the next day, and none is stale.
+        // Only the day moves: the kept paths are served the next day, and none is stale. The paths counted are those of
+        // the warm queries that have a slot of their own: a key holds addresses (the image's, a position's table), so
+        // which of the 120 share a slot, where one path is kept, changes from run to run.
+        std::vector<Query> alone;
+        {
+            std::map<std::size_t, int> users;
+            std::vector<std::size_t> slot_of(warm2.size(), ~std::size_t{0});
+            for (std::size_t i = 0; i < warm2.size(); ++i) {
+                const Query& q = warm2[i];
+                if (smt::path_cache_slot(q.from.bytes, q.to.bytes, q.via, fleet(q.fleet), q.mode, &slot_of[i])) ++users[slot_of[i]];
+            }
+            for (std::size_t i = 0; i < warm2.size(); ++i)
+                if (slot_of[i] != ~std::size_t{0} && users[slot_of[i]] == 1) alone.push_back(warm2[i]);
+        }
+        check(alone.size() >= 8, "the witness has warm queries with a slot of their own (about 35 of 120 in practice)");
         warm_up(); smt::path_cache_thread_counts();
+        for (const Query& q : alone) { Out o; ask(fleet_calls[0], o, q); }
+        check(smt::path_cache_thread_counts().hits == alone.size(), "inside the day every warm path with a slot of its own is served");
         set_day(++day);
-        check(stale_now() == 0, "the next day, with nothing else changed, every path is the engine's");
+        int stale_alone = 0;
+        for (const Query& q : alone) { Out mine, truth; ask(fleet_calls[0], mine, q); ask(reference, truth, q); stale_alone += !same(mine, truth); }
         {
             const smt::PathCounts n = smt::path_cache_thread_counts();
-            check(n.carried > warm2.size() / 8, "the next day the kept paths are served again (slots shared by two queries hold one)");
-            std::printf("keep witness (the day alone): %llu of %zu paths served from an earlier day, none stale\n",
-                        static_cast<unsigned long long>(n.carried), warm2.size());
+            check(stale_alone == 0 && stale_now() == 0, "the next day, with nothing else changed, every path is the engine's");
+            check(n.carried > alone.size() / 8, "the next day the kept paths are served again (about 60% in practice)");
+            std::printf("keep witness (the day alone): %llu of %zu paths with a slot of their own served from an earlier day "
+                        "(%zu warm), none stale\n", static_cast<unsigned long long>(n.carried), alone.size(), warm2.size());
         }
         ++witnesses;
 

@@ -134,19 +134,20 @@ void* weight_factor_entry(void* weight, void* out, const void* scope) {
     }
     const std::uint64_t hashed = hash(key);
     Set& set = mine.sets[hashed % ai_weight_sets];
-    Entry* place = &set.way[(hashed >> 40) % ai_weight_ways];  // every way holds this update's entries: replace one
-    for (Entry& entry : set.way) {
-        if (entry.update != mine.update) {
-            place = &entry;
-        } else if (!std::memcmp(&entry.key, &key, sizeof key)) {
+    for (const Entry& entry : set.way)
+        if (entry.update == mine.update && !std::memcmp(&entry.key, &key, sizeof key)) {
             std::memcpy(out, &entry.factor, sizeof entry.factor);
             tally(remembered);
             return out;
         }
-    }
     const std::uint64_t update = mine.update;
     void* result = original_weight_factor(weight, out, scope);
-    // The evaluation may have run other weights, which may have filled this place meanwhile; that entry is replaced.
+    // The place is chosen after the evaluation, which may have run other weights and kept them in this set: the last way
+    // left from an earlier update is taken, and only when every way holds this update's entries is the way the hash
+    // names replaced.
+    Entry* place = &set.way[(hashed >> 40) % ai_weight_ways];
+    for (Entry& entry : set.way)
+        if (entry.update != update) place = &entry;
     place->key = key;
     std::memcpy(&place->factor, out, sizeof place->factor);
     place->update = update;

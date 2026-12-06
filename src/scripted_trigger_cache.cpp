@@ -77,17 +77,18 @@ bool scripted_trigger_entry(const void* trigger, void* scope) {
     }
     const std::uint64_t hashed = hash(key);
     Set& set = memory[hashed % scripted_trigger_sets];
-    Entry* place = &set.way[(hashed >> 40) % scripted_trigger_ways];  // every way holds this update's entries: replace one
-    for (Entry& entry : set.way) {
-        if (entry.update != update) {
-            place = &entry;
-        } else if (!std::memcmp(&entry.key, &key, sizeof key)) {
+    for (const Entry& entry : set.way)
+        if (entry.update == update && !std::memcmp(&entry.key, &key, sizeof key)) {
             tally(remembered);
             return entry.holds;
         }
-    }
     const bool holds = engine_evaluation(trigger, scope);
-    // The evaluation may have asked other scripted triggers, which may have filled this place meanwhile; it is replaced.
+    // The place is chosen after the evaluation, which may have asked other scripted triggers and kept them in this set:
+    // the last way left from an earlier update is taken, and only when every way holds this update's entries is the way
+    // the hash names replaced.
+    Entry* place = &set.way[(hashed >> 40) % scripted_trigger_ways];
+    for (Entry& entry : set.way)
+        if (entry.update != update) place = &entry;
     place->key = key;
     place->update = update;
     place->holds = holds;

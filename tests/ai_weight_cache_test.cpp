@@ -431,6 +431,28 @@ int main(int argc, char** argv) {
     check(runs == static_cast<long>(weights[7].modifiers.size()) + 3 &&
           got == engine_answers({{&weights[7], s1}, {&weights[2], s1}, {&weights[7], s1}}),
           "hooked: a weight evaluated inside another weight is remembered too");
+    // Nested weights whose keys share a set of the memory. Each pair is asked in its own update, so every set starts
+    // with no entry of the update; eight pairs per set make it near certain that some pairs share one (a key holds the
+    // weight's address, so which pairs do changes from run to run). Both weights of every pair are kept.
+    {
+        const std::size_t pairs = 8 * smt::ai_weight_sets;
+        std::mt19937_64 pair_random(20261206);
+        std::vector<Weight> inner(pairs), outer(pairs);
+        for (std::size_t i = 0; i < pairs; ++i) {
+            inner[i].modifiers.push_back({modifier_table, pair_random(), nullptr});
+            inner[i].bind(pair_random());
+            outer[i].modifiers.push_back({modifier_table, pair_random(), &inner[i]});
+            outer[i].bind(pair_random());
+        }
+        std::size_t lost = 0;
+        for (std::size_t i = 0; i < pairs; ++i) {
+            const std::vector<Request> asked{{&outer[i], s1}, {&inner[i], s1}, {&outer[i], s1}};
+            std::tie(runs, got) = runs_of(asked);
+            check(got == engine_answers(asked), "hooked: every nested pair's answers are the engine's");
+            lost += runs != 2;
+        }
+        check(lost == 0, "hooked: a weight evaluated inside another weight is kept when both share a set of the memory");
+    }
     // An update that starts inside an update shares its memory and leaves it open.
     nested_updates = 1;
     std::tie(runs, got) = runs_of({{&three, s0}, {&three, s0}});

@@ -408,6 +408,27 @@ int main(int argc, char** argv) {
     requests = {{outer, scopes[4].at()}, question(0, 4), {outer, scopes[4].at()}};
     r = update(requests);
     check(r.runs == 2 && r.got == engine_answers(requests), "hooked: a scripted trigger asked inside another is remembered too");
+    // Nested call sites whose keys share a set of the memory. Each pair is asked in its own update, so every set starts
+    // with no entry of the update; eight pairs per set make it near certain that some pairs share one (a key holds the
+    // call site's address, so which pairs do changes from run to run). Both call sites of every pair are kept.
+    {
+        const std::size_t pairs = 8 * smt::scripted_trigger_sets;
+        std::mt19937_64 pair_random(20261206);
+        std::vector<std::unique_ptr<Site>> inner, outer_sites;
+        for (std::size_t i = 0; i < pairs; ++i) {
+            inner.push_back(std::make_unique<Site>(pair_random(), bool_path, 1, 1));
+            outer_sites.push_back(std::make_unique<Site>(pair_random(), bool_path, 1, 1));
+            outer_sites.back()->instance->nested = inner.back()->at();
+        }
+        std::size_t lost = 0;
+        for (std::size_t i = 0; i < pairs; ++i) {
+            requests = {{outer_sites[i]->at(), scopes[4].at()}, {inner[i]->at(), scopes[4].at()}, {outer_sites[i]->at(), scopes[4].at()}};
+            r = update(requests);
+            check(r.got == engine_answers(requests), "hooked: every nested pair's answers are the engine's");
+            lost += r.runs != 2;
+        }
+        check(lost == 0, "hooked: a scripted trigger asked inside another is kept when both share a set of the memory");
+    }
     // More call sites than the memory holds: no question is taken for another.
     {
         std::vector<std::unique_ptr<Site>> crowd;
