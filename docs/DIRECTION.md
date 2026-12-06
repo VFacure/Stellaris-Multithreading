@@ -38,6 +38,7 @@ offload rules are in `docs/PLAN.md`.
 ## 1.4.9 is the stable version (2026-12-06)
 - **The owner closed the feature work at 1.4.9:** 299.2 ms a game day on the canon save, 2.28x vanilla, 455% process CPU. The last versions were each buying 10 to 20 ms, and the rest of the bar needed a different kind of change (overlapping phases, which is not exact). Features already written after 1.4.9 stay on their own branches for later.
 - **Next, in order:** the stable package (the fixed feature set, no settings file), one unattended full run of it from the first year to the last year our benches cover, the stable release on GitHub, then maintainability (documentation, inline comments, a guide and tools for porting to a new game build).
+- **The release waits for self-location (owner, 2026-12-06).** "Let's hold on the release because this would be the release. We need to figure out ways to make porting for newer versions and hashes to be easier." On a game build whose hash we do not know, the extension finds every routine it needs by its reviewed bytes, identical apart from the parts that move when code is relocated. If every stable feature is found that way it starts them all; if any one is not, the whole extension stays off with the launch warning (all or nothing still holds). No fuzzy matching, and the executable on disk is never changed.
 
 ## How we may change the simulation
 - AI empires may think less often (weekly or monthly). The player's empire stays daily. An empire that is really
