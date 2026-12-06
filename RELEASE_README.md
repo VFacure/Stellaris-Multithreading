@@ -36,9 +36,9 @@ exclusion → File). Never exclude the whole folder, and don't turn Defender off
   from the same release. A `stellaris_mt.ini` left by an earlier version can be deleted: the stable release reads no
   settings file.
 - **When Stellaris updates:** the extension does not update itself and downloads nothing. On a game version it was not
-  made for it stays off, the game runs exactly as without it, and a warning at launch says so (below). Please report
-  it (below), so a release for the new version can be prepared. You can keep playing in the meantime; the warning comes
-  once per start. If you want to port it yourself, [docs/UPDATING.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/UPDATING.md) shows how, from a fresh clone.
+  made for it stays off, the game runs exactly as without it, and a warning at launch says so (below). Please tell
+  us, or port it yourself (*Your Stellaris version is not supported?*, below). You can keep playing in the meantime;
+  the warning comes once per start.
 
 ## Uninstall
 
@@ -66,7 +66,7 @@ Click OK and play: the game is plain Stellaris for that session. What each reaso
 
 | Reason | What happened | What to do |
 |---|---|---|
-| this version of the game is not one it was made for | Stellaris updated, or you play a beta or an older version. | Report it, with the game version, so a release for it can be prepared. |
+| this version of the game is not one it was made for | Stellaris updated, or you play a beta or an older version. | See *Your Stellaris version is not supported?* below. |
 | the game's code is not the code it was made for | Something changed the game's code: often another engine fix that also ships a `winmm.dll`, or a damaged game install. | Remove the other tool, or verify the game files in Steam. If it stays, report it. |
 | not every part of it could start, so none of it runs | One feature could not install, so all stayed off. | Report it, with `stellaris_mt.log`. |
 | it is for single-player games only | The game started in a multiplayer session. | Nothing: it is single-player only. |
@@ -77,19 +77,35 @@ Click OK and play: the game is plain Stellaris for that session. What each reaso
 
 ## Reporting a problem
 
-Open an issue on the project's [GitHub Issues](https://github.com/VFacure/Stellaris-Multithreading/issues) page
-and attach:
+Open a [Bug or crash](https://github.com/VFacure/Stellaris-Multithreading/issues/new?template=bug_report.yml) issue on the project's [GitHub Issues](https://github.com/VFacure/Stellaris-Multithreading/issues) page and attach:
 
 1. `stellaris_mt.log` from your Stellaris folder;
-2. the warning's text, if one appeared;
-3. your game version (shown on the main menu);
-4. whether you play with mods, and which (or say "no mods").
+2. `stellaris_mt_start.txt` from the same folder (the extension writes it at every launch);
+3. the warning's text, if one appeared;
+4. your game version (shown on the main menu);
+5. whether you play with mods, and which (or say "no mods").
 
 If the game crashed, add `stellaris_mt_crash.log` and any `stellaris_mt_*.dmp` file from the same folder, the newest
 folder in `Documents\Paradox Interactive\Stellaris\crashes\` and `Documents\Paradox Interactive\Stellaris\logs\error.log`,
 and say roughly what was happening. A `.dmp` file holds part of the game's memory at that moment, so attach it only to
 your issue. One test helps more than anything else: does it also crash without the extension? Move `winmm.dll` out of
 the folder and try again.
+
+## Your Stellaris version is not supported?
+
+When Stellaris updates, the warning says *this version of the game is not one it was made for*, and the game runs
+without the extension until a release covers the new version.
+
+- **Tell us.** Open an [Unsupported Stellaris version](https://github.com/VFacure/Stellaris-Multithreading/issues/new?template=unsupported_version.yml) issue and attach `stellaris_mt_start.txt` from
+  your Stellaris folder. The extension writes that file at every launch; it names your game version and the
+  executable's hash.
+- **Or port it yourself.** Anyone can port the extension to their own Stellaris version and open a pull request, by
+  hand or with a coding agent. The project is at https://github.com/VFacure/Stellaris-Multithreading.
+  - [CONTRIBUTING.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/CONTRIBUTING.md) shows how, and has a prompt to give your agent.
+  - [docs/PORTING_FOR_AGENTS.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/PORTING_FOR_AGENTS.md) is the brief the agent reads first.
+
+We verify every port on that game version ourselves before it joins a stable release; the next stable release then
+covers it.
 
 ## What you might notice
 

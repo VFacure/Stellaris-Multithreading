@@ -1,8 +1,10 @@
 # Porting brief for coding agents
 
+The project: https://github.com/VFacure/Stellaris-Multithreading. If you were handed only this page, clone it first.
+
 You are porting Stellaris Multithreading to a Stellaris executable it does not support yet, for a person who wants to
 open a pull request with the result. Read this whole page before you run anything. Then follow
-[`NEW_GAME_BUILD.md`](NEW_GAME_BUILD.md) (the order of work) and [`UPDATING.md`](UPDATING.md) (each step's detail).
+[`NEW_GAME_BUILD.md`](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/NEW_GAME_BUILD.md) (the order of work) and [`UPDATING.md`](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/UPDATING.md) (each step's detail).
 Those two pages are the method. This page is the rules and the proof.
 
 ## What the project is
@@ -47,16 +49,16 @@ the extension touches in the new executable, proves each patch is still exact th
 
 ## The steps
 
-Run each from the repository root, in PowerShell 7. The commands are in [`UPDATING.md`](UPDATING.md).
+Run each from the repository root, in PowerShell 7. The commands are in [`UPDATING.md`](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/UPDATING.md).
 
 1. **Set up:** `tools\bootstrap.ps1` (the compiler and a Python environment, inside the repository).
 2. **Triage:** `tools\port_triage.py --new-exe <path>`. It writes nothing, and tells you how big the port is.
 3. **Get the previous executable**, the newest build in `research\builds\`. The ways to get it are in
-   [`UPDATING.md`, step 2](UPDATING.md#2-get-both-executables). Check its SHA-256 against that build's manifest.
+   [`UPDATING.md`, step 2](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/UPDATING.md#2-get-both-executables). Check its SHA-256 against that build's manifest.
 4. **Port:** `tools\port_new_build.py ... --checks --fixtures`
-   ([`UPDATING.md`, step 3](UPDATING.md#3-port-in-one-command)). It writes the draft manifest and `port_report.md`.
+   ([`UPDATING.md`, step 3](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/UPDATING.md#3-port-in-one-command)). It writes the draft manifest and `port_report.md`.
 5. **Review** every row of `port_report.md` that is not `unique`
-   ([`UPDATING.md`, step 4](UPDATING.md#4-review-the-report)):
+   ([`UPDATING.md`, step 4](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/UPDATING.md#4-review-the-report)):
    - read the routine's diff in `research\private\<new id>\routine_diffs.md`;
    - run the feature's own tool in check mode, then write mode;
    - record the decision in `research\builds\<new id>\review.json`, then run step 4 again.
@@ -67,10 +69,10 @@ Run each from the repository root, in PowerShell 7. The commands are in [`UPDATI
    - copy the new `stellaris.exe`, unchanged, into `research\private\<new id>\exe\` (git ignores it): the suite's
      whole-start test maps it;
    - run `tools\test.ps1` for the new build only, with its fixtures
-     ([`UPDATING.md`, step 5](UPDATING.md#5-build-and-test)). The maintainers run the other builds;
+     ([`UPDATING.md`, step 5](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/UPDATING.md#5-build-and-test)). The maintainers run the other builds;
    - add the build's `stable` list to its manifest (the previous build's list, less any feature left off), then
      regenerate and build again.
-7. **The person's in-game test** ([`UPDATING.md`, step 6](UPDATING.md#6-test-in-the-game)). They copy the three files
+7. **The person's in-game test** ([`UPDATING.md`, step 6](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/UPDATING.md#6-test-in-the-game)). They copy the three files
    from the build folder beside their `stellaris.exe`, load a copy of a save, and let a few game months pass. Then they
    save and load that save again, and give you `stellaris_mt.log` and `stellaris_mt_start.txt` from the game folder.
 8. **Write `research\builds\<new id>\RECOVERY.md`**: what changed, what you reviewed, and what you left off and why. The

@@ -1,11 +1,13 @@
 # Contributing
 
+The project: https://github.com/VFacure/Stellaris-Multithreading
+
 The contribution we need most is a **port**: Stellaris Multithreading working on a Stellaris version it does not
 support yet. Every Stellaris update changes the game's executable, and the extension switches itself off on an
 executable it does not know. A port is mostly one command and a careful review, and a coding agent can do most of it
 for you.
 
-Bug reports are welcome too: see [Reporting a problem](README.md#reporting-a-problem) and the issue forms. Feature work
+Bug reports are welcome too: see [Reporting a problem](https://github.com/VFacure/Stellaris-Multithreading/blob/main/README.md#reporting-a-problem) and the issue forms. Feature work
 is closed for now (1.4.9 is the stable version), so please open an issue before writing other code.
 
 ## First, tell us
@@ -19,10 +21,10 @@ porting your version, and the file lets us check your executable against ours.
 
 ### With your coding agent
 
-Clone your fork, open it in your agent (Claude Code, Codex or any other that can run commands on your PC), and give it
-this:
+Fork the project on GitHub, clone your fork, open it in your agent (Claude Code, Codex or any other that can run
+commands on your PC), and give it this:
 
-> Read `docs/PORTING_FOR_AGENTS.md` and follow it to port this repository to my Stellaris executable at
+> Read `docs/PORTING_FOR_AGENTS.md` (https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/PORTING_FOR_AGENTS.md) and follow it to port this repository to my Stellaris executable at
 > `<path to stellaris.exe>`. Do not start the game: ask me when the in-game test is due. Stop and ask me before you
 > leave a feature off or change any source file.
 
@@ -32,8 +34,8 @@ files.
 
 ### By hand
 
-Follow [`docs/NEW_GAME_BUILD.md`](docs/NEW_GAME_BUILD.md), the order of work, with
-[`docs/UPDATING.md`](docs/UPDATING.md) for each step's commands. In short:
+Follow [`docs/NEW_GAME_BUILD.md`](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/NEW_GAME_BUILD.md), the order of work, with
+[`docs/UPDATING.md`](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/UPDATING.md) for each step's commands. In short:
 
 1. Set up once: Windows 10 or 11, Git, Python 3.11 or later, PowerShell 7, Stellaris from Steam, then
    `tools\bootstrap.ps1`.

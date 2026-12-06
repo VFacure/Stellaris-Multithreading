@@ -141,8 +141,8 @@ runs without the extension until a release covers the new version.
 - **Tell us.** Open an [Unsupported Stellaris version](https://github.com/VFacure/Stellaris-Multithreading/issues/new?template=unsupported_version.yml) issue and attach `stellaris_mt_start.txt` from your
   Stellaris folder. The extension writes that file at every launch; it names your game version and the executable's
   hash.
-- **Or port it yourself.** [CONTRIBUTING.md](CONTRIBUTING.md) shows how to port it and open a pull request, by hand or
-  by handing [docs/PORTING_FOR_AGENTS.md](docs/PORTING_FOR_AGENTS.md) to your coding agent.
+- **Or port it yourself.** [CONTRIBUTING.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/CONTRIBUTING.md) shows how to port it and open a pull request, by hand or
+  by handing [docs/PORTING_FOR_AGENTS.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/PORTING_FOR_AGENTS.md) to your coding agent.
 
 We verify every port on that game version ourselves before it joins a stable release.
 
