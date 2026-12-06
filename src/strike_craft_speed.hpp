@@ -47,6 +47,10 @@
 // whether the craft is in one of those cases (idle), in range (busy), or neither can be decided (unknown):
 //   head  (manager, the loop's head)  an idle craft's new speed is stored and the loop goes on to the next craft: no
 //                                     lookup, no flag test, no update
+//   whole (manager, the prepare run)  a pass whose craft are all idle: every new speed is stored in one loop and the
+//                                     manager goes on at its epilogue, without the run at the head for each craft.
+//                                     With no craft acting and none removed, the stores are the loop's only effect,
+//                                     each to its own craft, so their order does not matter
 //
 // What makes a decision equal to the engine's update:
 //   - the decision runs the update's own reads and arithmetic, and the two routines the update calls on that path, the
@@ -150,6 +154,7 @@ enum class StrikeCraftVerdict : std::uint32_t { unknown = 0, idle = 1, busy = 2 
 struct StrikeCraftSkipTotals {
     std::uint64_t skipped = 0;           // craft whose lookup, flag tests and update the loop skipped
     std::uint64_t passes = 0;            // passes whose craft the workers decided
+    std::uint64_t whole_passes = 0;      // passes whose craft were all idle: the loop skipped whole
     std::uint64_t idle_checked = 0;      // engine-checked: idle craft whose update did what the decision said
     std::uint64_t busy_checked = 0;      // engine-checked: busy craft whose update did what the decision said
     std::uint64_t after_engine = 0;      // craft met after the pass's first update or removal by the engine

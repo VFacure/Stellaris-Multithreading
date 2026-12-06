@@ -303,6 +303,9 @@ needs `strike_craft_speed`: it is a second use of the same pass.
     these forms (4.6.1 `0x1c8a60`, the thunk `0xdac9bc`, `0x1ca1c0`, `0x1ca220`). Other code makes the craft unknown.
 - **The skip.** A run at the loop's head (`+0x75`) stores an idle craft's new speed and goes on to the loop's step
   (`+0x27b`): no lookup, no flag test, no update.
+- **The whole pass.** When the workers find every craft of a pass idle, the prepare run stores every new speed in one
+  loop and goes on at the manager's epilogue: no run at the head for each craft. No craft acts and none is removed,
+  so the stores are the loop's only effect, each to its own craft, and their order does not matter.
 - **The rule.** From the first craft of a pass that the engine updates or removes, the rest of the pass is the
   engine's. Until then the main thread has written nothing since the workers read except the new speeds of the craft
   skipped before, and each is read only by its own craft's decision. So unproven code, a hit and a removal can never
@@ -310,14 +313,18 @@ needs `strike_craft_speed`: it is a second use of the same pass.
 - **The check against the engine.** On engine-checked passes (the pilot's: the first 64, then one in 64) nothing is
   skipped. While the pass is live, each decided craft's update is watched: it must store the decided speed, and reach
   the hit exactly when the decision said busy. A difference stops the skipping for the session, with a log line.
-- **What the log shows.** The activity line counts the craft skipped, the engine-checked updates that matched, and the
-  craft declined: after the pass's first engine update, in range, or undecided.
+- **What the log shows.** The activity line counts the craft skipped, the passes skipped whole, the engine-checked
+  updates that matched, and the craft declined: after the pass's first engine update, in range, or undecided.
 - **Proof.** `tests/strike_craft_speed_test.cpp` places the forms in its fake image and runs the engine's manager
   and update over a world whose getters and targets are those forms: passes equal the engine alone with skipping,
   every pass engine-checked, and unproven targets whose validity writes another craft's speed; in the plain world,
-  whose code is the test's own, nothing is skipped.
-- **Gain.** For its bench. The skip removes the loop's three memory waits and the update for an idle craft, and adds
-  a sequential read of the decisions and a store when the speed changes.
+  whose code is the test's own, nothing is skipped. In a calm world, where no craft dies, returns or arrives, passes
+  whose craft are all idle are skipped whole and the others go craft by craft.
+- **Gain.** Run J (1.4.5, `research/private/bench/RUNS.md`): 11.7 million craft skipped per 30 days, none declined in
+  most windows and none differed, yet the micro update moved only 0.9 ms a day against run K. For each craft the run
+  at the head saves and restores every register and calls a handler, which costs about what a skipped craft saved.
+  In the busiest window every pass was idle as a whole, so the whole-pass skip removes that cost there; its bench is
+  still to run.
 
 ## The offloads to take next, ranked
 

@@ -27,6 +27,8 @@
 //   - with every pass engine-checked: nothing skipped, each decided update compared with its decision;
 //   - with a few targets whose validity is the test's own code, which writes the speed of another craft in the list:
 //     the first such update ends the pass's skipping, so no craft is skipped on a stale decision;
+//   - a calm world, where no craft dies, returns or arrives: a pass whose craft are all idle is skipped whole, and
+//     with every pass engine-checked none is;
 //   - with too few craft for a fork.
 // Usage: strike_craft_speed_test.exe <build-id> <strike_craft_speed.bin> <strike_craft_skip.bin>
 #define WIN32_LEAN_AND_MEAN
@@ -163,6 +165,7 @@ static bool sabotage = false;
 static bool form_world = false;                               // getters and targets are code forms strike_craft_skip decides
 static bool unproven_targets = false;                         // in the form world, every eighth target is the test's code
 static bool skip_sabotage = false;                            // that code writes the speed of another craft in the list
+static bool calm = false;                                     // between passes no craft dies, returns or arrives
 static bool harsh = true;                                     // a changed ship may keep its container, with other values
 static std::uint64_t hits = 0;                                // craft that were in range of their target
 static std::uint64_t events = 0;                              // counts the stubs' world changes, the same in every run
@@ -365,9 +368,9 @@ static void between_passes(int pass) {
         // target at full speed, so most passes meet a hit or a removal somewhere along the loop, and some meet none.
         if (get<std::int64_t>(craft + craft_speed) == 0) put<std::int64_t>(craft + 0x30, get<std::int64_t>(craft + 0x30) + 500000000);
         const std::int64_t roll = pick(0, 8999);
-        if (roll < 1) craft[craft_dead] = 1;
-        else if (roll < 2) craft[craft_returned] = 1;
-        else if (roll < 4 && get<std::uint32_t>(craft + 0x9c) < target_count) {
+        if (!calm && roll < 1) craft[craft_dead] = 1;
+        else if (!calm && roll < 2) craft[craft_returned] = 1;
+        else if (!calm && roll < 4 && get<std::uint32_t>(craft + 0x9c) < target_count) {
             const unsigned char* target = targets[get<std::uint32_t>(craft + 0x9c)];
             put<std::int64_t>(craft + 0x30, get<std::int64_t>(target + target_position + 8) + pick(-100000, 100000));
             put<std::int64_t>(craft + 0x38, get<std::int64_t>(target + target_position + 0x10) + pick(-100000, 100000));
@@ -573,6 +576,9 @@ int main(int argc, char** argv) {
     unproven_targets = skip_sabotage = true;
     const std::vector<std::uint64_t> engine_unproven = run_passes(seed, crafts, passes);
     unproven_targets = skip_sabotage = false;
+    calm = true;
+    const std::vector<std::uint64_t> engine_calm = run_passes(seed, crafts, passes);
+    calm = false;
     form_world = false;
     check(engine_unproven != engine_form, "the unproven targets' writes change the engine's own passes");
 
@@ -700,6 +706,23 @@ int main(int argc, char** argv) {
     check(k.skipped > 0 && k.unknown > 0 && k.after_engine > k.skipped && k.mismatches == 0,
           "craft before a pass's first unproven target are skipped, and the rest of the pass is the engine's");
     unproven_targets = skip_sabotage = false;
+
+    // A calm world, where no craft dies, returns or arrives between passes: a pass whose craft are all idle is skipped
+    // whole, its new speeds stored in one loop; a pass with a craft in range goes craft by craft.
+    calm = true;
+    smt::reset_strike_craft_speed_for_tests(0, 0, false);
+    same(engine_calm, run_passes(seed, crafts, passes), "the skip in a calm world");
+    k = smt::strike_craft_skip_totals();
+    check(k.mismatches == 0 && smt::strike_craft_skip_active(), "nothing differed in the calm world");
+    check(k.whole_passes > 0 && k.whole_passes < k.passes, "passes whose craft are all idle are skipped whole, the others are not");
+    std::printf("calm world: %llu of %llu passes skipped whole, %llu craft skipped\n", static_cast<unsigned long long>(k.whole_passes),
+                static_cast<unsigned long long>(k.passes), static_cast<unsigned long long>(k.skipped));
+    smt::reset_strike_craft_speed_for_tests(1u << 30, 0, false);
+    same(engine_calm, run_passes(seed, crafts, passes), "the skip engine-checked in a calm world");
+    k = smt::strike_craft_skip_totals();
+    check(k.mismatches == 0 && smt::strike_craft_skip_active(), "every decision equals the engine's update in the calm world");
+    check(k.whole_passes == 0 && k.skipped == 0 && k.idle_checked > 0, "an engine-checked pass is never skipped whole");
+    calm = false;
     form_world = false;
 
     // Too few craft: the pass is the engine's, and nothing is decided.

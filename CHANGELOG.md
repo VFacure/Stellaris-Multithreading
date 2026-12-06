@@ -64,6 +64,12 @@ All three are exact: the numbers are the engine's.
   them, let the engine run every update and compare. It needs `strike_craft_speed` and starts off until its first
   bench; `strike_craft_skip = on` under `[features]` turns it on.
 
+- **A pass of strike craft that all have nothing to do is skipped whole.** On its bench the skip took 11.7 million craft a
+  month with none differing, but saved under 1 ms a day: the check at the head of the loop, made for each craft,
+  cost about what a skipped craft saved. When every craft of a pass has nothing to do, as in most passes of that
+  bench, their new speeds are now stored in one short loop and the manager's loop is not entered at all. Still off
+  by default until its bench.
+
 - **The micro update's two fleet loops ask for each fleet's memory ahead (`fleet_prefetch`, off by default).** Ten
   times a game day, the movement loop and the loop that steps every fleet visit each of the 2,634 fleets of the
   canon late-game save in turn on the main thread, and mostly wait for its memory: about 5 ms of the day in the

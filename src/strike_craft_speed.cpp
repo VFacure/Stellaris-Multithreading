@@ -180,13 +180,14 @@ std::vector<Decision> decisions;
 struct SkipPass {
     bool live = false;                          // every craft of the pass so far was skipped, or idle and engine-checked
     std::size_t count = 0;                      // the decisions the workers made
+    std::size_t idle = 0;                       // of them, idle
     // Engine-checked: the craft whose update the engine is running, what its decision expects, and what was seen.
     const Decision* expected = nullptr;
     bool speed_seen = false, hit_seen = false;
 };
 SkipPass skip_pass;
-std::atomic<std::uint64_t> skipped{0}, skip_passes{0}, idle_checked{0}, busy_checked{0}, after_engine{0}, busy_craft{0},
-    unknown_craft{0}, skip_mismatches{0};
+std::atomic<std::uint64_t> skipped{0}, skip_passes{0}, whole_passes{0}, idle_checked{0}, busy_checked{0}, after_engine{0},
+    busy_craft{0}, unknown_craft{0}, skip_mismatches{0};
 
 // What the workers read of the pass, fixed before they start.
 struct PassInput {
@@ -256,6 +257,7 @@ void keep_speed(void*, std::size_t index, const void* result) {
     const std::uint32_t slot = in.id & slot_mask;
     if (in.valid && slot < table.size()) table[slot] = {in.id, pass.number, in.container, in.type, in.speed};
     if (index < decisions.size()) decisions[index] = {in.id, in.verdict, in.craft, in.new_speed};
+    if (in.verdict == StrikeCraftVerdict::idle) ++skip_pass.idle;
 }
 
 void begin_pass(const unsigned char* manager, std::int32_t crafts) noexcept {
@@ -390,7 +392,25 @@ void head_run(MidContext& c) noexcept {
     c.continuation = 1;
 }
 
-// prepare: `mov esi,[rbp+count] ; sub esi,1 ; mov [rsp+spill],esi ; js exit`, then the offloaded pass.
+// The whole pass idle, on a pass that is not engine-checked: every update would store its craft's new speed and
+// return, and no craft would be removed, so the loop's only effect is those stores, each to its own craft, in any
+// order. They are made here, in one loop, and the manager goes on at its epilogue. True when the pass was skipped.
+bool skip_whole_pass() noexcept {
+    if (!skip_pass.live || pass.engine_checked || skip_pass.idle != skip_pass.count ||
+        !skip_on.load(std::memory_order_relaxed) || site.state() != OffloadState::active)
+        return false;
+    for (std::size_t i = 0; i < skip_pass.count; ++i) {
+        unsigned char* speed = const_cast<unsigned char*>(decisions[i].craft) + craft_speed;
+        if (load<std::int64_t>(speed) != decisions[i].new_speed) store<std::int64_t>(speed, decisions[i].new_speed);
+    }
+    skipped.fetch_add(skip_pass.count, std::memory_order_relaxed);
+    count(whole_passes);
+    skip_pass.live = false;
+    return true;
+}
+
+// prepare: `mov esi,[rbp+count] ; sub esi,1 ; mov [rsp+spill],esi ; js exit`, then the offloaded pass. Continuation 0
+// is the loop, 1 the exit; a pass the skip took whole goes to the exit too.
 void prepare_run(MidContext& c) noexcept {
     const auto* manager = reinterpret_cast<const unsigned char*>(c.gpr[MidContext::rbp]);
     const std::int32_t crafts = load<std::int32_t>(manager + manager_count);
@@ -400,7 +420,7 @@ void prepare_run(MidContext& c) noexcept {
     pass.active = false;
     if (last < 0) { c.continuation = 1; return; }
     begin_pass(manager, crafts);
-    c.continuation = 0;
+    c.continuation = skip_whole_pass() ? 1 : 0;
 }
 
 // end: `mov rbx,[rsp+spill]`; the pass is over.
@@ -506,12 +526,12 @@ ActivityCounter strike_activity{"strike_craft_speed", Feature2::strike_craft_spe
 
 void read_skip_activity(std::uint64_t (&out)[activity_slots]) noexcept {
     const StrikeCraftSkipTotals t = strike_craft_skip_totals();
-    out[0] = t.skipped; out[1] = t.passes; out[2] = t.idle_checked; out[3] = t.busy_checked; out[4] = t.after_engine;
+    out[0] = t.skipped; out[1] = t.whole_passes; out[2] = t.idle_checked; out[3] = t.busy_checked; out[4] = t.after_engine;
     out[5] = t.busy; out[6] = t.unknown; out[7] = t.mismatches;
 }
 ActivityCounter skip_activity{"strike_craft_skip", Feature2::strike_craft_skip,
                               {{activity_work, "craft skipped (lookup, flags and update)"},
-                               {activity_other, "passes decided on the workers"},
+                               {activity_other, "passes skipped whole (every craft idle)"},
                                {activity_other, "engine-checked: idle updates as decided"},
                                {activity_other, "engine-checked: busy updates as decided"},
                                {activity_declined, "after the pass's first engine update"},
@@ -605,8 +625,8 @@ void reset_strike_craft_speed_for_tests(std::uint32_t first, std::uint32_t every
         counter->store(0);
     skip_pass = SkipPass{};
     skip_on.store(skip_configured);
-    for (auto* counter : {&skipped, &skip_passes, &idle_checked, &busy_checked, &after_engine, &busy_craft, &unknown_craft,
-                          &skip_mismatches})
+    for (auto* counter : {&skipped, &skip_passes, &whole_passes, &idle_checked, &busy_checked, &after_engine, &busy_craft,
+                          &unknown_craft, &skip_mismatches})
         counter->store(0);
 }
 
@@ -644,7 +664,8 @@ std::size_t strike_craft_skip_specs(unsigned char* base, const StrikeCraftSkipLa
 
 StrikeCraftSkipTotals strike_craft_skip_totals() noexcept {
     StrikeCraftSkipTotals t;
-    t.skipped = skipped.load(); t.passes = skip_passes.load(); t.idle_checked = idle_checked.load();
+    t.skipped = skipped.load(); t.passes = skip_passes.load(); t.whole_passes = whole_passes.load();
+    t.idle_checked = idle_checked.load();
     t.busy_checked = busy_checked.load(); t.after_engine = after_engine.load(); t.busy = busy_craft.load();
     t.unknown = unknown_craft.load(); t.mismatches = skip_mismatches.load();
     return t;
