@@ -2621,6 +2621,82 @@ def trace_body(build, target, dependencies):
     return matches[0]
 
 
+# What load() below asks of a manifest whose features are not all qualified, as data, for trim(): a port that leaves
+# features off must also leave off what needs them. tests/test_trim_manifest.py holds these tables to load(): on every
+# reviewed manifest, with any one feature (and with every owner of a section) left off, trim() gives a manifest load()
+# and adapter_header() accept, and it leaves off nothing load() would have taken.
+# A section load() refuses unless one of these features is qualified (its own feature, for the sections in the tuple).
+SECTION_OWNERS = dict({s: (s,) for s in (
+    'render_cap', 'research_cadence', 'country_write_watch', 'combat_skip_empty', 'fleet_power_cache',
+    'fleet_upgrade_cache', 'fleet_reinforce_throttle', 'cursor_path_cache', 'tooltip_cache', 'mega_afford_cache',
+    'tick_batch', 'modifier_cascade_gate', 'colony_monthly_batch', 'logistics_class_cache', 'ai_weight_cache',
+    'pulse_spread', 'ai_threat_day_cache', 'galaxy_offscreen_skip', 'scripted_trigger_cache', 'ai_decisions_weekly',
+    'engine_task_threads', 'mega_scores', 'component_weights', 'pass_grain', 'spam_guard', 'fleet_ceiling',
+    'fleet_hibernate', 'script_watch', 'map_end_guard', 'isqrt_exact', 'resource_table_memo', 'strike_craft_speed',
+    'strike_craft_skip', 'strike_angle_wrap', 'fixed_sine', 'ship_step_skip', 'tech_scan', 'aura_apply_skip',
+    'hangar_refill', 'fleet_prefetch', 'combat_map_lean', 'daily_ship_prefetch', 'strike_craft_prefetch',
+    'micro_prefetch', 'planet_icon_resources', 'asset_read_ahead', 'modifier_scan', 'mimalloc_heap', 'weekly_jobs',
+    'fleet_trace')},
+    trace=('task_trace',), defines=('define_tuning',), code_patches=CODE_PATCH_FEATURES, save_writer=('save_fast_writer',),
+    save_format=('save_fast_format',), ship_daily=('ship_exp_idle', 'ai_ship_regen_weekly'), flag_scan=('flag_simd',),
+    ai_update_caches=('rule_cache',), ai_build_plan=AI_BUILD_PLAN_FEATURES, numeric_fixes=('numeric_resource_amount',),
+    save_sections=SAVE_SECTION_FEATURES, path_cache=PATH_CACHE_FEATURES)
+# A section load() refuses unless every group has a qualified feature, whatever reads it.
+SECTION_NEEDS = dict(game_epoch=[('weekly_ai',)], save_sections=[('save_fast_writer',)])
+# A qualified feature load() refuses unless every group has a qualified feature.
+_SHIP_DAILY = ('ship_exp_idle', 'ai_ship_regen_weekly')
+FEATURE_NEEDS = dict({f: [('weekly_ai',)] for f in (
+    'research_cadence', 'country_write_watch', 'fleet_power_cache', 'fleet_upgrade_cache', 'tooltip_cache',
+    'cursor_path_cache', 'ship_exp_idle', 'ai_ship_regen_weekly', 'ai_weight_cache',
+    'pulse_spread', 'ai_threat_day_cache', 'ai_decisions_weekly', 'spam_guard', 'fleet_ceiling', 'ai_unmet_monthly')
+    + PATH_CACHE_FEATURES + AI_MID_FEATURES},
+    # The logistics kernel is fleet trace task 114, checked against the fleet_trace section.
+    logistics_class_cache=[('weekly_ai',), ('fleet_trace',)],
+    path_keep_days=[('path_day_cache',)], rule_cache=[('ai_weight_cache',)], scripted_trigger_cache=[('ai_weight_cache',)],
+    fleet_hibernate=[('weekly_ai',), _SHIP_DAILY], strike_craft_skip=[('strike_craft_speed',)],
+    freed_block_guard=[('mimalloc_heap',)], save_split=[('save_fast_writer',)],
+    war_front_cadence=[('weekly_ai',), ('logistics_class_cache',), _SHIP_DAILY],
+    modifier_coalesce=[('modifier_cascade_gate',), ('weekly_ai',)], hangar_refill=[('ship_step_skip',)],
+    combat_map_lean=[('combat_skip_empty',)],
+    daily_ship_prefetch=[('fleet_hibernate',), ('ai_ship_regen_weekly',), ('weekly_ai',)])
+
+
+def trim(manifest):
+    """Leave off, in place, what load() refuses beside the features a manifest leaves off: every qualified feature that
+    needs one left off (FEATURE_NEEDS) is disabled with the reason, every section no qualified feature keeps
+    (SECTION_OWNERS, SECTION_NEEDS) is removed, and the `stable` list keeps only qualified features. Returns
+    ({feature: reason}, [section]) for what it left off."""
+    features = manifest['features']
+
+    def on(name):
+        return features[name]['state'] in QUALIFIED
+    disabled, dropped = {}, []
+    changed = True
+    while changed:
+        changed = False
+        for name in FEATURES:
+            missing = next((group for group in FEATURE_NEEDS.get(name, ()) if not any(on(g) for g in group)), None)
+            if on(name) and missing:
+                features[name]['state'] = 'disabled'
+                disabled[name] = f'needs {" or ".join(missing)}, which this build leaves off'
+                changed = True
+        for section in list(manifest):
+            owners = SECTION_OWNERS.get(section)
+            if (owners is not None and not any(on(f) for f in owners)) or \
+                    any(not any(on(g) for g in group) for group in SECTION_NEEDS.get(section, ())):
+                del manifest[section]
+                dropped.append(section)
+                changed = True
+        # A code patch names its own feature, and load() refuses one whose feature is not qualified.
+        patches = manifest.get('code_patches', [])
+        if any(not on(p['feature']) for p in patches):
+            manifest['code_patches'] = [p for p in patches if on(p['feature'])]
+            changed = True
+    if 'stable' in manifest:
+        manifest['stable']['features'] = [n for n in manifest['stable']['features'] if on(n)]
+    return disabled, dropped
+
+
 def load(path):
     manifest = json.loads(path.read_text(encoding='utf-8'))
     build = manifest['build_id']
@@ -2949,6 +3025,9 @@ def load(path):
         check_path_cache(build, manifest['path_cache'], mask)
     elif 'path_cache' in manifest:
         raise SystemExit(f'{build}: path cache data present while neither feature is qualified')
+    # check_path_cache checks it too, but only runs while a path cache feature is qualified.
+    if mask & FEATURES['path_keep_days'] and not mask & FEATURES['path_day_cache']:
+        raise SystemExit(f'{build}.path_keep_days: needs path_day_cache qualified (it extends its key)')
     # War fronts read the ship daily layout's fleet fields and the logistics layout's system chain, for the weekly gates.
     front_needs = FEATURES['weekly_ai'] | FEATURES['logistics_class_cache']
     if mask & FEATURES['war_front_cadence'] and ((mask & front_needs) != front_needs or

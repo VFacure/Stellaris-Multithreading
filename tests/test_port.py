@@ -61,6 +61,12 @@ def check(build, exe, mode, label):
         folder = Path(work) / build
         ported = json.loads((folder / 'manifest.json').read_text(encoding='utf-8'))
         report = (folder / 'PORT_REPORT.md').read_text(encoding='utf-8')
+        if not (Path(work) / f'{build}.private' / 'draft_manifest.json').exists():
+            fail('the port wrote no draft for review')
+        import port
+        refused = port.generator_check(folder / 'manifest.json')
+        if refused:
+            fail(f'the adapter generator refuses the port\'s manifest: {refused}')
         copied = [p for p in Path(work).rglob('*') if p.suffix.lower() == '.exe']
         if copied:
             fail(f'the port copied an executable: {copied[0]}')
@@ -86,8 +92,24 @@ def check(build, exe, mode, label):
         else:
             out[path] = node
         return out
+    qualified = [n for n, e in ported['features'].items() if e['state'] in gba.QUALIFIED]
+
+    def kept(section):
+        """Whether the generator keeps the section with the port's features (gba.trim's rules)."""
+        owners = gba.SECTION_OWNERS.get(section)
+        return (owners is None or any(o in qualified for o in owners)) and \
+            all(any(g in qualified for g in group) for group in gba.SECTION_NEEDS.get(section, ()))
+    # Only facts about this build: every section a qualified feature reads, no other.
+    readers = {s for n in qualified for s in ([n] if n in reviewed else []) + port_new_build.FEATURE_SECTIONS.get(n, [])}
+    _, _, plan = port.newest_with_plan()
+    readers |= {p.split('.')[0].split('[')[0] for n in qualified for p, _ in plan.rows.get(n, {}).get('addresses', [])}
+    unread = [s for s in ported if s not in port.CORE and s not in readers]
+    if unread:
+        fail(f'the manifest holds sections no qualified feature reads: {unread[:5]}')
     for name in names + others:
         for s in dict.fromkeys(([name] if name in reviewed else []) + port_new_build.FEATURE_SECTIONS.get(name, [])):
+            if s != 'routines' and s not in ported and not kept(s):
+                continue  # read by the feature's tool, refused by the generator without its own feature: left out
             parts = [(f'routines.{r}', ported['routines'].get(r), reviewed['routines'].get(r)) for r in gba.NEEDS.get(name, [])] \
                 if s == 'routines' else [(s, ported.get(s), reviewed.get(s))]
             for label_, a, b in parts:
@@ -117,7 +139,7 @@ def check(build, exe, mode, label):
     if missing:
         fail(f'stable features neither ported nor listed for review: {missing[:5]}')
     print(f'{build} treated as new, {label}: {len(names)} of {len(stable)} stable features ported'
-          + (f' and {len(others)} others' if others else '') + ', their adapter the reviewed one line for line; '
+          + (f' and {len(others)} other{"s" if len(others) != 1 else ""}' if others else '') + ', their adapter the reviewed one line for line; '
           f'{len(stable) - len(names)} listed for review; nothing written in the repository, no executable copied')
 
 

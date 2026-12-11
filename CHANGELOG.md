@@ -33,6 +33,14 @@ of features is unchanged.
   fixtures, and lists every other feature in `PORT_REPORT.md` as NEEDS REVIEW, with the routine, the first changed
   offset and the old and new code side by side. It never copies the executable and writes nothing outside the
   repository.
+  - A feature it cannot port is left off with every feature that needs it, and the manifest keeps only the
+    sections the remaining features read (the adapter generator's own rules, `trim` in
+    `tools\generate_build_adapters.py`), so a partial port still ends with adapters and fixtures; the whole draft
+    is kept in `research\private\<id>\draft_manifest.json` for the review.
+  - It applies the build's `review.json` and can be run again after each review decision.
+- **The suite's whole-start test needs no private files.** `smt_settings <id> <file> --bench` writes the
+  benchmark's settings (the release set and the features held back for evidence or profiling) for any build, and
+  the test starts them from there, so a contributor's suite runs it too.
 - **One stable package for every supported build.** `tools\package_release.ps1 -Stable` makes one set of files for
   every game build with a stable set (Stellaris 4.6.1 and 4.6.0 today), read from the build adapters; the extension
   tells the builds apart by the game's SHA-256. It packages only a DLL that passed the suite on each of them, and the

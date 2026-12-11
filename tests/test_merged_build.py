@@ -4,7 +4,8 @@ Usage: test_merged_build.py BUILD_DIRECTORY
 
 - smt_settings writes, for 4.6.0, exactly the release defaults derived here from the manifest alone: every qualified
   feature named, every one on except the observers, and the injector-only write watch not named. The build folder's
-  stellaris_mt.ini is that file, byte for byte. Usage errors and unknown builds are refused.
+  stellaris_mt.ini is that file, byte for byte. With --bench it turns on the features waiting for evidence and the
+  subsystem clock too, as the whole-start test needs. Usage errors and unknown builds are refused.
 - smt_inject accepts `defaults` in place of the mask and refuses a misspelling, and `defaults` with a watch choice.
 - tools/hook_overlaps.py passes for both reviewed builds, with the release defaults and with every feature on, and
   reports the write watch's heap fence and mimalloc_heap as refused together.
@@ -125,6 +126,18 @@ def main() -> int:
               "smt_settings writes the same file to a path")
         check(subprocess.run([str(settings), RELEASE, str(Path(scratch) / "missing" / "x.ini")],
                              capture_output=True, creationflags=NO_WINDOW).returncode == 4, "an unwritable path is exit 4")
+        # --bench (the suite's whole-start test): the release defaults, the features waiting for evidence and the clock.
+        bench = Path(scratch) / "bench.ini"
+        check(subprocess.run([str(settings), RELEASE, str(bench), "--bench"], creationflags=NO_WINDOW).returncode == 0,
+              "smt_settings --bench exits 0")
+        bench_values = parse_ini(bench.read_text(encoding="ascii"))
+        bench_on = expected_on | (offered & (hook_overlaps.EVIDENCE_GATED | hook_overlaps.PROFILE))
+        check({n for n, on in bench_values.items() if on} == bench_on and set(bench_values) == bench_on,
+              f"--bench turns on the release defaults, the features waiting for evidence and the clock: "
+              f"{sorted({n for n, on in bench_values.items() if on} ^ bench_on)}")
+        check(subprocess.run([str(settings), RELEASE, str(bench), "--every"], capture_output=True,
+                             creationflags=NO_WINDOW).returncode == 2, "another option is a usage error")
+        cases += 2
     check(subprocess.run([str(settings)], capture_output=True, creationflags=NO_WINDOW).returncode == 2, "no build id is a usage error")
     check(subprocess.run([str(settings), "9_9_9_deadbeef"], capture_output=True, creationflags=NO_WINDOW).returncode == 3, "an unknown build is exit 3")
     cases += 4

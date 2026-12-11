@@ -107,6 +107,8 @@ FEATURE_SECTIONS = {
     'component_weights': ['component_weights', 'phase_map', 'ai_weight_cache'],
     'pass_grain': ['pass_grain', 'engine_task_threads'],
     'spam_guard': ['spam_guard', 'weekly_ai', 'game_epoch', 'defines'],
+    # The subsystem clock has no section of its own: its spans go where the phase map says.
+    'phase_clock': ['phase_map'],
 }
 
 # Each feature tool's fixture mode: (tool, convention). `A`: --exe E --fixture <manifest> --output <dir>;
@@ -625,20 +627,22 @@ def get_path(root, path: str):
     return node
 
 
-def apply_review(build_id: str, exe: Path, report: dict) -> None:
+def apply_review(build_id: str, exe: Path, report: dict, folder: Path | None = None, private: Path | None = None) -> None:
     """research/builds/<id>/review.json: the reviewed decisions, applied on top of every draft so a re-run keeps them.
       "set": {path: value}                   a value a person proved (with "why" beside it in "notes")
       "from_discovery": [[report, path, into]] a value a feature tool's discovery mode derived for this build
       "write_tools": [tool]                  feature tools whose --write mode owns their section
       "features": {name: {state, note}}      a feature's reviewed state
-    """
-    path = ROOT / 'research' / 'builds' / build_id / 'review.json'
+    `folder` holds review.json and the manifest it changes (default research/builds/<id>), `private` the discovery
+    reports (default research/private/<id>); tools/port.py passes its own."""
+    folder = folder or ROOT / 'research' / 'builds' / build_id
+    path = folder / 'review.json'
     if not path.exists():
         return
     review = json.loads(path.read_text(encoding='utf-8'))
-    manifest_path = ROOT / 'research' / 'builds' / build_id / 'manifest.json'
+    manifest_path = folder / 'manifest.json'
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-    private = ROOT / 'research' / 'private' / build_id
+    private = private or ROOT / 'research' / 'private' / build_id
     for key, value in review.get('set', {}).items():
         set_path(manifest, key, value)
     for tool, source, into in review.get('from_discovery', []):

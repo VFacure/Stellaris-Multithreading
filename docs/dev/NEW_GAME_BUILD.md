@@ -96,7 +96,11 @@ the draft manifest, `port_report.md`, the routine diffs (private) and the fixtur
 With only the new executable at hand (a contributor's case), `tools/port.py <stellaris.exe>` does steps 3 and 5 in one
 command: self-location ports the stable set from the newest plan, the porter adds the other features when the previous
 executable is given (`--old-exe`) or archived, and `research/builds/<id>/PORT_REPORT.md` lists each feature ported or
-NEEDS REVIEW with its routine and first difference. Step 4 then starts from that report.
+NEEDS REVIEW with its routine and first difference. A feature it cannot port is left off with every feature that needs
+it, and the manifest keeps only the sections the features it keeps read (`trim` in `tools/generate_build_adapters.py`,
+the generator's own rules), so the generator accepts it; the whole draft is `research/private/<id>/draft_manifest.json`.
+It applies `research/builds/<id>/review.json` and can be run again after each decision. Step 4 then starts from that
+report.
 
 ### 4. Review every row that is not `unique`
 

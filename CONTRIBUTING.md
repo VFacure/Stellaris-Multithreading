@@ -42,8 +42,9 @@ for each step's commands. In short:
 3. Port: `tools\port.py <your stellaris.exe>` writes the build's manifest and `PORT_REPORT.md`, the report to attach.
    It needs only your executable; given the previous build's too (`--old-exe`), it also ports the features outside
    the stable set.
-4. Review every feature the report marks NEEDS REVIEW, and record each decision in `review.json`. A feature left off
-   loses its sections from the manifest, and every feature that needs it is left off too.
+4. Review every feature the report marks NEEDS REVIEW, record each decision in `review.json`, and run
+   `tools\port.py` again: it applies `review.json`. A feature left off loses its sections from the manifest, and every
+   feature that needs it is left off too; the porter does both.
 5. Regenerate, build, and run the suite for your build.
 6. Test in the game (your part), then write `RECOVERY.md`.
 

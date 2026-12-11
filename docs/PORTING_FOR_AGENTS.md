@@ -30,8 +30,9 @@ records the proof in `research/builds/<build id>/`. The executable on disk is ne
    new build, leave it off for that build: its state `disabled`, the reason in `review.json`, and it is not in that
    build's `stable` list. Say so in the pull request. A smaller proven set is fine; an unproven feature is not.
    Leaving a feature off also means removing its own sections from the manifest and leaving off every feature that
-   needs it: the adapter generator refuses anything else. It names one at a time (`… present while … is not
-   qualified`, or `<feature>: needs …`); fix that one and run it again.
+   needs it: the adapter generator refuses anything else. `tools\port.py` does both for you, by the generator's own
+   rules. By hand, the generator names one at a time (`… present while … is not qualified`, or `<feature>: needs …`);
+   fix that one and run it again.
 3. **Never commit the game.** No `.exe`, `.dll` or `.bin` file, no extracted bytes or disassembly, nothing under
    `research/private/`, no save. The game belongs to Paradox. The repository holds only what was learned about a build:
    hashes, addresses, offsets and review decisions.
@@ -102,22 +103,31 @@ in their place:
 - It needs only the new executable: without the previous one it ports the stable set by self-location. With the
   previous one (`--old-exe`, or the loader's archived copy) it also ports the other features, and cross-checks every
   stable value.
-- It writes `research\builds\<new id>\manifest.json` (every feature it could not port is disabled, with the reason),
-  `PORT_REPORT.md` beside it (attach it to the pull request), the regenerated adapters, and the fixtures into
-  `research\private\<new id>\`. It never copies the executable, never writes outside the repository, never starts the
+- It writes `research\builds\<new id>\manifest.json`, `PORT_REPORT.md` beside it (attach it to the pull request), the
+  regenerated adapters, the fixtures into `research\private\<new id>\`, and, with the previous executable,
+  `tests\ported_addresses.json`. It never copies the executable, never writes outside the repository, never starts the
   game, and downloads nothing.
-- It exits 0 when every stable feature is ported, 2 when some need review, and 1 on an error. Each feature that needs
-  review is a NEEDS REVIEW row in the report, with the new code beside the reviewed code when the previous executable
-  is at hand. It takes about 5 minutes with the previous executable.
-- It runs the adapter generator last. When the generator refuses (exit 1, `… present while … is not qualified`), a
-  feature the porter left off still has its sections in the manifest, and no adapters or fixtures were written. The
-  porter does not handle that yet: stop, and open the pull request as a draft with `PORT_REPORT.md` and that message.
-- It does not read `review.json`, and once its manifest is in `research\builds\` it takes the build as known and stops.
-  Do not run it again after you start reviewing.
+- A feature it cannot port is left off: `disabled`, with the reason, and out of the `stable` list. So is every feature
+  that needs it or whose tool reads its sections, and the manifest keeps only the sections and routines that the
+  features it keeps read, so the adapter generator accepts it. The report lists what was left off and why. The whole
+  draft, every section before anything is left off, is `research\private\<new id>\draft_manifest.json`: give it to a
+  feature tool as `--manifest` while you review.
+- It reads `research\builds\<new id>\review.json` when there is one, and applies it before anything is left off: a
+  feature the review qualifies counts as reviewed, and one it disables stays off with its note as the reason. Run it
+  again after each decision: it knows its own port by `PORT_REPORT.md` and ports again, where a build in the
+  repository that it did not port is left alone.
+- It exits 0 when every stable feature is ported or reviewed and every fixture was written; 2 when some features are
+  left off, or a fixture tool failed (the report's Fixtures table says which); and 1 on an error. Each feature that
+  needs review is a NEEDS REVIEW row in the report, with the new code beside the reviewed code when the previous
+  executable is at hand. It takes about 10 minutes with only the new executable, and about 15 with the previous
+  one, the fixtures included.
+- If the generator still refuses the manifest (exit 1, the message at the end of the report), stop, and open the pull
+  request as a draft with `PORT_REPORT.md`.
 - `tools\port_new_build.py` writes `port_report.md` into the same folder, which on Windows is the same file as
   `PORT_REPORT.md`, and replaces the manifest. Use one porter, not both.
 
-Then review each NEEDS REVIEW feature as in step 5, write the build's self-location plan
+Then review each NEEDS REVIEW feature as in step 5, with the report's code listings for the diff, and run
+`tools\port.py` again after each decision in place of step 4. When none is left, write the build's self-location plan
 (`tools\self_locate.py plan --build <new id> --exe <path>`, step 7b of `docs/dev/NEW_GAME_BUILD.md`), and go on from
 step 6. The rules and the proof on this page do not change.
 
