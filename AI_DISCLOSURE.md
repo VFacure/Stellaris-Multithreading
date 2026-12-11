@@ -61,4 +61,4 @@ has the rest.
 ## Not up for debate
 
 This repo doesn't host the debate about whether AI should be used. Issues, pull requests and comments arguing against
-it are closed without reply. If you'd rather not use a project built with AI, that's your call, and no hard feelings.
+it are closed without reply. If you'd rather not use a project built with AI, hope you are ok with being left behind.
