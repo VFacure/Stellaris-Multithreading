@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Port the extension to your Stellaris version
+  - name: Port the mod to your Stellaris version
     url: https://github.com/VFacure/Stellaris-Multithreading/blob/main/CONTRIBUTING.md
-    about: How to port it with your AI coding agent and open a pull request.
+    about: Port it with your AI coding agent and open a pull request.
   - name: AI disclosure
     url: https://github.com/VFacure/Stellaris-Multithreading/blob/main/AI_DISCLOSURE.md
-    about: This mod is built with AI, and ports are made with AI agents. Issues arguing against the use of AI are closed without reply.
+    about: This mod is built with AI, and ports are made with AI agents. Issues arguing against AI use are closed without reply.

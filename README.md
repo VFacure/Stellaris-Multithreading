@@ -1,90 +1,84 @@
 # Stellaris Multithreading
 
-**Late-game single-player Stellaris, about 2.3 times faster.** A DLL that loads with the game and improves the engine
-from the inside: more of the daily work runs on your other CPU cores, the AI empires stop recomputing what has not
-changed, and the interface stops redrawing what nobody sees. It changes no game file, no mod file and no save.
+A performance mod for Stellaris that works on the engine instead of the scripts. It spreads more of each game day
+across your CPU cores, makes the AI re-plan less often, and skips UI redraws you can't see. In our late-game test
+(400 stars, 52 mods, 4.6.1) days run about 2.3x faster.
 
-On the project's benchmark, a 400-star late game with 52 mods on Stellaris 4.6.1, a game day takes **299.2 ms instead of
-vanilla's 681.5: 2.28 times faster**, with four and a half of the machine's eight threads busy.
+It's a DLL that loads with the game and leaves your game files, mods and saves alone.
+
+Single player only. Windows, Steam, Stellaris 4.6.0 and 4.6.1.
 
 ## Supported versions
 
-**It runs only on the game code it was made for.** It checks the game's executable at every launch. The builds in this
-table are the ones it was made and verified for. On any other build it looks for every piece of engine code it changes,
-and starts only if each one is the same code, only moved. If even one piece has changed, it switches itself off
-entirely: the game runs as plain Stellaris, and one warning at launch says so.
-
-| Stable release | Stellaris | Store and platform | `stellaris.exe` SHA-256 | Verified |
+| Release | Stellaris | Store, platform | `stellaris.exe` SHA-256 | Verified |
 |---|---|---|---|---|
-| 1.0 (coming) | 4.6.1 (Corona Borealis, checksum 419c) | Steam, Windows | `9b78ebc2…948c8f` | by us |
-| 1.0 (coming) | 4.6.0 (checksum 3d1a) | Steam, Windows | `6b23d65a…f0971c` | by us |
+| 1.0 | 4.6.1 (Corona Borealis, checksum 419c) | Steam, Windows | `9b78ebc2…948c8f` | by us |
+| 1.0 | 4.6.0 (checksum 3d1a) | Steam, Windows | `6b23d65a…f0971c` | by us |
 
-Other stores (GOG, the Microsoft Store and Game Pass) ship their own builds of the game, and we haven't tested them.
-Reports and ports for them are welcome. A build we cannot get ourselves joins this table *verified by contributor*,
-from the proofs its port attached ([how we accept a port](CONTRIBUTING.md#how-we-accept-a-port)).
+It only works on these builds. On any other build it looks for the engine code it changes, and if one piece is
+different, it switches itself off and warns you at launch. It never runs half on.
 
-### Your version isn't here? You can add it
+We haven't tested the GOG, Microsoft Store or Game Pass builds. Reports and ports are welcome. A build we can't get
+is listed as *verified by contributor* ([how we accept a port](CONTRIBUTING.md#how-we-accept-a-port)).
 
-Most Stellaris updates change some of that code and need a port, and every port someone sends in is one more version
-that everyone can play with the speed-up. You don't have to wait for us, and you don't have to do it alone:
+### Not on the list? Port it
 
-- **Port it with your coding agent.** Fork this repository, open it in your agent and hand it
-  [docs/PORTING_FOR_AGENTS.md](docs/PORTING_FOR_AGENTS.md). The agent does most of the work; you play one short test.
-- **Commit it and open a pull request**, as [CONTRIBUTING.md](CONTRIBUTING.md) shows. We verify every port on that game
-  version ourselves, and the next stable release covers it, with your name in the changelog.
-- **Can't port it? Tell us.** Open an
+Most game patches need a port, and we can only port builds we have. Every port you send in is a version everyone
+gets to play.
+
+- Fork this repo, open it in your AI coding agent and give it
+  [docs/PORTING_FOR_AGENTS.md](docs/PORTING_FOR_AGENTS.md). The agent does most of the work. You play one short test.
+- Open a pull request ([CONTRIBUTING.md](CONTRIBUTING.md)). We check every port, and the next release covers your
+  version, with your name in the changelog.
+- No agent? Open an
   [Unsupported Stellaris version](https://github.com/VFacure/Stellaris-Multithreading/issues/new?template=unsupported_version.yml)
-  issue and attach `stellaris_mt_start.txt` from your Stellaris folder. Porting helps more, because we can only build
-  the versions we have.
+  issue with `stellaris_mt_start.txt` from your Stellaris folder.
 
 ## What it does
 
-All its features run together, or none do: if one cannot start, the whole extension stays off. Single player only: in
-a multiplayer game it switches itself off until you restart. [FEATURES.md](FEATURES.md) lists every feature with its
-test. The main groups:
+Strike craft, idle ships, fleet auras, research, ship designs, megastructure placement and saving run on your other
+cores. AI empires plan weekly on their own day, or daily while a war reaches them, and idle AI fleets sleep. Your
+own empire still runs every day. It also speeds up busy engine routines, lightens the UI at top speed, and fixes a
+few AI and engine bugs.
 
-| | |
-|---|---|
-| **More work on more cores** | The engine's parallel passes use every thread. Strike craft, ships out of combat, fleet auras, research options, ship designs and megastructure placement are worked out on the other cores. Saves are written in parallel, byte for byte the same. |
-| **The AI thinks less often, and only when it matters** | Each AI empire plans on its own day of the week, daily while a war reaches it, monthly before it meets a human. Idle AI fleets sleep, and AI answers are kept for the day. Your own empire is computed every day. |
-| **Less work for the same result** | Faster modifier and flag lookups, square roots and sines without slow divisions, modifiers rebuilt once instead of many times, faster save writing and a faster allocator. |
-| **A lighter interface** | More game ticks per frame at the fastest speed. While the game runs, the map redraws at most 10 times a second. Off-screen systems are not prepared, and tooltips are kept for a quarter of a second. |
-| **AI and engine fixes** | Colony and construction ships, war scoring, build plans and surveys are fixed, resource totals no longer wrap, and a crash in new modded games is prevented. |
+Every feature runs or none do. In multiplayer it switches itself off until you restart. [FEATURES.md](FEATURES.md) has
+the full list, and the [player's guide](docs/RELEASE_README.md#known-differences) covers the few things that play
+differently, like a fleet ceiling at 4,000 naval capacity.
 
-A few things you may notice, such as a fleet ceiling at 4,000 naval capacity and three cheaper engine settings, are
-listed in the [player's guide](docs/RELEASE_README.md#what-you-might-notice).
+## Install
 
-## Install, update, uninstall
+1. Download `winmm.dll` and `stellaris_mt.dll` from the
+   [latest release](https://github.com/VFacure/Stellaris-Multithreading/releases/latest).
+2. Put both next to `stellaris.exe`. On Steam: Manage → Browse local files.
+3. Start the game. `stellaris_mt.log` in the same folder should say `status 0 (ok)`.
 
-1. Download the latest [release](https://github.com/VFacure/Stellaris-Multithreading/releases). It holds `winmm.dll`,
-   `stellaris_mt.dll`, the player's guide and `SHA256SUMS`.
-2. Put `winmm.dll` and `stellaris_mt.dll` in your Stellaris folder, next to `stellaris.exe` (on Steam: **Manage →
-   Browse local files**).
-3. Start the game as usual. When it runs, `stellaris_mt.log` beside the game says `status 0 (ok)`.
+To update, replace both DLLs. To uninstall, delete both and every file whose name starts with `stellaris_mt`. Your
+saves load fine either way. The [player's guide](docs/RELEASE_README.md) covers Windows Defender and the launch
+warning.
 
-**Update:** replace both DLLs with the new release's. **Uninstall:** delete both, and every file in that folder whose
-name starts with `stellaris_mt`. Nothing else is installed, and your saves load with or without it. The
-[player's guide](docs/RELEASE_README.md) covers Windows Defender, the launch warning and what each of its reasons means.
-
-**Find which mods slow your game:** [profiler/](profiler/) is a separate tool in this repository. It runs the game's own
-script profiler and ranks your mods, and their scripts, by the game time they cost.
-
-## Something wrong?
+## Reporting bugs
 
 Open a [Bug or crash](https://github.com/VFacure/Stellaris-Multithreading/issues/new?template=bug_report.yml) issue and
-attach `stellaris_mt.log` and `stellaris_mt_start.txt` from your Stellaris folder. The
-[player's guide](docs/RELEASE_README.md#reporting-a-problem) lists what else helps.
+attach `stellaris_mt.log` and `stellaris_mt_start.txt` from your Stellaris folder.
+[Here's what else helps](docs/RELEASE_README.md#reporting-a-problem).
 
-## For developers
+## Mod profiler
 
-Building, testing, the porting guides and the project's design notes are indexed in [docs/README.md](docs/README.md).
+[profiler/](profiler/) is a separate tool. It ranks your mods by how much game time their scripts cost.
 
-## Credits and licence
+## Building
 
-**Made with AI.** This mod was built with AI coding agents, and ports are made with them too:
-[AI_DISCLOSURE.md](AI_DISCLOSURE.md) says how, and why.
+[docs/README.md](docs/README.md) covers building, testing and the design notes.
 
-Many features re-implement ideas from stellaris-perf (Yidhar) and stellaris-engine-fixes (Anodarai), and the extension
-uses MinHook and mimalloc; [CREDITS.md](CREDITS.md) credits each one. The project's own code is under the MIT licence
-([LICENSE](LICENSE)). Stellaris is a trademark of Paradox Interactive; this project is not affiliated with or endorsed
-by Paradox Interactive.
+## Credits
+
+Built with AI coding agents. [AI_DISCLOSURE.md](AI_DISCLOSURE.md) says how and why.
+
+Many features re-implement ideas from [stellaris-perf](https://github.com/Yidhar/stellaris-perf) by Yidhar and
+[stellaris-engine-fixes](https://github.com/Anodarai/stellaris-engine-fixes) by Anodarai, and the mod uses MinHook and
+mimalloc. [CREDITS.md](CREDITS.md) has the details and licences.
+
+## License
+
+MIT ([LICENSE](LICENSE)). Stellaris is a trademark of Paradox Interactive. This project isn't affiliated with or
+endorsed by Paradox Interactive.

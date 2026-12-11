@@ -1,31 +1,31 @@
 name: Unsupported Stellaris version
-description: The extension says it is off because your game version is not one it was made for.
+description: The mod says it's off because your game version isn't one it was made for.
 title: "Unsupported version: Stellaris "
 labels: ["unsupported version"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for telling us. The extension runs only on game code it was made for, so an update that changes
-        that code needs a port before it runs again. Until then your game runs normally, only without the speed-up.
+        Thanks for letting us know. The mod only runs on game code it was made for, so a patch that changes that
+        code needs a port first. Until then your game runs normally, just without the speed-up.
 
-        If you have an AI coding agent, please port it yourself instead and open a pull request: we can only build
-        the versions we have. CONTRIBUTING.md shows how; ports are made with an agent.
+        If you have an AI coding agent, please port it yourself and open a pull request instead. We can only build
+        the versions we have. CONTRIBUTING.md shows how.
 
-        Attach `stellaris_mt_start.txt` from your Stellaris folder (the folder that holds `stellaris.exe`). The
-        extension writes it at every launch, and it names your version and the executable's hash.
+        Attach `stellaris_mt_start.txt` from your Stellaris folder (where `stellaris.exe` is). The mod writes it at
+        every launch, with your version and the executable's hash.
   - type: input
     id: version
     attributes:
       label: Game version
-      description: As the launcher or the main menu shows it, for example "Corona Borealis v4.6.2".
+      description: As the launcher or main menu shows it, for example "Corona Borealis v4.6.2".
     validations:
       required: true
   - type: textarea
     id: report
     attributes:
       label: stellaris_mt_start.txt
-      description: Drag the file into this box, or paste its contents.
+      description: Drag the file in here, or paste what's in it.
     validations:
       required: true
   - type: dropdown
@@ -54,6 +54,6 @@ body:
     id: notes
     attributes:
       label: Notes
-      description: Anything else, such as where a port got stuck.
+      description: Anything else, like where a port got stuck.
     validations:
       required: false
