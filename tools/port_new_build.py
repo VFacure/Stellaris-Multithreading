@@ -25,7 +25,7 @@ What it does, in order:
 The draft is only a draft: a person reviews every `review` and `changed` row, and every feature tool's discovery mode,
 before a feature's state is raised. The previous build's executable is needed for step 2; the loader keeps a copy of
 each supported executable in Documents\\Paradox Interactive\\Stellaris\\stellaris_mt_exe_archive (see
-VERSION_MAINTENANCE.md).
+docs/dev/VERSION_MAINTENANCE.md).
 """
 from __future__ import annotations
 

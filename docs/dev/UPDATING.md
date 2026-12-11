@@ -14,7 +14,7 @@ that build (`SMT_InitializeStable`, with no settings file). A build without the 
 (`tools/build.ps1 -Stable`), so a port adds it once the build's bench has passed, with the same features as the build
 before unless the bench says otherwise.
 
-[`VERSION_MAINTENANCE.md`](../VERSION_MAINTENANCE.md) holds the background: why addresses are never copied blindly, the
+[`docs/dev/VERSION_MAINTENANCE.md`](VERSION_MAINTENANCE.md) holds the background: why addresses are never copied blindly, the
 build-adapter design, and the record of every build ported so far.
 
 ## What never goes into the repository
@@ -38,7 +38,7 @@ You need Windows 10 or 11 (64-bit), Git, Python 3.11 or later, PowerShell 7 (`pw
 powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1
 ```
 
-It creates `.venv` with the Python packages in `requirements.txt` (pefile, capstone, psutil, numpy) and downloads the
+It creates `.venv` with the Python packages in `tools/requirements.txt` (pefile, capstone, psutil, numpy) and downloads the
 portable LLVM-MinGW compiler into `.tools\`. Nothing is installed system-wide.
 
 ## 2. Get both executables
@@ -109,7 +109,7 @@ its routine in `routine_diffs.md`. A changed stretch is one of:
 - **real code**: read it against what the feature does. If the feature's contract no longer holds, leave the feature
   off and write down why.
 
-Record each decision in `research\builds\<new id>\review.json` (the format is in `VERSION_MAINTENANCE.md`, step 3, and
+Record each decision in `research\builds\<new id>\review.json` (the format is in `docs/dev/VERSION_MAINTENANCE.md`, step 3, and
 `research\builds\4_6_1_9b78ebc2\review.json` is a complete example), then run the step 3 command again. The porter
 applies the review on top of the draft. Repeat until every feature is decided.
 
@@ -202,8 +202,8 @@ Copy the three player files from `build-merged` (`winmm.dll`, `stellaris_mt.dll`
 
 1. Load a save (a copy, not an Ironman game you care about), unpause at the fastest speed, and let a few game months
    pass. Save, and load that save again.
-2. `stellaris_mt.log` beside the game must end with `status 0 (ok)`, name the new build id, and list the features
-   you expect on.
+2. The `extension:` line of `stellaris_mt.log` beside the game must say `status 0 (ok)`, and `stellaris_mt_start.txt`
+   must name the new build id and show the features you expect on.
 3. No new folder appears under `Documents\Paradox Interactive\Stellaris\crashes`.
 
 To undo, close the game and delete the three files (or restore your backup).
@@ -212,7 +212,7 @@ To undo, close the game and delete the three files (or restore your backup).
 
 1. Write `research\builds\<new id>\RECOVERY.md`: what changed, what was reviewed, and what was left off and why. The
    4.6.1 record is an example.
-2. Add the build to the baseline table in `VERSION_MAINTENANCE.md` and to the supported builds in `README.md`, add a
+2. Add the build to the baseline table in `docs/dev/VERSION_MAINTENANCE.md` and to the supported builds in `README.md`, add a
    `CHANGELOG.md` entry, and bump `VERSION` (a new game build is a patch or minor version).
 3. Check that nothing private is staged: `git status` must not list `research\private\`, any `.exe`, or any extracted
    `.bin`.

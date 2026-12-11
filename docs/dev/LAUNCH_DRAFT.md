@@ -147,7 +147,7 @@ whole folder, and never turn Defender off. (`RELEASE_README.md`)
 #### Ironman and achievements
 
 **TODO: not known; do not claim either way.** No test has been run in an Ironman game or for achievements
-(`VERSION_MAINTENANCE.md`: "Multiplayer, Ironman, achievements and mod compatibility each need their own evidence
+(`docs/dev/VERSION_MAINTENANCE.md`: "Multiplayer, Ironman, achievements and mod compatibility each need their own evidence
 before being claimed").
 - What is known: it changes no game file, so the game's checksum is unchanged. That alone does not prove achievements
   work.
@@ -218,10 +218,10 @@ public in this repository, and you can build it yourself (`README.md`, "Building
 **Stellaris updated. Now what?**
 - **It switches itself off on the new build.** Your game runs as vanilla until a port is released.
 - **TODO, the update promise:** how soon after a Stellaris patch a port is released, and who does it.
-- **You can port it yourself:** `docs/UPDATING.md` walks through it from a fresh clone, mostly one command and a review
+- **You can port it yourself:** `docs/dev/UPDATING.md` walks through it from a fresh clone, mostly one command and a review
   of what it reports.
 
-**Can I fork it?** Yes. It is under the MIT License (`LICENSE`). `docs/UPDATING.md` covers porting, and `TESTING.md`
+**Can I fork it?** Yes. It is under the MIT License (`LICENSE`). `docs/dev/UPDATING.md` covers porting, and `docs/dev/TESTING.md`
 the test suite.
 
 **Does it change the game's difficulty?** See "The AI stays as hard" above. **TODO:** the A/B result.
@@ -265,7 +265,7 @@ the test suite.
 | Multiplayer switch-off; what stays | `research/Lifecycle Robustness.md` §4 |
 | Saves load with and without it; exact-bytes checks | `README.md` "Safety" |
 | Crash files; Defender | `RELEASE_README.md` |
-| Ironman, achievements and multiplayer need their own evidence | `VERSION_MAINTENANCE.md` §5 |
+| Ironman, achievements and multiplayer need their own evidence | `docs/dev/VERSION_MAINTENANCE.md` §5 |
 | AI builds equal; the open peace question | private `AI Fleet Audit 2026-12-02.md`; test: `ab_kit/PROTOCOL.md`. **TODO:** result |
 
 **Open items, for the maintainers:**

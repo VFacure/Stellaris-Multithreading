@@ -3,7 +3,7 @@
     python tools/triage_logs.py <folder or files...>
 
 Reads `stellaris_mt.log`, `stellaris_mt_script.log` (and `.previous.log`) and `stellaris_mt_crash.log`, from the
-files given or from every folder given (searched recursively). See docs/TRIAGE.md. It reports:
+files given or from every folder given (searched recursively). See docs/dev/TRIAGE.md. It reports:
 - the loader and DLL versions, whether the extension started, and why not when it did not (an unsupported game build,
   a patched executable, a version mismatch...);
 - the active features, and which of them are not the release defaults;

@@ -10,7 +10,7 @@ files are copied, never rebuilt or stripped, and each copy is checked against it
 
 The output folder (release\ by default, ignored by git) holds this script's files only. Every run replaces them; a
 folder that holds anything else is refused, so nothing else is overwritten. RELEASE_README.md is the project's
-RELEASE_README.md without its draft note, plus the version, the game build and the files' SHA-256. SHA256SUMS has one
+docs/RELEASE_README.md without its draft note, plus the version, the game build and the files' SHA-256. SHA256SUMS has one
 `<sha256>  <name>` line per file, sorted by name, in the format `sha256sum -c` reads.
 
 tests\test_package_release.py runs it against a stand-in build folder.
@@ -83,7 +83,7 @@ foreach ($name in $playerFiles) {
 # The player's readme: the draft note at its top goes, and the release's own facts come last.
 $version = [IO.File]::ReadAllText((Join-Path $projectRoot 'VERSION')).Trim()
 # Read as UTF-8 (the text is not ASCII); Windows PowerShell's Get-Content would read it as ANSI.
-$readme = [IO.File]::ReadAllText((Join-Path $projectRoot 'RELEASE_README.md'))
+$readme = [IO.File]::ReadAllText((Join-Path $projectRoot 'docs\RELEASE_README.md'))
 $readme = [regex]::Replace($readme, '\A\s*<!--.*?-->\s*', '', 'Singleline')
 $newline = $(if ($readme.Contains("`r`n")) { "`r`n" } else { "`n" })
 $facts = @('', '## This release', '', "Version $version, for $($record.game_label). SHA-256 of each file:", '', '| File | SHA-256 |', '|---|---|')

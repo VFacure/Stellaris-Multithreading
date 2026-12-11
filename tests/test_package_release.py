@@ -98,7 +98,7 @@ def check_release(bench, label):
     readme = (bench.out / 'RELEASE_README.md').read_bytes()
     check(not readme.startswith(b'\xef\xbb\xbf'), f'{label}: the readme has no byte order mark')
     text = readme.decode('utf-8')
-    source = (ROOT / 'RELEASE_README.md').read_text(encoding='utf-8')
+    source = (ROOT / 'docs' / 'RELEASE_README.md').read_text(encoding='utf-8')
     body = re.sub(r'\A\s*<!--.*?-->\s*', '', source, flags=re.S).rstrip()
     check('<!--' not in text and text.startswith(body), f'{label}: the readme is the project\'s, without its draft note, text intact')
     version = (ROOT / 'VERSION').read_text(encoding='ascii').strip()

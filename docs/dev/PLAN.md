@@ -106,4 +106,4 @@ health figures (economy, pops, systems, wars, fleets, battles) unchanged within 
   move did not work, whatever the total says.
 - The latency budget (`research/Latency Budget.md`) shows how far each subsystem is from its floor; the biggest gap
   goes first.
-- Results are written here and in `docs/VERSIONING.md` as they land.
+- Results are written here and in `docs/dev/VERSIONING.md` as they land.

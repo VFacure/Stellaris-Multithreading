@@ -15,7 +15,7 @@ loaded. Closing the game removes it; nothing is written into the game folder.
 
 ## What you need
 
-- Stellaris 4.6.0, the executable this build is qualified for (`TESTING.md` names its hash). The injector refuses any
+- Stellaris 4.6.0, the executable this build is qualified for (`docs/dev/TESTING.md` names its hash). The injector refuses any
   other.
 - A **copy** of a late-game, non-Ironman, single-player save made on 4.6.0. More empires give more evidence. Keep the
   original untouched, and never load a save made in a watch session into a real campaign.

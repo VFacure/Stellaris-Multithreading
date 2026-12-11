@@ -153,8 +153,8 @@ read back from the found code); the message names it.
 ### 9. Bench
 
 One year of the canon save with the stable set, by the rules of
-[`DIRECTION.md`, How we test](DIRECTION.md#how-we-test). A feature stays in the stable set only while it pays for itself
-by [`DIRECTION.md`'s rule](DIRECTION.md#how-we-find-speed); one that does not leaves the set, and the bench runs again.
+[`DIRECTION.md`, How we test](../DIRECTION.md#how-we-test). A feature stays in the stable set only while it pays for itself
+by [`DIRECTION.md`'s rule](../DIRECTION.md#how-we-find-speed); one that does not leaves the set, and the bench runs again.
 
 ### 10. Publish
 

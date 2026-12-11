@@ -2,7 +2,7 @@
 
 The owner's vision and standing decisions for this project. Read this before you decide anything on the ground. When a
 choice is not covered here, pick what serves these goals, and say which line you followed. The order of work and the
-offload rules are in `docs/PLAN.md`.
+offload rules are in `docs/dev/PLAN.md`.
 
 ## The mission
 - A drop-in speed-up for single-player Stellaris that costs the player nothing. It works with any well-maintained
@@ -49,7 +49,7 @@ offload rules are in `docs/PLAN.md`.
 
 ## How we find speed
 - **Take whole chunks off the main thread.** The other cores sit half idle while the main thread is pinned near 98%.
-  Beyond cutting work, move entire processes to worker threads by the safe shapes in `docs/PLAN.md`; never assume a
+  Beyond cutting work, move entire processes to worker threads by the safe shapes in `docs/dev/PLAN.md`; never assume a
   core count.
 - **The cap is the main thread.** At the fastest speed there is no frame or tick floor, and the main thread is about
   95% busy with or without us. Every millisecond of main-thread work per game day is the ceiling.
@@ -83,7 +83,7 @@ offload rules are in `docs/PLAN.md`.
 - The measurement itself must cost almost nothing (under 0.5% of a late-game day), proven, or it skews every test.
 
 ## Versions
-- Every build that reaches the game gets a patch number (`1.4.N`), its own tag, and a line in `docs/VERSIONING.md`
+- Every build that reaches the game gets a patch number (`1.4.N`), its own tag, and a line in `docs/dev/VERSIONING.md`
   with its bench result. Nothing between releases is lost.
 
 ## All or nothing (2026-12-05)

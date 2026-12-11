@@ -9,9 +9,19 @@ interface stops redrawing what nobody sees, and engine routines that repeat work
 
 - **Version 1.4.9, the stable release.** One fixed set of 82 features, with no settings to choose. Either all of it
   runs, or none of it does.
-- **Works with Stellaris 4.6.1 and 4.6.0**, the Steam Windows 64-bit builds. With any other version it stays off and
-  the game runs normally.
+- **Works with Stellaris 4.6.1 and 4.6.0**, the Steam Windows 64-bit builds. On any other version it starts only if
+  every piece of engine code it changes is the same code, only moved; otherwise it stays off and the game runs
+  normally.
 - **Single-player only.** When you open a multiplayer game it switches itself off until you restart the game.
+
+| Game | Store and platform | `stellaris.exe` SHA-256 | Verified |
+|---|---|---|---|
+| Stellaris 4.6.1 (Corona Borealis, checksum 419c) | Steam, Windows | `9b78ebc26d2a11e08a9d19bd158cae23e3b01797eb96505c775311f375948c8f` | by us |
+| Stellaris 4.6.0 (checksum 3d1a) | Steam, Windows | `6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c` | by us |
+
+Other stores (GOG, the Microsoft Store and Game Pass) ship their own builds of the game, and we haven't tested them.
+Reports and ports for them are welcome. A build we cannot get ourselves is listed *verified by contributor*, from the
+proofs its port attached.
 
 Source, issues and the full documentation: <https://github.com/VFacure/Stellaris-Multithreading>.
 
@@ -35,10 +45,11 @@ exclusion → File). Never exclude the whole folder, and don't turn Defender off
 - **To a newer release of this extension:** close the game and replace both DLLs with the new release's. Both must come
   from the same release. A `stellaris_mt.ini` left by an earlier version can be deleted: the stable release reads no
   settings file.
-- **When Stellaris updates:** the extension does not update itself and downloads nothing. On a game version it was not
-  made for it stays off, the game runs exactly as without it, and a warning at launch says so (below). Please tell
-  us, or port it yourself (*Your Stellaris version is not supported?*, below). You can keep playing in the meantime;
-  the warning comes once per start.
+- **When Stellaris updates:** the extension does not update itself and downloads nothing. If the update only moved
+  the engine code it changes, it finds that code and runs. If the update changed any of it, it stays off, the game
+  runs exactly as without it, and a warning at launch says so (below). Please tell us, or port it yourself (*Your
+  Stellaris version is not supported?*, below). You can keep playing in the meantime; the warning comes once per
+  start.
 
 ## Uninstall
 
@@ -48,8 +59,9 @@ changed. Your saves are ordinary Stellaris saves: they load with or without the 
 
 ## All or nothing
 
-When the game starts, the extension first checks that `stellaris.exe` is exactly one of the two builds above. Then
-every feature checks, byte for byte, each engine routine it will change against the copy that was reviewed and
+When the game starts, the extension first checks whether `stellaris.exe` is one of the two builds above. On another
+build it looks for every engine routine it changes, and goes on only if it finds each one byte for byte, only moved.
+Then every feature checks, byte for byte, each engine routine it will change against the copy that was reviewed and
 tested. If anything differs, or any one of the 82 features cannot start, none of them runs: the game runs exactly as
 without the extension, and a warning tells you once at launch. You never play believing it is on when it is not, and
 you never play with only part of it.
@@ -61,6 +73,9 @@ If the extension does not start, a box titled **Stellaris Multithreading** appea
 > Stellaris Multithreading is off: *reason*.
 >
 > The game runs without it. stellaris_mt.log beside the game says more.
+
+The console window and `stellaris_mt_start.txt` give the details: which features ran, and why one did not (The start
+report, below).
 
 Click OK and play: the game is plain Stellaris for that session. What each reason means:
 
@@ -74,6 +89,18 @@ Click OK and play: the game is plain Stellaris for that session. What each reaso
 | stellaris_mt.dll and winmm.dll come from different versions | One file was updated and the other was not. | Replace both with the files of one release. |
 | stellaris_mt.dll is not complete | The file is damaged. | Download the release again. |
 | anything else | An error the extension could not recover from. | Report it, with `stellaris_mt.log`. |
+
+## The start report
+
+At every start the extension writes `stellaris_mt_start.txt` beside `stellaris.exe`, replacing the last one, even when
+it stops early (a missing DLL, a DLL of another version, a game version it does not know). The file names the game's
+version and its executable's SHA-256, the extension's version and `stellaris_mt.dll`'s SHA-256, one line per feature
+(on or off, and how it was found or why not), the verdict, and where to send the file when something is off. It holds
+no folder path and no user name.
+
+The same text shows in a console window at launch. The window does not take the focus, and closing it, at any time or
+with a key, never closes or stalls the game. To hide the window, set the environment variable `SMT_NO_CONSOLE=1`; the
+file is still written.
 
 ## Reporting a problem
 
@@ -93,16 +120,17 @@ the folder and try again.
 
 ## Your Stellaris version is not supported?
 
-When Stellaris updates, the warning says *this version of the game is not one it was made for*, and the game runs
-without the extension until a release covers the new version.
+When a Stellaris update changes engine code the extension relies on, the warning says *this version of the game is
+not one it was made for*, and the game runs without the extension until a release covers the new version.
 
-- **Tell us.** Open an [Unsupported Stellaris version](https://github.com/VFacure/Stellaris-Multithreading/issues/new?template=unsupported_version.yml) issue and attach `stellaris_mt_start.txt` from
-  your Stellaris folder. The extension writes that file at every launch; it names your game version and the
-  executable's hash.
-- **Or port it yourself.** Anyone can port the extension to their own Stellaris version and open a pull request, by
-  hand or with a coding agent. The project is at https://github.com/VFacure/Stellaris-Multithreading.
+- **Port it with your AI coding agent.** Anyone with an agent can port the extension to their own Stellaris version
+  and open a pull request, and we'd rather you did: we can only build the versions we have. The project is at
+  https://github.com/VFacure/Stellaris-Multithreading.
   - [CONTRIBUTING.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/CONTRIBUTING.md) shows how, and has a prompt to give your agent.
   - [docs/PORTING_FOR_AGENTS.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/PORTING_FOR_AGENTS.md) is the brief the agent reads first.
+- **Can't port it? Tell us.** Open an [Unsupported Stellaris version](https://github.com/VFacure/Stellaris-Multithreading/issues/new?template=unsupported_version.yml)
+  issue and attach `stellaris_mt_start.txt` from your Stellaris folder. The extension writes that file at every launch;
+  it names your game version and the executable's hash.
 
 We verify every port on that game version ourselves before it joins a stable release; the next stable release then
 covers it.
@@ -125,6 +153,30 @@ The stable release runs these exactly as measured. None of them can be changed i
   in vanilla, apart from the three settings above and the fleet ceiling.
 - **Your fleets' route lines and travel times on the map can lag by up to a quarter of a second**, and a tooltip can
   show what it showed a quarter of a second earlier.
+
+## Safety
+
+- **The exact game, the exact bytes.** The extension starts on the executables above (SHA-256 checked), or on another
+  one only where it finds every routine it changes byte for byte, only moved; and every feature checks the engine code
+  it changes before anything is changed (All or nothing, above).
+- **What it never changes:** the game's files, your mods, your saves and your settings. Everything happens in memory
+  while the game runs. Saves are written exactly as the game writes them.
+- **Exact where it counts.** Work moved to other cores is checked against the engine's own result: the first passes
+  and one in 64 after them let the engine compute too and compare, and the first difference sends that work back to
+  the engine for the session, with a line in the log.
+- **Tested.** Every feature is tested against the engine's own machine code, extracted from the game, before it ships,
+  and the whole set is benchmarked in the game (Speed, below).
+- **When something goes wrong,** the extension writes a crash report and a memory dump beside the game, so a crash can
+  be traced.
+
+## Limits
+
+- **Single player only.** Multiplayer needs every player to compute exactly the same game, which the AI features
+  deliberately do not.
+- **Made for Stellaris 4.6.1 and 4.6.0.** A game update that changes any engine routine the extension relies on needs
+  those routines found and reviewed again; until a release for it comes out, the extension stays off on it (The
+  launch warning, above). An update that only moves the code is found at launch. You can help: see *Your Stellaris
+  version is not supported?*, above.
 
 ## What it does
 
@@ -229,7 +281,7 @@ Measured on one fixed benchmark, the same way for every version:
 With 1.4.9 the game kept 455% of a CPU busy, four and a half of the machine's eight threads. In the same year the AI
 empires' economies and technology matched vanilla's.
 
-How each version moved the figure ([VERSIONING.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/VERSIONING.md) holds every row):
+How each version moved the figure ([VERSIONING.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/dev/VERSIONING.md) holds every row):
 
 | Version | Time per game day | Faster than vanilla |
 |---|---|---|

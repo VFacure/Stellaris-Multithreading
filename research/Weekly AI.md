@@ -151,7 +151,7 @@ row 4 will call it the same way.
 4. **Spreading uses the country index.** Indices are contiguous for empires created at galaxy start. Dead or late
    countries (rebels, awakened empires) can make one weekday heavier, by a few empires at most.
 5. **Runtime is unproven.** Real minister state, saves and loads across a skipped day, and the gain itself are all
-   untested. The single profile (`PROFILING.md`, buckets `AI_*`) settles it.
+   untested. The single profile (`docs/dev/PROFILING.md`, buckets `AI_*`) settles it.
 
 ## Layer 1: an AI empire at war plans daily
 

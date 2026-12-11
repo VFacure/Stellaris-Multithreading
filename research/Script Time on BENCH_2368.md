@@ -1,6 +1,6 @@
 # Script time on BENCH_2368
 
-Where the main thread's script time goes on the canon save, and the first lever built from it (`docs/PLAN.md` step 6).
+Where the main thread's script time goes on the canon save, and the first lever built from it (`docs/dev/PLAN.md` step 6).
 Static analysis of the bench captures only: the game was not launched for this note.
 
 ## Result

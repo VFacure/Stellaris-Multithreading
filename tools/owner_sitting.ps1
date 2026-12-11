@@ -722,7 +722,7 @@ function Invoke-Step([string]$Id) {
         }
         if ($Id -eq 'P') { Confirm-Loader $process $step.player $stepStart }
         # Warm-up, in every step alike: the first days after a load do the load's own work, and the DLL is injected
-        # into a game that has run (research/A3 Diagnostic Run.md, PROFILING.md).
+        # into a game that has run (research/A3 Diagnostic Run.md, docs/dev/PROFILING.md).
         Tell-Tester "Unpause the game at $speed (top right). Do not touch it until told."
         Set-Control "run:$($script:FakeDayMs)"
         $warm = Run-Days $process $handle $module $script:WarmupDays $script:WaitSeconds

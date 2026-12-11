@@ -32,7 +32,7 @@ running game from this project folder, and closing the game removes it.
 
 `<FEATURES>` is the first word of the feature mask. Features of the second word go after a comma: `<FEATURES>,<FEATURES2>`,
 for example `79,0`. The country write watch (second word, `1`) takes one more argument and has its own instructions:
-[research/A3 Diagnostic Run.md](research/A3%20Diagnostic%20Run.md).
+[research/A3 Diagnostic Run.md](../../research/A3%20Diagnostic%20Run.md).
 
 The DLL initializes once per game process. To change features, **close the game and start it again**.
 
@@ -41,7 +41,7 @@ The DLL initializes once per game process. To change features, **close the game 
 `build-merged\` is the build the one sitting uses (I2). It is the unmodified `tools\build.ps1
 -OutputDirectory build-merged`, and its recorded run is `research\private\4_6_0_6b23d65a\validation_build-merged.json`.
 Every standalone-passed feature starts at its release default: on, except the observers (`task_trace`, `fleet_trace`)
-and the injector-only `country_write_watch`. [FEATURES.md](FEATURES.md) lists every bit, its default, its owner and its
+and the injector-only `country_write_watch`. [FEATURES.md](../../FEATURES.md) lists every bit, its default, its owner and its
 test group.
 
 - The loader starts the extension at the game's `WinMain`, after the C runtime (I10, `research/I10 Loader Start.md`).
@@ -125,7 +125,7 @@ for up to a second. Load them the same way as the steps above, one per session:
 ## Features 2199023255552, 4398046511104 and 8796093022208: the ship daily update and fleet upkeep
 
 `build-lane2\` adds two features to every ship's daily self-update (fleet row 4 in
-[Fleet Performance](research/Fleet%20Performance.md)) and one to the fleet upkeep pass (row 7). Steps 23 and 24 cache
+[Fleet Performance](../../research/Fleet%20Performance.md)) and one to the fleet upkeep pass (row 7). Steps 23 and 24 cache
 the general path request for AI fleets and throttle the cursor's ETA path (in the same note), and step 25 skips
 off-screen galaxy map systems. Load them one per
 session, the same way:
@@ -260,7 +260,7 @@ live in `<build>\owner_sitting_worlds\`, inside the project's Defender exclusion
 Defender's machine-learning heuristic quarantines `winmm.dll` (`Trojan:Win32/Bearfoos.A!ml`, 2026-11-29).
 
 **The release folder** (I4). `tools/package_release.ps1 -BuildDirectory <build>` writes `release\` (ignored by
-git): the build's three player files, copied and checked by hash, `RELEASE_README.md` (the project's, without its draft
+git): the build's three player files, copied and checked by hash, `RELEASE_README.md` (the project's `docs/RELEASE_README.md`, without its draft
 note, plus the version, the game build and each file's SHA-256) and `SHA256SUMS`. It packages only a build whose DLL
 has a passing suite record (`research\private\<build id>\validation_<build folder>.json`), and refuses an output
 folder that holds anything it did not make. It neither zips nor publishes. `tests/test_package_release.py` checks it.

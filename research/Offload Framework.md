@@ -1,7 +1,7 @@
 # Offload framework
 
 How work leaves the main thread in this project: the verdict per subsystem, the ceiling, the shared machinery and the
-order of the offloads. `docs/PLAN.md` holds the rules every offload follows; this file holds the evidence and the guide.
+order of the offloads. `docs/dev/PLAN.md` holds the rules every offload follows; this file holds the evidence and the guide.
 
 ## Verdict
 
@@ -113,7 +113,7 @@ times (see *The framework*).
 
 ## Feasibility, by subsystem
 
-The shapes are those of `docs/PLAN.md`. "Share" is of the main thread in run B, serial part only. "Frees" is the
+The shapes are those of `docs/dev/PLAN.md`. "Share" is of the main thread in run B, serial part only. "Frees" is the
 estimate of what the offload takes off the main thread, in ms per game day on the canon save.
 
 | Subsystem | Serial share | Verdict | Shape | Frees | What stays serial, and the evidence |

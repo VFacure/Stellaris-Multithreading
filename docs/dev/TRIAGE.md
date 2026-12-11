@@ -1,7 +1,7 @@
 # Triaging a player's logs
 
-When a player reports a crash, a slow game or something odd, ask for what the player pages ask for (README.md and
-RELEASE_README.md, "Reporting a problem"): the launch warning's text if one appeared, the game version, whether mods are
+When a player reports a crash, a slow game or something odd, ask for what the player's guide asks for
+(docs/RELEASE_README.md, "Reporting a problem"): the launch warning's text if one appeared, the game version, whether mods are
 used, and the files beside `stellaris.exe`:
 
 - `stellaris_mt.log`: start-up, the active features, and the extension's own reports (the spam guard, the fleet

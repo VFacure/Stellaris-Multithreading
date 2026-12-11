@@ -40,4 +40,4 @@ So the work their option removes on 4.5 is already done once a day, in parallel,
 ## What would reopen it
 
 A profile of the running game that shows faction recomputation inside the monthly colony update. The project's
-profiling kit (`PROFILING.md`) samples that phase.
+profiling kit (`docs/dev/PROFILING.md`) samples that phase.

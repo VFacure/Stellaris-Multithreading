@@ -11,7 +11,7 @@ writes only over the vanilla value.
 | 3 | `NPop.DEFAULT_CHANGE_JOB_THRESHOLD` | 1.05 | 1.10 | Fewer pops switching jobs on small weight differences, so fewer job reshuffles and the modifier and economy recalculations each switch causes. | Low to medium. Pops keep a job unless another is 10% better instead of 5%, so a planet can sit slightly below its best job mix. |
 
 Gains are estimated from how often and how widely each value is used. They are not measured: the end-of-plan
-vanilla-against-modded profile (`PROFILING.md`) measures them.
+vanilla-against-modded profile (`docs/dev/PROFILING.md`) measures them.
 
 ## How it works
 

@@ -1,6 +1,6 @@
 """Turn a late-game profiling capture into a ranked hotspot list.
 
-Inputs, both produced by the steps in PROFILING.md:
+Inputs, both produced by the steps in docs/dev/PROFILING.md:
 
 - a sampler capture from ``smt_sample.exe`` (JSON lines: module, thread, sample and end records);
 - optionally, a task trace from ``capture_task_trace.py`` (feature 16), for exact span times.

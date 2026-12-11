@@ -4,16 +4,17 @@ The project: https://github.com/VFacure/Stellaris-Multithreading. If you were ha
 
 You are porting Stellaris Multithreading to a Stellaris executable it does not support yet, for a person who wants to
 open a pull request with the result. Read this whole page before you run anything. Then follow
-[`NEW_GAME_BUILD.md`](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/NEW_GAME_BUILD.md) (the order of work) and [`UPDATING.md`](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/UPDATING.md) (each step's detail).
+[`NEW_GAME_BUILD.md`](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/dev/NEW_GAME_BUILD.md) (the order of work) and [`UPDATING.md`](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/dev/UPDATING.md) (each step's detail).
 Those two pages are the method. This page is the rules and the proof.
 
 ## What the project is
 
 A DLL that loads with the game and changes the game's own code in memory: hooks, patched instructions and work moved
 to other threads, in about 80 places. Every one of them is keyed to the exact `stellaris.exe` by its SHA-256. On an
-executable it does not know, the extension starts nothing and shows one warning. A port re-finds every engine routine
-the extension touches in the new executable, proves each patch is still exact there, and records the proof in
-`research/builds/<build id>/`. The executable on disk is never changed.
+executable it does not know, the extension looks for the stable set's routines by their exact bytes (self-location: the
+same code, only moved) and starts only if it finds every one; otherwise it starts nothing and shows one warning. A port
+re-finds every engine routine the extension touches in the new executable, proves each patch is still exact there, and
+records the proof in `research/builds/<build id>/`. The executable on disk is never changed.
 
 ## The rules
 
@@ -49,16 +50,16 @@ the extension touches in the new executable, proves each patch is still exact th
 
 ## The steps
 
-Run each from the repository root, in PowerShell 7. The commands are in [`UPDATING.md`](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/UPDATING.md).
+Run each from the repository root, in PowerShell 7. The commands are in [`UPDATING.md`](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/dev/UPDATING.md).
 
 1. **Set up:** `tools\bootstrap.ps1` (the compiler and a Python environment, inside the repository).
 2. **Triage:** `tools\port_triage.py --new-exe <path>`. It writes nothing, and tells you how big the port is.
 3. **Get the previous executable**, the newest build in `research\builds\`. The ways to get it are in
-   [`UPDATING.md`, step 2](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/UPDATING.md#2-get-both-executables). Check its SHA-256 against that build's manifest.
+   [`UPDATING.md`, step 2](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/dev/UPDATING.md#2-get-both-executables). Check its SHA-256 against that build's manifest.
 4. **Port:** `tools\port_new_build.py ... --checks --fixtures`
-   ([`UPDATING.md`, step 3](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/UPDATING.md#3-port-in-one-command)). It writes the draft manifest and `port_report.md`.
+   ([`UPDATING.md`, step 3](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/dev/UPDATING.md#3-port-in-one-command)). It writes the draft manifest and `port_report.md`.
 5. **Review** every row of `port_report.md` that is not `unique`
-   ([`UPDATING.md`, step 4](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/UPDATING.md#4-review-the-report)):
+   ([`UPDATING.md`, step 4](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/dev/UPDATING.md#4-review-the-report)):
    - read the routine's diff in `research\private\<new id>\routine_diffs.md`;
    - run the feature's own tool in check mode, then write mode;
    - record the decision in `research\builds\<new id>\review.json`, then run step 4 again.
@@ -69,39 +70,60 @@ Run each from the repository root, in PowerShell 7. The commands are in [`UPDATI
    - copy the new `stellaris.exe`, unchanged, into `research\private\<new id>\exe\` (git ignores it): the suite's
      whole-start test maps it;
    - run `tools\test.ps1` for the new build only, with its fixtures
-     ([`UPDATING.md`, step 5](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/UPDATING.md#5-build-and-test)). The maintainers run the other builds;
+     ([`UPDATING.md`, step 5](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/dev/UPDATING.md#5-build-and-test)). The maintainers run the other builds;
    - add the build's `stable` list to its manifest (the previous build's list, less any feature left off), then
      regenerate and build again.
-7. **The person's in-game test** ([`UPDATING.md`, step 6](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/UPDATING.md#6-test-in-the-game)). They copy the three files
+7. **The person's in-game test** ([`UPDATING.md`, step 6](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/dev/UPDATING.md#6-test-in-the-game)). They copy the three files
    from the build folder beside their `stellaris.exe`, load a copy of a save, and let a few game months pass. Then they
    save and load that save again, and give you `stellaris_mt.log` and `stellaris_mt_start.txt` from the game folder.
 8. **Write `research\builds\<new id>\RECOVERY.md`**: what changed, what you reviewed, and what you left off and why. The
    4.6.1 record is an example.
 9. **Open the pull request** with the template's checklist filled in (below).
 
-A one-command porter, `tools\port.py <stellaris.exe>`, is being built. If the clone has it, run it in place of steps 3
-to 5. It needs only the new executable, writes `research\builds\<new id>\PORT_REPORT.md` (attach it to the pull
-request), and exits 0 when every stable feature is ported, or 2 when some need review (the report names them). Review
-those as in step 5. The rules and the proof on this page do not change.
+A one-command porter, `tools\port.py`, does steps 3 and 4 for you, and needs only the new executable. Run it
+in their place:
+
+```powershell
+.\.venv\Scripts\python.exe tools\port.py '<path to stellaris.exe>' [--old-exe '<previous build's stellaris.exe>']
+```
+
+- It reads the game's version from `launcher-settings.json` beside the executable; pass `--version` if that file is
+  missing.
+- It needs only the new executable: without the previous one it ports the stable set by self-location. With the
+  previous one (`--old-exe`, or the loader's archived copy) it also ports the other features, and cross-checks every
+  stable value.
+- It writes `research\builds\<new id>\manifest.json` (every feature it could not port is disabled, with the reason),
+  `PORT_REPORT.md` beside it (attach it to the pull request), the regenerated adapters, and the fixtures into
+  `research\private\<new id>\`. It never copies the executable, never writes outside the repository, never starts the
+  game, and downloads nothing.
+- It exits 0 when every stable feature is ported, 2 when some need review, and 1 on an error. Each feature that needs
+  review is a NEEDS REVIEW row in the report, with the new code beside the reviewed code when the previous executable
+  is at hand.
+
+Then review each NEEDS REVIEW feature as in step 5, write the build's self-location plan
+(`tools\self_locate.py plan --build <new id> --exe <path>`, step 7b of `docs/dev/NEW_GAME_BUILD.md`), and go on from
+step 6. The rules and the proof on this page do not change.
 
 ## What counts as proof
 
 The pull request is ready when every line holds:
 
-- every feature in the new build's `stable` list is `unique` in `port_report.md`, or its decision in `review.json`
-  names the evidence (the diff lines and what its tool's check said);
+- every feature in the new build's `stable` list is `unique` in `port_report.md` (or ported in `PORT_REPORT.md`, when
+  `tools\port.py` made the port), or its decision in `review.json` names the evidence (the diff lines and what its
+  tool's check said);
 - every feature tool passes its check mode on the new manifest (`--checks` in step 4);
 - the suite passes on the new build, and its summary line says so;
 - the whole-start test (`tests/start_all_test.cpp`, in the suite) starts the stable set together on the new
   executable;
-- the person's game test: `stellaris_mt.log` ends with `status 0 (ok)` and names the new build, a save loads again,
-  and no new folder appeared under `Documents\Paradox Interactive\Stellaris\crashes`;
+- the person's game test: the `extension:` line of `stellaris_mt.log` says `status 0 (ok)`, `stellaris_mt_start.txt`
+  names the new build with every feature injected, a save loads again, and no new folder appeared under
+  `Documents\Paradox Interactive\Stellaris\crashes`;
 - `git status` lists nothing under `research/private/`, and no `.exe`, `.dll` or `.bin`.
 
 ## What the pull request contains
 
-- `research/builds/<new id>/`: `manifest.json` (with its `stable` list), `review.json`, `port_report.md`,
-  `port_report.json` and `RECOVERY.md`;
+- `research/builds/<new id>/`: `manifest.json` (with its `stable` list), `review.json`, the port report
+  (`port_report.md` and `port_report.json`, or `PORT_REPORT.md` from `tools\port.py`) and `RECOVERY.md`;
 - `tests/ported_addresses.json`, and the regenerated `src/adapters/` and `FEATURES.md`;
 - a source change only where a tool required one, each explained;
 - in the description: the game version and the executable's SHA-256, the features left off and why, the suite's

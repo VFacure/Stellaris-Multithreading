@@ -9,12 +9,12 @@ removes it. Feature `16` only observes; it changes no calculation.
 
 ## What you need
 
-- Stellaris 4.6.0, the executable this build was qualified for (`TESTING.md` names its hash).
+- Stellaris 4.6.0, the executable this build was qualified for (`docs/dev/TESTING.md` names its hash).
 - A **copy** of a late-game, non-Ironman single-player save made on 4.6.0. The bigger the galaxy and the later the
   date, the better. Keep the original untouched.
 - A PowerShell window in this folder.
 - Features `16` and `32` are in the binaries in `build-m51\` until that folder replaces `build\`. Use whichever of the
-  two folders `TESTING.md` names for feature `16`; the commands below say `build-m51`. The sampler is the same
+  two folders `docs/dev/TESTING.md` names for feature `16`; the commands below say `build-m51`. The sampler is the same
   program in both folders.
 
 Close other heavy programs. Keep the same game settings for both captures.

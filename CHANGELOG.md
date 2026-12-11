@@ -57,7 +57,7 @@ no settings file.
 - **Speed.** On the project's benchmark (BENCH_2368: a 400-star observer game on Stellaris 4.6.1 at 2368, 52 gameplay
   mods, one game year at the fastest speed), a game day takes 299.2 ms against vanilla's 681.5: **2.28x faster**. The
   game keeps 455% of the CPU busy. On the same window as 1.4.8 it is 4.1% faster, with the micro update 8 ms a day
-  lower. The AI empires' health is unchanged. Every version's figure is in `docs/VERSIONING.md`.
+  lower. The AI empires' health is unchanged. Every version's figure is in `docs/dev/VERSIONING.md`.
 - **One fixed set of 82 features**, the set that benchmark ran, for Stellaris 4.6.1 and 4.6.0 (`FEATURES.md`, the
   Stable column). The measuring and logging tools (`phase_clock`, `script_watch`) are not in it, nor the features the
   benchmark left off (`research_split`, `piece_projects`, `piece_diplomacy`, `ai_item_order`, `pool_wake_tree`).
@@ -636,7 +636,7 @@ All three are exact: the numbers are the engine's.
     Details: `research/Script Watch.md`.
 - **The mod profiler ships in this repository** (`profiler/`): it runs the game's script profiler and ranks mods, and
   their scripts, by the time they cost. Standard-library Python, run with `python -m msp` from `profiler/`.
-- **Updating guide for forks** (`docs/UPDATING.md`): porting to a new Stellaris build works from a fresh clone.
+- **Updating guide for forks** (`docs/dev/UPDATING.md`): porting to a new Stellaris build works from a fresh clone.
 - The profiler charged an event or script to the wrong mod when one mod defined it both before and after another mod
   in the game's read order. It now charges the definition the game keeps.
 - The test suite no longer opens console windows: every process it starts runs hidden.
@@ -658,7 +658,7 @@ All three are exact: the numbers are the engine's.
   - It runs every feature tool against the result, and reports per feature what is unchanged, what needs review, and
     what changed.
   - Reviewed decisions live in `review.json` beside the manifest, so a re-run keeps them.
-  - `VERSION_MAINTENANCE.md` opens with the short checklist.
+  - `docs/dev/VERSION_MAINTENANCE.md` opens with the short checklist.
 - **The installer keeps a copy of each supported game build.** It goes in
   `Documents\Paradox Interactive\Stellaris\stellaris_mt_exe_archive`, so the next update always has the previous
   executable to port from. Today's 4.6.0 copy had to be recovered from Steam's download cache. Each build's manifest
@@ -1008,7 +1008,7 @@ left the public tree.
   −2.5 % per game day on 4.5.4).
 - **Survey:** `research/Prior Art - stellaris-engine-fixes.md` maps every stellaris-engine-fixes fix to our tasks,
   with their numbers and its `winmm.dll` loader as the reference for the installer.
-- **Tools:** an end-of-project profiling kit (`PROFILING.md`, `tools/profile_report.py`) and a map of the serial
+- **Tools:** an end-of-project profiling kit (`docs/dev/PROFILING.md`, `tools/profile_report.py`) and a map of the serial
   stretches of the engine tick (`research/Serial Targets.md`).
 
 - 4096 `fleet_parallel_grain`: the ship micro update's parallel-for takes one fleet per claim, so a few huge fleets no

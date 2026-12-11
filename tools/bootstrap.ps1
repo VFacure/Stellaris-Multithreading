@@ -5,7 +5,7 @@ if (-not (Test-Path -LiteralPath "$projectRoot\.venv\Scripts\python.exe")) {
     python -m venv "$projectRoot\.venv"
     if ($LASTEXITCODE -ne 0) { throw 'Python environment creation failed' }
 }
-& "$projectRoot\.venv\Scripts\python.exe" -m pip install -r "$projectRoot\requirements.txt"
+& "$projectRoot\.venv\Scripts\python.exe" -m pip install -r "$projectRoot\tools\requirements.txt"
 if ($LASTEXITCODE -ne 0) { throw 'Python dependency installation failed' }
 $toolchain = "$projectRoot\.tools\llvm-mingw-20260826-ucrt-x86_64"
 if (-not (Test-Path -LiteralPath "$toolchain\bin\clang++.exe")) {

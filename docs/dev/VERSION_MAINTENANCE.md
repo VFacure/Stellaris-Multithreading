@@ -5,8 +5,8 @@ Last updated: 2026-12-01.
 ## When Stellaris updates
 
 The step-by-step guide, written for anyone working from a fresh clone (setup, getting the previous executable, the
-review, publishing), is [docs/UPDATING.md](docs/UPDATING.md). The order of work up to a stable release, and the proof
-that release needs, is [docs/NEW_GAME_BUILD.md](docs/NEW_GAME_BUILD.md). This is the short form.
+review, publishing), is [docs/dev/UPDATING.md](UPDATING.md). The order of work up to a stable release, and the proof
+that release needs, is [docs/dev/NEW_GAME_BUILD.md](NEW_GAME_BUILD.md). This is the short form.
 
 The extension switches itself off on an executable it does not know, so the game always runs; it is only slower until
 the port is done. The port, in order:
@@ -73,8 +73,8 @@ This guide describes the maintenance process and the build-adapter architecture.
 | Installed executable SHA-256 | `6fe06709f265e726722dc23f617c5fc4e5557629e2d43fe312016aba547c83e4` |
 | Compatibility | The installed executable is outside the prototype allowlist |
 | Runtime qualification | No measured game speedup or completed in-game qualification |
-| Installation observed on 2026-11-25 | Corona Borealis v4.6.0 (3d1a), SHA-256 `6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c`; adapter `4_6_0_6b23d65a` recovered offline, all seven features standalone passed ([record](research/builds/4_6_0_6b23d65a/RECOVERY.md)) |
-| Update observed on 2026-12-01 | Corona Borealis v4.6.1 (419c), Steam BuildID 26940520, SHA-256 `9b78ebc26d2a11e08a9d19bd158cae23e3b01797eb96505c775311f375948c8f`; adapter `4_6_1_9b78ebc2` ported from 4.6.0 with `tools/port_new_build.py`, all 72 features reviewed and standalone passed ([record](research/builds/4_6_1_9b78ebc2/RECOVERY.md)) |
+| Installation observed on 2026-11-25 | Corona Borealis v4.6.0 (3d1a), SHA-256 `6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c`; adapter `4_6_0_6b23d65a` recovered offline, all seven features standalone passed ([record](../../research/builds/4_6_0_6b23d65a/RECOVERY.md)) |
+| Update observed on 2026-12-01 | Corona Borealis v4.6.1 (419c), Steam BuildID 26940520, SHA-256 `9b78ebc26d2a11e08a9d19bd158cae23e3b01797eb96505c775311f375948c8f`; adapter `4_6_1_9b78ebc2` ported from 4.6.0 with `tools/port_new_build.py`, all 72 features reviewed and standalone passed ([record](../../research/builds/4_6_1_9b78ebc2/RECOVERY.md)) |
 
 The old pathfinding addresses decode to unrelated code in the current installation. This demonstrates why version strings, address proximity and previous test results cannot establish compatibility. Old private fixtures still describe 4.4.6.
 

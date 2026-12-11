@@ -1,5 +1,5 @@
 #pragma once
-// Self-location (tools/self_locate.py explains it; docs/NEW_GAME_BUILD.md says when it runs): on a game executable whose
+// Self-location (tools/self_locate.py explains it; docs/dev/NEW_GAME_BUILD.md says when it runs): on a game executable whose
 // hash no release knows, the stable start looks for the reviewed build's stable set by its fingerprints (hashes of the
 // reviewed routines with every relocated or proven-normalised field zeroed, and the fields' kinds and source values;
 // src/adapters/self_locate.generated.hpp). A routine is found only where its bytes hash the same and every field it holds

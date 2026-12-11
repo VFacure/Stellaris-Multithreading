@@ -27,7 +27,7 @@
 // What it cannot see: whether a run changed anything (that would need every effect's writes compared; not done);
 // scripted effects on their own (their entry points' arguments are not proven, so they count in their caller); and
 // script the engine runs outside these entries (decisions, technologies, AI weights: the engine's own profiler names
-// those, see PROFILING.md).
+// those, see docs/dev/PROFILING.md).
 //
 // Overhead: one time stamp pair and one table update per event run or trigger check (tests/script_watch_test.cpp
 // measures it), and the report once per window.

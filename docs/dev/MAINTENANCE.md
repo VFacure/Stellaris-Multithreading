@@ -14,10 +14,10 @@ speed-up. Players lose nothing but speed until the port ships.
 The order of work, from the warning to a stable release for the new build, and the proof that release needs:
 [`NEW_GAME_BUILD.md`](NEW_GAME_BUILD.md). It starts with `tools/port_triage.py`, which lists the features whose
 routines changed, and links to [`UPDATING.md`](UPDATING.md) for the detail of each step. A port also writes its
-record: `research/builds/<new id>/RECOVERY.md`, the baseline table in `VERSION_MAINTENANCE.md`, and the supported
+record: `research/builds/<new id>/RECOVERY.md`, the baseline table in `docs/dev/VERSION_MAINTENANCE.md`, and the supported
 builds in `README.md`. It ships as a patch release (below).
 
-Background: `VERSION_MAINTENANCE.md` explains why addresses are never copied blindly.
+Background: `docs/dev/VERSION_MAINTENANCE.md` explains why addresses are never copied blindly.
 
 ## When a player reports a problem
 
@@ -36,7 +36,7 @@ Background: `VERSION_MAINTENANCE.md` explains why addresses are never copied bli
    - which runaway loops were cut;
    - which mods cost the most script time.
 
-   It ends with what to do. `docs/TRIAGE.md` explains each part of the report.
+   It ends with what to do. `docs/dev/TRIAGE.md` explains each part of the report.
 3. **Decide whose bug it is.**
 
    | What the report shows | Whose | What to do |

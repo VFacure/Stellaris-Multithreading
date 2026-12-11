@@ -12,7 +12,7 @@ Offline recovery, 2026-11-25. Stellaris was not launched, injected into or bench
 | Source | Working folder (no version control yet) |
 | Toolchain | `.tools/llvm-mingw-20260826-ucrt-x86_64`, MinHook 1.3.4, Python `.venv` with capstone 5.0.7 and pefile |
 | Standalone report / tested DLL | Features 1, 2, 4, 8, 64: `research/private/4_6_0_6b23d65a/validation.json` (the `build\` DLL). All seven features: `validation_build-m51.json` in the same folder (the `build-m51\` DLL). Each report names its DLL SHA-256 |
-| Runtime, RNG, save/reload, long-run evidence | None yet: execution is not permitted. See [TESTING.md](../../../TESTING.md) |
+| Runtime, RNG, save/reload, long-run evidence | None yet: execution is not permitted. See [docs/dev/TESTING.md](../../../docs/dev/TESTING.md) |
 | Baseline/modified timings | None yet |
 | Release decision | Not released. Testable development build only |
 
@@ -183,4 +183,4 @@ tick modulo 10 is 0, and the AI (`0x300080`) when it is 4 (`0x2ed38c`). The defi
 ## Unresolved
 
 Actual game TLS, allocator and registry behaviour; exception paths; output aliasing in the economic callback; hook
-overhead; any speedup. All of it needs the runtime stages in `VERSION_MAINTENANCE.md`.
+overhead; any speedup. All of it needs the runtime stages in `docs/dev/VERSION_MAINTENANCE.md`.

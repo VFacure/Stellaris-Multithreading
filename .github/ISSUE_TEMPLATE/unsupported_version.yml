@@ -6,8 +6,11 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for telling us. The extension checks the exact game executable, so every Stellaris update needs a
-        port before it runs again. Until then your game runs normally, only without the speed-up.
+        Thank you for telling us. The extension runs only on game code it was made for, so an update that changes
+        that code needs a port before it runs again. Until then your game runs normally, only without the speed-up.
+
+        If you have an AI coding agent, please port it yourself instead and open a pull request: we can only build
+        the versions we have. CONTRIBUTING.md shows how; ports are made with an agent.
 
         Attach `stellaris_mt_start.txt` from your Stellaris folder (the folder that holds `stellaris.exe`). The
         extension writes it at every launch, and it names your version and the executable's hash.
@@ -39,10 +42,18 @@ body:
   - type: dropdown
     id: port
     attributes:
-      label: Would you like to port it yourself?
-      description: CONTRIBUTING.md explains how. A coding agent can do most of the work.
+      label: Can you port it with an AI coding agent?
+      description: CONTRIBUTING.md explains how.
       options:
-        - No, I'll wait for a release
         - Yes, I'll open a pull request
+        - No, I don't have an AI coding agent
+        - I tried, and my agent got stuck (say where in the notes)
     validations:
       required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Anything else, such as where a port got stuck.
+    validations:
+      required: false
