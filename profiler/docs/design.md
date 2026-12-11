@@ -1,10 +1,10 @@
 # Design
 
-Modded Stellaris Performance Profiler (`msp`) answers one question: **which mods, and which of their scripts, cost
-the most game time.**
+How the Modded Stellaris Performance Profiler (`msp`) works. It answers one question: which mods, and which of their
+scripts, cost the most game time.
 
-It does not hook or patch the game. Stellaris ships a script profiler: the console command `script_profiler` turns it
-on, and the same command again writes two files to the user's `logs` folder:
+It doesn't hook or patch the game. Stellaris has a script profiler: the console command `script_profiler` turns it on,
+and typing it again writes two files to the user's `logs` folder:
 
 - `script_profiling.log`: a tree of script nodes with timings;
 - `script_profiling_summary.log`: one flat row per node.
@@ -26,7 +26,7 @@ on, and the same command again writes two files to the user's `logs` folder:
 | `msp/cli.py`, `msp/__main__.py` | `python -m msp <command>`. |
 | `tests/` | `unittest` tests, run with `python -m unittest`. Fixtures are small and invented. |
 
-Standard library only, Python 3.11 or later. Windows is the target; the parser, index and report also run elsewhere.
+Standard library only, Python 3.11 or later. Windows is the target; the parser, index and report run anywhere.
 
 ## Interfaces
 
@@ -130,24 +130,23 @@ def run(args) -> int: ...                  # 0 logs collected; 1 stopped, or the
 def capture(plan: Plan, env: Environment) -> int: ...   # env holds the game, clock, operator and time; tests fake it
 ```
 
-`capture` writes its folder (`--out`, default `captures/<YYYY-MM-DD_HHMM>`): `backup/` (the user's files as they
-were), `dlc_load.json` (the mod list used), `logs/` (the two profiler logs) and `capture.json` (save, mod list,
-days requested and measured, clock source, start and end times, game executable hash, hashes of the backed-up
-files, restore result, new files in the save folder). The index has one kind per folder directly under `common/` (`decisions`, `scripted_triggers`, `pop_jobs`...),
-holding the top-level keys of every `.txt` file at any depth below it, plus the `key = ...` field of top-level
-blocks (template folders name their blocks by type), and the kinds `event` (ids in `events/`) and `namespace`.
-
-`report.json` holds: `capture` (log paths, total ms, logged total ms, days, ms per day), `totals_check`,
-`profiler_anomalies`, `mods` (each with own-code and entry-point ms, share, and its costliest entry points and
-scripts), `unattributed` (ms both ways, by category, top entry points), `entry_points` and `scripts` (top N, with
-owner, other definers, confidence, truncated and timed-apart markers, ms, hits, ms per hit), `categories` and
-`index_warnings`. `report.md` shows the same in the sections Totals check, Mods by own code, Costliest entries per
-mod, Top entry points, Top scripts, Categories, Unattributed and Index warnings.
-
-The memory clock reads the date only for an executable whose
-hash is listed; any other build uses autosaves, which lag the game by up to one autosave interval. Without an
-interactive terminal the operator signals "profiler started" by creating the file `started` in the capture folder;
-the end is signalled by the game itself, when both logs are rewritten and stop growing.
+- The capture folder (`--out`, default `captures/<YYYY-MM-DD_HHMM>`) holds `backup/` (the user's files as they
+  were), `dlc_load.json` (the mod list used), `logs/` (the two profiler logs) and `capture.json`: save, mod list, days
+  asked and measured, clock source, start and end times, the game executable's hash, hashes of the backed-up files,
+  the restore result and new files in the save folder.
+- The index has one kind per folder directly under `common/` (`decisions`, `scripted_triggers`, `pop_jobs`...). Each
+  holds the top-level keys of every `.txt` file at any depth below it, plus the `key = ...` field of top-level blocks
+  (template folders name their blocks by type). Two more kinds: `event` (ids in `events/`) and `namespace`.
+- `report.json` holds `capture` (log paths, total ms, logged total ms, days, ms per day), `totals_check`,
+  `profiler_anomalies`, `mods` (each with own-code and entry-point ms, share, and its costliest entry points and
+  scripts), `unattributed` (ms both ways, by category, top entry points), `entry_points` and `scripts` (top N, with
+  owner, other definers, confidence, truncated and timed-apart markers, ms, hits, ms per hit), `categories` and
+  `index_warnings`. `report.md` shows the same in the sections Totals check, Mods by own code, Costliest entries per
+  mod, Top entry points, Top scripts, Categories, Unattributed and Index warnings.
+- The memory clock reads the date only for an executable whose hash is listed. Any other build uses autosaves, which
+  lag the game by up to one autosave interval.
+- Without an interactive terminal, the operator signals "profiler started" by creating the file `started` in the
+  capture folder. The game signals the end itself: both logs are rewritten and stop growing.
 
 ## Commands
 
@@ -162,16 +161,18 @@ python -m msp capture --save PATH --days N [--dlc-load FILE] [--out DIR] [--no-a
 - `capture` is guided: it backs up the user's files, points the mod list and the main menu's Continue at the given
   save, starts the game, tells the person (or assistant) when to type `script_profiler`, watches the game for `--days`
   game days, tells them to type it again, copies the logs into the capture folder, restores the user's files, and runs
-  `analyze` (unless `--no-analyze`) through `cli.main(argv)`. It never sends keystrokes or clicks itself.
+  `analyze` (unless `--no-analyze`) through `cli.main(argv)`. It never sends keystrokes or clicks.
 - `cli.py` owns argument parsing for `analyze`; `capture.py` exposes `add_arguments(parser)` and `run(args) -> int`,
   and `cli.py` wires them in.
 
-## What the game writes (Stellaris 4.6, checked on a 61-mod game)
+## What the game writes
 
-- The command works in a normal game (no debug mode). The console warns that debug commands disable achievements for
+Checked on Stellaris 4.6 with 61 mods.
+
+- The command works in a normal game, without debug mode. The console warns that debug commands disable achievements for
   that game. The console key depends on the keyboard layout (on a Brazilian ABNT keyboard it is the apostrophe key).
 - `script_profiling_summary.log`: a line `[hh:mm:ss][pdx_profiling.cpp:NNN]: Node, Total Time, Hits`, a blank line,
-  then one row per **entry point**: `%-100.100s %13.3fms %6u`, sorted by total time, highest first.
+  then one row per entry point: `%-100.100s %13.3fms %6u`, sorted by total time, highest first.
 - `script_profiling.log`: a header line (`Root %  Parent %  Other %  Total T  Average  Hits`; the Average column is
   in the header only), then a forest. Each line is `%-100.100s %10.2f%% %10.2f%% %10.2f%% %13.3fms %6u`. The name is
   indented two spaces per depth. Roots are the same entry points as the summary. "Other %" is the share of the node's
@@ -189,16 +190,16 @@ python -m msp capture --save PATH --days N [--dlc-load FILE] [--out DIR] [--no-a
   `megastructure.habitat_central_complex.ai_weight`, `job.<job>.<field>`, `component_template.<key>...`;
   bare names are on_actions (`on_damage_taken`); `CGameRules::IsTerraformingCandidate` style names are engine rules
   that run script. Event keys contain a dot themselves (`<namespace>.<number>`).
-- Tree children are trigger and effect names: built-ins (`or`, `none`, `always`, `is_planet_class`) and **scripted
-  triggers, effects and values** defined by mods (`giga_is_desert`, `pd_is_desert`). The time a scripted trigger
+- Tree children are trigger and effect names: built-ins (`or`, `none`, `always`, `is_planet_class`) and scripted
+  triggers, effects and values defined by mods (`giga_is_desert`, `pd_is_desert`). The time a scripted trigger
   spends belongs to the mod that defines it, even when a base-game entry point called it. Children can also be
   `<category>.<key>...` names (an on_action's events, opinion modifiers, script values) and nested game rules.
 
 ## Two ways to charge time to mods
 
-1. **By entry point**: each root's total time goes to the mod that defines the root's object (the decision, the
+1. By entry point: each root's total time goes to the mod that defines the root's object (the decision, the
    event, the megastructure). Answers "whose content runs".
-2. **By own code**: each tree node's self time goes to the nearest node, itself or an ancestor, that a mod defines
+2. By own code: each tree node's self time goes to the nearest node, itself or an ancestor, that a mod defines
    (a scripted trigger, effect or value, or the root's object). Answers "whose script burns the time". The two
    totals are equal; only the split differs.
 
@@ -210,19 +211,19 @@ with nothing timed apart add up to their logged totals, and that the summary log
 
 ## Rules
 
-- **Read-only on the game.** No injection and no writes to the game folder. The clock reader opens the game process
+- Read-only on the game: no injection and no writes to the game folder. The clock reader opens the game process
   for reading only.
-- **The user's files come back.** A capture backs up `dlc_load.json`, `continue_game.json` and `settings.txt`, checks
+- The user's files come back. A capture backs up `dlc_load.json`, `continue_game.json` and `settings.txt`, checks
   the copies by hash, and restores and re-checks them at the end, even after an error or Ctrl+C. New saves the game
   wrote during the capture are listed, not deleted.
-- **Missing is not zero.** A node that cannot be attributed is reported as unattributed with its time, never dropped.
-- **Last read wins**, as in the game, for duplicate keys: the game reads a folder's files from every mod merged and
+- Missing isn't zero. A node that can't be attributed is reported as unattributed with its time, never dropped.
+- For duplicate keys the last one read wins, as in the game: the game reads a folder's files from every mod merged and
   sorted by path, and a mod's file replaces an earlier mod's file at the same path (whose definitions then do not
   exist). So the winner is the last definition in that order, not the last-loaded mod. The report names the
   overridden mods too.
-- **on_actions merge**: every definer's events run. By entry point an on_action goes to the base game if it defines
+- on_actions merge: every definer's events run. By entry point an on_action goes to the base game if it defines
   it, else to its first definer; the others are listed as also hooking it. By own code the events under it go to
   their own owners as usual.
-- **Engine code goes to the base game.** `X::Y` roots, and game rules no script file defines, are charged to the
+- Engine code goes to the base game. `X::Y` roots, and game rules no script file defines, are charged to the
   base game by entry point (confidence `engine`); by own code the scripts under them still go to their owners.
-- **No invented numbers in docs.** Docs point at the report; they don't copy figures.
+- No measured figures in docs. Docs point at the report; they don't copy numbers from it.
