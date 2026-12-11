@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="362" viewBox="0 0 880 362" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
+<title>Real time to play a century, 2200 to 2300</title>
+<desc>Bars of the real time 2200 to 2300 took unmodded, modded, and modded with Stellaris Multithreading.</desc>
+<rect width="880" height="362" fill="#ffffff"/>
+<text x="24.0" y="34.0" font-size="19" font-weight="600" fill="#1f2328" text-anchor="start">Real time to play a century, 2200 to 2300</text>
+<text x="24.0" y="57.0" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">Small galaxy (400 stars), 10 AI empires, Admiral, observer mode, fastest speed, one PC (Intel i7-7700, 4 cores).</text>
+<line x1="300.0" y1="82.0" x2="300.0" y2="218.0" stroke="#c2c7cd" stroke-width="1"/>
+<text x="300.0" y="76.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">0</text>
+<line x1="453.3" y1="82.0" x2="453.3" y2="218.0" stroke="#e8ebef" stroke-width="1"/>
+<text x="453.3" y="76.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">1 h</text>
+<line x1="606.7" y1="82.0" x2="606.7" y2="218.0" stroke="#e8ebef" stroke-width="1"/>
+<text x="606.7" y="76.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2 h</text>
+<line x1="760.0" y1="82.0" x2="760.0" y2="218.0" stroke="#e8ebef" stroke-width="1"/>
+<text x="760.0" y="76.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">3 h</text>
+<text x="288.0" y="113.0" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="end">Unmodded (1 mod)</text>
+<rect x="300.0" y="96.0" width="163.4" height="24.0" fill="#00b894"/>
+<path d="M465.4,96.0 H498.5 A4.0,4.0 0 0 1 502.5,100.0 V116.0 A4.0,4.0 0 0 1 498.5,120.0 H465.4 Z" fill="#8cdfcf"/>
+<text x="510.5" y="113.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">1 h 19 min</text>
+<text x="288.0" y="157.0" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="end">Modded (63 mods)</text>
+<rect x="300.0" y="140.0" width="377.0" height="24.0" fill="#f47230"/>
+<path d="M679.0,140.0 H680.0 A1.0,1.0 0 0 1 681.0,141.0 V163.0 A1.0,1.0 0 0 1 680.0,164.0 H679.0 Z" fill="#fac0a2"/>
+<text x="686.3" y="157.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">2 h 28 min</text>
+<text x="288.0" y="201.0" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="end">Modded + Stellaris Multithreading 1.0</text>
+<rect x="300.0" y="184.0" width="240.0" height="24.0" fill="#257de0"/>
+<path d="M542.0,184.0 H550.8 A4.0,4.0 0 0 1 554.8,188.0 V204.0 A4.0,4.0 0 0 1 550.8,208.0 H542.0 Z" fill="#9dc4f1"/>
+<text x="562.8" y="201.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">1 h 40 min</text>
+<text x="24.0" y="244.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">Each bar adds up every game year's real time. Its pale end: years that run did not time, estimated. Unmodded 2200 to</text>
+<text x="24.0" y="259.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">2225.10: the run's rounded total (2 h 15 min to 2352) minus the timed stretches; modded 2200 and with the mod 2200 at their</text>
+<text x="24.0" y="274.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">2201 rate; with the mod 2296 to 2299 at its 2291-2295 mean. Unmodded 2225 to 2300: 25-year averages from its history saves.</text>
+<text x="24.0" y="304.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">Unmodded: one mod (VF's Buildings), Stellaris 4.6.0, timed 2200 to 2402. Modded: 63 mods, 4.6.1, timed 2201 to 2368.</text>
+<text x="24.0" y="319.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">With the mod: 1.0 on the same playset without its 11 visual-only mods (52 mods), 4.6.1, timed 2200 to 2296.</text>
+<text x="24.0" y="334.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">Each run is its own random galaxy.</text>
+</svg>
