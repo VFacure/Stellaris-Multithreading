@@ -1,7 +1,7 @@
 # Build adapters and supported builds
 
 How the mod stores what it knows about each game build, which builds it supports, and the rules for adding one. A
-native extension can't be promised to work on future engine builds, so we detect an unknown executable, leave its
+native extension can't be promised to work on future engine builds, so it detects an unknown executable, leave its
 engine alone, and qualify a separate adapter for it.
 
 ## When Stellaris updates
@@ -104,7 +104,7 @@ draft, so a rerun keeps it. `research/builds/4_6_1_9b78ebc2/review.json` is a co
    The same arithmetic doesn't prove the same lifecycle.
 5. Record the exact byte ranges and hashes of hooks and the code they depend on, with assumptions and paths left
    unresolved.
-6. If the engine's contract changed, reject or redesign the replacement. Features we can't qualify keep the engine's
+6. If the engine's contract changed, reject or redesign the replacement. Features that can't be qualified keep the engine's
    own code.
 
 The oldest features have their own things to check:
@@ -129,25 +129,25 @@ Passing fixture tests, a matching game checksum and a few equal resource totals 
 - Runtime: use copies of saves. Test start-up first, then save and reload, long runs, and work that invalidates
   caches often. Compare the game's state and its random number sequence where you can see them. Run a mutating engine
   routine once only; never run it twice to compare.
-- Claims: multiplayer, Ironman, achievements and mod compatibility each need their own evidence before we claim them.
+- Claims: multiplayer, Ironman, achievements and mod compatibility each need their own evidence before I claim them.
   The mod refuses multiplayer.
 - Speed: bench the untouched game against the mod on the same build, with the same save and settings, by the rules in
-  [`DIRECTION.md`, How we test](../DIRECTION.md#how-we-test). Never compare across game builds: that mixes our gain
+  [`DIRECTION.md`, How to test](../DIRECTION.md#how-to-test). Never compare across game builds: that mixes the mod's gain
   with the engine's changes. Turn off a feature that regresses or stops paying for itself; the engine may have made it
   unnecessary.
 
 ## Releases and rollback
 
 - A release names the exact executables it supports, with their game labels, store and platform, the DLL's hash and
-  the validation evidence. It ships our code and the notices of our dependencies, never extracted game code.
+  the validation evidence. It ships the mod's code and the notices of its dependencies, never extracted game code.
 - On an unknown executable that self-location can't fully match, the mod installs no hooks and says so at launch.
   The list of known builds changes only through a reviewed release.
 - Keep the last qualified release and its build record. To roll back, restart the game without the mod. An older
   release still refuses a newer build it can't fully match.
-- The DLL stays loaded until the game closes. We don't support unloading it while the game runs.
+- The DLL stays loaded until the game closes. Unloading it while the game runs isn't supported.
 - Keep copies of saves from before a test: a newer game's saves may not load in an older game.
 - Port again after every game patch, however small it's said to be, and test the features together as well as one by
-  one. Drop a build explicitly when we can no longer test it.
+  one. Drop a build explicitly when I can no longer test it.
 
 ## The recovery record
 

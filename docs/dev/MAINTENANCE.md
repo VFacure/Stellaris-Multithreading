@@ -34,9 +34,9 @@ Follow [`NEW_GAME_BUILD.md`](NEW_GAME_BUILD.md), which starts with `tools/port_t
 
    | What the report shows | Whose | What to do |
    |---|---|---|
-   | A crash in `stellaris_mt.dll` | Ours | Get the dump. Reproduce it with the fixtures, fix it, and ship a patch release. |
-   | A crash in `stellaris.exe`, inside a routine a feature hooks | A suspect | Some hooks exist to guard an engine bug, so this proves nothing yet. Ask for one try without the mod (move `winmm.dll` out). If the crash goes away, reproduce it on a development build with that feature off in `stellaris_mt.ini`. If it's ours, fix the feature or take it out of the stable set. |
-   | A crash in `stellaris.exe`, outside every routine the mod touches | Most likely the game or a mod | Ask for one try without the mod. If it still crashes, it isn't ours. |
+   | A crash in `stellaris_mt.dll` | The mod's | Get the dump. Reproduce it with the fixtures, fix it, and ship a patch release. |
+   | A crash in `stellaris.exe`, inside a routine a feature hooks | A suspect | Some hooks exist to guard an engine bug, so this proves nothing yet. Ask for one try without the mod (move `winmm.dll` out). If the crash goes away, reproduce it on a development build with that feature off in `stellaris_mt.ini`. If it's the mod's, fix the feature or take it out of the stable set. |
+   | A crash in `stellaris.exe`, outside every routine the mod touches | Most likely the game or a mod | Ask for one try without the mod. If it still crashes, it isn't the mod's. |
    | A crash in another DLL | Another program | An overlay, a recorder or an antivirus loaded into the game. |
    | The mod didn't start: another program changed the executable or installed its own `winmm.dll` | A conflict | Two engine mods can't both own `winmm.dll`. The player picks one. |
    | The spam guard cut a loop | A mod's bug, which the guard contained | The report names the loop and the empire or call site. The player can send `stellaris_mt.log` to that mod's author. The game stays playable. |

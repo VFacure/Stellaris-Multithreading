@@ -2,12 +2,12 @@
 
 The project: https://github.com/VFacure/Stellaris-Multithreading
 
-What we need most is ports. The mod only runs on game code it knows, and most Stellaris patches change some of it.
+What I need most is ports. The mod only runs on game code it knows, and most Stellaris patches change some of it.
 
-Ports are made with an AI coding agent. We require that, and we want it
+Ports are made with an AI coding agent. I require that, and I want it
 ([AI_DISCLOSURE.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/AI_DISCLOSURE.md)). If you have an
-agent, please port your own version and open a pull request, and only open an issue if you can't. We can only build
-what we have, so a version we don't own, a Mac build say, has to come from someone who does. Mac and Linux are bigger
+agent, please port your own version and open a pull request, and only open an issue if you can't. I can only build
+what I have, so a version I don't own, a Mac build say, has to come from someone who does. Mac and Linux are bigger
 jobs than a new Windows version, since they're different programs.
 
 Bug reports are welcome too
@@ -41,21 +41,21 @@ test attached. [The brief](https://github.com/VFacure/Stellaris-Multithreading/b
 lists the files that go in.
 
 Never include any `.exe`, `.dll` or `.bin` file, bytes taken from the game, anything under
-`research/private/`, or a save. The game belongs to Paradox. The repo only records what we learned about each build.
+`research/private/`, or a save. The game belongs to Paradox. The repo only records what I learned about each build.
 
-## How we accept a port
+## How I accept a port
 
-If we can get the build, as with every Steam version of the Windows game, we download your exact executable and check
-its SHA-256. Then we redo the port, rerun the tools and test suites, play-test it and run our benchmark. If it holds,
-we merge it, and the next release lists your version as *verified by us*.
+If I can get the build, as with every Steam version of the Windows game, I download your exact executable and check
+its SHA-256. Then I redo the port, rerun the tools and test suites, play-test it and run my benchmark. If it holds,
+I merge it, and the next release lists your version as *verified by me*.
 
-If we can't get the build (another store, Mac or Linux), we take it in good faith. Your pull request must give the
+If I can't get the build (another store, Mac or Linux), I take it in good faith. Your pull request must give the
 executable's SHA-256 with its store and platform, and attach `stellaris_mt_start.txt` from a real launch that shows
-every feature located and injected and the status ok. We review the diff ourselves and list the build as *verified
-by contributor*, or *verified by us* if we ever get it.
+every feature located and injected and the status ok. I review the diff myself and list the build as *verified by
+contributor*, or *verified by me* if I ever get it.
 
-If something doesn't hold, we'll say what in the pull request. You get credit in the changelog and in `CREDITS.md`.
+If something doesn't hold, I'll say what in the pull request. You get credit in the changelog and in `CREDITS.md`.
 
 ## License
 
-Our code is MIT-licensed (`LICENSE`), and by contributing you agree that your contribution is too.
+The code is MIT-licensed (`LICENSE`), and by contributing you agree that your contribution is too.

@@ -13,7 +13,7 @@ Every build that reaches the game gets its own number, so no step of the work is
   tags are deleted, so the page shows only the current one. Save each one's notes, asset hashes and tag commit under
   `research/private/` first ([`MAINTENANCE.md`](MAINTENANCE.md#how-to-cut-a-patch-release), step 6).
 
-The bench is one game year (2368.03 to 2368.12) of the canon save, `BENCH_2368`, our late-game benchmark save, run at
+The bench is one game year (2368.03 to 2368.12) of the canon save, `BENCH_2368`, my late-game benchmark save, run at
 the fastest speed and compared with vanilla on the same window. The commit is the one the version's tag marks.
 
 | Version | Commit | What changed | Bench result (canon save, 1 year) |

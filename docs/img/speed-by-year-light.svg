@@ -1,90 +1,79 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="600" viewBox="0 0 880 600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="590" viewBox="0 0 880 590" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
 <title>Real time per game year, 2200 to 2400</title>
-<desc>Smoothed lines of real time per game year for an unmodded and a modded game, each without and with Stellaris Multithreading, averaged over every usable run, with each run as a thin line.</desc>
-<rect width="880" height="600" fill="#ffffff"/>
+<desc>Lines of real time per game year for an unmodded and a modded game, each without and with Stellaris Multithreading: solid where measured (the average of every usable run, shaded between the lowest and highest run), dashed where it is a trend for years that weren't timed.</desc>
+<rect width="880" height="590" fill="#ffffff"/>
 <text x="24.0" y="34.0" font-size="19" font-weight="600" fill="#1f2328" text-anchor="start">Real time per game year, 2200 to 2400</text>
-<text x="24.0" y="57.0" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">Small galaxy (400 stars), 10 AI empires, Admiral, observer mode, fastest speed, one PC (Intel i7-7700, 4 cores). Lower is faster.</text>
-<line x1="24.0" y1="82.0" x2="42.0" y2="82.0" stroke="#257de0" stroke-width="3"/>
-<text x="48.0" y="86.0" font-size="12" font-weight="400" fill="#1f2328" text-anchor="start">Modded + Stellaris Multithreading 1.0</text>
-<line x1="292.3" y1="82.0" x2="310.3" y2="82.0" stroke="#f47230" stroke-width="3"/>
-<text x="316.3" y="86.0" font-size="12" font-weight="400" fill="#1f2328" text-anchor="start">Modded</text>
-<line x1="377.7" y1="82.0" x2="395.7" y2="82.0" stroke="#00b894" stroke-width="3"/>
-<text x="401.7" y="86.0" font-size="12" font-weight="400" fill="#1f2328" text-anchor="start">Unmodded</text>
-<line x1="474.9" y1="82.0" x2="492.9" y2="82.0" stroke="#f2a600" stroke-width="3"/>
-<text x="498.9" y="86.0" font-size="12" font-weight="400" fill="#1f2328" text-anchor="start">Unmodded + early development builds</text>
-<line x1="58.0" y1="452.0" x2="704.0" y2="452.0" stroke="#c2c7cd" stroke-width="1"/>
-<text x="50.0" y="456.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="end">0</text>
-<line x1="58.0" y1="371.5" x2="704.0" y2="371.5" stroke="#e8ebef" stroke-width="1"/>
-<text x="50.0" y="375.5" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="end">1 min</text>
-<line x1="58.0" y1="291.1" x2="704.0" y2="291.1" stroke="#e8ebef" stroke-width="1"/>
-<text x="50.0" y="295.1" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="end">2 min</text>
-<line x1="58.0" y1="210.6" x2="704.0" y2="210.6" stroke="#e8ebef" stroke-width="1"/>
-<text x="50.0" y="214.6" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="end">3 min</text>
-<line x1="58.0" y1="130.1" x2="704.0" y2="130.1" stroke="#e8ebef" stroke-width="1"/>
-<text x="50.0" y="134.1" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="end">4 min</text>
-<line x1="58.0" y1="452.0" x2="58.0" y2="456.0" stroke="#c2c7cd" stroke-width="1"/>
-<text x="58.0" y="470.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2200</text>
-<line x1="136.8" y1="452.0" x2="136.8" y2="456.0" stroke="#c2c7cd" stroke-width="1"/>
-<text x="136.8" y="470.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2225</text>
-<line x1="215.6" y1="452.0" x2="215.6" y2="456.0" stroke="#c2c7cd" stroke-width="1"/>
-<text x="215.6" y="470.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2250</text>
-<line x1="294.3" y1="452.0" x2="294.3" y2="456.0" stroke="#c2c7cd" stroke-width="1"/>
-<text x="294.3" y="470.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2275</text>
-<line x1="373.1" y1="452.0" x2="373.1" y2="456.0" stroke="#c2c7cd" stroke-width="1"/>
-<text x="373.1" y="470.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2300</text>
-<line x1="451.9" y1="452.0" x2="451.9" y2="456.0" stroke="#c2c7cd" stroke-width="1"/>
-<text x="451.9" y="470.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2325</text>
-<line x1="530.7" y1="452.0" x2="530.7" y2="456.0" stroke="#c2c7cd" stroke-width="1"/>
-<text x="530.7" y="470.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2350</text>
-<line x1="609.5" y1="452.0" x2="609.5" y2="456.0" stroke="#c2c7cd" stroke-width="1"/>
-<text x="609.5" y="470.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2375</text>
-<line x1="688.2" y1="452.0" x2="688.2" y2="456.0" stroke="#c2c7cd" stroke-width="1"/>
-<text x="688.2" y="470.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2400</text>
-<path d="M67.1,418.8 C71.9,418.0 76.8,417.5 81.6,416.3 C86.9,415.0 92.1,413.1 97.4,411.5 C102.6,409.9 107.9,406.9 113.1,406.9 C118.4,406.8 123.6,406.9 128.9,406.8 C134.2,406.7 139.4,400.5 144.7,396.8 C149.9,393.1 155.2,387.4 160.4,384.7 C165.7,382.0 170.9,382.5 176.2,380.8 C181.4,379.0 186.7,377.3 191.9,374.4 C197.2,371.5 202.4,365.8 207.7,363.1 C212.9,360.5 218.2,360.3 223.4,358.5 C228.7,356.7 233.9,353.7 239.2,352.3 C244.4,351.0 249.7,351.5 254.9,350.2 C260.2,348.9 265.5,344.5 270.7,344.5 C276.0,344.5 281.2,355.9 286.5,355.9 C291.7,355.9 297.0,346.5 302.2,345.4 C307.5,344.3 312.7,344.7 318.0,344.1 C323.2,343.6 328.5,339.9 333.7,339.9 C339.0,339.9 344.2,339.9 349.5,340.7 C352.7,341.2 356.0,344.6 359.3,346.6" fill="none" stroke="#257de0" stroke-opacity="0.45" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="589.1" cy="294.0" r="2.5" fill="#257de0" fill-opacity="0.6"/>
-<circle cx="589.2" cy="304.4" r="2.5" fill="#257de0" fill-opacity="0.6"/>
-<circle cx="589.1" cy="307.5" r="2.5" fill="#257de0" fill-opacity="0.6"/>
-<circle cx="589.1" cy="310.0" r="2.5" fill="#257de0" fill-opacity="0.6"/>
-<path d="M67.4,411.5 C72.2,410.3 76.9,409.3 81.6,407.7 C86.9,406.0 92.1,403.9 97.4,401.5 C102.6,399.2 107.9,396.5 113.1,393.6 C118.4,390.6 123.6,386.9 128.9,383.7 C134.2,380.5 139.4,377.6 144.7,374.4 C149.9,371.3 155.2,367.9 160.4,364.8 C165.7,361.8 170.9,359.4 176.2,356.2 C181.4,353.0 186.7,349.5 191.9,345.7 C197.2,341.9 202.4,337.3 207.7,333.3 C212.9,329.3 218.2,324.5 223.4,321.8 C228.7,319.1 233.9,320.8 239.2,317.3 C244.4,313.8 249.7,305.9 254.9,300.9 C260.2,295.9 265.5,287.4 270.7,287.4 C276.0,287.4 281.2,290.7 286.5,292.6 C291.7,294.5 297.0,298.7 302.2,298.7 C307.5,298.7 312.7,289.8 318.0,289.8 C323.2,289.8 328.5,292.6 333.7,292.6 C339.0,292.6 344.2,256.4 349.5,247.1 C354.7,237.8 360.0,236.8 365.2,236.8 C370.5,236.8 375.7,256.6 381.0,262.3 C386.2,267.9 391.5,268.1 396.8,270.7 C402.0,273.3 407.3,276.5 412.5,278.0 C417.8,279.4 423.0,279.6 428.3,279.6 C433.5,279.6 438.8,277.3 444.0,276.4 C449.3,275.5 454.5,276.2 459.8,274.0 C465.0,271.7 470.3,265.2 475.5,262.5 C480.8,259.9 486.0,261.8 491.3,257.1 C496.5,252.4 501.8,242.2 507.0,232.3 C512.3,222.5 517.5,207.5 522.8,197.9 C528.1,188.2 533.3,176.9 538.6,174.4 C543.8,171.9 549.1,173.1 554.3,171.3 C559.6,169.6 564.8,165.8 570.1,155.5 C574.3,147.3 578.5,131.2 582.7,119.0" fill="none" stroke="#f47230" stroke-opacity="0.45" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M302.2,220.2 C307.5,220.2 312.7,220.2 318.0,219.6 C323.2,219.1 328.5,215.1 333.7,210.0 C339.0,204.9 344.2,189.3 349.5,189.3 C354.7,189.3 360.0,189.7 365.2,189.7 C368.1,189.7 371.0,185.4 373.8,183.2" fill="none" stroke="#f47230" stroke-opacity="0.45" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M303.0,204.9 C308.0,199.2 313.0,193.4 318.0,187.7" fill="none" stroke="#f47230" stroke-opacity="0.45" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="589.2" cy="125.5" r="2.5" fill="#f47230" fill-opacity="0.6"/>
-<circle cx="589.2" cy="123.0" r="2.5" fill="#f47230" fill-opacity="0.6"/>
-<path d="M146.0,391.9 C150.8,391.9 155.6,391.9 160.4,391.9 C165.7,391.9 170.9,391.9 176.2,391.9 C181.4,391.9 186.7,391.9 191.9,391.9 C197.2,391.9 202.4,391.9 207.7,391.9 C212.9,391.9 218.2,385.8 223.4,384.0 C228.7,382.3 233.9,381.5 239.2,381.5 C244.4,381.5 249.7,381.5 254.9,381.5 C260.2,381.5 265.5,381.5 270.7,381.5 C276.0,381.5 281.2,381.5 286.5,381.5 C291.7,381.5 297.0,377.2 302.2,375.9 C307.5,374.6 312.7,373.9 318.0,373.9 C323.2,373.9 328.5,373.9 333.7,373.9 C339.0,373.9 344.2,373.9 349.5,373.9 C354.7,373.9 360.0,373.9 365.2,373.9 C370.5,373.9 375.7,371.4 381.0,370.6 C386.2,369.8 391.5,368.9 396.8,368.9 C402.0,368.9 407.3,368.9 412.5,368.9 C417.8,368.9 423.0,368.9 428.3,368.9 C433.5,368.9 438.8,368.9 444.0,368.9 C449.3,368.9 454.5,366.0 459.8,364.9 C465.0,363.8 470.3,362.3 475.5,362.3 C480.8,362.3 486.0,362.3 491.3,362.3 C496.5,362.3 501.8,362.3 507.0,362.3 C512.3,362.3 517.5,362.3 522.8,362.3 C528.1,362.3 533.3,357.4 538.6,357.4 C543.8,357.4 549.1,360.2 554.3,360.2 C559.6,360.2 564.8,359.5 570.1,359.5 C575.3,359.5 580.6,363.8 585.8,363.9 C591.1,364.0 596.3,364.0 601.6,364.0 C606.8,364.0 612.1,364.0 617.3,362.1 C622.6,360.2 627.8,349.6 633.1,349.6 C638.3,349.6 643.6,354.6 648.8,354.6 C654.1,354.6 659.4,346.7 664.6,346.7 C669.9,346.7 675.1,361.8 680.4,361.8 C684.5,361.8 688.6,359.2 692.6,357.9" fill="none" stroke="#00b894" stroke-opacity="0.45" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="200.6" cy="381.9" r="2.5" fill="#00b894" fill-opacity="0.6"/>
-<circle cx="282.0" cy="377.6" r="2.5" fill="#00b894" fill-opacity="0.6"/>
-<circle cx="282.0" cy="378.3" r="2.5" fill="#00b894" fill-opacity="0.6"/>
-<circle cx="282.0" cy="378.7" r="2.5" fill="#00b894" fill-opacity="0.6"/>
-<circle cx="219.3" cy="398.5" r="2.5" fill="#f2a600" fill-opacity="0.6"/>
-<circle cx="282.2" cy="400.5" r="2.5" fill="#f2a600" fill-opacity="0.6"/>
-<circle cx="282.2" cy="402.8" r="2.5" fill="#f2a600" fill-opacity="0.6"/>
-<circle cx="282.2" cy="402.4" r="2.5" fill="#f2a600" fill-opacity="0.6"/>
-<path d="M541.8,380.6 C546.0,381.6 550.2,383.1 554.3,383.7 C558.0,384.2 561.6,384.1 565.3,384.3" fill="none" stroke="#f2a600" stroke-opacity="0.45" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M541.9,377.0 C544.1,378.3 546.4,379.6 548.6,380.8" fill="none" stroke="#f2a600" stroke-opacity="0.45" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M541.9,379.0 C546.0,379.4 550.2,380.3 554.3,380.3 C559.6,380.3 564.8,372.2 570.1,371.5 C575.3,370.7 580.6,370.7 585.8,370.7 C591.1,370.7 596.3,373.0 601.6,374.2 C606.8,375.3 612.1,377.7 617.3,377.7 C622.6,377.7 627.8,372.2 633.1,370.2 C638.3,368.2 643.6,365.7 648.8,365.7 C654.1,365.7 659.4,368.6 664.6,369.7 C669.9,370.7 675.1,371.7 680.4,372.0 C684.5,372.2 688.6,372.2 692.6,372.2" fill="none" stroke="#f2a600" stroke-opacity="0.45" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M541.9,374.7 C546.0,375.6 550.2,376.3 554.3,377.5 C558.1,378.5 561.9,380.0 565.7,381.3" fill="none" stroke="#f2a600" stroke-opacity="0.45" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M541.9,371.7 C546.0,372.1 550.2,372.8 554.3,372.8 C558.1,372.8 561.9,365.1 565.7,361.3" fill="none" stroke="#f2a600" stroke-opacity="0.45" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M541.9,374.4 C546.0,375.3 550.2,376.6 554.3,377.2 C558.1,377.6 561.9,377.5 565.7,377.7" fill="none" stroke="#f2a600" stroke-opacity="0.45" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M541.9,378.2 C546.0,378.8 550.2,379.3 554.3,380.0 C558.1,380.6 561.9,381.4 565.7,382.1" fill="none" stroke="#f2a600" stroke-opacity="0.45" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M541.9,373.8 C546.0,375.7 550.2,379.4 554.3,379.4 C558.1,379.4 561.9,371.6 565.7,367.7" fill="none" stroke="#f2a600" stroke-opacity="0.45" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M67.1,418.8 C71.9,418.0 76.8,417.5 81.6,416.3 C86.9,415.0 92.1,413.1 97.4,411.5 C102.6,409.9 107.9,406.9 113.1,406.9 C118.4,406.8 123.6,406.9 128.9,406.8 C134.2,406.7 139.4,400.5 144.7,396.8 C149.9,393.1 155.2,387.4 160.4,384.7 C165.7,382.0 170.9,382.5 176.2,380.8 C181.4,379.0 186.7,377.3 191.9,374.4 C197.2,371.5 202.4,365.8 207.7,363.1 C212.9,360.5 218.2,360.3 223.4,358.5 C228.7,356.7 233.9,353.7 239.2,352.3 C244.4,351.0 249.7,351.5 254.9,350.2 C260.2,348.9 265.5,344.5 270.7,344.5 C276.0,344.5 281.2,355.9 286.5,355.9 C291.7,355.9 297.0,346.5 302.2,345.4 C307.5,344.3 312.7,344.7 318.0,344.1 C323.2,343.6 328.5,339.9 333.7,339.9 C339.0,339.9 344.2,339.9 349.5,340.7 C352.7,341.2 356.0,344.6 359.3,346.6" fill="none" stroke="#257de0" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="589.1" cy="304.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
-<path d="M67.4,411.5 C72.2,410.3 76.9,409.3 81.6,407.7 C86.9,406.0 92.1,403.9 97.4,401.5 C102.6,399.2 107.9,396.5 113.1,393.6 C118.4,390.6 123.6,386.9 128.9,383.7 C134.2,380.5 139.4,377.6 144.7,374.4 C149.9,371.3 155.2,367.9 160.4,364.8 C165.7,361.8 170.9,359.4 176.2,356.2 C181.4,353.0 186.7,349.5 191.9,345.7 C197.2,341.9 202.4,337.3 207.7,333.3 C212.9,329.3 218.2,324.5 223.4,321.8 C228.7,319.1 233.9,320.8 239.2,317.3 C244.4,313.8 249.7,305.9 254.9,300.9 C260.2,295.9 265.5,287.4 270.7,287.4 C276.0,287.4 281.2,290.8 286.5,292.6 C291.8,294.5 297.1,298.7 302.5,298.7 C307.6,298.7 312.8,292.5 318.0,292.0 C323.2,291.5 328.5,292.0 333.7,290.1 C339.0,288.2 344.2,264.8 349.5,260.1 C354.7,255.4 360.0,255.4 365.2,255.4 C369.3,255.4 373.4,262.2 377.4,264.6 C383.9,268.4 390.3,270.1 396.8,272.9 C402.0,275.2 407.3,278.6 412.5,280.1 C417.8,281.6 423.0,281.8 428.3,281.8 C433.5,281.8 438.8,279.5 444.0,278.6 C449.3,277.7 454.5,278.4 459.8,276.2 C465.0,274.0 470.3,267.5 475.5,264.9 C480.8,262.2 486.0,264.2 491.3,259.5 C496.5,254.8 501.8,244.8 507.0,235.0 C512.3,225.3 517.5,210.5 522.8,201.0 C528.1,191.5 533.3,180.3 538.6,177.8 C543.8,175.3 549.1,176.6 554.3,174.8 C559.6,173.0 564.8,167.4 570.1,159.2 C575.7,150.4 581.4,135.1 587.0,123.1" fill="none" stroke="#f47230" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M146.0,391.9 C150.8,391.9 155.6,391.9 160.4,391.9 C165.7,391.9 170.9,391.9 176.2,391.9 C181.4,391.9 186.7,391.9 191.9,391.9 C196.0,391.9 200.1,391.9 204.1,391.9 C210.6,391.9 217.0,385.9 223.4,384.0 C228.7,382.5 233.9,381.5 239.2,381.5 C244.4,381.5 249.7,381.5 254.9,381.5 C260.2,381.5 265.5,381.5 270.7,381.5 C274.8,381.5 279.0,381.5 283.1,381.5 C289.5,381.5 295.8,377.2 302.2,375.9 C307.5,374.8 312.7,373.9 318.0,373.9 C323.2,373.9 328.5,373.9 333.7,373.9 C339.0,373.9 344.2,373.9 349.5,373.9 C354.7,373.9 360.0,373.9 365.2,373.9 C370.5,373.9 375.7,371.4 381.0,370.6 C386.2,369.8 391.5,368.9 396.8,368.9 C402.0,368.9 407.3,368.9 412.5,368.9 C417.8,368.9 423.0,368.9 428.3,368.9 C433.5,368.9 438.8,368.9 444.0,368.9 C449.3,368.9 454.5,366.0 459.8,364.9 C465.0,363.8 470.3,362.3 475.5,362.3 C480.8,362.3 486.0,362.3 491.3,362.3 C496.5,362.3 501.8,362.3 507.0,362.3 C512.3,362.3 517.5,362.3 522.8,362.3 C528.1,362.3 533.3,357.4 538.6,357.4 C543.8,357.4 549.1,360.2 554.3,360.2 C559.6,360.2 564.8,359.5 570.1,359.5 C575.3,359.5 580.6,363.8 585.8,363.9 C591.1,364.0 596.3,364.0 601.6,364.0 C606.8,364.0 612.1,364.0 617.3,362.1 C622.6,360.2 627.8,349.6 633.1,349.6 C638.3,349.6 643.6,354.6 648.8,354.6 C654.1,354.6 659.4,346.7 664.6,346.7 C669.9,346.7 675.1,361.8 680.4,361.8 C684.5,361.8 688.6,359.2 692.6,357.9" fill="none" stroke="#00b894" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="219.3" cy="398.5" r="5" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
-<circle cx="282.2" cy="401.9" r="5" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
-<path d="M541.9,376.2 C545.8,377.1 549.7,379.0 553.6,379.0 C557.8,379.0 562.1,375.9 566.3,375.5 C572.8,374.8 579.3,374.8 585.8,374.8 C591.1,374.8 596.3,377.0 601.6,378.1 C606.8,379.2 612.1,381.3 617.3,381.3 C622.6,381.3 627.8,376.1 633.1,374.2 C638.3,372.3 643.6,370.0 648.8,370.0 C654.1,370.0 659.4,372.8 664.6,373.8 C669.9,374.8 675.1,375.7 680.4,376.0 C684.5,376.2 688.6,376.1 692.6,376.2" fill="none" stroke="#f2a600" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="597.0" y="127.1" font-size="11.5" font-weight="600" fill="#1f2328" text-anchor="start">Modded</text>
-<text x="367.3" y="350.6" font-size="11.5" font-weight="600" fill="#1f2328" text-anchor="start">Modded + 1.0</text>
-<text x="599.1" y="308.0" font-size="11.5" font-weight="600" fill="#1f2328" text-anchor="start">Modded + 1.0,</text>
-<text x="599.1" y="322.0" font-size="11.5" font-weight="400" fill="#1f2328" text-anchor="start">the 2368 save</text>
-<text x="714.0" y="361.9" font-size="11.5" font-weight="600" fill="#1f2328" text-anchor="start">Unmodded</text>
-<text x="714.0" y="380.2" font-size="11.5" font-weight="600" fill="#1f2328" text-anchor="start">Unmodded + early</text>
-<text x="714.0" y="394.2" font-size="11.5" font-weight="400" fill="#1f2328" text-anchor="start">development builds</text>
-<text x="24.0" y="500.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">Thin lines and dots: each run, in 5-year steps. Thick lines: their average, linked step to step, so a run joining or leaving changes</text>
-<text x="24.0" y="515.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">its course but doesn't make it jump. Runs: unmodded 5, unmodded with the mod 12, modded 5, modded with 1.0 5. Unmodded: VF's</text>
-<text x="24.0" y="530.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">Buildings only, Stellaris 4.6.0, before 2352 from one game's 25-year history saves. Modded: 52 to 63 mods, 4.6.0 and 4.6.1. With 1.0:</text>
-<text x="24.0" y="545.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">its full run (2200 to 2296), and on the modded game's 2368 save one year each of 1.0 and of three development builds within 10% of</text>
-<text x="24.0" y="560.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">its speed. 1.0 has not been timed on an unmodded game: that line is November 2026 development builds, with fewer of its changes.</text>
-<text x="24.0" y="575.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">Runs are different random galaxies unless they share a save.</text>
+<text x="24.0" y="57.0" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">Small galaxy (400 stars), 10 AI empires, observer mode, fastest speed, Intel i7-7700 (4 cores). Lower is faster.</text>
+<line x1="24.0" y1="84.0" x2="42.0" y2="84.0" stroke="#f47230" stroke-width="3"/>
+<text x="48.0" y="88.0" font-size="12" font-weight="400" fill="#1f2328" text-anchor="start">Modded (52 to 63 mods)</text>
+<line x1="284.0" y1="84.0" x2="302.0" y2="84.0" stroke="#257de0" stroke-width="3"/>
+<text x="308.0" y="88.0" font-size="12" font-weight="400" fill="#1f2328" text-anchor="start">Modded + Stellaris Multithreading</text>
+<line x1="24.0" y1="104.0" x2="42.0" y2="104.0" stroke="#00b894" stroke-width="3"/>
+<text x="48.0" y="108.0" font-size="12" font-weight="400" fill="#1f2328" text-anchor="start">Unmodded</text>
+<line x1="284.0" y1="104.0" x2="302.0" y2="104.0" stroke="#f2a600" stroke-width="3"/>
+<text x="308.0" y="108.0" font-size="12" font-weight="400" fill="#1f2328" text-anchor="start">Unmodded + an early version of the mod</text>
+<line x1="24.0" y1="124.0" x2="42.0" y2="124.0" stroke="#59636e" stroke-width="2.6"/>
+<text x="48.0" y="128.0" font-size="12" font-weight="400" fill="#1f2328" text-anchor="start">measured</text>
+<line x1="124.0" y1="124.0" x2="142.0" y2="124.0" stroke="#59636e" stroke-width="2.2" stroke-dasharray="7 5"/>
+<text x="148.0" y="128.0" font-size="12" font-weight="400" fill="#1f2328" text-anchor="start">trend</text>
+<rect x="206" y="118" width="18" height="12" rx="2" fill="#59636e" fill-opacity="0.22"/>
+<text x="230.0" y="128.0" font-size="12" font-weight="400" fill="#1f2328" text-anchor="start">lowest to highest run</text>
+<line x1="58.0" y1="486.0" x2="712.0" y2="486.0" stroke="#c2c7cd" stroke-width="1"/>
+<text x="50.0" y="490.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="end">0</text>
+<line x1="58.0" y1="420.8" x2="712.0" y2="420.8" stroke="#e8ebef" stroke-width="1"/>
+<text x="50.0" y="424.8" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="end">1 min</text>
+<line x1="58.0" y1="355.5" x2="712.0" y2="355.5" stroke="#e8ebef" stroke-width="1"/>
+<text x="50.0" y="359.5" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="end">2 min</text>
+<line x1="58.0" y1="290.3" x2="712.0" y2="290.3" stroke="#e8ebef" stroke-width="1"/>
+<text x="50.0" y="294.3" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="end">3 min</text>
+<line x1="58.0" y1="225.0" x2="712.0" y2="225.0" stroke="#e8ebef" stroke-width="1"/>
+<text x="50.0" y="229.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="end">4 min</text>
+<line x1="58.0" y1="159.8" x2="712.0" y2="159.8" stroke="#e8ebef" stroke-width="1"/>
+<text x="50.0" y="163.8" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="end">5 min</text>
+<line x1="58.0" y1="486.0" x2="58.0" y2="490.0" stroke="#c2c7cd" stroke-width="1"/>
+<text x="58.0" y="504.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2200</text>
+<line x1="137.8" y1="486.0" x2="137.8" y2="490.0" stroke="#c2c7cd" stroke-width="1"/>
+<text x="137.8" y="504.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2225</text>
+<line x1="217.5" y1="486.0" x2="217.5" y2="490.0" stroke="#c2c7cd" stroke-width="1"/>
+<text x="217.5" y="504.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2250</text>
+<line x1="297.3" y1="486.0" x2="297.3" y2="490.0" stroke="#c2c7cd" stroke-width="1"/>
+<text x="297.3" y="504.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2275</text>
+<line x1="377.0" y1="486.0" x2="377.0" y2="490.0" stroke="#c2c7cd" stroke-width="1"/>
+<text x="377.0" y="504.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2300</text>
+<line x1="456.8" y1="486.0" x2="456.8" y2="490.0" stroke="#c2c7cd" stroke-width="1"/>
+<text x="456.8" y="504.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2325</text>
+<line x1="536.5" y1="486.0" x2="536.5" y2="490.0" stroke="#c2c7cd" stroke-width="1"/>
+<text x="536.5" y="504.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2350</text>
+<line x1="616.3" y1="486.0" x2="616.3" y2="490.0" stroke="#c2c7cd" stroke-width="1"/>
+<text x="616.3" y="504.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2375</text>
+<line x1="696.0" y1="486.0" x2="696.0" y2="490.0" stroke="#c2c7cd" stroke-width="1"/>
+<text x="696.0" y="504.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2400</text>
+<line x1="595.7" y1="370.9" x2="595.7" y2="357.9" stroke="#257de0" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round"/>
+<path d="M305.5,285.6 C310.7,281.0 316.0,271.7 321.2,271.7 C326.5,271.7 331.8,289.8 337.1,289.8 C342.5,289.8 347.8,273.0 353.1,273.0 C358.4,273.0 363.7,273.4 369.0,273.4 C373.2,273.4 377.3,269.8 381.4,268.1 L381.4,332.2 C377.3,325.3 373.2,311.5 369.0,311.5 C363.7,311.5 358.4,312.4 353.1,319.9 C347.8,327.4 342.5,356.7 337.1,356.7 C331.8,356.7 326.5,354.5 321.2,354.5 C316.0,354.5 310.7,359.3 305.5,361.7 Z" fill="#f47230" fill-opacity="0.2"/>
+<line x1="593.6" y1="221.3" x2="593.6" y2="216.0" stroke="#f47230" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round"/>
+<line x1="205.9" y1="437.3" x2="205.9" y2="429.2" stroke="#00b894" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round"/>
+<line x1="285.9" y1="428.9" x2="285.9" y2="425.7" stroke="#00b894" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round"/>
+<line x1="285.0" y1="446.1" x2="285.0" y2="444.2" stroke="#f2a600" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round"/>
+<path d="M547.9,420.9 C551.8,421.2 555.8,421.8 559.7,421.8 C564.0,421.8 568.3,415.5 572.6,412.4 L572.6,431.1 C568.3,430.9 564.0,431.1 559.7,430.6 C555.8,430.2 551.8,429.0 547.9,428.1 Z" fill="#f2a600" fill-opacity="0.2"/>
+<path d="M363.0,400.5 C370.3,399.4 377.7,397.1 385.0,397.1 C390.3,397.1 395.6,401.1 401.0,402.9 C406.3,404.7 411.6,406.8 416.9,408.0 C422.2,409.3 427.5,410.2 432.9,410.4 C438.2,410.6 443.5,410.6 448.8,410.6 C454.1,410.7 459.4,411.2 464.8,411.2 C470.1,411.2 475.4,408.3 480.7,408.0 C486.0,407.8 491.3,408.0 496.7,407.4 C502.0,406.8 507.3,402.4 512.6,399.1 C517.9,395.8 523.2,390.5 528.6,387.4 C533.9,384.3 539.2,380.3 544.5,380.3 C549.8,380.3 555.1,381.1 560.5,381.1 C565.8,381.1 571.1,379.4 576.4,377.2 C582.8,374.6 589.3,369.7 595.7,366.0" fill="none" stroke="#257de0" stroke-dasharray="7 5" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="butt"/>
+<path d="M595.7,366.0 C599.9,365.5 604.1,364.9 608.3,364.5 C613.6,363.9 619.0,363.5 624.3,363.0 C629.6,362.5 634.9,362.0 640.2,361.5 C645.5,361.1 650.9,360.6 656.2,360.1 C661.5,359.6 666.8,359.1 672.1,358.6 C677.4,358.1 682.8,357.6 688.1,357.1 C693.4,356.6 698.7,356.1 704.0,355.6" fill="none" stroke="#257de0" stroke-dasharray="7 5" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="butt"/>
+<path d="M593.6,219.3 C598.5,218.2 603.4,217.1 608.3,216.0 C613.6,214.9 619.0,213.8 624.3,212.7 C629.6,211.6 634.9,210.5 640.2,209.4 C645.5,208.3 650.9,207.2 656.2,206.2 C661.5,205.1 666.8,204.0 672.1,202.9 C677.4,201.8 682.8,200.7 688.1,199.6 C693.4,198.5 698.7,197.4 704.0,196.3" fill="none" stroke="#f47230" stroke-dasharray="7 5" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="butt"/>
+<path d="M66.0,461.8 C71.3,460.1 76.6,458.5 81.9,456.9 C87.2,455.2 92.6,453.6 97.9,452.0 C103.2,450.3 108.5,448.7 113.8,447.1 C119.1,445.4 124.5,443.8 129.8,442.2 C135.5,440.5 141.3,438.9 147.0,437.3" fill="none" stroke="#00b894" stroke-dasharray="7 5" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="butt"/>
+<path d="M66.0,467.9 C71.3,466.6 76.6,465.4 81.9,464.2 C87.2,463.0 92.6,461.7 97.9,460.5 C103.2,459.3 108.5,458.1 113.8,456.9 C119.1,455.6 124.5,454.4 129.8,453.2 C135.1,452.0 140.4,449.5 145.7,449.5 C151.0,449.5 156.4,449.5 161.7,449.5 C167.0,449.5 172.3,449.5 177.6,449.5 C183.0,449.5 188.3,449.5 193.6,449.5 C198.9,449.5 204.2,449.5 209.5,449.5 C213.4,449.5 217.3,444.9 221.2,442.6" fill="none" stroke="#f2a600" stroke-dasharray="7 5" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="butt"/>
+<path d="M221.2,442.6 C228.0,442.8 234.7,443.2 241.4,443.2 C246.8,443.2 252.1,443.2 257.4,443.2 C262.7,443.2 268.0,443.0 273.3,443.0 C277.2,443.0 281.1,444.6 285.0,445.4" fill="none" stroke="#f2a600" stroke-dasharray="7 5" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="butt"/>
+<path d="M285.0,445.4 C291.7,443.3 298.5,440.5 305.2,439.1 C310.6,438.1 315.9,437.9 321.2,437.7 C326.5,437.5 331.8,437.5 337.1,437.4 C342.5,437.4 347.8,437.3 353.1,437.2 C358.4,437.2 363.7,437.2 369.0,437.0 C374.4,436.7 379.7,435.2 385.0,434.6 C390.3,434.0 395.6,433.6 401.0,433.3 C406.3,433.0 411.6,433.1 416.9,433.0 C422.2,433.0 427.5,432.8 432.9,432.8 C438.2,432.7 443.5,432.8 448.8,432.5 C454.1,432.2 459.4,430.4 464.8,429.6 C470.1,428.8 475.4,427.9 480.7,427.6 C486.0,427.3 491.3,427.4 496.7,427.3 C502.0,427.2 507.3,427.1 512.6,427.0 C517.9,426.9 523.2,427.0 528.6,426.7 C535.0,426.3 541.4,425.2 547.9,424.5" fill="none" stroke="#f2a600" stroke-dasharray="7 5" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="butt"/>
+<path d="M67.2,459.1 C72.1,458.4 77.0,458.0 81.9,457.0 C87.2,456.0 92.6,454.4 97.9,453.1 C103.2,451.9 108.5,449.4 113.8,449.4 C119.1,449.4 124.5,449.4 129.8,449.3 C135.1,449.3 140.4,444.2 145.7,441.2 C151.0,438.2 156.4,433.6 161.7,431.4 C167.0,429.3 172.3,429.6 177.6,428.2 C182.9,426.8 188.3,425.5 193.6,423.1 C198.9,420.7 204.2,416.1 209.5,413.9 C214.8,411.8 220.2,411.6 225.5,410.2 C230.8,408.7 236.1,406.3 241.4,405.2 C246.8,404.1 252.1,404.5 257.4,403.4 C262.7,402.4 268.0,398.9 273.3,398.9 C278.7,398.9 284.0,408.1 289.3,408.1 C294.6,408.1 299.9,400.5 305.2,399.6 C310.6,398.6 315.9,399.0 321.2,398.6 C326.5,398.1 331.8,395.1 337.1,395.1 C342.5,395.1 347.8,395.1 353.1,395.8 C356.4,396.2 359.7,398.9 363.0,400.5" fill="none" stroke="#257de0" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="595.7" cy="366.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<path d="M67.6,453.2 C72.4,452.2 77.1,451.4 81.9,450.1 C87.2,448.7 92.6,447.0 97.9,445.1 C103.2,443.2 108.5,441.0 113.8,438.6 C119.1,436.2 124.5,433.2 129.8,430.6 C135.1,428.0 140.4,425.7 145.7,423.1 C151.0,420.6 156.4,417.8 161.7,415.3 C167.0,412.9 172.3,410.9 177.6,408.3 C182.9,405.7 188.3,402.9 193.6,399.8 C198.9,396.7 204.2,393.0 209.5,389.7 C214.8,386.5 220.2,382.6 225.5,380.4 C230.8,378.3 236.1,379.6 241.4,376.8 C246.8,374.0 252.1,367.5 257.4,363.5 C262.7,359.4 268.0,352.5 273.3,352.5 C278.7,352.5 284.0,355.3 289.3,356.8 C294.7,358.3 300.1,361.7 305.5,361.7 C310.7,361.7 316.0,356.7 321.2,356.3 C326.5,355.9 331.8,356.2 337.1,354.7 C342.5,353.2 347.8,334.2 353.1,330.4 C358.4,326.6 363.7,326.6 369.0,326.6 C373.2,326.6 377.3,332.1 381.4,334.1 C387.9,337.2 394.4,338.5 400.9,340.8 C406.3,342.7 411.6,345.4 416.9,346.6 C422.2,347.8 427.5,348.0 432.8,348.0 C438.2,348.0 443.5,346.1 448.8,345.4 C454.1,344.6 459.4,345.2 464.8,343.4 C470.1,341.6 475.4,336.4 480.7,334.3 C486.0,332.1 491.3,333.7 496.7,329.9 C502.0,326.1 507.3,318.0 512.6,310.1 C517.9,302.2 523.2,290.2 528.6,282.5 C533.9,274.8 539.2,265.7 544.5,263.7 C549.8,261.7 555.1,262.7 560.5,261.2 C565.8,259.8 571.1,255.2 576.4,248.6 C582.1,241.4 587.8,229.1 593.6,219.3" fill="none" stroke="#f47230" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M147.0,437.3 C151.9,437.3 156.8,437.3 161.7,437.3 C167.0,437.3 172.3,437.3 177.6,437.3 C182.9,437.3 188.3,437.3 193.6,437.3 C197.7,437.3 201.8,437.3 205.9,437.3 C212.5,437.3 219.0,432.4 225.5,430.9 C230.8,429.7 236.1,428.9 241.4,428.9 C246.8,428.9 252.1,428.9 257.4,428.9 C262.7,428.9 268.0,428.9 273.3,428.9 C277.5,428.9 281.7,428.9 285.9,428.9 C292.3,428.9 298.8,425.4 305.2,424.3 C310.6,423.4 315.9,422.7 321.2,422.7 C326.5,422.7 331.8,422.7 337.1,422.7 C342.5,422.7 347.8,422.7 353.1,422.7 C358.4,422.7 363.7,422.7 369.0,422.7 C374.4,422.7 379.7,420.7 385.0,420.0 C390.3,419.3 395.6,418.6 400.9,418.6 C406.3,418.6 411.6,418.6 416.9,418.6 C422.2,418.6 427.5,418.6 432.8,418.6 C438.2,418.6 443.5,418.6 448.8,418.6 C454.1,418.6 459.4,416.3 464.8,415.4 C470.1,414.5 475.4,413.2 480.7,413.2 C486.0,413.2 491.3,413.2 496.7,413.2 C502.0,413.2 507.3,413.2 512.6,413.2 C517.9,413.2 523.2,413.2 528.6,413.2 C533.9,413.2 539.2,409.3 544.5,409.3 C549.8,409.3 555.1,411.6 560.5,411.6 C565.8,411.6 571.1,411.0 576.4,411.0 C581.7,411.0 587.0,414.5 592.4,414.6 C597.7,414.6 603.0,414.6 608.3,414.6 C613.6,414.6 618.9,414.6 624.3,413.1 C629.6,411.6 634.9,403.0 640.2,403.0 C645.5,403.0 650.8,407.1 656.2,407.1 C661.5,407.1 666.8,400.7 672.1,400.7 C677.4,400.7 682.8,412.9 688.1,412.9 C692.2,412.9 696.4,410.8 700.5,409.7" fill="none" stroke="#00b894" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="221.2" cy="442.6" r="5" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<circle cx="285.0" cy="445.4" r="5" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<path d="M547.9,424.5 C551.8,425.3 555.8,426.8 559.7,426.8 C564.0,426.8 568.3,424.3 572.6,423.9 C579.2,423.4 585.8,423.4 592.4,423.4 C597.7,423.4 603.0,425.2 608.3,426.0 C613.6,426.9 618.9,428.7 624.3,428.7 C629.6,428.7 634.9,424.5 640.2,422.9 C645.5,421.4 650.8,419.5 656.2,419.5 C661.5,419.5 666.8,421.8 672.1,422.6 C677.4,423.4 682.8,424.1 688.1,424.3 C692.2,424.5 696.4,424.5 700.5,424.5" fill="none" stroke="#f2a600" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="722.0" y="200.3" font-size="11.5" font-weight="600" fill="#1f2328" text-anchor="start">Modded</text>
+<text x="722.0" y="359.6" font-size="11.5" font-weight="600" fill="#1f2328" text-anchor="start">Modded + the mod</text>
+<text x="722.0" y="413.7" font-size="11.5" font-weight="600" fill="#1f2328" text-anchor="start">Unmodded</text>
+<text x="722.0" y="428.7" font-size="11.5" font-weight="600" fill="#1f2328" text-anchor="start">Unmodded + early version</text>
+<text x="604.7" y="384.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">the 2368 save</text>
+<text x="24.0" y="550.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="start">Solid: measured, averaged over 27 runs (modded 5 without the mod, 5 with it; unmodded 5 without, 12 with an early version).</text>
+<text x="24.0" y="566.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="start">Dashed: a trend for the years a setup wasn't timed, fitted to the measured lines. Shaded: lowest to highest run.</text>
 </svg>

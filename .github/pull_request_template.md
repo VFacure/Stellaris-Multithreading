@@ -25,9 +25,9 @@ and delete the checklist. The rules are in CONTRIBUTING.md and docs/PORTING_FOR_
 
 <!-- Every feature that isn't in the new build's stable list, and why. "None" if none. -->
 
-### Builds we can't get (other stores, Mac, Linux)
+### Builds I can't get (other stores, Mac, Linux)
 
-<!-- Skip this for a Steam build of the Windows game: we check those ourselves. These builds are listed as
+<!-- Skip this for a Steam build of the Windows game: I check those myself. These builds are listed as
 "verified by contributor". -->
 
 - [ ] The executable's SHA-256, store and platform are given above.

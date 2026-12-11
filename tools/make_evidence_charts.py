@@ -1,15 +1,15 @@
-"""The README's speed charts, averaged over every timed run we have.
+"""The README's speed charts, averaged over every timed run I have.
 
     python tools/make_evidence_charts.py [--runs FILE] [--out docs/img] [--stats FILE] [--no-png]
 
-Four setups: an unmodded game (VF's Buildings only) without and with the mod, and a modded game (the owner's playset,
-52 to 63 mods) without and with it. Every run is a Small galaxy (400 stars) with 10 AI empires on Admiral, in observer
-mode at the fastest speed, on the same PC.
+Four setups: an unmodded game (VF's Buildings only) without and with the mod, and a modded game (my playset, 52 to 63
+mods) without and with it. Every run is a Small galaxy (400 stars) with 10 AI empires on Admiral, in observer mode at
+the fastest speed, on the same PC.
 
 The run list (`research/private/evidence/runs.json`, not in git) names each timed run, how it was timed, its setup,
 and whether the charts use it and why. A run with the mod counts only when its build was within 10% of 1.0's day
 time on the same-save benchmark. No unmodded game was timed with such a build, so the unmodded line with the mod comes
-from early development builds (November 2026) and is labelled that way: a lower bound for 1.0.
+from an early version of the mod (November 2026) and is labelled that way: a lower bound for 1.0.
 
 The timing files it reads, all under `research/private`:
 
@@ -22,8 +22,19 @@ The timing files it reads, all under `research/private`:
 Each run's time is split into 5-year steps. A step is the run's mean ms per game day over the days it timed in those
 five years, kept when it timed at least 50 of them. A setup's line is a chain-linked average of its runs: it starts
 at their plain mean and moves from step to step by the mean change of the runs timed at both steps, so a heavier or
-lighter galaxy joining or leaving doesn't make it jump. Each run is also drawn on its own, thin. Stellaris counts
-360-day years of 30-day months.
+lighter galaxy joining or leaving doesn't make it jump. Where several runs timed a step, their lowest and highest are
+shaded around the line. Stellaris counts 360-day years of 30-day months.
+
+No setup was timed over the whole of 2200 to 2400, and there will be no more runs, so the missing steps are filled
+with a trend, drawn dashed and called a trend wherever it shows. Measured steps are never changed.
+
+- A game without the mod, before its first or after its last timed step, follows the other game's change over those
+  years: a straight line is fitted to the other game's timed steps from the edge step across the missing ones, and the
+  game's own edge value is scaled along it. (The unmodded game's 2200 to 2224 follow the modded game's growth; the
+  modded game's 2370 to 2404 follow the unmodded game's.)
+- A game with the mod is the game without it divided by the speed-up. The speed-up is measured per period (the same
+  periods as the stats), placed at the middle of the steps it covers, joined by straight lines between periods and
+  held at the first and last period's value outside them.
 
 It writes each chart as an SVG in a light and a dark variant, and a PNG of each at twice the size when Chrome or Edge
 is installed (run headless, so no window opens). With --stats it also writes every number behind the charts as JSON.
@@ -59,11 +70,13 @@ FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, A
 
 SETUPS = ("modded_on", "modded_off", "vanilla_off", "vanilla_on")
 NAMES = {
-    "modded_on": "Modded + Stellaris Multithreading 1.0",
-    "modded_off": "Modded",
+    "modded_on": "Modded + Stellaris Multithreading",
+    "modded_off": "Modded (52 to 63 mods)",
     "vanilla_off": "Unmodded",
-    "vanilla_on": "Unmodded + early development builds",
+    "vanilla_on": "Unmodded + an early version of the mod",
 }
+OTHER_GAME = {"vanilla": "modded", "modded": "vanilla"}
+FIRST_YEAR, LAST_YEAR = 2200, 2400  # the first and last 5-year step drawn
 # Light and dark variants for GitHub's two themes: the first four slots of a categorical palette checked for
 # colour-blind separation on both surfaces, in a fixed order, one per setup.
 THEMES = {
@@ -205,7 +218,80 @@ def load(runs_file: Path) -> dict:
                               hi=max(v[0] for v in vals), n=len(vals), x=statistics.mean(v[1] for v in vals) / DAYS_PER_YEAR)
                       for y, vals in sorted(by_step.items())}
         linked(d)
+        d["trend"] = {}
+    fill_trends(data)
     return data
+
+
+# ---- Trends for the steps a setup wasn't timed (see the module docstring) ----
+
+def all_steps() -> list:
+    return list(range(FIRST_YEAR, LAST_YEAR + 1, STEP_YEARS))
+
+
+def line_fit(points: list):
+    """Least-squares straight line through (x, y) points, as a function of x."""
+    mx = statistics.mean(p[0] for p in points)
+    my = statistics.mean(p[1] for p in points)
+    sxx = sum((p[0] - mx) ** 2 for p in points)
+    slope = sum((p[0] - mx) * (p[1] - my) for p in points) / sxx if sxx else 0.0
+    return lambda x: my + slope * (x - mx)
+
+
+def ms_at(d: dict, year: int) -> float | None:
+    """A setup's ms per day at a step: measured if it was timed, else its trend, else None."""
+    if year in d["steps"]:
+        return d["steps"][year]["ms"]
+    return d["trend"].get(year)
+
+
+def speedup_anchors(off: dict, on: dict) -> list:
+    """(mid-year, speed-up) per stats period, from the steps both setups timed."""
+    anchors = []
+    for a, b in PERIODS:
+        ys = [y for y in off if y in on and a <= y < b]
+        if ys:
+            anchors.append((statistics.mean(ys) + STEP_YEARS / 2,
+                            sum(off[y]["ms"] for y in ys) / sum(on[y]["ms"] for y in ys)))
+    return anchors
+
+
+def speedup_at(anchors: list, x: float) -> float:
+    """Straight lines between the anchors, held flat before the first and after the last."""
+    if x <= anchors[0][0]:
+        return anchors[0][1]
+    for (x0, r0), (x1, r1) in zip(anchors, anchors[1:]):
+        if x <= x1:
+            return r0 + (r1 - r0) * (x - x0) / (x1 - x0)
+    return anchors[-1][1]
+
+
+def fill_trends(data: dict):
+    for game in ("vanilla", "modded"):
+        off, other = data[f"{game}_off"], data[f"{OTHER_GAME[game]}_off"]
+        timed = sorted(off["steps"])
+        for edge, missing in ((timed[0], [y for y in all_steps() if y < timed[0]]),
+                              (timed[-1], [y for y in all_steps() if y > timed[-1]])):
+            if not missing:
+                continue
+            pts = [(y, other["steps"][y]["ms"]) for y in sorted([edge] + missing) if y in other["steps"]]
+            if len(pts) < 2:
+                raise SystemExit(f"{game}: the other game wasn't timed over {missing[0]}-{missing[-1]}")
+            f = line_fit(pts)
+            for y in missing:
+                off["trend"][y] = off["steps"][edge]["ms"] * f(y) / f(edge)
+        for y in all_steps():  # a gap inside the timed years: a straight line between its neighbours
+            if ms_at(off, y) is None:
+                lo = max(t for t in timed if t < y)
+                hi = min(t for t in timed if t > y)
+                a, b = off["steps"][lo]["ms"], off["steps"][hi]["ms"]
+                off["trend"][y] = a + (b - a) * (y - lo) / (hi - lo)
+    for game in ("vanilla", "modded"):
+        off, on = data[f"{game}_off"], data[f"{game}_on"]
+        on["anchors"] = speedup_anchors(off["steps"], on["steps"])
+        for y in all_steps():
+            if y not in on["steps"]:
+                on["trend"][y] = ms_at(off, y) / speedup_at(on["anchors"], y + STEP_YEARS / 2)
 
 
 # ---- The numbers behind the charts ----
@@ -241,16 +327,29 @@ def span_seconds(setup_steps: dict, a: int, b: int) -> float | None:
 
 SPANS = {"vanilla": (2350, 2400), "modded": (2200, 2300)}
 PERIODS = [(2200, 2225), (2225, 2250), (2250, 2275), (2275, 2300), (2300, 2350), (2350, 2375), (2375, 2405)]
+GAME_SPAN = (2200, 2400)
+
+
+def game_seconds(d: dict, a: int, b: int) -> dict:
+    """Real seconds for game years a..b-1, split into the timed steps and the trend steps."""
+    timed = sum(d["steps"][y]["ms"] for y in range(a, b, STEP_YEARS) if y in d["steps"]) * STEP_DAYS / 1000
+    trend = sum(d["trend"][y] for y in range(a, b, STEP_YEARS) if y not in d["steps"]) * STEP_DAYS / 1000
+    return dict(timed=timed, trend=trend, total=timed + trend)
 
 
 def build_stats(data: dict) -> dict:
     stats = dict(runs={k: dict(count=len(d["runs"]), ids=[r["id"] for r in d["runs"]]) for k, d in data.items()},
-                 steps={k: {str(y): s for y, s in d["steps"].items()} for k, d in data.items()})
+                 steps={k: {str(y): s for y, s in d["steps"].items()} for k, d in data.items()},
+                 trend={k: {str(y): round(v, 1) for y, v in sorted(d["trend"].items())} for k, d in data.items()})
     for game in ("vanilla", "modded"):
         off, on = data[f"{game}_off"]["steps"], data[f"{game}_on"]["steps"]
         stats[game] = pair_stats(off, on, PERIODS)
         a, b = SPANS[game]
         stats[game]["span"] = dict(years=f"{a}-{b}", off_seconds=span_seconds(off, a, b), on_seconds=span_seconds(on, a, b))
+        stats[game]["speedup_anchors"] = [dict(mid_year=x, speedup=round(r, 3)) for x, r in data[f"{game}_on"]["anchors"]]
+        a, b = GAME_SPAN
+        g_off, g_on = game_seconds(data[f"{game}_off"], a, b), game_seconds(data[f"{game}_on"], a, b)
+        stats[game]["game"] = dict(years=f"{a}-{b}", off=g_off, on=g_on, speedup=g_off["total"] / g_on["total"])
     return stats
 
 
@@ -285,10 +384,11 @@ class Svg:
         d = f' stroke-dasharray="{dash}"' if dash else ""
         self.add(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="{stroke}" stroke-width="{width}"{d}/>')
 
-    def path(self, d, stroke, width=2.0, opacity=None):
+    def path(self, d, stroke, width=2.0, opacity=None, dash=None):
         o = f' stroke-opacity="{opacity}"' if opacity is not None else ""
+        o += f' stroke-dasharray="{dash}"' if dash else ""
         self.add(f'<path d="{d}" fill="none" stroke="{stroke}"{o} stroke-width="{width}" stroke-linejoin="round" '
-                 f'stroke-linecap="round"/>')
+                 f'stroke-linecap="{"butt" if dash else "round"}"/>')
 
     def circle(self, x, y, r, fill, ring=None):
         ring_attr = f' stroke="{ring}" stroke-width="2"' if ring else ""
@@ -339,10 +439,15 @@ def curve(segs: list) -> str:
     return out
 
 
-def runs_of(setup_steps: dict) -> list:
-    """The setup's steps cut into stretches of consecutive 5-year steps."""
+SETUP_LINE = "Small galaxy (400 stars), 10 AI empires, observer mode, fastest speed, Intel i7-7700 (4 cores)."
+TREND_DASH = "7 5"
+TREND_OPACITY = 0.38
+
+
+def stretches(years: list) -> list:
+    """Sorted years cut into stretches of consecutive 5-year steps."""
     out, cur = [], []
-    for y in sorted(setup_steps):
+    for y in sorted(years):
         if cur and y != cur[-1] + STEP_YEARS:
             out.append(cur)
             cur = []
@@ -352,15 +457,15 @@ def runs_of(setup_steps: dict) -> list:
     return out
 
 
-SETUP_LINE = "Small galaxy (400 stars), 10 AI empires, Admiral, observer mode, fastest speed, one PC (Intel i7-7700, 4 cores)."
-
-
 def chart_trend(data, stats, theme) -> Svg:
-    W, H = 880, 600
+    W, H = 880, 590
     svg = Svg(W, H, theme)
-    left, right, top, bottom = 58, 704, 106, 452
-    x0, x1 = 2200, 2405
-    y_max = 4.3 * 60
+    left, right, top, bottom = 58, 712, 150, 486
+    x0, x1 = FIRST_YEAR, LAST_YEAR + STEP_YEARS
+    highest = max([s["hi"] for d in data.values() for s in d["steps"].values()] +
+                  [v for d in data.values() for v in d["trend"].values()])
+    minutes = math.ceil(highest * DAYS_PER_YEAR / 1000 / 60)
+    y_max = (minutes + 0.15) * 60
 
     def X(year):
         return left + (year - x0) / (x1 - x0) * (right - left)
@@ -368,15 +473,29 @@ def chart_trend(data, stats, theme) -> Svg:
     def Y(ms):
         return bottom - ms * DAYS_PER_YEAR / 1000 / y_max * (bottom - top)
 
+    def point(d, y):
+        if y in d["steps"]:
+            return X(d["steps"][y]["x"]), Y(d["steps"][y]["ms"])
+        return X(y + STEP_YEARS / 2), Y(d["trend"][y])
+
     svg.text(24, 34, "Real time per game year, 2200 to 2400", 19, weight=600)
     svg.text(24, 57, SETUP_LINE + " Lower is faster.", 12.5, theme["muted"])
-    # Legend, in the slot order.
-    lx = 24
-    for key in SETUPS:
-        svg.line(lx, 82, lx + 18, 82, theme[key], 3)
-        svg.text(lx + 24, 86, NAMES[key], 12, theme["ink"])
-        lx += 24 + len(NAMES[key]) * 5.9 + 26
-    for minute in range(5):
+    # Legend: one row per game, then the line styles.
+    for row, keys in enumerate((("modded_off", "modded_on"), ("vanilla_off", "vanilla_on"))):
+        lx, ly = 24, 84 + row * 20
+        for key in keys:
+            svg.line(lx, ly, lx + 18, ly, theme[key], 3)
+            svg.text(lx + 24, ly + 4, NAMES[key], 12, theme["ink"])
+            lx += 260
+    ly = 124
+    svg.line(24, ly, 42, ly, theme["muted"], 2.6)
+    svg.text(48, ly + 4, "measured", 12, theme["ink"])
+    svg.line(124, ly, 142, ly, theme["muted"], 2.2, TREND_DASH)
+    svg.text(148, ly + 4, "trend", 12, theme["ink"])
+    svg.add(f'<rect x="206" y="{ly - 6}" width="18" height="12" rx="2" fill="{theme["muted"]}" fill-opacity="0.22"/>')
+    svg.text(230, ly + 4, "lowest to highest run", 12, theme["ink"])
+
+    for minute in range(minutes + 1):
         y = bottom - minute * 60 / y_max * (bottom - top)
         svg.line(left, y, right, y, theme["grid"] if minute else theme["axis"], 1)
         svg.text(left - 8, y + 4, "0" if minute == 0 else f"{minute} min", 11.5, theme["muted"], "end")
@@ -384,110 +503,127 @@ def chart_trend(data, stats, theme) -> Svg:
         svg.line(X(year), bottom, X(year), bottom + 4, theme["axis"], 1)
         svg.text(X(year), bottom + 18, str(year), 11.5, theme["muted"], "middle")
 
-    ends = {}
-    # Every run as a thin line (a dot when it timed one 5-year step), under the averages.
-    for key in SETUPS:
-        for r in data[key]["runs"]:
-            st = r["steps"]
-            for stretch in runs_of(st):
-                pts = [(X(st[y][2] / DAYS_PER_YEAR), Y(st[y][0])) for y in stretch]
-                if len(pts) >= 2:
-                    svg.path(curve(monotone(pts)), theme[key], 1.1, opacity=0.45)
-                else:
-                    svg.add(f'<circle cx="{pts[0][0]:.1f}" cy="{pts[0][1]:.1f}" r="2.5" fill="{theme[key]}" fill-opacity="0.6"/>')
+    # The spread between runs, where several timed a step: a band, or a whisker for a lone step.
     for key in SETUPS:
         st = data[key]["steps"]
-        for stretch in runs_of(st):
-            pts = [(X(st[y]["x"]), Y(st[y]["ms"])) for y in stretch]
+        for stretch in stretches([y for y in st if st[y]["n"] >= 2]):
+            if len(stretch) >= 2:
+                upper = [(X(st[y]["x"]), Y(st[y]["hi"])) for y in stretch]
+                lower = [(X(st[y]["x"]), Y(st[y]["lo"])) for y in reversed(stretch)]
+                d = curve(monotone(upper)) + f" L{lower[0][0]:.1f},{lower[0][1]:.1f} " + curve(monotone(lower))[1:].split(" ", 1)[1] + " Z"
+                svg.add(f'<path d="{d}" fill="{theme[key]}" fill-opacity="0.2"/>')
+            else:
+                s = st[stretch[0]]
+                x = X(s["x"])
+                svg.add(f'<line x1="{x:.1f}" y1="{Y(s["lo"]):.1f}" x2="{x:.1f}" y2="{Y(s["hi"]):.1f}" stroke="{theme[key]}" '
+                        f'stroke-opacity="0.45" stroke-width="6" stroke-linecap="round"/>')
+    # Trends first (dashed, joined to the measured steps beside them), then the measured lines over them.
+    for key in SETUPS:
+        d = data[key]
+        for stretch in stretches(list(d["trend"])):
+            ys = list(stretch)
+            if ys[0] - STEP_YEARS in d["steps"]:
+                ys.insert(0, ys[0] - STEP_YEARS)
+            if ys[-1] + STEP_YEARS in d["steps"]:
+                ys.append(ys[-1] + STEP_YEARS)
+            pts = [point(d, y) for y in ys]
+            if len(pts) >= 2:
+                svg.path(curve(monotone(pts)), theme[key], 2.2, dash=TREND_DASH)
+    ends = {}
+    for key in SETUPS:
+        d = data[key]
+        for stretch in stretches(list(d["steps"])):
+            pts = [point(d, y) for y in stretch]
             if len(pts) >= 2:
                 svg.path(curve(monotone(pts)), theme[key], 2.6)
             else:
                 svg.circle(pts[0][0], pts[0][1], 5, theme[key], theme["surface"])
-            ends.setdefault(key, []).append(pts)
+        ends[key] = point(d, LAST_YEAR)
 
-    # Direct labels at the right edge for the lines that reach it, inline for the rest.
-    def label(x, y, lines, anchor="start"):
-        for i, s in enumerate(lines):
-            svg.text(x, y + i * 14, s, 11.5, theme["ink"], anchor, 600 if i == 0 else 400)
-
-    m_off = ends["modded_off"][-1][-1]
-    label(m_off[0] + 10, m_off[1] + 4, ["Modded"])
-    m_on = ends["modded_on"][0][-1]
-    label(m_on[0] + 8, m_on[1] + 4, ["Modded + 1.0"])
-    bench_on = ends["modded_on"][-1][-1]
-    label(bench_on[0] + 10, bench_on[1] + 4, ["Modded + 1.0,", "the 2368 save"])
-    v_off = ends["vanilla_off"][-1][-1]
-    v_on = ends["vanilla_on"][-1][-1]
-    gap = max(0, 14 - (v_on[1] - v_off[1]))
-    label(right + 10, v_off[1] - gap / 2 + 4, ["Unmodded"])
-    label(right + 10, v_on[1] + gap / 2 + 4, ["Unmodded + early", "development builds"])
+    # Direct labels at the right edge, nudged apart where two lines end close together.
+    labels = {"modded_off": "Modded", "modded_on": "Modded + the mod", "vanilla_off": "Unmodded",
+              "vanilla_on": "Unmodded + early version"}
+    placed = []
+    for key in sorted(ends, key=lambda k: ends[k][1]):
+        y = ends[key][1] + 4
+        if placed and y - placed[-1] < 15:
+            y = placed[-1] + 15
+        placed.append(y)
+        svg.text(right + 10, y, labels[key], 11.5, theme["ink"], weight=600)
+    bench = data["modded_on"]["steps"].get(2365)
+    if bench:
+        svg.text(X(bench["x"]) + 9, Y(bench["ms"]) + 18, "the 2368 save", 11, theme["muted"])
 
     n = {k: stats["runs"][k]["count"] for k in SETUPS}
     caption = [
-        "Thin lines and dots: each run, in 5-year steps. Thick lines: their average, linked step to step, so a run joining or leaving changes",
-        f"its course but doesn't make it jump. Runs: unmodded {n['vanilla_off']}, unmodded with the mod {n['vanilla_on']}, modded {n['modded_off']}, "
-        f"modded with 1.0 {n['modded_on']}. Unmodded: VF's",
-        "Buildings only, Stellaris 4.6.0, before 2352 from one game's 25-year history saves. Modded: 52 to 63 mods, 4.6.0 and 4.6.1. With 1.0:",
-        "its full run (2200 to 2296), and on the modded game's 2368 save one year each of 1.0 and of three development builds within 10% of",
-        "its speed. 1.0 has not been timed on an unmodded game: that line is November 2026 development builds, with fewer of its changes.",
-        "Runs are different random galaxies unless they share a save.",
+        f"Solid: measured, averaged over {sum(n.values())} runs (modded {n['modded_off']} without the mod, {n['modded_on']} with it; "
+        f"unmodded {n['vanilla_off']} without, {n['vanilla_on']} with an early version).",
+        "Dashed: a trend for the years a setup wasn't timed, fitted to the measured lines. Shaded: lowest to highest run.",
     ]
     for i, line in enumerate(caption):
-        svg.text(24, H - 100 + i * 15, line, 11, theme["muted"])
+        svg.text(24, H - 40 + i * 16, line, 11.5, theme["muted"])
     return svg
 
 
 def chart_span(data, stats, theme) -> Svg:
-    W, H = 880, 396
+    W, H = 880, 372
     svg = Svg(W, H, theme)
-    svg.text(24, 34, "Real time for the years both setups were timed", 19, weight=600)
+    a, b = GAME_SPAN
+    svg.text(24, 34, f"Real time for a whole game, {a} to {b}", 19, weight=600)
     svg.text(24, 57, SETUP_LINE, 12.5, theme["muted"])
-    left, right, top = 300, 760, 108
-    groups = [("modded", "Modded game, a century: 2200 to 2300",
-               [("modded_off", "Without the mod"), ("modded_on", "With Stellaris Multithreading 1.0")]),
-              ("vanilla", "Unmodded game, 2350 to 2400: the only years timed both ways",
-               [("vanilla_off", "Without the mod"), ("vanilla_on", "With early development builds")])]
-    longest = max(stats[g]["span"]["off_seconds"] for g, _, _ in groups)
+    left, right, top = 300, 740, 112
+    groups = [("modded", "Modded game (52 to 63 mods)",
+               [("modded_off", "Without the mod"), ("modded_on", "With Stellaris Multithreading")]),
+              ("vanilla", "Unmodded game",
+               [("vanilla_off", "Without the mod"), ("vanilla_on", "With an early version")])]
+    longest = max(stats[g]["game"]["off"]["total"] for g, _, _ in groups)
     hours = math.ceil(longest / 3600)
     scale = (right - left) / (hours * 3600)
-    bottom = top + 2 * 110 - 22
     for h in range(hours + 1):
         x = left + h * 3600 * scale
         svg.text(x, top - 16, f"{h} h" if h else "0", 11.5, theme["muted"], "middle")
         for gi in range(len(groups)):
-            gy = top + gi * 110
-            svg.line(x, gy + 14, x, gy + 20 + 38 + 28, theme["grid"] if h else theme["axis"], 1)
+            gy = top + gi * 104
+            svg.line(x, gy + 14, x, gy + 20 + 34 + 26, theme["grid"] if h else theme["axis"], 1)
     for gi, (game, heading, rows) in enumerate(groups):
-        gy = top + gi * 110
+        gy = top + gi * 104
         svg.text(24, gy + 6, heading, 13, theme["ink"], weight=600)
+        g = stats[game]["game"]
         for i, (key, label) in enumerate(rows):
-            y = gy + 20 + i * 38
-            sec = stats[game]["span"]["off_seconds" if key.endswith("off") else "on_seconds"]
+            y = gy + 20 + i * 34
+            sec = g["off" if key.endswith("off") else "on"]
             svg.text(left - 12, y + 16, label, 12.5, theme["ink"], "end")
-            svg.bar(left, y, sec * scale, 22, theme[key])
-            txt = duration(sec)
+            timed_w, trend_w = sec["timed"] * scale, sec["trend"] * scale
+            if sec["timed"] > 0:
+                svg.bar(left, y, timed_w, 22, theme[key], round_end=sec["trend"] == 0)
+            if sec["trend"] > 0:
+                gap = 2 if sec["timed"] > 0 else 0
+                svg.add(f'<g fill-opacity="{TREND_OPACITY}">')
+                svg.bar(left + timed_w + gap, y, max(trend_w - gap, 1), 22, theme[key])
+                svg.add("</g>")
+            txt = duration(sec["total"])
             if key.endswith("on"):
-                txt += f"  ({stats[game]['span']['off_seconds'] / sec:.2f}x faster)"
-            svg.text(left + sec * scale + 8, y + 16, txt, 12.5, theme["ink"], weight=600)
-    notes = [
-        "Each bar adds up that setup's 5-year averages from the first chart over the years named; a step's average stands in for any of its",
-        "days a run did not time. In the modded century every year was timed by at least one run. The early development builds have fewer",
-        "of 1.0's changes; 1.0 itself has not been timed on an unmodded game.",
-    ]
-    for i, line in enumerate(notes):
-        svg.text(24, bottom + 30 + i * 15, line, 11, theme["muted"])
+                txt += f"  ({g['speedup']:.2f}x faster)"
+            svg.text(left + sec["total"] * scale + 8, y + 16, txt, 12.5, theme["ink"], weight=600)
+    ky = top + 2 * 104 + 8
+    svg.add(f'<rect x="24" y="{ky - 7}" width="18" height="12" rx="2" fill="{theme["muted"]}"/>')
+    svg.text(48, ky + 3, "measured", 12, theme["ink"])
+    svg.add(f'<rect x="124" y="{ky - 7}" width="18" height="12" rx="2" fill="{theme["muted"]}" fill-opacity="{TREND_OPACITY}"/>')
+    svg.text(148, ky + 3, "trend", 12, theme["ink"])
+    svg.text(24, ky + 26, "Each bar adds up the first chart's lines: the measured years, then the years filled in by its trends.",
+             11.5, theme["muted"])
     return svg
 
 
 def chart_bench(data, stats, theme, bench) -> Svg:
-    W, H = 880, 280
+    W, H = 880, 262
     svg = Svg(W, H, theme)
     svg.text(24, 34, "One game year on the same late-game save (2368)", 19, weight=600)
-    svg.text(24, 57, "The modded game's 2368 save, loaded at 2368.01.01 and run one game year each way. Lower is faster.",
+    svg.text(24, 57, "The modded game's 2368 save, Stellaris 4.6.1 with 52 mods, run one game year each way. Lower is faster.",
              12.5, theme["muted"])
     left, right, top = 300, 700, 92
     scale = (right - left) / (bench["without"] * DAYS_PER_YEAR / 1000)
-    rows = [("modded_off", "Modded (52 mods)", bench["without"]), ("modded_on", "Modded + Stellaris Multithreading 1.0", bench["with"])]
+    rows = [("modded_off", "Modded (52 mods)", bench["without"]), ("modded_on", "Modded + Stellaris Multithreading", bench["with"])]
     for i, (key, label, ms) in enumerate(rows):
         y = top + i * 46
         s = ms * DAYS_PER_YEAR / 1000
@@ -497,13 +633,8 @@ def chart_bench(data, stats, theme, bench) -> Svg:
         svg.text(left + s * scale + 8, y + 27, f"{ms:.1f} ms a game day", 11, theme["muted"])
     svg.line(left, top - 8, left, top + 2 * 46 - 14, theme["axis"], 1)
     svg.text(left, top + 2 * 46 + 6, f"{bench['without'] / bench['with']:.2f}x faster with the mod", 14, theme["ink"], weight=600)
-    caption = [
-        "Stellaris 4.6.1, Small galaxy (400 stars), 10 AI empires, Admiral, observer mode, fastest speed; 52 gameplay mods (the playset's",
-        "11 visual-only mods off), low graphics, windowed 1600x900; the first 60 days after loading are not counted. Without the mod it was",
-        f"loaded with every change off, measuring only; a second such run gave {bench['without_repeat']:.1f} ms a day. One PC: Intel i7-7700, 4 cores.",
-    ]
-    for i, line in enumerate(caption):
-        svg.text(24, H - 56 + i * 15, line, 11, theme["muted"])
+    svg.text(24, H - 24, SETUP_LINE + f" A second run without the mod: {bench['without_repeat']:.1f} ms a day.",
+             11.5, theme["muted"])
     return svg
 
 
@@ -517,11 +648,12 @@ def bench_numbers() -> dict:
 
 CHARTS = {
     "speed-by-year": ("Real time per game year, 2200 to 2400",
-                      "Smoothed lines of real time per game year for an unmodded and a modded game, each without and with "
-                      "Stellaris Multithreading, averaged over every usable run, with each run as a thin line."),
-    "century-time": ("Real time for the years both setups were timed",
-                     "Bars of the real time 2200 to 2300 took a modded game without and with Stellaris Multithreading, and "
-                     "2350 to 2400 an unmodded game without and with early development builds."),
+                      "Lines of real time per game year for an unmodded and a modded game, each without and with "
+                      "Stellaris Multithreading: solid where measured (the average of every usable run, shaded between "
+                      "the lowest and highest run), dashed where it is a trend for years that weren't timed."),
+    "century-time": ("Real time for a whole game, 2200 to 2400",
+                     "Bars of the real time 2200 to 2400 takes a modded and an unmodded game without and with the mod, "
+                     "solid for the measured years and faded for the years filled in by trends."),
     "late-game-bench": ("One game year on the same late-game save (2368)",
                         "Bars of the real time one game year takes on the same 2368 save without and with Stellaris "
                         "Multithreading."),

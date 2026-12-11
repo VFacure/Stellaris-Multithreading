@@ -5,13 +5,13 @@ Feature work stopped on 2026-12-06, and 1.0 ships what it built. Keeping it runn
 goes, what's already written and parked, and the rules every offload follows. [`DIRECTION.md`](../DIRECTION.md) has
 the goals and the rules for deciding.
 
-## Where we stopped
+## Where it stopped
 
 1.0's feature set runs the canon save at 299.2 ms a game day against vanilla's 681.5 (2.28x), with the game using 455%
-of the CPU. The 1.0 target was 2.5x (about 272 ms a day) or 500% CPU, whichever came first, and we didn't reach it. The
+of the CPU. The 1.0 target was 2.5x (about 272 ms a day) or 500% CPU, whichever came first, and it wasn't reached. The
 last development builds each bought 10 to 20 ms, and going further needs overlapping whole phases, which isn't exact.
 
-The main thread is the wall. At the fastest speed it runs flat out, about 98% busy whatever we do, so that number isn't
+The main thread is the wall. At the fastest speed it runs flat out, about 98% busy whatever the mod does, so that number isn't
 a target. Every millisecond of main-thread work per game day is.
 
 ## Where the time still goes
@@ -21,10 +21,10 @@ From the last captures. [`research/Offload Framework.md`](../../research/Offload
 - The AI dispatcher's long item. About 27 ms a day of the AI phase is the main thread waiting while one worker finishes
   the last AI item: one large empire's weekly planning, 113 to 189 ms on its own. Starting the costliest item first
   gained nothing (`ai_item_order`, off), because it already starts first. Splitting one empire's planning isn't exact on
-  what we know. Its biggest piece, the construction-currency guard's job values, is parked (below).
+  what's known. Its biggest piece, the construction-currency guard's job values, is parked (below).
 - The micro update (fleets, movement, combat). It was over half the main thread. Its movement apply and micro step
   can't hand fleets to the workers exactly, because an arrival fires on_actions inside the loop and combat moves
-  against engaged fleets. We read their memory ahead instead (`fleet_prefetch`, `micro_prefetch`).
+  against engaged fleets. The mod reads their memory ahead instead (`fleet_prefetch`, `micro_prefetch`).
 - The modifier flush. Its nodes are already parallel passes, so there's nothing to reorder.
 - Stutters the player feels: selecting fleets, fleets coming into view, switching views. Not started.
 
@@ -70,13 +70,13 @@ guard against touching what the main thread writes, and a fallback to the serial
 `research/Offload Framework.md`, with its feasibility table per subsystem. Work that must stay serial (the tick's
 ordering, script effects, creating objects) sets the ceiling.
 
-## How we keep ourselves honest
+## Keeping the numbers honest
 
 - Report milliseconds per game day, and beside them the game's CPU use and the per-thread figures.
 - One canon save, one year per run, a quiet machine and the same settings, by the rules in
-  [`DIRECTION.md`, How we test](../DIRECTION.md#how-we-test). One-year runs on this save vary by about 4%, so a step
+  [`DIRECTION.md`, How to test](../DIRECTION.md#how-to-test). One-year runs on this save vary by about 4%, so a step
   has to beat that.
-- The subsystem clock shows where every main-thread millisecond went, for vanilla and for us. A step whose subsystem
+- The subsystem clock shows where every main-thread millisecond went, for vanilla and for the mod. A step whose subsystem
   didn't move didn't work, whatever the total says.
 - The latency budget ([`research/Latency Budget.md`](../../research/Latency%20Budget.md)) shows how far each subsystem
   is from its floor. The biggest gap goes first.

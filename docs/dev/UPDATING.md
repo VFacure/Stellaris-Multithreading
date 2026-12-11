@@ -13,12 +13,12 @@ A ported build's manifest also needs a `stable` list: the features a stable rele
 settings file (`SMT_InitializeStable`). The stable loader refuses a build without one. Add it once the build's bench
 has passed, with the same features as the build before unless the bench says otherwise.
 
-[`VERSION_MAINTENANCE.md`](VERSION_MAINTENANCE.md) has the background: why we never copy addresses, how a build's
+[`VERSION_MAINTENANCE.md`](VERSION_MAINTENANCE.md) has the background: why addresses are never copied, how a build's
 knowledge is stored, and the supported builds.
 
 ## What never goes into the repository
 
-The game's executable and its code belong to Paradox. We publish what we learned about a build (hashes, addresses,
+The game's executable and its code belong to Paradox. The repo publishes what I learned about a build (hashes, addresses,
 offsets, review decisions), never the game's bytes.
 
 - `research/builds/<build id>/` is public: the manifest, the review, the port report and the recovery record.
@@ -42,7 +42,7 @@ portable LLVM-MinGW compiler into `.tools\`. Nothing is installed system-wide.
 
 ## 2. Get both executables
 
-The port compares the build we already support (the *previous* build) with the new one.
+The port compares the build already supported (the *previous* build) with the new one.
 
 The new executable is the one Steam just installed: `<Steam library>\steamapps\common\Stellaris\stellaris.exe`.
 

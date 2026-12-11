@@ -99,7 +99,7 @@ explained. The template's checklist covers the description, with the game test's
 
 ## What happens next
 
-The maintainers redo the port on the same executable (Steam keeps every version), rerun the tools and suites, test in
-the game and run the benchmark before the build joins a release. A build they can't get is taken in good faith
-([CONTRIBUTING.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/CONTRIBUTING.md#how-we-accept-a-port)).
+I redo the port on the same executable (Steam keeps every version), rerun the tools and suites, test in the game and
+run the benchmark before the build joins a release. A build I can't get is taken in good faith
+([CONTRIBUTING.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/CONTRIBUTING.md#how-i-accept-a-port)).
 Questions go in the pull request.

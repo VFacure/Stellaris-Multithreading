@@ -53,7 +53,7 @@ mod isn't what this is about. It's for the players.
 
 ## Contributors
 
-Ports are made with AI agents. We require that, and we want it. Point your agent at
+Ports are made with AI agents. I require that, and I want it. Point your agent at
 [PORTING_FOR_AGENTS.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/PORTING_FOR_AGENTS.md) and
 let it do the work. [CONTRIBUTING.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/CONTRIBUTING.md)
 has the rest.

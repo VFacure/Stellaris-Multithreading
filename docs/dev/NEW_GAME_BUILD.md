@@ -16,7 +16,7 @@ reason.
 
 ## What a game update invalidates
 
-Everything we know about a build is keyed to its executable's SHA-256, so a new executable invalidates all of it. Each
+Everything the mod knows about a build is keyed to its executable's SHA-256, so a new executable invalidates all of it. Each
 piece has one tool that derives it again:
 
 | What | Where it lives | Derived again by |
@@ -38,10 +38,10 @@ lines. When an update moves it, the tool refuses, and the fix touches the featur
 ## Self-location
 
 An update often leaves most of the code the stable set needs unchanged, just moved. For each reviewed build with a
-stable set we ship a plan, `research/builds/<id>/self_locate.json.gz`, written by `tools/self_locate.py`. It lists each
+stable set the release ships a plan, `research/builds/<id>/self_locate.json.gz`, written by `tools/self_locate.py`. It lists each
 routine every stable feature needs, as hashes of the routine's bytes with the address fields zeroed: RIP-relative
 displacements, call and jump targets outside the routine, image-relative displacements and relocated pointers. Two
-other fields may differ because we've proven the change harmless: a thread-local slot offset, which must map one to one
+other fields may differ because the change is proven harmless: a thread-local slot offset, which must map one to one
 across every routine, and a source line number passed to the engine's diagnostics.
 
 On an unknown executable the stable start (`SMT_InitializeStable`, `src/self_locate.cpp`) looks for each routine whose
@@ -160,8 +160,8 @@ Follow [`UPDATING.md`, step 6](UPDATING.md#6-test-in-the-game) with the stable p
 ### 9. Bench
 
 Run one year of the canon save with the stable set, by the rules in
-[`DIRECTION.md`, How we test](../DIRECTION.md#how-we-test). A feature stays in the stable set only while it pays for
-itself by [the rule in `DIRECTION.md`](../DIRECTION.md#how-we-find-speed). If one doesn't, take it out of the set and
+[`DIRECTION.md`, How to test](../DIRECTION.md#how-to-test). A feature stays in the stable set only while it pays for
+itself by [the rule in `DIRECTION.md`](../DIRECTION.md#how-to-find-speed). If one doesn't, take it out of the set and
 bench again.
 
 ### 10. Publish
@@ -194,6 +194,6 @@ A port is ready for a stable release when all of this holds. Put the evidence in
   wars are unchanged within noise.
 - Nothing private is committed: no executable, no extracted bytes, nothing from `research/private/`.
 
-We can't run these checks on a build we can't get ourselves (another store or platform). For those we take the
-contributor's proof in good faith, as [CONTRIBUTING.md](../../CONTRIBUTING.md#how-we-accept-a-port) describes, and the
+I can't run these checks on a build I can't get myself (another store or platform). For those I take the
+contributor's proof in good faith, as [CONTRIBUTING.md](../../CONTRIBUTING.md#how-i-accept-a-port) describes, and the
 build is marked *verified by contributor*.

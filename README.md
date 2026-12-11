@@ -25,26 +25,26 @@ It works with all mods. What it needs is a game build it knows.
 
 | Release | Stellaris | Store, platform | `stellaris.exe` SHA-256 | Verified |
 |---|---|---|---|---|
-| 1.0 | 4.6.1 (Corona Borealis, checksum 419c) | Steam, Windows | `9b78ebc2…948c8f` | by us |
-| 1.0 | 4.6.0 (checksum 3d1a) | Steam, Windows | `6b23d65a…f0971c` | by us |
+| 1.0 | 4.6.1 (Corona Borealis, checksum 419c) | Steam, Windows | `9b78ebc2…948c8f` | by me |
+| 1.0 | 4.6.0 (checksum 3d1a) | Steam, Windows | `6b23d65a…f0971c` | by me |
 
 Every Stellaris patch is a new compile of the game, with a new `stellaris.exe` and a new hash, and the engine code
 this mod changes usually moves or changes with it. So the mod only runs on builds it knows. On any other build it
 looks for every piece of engine code it changes, and if one is different, it switches itself off and warns you at
 launch. It never runs half on.
 
-We want to support as many builds as we can, and that's what ports are for. We haven't tested the GOG, Microsoft
-Store or Game Pass builds. A build we can't get is listed as *verified by contributor*
-([how we accept a port](CONTRIBUTING.md#how-we-accept-a-port)).
+I want to support as many builds as I can, and that's what ports are for. I haven't tested the GOG, Microsoft
+Store or Game Pass builds. A build I can't get is listed as *verified by contributor*
+([how I accept a port](CONTRIBUTING.md#how-i-accept-a-port)).
 
 ### Not on the list? Port it
 
-Most game patches need a port, and we can only port builds we have. Every port you send in is a version everyone
+Most game patches need a port, and I can only port builds I have. Every port you send in is a version everyone
 gets to play.
 
 - Fork this repo, open it in your AI coding agent and give it
   [docs/PORTING_FOR_AGENTS.md](docs/PORTING_FOR_AGENTS.md). The agent does most of the work. You play one short test.
-- Open a pull request ([CONTRIBUTING.md](CONTRIBUTING.md)). We check every port, and the next release covers your
+- Open a pull request ([CONTRIBUTING.md](CONTRIBUTING.md)). I check every port, and the next release covers your
   version, with your name in the changelog.
 - No agent? Open an
   [Unsupported Stellaris version](https://github.com/VFacure/Stellaris-Multithreading/issues/new?template=unsupported_version.yml)
@@ -52,41 +52,41 @@ gets to play.
 
 ## Evidence
 
-Every run here is a small galaxy (400 stars) with 10 AI empires, in observer mode at the fastest speed, on one PC
-(Intel i7-7700, 4 cores). Each chart lists its runs' setup underneath.
+Every run is a small galaxy (400 stars) with 10 AI empires, in observer mode at the fastest speed, on one PC (Intel
+i7-7700, 4 cores).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/speed-by-year-dark.png">
-  <img alt="Real time per game year from 2200 to 2400, averaged over every timed run: an unmodded game and a game with 52 to 63 mods, each without and with the mod" src="docs/img/speed-by-year-light.png">
+  <img alt="Real time per game year from 2200 to 2400 for an unmodded and a modded game, each without and with the mod: solid where measured, averaged over 27 runs, and dashed where it's a trend for years that weren't timed" src="docs/img/speed-by-year-light.png">
 </picture>
 
-Real time per game year, averaged over every run we timed: 27 runs across an unmodded game and a heavily modded one,
-each with and without the mod. The thin lines are the single runs. Most are different random galaxies, and those
-differ a lot, so read the gap between the lines as a guide. The same save run both ways, below, is the exact result.
+Real time per game year, averaged over 27 runs. Solid lines are measured. Dashed lines are trends for the years a
+setup wasn't timed.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/late-game-bench-dark.png">
   <img alt="One game year on the same 2368 save: 4 min 5 s with 52 mods, 1 min 48 s with Stellaris Multithreading added, 2.28x faster" src="docs/img/late-game-bench-light.png">
 </picture>
 
-The modded game's own 2368 save, one game year each way: 681.5 ms a game day without the mod, 299.2 with it. This is
-the like-for-like result.
+The same 2368 save, one game year each way. This is the like-for-like result.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/century-time-dark.png">
-  <img alt="Real time for 2200 to 2300 in a modded game: 2 h 26 min without the mod, 1 h 40 min with it; for 2350 to 2400 in an unmodded game: 58 min without, 47 min with early development builds" src="docs/img/century-time-light.png">
+  <img alt="Real time for a whole game, 2200 to 2400: in a modded game 7 h 45 min without the mod and 4 h 13 min with it; in an unmodded game 3 h 09 min without and 2 h 28 min with an early version of the mod. Part of each bar is trend." src="docs/img/century-time-light.png">
 </picture>
 
-A modded century, 2200 to 2300, takes 46 minutes less with the mod.
+A whole game, 2200 to 2400, added up from the first chart. The faded part of each bar is trend.
 
-- Modded, with the mod against without it: 1.31x for 2200-2224, 1.35x for 2225-2249, 1.48x for 2250-2274, 1.59x for
-  2275-2299, and 2.2x at 2365-2369.
-- Unmodded: we haven't timed 1.0 on an unmodded game yet. Early development builds, with fewer of its changes, ran
-  one 1.2x to 1.5x faster on the same saves.
+- Modded, with the mod against without it, measured: 1.31x for 2200-2224, 1.35x for 2225-2249, 1.48x for 2250-2274,
+  1.59x for 2275-2299 and 2.2x at 2365-2369.
+- Unmodded: I haven't timed 1.0 on an unmodded game. An early version of the mod, with fewer of its changes, ran 1.2x
+  to 1.5x faster on the same saves.
+- Most runs are different random galaxies, and those differ a lot, so read the gap between the lines as a guide.
 - It wins back most of what a big playset costs. A heavily modded late game is still slower than an unmodded one,
   though.
 
-[tools/make_evidence_charts.py](tools/make_evidence_charts.py) draws the charts from the timing files.
+[tools/make_evidence_charts.py](tools/make_evidence_charts.py) draws the charts from the timing files and says how
+the trends are fitted.
 
 ## Install
 
@@ -122,7 +122,7 @@ like the fleet ceiling.
 - Parallel passes use every hardware thread
 - Parallel passes hand out smaller pieces of work
 - Ship updates split one fleet per chunk
-- Economy pass through a tunable wrapper
+- Economy pass with an optional chunk limit
 - Strike craft top speeds on worker threads
 - Carrier hangar refills on worker threads
 - Research option checks on worker threads

@@ -36,7 +36,7 @@ Features: how many are active, and which active ones aren't release defaults.
 
 Crashes: the faulting module and address, then where it is.
 
-- In `stellaris_mt.dll`: our own code. Ask for the dump.
+- In `stellaris_mt.dll`: the mod's own code. Ask for the dump.
 - In `stellaris.exe`, inside an engine routine the mod hooks or changes: the tool finds the routine in the supported
   builds' manifests and names the feature. That makes the mod a suspect, not the proven cause, since some hooks guard
   a routine against a known engine bug. Ask for the dump and for one try without the mod. The tool's advice to turn the

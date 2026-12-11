@@ -1,36 +1,65 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="396" viewBox="0 0 880 396" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
-<title>Real time for the years both setups were timed</title>
-<desc>Bars of the real time 2200 to 2300 took a modded game without and with Stellaris Multithreading, and 2350 to 2400 an unmodded game without and with early development builds.</desc>
-<rect width="880" height="396" fill="#ffffff"/>
-<text x="24.0" y="34.0" font-size="19" font-weight="600" fill="#1f2328" text-anchor="start">Real time for the years both setups were timed</text>
-<text x="24.0" y="57.0" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">Small galaxy (400 stars), 10 AI empires, Admiral, observer mode, fastest speed, one PC (Intel i7-7700, 4 cores).</text>
-<text x="300.0" y="92.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">0</text>
-<line x1="300.0" y1="122.0" x2="300.0" y2="194.0" stroke="#c2c7cd" stroke-width="1"/>
-<line x1="300.0" y1="232.0" x2="300.0" y2="304.0" stroke="#c2c7cd" stroke-width="1"/>
-<text x="453.3" y="92.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">1 h</text>
-<line x1="453.3" y1="122.0" x2="453.3" y2="194.0" stroke="#e8ebef" stroke-width="1"/>
-<line x1="453.3" y1="232.0" x2="453.3" y2="304.0" stroke="#e8ebef" stroke-width="1"/>
-<text x="606.7" y="92.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2 h</text>
-<line x1="606.7" y1="122.0" x2="606.7" y2="194.0" stroke="#e8ebef" stroke-width="1"/>
-<line x1="606.7" y1="232.0" x2="606.7" y2="304.0" stroke="#e8ebef" stroke-width="1"/>
-<text x="760.0" y="92.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">3 h</text>
-<line x1="760.0" y1="122.0" x2="760.0" y2="194.0" stroke="#e8ebef" stroke-width="1"/>
-<line x1="760.0" y1="232.0" x2="760.0" y2="304.0" stroke="#e8ebef" stroke-width="1"/>
-<text x="24.0" y="114.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">Modded game, a century: 2200 to 2300</text>
-<text x="288.0" y="144.0" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="end">Without the mod</text>
-<path d="M300.0,128.0 H669.3 A4.0,4.0 0 0 1 673.3,132.0 V146.0 A4.0,4.0 0 0 1 669.3,150.0 H300.0 Z" fill="#f47230"/>
-<text x="681.3" y="144.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="start">2 h 26 min</text>
-<text x="288.0" y="182.0" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="end">With Stellaris Multithreading 1.0</text>
-<path d="M300.0,166.0 H550.4 A4.0,4.0 0 0 1 554.4,170.0 V184.0 A4.0,4.0 0 0 1 550.4,188.0 H300.0 Z" fill="#257de0"/>
-<text x="562.4" y="182.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="start">1 h 40 min  (1.47x faster)</text>
-<text x="24.0" y="224.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">Unmodded game, 2350 to 2400: the only years timed both ways</text>
-<text x="288.0" y="254.0" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="end">Without the mod</text>
-<path d="M300.0,238.0 H445.3 A4.0,4.0 0 0 1 449.3,242.0 V256.0 A4.0,4.0 0 0 1 445.3,260.0 H300.0 Z" fill="#00b894"/>
-<text x="457.3" y="254.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="start">58 min</text>
-<text x="288.0" y="292.0" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="end">With early development builds</text>
-<path d="M300.0,276.0 H416.9 A4.0,4.0 0 0 1 420.9,280.0 V294.0 A4.0,4.0 0 0 1 416.9,298.0 H300.0 Z" fill="#f2a600"/>
-<text x="428.9" y="292.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="start">47 min  (1.23x faster)</text>
-<text x="24.0" y="336.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">Each bar adds up that setup's 5-year averages from the first chart over the years named; a step's average stands in for any of its</text>
-<text x="24.0" y="351.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">days a run did not time. In the modded century every year was timed by at least one run. The early development builds have fewer</text>
-<text x="24.0" y="366.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">of 1.0's changes; 1.0 itself has not been timed on an unmodded game.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="372" viewBox="0 0 880 372" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
+<title>Real time for a whole game, 2200 to 2400</title>
+<desc>Bars of the real time 2200 to 2400 takes a modded and an unmodded game without and with the mod, solid for the measured years and faded for the years filled in by trends.</desc>
+<rect width="880" height="372" fill="#ffffff"/>
+<text x="24.0" y="34.0" font-size="19" font-weight="600" fill="#1f2328" text-anchor="start">Real time for a whole game, 2200 to 2400</text>
+<text x="24.0" y="57.0" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">Small galaxy (400 stars), 10 AI empires, observer mode, fastest speed, Intel i7-7700 (4 cores).</text>
+<text x="300.0" y="96.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">0</text>
+<line x1="300.0" y1="126.0" x2="300.0" y2="192.0" stroke="#c2c7cd" stroke-width="1"/>
+<line x1="300.0" y1="230.0" x2="300.0" y2="296.0" stroke="#c2c7cd" stroke-width="1"/>
+<text x="355.0" y="96.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">1 h</text>
+<line x1="355.0" y1="126.0" x2="355.0" y2="192.0" stroke="#e8ebef" stroke-width="1"/>
+<line x1="355.0" y1="230.0" x2="355.0" y2="296.0" stroke="#e8ebef" stroke-width="1"/>
+<text x="410.0" y="96.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">2 h</text>
+<line x1="410.0" y1="126.0" x2="410.0" y2="192.0" stroke="#e8ebef" stroke-width="1"/>
+<line x1="410.0" y1="230.0" x2="410.0" y2="296.0" stroke="#e8ebef" stroke-width="1"/>
+<text x="465.0" y="96.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">3 h</text>
+<line x1="465.0" y1="126.0" x2="465.0" y2="192.0" stroke="#e8ebef" stroke-width="1"/>
+<line x1="465.0" y1="230.0" x2="465.0" y2="296.0" stroke="#e8ebef" stroke-width="1"/>
+<text x="520.0" y="96.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">4 h</text>
+<line x1="520.0" y1="126.0" x2="520.0" y2="192.0" stroke="#e8ebef" stroke-width="1"/>
+<line x1="520.0" y1="230.0" x2="520.0" y2="296.0" stroke="#e8ebef" stroke-width="1"/>
+<text x="575.0" y="96.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">5 h</text>
+<line x1="575.0" y1="126.0" x2="575.0" y2="192.0" stroke="#e8ebef" stroke-width="1"/>
+<line x1="575.0" y1="230.0" x2="575.0" y2="296.0" stroke="#e8ebef" stroke-width="1"/>
+<text x="630.0" y="96.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">6 h</text>
+<line x1="630.0" y1="126.0" x2="630.0" y2="192.0" stroke="#e8ebef" stroke-width="1"/>
+<line x1="630.0" y1="230.0" x2="630.0" y2="296.0" stroke="#e8ebef" stroke-width="1"/>
+<text x="685.0" y="96.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">7 h</text>
+<line x1="685.0" y1="126.0" x2="685.0" y2="192.0" stroke="#e8ebef" stroke-width="1"/>
+<line x1="685.0" y1="230.0" x2="685.0" y2="296.0" stroke="#e8ebef" stroke-width="1"/>
+<text x="740.0" y="96.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="middle">8 h</text>
+<line x1="740.0" y1="126.0" x2="740.0" y2="192.0" stroke="#e8ebef" stroke-width="1"/>
+<line x1="740.0" y1="230.0" x2="740.0" y2="296.0" stroke="#e8ebef" stroke-width="1"/>
+<text x="24.0" y="118.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">Modded game (52 to 63 mods)</text>
+<text x="288.0" y="148.0" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="end">Without the mod</text>
+<rect x="300.0" y="132.0" width="309.3" height="22.0" fill="#f47230"/>
+<g fill-opacity="0.38">
+<path d="M611.3,132.0 H722.5 A4.0,4.0 0 0 1 726.5,136.0 V150.0 A4.0,4.0 0 0 1 722.5,154.0 H611.3 Z" fill="#f47230"/>
+</g>
+<text x="734.5" y="148.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="start">7 h 45 min</text>
+<text x="288.0" y="182.0" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="end">With Stellaris Multithreading</text>
+<rect x="300.0" y="166.0" width="99.7" height="22.0" fill="#257de0"/>
+<g fill-opacity="0.38">
+<path d="M401.7,166.0 H528.3 A4.0,4.0 0 0 1 532.3,170.0 V184.0 A4.0,4.0 0 0 1 528.3,188.0 H401.7 Z" fill="#257de0"/>
+</g>
+<text x="540.3" y="182.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="start">4 h 13 min  (1.84x faster)</text>
+<text x="24.0" y="222.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">Unmodded game</text>
+<text x="288.0" y="252.0" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="end">Without the mod</text>
+<rect x="300.0" y="236.0" width="161.7" height="22.0" fill="#00b894"/>
+<g fill-opacity="0.38">
+<path d="M463.7,236.0 H469.6 A4.0,4.0 0 0 1 473.6,240.0 V254.0 A4.0,4.0 0 0 1 469.6,258.0 H463.7 Z" fill="#00b894"/>
+</g>
+<text x="481.6" y="252.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="start">3 h 09 min</text>
+<text x="288.0" y="286.0" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="end">With an early version</text>
+<rect x="300.0" y="270.0" width="49.3" height="22.0" fill="#f2a600"/>
+<g fill-opacity="0.38">
+<path d="M351.3,270.0 H432.0 A4.0,4.0 0 0 1 436.0,274.0 V288.0 A4.0,4.0 0 0 1 432.0,292.0 H351.3 Z" fill="#f2a600"/>
+</g>
+<text x="444.0" y="286.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="start">2 h 28 min  (1.28x faster)</text>
+<rect x="24" y="321" width="18" height="12" rx="2" fill="#59636e"/>
+<text x="48.0" y="331.0" font-size="12" font-weight="400" fill="#1f2328" text-anchor="start">measured</text>
+<rect x="124" y="321" width="18" height="12" rx="2" fill="#59636e" fill-opacity="0.38"/>
+<text x="148.0" y="331.0" font-size="12" font-weight="400" fill="#1f2328" text-anchor="start">trend</text>
+<text x="24.0" y="354.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="start">Each bar adds up the first chart's lines: the measured years, then the years filled in by its trends.</text>
 </svg>

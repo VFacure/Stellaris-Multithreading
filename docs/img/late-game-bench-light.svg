@@ -1,20 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="280" viewBox="0 0 880 280" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="262" viewBox="0 0 880 262" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
 <title>One game year on the same late-game save (2368)</title>
 <desc>Bars of the real time one game year takes on the same 2368 save without and with Stellaris Multithreading.</desc>
-<rect width="880" height="280" fill="#ffffff"/>
+<rect width="880" height="262" fill="#ffffff"/>
 <text x="24.0" y="34.0" font-size="19" font-weight="600" fill="#1f2328" text-anchor="start">One game year on the same late-game save (2368)</text>
-<text x="24.0" y="57.0" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">The modded game's 2368 save, loaded at 2368.01.01 and run one game year each way. Lower is faster.</text>
+<text x="24.0" y="57.0" font-size="12.5" font-weight="400" fill="#59636e" text-anchor="start">The modded game's 2368 save, Stellaris 4.6.1 with 52 mods, run one game year each way. Lower is faster.</text>
 <text x="288.0" y="109.0" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="end">Modded (52 mods)</text>
 <path d="M300.0,92.0 H696.0 A4.0,4.0 0 0 1 700.0,96.0 V112.0 A4.0,4.0 0 0 1 696.0,116.0 H300.0 Z" fill="#f47230"/>
 <text x="708.0" y="104.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">4 min 5 s</text>
 <text x="708.0" y="119.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">681.5 ms a game day</text>
-<text x="288.0" y="155.0" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="end">Modded + Stellaris Multithreading 1.0</text>
+<text x="288.0" y="155.0" font-size="12.5" font-weight="400" fill="#1f2328" text-anchor="end">Modded + Stellaris Multithreading</text>
 <path d="M300.0,138.0 H471.6 A4.0,4.0 0 0 1 475.6,142.0 V158.0 A4.0,4.0 0 0 1 471.6,162.0 H300.0 Z" fill="#257de0"/>
 <text x="483.6" y="150.0" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">1 min 48 s</text>
 <text x="483.6" y="165.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">299.2 ms a game day</text>
 <line x1="300.0" y1="84.0" x2="300.0" y2="170.0" stroke="#c2c7cd" stroke-width="1"/>
 <text x="300.0" y="190.0" font-size="14" font-weight="600" fill="#1f2328" text-anchor="start">2.28x faster with the mod</text>
-<text x="24.0" y="224.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">Stellaris 4.6.1, Small galaxy (400 stars), 10 AI empires, Admiral, observer mode, fastest speed; 52 gameplay mods (the playset's</text>
-<text x="24.0" y="239.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">11 visual-only mods off), low graphics, windowed 1600x900; the first 60 days after loading are not counted. Without the mod it was</text>
-<text x="24.0" y="254.0" font-size="11" font-weight="400" fill="#59636e" text-anchor="start">loaded with every change off, measuring only; a second such run gave 676.2 ms a day. One PC: Intel i7-7700, 4 cores.</text>
+<text x="24.0" y="238.0" font-size="11.5" font-weight="400" fill="#59636e" text-anchor="start">Small galaxy (400 stars), 10 AI empires, observer mode, fastest speed, Intel i7-7700 (4 cores). A second run without the mod: 676.2 ms a day.</text>
 </svg>

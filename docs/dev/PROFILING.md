@@ -106,7 +106,7 @@ Other sections:
 - `trace.modifier_flush`: flushes per second, their mean length and the share of the window spent inside one.
 - `trace.worker_pass_balance`: for each worker pass, the busiest thread's time against the mean. Well above 1 means one
   thread finishes last while the others wait.
-- `samples.capture.instrumentation_leaf_share`: time spent inside our DLL. Compare the game speed of the two captures
+- `samples.capture.instrumentation_leaf_share`: time spent inside the mod's DLL. Compare the game speed of the two captures
   before you trust the traced numbers.
 
 The report takes the busiest thread to be the main thread. If it looks wrong, run it again with `--main-tid` and the

@@ -17,7 +17,7 @@ pwsh -File tools\test.ps1 -BuildId 4_6_0_6b23d65a -FixtureDirectory research\pri
 - Use PowerShell 7 (`pwsh`). Under Windows PowerShell a Python test's progress output on stderr can abort the run.
 - The suite stops at the first failing test. After a fix, run the whole suite again.
 - The build folder must be the one `tools\build.ps1 -OutputDirectory` wrote, and it must sit inside the project folder.
-- `-SkipInjectionTest` skips the test that injects into a process of our own, for when Defender quarantines its test
+- `-SkipInjectionTest` skips the test that injects into a test process, for when Defender quarantines its test
   payload. The record shows it as skipped, not passed.
 
 To run one test by hand, set what `test.ps1` sets first. Without `SMT_TEST_BUILD=<build id>` a fixture test keeps
@@ -26,7 +26,7 @@ To run one test by hand, set what `test.ps1` sets first. Without `SMT_TEST_BUILD
 
 ### What it covers
 
-- Each feature against the engine's own code. The fixture tests run our replacement and the engine's routine, extracted
+- Each feature against the engine's own code. The fixture tests run the mod's replacement and the engine's routine, extracted
   from your own copy of the game, on the same inputs, and many of them carry mutations they must catch.
 - The loader, in every start case (`tests/loader_test.cpp`), the stable loader included. It checks the start report
   file each time and records the console's command line (`SMT_CONSOLE_FILE`) instead of opening it.
@@ -88,8 +88,8 @@ the build folder. Start the game normally.
 
 The loader starts the mod at the game's `WinMain`, after the C runtime. A good start logs `status 0 (ok)` in
 `stellaris_mt.log`, and `stellaris_mt_start.txt` reads `Start: ok`. `status 9` means something started the DLL before
-the runtime and it refused. A log line saying `WinMain` can't be found means the executable's start has a shape we
-don't know, and nothing started.
+the runtime and it refused. A log line saying `WinMain` can't be found means the executable's start has a shape the loader
+doesn't know, and nothing started.
 
 ### With the injector
 
@@ -119,7 +119,7 @@ Let the save run at the fastest speed for a good while, ideally about ten game y
 - Sanity: economy, pops and fleets look the same as without the mod. Make a save at a fixed date in a session without
   the mod and in one with it, then compare stockpiles, income and planet counts. Any difference is a finding to report,
   not something to assume is harmless.
-- Speed: only once it's stable, by the rules in [`DIRECTION.md`, How we test](../DIRECTION.md#how-we-test).
+- Speed: only once it's stable, by the rules in [`DIRECTION.md`, How to test](../DIRECTION.md#how-to-test).
 
 Some features change what you see, on purpose:
 

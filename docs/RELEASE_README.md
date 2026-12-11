@@ -4,7 +4,7 @@ A performance mod for single-player Stellaris. It makes the late game run faster
 across your CPU cores, having the AI re-plan less often, and skipping UI work you can't see. It doesn't touch your game
 files or mods. Everything happens in memory while the game runs.
 
-This is version 1.0. There are no settings: every feature runs, or none do.
+This is version 1.0. There are no settings. Every feature runs, or none do.
 
 Source, issues and the full docs: <https://github.com/VFacure/Stellaris-Multithreading>
 
@@ -12,14 +12,14 @@ Source, issues and the full docs: <https://github.com/VFacure/Stellaris-Multithr
 
 | Stellaris | Store, platform | `stellaris.exe` SHA-256 | Verified |
 |---|---|---|---|
-| 4.6.1 (Corona Borealis, checksum 419c) | Steam, Windows | `9b78ebc26d2a11e08a9d19bd158cae23e3b01797eb96505c775311f375948c8f` | by us |
-| 4.6.0 (checksum 3d1a) | Steam, Windows | `6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c` | by us |
+| 4.6.1 (Corona Borealis, checksum 419c) | Steam, Windows | `9b78ebc26d2a11e08a9d19bd158cae23e3b01797eb96505c775311f375948c8f` | by me |
+| 4.6.0 (checksum 3d1a) | Steam, Windows | `6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c` | by me |
 
 On any other build the mod looks for all the engine code it changes. If even one piece is different, it stays off, the
 game runs as plain Stellaris, and a warning at launch tells you so.
 
-GOG, the Microsoft Store and Game Pass ship their own builds, and we haven't tested them. Reports and ports are
-welcome. A build we can't get ourselves is listed as *verified by contributor*.
+GOG, the Microsoft Store and Game Pass ship their own builds, and I haven't tested them. Reports and ports are
+welcome. A build I can't get myself is listed as *verified by contributor*.
 
 ## Install
 
@@ -42,7 +42,7 @@ Close the game and replace both DLLs with the new release's. Always both, from t
 
 The mod never updates itself and downloads nothing. If a Stellaris patch doesn't touch the engine code the mod
 changes, the mod keeps working. Otherwise it switches off and warns you at launch, and you can keep playing without it
-until we catch up. See [Unsupported versions](#unsupported-versions).
+until I update it. See [Unsupported versions](#unsupported-versions).
 
 ## Uninstall
 
@@ -89,7 +89,7 @@ and attach these two files from your Stellaris folder:
 - `stellaris_mt.log`
 - `stellaris_mt_start.txt`
 
-Also tell us the warning's text if you got one, your game version (it's on the main menu), and your mods, or "no mods".
+Also tell me the warning's text if you got one, your game version (it's on the main menu), and your mods, or "no mods".
 
 If the game crashed, add `stellaris_mt_crash.log`, any `stellaris_mt_*.dmp` file, the newest folder in
 `Documents\Paradox Interactive\Stellaris\crashes\` and `Documents\Paradox Interactive\Stellaris\logs\error.log`, and
@@ -102,17 +102,17 @@ The most useful test of all: does it crash without the mod too? Move `winmm.dll`
 After a Stellaris patch the warning may say "this version of the game is not one it was made for". The game runs
 without the mod until a release covers the new version, and most patches need a port first.
 
-- If you have an AI coding agent, you can port it yourself and open a pull request. We'd love that, because we can
-  only build the versions we have.
+- If you have an AI coding agent, you can port it yourself and open a pull request. I'd love that, because I can
+  only build the versions I have.
   [CONTRIBUTING.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/CONTRIBUTING.md) shows how, with a
   prompt for your agent, and the agent reads
   [docs/PORTING_FOR_AGENTS.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/PORTING_FOR_AGENTS.md)
   first.
 - If you can't, open an
   [Unsupported Stellaris version](https://github.com/VFacure/Stellaris-Multithreading/issues/new?template=unsupported_version.yml)
-  issue and attach `stellaris_mt_start.txt`. It tells us your version and your executable's hash.
+  issue and attach `stellaris_mt_start.txt`. It tells me your version and your executable's hash.
 
-We check every port before a release includes it.
+I check every port before a release includes it.
 
 ## Known differences
 
@@ -135,27 +135,25 @@ These are part of this release and can't be turned off.
 ## Safety
 
 - It never changes the game's files, your mods or your settings.
-- Before it patches anything, each feature checks that the engine code is exactly the code we reviewed and tested. If
+- Before it patches anything, each feature checks that the engine code is exactly the code I reviewed and tested. If
   one check fails, or one feature can't start, nothing runs.
-- Work moved to other cores is checked against the engine's own result. On the first passes, and on one in 64 after
-  that, the engine does the work too and we compare. The first mismatch hands that work back to the engine for the
-  rest of the session, with a line in the log.
+- Work moved to other cores is checked against the engine's own result now and then. If they ever differ, that work
+  goes back to the engine for the rest of the session, with a line in the log.
 - Every feature is tested against the engine's own machine code before release, and the whole mod is benchmarked in
   the game.
-- If something goes wrong, it writes a crash report and a memory dump next to the game so we can trace it.
+- If something goes wrong, it writes a crash report and a memory dump next to the game so I can trace it.
 - Multiplayer needs every player's game to compute exactly the same thing, and the AI changes deliberately don't. So
   in multiplayer the mod switches itself off until you restart the game.
 
 ## What it does
 
-- More work on more cores. The engine's parallel work uses every thread, and strike craft, idle ships, fleet auras,
-  research options, ship designs and megastructure placement are worked out on the other cores. Saves are written in
-  parallel.
+- More work on more cores. The engine's parallel work uses every thread, and strike craft, carrier hangars, research
+  options, ship designs and megastructure placement are worked out on the other cores. Saves are written in parallel.
 - Less AI busywork. Each AI empire plans once a week, on its own day, instead of daily. It goes back to daily while a
   war reaches it, and plans monthly until it meets a human. Idle AI fleets sleep, and some AI answers are kept for the
   day. Your own empire is computed every day.
-- Faster engine routines. Quicker modifier and flag lookups, square roots and sines without slow divisions, modifiers
-  rebuilt once instead of many times, faster save writing and a faster memory allocator.
+- Faster engine routines. Quicker modifier and flag lookups, faster square roots and sines, modifiers rebuilt once
+  instead of many times, faster save writing and a faster memory allocator.
 - A lighter UI. More game ticks per frame at top speed, the map capped at 10 fps while the game runs, off-screen
   systems skipped, and tooltips kept for a quarter of a second.
 - AI and engine fixes. Colony and construction ships, war scoring, build plans and surveys work better, resource
@@ -166,12 +164,11 @@ test.
 
 ## Speed
 
-In our test a game day takes 299.2 ms with the mod and 681.5 ms without it, 2.28x faster. The test is an observer game
-on Stellaris 4.6.1 at 2368.01.01: 400 stars, the 52 gameplay mods of a 63-mod playset, one game year at the fastest
-speed (leaving out the first 60 days after loading), on an Intel i7-7700 (4 cores, 8 threads) at low graphics. Over
-that year the AI empires' economies and tech kept pace with vanilla.
+In my test one game year takes 1 min 48 s with the mod and 4 min 5 s without it, 2.28x faster. The test is an
+observer game on Stellaris 4.6.1 from a 2368 save: 400 stars, 52 mods, the fastest speed, an Intel i7-7700 (4 cores)
+at low graphics. Over that year the AI empires' economies and tech kept pace with vanilla.
 
-Your own gain depends on your game. Bigger, older galaxies and CPUs with more cores gain more. Our test is an observer
+Your own gain depends on your game. Bigger, older galaxies and CPUs with more cores gain more. My test is an observer
 game, so the features that hold back AI empires that haven't met a human help more there than in a game you play. A
 game that spends most of its day in mod scripts gains less, since scripts run on one thread. The
 [profiler](https://github.com/VFacure/Stellaris-Multithreading/tree/main/profiler) shows which mods those are.
@@ -183,4 +180,4 @@ mod uses MinHook by Tsuda Kageyu (BSD 2-Clause) and mimalloc by Microsoft and Da
 [CREDITS.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/CREDITS.md) has the details.
 
 Stellaris is a trademark of Paradox Interactive. This project isn't affiliated with or endorsed by Paradox
-Interactive. Our own code is under the MIT licence.
+Interactive. The mod's code is under the MIT licence.

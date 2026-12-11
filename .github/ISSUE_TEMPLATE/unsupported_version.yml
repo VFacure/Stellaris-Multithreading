@@ -6,11 +6,11 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for letting us know. The mod only runs on game code it was made for, so a patch that changes that
+        Thanks for letting me know. The mod only runs on game code it was made for, so a patch that changes that
         code needs a port first. Until then your game runs normally, just without the speed-up.
 
-        If you have an AI coding agent, please port it yourself and open a pull request instead. We can only build
-        the versions we have. CONTRIBUTING.md shows how.
+        If you have an AI coding agent, please port it yourself and open a pull request instead. I can only build
+        the versions I have. CONTRIBUTING.md shows how.
 
         Attach `stellaris_mt_start.txt` from your Stellaris folder (where `stellaris.exe` is). The mod writes it at
         every launch, with your version and the executable's hash.
