@@ -73,6 +73,8 @@ A patch release is a port or a fix, never a new feature.
    - It refuses a build without a passing suite record.
    - It copies the three player files byte for byte.
    - It writes `RELEASE_README.md` and `SHA256SUMS` into `release\`.
+   - For the stable release, add `-Stable` and leave out `-BuildId`: one package is for every build with a stable set,
+     so it needs a passing record on each, and its readme names them all.
 5. **Checksums.** Inside `release\`, `sha256sum -c SHA256SUMS` must pass. Players compare these hashes, so never replace
    a published file without a new version. The build is reproducible, so anyone can rebuild the tag with the pinned
    toolchain and get the same hashes; the suite's reproducible build test checks it on every build.

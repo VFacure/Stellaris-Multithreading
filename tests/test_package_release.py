@@ -9,6 +9,10 @@
 - Refused, with the output folder left as it was: no suite record, a record that did not pass, a record of another DLL,
   a record of another game build, a build folder without one of the files, and an output folder holding a file the
   script did not make.
+- The stable release (the build's stable loader as winmm.dll, the DLL, no settings file) is for every build with a
+  stable set: its readme names each one, newest first, as the reviewed manifests the adapters are made from list them.
+  It needs a passing record of the DLL on each, and is refused without one, with one that did not pass or tested
+  another DLL, with a single -ValidationRecord, and from a build folder without the stable loader.
 """
 import ctypes
 import sys
@@ -40,6 +44,18 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def stable_games():
+    """The (build id, game label) of every build with a stable set, newest game version first, from the reviewed
+    manifests in research/builds that tools/generate_build_adapters.py makes the adapters from."""
+    games = []
+    for manifest in (ROOT / 'research' / 'builds').glob('*/manifest.json'):
+        data = json.loads(manifest.read_text(encoding='utf-8'))
+        if (data.get('stable') or {}).get('features'):
+            version = tuple(int(part) for part in data['build_id'].split('_')[:3])
+            games.append((version, data['build_id'], data['game_label']))
+    return [(build_id, label) for _, build_id, label in sorted(games, reverse=True)]
+
+
 def child_env():
     """Windows PowerShell builds its own module path; one inherited from pwsh 7 would hide its cmdlets."""
     return {k: v for k, v in os.environ.items() if k.upper() != 'PSMODULEPATH'}
@@ -52,6 +68,7 @@ class Bench:
         self.build.mkdir()
         self.out = self.base / 'release'
         self.record = self.base / 'validation_build-test.json'
+        self.records = self.base / 'records'
         self.new_build()
 
     def new_build(self):
@@ -65,20 +82,35 @@ class Bench:
         record.update(change)
         self.record.write_text(json.dumps(record), encoding='utf-8-sig')
 
+    def stable_record(self, build_id):
+        """Where tools/test.ps1 writes this build folder's record on one game build, under the records folder."""
+        return self.records / build_id / f'validation_{self.build.name}.json'
+
+    def write_stable_records(self):
+        """A passing record of this DLL on every build with a stable set."""
+        for build_id, label in stable_games():
+            self.stable_record(build_id).parent.mkdir(parents=True, exist_ok=True)
+            self.stable_record(build_id).write_text(json.dumps(dict(status='passed', build_id=build_id, game_label=label,
+                                                                    dll_sha256=sha(self.build / 'stellaris_mt.dll'))),
+                                                    encoding='utf-8-sig')
+
     def stable_build(self, with_stable_loader=True):
         """A build folder with the stable loader every build makes beside its own (winmm_stable.dll, other bytes than
-        its winmm.dll), or without it."""
+        its winmm.dll), or without it, and its passing records on every build with a stable set."""
         self.new_build()
+        self.write_stable_records()
         stable_loader = self.build / 'winmm_stable.dll'
         if with_stable_loader:
             stable_loader.write_bytes(os.urandom(2048))
         else:
             stable_loader.unlink(missing_ok=True)
 
-    def run(self, stable=False):
+    def run(self, stable=False, record=None):
+        """A normal release reads its one record; a stable one reads a record per build from the records folder."""
+        records = (['-ValidationRoot', str(self.records), '-Stable'] if stable else []) + \
+            (['-ValidationRecord', str(self.record)] if record or not stable else [])
         return subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(SCRIPT),
-                               '-BuildDirectory', str(self.build), '-OutputDirectory', str(self.out),
-                               '-ValidationRecord', str(self.record)] + (['-Stable'] if stable else []),
+                               '-BuildDirectory', str(self.build), '-OutputDirectory', str(self.out)] + records,
                               capture_output=True, text=True, timeout=120, env=child_env(), creationflags=NO_WINDOW)
 
     def release_state(self):
@@ -158,7 +190,34 @@ def main():
         version = (ROOT / 'VERSION').read_text(encoding='ascii').strip()
         check(f'Version {version} (stable)' in readme and 'reads no stellaris_mt.ini' in readme,
               'stable: the readme says the build is the stable one and reads no settings file')
+        games = stable_games()
+        labels = [label for _, label in games]
+        check(len(games) >= 2, f'the manifests give at least two builds with a stable set ({games})')
+        named = ', '.join(labels[:-1]) + ' and ' + labels[-1]
+        check(f'Version {version} (stable), for {named}. The same files serve each of them' in readme,
+              f'stable: the readme names every build with a stable set, newest first ({named}): {readme[-900:]}')
         stable_kept = bench.release_state()
+        newest = games[0][0]
+        stable_refusals = [
+            (f'stable without a record on {newest}', lambda: bench.stable_record(newest).unlink(), f'No suite record for this build on {newest}'),
+            (f'stable with a record on {newest} that did not pass',
+             lambda: bench.stable_record(newest).write_text(bench.stable_record(newest).read_text(encoding='utf-8-sig')
+                                                            .replace('"passed"', '"failed"'), encoding='utf-8'), 'not passed'),
+            (f'stable with a record of another DLL on {games[-1][0]}',
+             lambda: bench.stable_record(games[-1][0]).write_text(json.dumps(dict(status='passed', build_id=games[-1][0],
+                                                                                   dll_sha256='0' * 64)), encoding='utf-8'), 'not this build'),
+        ]
+        for label, spoil, reason in stable_refusals:
+            bench.stable_build()
+            spoil()
+            result = bench.run(stable=True)
+            check(result.returncode != 0 and reason in result.stdout + result.stderr, f'{label}: refused ({result.stdout[-800:]} {result.stderr[-800:]})')
+            check(bench.release_state() == stable_kept, f'{label}: the output folder is left as it was')
+        bench.stable_build()
+        result = bench.run(stable=True, record=True)
+        check(result.returncode != 0 and 'not -ValidationRecord' in result.stdout + result.stderr,
+              f'stable with a single -ValidationRecord: refused ({result.stdout[-800:]} {result.stderr[-800:]})')
+        check(bench.release_state() == stable_kept, 'stable with a single -ValidationRecord: the output folder is left as it was')
         bench.stable_build(with_stable_loader=False)
         result = bench.run(stable=True)
         check(result.returncode != 0 and 'has no winmm_stable.dll' in result.stdout + result.stderr,
@@ -166,7 +225,8 @@ def main():
         check(bench.release_state() == stable_kept, 'stable without a stable loader: the output folder is left as it was')
     print('test_package_release: the release folder (the build\'s three files, SHA256SUMS, the readme with its facts), packaged '
           'again, six refusals that leave the output folder as it was, and the stable release (the stable loader, no settings '
-          'file; a build without the stable loader refused)')
+          'file, every build with a stable set named; refused without a passing record of the DLL on each, with a single '
+          'record, or without the stable loader)')
 
 
 if __name__ == '__main__':

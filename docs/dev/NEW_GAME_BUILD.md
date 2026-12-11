@@ -161,10 +161,12 @@ by [`DIRECTION.md`'s rule](../DIRECTION.md#how-we-find-speed); one that does not
 [`UPDATING.md`, step 7](UPDATING.md#7-publish). The stable package comes from the normal build of step 7:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\package_release.ps1 -BuildDirectory build-merged -BuildId <new id> -Stable
+powershell -ExecutionPolicy Bypass -File tools\package_release.ps1 -BuildDirectory build-merged -Stable
 ```
 
-Its `winmm.dll` is the build's stable loader, and it holds no settings file.
+Its `winmm.dll` is the build's stable loader, and it holds no settings file. It is for every build with a stable set
+(each manifest's `stable` list, read from the adapters), so it needs the suite's passing record of this build on each
+of them, and its readme names them all.
 
 ## The proof before a stable release
 

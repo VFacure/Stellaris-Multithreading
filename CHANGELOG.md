@@ -33,6 +33,10 @@ of features is unchanged.
   fixtures, and lists every other feature in `PORT_REPORT.md` as NEEDS REVIEW, with the routine, the first changed
   offset and the old and new code side by side. It never copies the executable and writes nothing outside the
   repository.
+- **One stable package for every supported build.** `tools\package_release.ps1 -Stable` makes one set of files for
+  every game build with a stable set (Stellaris 4.6.1 and 4.6.0 today), read from the build adapters; the extension
+  tells the builds apart by the game's SHA-256. It packages only a DLL that passed the suite on each of them, and the
+  package's readme names them all.
 - **Features removed.** Each one was never on in a release, and its bit and name are retired. A settings file that
   names one still reads; the name is ignored.
   - `ai_item_order`: the bench measured no gain.

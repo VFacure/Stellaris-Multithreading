@@ -263,7 +263,10 @@ Defender's machine-learning heuristic quarantines `winmm.dll` (`Trojan:Win32/Bea
 git): the build's three player files, copied and checked by hash, `RELEASE_README.md` (the project's `docs/RELEASE_README.md`, without its draft
 note, plus the version, the game build and each file's SHA-256) and `SHA256SUMS`. It packages only a build whose DLL
 has a passing suite record (`research\private\<build id>\validation_<build folder>.json`), and refuses an output
-folder that holds anything it did not make. It neither zips nor publishes. `tests/test_package_release.py` checks it.
+folder that holds anything it did not make. It neither zips nor publishes. With `-Stable` it packages the stable
+release (the build's `winmm_stable.dll` as `winmm.dll`, and no settings file) for every build whose adapter has a stable
+set, read from `src/adapters`: it needs a passing record of the DLL on each, and the readme names them all.
+`tests/test_package_release.py` checks it.
 
 **The start report and the start-up console.** At every start the loader writes `stellaris_mt_start.txt` beside the
 game (the game's version and executable hash, the mod's version and DLL hash, every feature located and injected or
