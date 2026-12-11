@@ -4,7 +4,7 @@ reason. Static only; the game is never started.
 
     python tests/test_stack_audit.py <build folder>
 
-When research/private/deploy_v14_crashed holds the 1.4 files that crashed the game at start (a stack overflow in the
+When research/private/deploy_v14_crashed holds the development build's files that crashed the game at start (a stack overflow in the
 loader's DllMain on a thread with a 64 KB stack), the audit must fail on them and name both causes: the audit is only
 worth running if it catches the crash it was written for. That copy is private, so a fresh clone skips that half.
 """
@@ -59,11 +59,11 @@ def main() -> int:
     if CRASHED.is_dir():
         winmm = stack_audit.audit(CRASHED / 'winmm.dll', allowlist)
         extension = stack_audit.audit(CRASHED / 'stellaris_mt.dll', allowlist)
-        check('DllMain' in open_findings(winmm)[0], "the crashed 1.4 loader: DllMain's 64 KB frame is flagged")
+        check('DllMain' in open_findings(winmm)[0], "the crashed loader: DllMain's 64 KB frame is flagged")
         check(any('script_sampler' in c for c in open_findings(extension)[1]),
-              "the crashed 1.4 extension: the script sampler's 64 KB thread stack is flagged")
+              "the crashed extension: the script sampler's 64 KB thread stack is flagged")
     else:
-        print('skip  the crashed 1.4 files are not here (research/private is not in the repository)')
+        print('skip  the crashed build\'s files are not here (research/private is not in the repository)')
     print('stack audit test: ' + ('FAILED' if failures else 'passed'))
     return 1 if failures else 0
 

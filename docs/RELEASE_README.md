@@ -37,8 +37,8 @@ exclusion → File). Don't exclude the whole folder, and don't turn Defender off
 
 ## Update
 
-Close the game and replace both DLLs with the new release's. Always both, from the same release. If you have a
-`stellaris_mt.ini` from an older version, delete it. This release doesn't read it.
+Close the game and replace both DLLs with the new release's. Always both, from the same release. If there's a
+`stellaris_mt.ini` in the folder (from a development build), delete it. The release doesn't read it.
 
 The mod never updates itself and downloads nothing. If a Stellaris patch doesn't touch the engine code the mod
 changes, the mod keeps working. Otherwise it switches off and warns you at launch, and you can keep playing without it

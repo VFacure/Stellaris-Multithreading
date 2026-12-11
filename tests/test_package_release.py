@@ -188,13 +188,13 @@ def main():
               f'stable: SHA256SUMS lists the three files ({lines})')
         readme = (bench.out / 'RELEASE_README.md').read_text(encoding='utf-8')
         version = (ROOT / 'VERSION').read_text(encoding='ascii').strip()
-        check(f'Version {version} (stable)' in readme and 'reads no stellaris_mt.ini' in readme,
-              'stable: the readme says the build is the stable one and reads no settings file')
+        check(f'Version {version}, for' in readme and "There's no settings file: every feature is built in." in readme,
+              'stable: the readme names the version and says there is no settings file')
         games = stable_games()
         labels = [label for _, label in games]
         check(len(games) >= 2, f'the manifests give at least two builds with a stable set ({games})')
         named = ', '.join(labels[:-1]) + ' and ' + labels[-1]
-        check(f'Version {version} (stable), for {named}. The same files serve each of them' in readme,
+        check(f'Version {version}, for {named}. The same files work on each of them' in readme,
               f'stable: the readme names every build with a stable set, newest first ({named}): {readme[-900:]}')
         stable_kept = bench.release_state()
         newest = games[0][0]

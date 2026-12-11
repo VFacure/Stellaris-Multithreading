@@ -43,7 +43,7 @@ def folders(base: Path):
     old = time.time() - 3600
     (docs / "logs" / "error.log").write_text("error log\n")
     os.utime(docs / "crashes" / "old_crash", (old, old))
-    (game / "stellaris_mt.log").write_text("loader 1.4\n")
+    (game / "stellaris_mt.log").write_text("loader 1.0\n")
     (game / "stellaris_mt_old.dmp").write_bytes(b"old")
     os.utime(game / "stellaris_mt_old.dmp", (old, old))
     old_save = saves / "autosave_2199.12.01.sav"

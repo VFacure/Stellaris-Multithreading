@@ -34,7 +34,7 @@ STATUS = {
     5: 'was started twice (another copy was already running)',
     6: 'did not start: a Windows call failed',
 }
-# Not the release defaults: developer switches, features waiting for evidence and the 1.4 release-off features, from
+# Not the release defaults: developer switches, features waiting for evidence and the features the release leaves off, from
 # the one table that mirrors src/feature_names.hpp (a sibling tool, standard library only).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hook_overlaps import EVIDENCE_GATED, INJECTOR_ONLY, OBSERVERS  # noqa: E402
@@ -271,7 +271,7 @@ def script_findings(files: list[Path]) -> tuple[list[str], list[str]]:
             todo.append(f'Script from {name} costs {ms:.1f} ms a game day on the main thread. If the game is slow, '
                         'report it to that mod\'s author with `stellaris_mt_script.log`.')
     elif rows and all('(unnamed)' in l for l in rows):
-        out.append('  The rows are unnamed: this log comes from a build before 1.4 (update to name the mods).')
+        out.append('  The rows are unnamed: this log comes from an older development build (update to name the mods).')
     return out, todo
 
 

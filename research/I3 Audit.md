@@ -4,7 +4,7 @@
 only: no game was launched or injected into.
 
 **Result: passed.** The shipped product writes no game script, defines, localisation or mod file, and ships nothing
-as a file that belongs in the DLL. The rule is that it never adds, changes, moves or deletes such a file. Since 1.2 it
+as a file that belongs in the DLL. The rule is that it never adds, changes, moves or deletes such a file. Since 2026-12-01 it
 reads one kind, read-only: the script watch reads the playset's event files once at start-up to name each event's mod
 in its log (`src/script_watch_mods.cpp`; see *Files the product reads and writes*). It touches the game only in memory, at the places listed below. One point
 needs a decision before release: the loader writes a short log beside the game (see *Files in the game folder*).

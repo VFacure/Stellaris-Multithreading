@@ -10,8 +10,8 @@ A run is a folder of timing files beside `saves/<label>/` (by default `research/
 
 What it prints:
 1. **Speed.** Milliseconds per game day by decade, and the wall minutes timed, for the run and each baseline, with the
-   run's ratio to each. The defaults are 1.0 (`aging_2200_2275`), 1.2 (`v12_cap_2200_2275`) and 1.3
-   (`v13b_clean_2200_2275`).
+   run's ratio to each. The defaults are three development builds: `aging_2200_2275` and `v12_cap_2200_2275`
+   (2026-12-01) and `v13b_clean_2200_2275` (2026-12-02).
 2. **Difficulty.** The AI's yearly macro facts (tools/game_facts.py, one save a year) against one reference run, and
    only the years and figures outside the normal spread. The spread is the one two runs from the same save showed
    with only a script fix between them (`research/private/Game Facts 2026-12-02.md`): it is the honest game-to-game
@@ -43,7 +43,8 @@ import game_facts  # noqa: E402
 
 RUNS = ROOT / 'research' / 'private' / 'final_test'
 CRASHES = Path.home() / 'Documents' / 'Paradox Interactive' / 'Stellaris' / 'crashes'
-BASELINES = {'aging_2200_2275': '1.0', 'v12_cap_2200_2275': '1.2', 'v13b_clean_2200_2275': '1.3'}
+BASELINES = {'aging_2200_2275': 'build of 2026-12-01', 'v12_cap_2200_2275': 'fleet ceiling build of 2026-12-01',
+             'v13b_clean_2200_2275': 'build of 2026-12-02'}
 FACTS_AGAINST = 'v13b_clean_2200_2275'
 # The ratio band (run / reference) inside which a yearly AI figure counts as game-to-game noise: the A/B spread of
 # two runs from one save that differed only by a script fix. Outside it, the figure is flagged.

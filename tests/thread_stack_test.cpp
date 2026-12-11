@@ -1,7 +1,7 @@
 // The built winmm.dll (the loader) and stellaris_mt.dll, loaded into a process, must let a thread with a small stack
 // reservation start. Windows runs every loaded DLL's entry point on each new thread (DisableThreadLibraryCalls does not
 // stop that for a DLL with TLS), before the thread's own function, so an entry point whose frame is large overflows a
-// small thread on entry. 1.4's first build did that: the loader's DllMain held 64 KB of path buffers, and the script
+// small thread on entry. An early development build did that: the loader's DllMain held 64 KB of path buffers, and the script
 // sampler's 64 KB thread died at game start with a stack overflow.
 // Usage: thread_stack_test.exe <winmm.dll> <stellaris_mt.dll>
 #define WIN32_LEAN_AND_MEAN

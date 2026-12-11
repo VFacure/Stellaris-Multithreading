@@ -81,9 +81,9 @@ Armies, buildings, starbase modules and upgrades, defence platforms and ship upg
 - **Logging:** one line per country when it is first stopped, per loaded game, at most 32. Every 30 game days, a line
   counts the orders stopped.
 
-## 1.3: the leak and its fix
+## The leak and its fix (2026-12-02)
 
-**What the 1.2 test showed** [E]. In a 63-mod game with an AI bonus mod on, 2200 to 2275, the 13 regular empires used
+**What the first test (2026-12-01) showed** [E]. In a 63-mod game with an AI bonus mod on, 2200 to 2275, the 13 regular empires used
 51,597 naval capacity at 2275, against about 130,000 uncapped. But 11 of them sat above 4,000, up to 6,091. The log
 named only one country ever stopped. The half-year autosaves show two causes:
 

@@ -1,4 +1,4 @@
-# Fleet plan for 1.3
+# Fleet plan (2026-12-01)
 
 2026-12-01. Research only: nothing was built, and the game was not started for this note. The evidence is
 sampler captures already on disk, static reading of the 4.6.0 and 4.6.1 executables, and read-only counts from saves.
@@ -9,14 +9,14 @@ setting; the player decides.
 
 ## Scope
 
-- **In 1.3:**
+- **In this plan:**
   - idle fleet hibernation (2);
   - the same-design ship stat cache (3);
   - battles on worker threads (4);
   - per-fleet AI cost and merging idle AI fleets (5).
 - **Out:** a level of detail for ships on screen. What the player looks at keeps its full cost; only work the player
   cannot see is a candidate.
-- **Held for 1.4:** a galaxy level of detail for the simulation (systems far from the player and from any war ticking
+- **Held for later:** a galaxy level of detail for the simulation (systems far from the player and from any war ticking
   more coarsely). Not researched here.
 
 ## The measurement everything below rests on
@@ -103,7 +103,7 @@ another idle fleet (34 systems).
     - it reads the repair amounts from nine modifier lookups every day;
     - it tests dates (days since combat);
     - it has a drain path that can destroy the ship.
-  - Proving every path a no-op for a full ship, on both builds, is out of reach for 1.3.
+  - Proving every path a no-op for a full ship, on both builds, is out of reach for this plan.
 - **Decision.** Not built as an exact feature. The repair core's cost on idle AI ships is taken by F2, which is a
   setting and is allowed to change the simulation.
 
@@ -147,7 +147,7 @@ another idle fleet (34 systems).
 - **Already in the project.** The AI planner, with its fleet ministers, runs weekly for AI empires at peace (`weekly_ai`,
   planner `0x1cb0f70` / `0x1cb8670`). The AI dispatch fell from 236 to 166 million [E].
 - **What remains** is AI at war, which plans daily by design. Making that weekly when no hostile is near is **SIM** and
-  touches war behaviour. Not proposed for 1.3.
+  touches war behaviour. Not proposed here.
 
 ### F4. Merge idle AI fleets (5; **SIM**): **not built, the premise does not hold**
 
@@ -204,7 +204,7 @@ what happens, not on the project.
 
 ### B2. Battles on worker threads, per system (4): **not built, the proof fails**
 
-> **Not built** (`research/Combat Threads.md`). The step reaches about 220 virtual calls a static walk cannot resolve,
+> **Not built** (a development note, not in the repository, has the detail). The step reaches about 220 virtual calls a static walk cannot resolve,
 > and it saves, sets and restores process-wide state around its body (`0x2a29660` and the log settings' `+0x38`).
 > Neither the write set nor the RNG order can be proven, and parallel tasks would race on that state.
 
@@ -249,7 +249,7 @@ what happens, not on the project.
 
 ### B3. Target candidate lists shared per tick (4, and the useful form of 3): **not built, the contract fails**
 
-> **Not built** (`research/Combat Threads.md`). Candidacy is checked against the firing ship (`0x730ba0` takes the
+> **Not built.** Candidacy is checked against the firing ship (`0x730ba0` takes the
 > weapon, the shooter and the target), and a weapon keeps its current target while it is valid. So the key must hold the
 > ship, and lists are rebuilt only on retargeting. Capture 1 below would show whether a per-ship form is worth building.
 
@@ -321,23 +321,24 @@ Ranked by exactness first, then by gain for the proof's size. Seconds are per ga
 
 | # | Candidate | s per month | SIM | Risk | Order of work |
 |---|---|---|---|---|---|
-| 1 | **F2** Idle AI fleets sleep (`fleet_hibernate`) | 0.1 to 0.25 | **SIM**, on by default (AI ships only) | medium | **Built in 1.3** |
-| 2 | **B2** Battles on worker threads, per system | 0.4 to 0.7 | — | — | **Not built:** the proof fails (`Combat Threads.md`) |
-| 3 | **B3** Target candidate lists shared per tick | 0.2 to 0.5 | — | — | **Not built:** the key must hold the firing ship (`Combat Threads.md`) |
+| 1 | **F2** Idle AI fleets sleep (`fleet_hibernate`) | 0.1 to 0.25 | **SIM**, on by default (AI ships only) | medium | **Built on 2026-12-02** |
+| 2 | **B2** Battles on worker threads, per system | 0.4 to 0.7 | — | — | **Not built:** the proof fails |
+| 3 | **B3** Target candidate lists shared per tick | 0.2 to 0.5 | — | — | **Not built:** the key must hold the firing ship |
 | — | **F1** Exact fast path in the serial per-ship update | 0.2 to 0.4 | | | **Not built:** about 3,000 instructions to prove |
 | — | **F4** Merge idle AI fleets | 0.15 to 0.3 | | | **Not built:** the AI's fleet templates undo a merge |
-| — | **F3** Weekly AI fleet re-evaluation | already built (`weekly_ai`) | | | Nothing new for 1.3 |
+| — | **F3** Weekly AI fleet re-evaluation | already built (`weekly_ai`) | | | Nothing new in this plan |
 | — | **B1** Same-design stat cache | 0.07 | | | Not built: measured too small |
 | — | **B4** Fleets out of combat skip the fleet combat state | 0.006 | | | Dropped: the engine already skips them |
 | — | **B5** Ship auras per system on the workers | under 0.13 | | | Dropped: auras are already parallel |
 
-**What 1.3 ships** [I]: one new feature, F2, about 0.1 to 0.25 s of the 13.4 s month on the save above. Every exact candidate fell on its proof or its premise:
+**What the 2026-12-02 build ships** [I]: one new feature, F2, about 0.1 to 0.25 s of the 13.4 s month on the save above. Every exact candidate fell on its proof or its premise:
 
 - B2 and B3: virtual calls, global state, and candidates that depend on the firing ship;
 - B4 and B5: the engine already skips fleets out of combat, and already runs auras on the workers;
 - F1: about 3,000 instructions to prove.
 
-Combat stays the largest target (about 2 s a month); `Combat Threads.md` records what a later attempt needs.
+Combat stays the largest target (about 2 s a month); a development note (not in the repository) records what a
+later attempt needs.
 
 **What the plan does not touch** [E]. Movement is the largest single block (202 million, 1.8 s a month). The engine
 already returns early for idle ships and fleets (`Fleet Performance.md`, row 8), so the remainder is ships that are

@@ -41,10 +41,10 @@ static std::unique_ptr<smt::StartReport> known(std::uint32_t status) {
 
 static smt::StartFacts facts(const smt::StartReport* r, std::uint32_t status, const char* status_name) {
     smt::StartFacts f;
-    f.mod_version = "1.4.9";
+    f.mod_version = "1.0";
     f.stable = true;
     f.game_version = "Corona Borealis v4.6.1 (25d2)";
-    f.when = "2026-12-06 14:02";
+    f.when = "2026-12-11 14:02";
     f.status = status;
     f.status_name = status_name;
     f.report = r;
@@ -56,7 +56,7 @@ static void common(const std::string& text, const char* label) {
     for (unsigned char c : text) clean = clean && ((c >= 0x20 && c < 0x7f) || c == '\r' || c == '\n');
     check(clean, std::string(label) + ": only printable ASCII and line breaks");
     check(!has(text, ":\\") && !has(text, "Users") && !has(text, "AppData"), std::string(label) + ": no path, no user folder");
-    check(has(text, "Stellaris Multithreading 1.4.9 (stable): start report, 2026-12-06 14:02\r\n"),
+    check(has(text, "Stellaris Multithreading 1.0 (stable): start report, 2026-12-11 14:02\r\n"),
           std::string(label) + ": the first line names the version and the time");
     check(has(text, "Project: https://github.com/VFacure/Stellaris-Multithreading\r\n") &&
               has(text, "This report: stellaris_mt_start.txt in the game folder, written at every start.\r\n"),
@@ -92,7 +92,7 @@ int main() {
         check(has(text, "Game:     Stellaris Corona Borealis v4.6.1 (25d2)\r\n") &&
                   has(text, ("stellaris.exe SHA-256 " + std::string(64, 'a')).c_str()) &&
                   has(text, "supported: build 4_6_1_9b78ebc2 (Corona Borealis v4.6.1 (419c))") &&
-                  has(text, ("Mod:      stellaris_mt.dll 1.4.9, SHA-256 " + std::string(64, 'b')).c_str()),
+                  has(text, ("Mod:      stellaris_mt.dll 1.0, SHA-256 " + std::string(64, 'b')).c_str()),
               "all on: the game's version, the executable's hash, the build and the DLL's hash:\n" + text);
         check(has(text, "  ON   fleet_hibernate") && has(text, "located (manifest), injected") &&
                   has(text, "Verdict:  ON. All 2 features are injected.\r\n"),

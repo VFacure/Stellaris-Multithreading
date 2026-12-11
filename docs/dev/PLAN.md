@@ -1,16 +1,15 @@
 # Plan
 
-Feature work stopped at 1.4.9, and 1.0 ships those features. Keeping it running comes first now:
+Feature work stopped on 2026-12-06, and 1.0 ships what it built. Keeping it running comes first now:
 [`MAINTENANCE.md`](MAINTENANCE.md). This page is for the day feature work starts again. It says where the time still
 goes, what's already written and parked, and the rules every offload follows. [`DIRECTION.md`](../DIRECTION.md) has
 the goals and the rules for deciding.
 
 ## Where we stopped
 
-1.4.9 runs the canon save at 299.2 ms a game day against vanilla's 681.5 (2.28x), with the game using 455% of the CPU.
-The 1.0 target was 2.5x (about 272 ms a day) or 500% CPU, whichever came first, and we didn't reach it. The last
-versions each bought 10 to 20 ms, and going further needs overlapping whole phases, which isn't exact.
-[`VERSIONING.md`](VERSIONING.md) has every version's figure.
+1.0's feature set runs the canon save at 299.2 ms a game day against vanilla's 681.5 (2.28x), with the game using 455%
+of the CPU. The 1.0 target was 2.5x (about 272 ms a day) or 500% CPU, whichever came first, and we didn't reach it. The
+last development builds each bought 10 to 20 ms, and going further needs overlapping whole phases, which isn't exact.
 
 The main thread is the wall. At the fastest speed it runs flat out, about 98% busy whatever we do, so that number isn't
 a target. Every millisecond of main-thread work per game day is.
@@ -31,7 +30,8 @@ From the last captures. [`research/Offload Framework.md`](../../research/Offload
 
 ## Parked work
 
-Written after 1.4.9 and kept on its own branch. None of it has been benched, and some of it has never been compiled.
+Written after feature work stopped and kept on its own branch. None of it has been benched, and some of it has never
+been compiled.
 
 | Branch | What it holds |
 |---|---|
@@ -42,7 +42,7 @@ Written after 1.4.9 and kept on its own branch. None of it has been benched, and
 ## How offloading works
 
 Two levers make the game faster. Doing less on the main thread (running something less often for the AI, reusing a
-result that hasn't changed, skipping what nobody sees) was most of the work up to 1.4. Moving work off the main thread
+result that hasn't changed, skipping what nobody sees) was most of the early work. Moving work off the main thread
 onto idle cores is where the headroom is. Every offload follows these rules.
 
 - Move whole processes, not slivers. One offload of a phase worth 20% beats ten half-millisecond tweaks.

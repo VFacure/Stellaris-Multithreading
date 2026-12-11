@@ -38,7 +38,7 @@ without changing the game's results.
   works on, with its measured late-game saving in ms/day.
 - A feature that buys under about 0.5 ms/day late, or does no work, is a cut candidate. Each of the 70 features is
   surgery on the engine, re-signed at every game update, so a feature must pay for its maintenance in latency.
-- The audit is in `Feature Value Audit.md` (in progress). Cuts are confirmed by short-burst ablation on the bench
+- The audit was a development note (not in the repository). Cuts are confirmed by short-burst ablation on the bench
   save before any code is removed.
 
 ## Acceptance (owner)
@@ -57,4 +57,4 @@ without changing the game's results.
   at that tax.
 
 ## Numbers
-To be filled from runs E (vanilla) and F (1.4) on BENCH_2377, then per save in `private/bench/RUNS.md`.
+To be filled from runs E (vanilla) and F (the mod) on BENCH_2377, then per save in `private/bench/RUNS.md`.

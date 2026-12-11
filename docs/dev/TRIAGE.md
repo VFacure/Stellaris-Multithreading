@@ -54,7 +54,7 @@ development build, `naval_capacity = 0` under `[fleet_ceiling]` turns it off. Th
 
 Script cost (development builds): the script watch's last report, with the costliest events, scripted triggers and
 on_actions and the mods behind them. A mod costing several milliseconds a game day on the main thread is worth reporting
-to its author. Logs from before 1.4 name no events.
+to its author. Logs from older development builds name no events.
 
 What to do: the actions the findings call for, each listed once.
 

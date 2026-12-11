@@ -6,8 +6,8 @@ Static analysis of the bench captures only: the game was not launched for this n
 ## Result
 
 - **Script is about 10% of the main thread on this save, not 23%.** Trigger and effect evaluation is on the main
-  thread's stack in 9.8% of run B's samples (48 ms of a 491 ms game day, 1.4.1) and 8.4% of run A's (57 of 676 ms,
-  the engine's own code paths). The 23% of `Main Thread Split 2260.md` came from another game (61 mods, 800 stars) and
+  thread's stack in 9.8% of run B's samples (48 ms of a 491 ms game day) and 8.4% of run A's (57 of 676 ms,
+  the engine's own code paths). The 23% of an earlier whole-engine split (a development note) came from another game (61 mods, 800 stars) and
   a looser rule (every routine whose source file is script code).
 - **The main thread's largest phase is the micro update**: fleet movement and combat, 55% of the main thread in both
   runs (271 ms a day in B, 363 in A). The AI phase is 14%, the daily update 18%, the monthly update 4%.
@@ -17,7 +17,7 @@ Static analysis of the bench captures only: the game was not launched for this n
   blocks, the effects of on_action events, the game rules of the pop-group update and the daily tech alternatives.
 - **Built: `ai_decisions_weekly`.** The AI's decision planner, the largest script asker and pure AI thinking, now runs
   only on the days an empire at peace plans. Estimate: about 8 ms a day of main-thread time on this bench (the
-  observer AIs plan monthly), about 5 ms in a player's game; the bench confirms it as a 1.4.N.
+  observer AIs plan monthly), about 5 ms in a player's game; the bench confirms it on a development build.
 
 ## Method
 
@@ -38,7 +38,7 @@ Static analysis of the bench captures only: the game was not launched for this n
 
 ## Ranking
 
-Run B (1.4.1), main thread, ms per game day. Run A's figure follows where it differs.
+Run B, main thread, ms per game day. Run A's figure follows where it differs.
 
 | Asker | ms/day | Phase | What asks |
 |---|---:|---|---|
@@ -130,7 +130,7 @@ most one decision per run, as before. The player's empire is untouched.
 
 ## What is next
 
-- **The bench** (the Star): 1.4.N with and without `ai_decisions_weekly`, the AI's economy, pops and wars checked.
+- **The bench**: a development build with and without `ai_decisions_weekly`, the AI's economy, pops and wars checked.
 - **The other askers**, each under 6 ms a day on this save: the weighted modifier blocks (spread over many callers),
   the pop-group update's rules (daily for every pop group, for the player too), the opinion sums. None has an exact
   cache; each is an AI cadence or an offload question, not a script cache.

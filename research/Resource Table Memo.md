@@ -1,6 +1,6 @@
 # Resource table memo
 
-2026-12-02. Plan 1.4 item 7 (`Plan 1.4.md`), built as `resource_table_memo`: second word, bit 36, **on by default** for
+2026-12-02. The plan of that day, item 7 (`Plan 1.4.md`), built as `resource_table_memo`: second word, bit 36, **on by default** for
 the economic categories it can prove, and off for the rest. Exact. Addresses are 4.6.0 with 4.6.1 in brackets. **[E]** marks
 evidence (decoded instructions, samples), **[I]** inference.
 

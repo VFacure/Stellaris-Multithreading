@@ -28,7 +28,7 @@ By Yidhar, MIT licence: <https://github.com/Yidhar/stellaris-perf>
 | `tooltip_cache` | `tooltip_cache` | A tooltip's content kept while nothing that could change it has happened. Redirecting the two provider calls, the stand-in handler and the keys (provider, virtual, object and class, text lengths, mouse, input, day) are their design. Ours redirects through a real call and a relay, not their push-and-jump thunk. |
 | `cursor_path_cache` | `cursor_path_cache` | The cursor's and the hover indicator's path check kept for up to half a second. |
 
-We also adopted five more and cut them in 1.4, because they bought nothing measurable: `pop_jobs_single_pass` (telling
+We also adopted five more and cut them before release, because they bought nothing measurable: `pop_jobs_single_pass` (telling
 the second call of each pair by its return address was their method), `alloc_cache` (the address table and size
 classes followed their source closely), `pop_jobs_node_batch`, `flag_expiry_skip` and `opinion_cache`.
 
@@ -60,7 +60,7 @@ By Anodarai, MIT licence: <https://github.com/Anodarai/stellaris-engine-fixes>. 
 
 We also adopted `fleet_intel_cache` (their `fast_intel_lookup`: answers kept per country and owner, per country and per
 system, which is their breakdown) and `income_target_rounds` (their `fast_income_target`: the rounds after the first
-counted, not run), and cut both in 1.4. On 4.6 the first had no work, and the second bought nothing measurable.
+counted, not run), and cut both before release. On 4.6 the first had no work, and the second bought nothing measurable.
 
 We re-implemented their ideas. Their code and byte patterns aren't copied. `tools/engine_fixes_sites.py` reads their
 patterns from a local checkout to see which still match an executable, and ships none of them.
@@ -74,8 +74,8 @@ patterns from a local checkout to see which still match an executable, and ships
 
 ## Original project
 
-GPT-6 Astra (OpenAI), with the project's author, built the first version (v0.01): the build-adapter framework, the
-exact-build safety checks, the differential testing method, and features 1 to 64.
+GPT-6 Astra (OpenAI), with the project's author, built the first prototype (November 2026): the build-adapter
+framework, the exact-build safety checks, the differential testing method, and features 1 to 64.
 
 ## Ports
 

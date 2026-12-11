@@ -119,9 +119,9 @@ estimate of what the offload takes off the main thread, in ms per game day on th
 | Subsystem | Serial share | Verdict | Shape | Frees | What stays serial, and the evidence |
 |---|---:|---|---|---:|---|
 | Fleets and movement: strike craft | 20.6% | **Possible. The pilot** | Parallel items with a merge: the speed of every (ship, type) pair on the workers, the engine's loop takes each value from a table | 55 to 65 | Target hits, damage and removal: they change other ships (`0x919ed0` after `0x91a36e`; the removal in `0x91d070`). A hit ends the table's use for that pass |
-| Fleets and movement: the rest of the micro update | about 9% | **Possible, piece by piece** | Parallel items with a merge | 15 to 25 | The ship update `0x2ee790` is already a parallel pass; its serial fill of random values costs 0.03%. Combat is not provable statically: about 220 virtual calls in the step (`research/Combat Threads.md`); it needs the checking mode on a live battle |
+| Fleets and movement: the rest of the micro update | about 9% | **Possible, piece by piece** | Parallel items with a merge | 15 to 25 | The ship update `0x2ee790` is already a parallel pass; its serial fill of random values costs 0.03%. Combat is not provable statically: about 220 virtual calls in the step; it needs the checking mode on a live battle |
 | Path searches | under 1% | **Possible, not worth it now** | Snapshot, compute, apply | under 3 | Order paths already run in an engine parallel pass (`research/Fleet Performance.md`, B5). The general request is 0.05% of the main thread on the canon save |
-| Scripts and events | about 10% (in the phases above) | **Possible for triggers, not for effects** | Parallel items with a merge, for trigger evaluation only | 10 to 20 | Effects create and destroy objects and write any scope. The engine already evaluates triggers on workers in two of its own passes (`research/Country Daily Split.md`, *Script*). A split needs the checking mode per call site, because a mod's trigger can reach any scope |
+| Scripts and events | about 10% (in the phases above) | **Possible for triggers, not for effects** | Parallel items with a merge, for trigger evaluation only | 10 to 20 | Effects create and destroy objects and write any scope. The engine already evaluates triggers on workers in two of its own passes. A split needs the checking mode per call site, because a mod's trigger can reach any scope |
 | The tick's own loop | about 6% | **Possible** | Parallel items with a merge; work cut first | 10 to 15 | Three daily-update helpers of one shape hold most of it (`0x348c00`, `0x349c40`, `0x34a300`, 243 bytes each), with the frames drawn inside the tick. The helpers are not decoded yet: the clock must open them before anything is built |
 | Pops, jobs, economy and market | about 2% | **Possible, small** | Parallel items with a merge per planet; snapshot, compute, apply for market values | 5 to 8 | The monthly job pass `0xf686c0` is serial per colony. It is already run less often for the AI (`weekly_jobs`) |
 | GUI and render preparation | 7.3% | **Possible** | Overlap with a read-only stretch; snapshot, compute, apply for lists | 10 to 20 | The draw call itself must stay on the thread that owns the device. List building reads the game and writes only GUI objects (`research/Main Thread GUI.md`) |
@@ -269,8 +269,8 @@ first bench (run G, below).
   what was declined and why. Three counters watch the time after a hit: the speeds taken from the table there, the
   engine's speeds that still equalled it, and those that differed. The offload line gives the main thread's time in
   the passes per game day, over the days since the line before it.
-- **Run G** (1.4.3, the canon bench year, 2026-12-05, `research/private/bench/RUNS.md`): 404.4 ms a game day against
-  442.8 for 1.4.2; the micro update 203 ms against 227. No mismatch, no guard hit, no speed that differed after a hit.
+- **Run G** (the canon bench year, 2026-12-05, `research/private/bench/RUNS.md`): 404.4 ms a game day against
+  442.8 for run D; the micro update 203 ms against 227. No mismatch, no guard hit, no speed that differed after a hit.
   Checked passes: 69 ms on the workers against 247 ms serial.
 - **The hooks.** Five mid-routine runs in the manager and the update, found and proven on both builds by
   `tools/strike_craft_speed.py`. The two routines are the same instruction for instruction on 4.6.0 and 4.6.1.
@@ -286,7 +286,7 @@ first bench (run G, below).
 Feature `strike_craft_skip` (second word, bit 55; `src/strike_craft_speed.hpp`). Off by default until its bench. It
 needs `strike_craft_speed`: it is a second use of the same pass.
 
-- **What it takes off the main thread.** On run I (1.4.4) the manager's own loop is 3.9% of the main thread, nearly
+- **What it takes off the main thread.** On run I the manager's own loop is 3.9% of the main thread, nearly
   all of it the cache miss on the craft's dead flag (`+0xa8`), and the per-craft update 4.4%: about 28 ms a day
   together. With the speed served, the update's cost is its lookups (ship, fleet, target) and the target's position.
 - **What the update does for most craft.** After the top speed it stores the craft's new speed (one step of
@@ -320,7 +320,7 @@ needs `strike_craft_speed`: it is a second use of the same pass.
   every pass engine-checked, and unproven targets whose validity writes another craft's speed; in the plain world,
   whose code is the test's own, nothing is skipped. In a calm world, where no craft dies, returns or arrives, passes
   whose craft are all idle are skipped whole and the others go craft by craft.
-- **Gain.** Run J (1.4.5, `research/private/bench/RUNS.md`): 11.7 million craft skipped per 30 days, none declined in
+- **Gain.** Run J (`research/private/bench/RUNS.md`): 11.7 million craft skipped per 30 days, none declined in
   most windows and none differed, yet the micro update moved only 0.9 ms a day against run K. For each craft the run
   at the head saves and restores every register and calls a handler, which costs about what a skipped craft saved.
   In the busiest window every pass was idle as a whole, so the whole-pass skip removes that cost there; its bench is
@@ -331,7 +331,7 @@ needs `strike_craft_speed`: it is a second use of the same pass.
 Feature `strike_angle_wrap` (second word, bit 63; `src/strike_angle_wrap.hpp`). Off by default until its bench. It is
 not an offload: it makes the engine's own per-craft body cheaper wherever it runs.
 
-- **What run M shows** (1.4.6; *The micro update on run M*, below). The engine's parallel pass over the craft holds
+- **What run M shows** (*The micro update on run M*, below). The engine's parallel pass over the craft holds
   the main thread 52.5 ms a game day: 28.0 running its own share of the craft and 24.5 waiting in the job wait for the
   workers' last ones. On the worker threads, 135 of the per-craft body's 429 samples (4.6.1 `0x91b360`) sit in two
   short loops at its head, `+0x40` and `+0x60`.
@@ -404,8 +404,8 @@ it makes engine code cheaper wherever it runs.
 
 ## The offloads to take next, ranked
 
-The first list, from runs A and B. Items 1 to 10 are built or decoded; what is left in 1.4.6 is ranked again below
-(*What is left in 1.4.6, ranked*).
+The first list, from runs A and B. Items 1 to 10 are built or decoded; what is left after run M is ranked again
+below (*What is left, ranked*).
 
 Each is one item for one agent, built on `offload.hpp` by the steps above. "Frees" is from the canon-save table; the
 phase clock's first run replaces these figures.
@@ -423,10 +423,10 @@ phase clock's first run replaces these figures.
 | 9 | Script triggers at a call site that only reads. **Ranked, and `component_weights` built for the hottest** (*Script triggers at a call site that only reads*): serial triggers are 12.7 ms a day in run I, spread over askers of 1 to 3 ms | Items, with the check per call site | 3 to 10 | Bench `component_weights` against run I |
 | 10 | The passes' tails: the main thread waits 84 ms a day for the workers' last tasks in run I, 28 of them in the strike craft pass (4 in run H). **Decoded, and `pass_grain` built** (*The passes' tails, decoded*) | Items, a finer split | up to 25 | Bench `pass_grain`: its line compares the wait per pass on the engine's chunks and on finer ones |
 
-## What is left in 1.4.6, ranked (run M)
+## What is left, ranked (run M, 2026-12-05)
 
-What the main thread still does in 1.4.6 (run M: 343.2 ms a game day corrected, 1.99x, 410% CPU), where it can go, and
-the order to take it. The 1.0 bar is about 272 ms a day: about 70 ms more. Source: run M's clock (the year) and its
+What the main thread still does in run M (343.2 ms a game day corrected, 1.99x, 410% CPU), where it can go, and
+the order to take it. The target then was about 272 ms a day (2.5x vanilla): about 70 ms more. Source: run M's clock (the year) and its
 capture (`sample.jsonl`, 2,522 main-thread samples, about 0.13 ms a day each), placed as in *The tick's own day*: every
 caller of the job runner counts as a pass, the task wait and the frame-smoothing loops' spins as waiting, unwind chunks
 folded into their routines, our DLL's frames named from its symbols. Scripts: `research/private/m120/` (`split.py`).
@@ -516,7 +516,7 @@ bench. It has no engine code of its own: it changes how the framework runs the s
 ## The AI dispatcher's long item (run M)
 
 What `tick/ai` holds in run M, what its long item is, whether it splits, and the order built for it. Source: run M's
-clock (one row a game day) and its capture, placed as in *What is left in 1.4.6, ranked*; the instructions of 4.6.1 and
+clock (one row a game day) and its capture, placed as in *What is left, ranked*; the instructions of 4.6.1 and
 4.6.0. Scripts: `research/private/m122/` (`ai_items.py`, `runs.py`, `long_parts.py`, `subtree.py`, `stores.py`).
 
 **Result.**
@@ -575,7 +575,7 @@ Feature `ai_item_order` (second word, bit 8; `src/ai_item_order.hpp`, `tools/ai_
 
 ### Bench O: the order gains nothing
 
-On bench O (1.4.8) the longest item already started 0.03 to 0.10 ms after the dispatch began, on the engine's days and
+On bench O the longest item already started 0.03 to 0.10 ms after the dispatch began, on the engine's days and
 on the ordered days alike, and the dispatch took the same time on both. `ai_item_order` stays off, cut by its own rule.
 The single longest items ran 113 to 189 ms: one country's weekly planning. The phase's floor is that item's own
 length, so the next lever is to shorten it from inside (*The megastructure placement search*, below).
@@ -601,7 +601,7 @@ length, so the next lever is to shorten it from inside (*The megastructure place
 ## The megastructure placement search, decoded (run N)
 
 One exact piece of the long item, decoded and built: the systems a megastructure placement search scores. Source: run
-N's capture (1.4.7, every thread), the instructions of 4.6.1 and 4.6.0. Scripts: `research/private/m123/`
+N's capture (every thread), the instructions of 4.6.1 and 4.6.0. Scripts: `research/private/m123/`
 (`subtree.py`, `long_share.py`, `calltree.py`).
 
 **Result.**
@@ -689,7 +689,7 @@ Off by default until its bench.
 
 ## The modifier flush's task graph, decoded (run M)
 
-Row 4 of *What is left in 1.4.6, ranked*. Source: run M's capture and `pass_grain`'s lines; scripts
+Row 4 of *What is left, ranked*. Source: run M's capture and `pass_grain`'s lines; scripts
 `research/private/m122/` (`subtree.py`, `flush_jobs.py`).
 - **The graph.** The flush (`0x33c5a0`, `modifiers/flush`) runs the modifier manager's persistent task graph
   (`[manager + 0x28]`) through the engine's generic graph executor. `0x1d07dd0` sets it up and `0x1d08f10` starts it.
@@ -771,9 +771,9 @@ Limit: one 120 s capture per run, about 3,800 main-thread samples, so 0.1% is ab
 a day is a rough figure. Run A spent less in fleet movement and more in loop 5 than B; the two runs' galaxies had
 drifted apart by the capture.
 
-### The micro update on run M (1.4.6)
+### The micro update on run M
 
-Run M (the canon bench year with 1.4.6, `research/private/bench/RUNS.md`), placed by the same rule: 2,522 samples of
+Run M (the canon bench year, 2026-12-05, `research/private/bench/RUNS.md`), placed by the same rule: 2,522 samples of
 the main thread, 0.133 ms a game day each. The micro update is 126.4 ms a day, against 203 in run G.
 
 | Part | Run M, ms a day |
@@ -860,7 +860,7 @@ the main thread, 0.133 ms a game day each. The micro update is 126.4 ms a day, a
 - The micro step runs the fleet's front order (`[fleet+0x1218][0]`, virtual `+0x38` once and `+0x40` every call).
   That is every order type of the game: it moves, merges, builds and colonises. A finished order is removed and
   destroyed (`0xd95520`).
-- The combat context `0xbb01b0` saves and restores process-wide state around its body (`research/Combat Threads.md`).
+- The combat context `0xbb01b0` saves and restores process-wide state around its body.
 - Both need the checking mode on a live battle, and a census of the order types seen in a game, before any split.
 - **A work cut fits here instead of an offload.** Each sub-tick, the context goes into a hash map in loop 3 and is
   copied back out in loop 5 (seven vectors per fleet), then freed. A move in place of the copy saves most of loop 5's
@@ -944,12 +944,12 @@ on which nothing is skipped and the main thread compares the workers' entry agai
 
 ### Item 4, decoded: fleet movement's serial part and the micro step (run I)
 
-What ranked item 4 holds on the main thread in run I (1.4.4, every offload on), where each routine first reaches
+What ranked item 4 holds on the main thread in run I (every offload on), where each routine first reaches
 another fleet, and what was built. Source: run I's `sample.jsonl` (the main thread; every caller of the job runner
 counted as a pass), the instructions on 4.6.1, and the canon save's fleets from its `gamestate`. Scripts in
 `research/private/c152/`.
 
-**Result.** The two routines hold 10.6 ms a day of serial main-thread time (11.7 in run J, 1.4.5: 5.1 and 6.6), and
+**Result.** The two routines hold 10.6 ms a day of serial main-thread time (11.7 in run J: 5.1 and 6.6), and
 neither can hand its fleets to the worker pool and stay exact. What the main thread mostly does in them is wait for
 memory, so `fleet_prefetch` takes the wait away instead: each loop's call goes through a relay that asks for the
 lines the engine reads a few fleets later.
@@ -1035,9 +1035,9 @@ valid fleets and its clear are under 2 ms together, and the applies of changed f
 own per-fleet serve costs about 1 ms a day in run K; as with the strike craft loop (`strike_craft_skip`), skipping
 the whole loop when every fleet matches would remove it.
 
-### The fleet loops in 1.4.6 (run M), and `micro_prefetch`
+### The fleet loops in run M, and `micro_prefetch`
 
-What the micro update's own loops still cost the main thread in run M (1.4.6: `ship_step_skip`, `aura_apply_skip`,
+What the micro update's own loops still cost the main thread in run M (`ship_step_skip`, `aura_apply_skip`,
 `fleet_prefetch` and `strike_craft_skip` on). Each main-thread sample with the micro update on its stack goes to one part
 by the address in the micro update's frame (`research/private/c156/micro_full.py`, every caller of the job runner a
 parallel marker). "Ours" is time whose innermost frame is this extension's; "passes" is the main thread inside an engine
@@ -1295,12 +1295,12 @@ Second word, bit 51, off by default until its first bench (`planet_icon_resource
 
 **What this does not cover.** These are the system view's numbers. The galaxy view's own heavy work, its system entries,
 already runs on the workers (`galaxy_offscreen_skip`). A capture with the camera on the galaxy map, and one with the
-outliner open, would rank those views' lists. The stutters on view switches and fleet selection are loads and builds
-(`research/Stutter Plan.md`), not this per-frame work.
+outliner open, would rank those views' lists. The stutters on view switches and fleet selection are loads and builds,
+not this per-frame work.
 
 ### Frames drawn inside the tick, decoded (run I)
 
-What the frames that `RenderFrame` draws from inside `tick` cost the main thread in run I (1.4.4, every offload on,
+What the frames that `RenderFrame` draws from inside `tick` cost the main thread in run I (every offload on,
 `engine_task_threads` on), what they read and write, and whether ranked item 3 can move them. Source: the run's
 `sample.jsonl`, placed as above, with every routine that calls the job runner counted as a pass. The scripts are in
 `research/private/m116/` (`nested_frames.py`, `frame_sites.py`, `spin.py`).
@@ -1364,7 +1364,7 @@ through `0x1d0aa50` and waits for every task in order. Why its tail grew needs t
 ## The tick's own day, decoded
 
 What `tick/day` (`CGameState::DailyUpdate`, 4.6.1 `0x2f8e00`) spends on the main thread on the canon save, and what can
-leave it. Source: the captures of run G (1.4.3 with the strike craft offload) and run C (vanilla code paths, 1.4.2), on
+leave it. Source: the captures of run G (with the strike craft offload) and run C (vanilla code paths), on
 BENCH_2368, 4.6.1. Each main-thread sample is placed by its stack, unwind chunks folded into their routines, and booked
 to its innermost clock phase, as the clock books it. Figures are main-thread time per game day.
 
@@ -1492,7 +1492,7 @@ until its bench.
 
 ### Item 6 in run M: what is left of the country daily update
 
-What `day/countries` holds in run M (1.4.6) beyond `tech_scan`'s checks and the designer's component search, and why
+What `day/countries` holds in run M beyond `tech_scan`'s checks and the designer's component search, and why
 nothing of it is worth a feature. Source: run M's clock (every day of the year) and its capture, split into burst and
 steady samples (a burst: four or more `day/countries` samples less than 120 ms apart). Scripts:
 `research/private/c157/` (`countries_split.py`, `callsites.py`, `leaves.py`).
@@ -1561,7 +1561,7 @@ steady samples (a burst: four or more `day/countries` samples less than 120 ms a
   - If the passes scale, 20 to 40 ms a day of run G's 209. If they are bound by memory bandwidth or by one long task,
     nothing, and the activity line still shows the workers added.
 - The bench answers it with one run: `engine_task_threads = on` against run G.
-- **What it gave (run I, 1.4.4 with the feature on, against run H without it).** 348.4 ms a game day against 420.7
+- **What it gave (run I, with the feature on, against run H without it).** 348.4 ms a game day against 420.7
   (-17%), and against run G, the best before, -13.9%: 1.96 times vanilla. The game used 406% of the CPU instead of
   278%, with 8 threads above 10% busy instead of 4. Every phase fell (the tick with its micro update most, -47 ms a
   day), and the AI's health stayed equal to vanilla's. It is on by default from there.
@@ -1723,7 +1723,7 @@ Feature `pass_grain` (second word, bit 56; `src/pass_grain.hpp`, `tools/pass_gra
 
 ## The main thread's share of the passes, and the wakes (run N)
 
-What the main thread spends in the engine's passes and in the extension's own pool in run N (1.4.7, 333.2 ms a game
+What the main thread spends in the engine's passes and in the extension's own pool in run N (333.2 ms a game
 day), and what of it an exact change can cut. Source: run N's `sample.jsonl` and year-long log lines, and the
 instructions of 4.6.1. The scripts are in `research/private/c159/` (`pass_share.py`, `watch_cost.py`, `syscalls.py`,
 `callers.py`, `dump.py`).
@@ -1804,7 +1804,7 @@ workers do while the main thread runs a pass" cannot be read from it.
 
 ## The strike craft pass's lookups, read ahead (run O)
 
-What the strike craft pass's per-item loop waits on in run O (1.4.8), and the read-ahead built for it. Source: run O's
+What the strike craft pass's per-item loop waits on in run O, and the read-ahead built for it. Source: run O's
 `sample.jsonl` (the split of the pass's worker samples is in `research/private/b80/split_O.md`), the instructions of
 4.6.1 and 4.6.0. The scripts are in `research/private/c160/` (`leaves.py`, `callee_leaves.py`, `explore.py`).
 
@@ -1846,7 +1846,7 @@ What the strike craft pass's per-item loop waits on in run O (1.4.8), and the re
 
 ## Two unclaimed blocks of run O: tick/day's remainder and the idler
 
-What the two largest blocks of run O (1.4.8, 305.8 ms a game day) that no item held are made of, and which exact
+What the two largest blocks of run O (305.8 ms a game day) that no item held are made of, and which exact
 pathways (skip, cache, read-ahead, offload) they leave. The blocks: `tick/day`'s own share, 44.4 ms a day after its
 named sub-phases, and `frame/idler`, 35.2 ms in 5 calls a day (with `frame/gui` 13.1). Source: run O's
 `sample.jsonl` (main-thread samples placed by their innermost clock phase; every caller of the job runner counted as a
@@ -1978,7 +1978,7 @@ Feature `component_weights` (second word, bit 58; `src/component_weights.hpp`, `
 
 ### Run M, and the repair
 
-- **What happened.** Run M (1.4.6) forked 7 passes in its first 30 days, 10,311 weights. On one checked pass the
+- **What happened.** Run M forked 7 passes in its first 30 days, 10,311 weights. On one checked pass the
   framework's comparison found candidate 342's weight on the pool different from the main thread's serial run, and the
   site ended itself for the session: nothing it computed was served. The engine-checked comparisons (10,311 weights)
   were all equal: the main thread's serial run equals the engine, and a worker's did not.

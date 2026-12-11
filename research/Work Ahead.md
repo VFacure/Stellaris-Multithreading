@@ -48,10 +48,10 @@ A result computed ahead for day N+1 can be used only when both hold:
 1. **It can run beside the main thread.** Work ahead means engine code on the workers while the main thread runs
    serial code: the day's tail (galactic community, delayed events, debris, megastructures), then the driver's own calls
    before the next DailyUpdate. That serial code fires script effects, and it creates and destroys objects (see
-   *What makes a stretch serial* in [Serial Targets](Serial%20Targets.md)). A worker that reads a fleet, a ship list or
+   *What makes a stretch serial* in a development note on serial stretches). A worker that reads a fleet, a ship list or
    a country while the main thread destroys or grows it reads freed memory. The engine has no snapshot of the game
    state (C10 in [Event Pulses and AI Maths](Event%20Pulses%20and%20AI%20Maths.md)). The safety net
-   ([Country Daily Split](Country%20Daily%20Split.md)) cannot help here: it abandons a candidate run that writes, and
+   (in a development note on the country split) cannot help here: it abandons a candidate run that writes, and
    here the writer is the main thread, which cannot be abandoned.
 2. **Its inputs are final when day N ends.** The first serial work of day N+1 is peace offers and wars (`0x2f8c52`,
    `0x2f8c86`). The country update (`0x2fa6d9`) comes before task 102 and before the fleet passes. A result that

@@ -40,12 +40,12 @@ int main() {
           (smt::evidence_gated_features&smt::every_feature)==smt::evidence_gated_features &&
           smt::default_features(smt::every_feature)==(startable&~smt::observer_features&~smt::evidence_gated_features),
           "defaults are every offered feature but the observers, the injector-only and the evidence-gated ones");
-    // Every feature 1.3's installer started (its stellaris_mt.log, settings line) starts in a fresh install too, but the
-    // features cut since (among them the three split pieces 1.4 turned off).
-    const smt::FeatureSet started_by_1_3{0xf0ff3fff7ffff16full,0x7c027de0001aull};
-    const smt::FeatureSet kept_from_1_3=started_by_1_3&~smt::retired_feature_set;
-    check((kept_from_1_3&smt::default_features(smt::every_feature))==kept_from_1_3,
-          "every feature 1.3 started is on in a fresh install, but the features cut since");
+    // Every feature the 2026-12-02 development build's installer started (its stellaris_mt.log, settings line) starts
+    // in a fresh install too, but the features cut since (among them the three split pieces turned off on 2026-12-04).
+    const smt::FeatureSet started_by_dev{0xf0ff3fff7ffff16full,0x7c027de0001aull};
+    const smt::FeatureSet kept_from_dev=started_by_dev&~smt::retired_feature_set;
+    check((kept_from_dev&smt::default_features(smt::every_feature))==kept_from_dev,
+          "every feature the 2026-12-02 build started is on in a fresh install, but the features cut since");
     const smt::FeatureSet restored=smt::FeatureSet{smt::render_cap|smt::define_tuning|smt::mimalloc_heap}|
                                    smt::Feature2::asset_read_ahead;
     check((smt::default_features(smt::every_feature)&restored)==restored,
@@ -192,18 +192,19 @@ int main() {
     check(smt::merged_choices(smt::parse_settings("[features]\nnope = on\n"),smt::every_feature)==smt::default_features(smt::every_feature),
           "an invalid file gives the defaults");
     check(!(smt::merged_choices(player,smt::every_feature&~smt::FeatureSet(smt::task_trace))&smt::task_trace),"a choice the build no longer offers is dropped");
-    // A 1.3 file that named the split pieces on (cut since): an upgrade keeps its other choices and starts none of them.
+    // A development build's file that named the split pieces on (cut since): an upgrade keeps its other choices and
+    // starts none of them.
     {
-        const auto old13=smt::parse_settings("; Stellaris Multithreading 1.3. The game reads this file when it starts.\n"
+        const auto old_file=smt::parse_settings("; Stellaris Multithreading 1.0. The game reads this file when it starts.\n"
                                              "[features]\nmimalloc_heap = on\nrender_cap = on\ndefine_tuning = on\npiece_projects = on\n"
                                              "research_split = on\npiece_diplomacy = on\nweekly_ai = off\n");
-        check(old13.valid && old13.version=="1.3","the version line is read");
-        const auto from13=smt::merged_choices(old13,smt::every_feature);
-        check(!(from13&smt::retired_feature_set),"the cut split pieces start nothing");
-        check(!(from13&smt::weekly_ai) && (from13&smt::tick_batch),"a 1.3 file's other choices are kept");
-        check((from13&smt::mimalloc_heap) && (from13&smt::render_cap) && (from13&smt::define_tuning) &&
-              (from13&smt::Feature2::asset_read_ahead),
-              "a 1.3 file keeps mimalloc_heap, render_cap and define_tuning on, and asset_read_ahead (new) takes its default, on");
+        check(old_file.valid && old_file.version=="1.0","the version line is read");
+        const auto from_old=smt::merged_choices(old_file,smt::every_feature);
+        check(!(from_old&smt::retired_feature_set),"the cut split pieces start nothing");
+        check(!(from_old&smt::weekly_ai) && (from_old&smt::tick_batch),"an older file's other choices are kept");
+        check((from_old&smt::mimalloc_heap) && (from_old&smt::render_cap) && (from_old&smt::define_tuning) &&
+              (from_old&smt::Feature2::asset_read_ahead),
+              "an older file keeps mimalloc_heap, render_cap and define_tuning on, and asset_read_ahead (new) takes its default, on");
     }
     // profile_only: one line in [features] starts the measurement alone (profile_features), whatever the other lines say.
     {

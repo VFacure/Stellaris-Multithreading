@@ -129,12 +129,12 @@ game's own pirate, paragon and shroud events. Planetary Diversity, Ethics and Ci
 of Technologies' cost come from decisions and pop triggers, not events (section 6), so the watch will rank them low
 or not at all.
 
-## 8. The sampled section (1.4)
+## 8. The sampled section
 
 Events are about 1% of script time on a modded game (0.2–1.5 ms a day against about 256 ms), so the watch also
 samples what the main thread is inside.
 
-It is off by default: `sampled = 1` under `[script_watch]` turns it on. A 1.4 test game with it on crashed with heap
+It is off by default: `sampled = 1` under `[script_watch]` turns it on. A test game on a 2026-12-04 build with it on crashed with heap
 corruption under the Windows heap (`mimalloc_heap = off`). The stress test `tests/script_sampler_stress_test.cpp` runs
 the marks, the sampler and a report every game day from 13 threads under that heap, validating it every 20 ms, with
 objects kept and with objects freed after use; it finds no damage. Off, no sampler thread starts and none of the hooks

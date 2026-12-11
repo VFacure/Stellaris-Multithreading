@@ -2,8 +2,8 @@
 
 The country split needs one fact that static analysis cannot give: while one subtree of a country's daily update runs
 for country X, what does it touch that is not X's own? The country write watch answers it from a running game. This
-note says how to run it and how to read the result. `research/Country Daily Split.md` explains why the answer is
-needed, and `src/country_write_watch.hpp` explains how the watch works.
+note says how to run it and how to read the result. A development note (not in the repository) explains why the
+answer is needed, and `src/country_write_watch.hpp` explains how the watch works.
 
 The tester runs the game. Workers do not.
 
@@ -80,7 +80,7 @@ protection failures (exactly ten a window) kept `sitting_go.py` from switching a
 
 ### The narrow re-verify: projects and diplomacy
 
-Named every shared write of those two pieces (`research/Country Daily Split.md`, *an earlier change*) and built the watch to
+Named every shared write of those two pieces (in a development note, not in the repository) and built the watch to
 tell them apart: each one writes memory its country owns (a special project, a situation) or the calling thread's own
 scratch pool, which the watch now reports as `owned`. The refused regions behind the protection failures are now
 `unfenced` lines. What is left is **one short run** that checks this in the game:
@@ -198,7 +198,7 @@ routine made them, with the first call chain seen. Read it like this:
 
 | The summary says | It means | What follows |
 |---|---|---|
-| `nothing outside its own country was touched`, with thousands of windows | In those days the subtree wrote no other country, no random state and not the scratch message. | The subtree is a candidate for a worker. Go on with the list in `Country Daily Split.md` (*What moves a subtree next*). |
+| `nothing outside its own country was touched`, with thousands of windows | In those days the subtree wrote no other country, no random state and not the scratch message. | The subtree is a candidate for a worker. Go on with the list in the development note on the country split (*What moves a subtree next*). |
 | `write another country` | The named routine writes a field of another country, at the listed offsets. | Each such routine has to be deferred to the main thread (`smt::defer`), or the subtree stays serial. |
 | `write random_state` or `write random_last` | The subtree draws from the main random generator. | Expected. The per-country streams (`src/country_rng.*`) take these draws on a worker. |
 | `write scratch_message` | A country that receives no messages built a message in the one shared scratch object. | Expected. Inside a piece's split each worker gets a null message of its own (`src/split_enablers.*`). |

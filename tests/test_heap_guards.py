@@ -1,7 +1,7 @@
 """The engine race guards are installed whatever the heap: with mimalloc_heap off too.
 
-1.4 made mimalloc_heap default off. The trigger instance lock and the modifier links were installed only inside
-`if(config.features&smt::mimalloc_heap)`, so 1.4 shipped without them, and a new game corrupted the Windows heap (a double
+A development build made mimalloc_heap default off. The trigger instance lock and the modifier links were installed only
+inside `if(config.features&smt::mimalloc_heap)`, so that build ran without them, and a new game corrupted the Windows heap (a double
 free in the engine's id set grow, 2026-12-02). They guard engine races, not the allocator.
 
 This test reads src/extension.cpp:

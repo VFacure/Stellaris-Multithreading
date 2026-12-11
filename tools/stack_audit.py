@@ -9,7 +9,7 @@ Exits 1 on any finding the allowlist does not cover.
 
 A thread's stack is fixed when the thread starts: 4 MB for the game's main thread (stellaris.exe's header), and as
 little as the thread's creator asks for on other threads. A function whose frame is larger than the stack left to it
-fails its stack probe (`___chkstk_ms`) with a stack overflow (0xc00000fd) before its first line runs. 1.4's loader did
+fails its stack probe (`___chkstk_ms`) with a stack overflow (0xc00000fd) before its first line runs. An early development build's loader did
 exactly that: its DllMain took 64 KB, and DllMain runs on every new thread of the process. A DLL with static TLS (both of
 ours, through the MinGW C runtime) gets its entry point called on thread attach even after DisableThreadLibraryCalls.
 So it ran at the top of a thread that reserved 64 KB, and overflowed. So, on the binaries as built:

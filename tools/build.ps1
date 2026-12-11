@@ -20,7 +20,7 @@ $out = (Resolve-Path -LiteralPath $OutputDirectory).Path
 # The project version (VERSION) is compiled into the DLL, the loader and the installer; the loader starts only a DLL of
 # its own version.
 $version = (Get-Content -LiteralPath "$projectRoot\VERSION" -Raw).Trim()
-if ($version -notmatch '^\d+\.\d+(\.\d+)?$') { throw "VERSION must read like 1.4 or 1.4.1, not '$version'" }
+if ($version -notmatch '^\d+\.\d+(\.\d+)?$') { throw "VERSION must read like 1.0 or 1.0.1, not '$version'" }
 # Self-location's plans and self-located adapters (src/self_locate.hpp): generated from the reviewed manifests and the
 # committed plans (research\builds\<id>\self_locate.json.gz), never committed themselves.
 $python = "$projectRoot\.venv\Scripts\python.exe"

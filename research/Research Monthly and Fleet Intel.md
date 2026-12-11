@@ -1,6 +1,6 @@
 # Research monthly, and fleet intel: two features with no work on 4.6
 
-Written 2026-12-04, from the large-galaxy run of the fixed 1.4 build (run C: observer, 800 stars, 63 mods, 2200 to
+Written 2026-12-04, from the large-galaxy run of the fixed 2026-12-04 build (run C: observer, 800 stars, 63 mods, 2200 to
 2262.06, 749 activity windows of 30 days), the 4.6.0 and 4.6.1 executables, and the owner's sampler captures.
 
 **Result.**
@@ -9,7 +9,7 @@ Written 2026-12-04, from the large-galaxy run of the fixed 1.4 build (run C: obs
 - `research_split` was built on the belief that research is computed every day. It ran a parallel pass every day,
   though the engine asks for research once a month. Fixed: it now passes only on the engine's research day, for every
   AI empire.
-- 1.4 turned `research_split` off on the claim that "`research_cadence` already computes the modifier weekly". That
+- The 2026-12-04 build turned `research_split` off on the claim that "`research_cadence` already computes the modifier weekly". That
   claim is false. The engine computes research monthly, by itself, so the split has little to do; it stays off.
 
 Evidence marks: [I] instructions of the named build, [L] run C's `stellaris_mt.log`, [P] sampler captures.
@@ -107,7 +107,7 @@ is worth a cache.
 
 ## 4. What to do with the two features (for the owner)
 
-The owner's ruling of 2026-12-04 is that nothing 1.3 ran is turned off, so both stay on in the 1.4 defaults until the
+The owner's ruling of 2026-12-04 is that nothing the 2026-12-02 build ran is turned off, so both stay on in the development defaults until the
 owner decides. Proposal, in `DECISIONS.md`:
 - **Retire both from the defaults** of 4.6 builds. Keep the names valid in `stellaris_mt.ini`, so old settings files
   still start, but install no hook for them.

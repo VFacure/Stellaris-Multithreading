@@ -96,8 +96,8 @@ reviews, or found from one by a rule that must match exactly once:
   more than twice as many as any other routine.
 - `frame/draw` is RenderFrame's one direct callee.
 
-On 4.6.0 the rules land on the addresses the earlier static maps named by hand (`Serial Targets.md`,
-`Work Ahead.md`, `Weekly AI.md`).
+On 4.6.0 the rules land on the addresses the earlier static maps named by hand (`Work Ahead.md`,
+`Weekly AI.md` and a development note on serial stretches).
 
 ### Not split out yet
 
@@ -163,7 +163,7 @@ phase:
     range into its trampoline), and a site under a range of ours is left out. `tools/hook_overlaps.py` refuses both
     layouts statically, and it fails when a feature writes inside a routine the clock checks without the install test
     writing it too (`CLOCK_COVERED`).
-  - Before this, the clock checked the bare reviewed bytes. With `ship_step_skip` on (1.4.4, runs H and I) it left
+  - Before this, the clock checked the bare reviewed bytes. With `ship_step_skip` on (runs H and I) it left
     `tick/micro` out: 19 of 21 phases armed instead of 20.
 - **Where the span goes.** The manifest's `entry_owner` decides it, not the features that happen to run. Runs A and B
   therefore use the same instrument.
@@ -183,8 +183,8 @@ phase:
   the span, copies twelve stack-argument slots under a fresh shadow space, calls the routine, closes the span, and
   returns rax and xmm0.
 - **The caller a feature sees.** A feature that owns a phase's entry is reached through the relay, so its return
-  address is the relay's. The path cache and the pulse spread pick their work by their engine caller, so in 1.4.1
-  they did nothing behind the relay (bench run B: `path_day_cache` 0, `pulse_spread` held pulses and fired none).
+  address is the relay's. The path cache and the pulse spread pick their work by their engine caller, so in the first
+  2026-12-05 build they did nothing behind the relay (bench run B: `path_day_cache` 0, `pulse_spread` held pulses and fired none).
   - Around its call of the routine, the relay records for its thread the engine return address it was called from
     (`smt_phase_caller_swap`), and restores the one recorded before when the routine returns.
   - `engine_caller` (`src/engine_caller.hpp`) turns the relay's return point into that engine site; any other

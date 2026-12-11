@@ -147,9 +147,9 @@ $readme = [regex]::Replace($readme, '\A\s*<!--.*?-->\s*', '', 'Singleline')
 $newline = $(if ($readme.Contains("`r`n")) { "`r`n" } else { "`n" })
 $facts = @('', '## This release', '', "Version $version, for $forGames. SHA-256 of each file:", '', '| File | SHA-256 |', '|---|---|')
 if ($Stable) {
-    $stableLine = "Version $version (stable), for $forGames. "
-    if ($gameLabels.Count -gt 1) { $stableLine += 'The same files serve each of them: the extension tells them apart by the game''s SHA-256. ' }
-    $stableLine += 'This build reads no stellaris_mt.ini: it starts its fixed set of features with their built-in settings. SHA-256 of each file:'
+    $stableLine = "Version $version, for $forGames. "
+    if ($gameLabels.Count -gt 1) { $stableLine += 'The same files work on each of them. ' }
+    $stableLine += 'There''s no settings file: every feature is built in. SHA-256 of each file:'
     $facts = @('', '## This release', '', $stableLine, '', '| File | SHA-256 |', '|---|---|')
 }
 $facts += @($playerFiles | ForEach-Object { "| ``$_`` | ``$($sums[$_])`` |" })

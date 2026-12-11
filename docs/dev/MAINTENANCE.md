@@ -2,9 +2,9 @@
 
 The runbook for after a release. Each section points to the guide with the details.
 
-1.0, the stable release, holds the last feature work (the features of 1.4.9). From here the job is keeping it running
-on new game builds and fixing what players report. Any other change needs a reason, and if the AI or the simulation can
-see it, an A/B test (the last section).
+1.0 holds all the feature work so far. From here the job is keeping it running on new game builds and fixing what
+players report. Any other change needs a reason, and if the AI or the simulation can see it, an A/B test (the last
+section).
 
 ## When Stellaris patches
 
@@ -81,10 +81,10 @@ A patch release is a port or a fix, never a new feature.
    - commit and push;
    - tag the commit the files were built from (`git tag -a v<version>`) and push the tag;
    - create a GitHub release with every file in `release\`, titled with every game version it supports;
-   - delete the older GitHub releases, so the page shows only the current one. Save each one's notes and asset hashes
-     under `research/private/` first. Tags stay.
+   - delete the older GitHub releases and their tags, so the page shows only the current one. Save each one's notes,
+     asset hashes and tag commit under `research/private/` first.
 
-   Never force-push, and never move or delete a published tag.
+   Never force-push, and never move a tag to another commit.
 7. Rollback. If a release turns out bad, mark it a pre-release and publish the previous version again from its tag.
    The build is reproducible, so the files match the hashes you saved. Ship the fix as the next version.
 

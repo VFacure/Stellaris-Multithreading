@@ -1,9 +1,9 @@
-# Plan for 1.4
+# Plan of 2026-12-02
 
-2026-12-02. The merged plan for version 1.4, from four research lanes:
+2026-12-02. The merged plan for the next development builds, from four research lanes:
 
-- the complexity work: lowering the order of game operations (`Fleet Plan Next.md`);
-- combat on threads, reopened (`Combat Capture.md`);
+- the complexity work: lowering the order of game operations (a development note, not in the repository);
+- combat on threads, reopened;
 - the per-ship fast path (F1);
 - the on-screen stutter;
 - fleet upkeep per ship (`research/private/Plan 1.4 - lane logistics.md`);
@@ -15,7 +15,7 @@ by default, as its own setting.
 **The direction** (the owner): big fleets should be cheap, not forbidden, and the way there is to "reduce the O()
 coefficient of many game operations". The fleet ceiling stays as a safety net.
 
-**The unit.** Every figure is for the owner's 61-mod game at 2260: 16,841 ships, about 13.4 s per game month with 1.3.
+**The unit.** Every figure is for the owner's 61-mod game at 2260: 16,841 ships, about 13.4 s per game month with the 2026-12-02 build.
 One million main-thread cycles a day is about 9.0 ms a month.
 
 ## Ranked
@@ -49,7 +49,7 @@ adds up to 1 s. Every exact item's gain grows with fleet size, unlike a ceiling'
 4. **The split capture**, then the per-fleet movement precompute (4):
    - the capture says which part of per-ship movement reads the fleet's other ships;
    - the precompute moves that part to once per fleet per tick.
-5. **The combat capture runs (6)**: two or three runs until no new routine appears (`Combat Capture.md`). Then the
+5. **The combat capture runs (6)**: two or three runs until no new routine appears. Then the
    random-number and write-set proofs. Then battles per system on threads under the write-protection net. Then the
    targeting index.
 6. **The `lod_cold_regions` A/B (5)**: 220 days on the 61-mod save, on and off. War score and ships lost per empire must
@@ -58,7 +58,7 @@ adds up to 1 s. Every exact item's gain grows with fleet size, unlike a ceiling'
 
 ## 1. Exact integer square root
 
-From `Fleet Plan Next.md` (M2).
+From the complexity lane (M2).
 - 58 inlined Newton loops (`idiv` per step) in 43 routines, the same on 4.6.1 and 4.6.0.
 - On U7 they cost 110 M cycles a day across threads, 47 on the main thread. 97 of the 110 are in per-ship normal
   movement (4.6.1 `0xdb9140`).
@@ -68,7 +68,7 @@ From `Fleet Plan Next.md` (M2).
 
 ## 2. Modifier lookup index
 
-From `Fleet Plan Next.md` (M1) and the fleet upkeep lane (`research/private/Plan 1.4 - lane logistics.md`).
+From the complexity lane (M1) and the fleet upkeep lane (`research/private/Plan 1.4 - lane logistics.md`).
 - **Two lookups scan linearly.** The general modifier value lookup (4.6.1 `0x2d3f00`, 4.6.0 `0x2d3750`: 116 M cycles a day, 33 main) and its ship-size sibling below (109 M a day, 53 main).
 - **The upkeep link.** The fleet upkeep passes (energy, alloys, trade) spend most of their time in the general lookup, which is why upkeep grows faster than ships.
 - **Gain:** together about 225 M cycles a day, 86 on the main thread: **0.6 to 0.8 s a month**.
@@ -107,7 +107,7 @@ From the F1 lane (`research/private/Plan 1.4 - lane F1.md`).
 
 ## 3b. The on-screen stutter
 
-From the stutter lane (`research/private/Plan 1.4 - lane stutter.md`; the full study is `Stutter Plan.md`). This is about the
+From the stutter lane (`research/private/Plan 1.4 - lane stutter.md`; the full study is a development note, not in the repository). This is about the
 hitches when the owner selects a fleet or switches views, not about game speed. Every item is exact: the same assets
 and the same layout, only loaded earlier, off the main thread, or spread over frames.
 
@@ -121,13 +121,13 @@ and the same layout, only loaded earlier, off the main thread, or spread over fr
 
 ## 4. Per-fleet precompute in ship movement
 
-From `Fleet Plan Next.md` (M3).
+From the complexity lane (M3).
 - Per-ship movement grew with exponent 1.3 to 1.4 while ships per fleet went from 1.65 to 6.7. That fits a per-ship step
   that reads its fleet: O(k²) per fleet.
 - The split capture (4.6.1 `0xdb9140` by call site) names the fleet-wide part. Computing it once per fleet per tick
   gives the same values in O(k).
 - **Test:** the fleet kernels' fixture method, fleets of 1 to 200 ships, positions equal tick by tick.
-- **The split capture's verdict (2026-12-02): not built.** On a 1.3 game with the fleet ceiling, per-ship movement is
+- **The split capture's verdict (2026-12-02): not built.** On a game with the fleet ceiling (the 2026-12-02 build), per-ship movement is
   about 2% of a game day, spread over 4 threads. Its work is constant per ship: straight-line fixed-point arithmetic
   and two small math routines, with no call that walks the fleet's other ships. So there is no O(k²) part to move to
   once per fleet, and the gain would be about 0.05 s a month. The exponent behind this item came from the uncapped
@@ -144,12 +144,12 @@ A/B.
 - Enemies arriving start combat, which wakes the ship that tick.
 - The player's ships and systems are never touched.
 - **Gain:** 0.1 to 0.25 s a month, depending on how many idle ships of empires at war sit at home.
-- **Not in 1.4:** planet-side level of detail (MTTH events, pop work), AI planning by distance, movement. The
-  zero-fleet experiment decides whether planet-side work is worth 1.5.
+- **Not in this plan:** planet-side level of detail (MTTH events, pop work), AI planning by distance, movement. The
+  zero-fleet experiment decides whether planet-side work is worth doing later.
 
 ## 6. Battles on threads, reopened
 
-From this lane (`Combat Capture.md`). The blocker was the combat step's unresolved calls and its process-wide state.
+From the combat lane. The blocker was the combat step's unresolved calls and its process-wide state.
 **The capture that resolves them is built**:
 - `combat_capture`, a logging-only diagnostic, off by default;
 - 262 indirect call sites in the 405 routines the step reaches, on both builds;
@@ -166,7 +166,7 @@ index per battle cuts O(a×b) to the enemies in range.
 
 ## 7. Resource table memo
 
-From `Fleet Plan Next.md` (M4).
+From the complexity lane (M4).
 - Per-ship upkeep and cost tables, 127 M cycles a day across threads, exponent 1.5 to 1.8.
 - One evaluation per distinct input set, exact only for tables whose script reads nothing per ship, decided per table at
   start-up.

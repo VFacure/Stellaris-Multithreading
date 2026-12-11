@@ -38,11 +38,12 @@ off the main thread are in [docs/dev/PLAN.md](dev/PLAN.md).
 - Then maintainability comes first: documentation, inline comments where the engine surgery isn't obvious, and
   anything that makes the next game update cheaper to port.
 
-## 1.4.9 is the stable version (2026-12-06)
+## Feature work is closed (2026-12-06)
 
-- The owner closed feature work at 1.4.9: 299.2 ms a game day on the canon save, 2.28x vanilla, 455% process CPU.
-  The last versions were each buying 10 to 20 ms, and the rest of the bar needed a different kind of change
-  (overlapping phases, which isn't exact). Features written after 1.4.9 stay on their own branches for later.
+- The owner closed feature work on 2026-12-06, with the feature set 1.0 ships: 299.2 ms a game day on the canon save,
+  2.28x vanilla, 455% process CPU. The last development builds were each buying 10 to 20 ms, and the rest of the bar
+  needed a different kind of change (overlapping phases, which isn't exact). Features written after that stay on their
+  own branches for later.
 - Next, in order: the stable package (the fixed feature set, no settings file), one unattended full run of it from the
   first year to the last year our benches cover, the stable release on GitHub, then maintainability (documentation,
   inline comments, and a guide and tools for porting to a new game build).
@@ -100,7 +101,7 @@ off the main thread are in [docs/dev/PLAN.md](dev/PLAN.md).
 
 ## Versions
 
-- Every build that reaches the game gets a patch number (`1.4.N`), its own tag, and a line with its bench result in
+- Every build that reaches the game gets a patch number (`1.0.N`), its own tag, and a line with its bench result in
   [docs/dev/VERSIONING.md](dev/VERSIONING.md). Nothing between releases gets lost.
 
 ## All or nothing

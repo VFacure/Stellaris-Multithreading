@@ -1,6 +1,7 @@
 # Stutter Fixes
 
-The build half of `research/Stutter Plan.md` ("What to build first", item 2), on 4.6.1 and 4.6.0. Static work: the game
+The build half of the stutter plan (a development note, not in the repository; "What to build first", item 2), on
+4.6.1 and 4.6.0. Static work: the game
 was not run.
 
 ## A correction to the plan's evidence

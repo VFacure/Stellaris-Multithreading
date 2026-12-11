@@ -55,8 +55,8 @@ the top of the GUI port order after the render cap.
 | `pop_jobs_single_pass` | Skip the second, identical monthly `UpdatePopJobs` pass | Month start 346 → 310 ms | C3 / new port | 4 |
 | `save_fast_format` | Plain integer formatting for the save's `printf` formats (verified byte-identical at load) | Save phase 617 → 572 ms | C10 | 5 |
 | `colony_monthly_batch` (2) | Forced colony refreshes once per colony pass, node frozen during the pass | Month start 370 → 345 / 397 → 349 ms | **Bit 2^33 `colony_monthly_batch`**, built ([Colony Monthly Batch](Colony%20Monthly%20Batch.md)) | 6 |
-| `pop_faction_batch` (2) | Faction support and approval once per monthly window | Month start 345 → 335 ms | not applicable on 4.6.0: the engine already refreshes factions once a day in parallel ([Pop Faction Batch](Pop%20Faction%20Batch.md)) | 7 |
-| `pop_jobs_node_batch` (2) | Skip two forced node refreshes per new pop group | First pop-job pass 49.8 → 41.4 ms | **Bit 2^35 `pop_jobs_node_batch`**, built ([Pop Jobs Node Batch](Pop%20Jobs%20Node%20Batch.md)) | 8 |
+| `pop_faction_batch` (2) | Faction support and approval once per monthly window | Month start 345 → 335 ms | not applicable on 4.6.0: the engine already refreshes factions once a day in parallel | 7 |
+| `pop_jobs_node_batch` (2) | Skip two forced node refreshes per new pop group | First pop-job pass 49.8 → 41.4 ms | **Bit 2^35 `pop_jobs_node_batch`**, built, then cut before release: it bought nothing measurable | 8 |
 | `flag_simd` | SSE2 scan for `has_*_flag` | Part of the all-on set | **Bit 2^36 `flag_simd`**, built ([Flag Scan](Flag%20Scan.md)) | 9 |
 | `flag_expiry_skip` | Skip the daily expiry of flag containers without timers | Part of the all-on set | **Bit 2^37 `flag_expiry_skip`**, built ([Flag Scan](Flag%20Scan.md)) | 10 |
 | `ai_weight_cache` | Memoise scripted weights per (weight, scope) within one AI phase | AI phase 15.5 → 15.4 ms | **Bit 2^38 `ai_weight_cache`**, built ([AI Weight Cache](AI%20Weight%20Cache.md)) | 11 |

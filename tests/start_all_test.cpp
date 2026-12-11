@@ -1,6 +1,6 @@
 // The whole start at once: SMT_Initialize with every feature of a bench settings file, on a build's real executable
 // mapped into this process, so a clash between features (one feature's check failing on another's write, two writes
-// in one place, a hook MinHook refuses) fails the suite instead of the game. The 1.4.7 bench found one in the game
+// in one place, a hook MinHook refuses) fails the suite instead of the game. A development bench (run N) found one in the game
 // that every standalone test had passed: strike_angle_wrap hashed the strike craft body after isqrt_exact had patched
 // its square root inside it.
 //
