@@ -45,9 +45,13 @@ def start(test_exe, args, mode, dump):
 
 
 def normalised(image, base, size, runs):
-    """Each run as the instructions covering it (decoded from the start of the routine holding it, in the image with
-    every run applied), a target outside the image read as OUT; a run in data as its bytes, 8-byte values pointing
-    into the image read by offset, and those pointing elsewhere as PTR."""
+    """Each run in code as the instructions covering it (decoded from the start of the routine holding it, in the image
+    with every run applied), a target outside the image read as OUT; a run in data as its bytes, 8-byte values pointing
+    into the image read by offset, and those pointing elsewhere as PTR.
+
+    A run in code is first widened to the whole instructions it touches, and runs that then touch are merged: which
+    bytes of a new call or jump into the DLL's code happen to equal the old ones depends on where the loader placed
+    that code in this process, so the changed bytes alone do not say where a run starts or ends."""
     patched = {}
     for rva, data in runs:
         for k, b in enumerate(data):
@@ -56,19 +60,39 @@ def normalised(image, base, size, runs):
     out = []
     md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
     md.detail = True
-    for rva, data in runs:
+
+    def instructions(rva, length):
+        """The instructions of the patched image that cover [rva, rva + length)."""
+        begin = next((b for b, e in image.ranges if b <= rva < e), rva)
+        end = max(rva + length, next((e for b, e in image.ranges if b <= rva < e), rva + length))
+        raw = bytearray(image.read(begin, end - begin))
+        for k in range(len(raw)):
+            raw[k] = patched.get(begin + k, raw[k])
+        found = []
+        for ins in md.disasm(bytes(raw), begin):
+            if ins.address + ins.size <= rva:
+                continue
+            if ins.address >= rva + length:
+                break
+            found.append(ins)
+        return found
+
+    spans = []
+    for rva, data in sorted(runs):
         if any(b <= rva < e for b, e in code):
-            begin = next((b for b, e in image.ranges if b <= rva < e), rva)
-            end = max(rva + len(data), next((e for b, e in image.ranges if b <= rva < e), rva + len(data)))
-            raw = bytearray(image.read(begin, end - begin))
-            for k in range(len(raw)):
-                raw[k] = patched.get(begin + k, raw[k])
-            items, skip = [], 0
-            for ins in md.disasm(bytes(raw), begin):
-                if ins.address + ins.size <= rva:
-                    continue
-                if ins.address >= rva + len(data):
-                    break
+            covering = instructions(rva, len(data))
+            start = min([rva] + [ins.address for ins in covering])
+            stop = max([rva + len(data)] + [ins.address + ins.size for ins in covering])
+            if spans and spans[-1][0] == 'code' and start <= spans[-1][2]:
+                spans[-1][2] = max(spans[-1][2], stop)
+            else:
+                spans.append(['code', start, stop])
+        else:
+            spans.append(['data', rva, data])
+    for kind, rva, rest in spans:
+        if kind == 'code':
+            items = []
+            for ins in instructions(rva, rest - rva):
                 text = f'{ins.address:#x} {ins.mnemonic} {ins.op_str}'
                 if ins.operands and ins.operands[0].type == capstone.x86.X86_OP_IMM and \
                         (ins.group(capstone.CS_GRP_JUMP) or ins.group(capstone.CS_GRP_CALL)):
@@ -79,8 +103,9 @@ def normalised(image, base, size, runs):
                     if not 0 <= target < size:
                         text = f'{ins.address:#x} {ins.mnemonic} [OUT]'
                 items.append(text)
-            out.append((rva, len(data), tuple(items)))
+            out.append((rva, rest - rva, tuple(items)))
         else:
+            data = rest
             values = []
             for k in range(0, len(data) - 7, 8):
                 v = int.from_bytes(data[k:k + 8], 'little')
