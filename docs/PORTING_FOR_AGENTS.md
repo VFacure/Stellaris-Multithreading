@@ -29,6 +29,9 @@ records the proof in `research/builds/<build id>/`. The executable on disk is ne
 2. **All or nothing.** The extension starts its whole stable set, or none of it. If you cannot prove a feature on the
    new build, leave it off for that build: its state `disabled`, the reason in `review.json`, and it is not in that
    build's `stable` list. Say so in the pull request. A smaller proven set is fine; an unproven feature is not.
+   Leaving a feature off also means removing its own sections from the manifest and leaving off every feature that
+   needs it: the adapter generator refuses anything else. It names one at a time (`… present while … is not
+   qualified`, or `<feature>: needs …`); fix that one and run it again.
 3. **Never commit the game.** No `.exe`, `.dll` or `.bin` file, no extracted bytes or disassembly, nothing under
    `research/private/`, no save. The game belongs to Paradox. The repository holds only what was learned about a build:
    hashes, addresses, offsets and review decisions.
@@ -51,17 +54,23 @@ records the proof in `research/builds/<build id>/`. The executable on disk is ne
 ## The steps
 
 Run each from the repository root, in PowerShell 7. The commands are in [`UPDATING.md`](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/dev/UPDATING.md).
+Run every Python tool with the repository's own Python, `.\.venv\Scripts\python.exe tools\<tool>.py`: a bare
+`tools\<tool>.py` runs whatever Windows opens `.py` files with.
 
 1. **Set up:** `tools\bootstrap.ps1` (the compiler and a Python environment, inside the repository).
-2. **Triage:** `tools\port_triage.py --new-exe <path>`. It writes nothing, and tells you how big the port is.
+2. **Triage:** `tools\port_triage.py --new-exe <path> --old-exe <the previous executable>` (step 3 gets it). It
+   writes nothing, and tells you how big the port is. Without `--old-exe` it shows 0 routines in place for every
+   feature.
 3. **Get the previous executable**, the newest build in `research\builds\`. The ways to get it are in
    [`UPDATING.md`, step 2](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/dev/UPDATING.md#2-get-both-executables). Check its SHA-256 against that build's manifest.
 4. **Port:** `tools\port_new_build.py ... --checks --fixtures`
-   ([`UPDATING.md`, step 3](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/dev/UPDATING.md#3-port-in-one-command)). It writes the draft manifest and `port_report.md`.
+   ([`UPDATING.md`, step 3](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/dev/UPDATING.md#3-port-in-one-command)). It writes the draft manifest and `port_report.md`, in about
+   20 minutes, and prints nothing until it ends when its output is redirected.
 5. **Review** every row of `port_report.md` that is not `unique`
    ([`UPDATING.md`, step 4](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/dev/UPDATING.md#4-review-the-report)):
    - read the routine's diff in `research\private\<new id>\routine_diffs.md`;
-   - run the feature's own tool in check mode, then write mode;
+   - run the feature's own tool: its check mode, then its write mode, where it has them (its docstring says; some
+     tools only discover, and some sections are written by hand);
    - record the decision in `research\builds\<new id>\review.json`, then run step 4 again.
    Repeat until every feature is decided.
 6. **Regenerate, build and test:**
@@ -74,7 +83,8 @@ Run each from the repository root, in PowerShell 7. The commands are in [`UPDATI
    - add the build's `stable` list to its manifest (the previous build's list, less any feature left off), then
      regenerate and build again.
 7. **The person's in-game test** ([`UPDATING.md`, step 6](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/dev/UPDATING.md#6-test-in-the-game)). They copy the three files
-   from the build folder beside their `stellaris.exe`, load a copy of a save, and let a few game months pass. Then they
+   from the build folder (`winmm.dll`, `stellaris_mt.dll` and `stellaris_mt.ini`) beside their `stellaris.exe`, load a
+   copy of a save, and let a few game months pass. Then they
    save and load that save again, and give you `stellaris_mt.log` and `stellaris_mt_start.txt` from the game folder.
 8. **Write `research\builds\<new id>\RECOVERY.md`**: what changed, what you reviewed, and what you left off and why. The
    4.6.1 record is an example.
@@ -98,7 +108,14 @@ in their place:
   game, and downloads nothing.
 - It exits 0 when every stable feature is ported, 2 when some need review, and 1 on an error. Each feature that needs
   review is a NEEDS REVIEW row in the report, with the new code beside the reviewed code when the previous executable
-  is at hand.
+  is at hand. It takes about 5 minutes with the previous executable.
+- It runs the adapter generator last. When the generator refuses (exit 1, `… present while … is not qualified`), a
+  feature the porter left off still has its sections in the manifest, and no adapters or fixtures were written. The
+  porter does not handle that yet: stop, and open the pull request as a draft with `PORT_REPORT.md` and that message.
+- It does not read `review.json`, and once its manifest is in `research\builds\` it takes the build as known and stops.
+  Do not run it again after you start reviewing.
+- `tools\port_new_build.py` writes `port_report.md` into the same folder, which on Windows is the same file as
+  `PORT_REPORT.md`, and replaces the manifest. Use one porter, not both.
 
 Then review each NEEDS REVIEW feature as in step 5, write the build's self-location plan
 (`tools\self_locate.py plan --build <new id> --exe <path>`, step 7b of `docs/dev/NEW_GAME_BUILD.md`), and go on from
@@ -110,7 +127,7 @@ The pull request is ready when every line holds:
 
 - every feature in the new build's `stable` list is `unique` in `port_report.md` (or ported in `PORT_REPORT.md`, when
   `tools\port.py` made the port), or its decision in `review.json` names the evidence (the diff lines and what its
-  tool's check said);
+  tool's check said); the generator refuses a `stable` list that names a feature left off;
 - every feature tool passes its check mode on the new manifest (`--checks` in step 4);
 - the suite passes on the new build, and its summary line says so;
 - the whole-start test (`tests/start_all_test.cpp`, in the suite) starts the stable set together on the new
@@ -122,8 +139,9 @@ The pull request is ready when every line holds:
 
 ## What the pull request contains
 
-- `research/builds/<new id>/`: `manifest.json` (with its `stable` list), `review.json`, the port report
-  (`port_report.md` and `port_report.json`, or `PORT_REPORT.md` from `tools\port.py`) and `RECOVERY.md`;
+- `research/builds/<new id>/`: `manifest.json` (with its `stable` list), `review.json`, the port report (one
+  porter's: `PORT_REPORT.md` from `tools\port.py`, or `port_report.md` and `port_report.json` from
+  `tools\port_new_build.py`) and `RECOVERY.md`;
 - `tests/ported_addresses.json`, and the regenerated `src/adapters/` and `FEATURES.md`;
 - a source change only where a tool required one, each explained;
 - in the description: the game version and the executable's SHA-256, the features left off and why, the suite's

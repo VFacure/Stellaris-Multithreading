@@ -37,16 +37,19 @@ for each step's commands. In short:
 
 1. Set up once: Windows 10 or 11, Git, Python 3.11 or later, PowerShell 7, Stellaris from Steam, then
    `tools\bootstrap.ps1`.
-2. Triage: `tools\port_triage.py --new-exe <your stellaris.exe>` says how big the port is.
+2. Triage: `tools\port_triage.py --new-exe <your stellaris.exe> --old-exe <the previous build's>` says how big the
+   port is.
 3. Port: `tools\port.py <your stellaris.exe>` writes the build's manifest and `PORT_REPORT.md`, the report to attach.
    It needs only your executable; given the previous build's too (`--old-exe`), it also ports the features outside
    the stable set.
-4. Review every feature the report marks NEEDS REVIEW, and record each decision in `review.json`.
+4. Review every feature the report marks NEEDS REVIEW, and record each decision in `review.json`. A feature left off
+   loses its sections from the manifest, and every feature that needs it is left off too.
 5. Regenerate, build, and run the suite for your build.
 6. Test in the game (your part), then write `RECOVERY.md`.
 
 The older porter, `tools\port_new_build.py ... --checks --fixtures`, needs both executables and writes
-`port_report.md`; `docs/dev/UPDATING.md` describes it.
+`port_report.md`; `docs/dev/UPDATING.md` describes it. On Windows that is the same file as `PORT_REPORT.md`, and it
+replaces the manifest: use one porter, not both.
 
 ## Can't port it? Tell us
 
