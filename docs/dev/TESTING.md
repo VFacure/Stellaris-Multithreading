@@ -1,327 +1,184 @@
-# Testing the build on Stellaris 4.6.1 and 4.6.0
-
-This build has passed every offline check, but it has never run inside the game. The first live session is about
-whether it loads and stays stable, not about speed. Nothing is installed into the game folder: the DLL is loaded into a
-running game from this project folder, and closing the game removes it.
-
-## Before you start
-
-- The game must be an executable this build was qualified for: 4.6.1, SHA-256 `9b78ebc2…948c8f`, or 4.6.0, SHA-256
-  `6b23d65a…ef0971c`. After any Stellaris update, the injector refuses the new executable and loads nothing.
-- Build and test first: `.\tools\build.ps1`, then
-  `.\tools\test.ps1 -BuildId 4_6_1_9b78ebc2 -FixtureDirectory research\private\4_6_1_9b78ebc2 -ReportPath research\private\4_6_1_9b78ebc2\validation.json`
-  (`4_6_0_6b23d65a` for 4.6.0).
-  The report must say `passed`.
-- Use a **copy** of a non-Ironman single-player save made on that version, ideally a developed mid- or late-game galaxy. Keep the
-  original untouched. No multiplayer, no Ironman, no achievements runs.
-
-## How to load it
-
-1. Start Stellaris normally and load the copied save. Pause the game.
-2. In PowerShell, from this folder:
-
-   ```powershell
-   $game = (Get-Process stellaris).Id
-   .\build\smt_inject.exe $game "$PWD\build\stellaris_mt.dll" <FEATURES>
-   ```
-
-3. Success prints `"completed":true` and `"initialization_status":0`. Anything else means no hooks are active. Note the
-   output and close the game. The injector itself refuses an unknown executable ("Unsupported executable") or a feature
-   this build does not offer ("not qualified") before loading anything. Inside the game, status 3 means the hooked game
-   code is not what was reviewed.
-
-`<FEATURES>` is the first word of the feature mask. Features of the second word go after a comma: `<FEATURES>,<FEATURES2>`,
-for example `79,0`. The country write watch (second word, `1`) takes one more argument and has its own instructions:
-[research/A3 Diagnostic Run.md](../../research/A3%20Diagnostic%20Run.md).
-
-The DLL initializes once per game process. To change features, **close the game and start it again**.
-
-## The merged build: every feature at its release default
-
-`build-merged\` is the build the one sitting uses (I2). It is the unmodified `tools\build.ps1
--OutputDirectory build-merged`, and its recorded run is `research\private\4_6_0_6b23d65a\validation_build-merged.json`.
-Every standalone-passed feature starts at its release default: on, except the observers (`task_trace`, `fleet_trace`)
-and the injector-only `country_write_watch`. [FEATURES.md](../../FEATURES.md) lists every bit, its default, its owner and its
-test group.
-
-- The loader starts the extension at the game's `WinMain`, after the C runtime (I10, `research/I10 Loader Start.md`).
-  A good start logs `status 0 (ok)` in `stellaris_mt.log`. `status 9` means something started the DLL before the
-  runtime, and it refused. A log line saying WinMain cannot be found means the executable's start has an unknown
-  shape, and nothing was started.
-- With the loader, the folder's `stellaris_mt.ini` already holds the defaults. `smt_settings.exe 4_6_0_6b23d65a` writes
-  it again, and `smt_settings.exe 4_6_0_6b23d65a --mask` prints the two mask words.
-- With the injector, pass `defaults` in place of the mask: `.\build-merged\smt_inject.exe $game
-  "$PWD\build-merged\stellaris_mt.dll" defaults`.
-
-Both take the defaults from one function, `release_features()` in `src\release_defaults.hpp`.
-`tools\hook_overlaps.py` checks offline that the defaults, and every feature at once, install with no routine detoured
-twice and no write over another write or into a detour's first bytes. `tests\test_merged_build.py` runs it in the
-suite, with mutations it must catch.
-
-## Which features to enable first
-
-The binaries in `build\` offer `1`, `2`, `4`, `8`, `64` on 4.6.0 (all five together: `79`) and refuse bits `16` and
-`32`. Those two are in the binaries in `build-m51\`; see [Features 16 and 32](#features-16-and-32) below. Go one step per
-game session:
-
-| Step | FEATURES | What it changes |
-| --- | --- | --- |
-| 1 | `0` | Nothing. Checks that the game is recognised and every hooked routine is intact |
-| 2 | `64` | Resource scaling helper (exact arithmetic replacement) |
-| 3 | `1` | Byte comparison |
-| 4 | `2` | String equality |
-| 5 | `8` | Task-context lookup. This is the one whose engine layout changed in 4.6.0, so it is the most important live check |
-| 6 | `4` | Economic batching (chunk cap left at native) |
-| 7 | `79` | All five together |
-
-## Features 16 and 32
-
-`build-m51\` holds the same five features plus `16` (task timing; it observes and changes no calculation) and `32`
-(modifier scratch-cache hits). Its standalone report is
-`research\private\4_6_0_6b23d65a\validation_build-m51.json`. Use it only after the steps above are done, and load it
-the same way, with `build-m51` in place of `build` in both paths. Continue one step per session:
-
-| Step | FEATURES | What it changes |
-| --- | --- | --- |
-| 8 | `16` | Timing only. Then read the spans with `tools\capture_task_trace.py ... --module build-m51\stellaris_mt.dll` (see the README's task timing section) |
-| 9 | `32` | Modifier scratch-cache hits |
-| 10 | `127` | Everything |
-
-## Feature 2048: fleet timing
-
-`build-lane2\` adds `2048`, which times the engine's fleet and ship kernels (ship daily and monthly updates,
-movement, auras, modifiers, upkeep, fleet orders) and changes no calculation. Use it to see what fleets cost: load a
-save with many ships, inject with `2048` (or `2064` for `2048` plus `16`), let it run a few in-game weeks, then read
-the spans with `tools\capture_task_trace.py ... --module build-lane2\stellaris_mt.dll`. The analyzer names task
-ids 101 to 114. Its standalone report is `research\private\4_6_0_6b23d65a\validation_build-lane2.json`.
-
-## Features 4096, 8192 and 16384: fleet and frame ports
-
-`build-lane2\` adds three features adopted from stellaris-perf. Load them the same way, one per session, with
-`build-lane2` in place of `build` in both paths:
-
-| Step | FEATURES | What it changes | What to watch |
-| --- | --- | --- | --- |
-| 11 | `4096` | The ship micro update takes one fleet per work claim | Fleets move and fight as before |
-| 12 | `8192` | Ships in combat read their fleet's combat table directly instead of a copy | Battles resolve as before, no crash in a large battle |
-| 13 | `16384` | At most 10 frames a second while the game runs | The map updates in steps while running, and smoothly when paused |
-| 14 | `28672` | All three | |
-
-The standalone report is `research\private\4_6_0_6b23d65a\validation_build-lane2.json`.
-
-## Features 8388608, 16777216, 33554432, 67108864 and 1099511627776: GUI caches
-
-`build-lane2\` adds five GUI features adopted from stellaris-perf. They change only what the GUI shows, and only
-for up to a second. Load them the same way as the steps above, one per session:
-
-| Step | FEATURES | What it changes | What to watch |
-| --- | --- | --- | --- |
-| 15 | `8388608` | The fleet power numbers the GUI shows (fleet window, fleet manager, outliner, tooltips) are reused for up to a second | Select a large fleet: the window stays smooth. In a battle the power numbers may lag by up to a second |
-| 16 | `16777216` | The upgrade button's "can afford" answer and its tooltip are reused for up to a second while you press nothing | The button changes at most a second after income arrives; after a click it updates at once |
-| 17 | `33554432` | With the fleet manager open, its reinforcement list and navy usage refresh at most once a second | The reinforce cost and the navy usage text change within a second of a change |
-| 18 | `67108864` | A tooltip is rebuilt only when the mouse moves, a key or button changes, the day changes, or 250 ms pass | Hover a large fleet and a ship: the tooltip stays right; while the game runs, numbers in an open tooltip may lag by up to 250 ms |
-| 19 | `1099511627776` | With fleets selected, the cursor's and the hover indicator's "can move there" answer is reused for up to half a second | Move the mouse over reachable and unreachable systems: the cursor and the hover marker follow; after a border closes they catch up within half a second |
-
-## Features 2199023255552, 4398046511104 and 8796093022208: the ship daily update and fleet upkeep
-
-`build-lane2\` adds two features to every ship's daily self-update (fleet row 4 in
-[Fleet Performance](../../research/Fleet%20Performance.md)) and one to the fleet upkeep pass (row 7). Steps 23 and 24 cache
-the general path request for AI fleets and throttle the cursor's ETA path (in the same note), and step 25 skips
-off-screen galaxy map systems. Load them one per
-session, the same way:
-
-| Step | FEATURES | What it changes | What to watch |
-| --- | --- | --- | --- |
-| 20 | `2199023255552` | A ship's daily experience update returns at once while its fleet is not in combat; exact | Fight a battle: ships still gain experience and reach veteran and elite as before |
-| 21 | `4398046511104` | Full-strength AI ships at peace and out of combat recompute their repair rates on their empire's weekday only | AI fleets repair as fast as before after a battle; with many AI ships the daily tick is cheaper |
-| 22 | `8796093022208` | The fleet upkeep pass reuses its logistics class answer for fleets of the same owner in systems of the same owner, within one run; exact | Fleet upkeep in the budget is the same as without it, docked, in own space, in friendly and in hostile space |
-| 23 | `17592186044416` | AI fleets reuse a path request's answer within one day, until a hyperlane or border changes; your own fleets always compute | AI fleets still route around closed borders after a war starts (from the next day at the latest); your fleets move exactly as before |
-| 24 | `35184372088832` | With a fleet selected, the ETA under the cursor is recomputed at most four times a second | Move the mouse over systems with a fleet selected: the ETA text never flickers and follows the target at once |
-| 25 | `0,2097152` | In the galaxy view, systems off the screen no longer rebuild their map icons; a system coming into view rebuilds them on that frame | Pan and zoom quickly across a big galaxy: icons, owner colours, fleet counts and names are right the moment a system appears; no system shows another's icons |
-
-## Features 2^62, 2^63 and second-word bit 42: the AI build plan and AddResource
-
-Both build plan features and `numeric_resource_amount` are on by default. The build plan pair changes what AI empires
-build, never a save; `numeric_resource_amount` only matters for amounts above two billion units. In the profile, expect
-nothing measurable from either: they are correctness fixes. Roll back by turning them off in `stellaris_mt.ini`.
-
-## Second-word bits 43 and 44: AI pulses on their own day, and the AI threat day cache
-
-Both are on by default. `pulse_spread` moves each AI empire's monthly and yearly pulse events to its own day: in the
-profile, expect a lighter first day of each month, not a lighter month. `ai_threat_day_cache` makes repeated AI threat
-questions about the same system on the same day free. Neither changes a save. Roll back by turning them off in
-`stellaris_mt.ini`. A live test should watch that AI empires still react to events and threats as before.
-
-## Second-word bit 45: the scripted trigger cache
-
-`scripted_trigger_cache` is on by default. Inside one AI empire's AI update, a scripted trigger asked again at the same
-place in script for the same scope is answered from that update's memory; nothing is kept between updates. In the
-profile, expect the AI update to cost less where the AI asks the same building, job or decision conditions many times.
-It changes no save and no answer. Roll back by turning it off in `stellaris_mt.ini`. A live test should watch that
-AI empires still build, staff and decide as before.
-
-## Second-word bit 22: AI paths kept across days
-
-`path_keep_days` is on by default and works with step 23 (`path_day_cache`). An AI fleet's path is no longer thrown
-away every morning: it is kept until something the engine's path search reads changes (a war, peace, closed borders,
-hostile presence the engine notes, intel, a storm, a hyperlane or a border). A path that crossed systems where the
-AI watches live fleets is still kept for one day only. Your own fleets always compute. In the profile, expect fewer AI
-path searches on quiet days. It changes no save. Roll back by turning it off in `stellaris_mt.ini`. A live test should
-watch that AI fleets still route around closed borders and storms, and stop doing so once borders open or a storm
-leaves.
-
-## Second-word bit 23: route lines of your selected fleets
-
-`route_line_throttle` is on by default. Every drawn frame the map drew each selected fleet's route line from a fresh
-path search; now a route is kept for a quarter of a second and drawn again. In the profile, expect the main thread to
-spend less time per frame while you have fleets selected. It changes no save and no order. Roll back by turning it off
-in `stellaris_mt.ini`. A live test should watch that a selected fleet's route line follows a new order at once, and
-that a moving fleet's line never trails it for more than a moment.
-
-## Second-word bit 26: engine work that repeats without getting anywhere
-
-`spam_guard` is on by default.
-- **What it does.** When a guarded operation runs more than 64 passes in a game day for one empire without reaching
-  its goal, that empire's operation gets 2 passes a day until it reaches its goal, until something changes what it
-  reads, or until a load. The first guarded operation is the ethics repair, which a mod's faulty ethics can make spin
-  its whole 1,000 passes every day.
-- **The numbers** are in `stellaris_mt.ini`'s `[spam_guard]` section.
-- **The log.** `stellaris_mt.log` gets one `spam_guard` line per operation every 30 game days, and a line for each trip
-  and each lift.
-- **In the profile,** expect the call at `0x7bec90` in `CCountry::DailyUpdate` to fall to a few million cycles a day
-  where an empire was spinning; elsewhere nothing changes.
-- **Saves and rollback.** It changes no save. Roll back by turning it off in `stellaris_mt.ini`.
-- **A live test should watch** that an empire over its ethics points still has valid ethics, and that a trip line names
-  only empires that really were stuck. `research/Spam Guard.md` gives the lines to expect on the 61-mod save.
-
-## The one test sitting
-
-`tools/owner_sitting.ps1` runs the test sitting, in this order: the combined A3
-diagnostic (`0,1` with all four candidates and `save`, ending with one save by the tester), a pause in which the tester
-reads the diagnostic and writes `sitting_go.json` (features to add, save sections to split), the modded profile
-(`smt_inject.exe ... defaults+name+...` on the merged build, the go's save sections in
-`stellaris_mt_save_parallel.ini` beside the DLL for that session only) and the vanilla profile, one game session each,
-every one from a fresh copy of the same save. Without a go in time, the modded profile runs on the release defaults. It reads the game date from the process
-(read-only) and times exactly the same game days in A and B, so `summary.json` compares seconds per game day. It backs
-up the settings files and the save's whole folder, writes into the game folder only in step P (below), and restores and checks
-everything by hash at the end; the results stay in `research\private\<build>\owner_sitting_<date>\`.
-`-ManageDefender` (elevated) adds and removes per-file Defender exclusions for the three files it runs; it is not
-needed while the project folder is excluded. `tests/test_owner_sitting.py` runs the whole sitting dry, against a
-stand-in game and injector, from both PowerShell editions, including a pause in which `tools/sitting_go.py` makes the go.
-
-**The go** (I9): in the pause, run `.\.venv\Scripts\python.exe tools\sitting_go.py <results folder>`. It reads
-`step_C\a3_combined.jsonl` and the kit's analysis of it, checks they agree, and writes `sitting_go.json` with every save section
-whose window ran and reads clean, plus `save_split` when there is one. `sitting_go_reasons.json` beside it says why each switch is in or
-out. A run with dropped trips, protection failures, no totals line or no heap fence switches nothing on
-(`--allow-unfenced` accepts a `-WithoutHeap` run). Regions the system would not let the fence protect are named in the
-log (`unfenced` lines): up to `--max-unfenced` (16) of them a run are accepted and listed; a hole the totals count
-but no line names refuses the run. `tests/test_sitting_go.py` checks it on synthetic logs, and with `--mutations` that each
-of its rules is needed.
-
-**Main-thread CPU per game day**. Every timed window also reads each game thread's cycles and CPU time at each
-date change (read-only). Each step's `cpu` in `summary.json` gives:
-- `main_thread_cpu_seconds_per_day` and its per-day median;
-- `main_thread_busy_share`, the main thread's CPU time over the wall time;
-- the process total.
-
-The comparison adds `main_thread_cpu_speedup`, the simulation's cost B against A, even where the wall clock would be
-paced. The first sitting had the main thread about 95 % busy at the fastest speed in both A and B, so there was no floor
-per day (`research/Save Watch Crash.md`, section 4).
-
-**The save watch's re-run**. The first sitting's save under `save,heap` crashed the game in Windows'
-CoreMessaging.dll: another thread's system call failed on a fenced page. The save watch now stops every other thread of
-the process for each section window (`src/world_stop.*`). Re-run it alone:
-
-    powershell -ExecutionPolicy Bypass -File tools\owner_sitting.ps1 -Save "<save>" -Steps C -SaveOnly -DiagnosticDays 1 -BuildDirectory build-lane3
-
-Then run `tools\sitting_go.py` on the results folder. `step_C\save_watch.jsonl` is the DLL's line for the save: windows,
-stops, refusals and early resumes. `research/Save Watch Crash.md` has the cause, the fix and what is left.
-
-**The player install, step P** (I10). Steps B and C inject, so they never test the way a player runs the mod.
-Step P puts the three player files (`winmm.dll`, `stellaris_mt.dll`, `stellaris_mt.ini` from `-PlayerFiles`, a build
-folder or a release folder) beside `stellaris.exe`, injects nothing, and times the same warm-up and days as B. It
-fails unless the loader's `stellaris_mt.log` from that start says `status 0 (ok)` and the game has loaded both files,
-with the bytes it copied. A game that exits before the save's date can be read fails the step and leaves
-`step_P\startup_crash.json` (exit code, the Application log's crash events) with copies of the Windows Error Reporting
-folders (`wer\`) and the game's own crash folders made since the step began. It never asks for a pause. Afterwards the
-files go, anything they replaced is put back and checked by hash, and the loader's log stays with the step. The
-comparison adds `player_speedup` and `player_main_thread_cpu_speedup`, vanilla against P:
-
-    powershell -ExecutionPolicy Bypass -File tools\owner_sitting.ps1 -Save "<save>" -Steps P,A -ProfileDays 18250 -PlayerFiles build-merged
-
-Before any step the kit refuses a game folder that already holds `winmm.dll` or `stellaris_mt.dll`, unless step P is the
-only step: a leftover loader would mod the vanilla step. **The injection pause** (steps B and C) no longer waits for
-Enter: the first instruction of the step names it, and the kit beeps until the date stands still. A pause more than
-`-PauseGraceDays` (90) game days after the request fails the step with nothing injected, since the profile would no
-longer start at the save's date. The kit only ever looks at the `stellaris.exe` at `-GameExe`, so a dry run never sees
-the real game, even while it runs. `tests/test_owner_sitting.py` runs step P dry with the real loader and the loader
-test's stand-in extension. The stand-in game has the game's start-up shape, so the loader finds its WinMain. Its worlds
-live in `<build>\owner_sitting_worlds\`, inside the project's Defender exclusion: in the system temporary folder
-Defender's machine-learning heuristic quarantines `winmm.dll` (`Trojan:Win32/Bearfoos.A!ml`, 2026-11-29).
-
-**The release folder** (I4). `tools/package_release.ps1 -BuildDirectory <build>` writes `release\` (ignored by
-git): the build's three player files, copied and checked by hash, `RELEASE_README.md` (the project's `docs/RELEASE_README.md`, without its draft
-note, plus the version, the game build and each file's SHA-256) and `SHA256SUMS`. It packages only a build whose DLL
-has a passing suite record (`research\private\<build id>\validation_<build folder>.json`), and refuses an output
-folder that holds anything it did not make. It neither zips nor publishes. With `-Stable` it packages the stable
-release (the build's `winmm_stable.dll` as `winmm.dll`, and no settings file) for every build whose adapter has a stable
-set, read from `src/adapters`: it needs a passing record of the DLL on each, and the readme names them all.
-`tests/test_package_release.py` checks it.
-
-**The start report and the start-up console.** At every start the loader writes `stellaris_mt_start.txt` beside the
-game (the game's version and executable hash, the mod's version and DLL hash, every feature located and injected or
-not with the routine and why, the verdict, and which issue form to send it with) and shows it in a console window of
-its own process (cmd.exe in the classic console host, without taking the focus; closing it never touches the game). The
-warning box still appears when the mod stays off. `SMT_NO_CONSOLE=1` keeps the window closed and still writes the file:
-`tools\test.ps1`, the sitting kit's test and every bench set it. `tests/start_text_test.cpp` pins the text (verdicts,
-rows, the links); `tests/locate_report_test.cpp` the rows the DLL gives (`SMT_LocateReport`); `tests/loader_test.cpp`
-checks the file in every start case and records the console's command line (`SMT_CONSOLE_FILE`) instead of opening
-it; `tests/start_all_test.cpp` writes the real report of each build's whole start, and with `--clash` shows exactly the
-changed feature not located and OFF.
-
-**The reproducible build.** `tests/test_reproducible_build.py <build>` (in the suite) rebuilds the shipped files
-(`tools\build.ps1 -ReleaseOnly`, with `-Stable` when the folder's loader is the stable one) into `<build>-reproduce\`,
-which it makes and clears itself, and fails unless each is byte for byte the build folder's and none names this
-checkout's folder, the toolchain's or the home folder. The build keeps no link time (lld's `/Brepro` stamps a hash of the
-image) and no folder path (`-ffile-prefix-map` turns the project root into `.` and the toolchain into its folder name in
-the debug data), so the same commit and toolchain give the same bytes anywhere. The release-only rebuild takes about two
-minutes (the DLL is most of it).
-
-**The narrow re-verify of projects and diplomacy**: one 31-day run with `projects,diplomacy,heap` and no save.
-`research/A3 Diagnostic Run.md`, *The narrow re-verify*, has the injector line and the three commands that read it.
-
-## Second-word bit 46: the save split
-
-`save_split` is on by default since the sitting's save watch of 2026-11-27, which read 62 of the 71 sections clean; the
-manifest marks those 62 parallel. With it on, the save sections the manifest (or,
-for the sitting, `stellaris_mt_save_parallel.ini`) marks parallel are written on worker threads when the save's writer
-returns, and spliced in their order. The first save of a session writes them both ways and compares them; a difference
-turns the split off for the session. In the profile, expect a shorter save pause, never a different save file. Roll back
-by turning it off. A live test should load a save written with it on, and compare it byte for byte with one written
-with it off at the same paused moment.
-
-## What to measure
-
-For each step, unpause at the fastest speed and let the save run for about ten in-game years:
-
-- **Stability:** no crash, freeze or error popup. If the game crashes, write down the step and the in-game date.
-- **Sanity:** economy, pops and fleets look the same as without the DLL. Make a save at a fixed date, for example
-  1 January of a chosen year, in both a baseline session (no DLL) and the feature session. Then compare stockpiles,
-  income and planet counts. Any difference is a finding to report, not something to assume is harmless.
-- **Speed, only after steps 1 to 7 are stable:** time how long ten in-game years take, with the same save and settings.
-  Alternate baseline and feature runs, at least five of each. Close other heavy programs. Report the median of each.
-
-Save the injector output line from every run. Note the time, the step and what happened.
-
-## Single-player only
+# Testing
+
+What the test suite covers, how to run it on each game build, and how to test a build in the game.
+
+## The suite
+
+`tools/test.ps1` runs every test against one build folder for one game build, and writes a JSON record. Run it once for
+each supported build:
+
+```powershell
+pwsh -File tools\test.ps1 -BuildId 4_6_1_9b78ebc2 -FixtureDirectory research\private\4_6_1_9b78ebc2 -BuildDirectory build-merged -ReportPath research\private\4_6_1_9b78ebc2\validation_build-merged.json
+pwsh -File tools\test.ps1 -BuildId 4_6_0_6b23d65a -FixtureDirectory research\private\4_6_0_6b23d65a -BuildDirectory build-merged -ReportPath research\private\4_6_0_6b23d65a\validation_build-merged.json
+```
+
+- The record must say `passed`. `tools/package_release.ps1` looks for it at
+  `research\private\<id>\validation_<build folder>.json`, so keep `-ReportPath` as shown.
+- Use PowerShell 7 (`pwsh`). Under Windows PowerShell a Python test's progress output on stderr can abort the run.
+- The suite stops at the first failing test. After a fix, run the whole suite again.
+- The build folder must be the one `tools\build.ps1 -OutputDirectory` wrote, and it must sit inside the project folder.
+- `-SkipInjectionTest` skips the test that injects into a process of our own, for when Defender quarantines its test
+  payload. The record shows it as skipped, not passed.
+
+To run one test by hand, set what `test.ps1` sets first. Without `SMT_TEST_BUILD=<build id>` a fixture test keeps
+4.6.0's addresses. Without `SMT_WARNING_FILE=<a temp file>` a loader that refuses to start shows its warning box. And
+`SMT_NO_CONSOLE=1` keeps the start-up console closed.
+
+### What it covers
+
+- Each feature against the engine's own code. The fixture tests run our replacement and the engine's routine, extracted
+  from your own copy of the game, on the same inputs, and many of them carry mutations they must catch.
+- The loader, in every start case (`tests/loader_test.cpp`), the stable loader included. It checks the start report
+  file each time and records the console's command line (`SMT_CONSOLE_FILE`) instead of opening it.
+- The start report: its text (`tests/start_text_test.cpp`, with verdicts, rows and links) and the rows the DLL gives
+  (`tests/locate_report_test.cpp`).
+- The whole start (`tests/start_all_test.cpp`). It maps the build's real executable and starts every feature the bench
+  runs at once, so a clash between features shows up. It writes the real start report of each build, and with
+  `--clash` shows the changed feature as not located and off.
+- Self-location (`tests/test_self_locate.py`, `tests/test_self_locate_start.py`) and all-or-nothing start-up
+  (`tests/test_all_or_nothing.py`).
+- The merged build (`tests/test_merged_build.py`). `tools/hook_overlaps.py` checks offline that the release defaults,
+  and every feature at once, install with no routine detoured twice and no write over another write or into a detour's
+  first bytes. It also checks that `FEATURES.md` is current.
+- The release package (`tests/test_package_release.py`).
+- The reproducible build (`tests/test_reproducible_build.py`). It rebuilds the shipped files with
+  `tools\build.ps1 -ReleaseOnly` (plus `-Stable` when the folder's loader is the stable one) into `<build>-reproduce\`,
+  and fails unless each file is byte for byte the build folder's and none names the checkout's folder, the toolchain's
+  or the home folder. The build stores no link time (lld's `/Brepro` stamps a hash of the image) and no folder path
+  (`-ffile-prefix-map`), so the same commit and toolchain give the same bytes anywhere. It takes about two minutes.
+- The tools: the porter, the run watcher, the timed test kit, the profiling and bench reports, the A/B kit, the
+  installer and the code audits each have a test.
+
+It doesn't cover what only the game can show: real injection, the game's real thread-local data, authoritative
+economic results, exception paths, saves, and late-game speed. That's what the in-game test is for.
+
+### Fixtures
+
+The tests read fixtures extracted from your own copy of the game, into `research\private\<build id>\`. No game file is
+in this repository. `tools\port_new_build.py --fixtures` makes them for a new build, and
+`tools\refresh_build_fixtures.py` makes them again for a build you already have
+([`UPDATING.md`, step 5](UPDATING.md#5-build-and-test)). The whole-start test also needs the build's own
+`stellaris.exe` in `research\private\<id>\exe\`.
+
+## Release defaults and the stable set
+
+A development build reads `stellaris_mt.ini`. Its defaults come from one function, `release_features()` in
+`src\release_defaults.hpp`: every feature the build offers, except the observers (`task_trace`, `fleet_trace`), the
+injector-only `country_write_watch` and the features still waiting for evidence. [FEATURES.md](../../FEATURES.md) lists
+every bit, its default and its test.
+
+- `tools\build.ps1` writes the defaults into the build folder's `stellaris_mt.ini` with `smt_settings.exe`.
+  `smt_settings.exe <build id> <file>` writes them again, and `smt_settings.exe <build id> --mask` prints the two mask
+  words.
+- `smt_inject ... defaults` starts the same set.
+
+The stable release reads no settings file. Its loader, `winmm_stable.dll`, starts exactly the build's stable set from
+the manifest, all of it or nothing.
+
+## Testing in the game
+
+Use a copy of a non-Ironman single-player save made on that game build, ideally a developed mid- or late-game galaxy.
+Keep the original untouched. Never test in multiplayer, in Ironman, or for achievements.
+
+### With the loader
+
+This is how players run it. Back up anything already next to `stellaris.exe`, then copy the build's files there: the
+stable package's `winmm.dll` and `stellaris_mt.dll`, or for a development build those two plus `stellaris_mt.ini` from
+the build folder. Start the game normally.
+
+The loader starts the mod at the game's `WinMain`, after the C runtime. A good start logs `status 0 (ok)` in
+`stellaris_mt.log`, and `stellaris_mt_start.txt` reads `Start: ok`. `status 9` means something started the DLL before
+the runtime and it refused. A log line saying `WinMain` can't be found means the executable's start has a shape we
+don't know, and nothing started.
+
+### With the injector
+
+A development build can also be loaded into a running game, with no files in the game folder. Start the game, load the
+save and pause, then from the project folder:
+
+```powershell
+$game = (Get-Process stellaris).Id
+.\build-merged\smt_inject.exe $game "$PWD\build-merged\stellaris_mt.dll" defaults
+```
+
+- In place of `defaults`, give a feature mask: the first word, then a comma and the second word, for example `79,0`.
+  `defaults+tech_scan+mega_scores` adds features by their settings-file names.
+- Success prints `"completed":true` and `"initialization_status":0`. Anything else means nothing is active: note the
+  output and close the game.
+- Before loading anything, the injector refuses an unknown executable ("Unsupported executable") or a feature the build
+  doesn't offer ("not qualified"). Inside the game, status 3 means the hooked code isn't what was reviewed.
+- The DLL starts once per game process. To change features, close the game and start it again.
+- The country write watch (second word, bit `1`) takes more arguments: see
+  [research/A3 Diagnostic Run.md](../../research/A3%20Diagnostic%20Run.md).
+
+### What to watch
+
+Let the save run at the fastest speed for a good while, ideally about ten game years.
+
+- Stability: no crash, freeze or error popup. If it crashes, note the in-game date and what was happening.
+- Sanity: economy, pops and fleets look the same as without the mod. Make a save at a fixed date in a session without
+  the mod and in one with it, then compare stockpiles, income and planet counts. Any difference is a finding to report,
+  not something to assume is harmless.
+- Speed: only once it's stable, by the rules in [`DIRECTION.md`, How we test](../DIRECTION.md#how-we-test).
+
+Some features change what you see, on purpose:
+
+| Feature | What's expected | What would be wrong |
+|---|---|---|
+| `render_cap` | The map draws at most 10 frames a second while the game runs, at full speed when paused. | Choppy map while paused or in menus. |
+| `fleet_power_cache`, `fleet_upgrade_cache`, `fleet_reinforce_throttle` | Fleet power numbers, the upgrade button and the fleet manager's reinforcement list can lag by up to a second. | A value that stays stale longer, or a button that doesn't update right after a click. |
+| `tooltip_cache` | An open tooltip's numbers can lag by up to 250 ms while the game runs. | A tooltip showing another object. |
+| `cursor_path_cache` | The cursor's "can move there" answer can lag by up to half a second after a border closes. | A cursor that never catches up. |
+| `path_day_cache`, `path_keep_days` | AI fleets still route around closed borders and storms, from the next day at the latest. Your own fleets always compute. | AI fleets walking into closed borders for days. |
+| `route_line_throttle` | A selected fleet's route line follows a new order at once. | A line that trails a moving fleet for more than a moment. |
+| `spam_guard` | When one empire's ethics repair runs more than 64 passes in a day without reaching its goal, it gets 2 passes a day until it gets there, something it reads changes, or a save loads. The other guarded loops have their own limits. `stellaris_mt.log` gets a line per guarded operation every 30 game days, and one per trip and lift. | Invalid ethics, or a trip line naming an empire that wasn't stuck. |
+| `save_split` | Saves are written faster. The first save of a session is written both ways and compared, and any difference turns the split off for that session. | A save that differs from one written with it off at the same paused moment. |
+
+## The timed test kit
+
+`tools/owner_sitting.ps1` runs a timed comparison in the game, one game session per step, each from a fresh copy of
+the same save. It reads the game date from the process (read-only) and times exactly the same game days in each step,
+so `summary.json` compares seconds per game day. It also reads each game thread's CPU time at each date change, so each
+step's `cpu` gives the main thread's CPU seconds per day, its busy share and the process total.
+
+- Steps: `A` is vanilla, `B` the modded profile by injection, `C` the write-watch diagnostic, and `P` the player
+  install. Step `P` puts the three player files next to `stellaris.exe`, injects nothing, and times the same days as
+  `B`. It fails unless the loader's log says `status 0 (ok)`, and if the game exits early it keeps
+  `step_P\startup_crash.json` with the crash events and Windows Error Reporting folders.
+- After step `C` it pauses for the go: `.\.venv\Scripts\python.exe tools\sitting_go.py <results folder>` reads the
+  diagnostic and writes `sitting_go.json`, with each switch it turns on and `sitting_go_reasons.json` saying why. A run
+  with dropped trips, protection failures, no totals line or no heap fence turns nothing on.
+- It backs up the settings files and the save's whole folder, writes into the game folder only in step `P`, and puts
+  everything back and checks it by hash at the end. Results stay in `research\private\<build>\owner_sitting_<date>\`.
+- It refuses a game folder that already holds `winmm.dll` or `stellaris_mt.dll`, unless `P` is the only step, since a
+  leftover loader would mod the vanilla step.
+- `-ManageDefender` (elevated) adds and removes per-file Defender exclusions for the three files. It isn't needed while
+  the project folder is excluded.
+
+The player install against vanilla, over 50 game years:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\owner_sitting.ps1 -Save "<save>" -Steps P,A -ProfileDays 18250 -PlayerFiles build-merged
+```
+
+The save watch alone, then the go:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\owner_sitting.ps1 -Save "<save>" -Steps C -SaveOnly -DiagnosticDays 1 -BuildDirectory build-merged
+```
+
+`tests/test_owner_sitting.py` runs the whole kit dry against a stand-in game, injector and loader, from both PowerShell
+editions. Its stand-in worlds live in `<build>\owner_sitting_worlds\`, inside the project's Defender exclusion, because
+in the system temp folder Defender quarantines the test's `winmm.dll`.
+
+## Single player only
 
 The mod refuses multiplayer. The injector exits with code 9 ("REFUSED: the game is in a multiplayer session") and the
-DLL returns `"initialization_status":8` if the game is in a multiplayer session. Both read the game's own
-`is_multiplayer` answer. Parallel features (bit 128 and up, once they exist) also stop splitting work if the session
-becomes multiplayer later.
+DLL returns `"initialization_status":8`. Both read the game's own `is_multiplayer` answer. If a session turns
+multiplayer later, the parallel features run the engine's original code (`src/parallel_guard.hpp`).
 
-## How to roll back
+## Rolling back
 
-Close the game and start it again without running the injector. Nothing in `D:\SteamLibrary\steamapps\common\Stellaris`
-or in your documents was changed, so there is nothing to restore except the save copies you tested on. Never load a save
-made during a test session into your real campaign.
+After an injected test, restart the game without the injector; nothing in the game folder changed. After a loader test,
+close the game and delete the mod's files, or put your backup back. Never load a save from a test session into your
+real campaign.
