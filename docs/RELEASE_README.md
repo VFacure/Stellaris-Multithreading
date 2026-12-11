@@ -7,7 +7,7 @@ More of the engine's daily work runs on your other CPU cores, the AI empires sto
 interface stops redrawing what nobody sees, and engine routines that repeat work for nothing are cut short. It changes
 **no game file, no mod file and no save**: everything happens inside the running game.
 
-- **Version 1.4.9, the stable release.** One fixed set of 82 features, with no settings to choose. Either all of it
+- **Version 1.0, the stable release.** One fixed set of 82 features, with no settings to choose. Either all of it
   runs, or none of it does.
 - **Works with Stellaris 4.6.1 and 4.6.0**, the Steam Windows 64-bit builds. On any other version it starts only if
   every piece of engine code it changes is the same code, only moved; otherwise it stays off and the game runs
@@ -276,10 +276,10 @@ Measured on one fixed benchmark, the same way for every version:
 | | Time per game day | Faster than vanilla |
 |---|---|---|
 | Vanilla | 681.5 ms | 1.00x |
-| **1.4.9 (this release)** | **299.2 ms** | **2.28x** |
+| **1.0 (this release: the features of 1.4.9)** | **299.2 ms** | **2.28x** |
 
-With 1.4.9 the game kept 455% of a CPU busy, four and a half of the machine's eight threads. In the same year the AI
-empires' economies and technology matched vanilla's.
+With these features the game kept 455% of a CPU busy, four and a half of the machine's eight threads. In the same
+year the AI empires' economies and technology matched vanilla's.
 
 How each version moved the figure ([VERSIONING.md](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/dev/VERSIONING.md) holds every row):
 

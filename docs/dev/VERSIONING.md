@@ -9,7 +9,8 @@ Every build that reaches the game gets its own number, so no step of the work is
   - an annotated tag `v1.4.N` is pushed on that commit;
   - one line is added to the table below.
 - A build that fails its test keeps its number and its tag. The next fix takes a new number; numbers are never reused.
-- Release builds for players take the line's last good patch number.
+- Release builds for players take the line's last good patch number, except the stable release, which the owner
+  numbers: `1.0` holds 1.4.9's features. Its patch releases are `1.0.1`, `1.0.2` and so on, by the same rules.
 
 | Version | Commit | What changed | Bench result (canon save, 1 year) |
 |---|---|---|---|
@@ -23,3 +24,4 @@ Every build that reaches the game gets its own number, so no step of the work is
 | 1.4.7 | 9dc80d7 | The tech alternatives' research checks and carriers' hangar refills on the worker pool; offloaded passes cost the main thread less; the designer's weights repaired; fleets and ships read ahead in the micro update; strike craft angles wrapped in closed form (off in the bench: it stopped the extension, fixed in 1.4.8); two flaky tests fixed at their cause | 327.2 ms/day on BENCH_2368 (2.08x vanilla), process CPU 444%; on the same window as 1.4.6, 1.9% faster (inside noise), the countries' daily update 11 ms a day lower; AI health unchanged |
 | 1.4.8 | b6b8d4c | Strike craft angles wrapped in closed form (its install check now reads beneath our own patches); a whole-pass strike craft skip stores its new speeds on the worker pool; the AI dispatch can start the costliest country first (measured, no gain, left off) | 305.8 ms/day on BENCH_2368 (2.23x vanilla), process CPU 428%; on the same window as 1.4.7, 3.2% faster, the micro update 12 ms a day lower; AI health unchanged |
 | 1.4.9 | 2eabce8 | Strike craft sines in a fixed-point series; the megastructure placement searches score their systems on the worker pool; the strike craft loop, the day's ship loop and the micro update's fleet lookups read ahead or skip empty probes; a failed start names its feature, and the suites start the whole set at once. Tested and left off: the worker pool waking as a tree (no gain) | 299.2 ms/day on BENCH_2368 (2.28x vanilla), process CPU 455%; on the same window as 1.4.8, 4.1% faster, the micro update 8 ms a day lower; AI health unchanged |
+| 1.0 | this row's commit | The stable release: 1.4.9's 82 features unchanged, in one package for 4.6.1 and 4.6.0, with no settings file; a start report (file and console) at every start; on an unknown build the stable set starts only when every routine it needs is found byte for byte; `tools/port.py` ports to a new build; contributor guides, pull request checklist and issue forms; code that never shipped removed | Not benched again: the features are 1.4.9's (299.2 ms/day on BENCH_2368, 2.28x vanilla) |

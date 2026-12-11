@@ -19,7 +19,7 @@ body:
     id: release
     attributes:
       label: Extension release
-      description: The release you installed, for example 1.4.9.
+      description: The release you installed, for example 1.0.
     validations:
       required: true
   - type: textarea

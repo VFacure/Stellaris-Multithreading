@@ -2,9 +2,9 @@
 
 The one-page runbook for after a release. Each section points to the guide that has the details.
 
-1.4 is the last feature release. From here the work is keeping it running on new game builds and fixing what players
-report. A change that is not a port or a fix needs a reason and, for anything the AI or the simulation sees, an A/B
-test (the last section).
+The stable release, 1.0, holds the last feature work (the features of 1.4.9). From here the work is keeping it running
+on new game builds and fixing what players report. A change that is not a port or a fix needs a reason and, for
+anything the AI or the simulation sees, an A/B test (the last section).
 
 ## When Stellaris patches
 
@@ -58,9 +58,9 @@ Background: `docs/dev/VERSION_MAINTENANCE.md` explains why addresses are never c
 
 A patch release is a port or a fix, never a new feature.
 
-1. **Version.** Bump `VERSION`. It must be two numbers (`tools/build.ps1` checks `^\d+\.\d+$`), and by the rule at the
-   top of `CHANGELOG.md` a build handed out bumps it by 0.01, for example 1.4 to 1.41. The loader starts only a DLL of
-   its own version, so all three files always ship together.
+1. **Version.** Bump `VERSION`. It reads like `1.4` or `1.4.1` (`tools/build.ps1` checks it), and by the rule in
+   `docs/dev/VERSIONING.md` a patch release of `1.0` is `1.0.1`, then `1.0.2`. The loader starts only a DLL of its
+   own version, so the files always ship together.
 2. **CHANGELOG.** Add a dated section: what was ported or fixed, which builds are supported, and anything a player must
    do. Usually that is nothing but replacing the three files.
 3. **Build and test.**
@@ -81,7 +81,7 @@ A patch release is a port or a fix, never a new feature.
 6. **Publish:**
    - commit and push;
    - tag the commit the files were built from (`git tag -a v<version>`), and push the tag;
-   - create a GitHub release with the five files from `release\`, titled with every game version it supports.
+   - create a GitHub release with every file in `release\`, titled with every game version it supports.
 
    Never move or delete a published tag, and never force-push.
 7. **Rollback.** If a release turns out bad, mark it a pre-release, mark the previous release as latest again, and ship

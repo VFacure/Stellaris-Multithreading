@@ -1,14 +1,29 @@
 # Changelog
 
-Versions start at 0.01. Each build handed over for a live test bumps the version by 0.01, and 1.0 is the official
-public release.
+Every version's number, commit and bench result, and the numbering rule, are in `docs/dev/VERSIONING.md`.
 
-## Unreleased
+## 1.0 (2026-12-11): the stable release
 
-**In short.** Every start writes a report the player can send us, and on a game build no release knows the stable
-set starts when it finds every routine it needs, byte for byte. Code that never shipped is removed. The stable set
-of features is unchanged.
+**In short.** 1.0 is the stable release: the 82 features of 1.4.9, unchanged (a game day 2.28 times faster than
+vanilla on the project's benchmark), in one package for Stellaris 4.6.1 and 4.6.0, with no settings file. New since
+1.4.9: every start writes a report the player can send us; on a game build no release knows, the stable set starts
+when it finds every routine it needs, byte for byte; one command ports the extension to a new game build; and the
+repository takes ports from contributors and their coding agents. Code that never shipped is removed.
+It is a new build with new files: the earlier 1.0 of 2026-12-01, further down, is a different release, and the
+loader starts only a DLL of its own version, so always replace both DLLs together.
 
+- **The features of 1.4.9, unchanged.** The same fixed set of 82 features (`FEATURES.md`, the Stable column), each
+  described in 1.4.9's entry and the ones before it. Either all of them start or none does, and the release's
+  loader reads no `stellaris_mt.ini`. The speed is 1.4.9's: 299.2 ms a game day against vanilla's 681.5 on
+  BENCH_2368.
+- **Ports from contributors.** `CONTRIBUTING.md` says how anyone ports the extension to their own Stellaris version,
+  by hand or with a coding agent, and opens a pull request; `docs/PORTING_FOR_AGENTS.md` is the brief an agent reads
+  first. A pull request checklist and two issue forms (an unsupported version, a bug) ask for
+  `stellaris_mt_start.txt`. We verify every port on its game version before a release covers it.
+- **The repository's front page.** `README.md` is a short page: what it does, the speed, the supported builds by
+  store and platform, how to port your own version, install and reporting. The maintainers' guides moved to
+  `docs/dev/`, indexed in `docs/README.md`, and the player's guide is `docs/RELEASE_README.md`. `AI_DISCLOSURE.md`
+  says how the project uses AI.
 - **The start report.** At every start the loader writes `stellaris_mt_start.txt` in the game folder and shows it in
   a console window of its own: closing it never closes the game, and it does not take the focus. It names
   - the game's version and `stellaris.exe`'s SHA-256, the mod's version and `stellaris_mt.dll`'s SHA-256;
@@ -61,10 +76,10 @@ of features is unchanged.
     sections.
   - The sitting's go, which now judges only the save sections.
 
-## 1.4.9 (2026-12-06): the stable release
+## 1.4.9 (2026-12-06): the stable set
 
-**In short.** 1.4.9 is the stable release: the last good build of the 1.4 line, with one fixed set of 82 features and
-no settings file.
+**In short.** 1.4.9 is the last good build of the 1.4 line, with one fixed set of 82 features and no settings file.
+1.0 releases that set.
 
 - **Speed.** On the project's benchmark (BENCH_2368: a 400-star observer game on Stellaris 4.6.1 at 2368, 52 gameplay
   mods, one game year at the fastest speed), a game day takes 299.2 ms against vanilla's 681.5: **2.28x faster**. The

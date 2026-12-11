@@ -13,7 +13,7 @@ help because we can only build what we have: a version we don't own, a Mac build
 someone who does. Mac and Linux are bigger jobs than a new Windows version, because they are different programs.
 
 Bug reports are welcome too: see [Reporting a problem](https://github.com/VFacure/Stellaris-Multithreading/blob/main/docs/RELEASE_README.md#reporting-a-problem)
-and the issue forms. Feature work is closed for now (1.4.9 is the stable version), so please open an issue before
+and the issue forms. Feature work is closed for now (1.0 is the stable release), so please open an issue before
 writing other code.
 
 ## Port it with your agent

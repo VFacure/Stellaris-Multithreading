@@ -1,6 +1,6 @@
 # Launch draft (not linked; not the live README)
 
-> **Status, 2026-12-06: superseded for the stable release.** The stable release is 1.4.9, and its player pages are
+> **Status, 2026-12-06: superseded for the stable release.** The stable release is 1.0, and its player pages are
 > `README.md` and `RELEASE_README.md`: the benchmark (299.2 ms a game day against vanilla's 681.5, 2.28x), install,
 > update, uninstall, the launch warning, reporting, and the fixed set of 82 features with no settings file. The
 > numbers below are the 1.4 draft's and are out of date; so is everything that mentions `stellaris_mt.ini`, which the
