@@ -8,8 +8,7 @@ and megastructure site searches are worked out on the other cores, and saves are
 On top of that, it cuts the cost of the work that stays on the main thread. Lookups get faster, AI empires re-plan
 only when they need to, and the UI stops redrawing what you can't see.
 
-The late game runs up to 2.3x faster, measured on the same save with 52 mods. Earlier on it's about 1.3x, rising to
-1.5x by the mid-game, and a century of game time takes a third less. [Evidence](#evidence) has the charts.
+In our tested, that resulted in a range of 1.3x faster game speeds in early game up to 2.5x on late game! [Evidence](#evidence) can be found here.
 
 There are no script changes. It's an engine injection, a DLL that loads with the game, so it doesn't touch your game
 files, your saves or any mod, and it works with all of them.
