@@ -1,25 +1,42 @@
 # Stellaris Multithreading
 
-A performance mod for Stellaris that works on the engine instead of the scripts. It spreads more of each game day
-across your CPU cores, makes the AI re-plan less often, and skips UI redraws you can't see. In our late-game test
-(400 stars, 52 mods, 4.6.1) days run about 2.3x faster.
+Stellaris Multithreading goes after something other Stellaris performance mods don't try: moving the game's work off
+the main thread and onto your other CPU cores. The daily passes the engine already runs in parallel now use every
+thread you have and share out their work more evenly. Strike craft, carrier hangars, research options, ship designs
+and megastructure site searches are worked out on the other cores, and saves are written on several threads at once.
 
-It's a DLL that loads with the game and leaves your game files, mods and saves alone.
+On top of that, it cuts the cost of the work that stays on the main thread. Lookups get faster, AI empires re-plan
+only when they need to, and the UI stops redrawing what you can't see.
 
-Single player only. Windows, Steam, Stellaris 4.6.0 and 4.6.1.
+The late game runs up to 2.3x faster, measured on the same save with 52 mods. Earlier on it's about 1.3x, rising to
+1.5x by the mid-game, and a century of game time takes a third less. [Evidence](#evidence) has the charts.
+
+There are no script changes. It's an engine injection, a DLL that loads with the game, so it doesn't touch your game
+files, your saves or any mod, and it works with all of them.
+
+The one catch is multiplayer, which is impossible with it. Multiplayer keeps everyone in step by having each player's
+game do exactly the same calculations. This mod changes what runs and when, so players would go out of sync every
+tick. It switches itself off in multiplayer until you restart.
+
+Windows, Steam, Stellaris 4.6.0 and 4.6.1.
 
 ## Supported versions
+
+It works with all mods. What it needs is a game build it knows.
 
 | Release | Stellaris | Store, platform | `stellaris.exe` SHA-256 | Verified |
 |---|---|---|---|---|
 | 1.0 | 4.6.1 (Corona Borealis, checksum 419c) | Steam, Windows | `9b78ebc2…948c8f` | by us |
 | 1.0 | 4.6.0 (checksum 3d1a) | Steam, Windows | `6b23d65a…f0971c` | by us |
 
-It only works on these builds. On any other build it looks for the engine code it changes, and if one piece is
-different, it switches itself off and warns you at launch. It never runs half on.
+Every Stellaris patch is a new compile of the game, with a new `stellaris.exe` and a new hash, and the engine code
+this mod changes usually moves or changes with it. So the mod only runs on builds it knows. On any other build it
+looks for every piece of engine code it changes, and if one is different, it switches itself off and warns you at
+launch. It never runs half on.
 
-We haven't tested the GOG, Microsoft Store or Game Pass builds. Reports and ports are welcome. A build we can't get
-is listed as *verified by contributor* ([how we accept a port](CONTRIBUTING.md#how-we-accept-a-port)).
+We want to support as many builds as we can, and that's what ports are for. We haven't tested the GOG, Microsoft
+Store or Game Pass builds. A build we can't get is listed as *verified by contributor*
+([how we accept a port](CONTRIBUTING.md#how-we-accept-a-port)).
 
 ### Not on the list? Port it
 
@@ -34,16 +51,40 @@ gets to play.
   [Unsupported Stellaris version](https://github.com/VFacure/Stellaris-Multithreading/issues/new?template=unsupported_version.yml)
   issue with `stellaris_mt_start.txt` from your Stellaris folder.
 
-## What it does
+## Evidence
 
-Strike craft, idle ships, fleet auras, research, ship designs, megastructure placement and saving run on your other
-cores. AI empires plan weekly on their own day, or daily while a war reaches them, and idle AI fleets sleep. Your
-own empire still runs every day. It also speeds up busy engine routines, lightens the UI at top speed, and fixes a
-few AI and engine bugs.
+Every run here is a small galaxy (400 stars) with 10 AI empires, in observer mode at the fastest speed, on one PC
+(Intel i7-7700, 4 cores). Each chart lists its runs' setup underneath.
 
-Every feature runs or none do. In multiplayer it switches itself off until you restart. [FEATURES.md](FEATURES.md) has
-the full list, and the [player's guide](docs/RELEASE_README.md#known-differences) covers the few things that play
-differently, like a fleet ceiling at 4,000 naval capacity.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/speed-by-year-dark.png">
+  <img alt="Real time per game year from 2200 to 2400 for an unmodded game, a game with 63 mods, and a modded game with Stellaris Multithreading" src="docs/img/speed-by-year-light.png">
+</picture>
+
+Real time per game year over a whole game. Each run is its own random galaxy, so read the yearly gap as a rough
+guide. The two dots at 2368 are the same save, run both ways.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/late-game-bench-dark.png">
+  <img alt="One game year on the same 2368 save: 4 min 5 s with 52 mods, 1 min 48 s with Stellaris Multithreading added, 2.28x faster" src="docs/img/late-game-bench-light.png">
+</picture>
+
+That 2368 save, one game year each way: 681.5 ms a game day without the mod, 299.2 with it. This is the
+like-for-like result.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/century-time-dark.png">
+  <img alt="Real time to play 2200 to 2300: 1 h 19 min unmodded, 2 h 28 min with 63 mods, 1 h 40 min modded with Stellaris Multithreading" src="docs/img/century-time-light.png">
+</picture>
+
+A century, 2200 to 2300. The mod takes 48 minutes off the modded game.
+
+- With the mod against without it, by period: 1.31x for 2201-2224, 1.35x for 2225-2249, 1.48x for 2250-2274 and
+  1.57x for 2275-2295.
+- It wins back most of what a big playset costs. A heavily modded late game is still slower than an unmodded one,
+  though.
+
+[tools/make_evidence_charts.py](tools/make_evidence_charts.py) draws the charts.
 
 ## Install
 
@@ -69,6 +110,95 @@ attach `stellaris_mt.log` and `stellaris_mt_start.txt` from your Stellaris folde
 ## Building
 
 [docs/README.md](docs/README.md) covers building, testing and the design notes.
+
+## What it does
+
+These all run together, or none do, and there's no settings file. [FEATURES.md](FEATURES.md) explains each one and
+names its test. The [player's guide](docs/RELEASE_README.md#known-differences) covers the few that play differently,
+like the fleet ceiling.
+
+- Parallel passes use every hardware thread
+- Parallel passes hand out smaller pieces of work
+- Ship updates split one fleet per chunk
+- Economy pass through a tunable wrapper
+- Strike craft top speeds on worker threads
+- Carrier hangar refills on worker threads
+- Research option checks on worker threads
+- Ship designer weights on worker threads
+- Megastructure site scores on worker threads
+- System view planet icons on worker threads
+- Saves written on several threads
+- Worker threads write results in place
+- Faster task context lookup
+- AI empires plan weekly, each on its own day
+- AI at war plans daily only while the war reaches it
+- AI that hasn't met a player plans monthly
+- AI weighs decisions only on planning days
+- AI monthly and yearly pulses spread out
+- AI colonies reshuffle jobs weekly
+- AI research speed updated weekly at peace
+- AI modifiers rebuilt at most once a day
+- Idle AI ships update weekly
+- AI ships at peace recompute repairs weekly
+- AI fleet paths cached for the day
+- AI fleet paths kept until something changes
+- AI threat sums kept for a day
+- AI game rule checks cached per update
+- AI scripted weights cached per update
+- AI scripted triggers cached per update
+- AI megastructure cost checks once per type
+- Idle strike craft skip their update
+- Ships out of combat skip the experience update
+- Ships without hangars skip an idle step
+- Fleets with unchanged auras skip the update
+- Lighter combat map lookups
+- No empty combat entries for fleets out of combat
+- Ships in combat read the combat list in place
+- Ship upkeep reuses repeated results
+- Upkeep remembers logistics answers
+- Memory read-ahead in the strike craft loop
+- Memory read-ahead in the daily ship update
+- Memory read-ahead in two fleet loops
+- Memory read-ahead in the engagement and ship loops
+- Faster strike craft turning math
+- Faster square roots in ship movement
+- Map capped at 10 frames a second while unpaused
+- A day in 2 frames at top speed, not 5
+- Off-screen systems skipped in the galaxy view
+- Tooltips rebuilt only when something changes
+- Fleet power display reused for a second
+- Fleet upgrade cost reused for a second
+- Fleet manager reinforces at most once a second
+- Cursor move check reused for half a second
+- Cursor travel time kept for 250 ms
+- Fleet route lines kept for 250 ms
+- Textures preloaded in the background at start-up
+- mimalloc memory allocator
+- Faster byte comparison
+- Faster string comparison
+- Flag checks eight at a time
+- Modifier lookups four at a time
+- Faster common modifier lookup
+- Planets, pops and ships refreshed only on change
+- Colony modifiers settled once a month
+- Faster resource scaling math
+- Faster sine and cosine
+- Faster save writing
+- Faster number writing in saves
+- Three update defines raised, unless a mod changed them
+- Engine work that repeats uselessly capped per day
+- Crash guard for broken id sets
+- Resource amounts no longer overflow
+- AI war distance penalty fixed
+- AI retries failed surveys monthly, not yearly
+- Idle colony ships no longer stop the AI building more
+- Idle construction ships look farther for work
+- AI no longer underrates hostile bosses
+- Opportunist AI counts its target's other wars
+- AI drops war plans the rules forbid
+- AI build plans last the month
+- AI build pass skips what it can't order
+- No new warships past 4,000 naval capacity
 
 ## Credits
 
