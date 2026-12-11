@@ -1,33 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="362" viewBox="0 0 880 362" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
-<title>Real time to play a century, 2200 to 2300</title>
-<desc>Bars of the real time 2200 to 2300 took unmodded, modded, and modded with Stellaris Multithreading.</desc>
-<rect width="880" height="362" fill="#0d1117"/>
-<text x="24.0" y="34.0" font-size="19" font-weight="600" fill="#e6edf3" text-anchor="start">Real time to play a century, 2200 to 2300</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="396" viewBox="0 0 880 396" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
+<title>Real time for the years both setups were timed</title>
+<desc>Bars of the real time 2200 to 2300 took a modded game without and with Stellaris Multithreading, and 2350 to 2400 an unmodded game without and with early development builds.</desc>
+<rect width="880" height="396" fill="#0d1117"/>
+<text x="24.0" y="34.0" font-size="19" font-weight="600" fill="#e6edf3" text-anchor="start">Real time for the years both setups were timed</text>
 <text x="24.0" y="57.0" font-size="12.5" font-weight="400" fill="#9198a1" text-anchor="start">Small galaxy (400 stars), 10 AI empires, Admiral, observer mode, fastest speed, one PC (Intel i7-7700, 4 cores).</text>
-<line x1="300.0" y1="82.0" x2="300.0" y2="218.0" stroke="#3d444d" stroke-width="1"/>
-<text x="300.0" y="76.0" font-size="11.5" font-weight="400" fill="#9198a1" text-anchor="middle">0</text>
-<line x1="453.3" y1="82.0" x2="453.3" y2="218.0" stroke="#21262d" stroke-width="1"/>
-<text x="453.3" y="76.0" font-size="11.5" font-weight="400" fill="#9198a1" text-anchor="middle">1 h</text>
-<line x1="606.7" y1="82.0" x2="606.7" y2="218.0" stroke="#21262d" stroke-width="1"/>
-<text x="606.7" y="76.0" font-size="11.5" font-weight="400" fill="#9198a1" text-anchor="middle">2 h</text>
-<line x1="760.0" y1="82.0" x2="760.0" y2="218.0" stroke="#21262d" stroke-width="1"/>
-<text x="760.0" y="76.0" font-size="11.5" font-weight="400" fill="#9198a1" text-anchor="middle">3 h</text>
-<text x="288.0" y="113.0" font-size="12.5" font-weight="400" fill="#e6edf3" text-anchor="end">Unmodded (1 mod)</text>
-<rect x="300.0" y="96.0" width="163.4" height="24.0" fill="#00a888"/>
-<path d="M465.4,96.0 H498.5 A4.0,4.0 0 0 1 502.5,100.0 V116.0 A4.0,4.0 0 0 1 498.5,120.0 H465.4 Z" fill="#07554a"/>
-<text x="510.5" y="113.0" font-size="13" font-weight="600" fill="#e6edf3" text-anchor="start">1 h 19 min</text>
-<text x="288.0" y="157.0" font-size="12.5" font-weight="400" fill="#e6edf3" text-anchor="end">Modded (63 mods)</text>
-<rect x="300.0" y="140.0" width="377.0" height="24.0" fill="#e76624"/>
-<path d="M679.0,140.0 H680.0 A1.0,1.0 0 0 1 681.0,141.0 V163.0 A1.0,1.0 0 0 1 680.0,164.0 H679.0 Z" fill="#6f371d"/>
-<text x="686.3" y="157.0" font-size="13" font-weight="600" fill="#e6edf3" text-anchor="start">2 h 28 min</text>
-<text x="288.0" y="201.0" font-size="12.5" font-weight="400" fill="#e6edf3" text-anchor="end">Modded + Stellaris Multithreading 1.0</text>
-<rect x="300.0" y="184.0" width="240.0" height="24.0" fill="#338ced"/>
-<path d="M542.0,184.0 H550.8 A4.0,4.0 0 0 1 554.8,188.0 V204.0 A4.0,4.0 0 0 1 550.8,208.0 H542.0 Z" fill="#1e4877"/>
-<text x="562.8" y="201.0" font-size="13" font-weight="600" fill="#e6edf3" text-anchor="start">1 h 40 min</text>
-<text x="24.0" y="244.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">Each bar adds up every game year's real time. Its pale end: years that run did not time, estimated. Unmodded 2200 to</text>
-<text x="24.0" y="259.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">2225.10: the run's rounded total (2 h 15 min to 2352) minus the timed stretches; modded 2200 and with the mod 2200 at their</text>
-<text x="24.0" y="274.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">2201 rate; with the mod 2296 to 2299 at its 2291-2295 mean. Unmodded 2225 to 2300: 25-year averages from its history saves.</text>
-<text x="24.0" y="304.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">Unmodded: one mod (VF's Buildings), Stellaris 4.6.0, timed 2200 to 2402. Modded: 63 mods, 4.6.1, timed 2201 to 2368.</text>
-<text x="24.0" y="319.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">With the mod: 1.0 on the same playset without its 11 visual-only mods (52 mods), 4.6.1, timed 2200 to 2296.</text>
-<text x="24.0" y="334.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">Each run is its own random galaxy.</text>
+<text x="300.0" y="92.0" font-size="11.5" font-weight="400" fill="#9198a1" text-anchor="middle">0</text>
+<line x1="300.0" y1="122.0" x2="300.0" y2="194.0" stroke="#3d444d" stroke-width="1"/>
+<line x1="300.0" y1="232.0" x2="300.0" y2="304.0" stroke="#3d444d" stroke-width="1"/>
+<text x="453.3" y="92.0" font-size="11.5" font-weight="400" fill="#9198a1" text-anchor="middle">1 h</text>
+<line x1="453.3" y1="122.0" x2="453.3" y2="194.0" stroke="#21262d" stroke-width="1"/>
+<line x1="453.3" y1="232.0" x2="453.3" y2="304.0" stroke="#21262d" stroke-width="1"/>
+<text x="606.7" y="92.0" font-size="11.5" font-weight="400" fill="#9198a1" text-anchor="middle">2 h</text>
+<line x1="606.7" y1="122.0" x2="606.7" y2="194.0" stroke="#21262d" stroke-width="1"/>
+<line x1="606.7" y1="232.0" x2="606.7" y2="304.0" stroke="#21262d" stroke-width="1"/>
+<text x="760.0" y="92.0" font-size="11.5" font-weight="400" fill="#9198a1" text-anchor="middle">3 h</text>
+<line x1="760.0" y1="122.0" x2="760.0" y2="194.0" stroke="#21262d" stroke-width="1"/>
+<line x1="760.0" y1="232.0" x2="760.0" y2="304.0" stroke="#21262d" stroke-width="1"/>
+<text x="24.0" y="114.0" font-size="13" font-weight="600" fill="#e6edf3" text-anchor="start">Modded game, a century: 2200 to 2300</text>
+<text x="288.0" y="144.0" font-size="12.5" font-weight="400" fill="#e6edf3" text-anchor="end">Without the mod</text>
+<path d="M300.0,128.0 H669.3 A4.0,4.0 0 0 1 673.3,132.0 V146.0 A4.0,4.0 0 0 1 669.3,150.0 H300.0 Z" fill="#e76624"/>
+<text x="681.3" y="144.0" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="start">2 h 26 min</text>
+<text x="288.0" y="182.0" font-size="12.5" font-weight="400" fill="#e6edf3" text-anchor="end">With Stellaris Multithreading 1.0</text>
+<path d="M300.0,166.0 H550.4 A4.0,4.0 0 0 1 554.4,170.0 V184.0 A4.0,4.0 0 0 1 550.4,188.0 H300.0 Z" fill="#338ced"/>
+<text x="562.4" y="182.0" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="start">1 h 40 min  (1.47x faster)</text>
+<text x="24.0" y="224.0" font-size="13" font-weight="600" fill="#e6edf3" text-anchor="start">Unmodded game, 2350 to 2400: the only years timed both ways</text>
+<text x="288.0" y="254.0" font-size="12.5" font-weight="400" fill="#e6edf3" text-anchor="end">Without the mod</text>
+<path d="M300.0,238.0 H445.3 A4.0,4.0 0 0 1 449.3,242.0 V256.0 A4.0,4.0 0 0 1 445.3,260.0 H300.0 Z" fill="#00a888"/>
+<text x="457.3" y="254.0" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="start">58 min</text>
+<text x="288.0" y="292.0" font-size="12.5" font-weight="400" fill="#e6edf3" text-anchor="end">With early development builds</text>
+<path d="M300.0,276.0 H416.9 A4.0,4.0 0 0 1 420.9,280.0 V294.0 A4.0,4.0 0 0 1 416.9,298.0 H300.0 Z" fill="#d28e05"/>
+<text x="428.9" y="292.0" font-size="12.5" font-weight="600" fill="#e6edf3" text-anchor="start">47 min  (1.23x faster)</text>
+<text x="24.0" y="336.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">Each bar adds up that setup's 5-year averages from the first chart over the years named; a step's average stands in for any of its</text>
+<text x="24.0" y="351.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">days a run did not time. In the modded century every year was timed by at least one run. The early development builds have fewer</text>
+<text x="24.0" y="366.0" font-size="11" font-weight="400" fill="#9198a1" text-anchor="start">of 1.0's changes; 1.0 itself has not been timed on an unmodded game.</text>
 </svg>

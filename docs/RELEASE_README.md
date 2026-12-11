@@ -2,7 +2,7 @@
 
 A performance mod for single-player Stellaris. It makes the late game run faster by spreading the engine's daily work
 across your CPU cores, having the AI re-plan less often, and skipping UI work you can't see. It doesn't touch your game
-files, mods or saves. Everything happens in memory while the game runs.
+files or mods. Everything happens in memory while the game runs.
 
 This is version 1.0. There are no settings: every feature runs, or none do.
 
@@ -134,8 +134,7 @@ These are part of this release and can't be turned off.
 
 ## Safety
 
-- It never changes the game's files, your mods, your saves or your settings. Saves come out exactly as the game writes
-  them.
+- It never changes the game's files, your mods or your settings.
 - Before it patches anything, each feature checks that the engine code is exactly the code we reviewed and tested. If
   one check fails, or one feature can't start, nothing runs.
 - Work moved to other cores is checked against the engine's own result. On the first passes, and on one in 64 after
@@ -151,7 +150,7 @@ These are part of this release and can't be turned off.
 
 - More work on more cores. The engine's parallel work uses every thread, and strike craft, idle ships, fleet auras,
   research options, ship designs and megastructure placement are worked out on the other cores. Saves are written in
-  parallel and come out identical.
+  parallel.
 - Less AI busywork. Each AI empire plans once a week, on its own day, instead of daily. It goes back to daily while a
   war reaches it, and plans monthly until it meets a human. Idle AI fleets sleep, and some AI answers are kept for the
   day. Your own empire is computed every day.

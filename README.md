@@ -8,10 +8,10 @@ and megastructure site searches are worked out on the other cores, and saves are
 On top of that, it cuts the cost of the work that stays on the main thread. Lookups get faster, AI empires re-plan
 only when they need to, and the UI stops redrawing what you can't see.
 
-In our tests, that resulted in a range of 1.3x faster game speeds in early game up to 2.5x on late game! [Evidence](#evidence) can be found here.
+In our tests, that resulted in a range of 1.3x faster game speeds in early game up to 2.3x on late game! [Evidence](#evidence) can be found here.
 
 There are no script changes. It's an engine injection, a DLL that loads with the game, so it doesn't touch your game
-files, your saves or any mod, and it works with all of them.
+files or any mod, and it works with all of them.
 
 The one catch is multiplayer, which is impossible with it. Multiplayer keeps everyone in step by having each player's
 game do exactly the same calculations. This mod changes what runs and when, so players would go out of sync every
@@ -57,33 +57,36 @@ Every run here is a small galaxy (400 stars) with 10 AI empires, in observer mod
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/speed-by-year-dark.png">
-  <img alt="Real time per game year from 2200 to 2400 for an unmodded game, a game with 63 mods, and a modded game with Stellaris Multithreading" src="docs/img/speed-by-year-light.png">
+  <img alt="Real time per game year from 2200 to 2400, averaged over every timed run: an unmodded game and a game with 52 to 63 mods, each without and with the mod" src="docs/img/speed-by-year-light.png">
 </picture>
 
-Real time per game year over a whole game. Each run is its own random galaxy, so read the yearly gap as a rough
-guide. The two dots at 2368 are the same save, run both ways.
+Real time per game year, averaged over every run we timed: 27 runs across an unmodded game and a heavily modded one,
+each with and without the mod. The thin lines are the single runs. Most are different random galaxies, and those
+differ a lot, so read the gap between the lines as a guide. The same save run both ways, below, is the exact result.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/late-game-bench-dark.png">
   <img alt="One game year on the same 2368 save: 4 min 5 s with 52 mods, 1 min 48 s with Stellaris Multithreading added, 2.28x faster" src="docs/img/late-game-bench-light.png">
 </picture>
 
-That 2368 save, one game year each way: 681.5 ms a game day without the mod, 299.2 with it. This is the
-like-for-like result.
+The modded game's own 2368 save, one game year each way: 681.5 ms a game day without the mod, 299.2 with it. This is
+the like-for-like result.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/century-time-dark.png">
-  <img alt="Real time to play 2200 to 2300: 1 h 19 min unmodded, 2 h 28 min with 63 mods, 1 h 40 min modded with Stellaris Multithreading" src="docs/img/century-time-light.png">
+  <img alt="Real time for 2200 to 2300 in a modded game: 2 h 26 min without the mod, 1 h 40 min with it; for 2350 to 2400 in an unmodded game: 58 min without, 47 min with early development builds" src="docs/img/century-time-light.png">
 </picture>
 
-A century, 2200 to 2300. The mod takes 48 minutes off the modded game.
+A modded century, 2200 to 2300, takes 46 minutes less with the mod.
 
-- With the mod against without it, by period: 1.31x for 2201-2224, 1.35x for 2225-2249, 1.48x for 2250-2274 and
-  1.57x for 2275-2295.
+- Modded, with the mod against without it: 1.31x for 2200-2224, 1.35x for 2225-2249, 1.48x for 2250-2274, 1.59x for
+  2275-2299, and 2.2x at 2365-2369.
+- Unmodded: we haven't timed 1.0 on an unmodded game yet. Early development builds, with fewer of its changes, ran
+  one 1.2x to 1.5x faster on the same saves.
 - It wins back most of what a big playset costs. A heavily modded late game is still slower than an unmodded one,
   though.
 
-[tools/make_evidence_charts.py](tools/make_evidence_charts.py) draws the charts.
+[tools/make_evidence_charts.py](tools/make_evidence_charts.py) draws the charts from the timing files.
 
 ## Install
 
