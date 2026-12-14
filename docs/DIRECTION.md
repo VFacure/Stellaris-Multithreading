@@ -22,9 +22,14 @@ off the main thread are in [docs/dev/PLAN.md](dev/PLAN.md).
 - Never fall below the best result already reached. Going back to an older build is not an answer.
 - Two things matter more than speed:
   1. Difficulty. The AI keeps a strong military and a strong economy. Every change to the simulation must leave the
-     AI's economy, pops, fleets and wars unchanged within noise.
+     AI's economy, pops, fleets and wars unchanged within noise. Every run records the AI-health figures (economy,
+     pops, planets and systems, wars and diplomacy, fleet sizes and ship classes, battle outcomes) and compares them
+     with the vanilla run; the checklist and tools are in `research/private/night_2026-12-04/AI_HEALTH_KPIS.md`.
+     Slightly fewer alliance breakups and somewhat smaller fleets are an acceptable price for the speed.
   2. The player's experience. No stutter, smooth play. The known pains are hitches when selecting fleets, when fleets
-     come into view, and when switching between the system, planet and galaxy views.
+     come into view (or clicking any fleet in the outliner), when switching between the system, planet and galaxy
+     views (worst from planet to galaxy), and when clicking a planet from inside the system view. A hitch of about
+     10 seconds at a yearly or big event is acceptable. What the player sees is never made to look worse for speed.
 
 ## The finish line for 1.0 (2026-12-05)
 
