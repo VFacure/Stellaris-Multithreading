@@ -13,7 +13,12 @@ file. The report proves each step from the instructions:
   open    call F with rcx = the path's characters, edx = 0; the result is stored at holder + 0
   length  io = [[holder]] ; call [io + 0x30] with rcx = io                     (io->length(io), the PhysFS layout)
   read    mov rcx, [rax] after rax = [holder]; rdx = buffer; r8d = length; call R
-  close   lea rcx, holder ; call C, the last call before the epilogue
+  close   lea rcx, holder ; call C: the one direct call that takes the holder alone (the last call on 4.6.0 and 4.6.1)
+
+On 4.6.0 and 4.6.1 the size check's length and the read's length and read are all in the texture load. 4.6.2 moved the
+read's part into a helper, `mov rdx, buffer ; lea rcx, holder ; call H`: H keeps the holder and the buffer, asks the
+length the same way ([[holder]], [io + 0x30]), sizes the buffer, then reads with rax = [holder], rcx = [rax],
+rdx = the buffer's data (+8), r8d = the length, call R. Either way R is read(io, data, length).
   holder  [holder + 8] = 0 (dword), [holder + 0x28] = 0, [holder + 0x30] = 0xf, byte [holder + 0x18] = 0: an engine
           string after the file handle, which C frees only when its capacity is 16 or more
 
@@ -22,6 +27,7 @@ and that the fifth argument is read from the caller's stack (the routine takes e
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 
 from binary_query import Binary
@@ -59,6 +65,31 @@ def rbp_slot(op):
     return int(rest, 16) if rest else 0
 
 
+def read_through_helper(binary, helper):
+    """4.6.2's read helper (holder, buffer): it keeps both, asks io->length through [[holder]] as the texture load does,
+    and reads with rax = [holder], rcx = [rax], rdx = the buffer's data, r8d = the length. Returns the read routine."""
+    span = binary.enclosing(helper)
+    if not span or span[0] != helper:
+        raise SystemExit('read helper: not a routine start')
+    code = list(binary.cs.disasm(binary.read(helper, span[1] - helper), helper))
+    t = [text(x) for x in code]
+    kept = lambda source: next((x.split(', ')[0][4:] for x in t[:12] if re.fullmatch(rf'mov r\w+, {source}', x)), None)
+    holder, buffer = kept('rcx'), kept('rdx')
+    if holder is None or buffer is None:
+        raise SystemExit('read helper: the holder and the buffer are not kept')
+    chain = ['mov rax, qword ptr [rcx]', 'mov r8, qword ptr [rax]', 'mov rcx, qword ptr [r8]',
+             'mov rax, qword ptr [rcx + 0x30]', 'call rax']
+    at = next((j for j in range(len(t)) if [x for x in t[j:j + 7] if x in chain] == chain), None)
+    if at is None or any(re.fullmatch(r'(mov|lea) rcx, .*', x) for x in t[:at]):
+        raise SystemExit('read helper: the length is not asked through [[holder]] with the entry rcx')
+    reads = [j for j in range(at + 7, len(code)) if code[j].mnemonic == 'call' and code[j].op_str.startswith('0x')
+             and t[j - 1] == 'mov rcx, qword ptr [rax]' and f'mov rax, qword ptr [{holder}]' in t[j - 4:j - 1]
+             and f'mov rdx, qword ptr [{buffer} + 8]' in t[j - 4:j - 1] and any(x.startswith('mov r8d, ') for x in t[j - 4:j - 1])]
+    if len(reads) != 1:
+        raise SystemExit(f'read helper: {len(reads)} reads through the holder into the buffer (expected 1)')
+    return int(code[reads[0]].op_str, 16)
+
+
 def discover(binary):
     load = find_texture_load(binary)
     size = routine_size(binary, load)
@@ -93,20 +124,30 @@ def discover(binary):
     second = [f'mov rax, qword ptr {slot}', 'mov rcx, qword ptr [rax]', 'mov rcx, qword ptr [rcx]',
               'mov rax, qword ptr [rcx + 0x30]', 'call rax']
     lengths = [j for j in range(len(code) - 5) if t[j:j + 4] == first or t[j:j + 5] == second]
-    if len(lengths) != 2:
+    helper = None
+    if len(lengths) == 2:
+        # 4.6.0, 4.6.1: read: `mov rax, [holder] ; ... ; mov rcx, [rax] ; call READ` after the second length
+        reads = [j for j in range(lengths[1], len(code)) if code[j].mnemonic == 'call' and t[j - 1] == 'mov rcx, qword ptr [rax]'
+                 and t[j - 4] == f'mov rax, qword ptr {slot}']
+        if not reads:
+            raise SystemExit('texture load: no read through the holder')
+        read_rva = int(code[reads[0]].op_str, 16)
+    elif len(lengths) == 1:
+        # 4.6.2: after the size check, `mov rdx, buffer ; lea rcx, [holder] ; call HELPER`, which reads.
+        helpers = [j for j in range(lengths[0], len(code)) if code[j].mnemonic == 'call' and code[j].op_str.startswith('0x')
+                   and t[j - 1] == f'lea rcx, {slot}' and re.fullmatch(r'mov rdx, r\w+', t[j - 2])]
+        if len(helpers) != 1:
+            raise SystemExit(f'texture load: {len(helpers)} read helpers given the holder and a buffer (expected 1)')
+        helper = int(code[helpers[0]].op_str, 16)
+        read_rva = read_through_helper(binary, helper)
+    else:
         raise SystemExit(f'texture load: {len(lengths)} length calls through the holder (expected the size check and the read)')
-    # read: `mov rax, [holder] ; ... ; mov rcx, [rax] ; call READ` after the second length
-    reads = [j for j in range(lengths[1], len(code)) if code[j].mnemonic == 'call' and t[j - 1] == 'mov rcx, qword ptr [rax]'
-             and t[j - 4] == f'mov rax, qword ptr {slot}']
-    if not reads:
-        raise SystemExit('texture load: no read through the holder')
-    read_rva = int(code[reads[0]].op_str, 16)
-    # close: the last direct call, `lea rcx, [holder] ; call CLOSE`
-    calls = [j for j in range(len(code)) if code[j].mnemonic == 'call' and code[j].op_str.startswith('0x')]
-    last = calls[-1]
-    if t[last - 1] != f'lea rcx, {slot}':
-        raise SystemExit('texture load: the last call does not close the holder')
-    close_rva = int(code[last].op_str, 16)
+    # close: the one direct callee given the holder alone, `lea rcx, [holder] ; call CLOSE`
+    closes = {int(code[j].op_str, 16) for j in range(1, len(code)) if code[j].mnemonic == 'call'
+              and code[j].op_str.startswith('0x') and t[j - 1] == f'lea rcx, {slot}'} - {helper}
+    if len(closes) != 1:
+        raise SystemExit(f'texture load: {len(closes)} routines are given the holder alone (expected the close)')
+    close_rva = closes.pop()
     # the holder's string: zeroed at +8, +0x10..+0x1f, +0x28; capacity 0xf at +0x30; byte 0 at +0x18
     def number(v):  # capstone prints displacements below 10 in decimal
         return str(v) if v < 10 else hex(v)

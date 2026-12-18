@@ -23,6 +23,7 @@
 #include <thread>
 #include <vector>
 #include "ported.hpp"
+#include "engine_layout.hpp"
 
 static void check(bool ok, const char* message) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(1); }
@@ -38,7 +39,8 @@ constexpr int country_count = 24, fleet_count = 160, ship_count = 640, days = 42
 constexpr std::size_t ship_size = 0x1400, fleet_size = 0x900, country_size = 0x3700;
 // Fields the engine routines read outside the reviewed layout (evidence: the disassembly in research/Fleet Performance.md).
 constexpr std::size_t ship_alive_vtable = 0x40, ship_design_iface = 0x518, ship_component = 0xa44, ship_exp = 0xea8,
-                      country_rules = 0x2ee8, rules_flags = 0x80, component_flags = 0x100;
+                      rules_flags = 0x80, component_flags = 0x100;
+const std::size_t country_rules = country_field(0x2ee8);
 const std::uint64_t rva_game_state = P(0x3340908), rva_null_country = P(0x333ee98);
 const std::uint64_t rva_exp_veteran = P(0x337d480), rva_exp_experienced = P(0x337d488), rva_exp_elite = P(0x337d490);
 
@@ -335,7 +337,7 @@ int main(int argc, char** argv) {
 
     // Shared engine objects.
     put<std::uint32_t>(rules + rules_flags, 1u << 27);
-    alive_vtable[0x318 / 8] = reinterpret_cast<void*>(&stub_alive_check);
+    alive_vtable[object_slot(0x318) / 8] = reinterpret_cast<void*>(&stub_alive_check);
     design_vtable[0x10 / 8] = reinterpret_cast<void*>(&stub_design);
     put<void*>(design + 0x20, design_entries);
     put<std::int32_t>(design + 0x2c, 2);

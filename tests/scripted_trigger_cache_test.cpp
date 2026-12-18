@@ -16,6 +16,7 @@
 #include "relocated_routine.hpp"
 #include "scripted_trigger_cache.hpp"
 #include "smt_api.hpp"
+#include "engine_layout.hpp"
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
@@ -64,8 +65,10 @@ static const smt::AiWeightLayout* scope_layout = nullptr;
 constexpr std::size_t site_instance = 0xd0, site_operator = 0x78, site_expected = 0xe0, site_variant = 0xe8, site_size = 0x100;
 constexpr std::size_t instance_slot = 0x10, instance_value = 0x80, value_slot = 0xd0;
 // The country AI update's fields (as in ai_update_caches_test).
-constexpr std::size_t ai_active = 0x378, ai_enabled = 0x379, country_owner = 0x2ee8, owner_flags = 0xc4, country_slot = 0x38;
-constexpr std::size_t scope_size = 0x200, ai_size = 0x600, country_size = 0x3600;
+constexpr std::size_t ai_active = 0x378, ai_enabled = 0x379, owner_flags = 0xc4, country_slot = 0x38;
+const std::size_t country_owner = country_field(0x2ee8);
+// The country stand-in holds every field the update reads on each build (human players at +0x361c on 4.6.2).
+constexpr std::size_t scope_size = 0x200, ai_size = 0x600, country_size = 0x3700;
 // The variant's three paths: 0 a compared value, 1 yes or no, anything else the instance's own answer.
 enum Path : std::uint8_t { value_path = 0, bool_path = 1, own_path = 2 };
 // The compare operators the value path knows, and one it does not (answers false).

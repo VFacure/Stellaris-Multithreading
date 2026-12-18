@@ -76,10 +76,18 @@ def kernel_size(binary, rva, trim_tables=False):
     if not trim_tables:
         return size
     # A routine that ends in switch tables: when the whole run does not decode as instructions, the routine is its code,
-    # up to the first table its own instructions index (image-relative `[base + index*4 + table]`). A run that decodes
-    # whole is kept as it is, so earlier builds' sizes do not change.
-    decoded = sum(ins.size for ins in binary.cs.disasm(binary.read(rva, size), rva))
-    if decoded != size:
+    # up to the first table its own instructions index (image-relative `[base + index*4 + table]`). A run whose table
+    # bytes happen to decode is cut the same way when one of its own branches lands inside an instruction (4.6.2: a
+    # routine whose next unwind entry follows its tables with no padding, so the run takes in the next routine too).
+    # A run that decodes whole with every branch on an instruction is kept as it is, so earlier builds' sizes do not
+    # change.
+    listing = list(binary.cs.disasm(binary.read(rva, size), rva))
+    decoded = sum(ins.size for ins in listing)
+    starts = {ins.address for ins in listing}
+    misaligned = any((ins.mnemonic == 'call' or ins.mnemonic.startswith('j')) and ins.operands and
+                     ins.operands[0].type == capstone.CS_OP_IMM and rva <= ins.operands[0].imm < end and
+                     ins.operands[0].imm not in starts for ins in listing)
+    if decoded != size or misaligned:
         tables = sorted({t for t in switch_tables(binary, rva, size) if rva < t < end})
         if tables:
             size = tables[0] - rva

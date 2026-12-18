@@ -52,11 +52,17 @@ SECTION = 'mega_scores'
 NOTE = ('The megastructure placement search (search), the routine that scores one system (score_system), the three '
         'routines it asks (is_possible, can_queue, ai_weight), the run the fork hook replaces and where it resumes, the '
         'three direct calls the serve redirects, and the script profiler\'s flag. Proven by tools/mega_scores.py.')
-# The routines' instructions, globals and callees named by order (normalized); the same on 4.6.0 and 4.6.1.
+# The routines' instructions, globals and callees named by order (normalized). Each is the same on every build
+# except CanQueue, which is one of REVIEWED_QUEUE_SHAPES.
 REVIEWED_SEARCH_SHAPE = 'a958f6c30de91506'
 REVIEWED_SCORE_SHAPE = 'b4baa440279bdb39'
 REVIEWED_POSSIBLE_SHAPE = 'b0b4c6daf57dbd77'
-REVIEWED_QUEUE_SHAPE = 'e50cdfde7d399aed'
+REVIEWED_QUEUE_SHAPES = (
+    'e50cdfde7d399aed',     # 4.6.0, 4.6.1
+    # 4.6.2: the same instructions; the country grew 0x40 bytes, so its two reads of the country's lists (+0x52,
+    # +0x59) are 0x40 higher. No reviewed line names them.
+    '99e0f832b60de4bb',
+)
 REVIEWED_WEIGHT_SHAPE = '2958f29b1efdde17'
 FORK_RUN = (0x23f, 7)
 FORK_RESUME, LOOP_HEAD, LOOP_STEP, LOOP_CALL = 0x246, 0x271, 0x2be, 0x2ab
@@ -155,9 +161,9 @@ def discover(binary, manifest):
     wlines, wnames, wins = normalized(binary, *spans['weight_call'])
     shapes = dict(search=shape(slines)[:16], score=shape(clines)[:16], possible=shape(plines)[:16],
                   queue=shape(qlines)[:16], weight=shape(wlines)[:16])
-    reviewed = dict(search=REVIEWED_SEARCH_SHAPE, score=REVIEWED_SCORE_SHAPE, possible=REVIEWED_POSSIBLE_SHAPE,
-                    queue=REVIEWED_QUEUE_SHAPE, weight=REVIEWED_WEIGHT_SHAPE)
-    if shapes != reviewed:
+    reviewed = dict(search=(REVIEWED_SEARCH_SHAPE,), score=(REVIEWED_SCORE_SHAPE,), possible=(REVIEWED_POSSIBLE_SHAPE,),
+                    queue=REVIEWED_QUEUE_SHAPES, weight=(REVIEWED_WEIGHT_SHAPE,))
+    if any(shapes[k] not in reviewed[k] for k in shapes):
         raise SystemExit(f'the routines do not have the reviewed shape ({shapes}); review tools/mega_scores.py')
     by = dict(search=slines, score=clines, possible=plines, queue=qlines, weight=wlines)
     for routine, offset, expected in REVIEWED_LINES:

@@ -9,6 +9,7 @@
 #include <windows.h>
 #include "MinHook.h"
 #include "build_adapter.hpp"
+#include "engine_layout.hpp"
 #include "build_guard.hpp"
 #include "modifier_cascade_gate.hpp"
 #include "relocated_routine.hpp"
@@ -87,7 +88,8 @@ struct Model {
 static const smt::CascadeGateLayout* layout = nullptr;
 // Node fields the engine's own routines use; the gate reads none of them. They are in the fixture's instructions.
 constexpr std::size_t node_id = 0x8, node_calc = 0x48, node_dirty = 0x108, node_model = 0x1c0;
-constexpr std::size_t main_node_offset = 0x35e0, relay_node_offset = 0xa00, country_size = 0x3800;
+const std::size_t main_node_offset = country_field(0x35e0);  // the country's modifier node
+constexpr std::size_t relay_node_offset = 0xa00, country_size = 0x3800;
 constexpr std::uint32_t every_category = 0xffffffffu, some_categories = 0x4;
 
 template <class Value> static void put(unsigned char* at, Value value) { std::memcpy(at, &value, sizeof value); }

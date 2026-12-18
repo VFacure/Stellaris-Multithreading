@@ -21,6 +21,7 @@
 #include "build_adapter.hpp"
 #include "call_redirect.hpp"
 #include "daily_ship_prefetch.hpp"
+#include "engine_layout.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -444,7 +445,7 @@ int main(int argc, char** argv) {
     for (auto& s : ship_vtable) s = reinterpret_cast<void*>(&stub_trap);
     for (auto& s : part_vtable) s = reinterpret_cast<void*>(&stub_trap);
     ship_vtable[0x20 / 8] = reinterpret_cast<void*>(&stub_ship_alive);
-    part_vtable[0x318 / 8] = reinterpret_cast<void*>(&stub_part_dead);
+    part_vtable[object_slot(0x318) / 8] = reinterpret_cast<void*>(&stub_part_dead);
     ship_table = static_cast<unsigned char*>(std::calloc(1, 0x40));
     null_ship = static_cast<unsigned char*>(std::calloc(1, 0x2000));
     frame_object = static_cast<unsigned char*>(std::calloc(1, 0x1000));

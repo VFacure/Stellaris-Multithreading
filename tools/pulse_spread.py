@@ -55,6 +55,11 @@ def routine_record(binary, rva):
                 externals=[dict(kind=k, offset=hex(o), target=hex(t)) for k, o, t in externals(binary, code, start)])
 
 
+# The country's daily argument (the field CGameState::DailyUpdate hands the call after CCountry::DailyUpdate): 0x3b08 on
+# 4.6.0 and 4.6.1, 0x3b48 on 4.6.2 (the country grew by 0x40 below it).
+DAILY_ARGUMENTS = (0x3b08, 0x3b48)
+
+
 def pattern(text_rva, text, what, hexpattern, expect=1):
     tokens = hexpattern.split()
     raw, mask = bytearray(), []
@@ -187,7 +192,14 @@ def discover(binary):
         raise SystemExit('no reader of on_monthly_pulse at the loader\'s slot')
 
     # The daily site in CGameState::DailyUpdate.
-    d = pattern(text_rva, text, 'daily country loop', '48 8b cf e8 ?? ?? ?? ?? 48 8d 8f 08 3b 00 00 e8')[0]
+    # `mov rcx,rdi ; call CCountry::DailyUpdate ; lea rcx,[rdi+ARGUMENT] ; call`. The argument's offset moves with the
+    # country (DAILY_ARGUMENTS); the pattern with each reviewed offset, one hit in all.
+    hits = [h for argument in DAILY_ARGUMENTS
+            for h in pattern(text_rva, text, 'daily country loop',
+                             f'48 8b cf e8 ?? ?? ?? ?? 48 8d 8f {argument & 0xff:02x} {argument >> 8:02x} 00 00 e8', expect=None)]
+    if len(hits) != 1:
+        raise SystemExit(f'daily country loop: found {len(hits)} times (expected 1)')
+    d = hits[0]
     daily_site = d + 3 + 5 + 7
     daily_callee = rel32(binary, daily_site + 1)
     country_daily = rel32(binary, d + 4)

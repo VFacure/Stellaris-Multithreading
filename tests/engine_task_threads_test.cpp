@@ -13,11 +13,12 @@
 // pool destructor and delete; the resize routine's add (the same stand-in) and shrink. The resize routine reads the
 // group's count in the model pool and adds the difference, as in the game.
 //
-// Cases: a 4-core, 8-thread machine (the reference) grows from the engine's 3 to 7; machines without spare threads,
-// two-core machines and one-thread machines keep the engine's count (never shrunk); a launch option's count; a 32-core
-// machine capped at 31; a table of seventeen machines from 1 to 64 threads (every one of four threads or fewer keeps
-// the engine's count); a second start (the old pool destroyed by the engine, the new one grown); an injected start;
-// no pool; a count outside the slots; the activity line; the wrong group (the diagnostic line).
+// Cases: a 4-core, 8-thread machine (the reference) grows from the engine's 3 to 7; machines without spare threads and
+// one-thread machines keep the engine's count (never shrunk); a two-core, four-thread machine, kept where the engine
+// starts at least 3 workers (4.6.0, 4.6.1) and grown where it starts the cores less one (4.6.2); a launch option's
+// count; a 32-core machine capped at 31; a table of seventeen machines from 1 to 64 threads; a second start (the old
+// pool destroyed by the engine, the new one grown); an injected start; no pool; a count outside the slots; the activity
+// line; the wrong group (the diagnostic line).
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "build_adapter.hpp"
@@ -200,6 +201,20 @@ int main(int argc, char** argv) {
     check(publish_calls.size() == 2 && jumps.size() == 2 && (jumps[0] == calls[4]) != (jumps[1] == calls[4]),
           "the publish's two calls and the resize's add and shrink");
     const std::uint64_t shrink = jumps[0] == calls[4] ? jumps[1] : jumps[0];
+    // The engine's own count with no launch option, from its spawn's bytes after `cmp ebx,-1 ; jne`: the core query less
+    // one, raised first to 4 on 4.6.0 and 4.6.1 (mov ebx,4 ; cmp eax,ebx ; cmova ebx,eax ; dec ebx), not on 4.6.2
+    // (lea ebx,[rax-1]). The spawn then adds that count less 2 (none below 0) to the constructor's 2.
+    int floor_of_four = -1;
+    for (std::size_t i = 0; i + 10 <= spawn.code.size() && floor_of_four < 0; ++i) {
+        const unsigned char* c = spawn.code.data() + i;
+        if (c[0] != 0x83 || c[1] != 0xfb || c[2] != 0xff || c[3] != 0x75) continue;
+        if (c[5] == 0xbb && c[6] == 4 && c[7] == 0 && c[8] == 0 && c[9] == 0) floor_of_four = 1;
+        else if (c[5] == 0x8d && c[6] == 0x58 && c[7] == 0xff) floor_of_four = 0;
+    }
+    check(floor_of_four >= 0, "the spawn's default count is one of the two reviewed forms");
+    const auto engine_default = [&](std::uint32_t query) {
+        return static_cast<std::int32_t>((floor_of_four ? std::max<std::uint32_t>(query, 4) : query) - 1);
+    };
 
     image = static_cast<unsigned char*>(VirtualAlloc(nullptr, L->pool_global_rva + 2 * page, MEM_RESERVE, PAGE_NOACCESS));
     check(image != nullptr, "reserve the fake image");
@@ -270,11 +285,16 @@ int main(int argc, char** argv) {
           "8 cores: no resize, and the line says so");
     check(added_now() == 0, "the activity reads no worker added (NO WORK)");
 
-    // A two-core, four-thread machine: the engine starts at least 3, more than threads less one; never shrunk.
+    // A two-core, four-thread machine. 4.6.0 and 4.6.1 start at least 3, the threads less one: kept, never shrunk. 4.6.2
+    // starts 1 (the group keeps the constructor's 2), and the hook grows the group to 3.
     smt::configure_engine_task_threads(image, *L, 4);
     reset(2, 2);
-    check(start_job_system(-1) && logged == 3 && normal() == 3 && !smt::engine_task_threads_last().resized && shrinks == 0,
-          "2 cores, 4 threads: the engine's 3 kept, nothing shrunk");
+    if (floor_of_four)
+        check(start_job_system(-1) && logged == 3 && normal() == 3 && !smt::engine_task_threads_last().resized && shrinks == 0,
+              "2 cores, 4 threads: the engine's 3 kept, nothing shrunk");
+    else
+        check(start_job_system(-1) && logged == 1 && normal() == 3 && smt::engine_task_threads_last().before == 2 &&
+              smt::engine_task_threads_last().resized && shrinks == 0, "2 cores, 4 threads: the engine's 2 grown to 3, nothing shrunk");
     smt::configure_engine_task_threads(image, *L, 1);
     reset(4, 2);
     check(start_job_system(-1) && normal() == 3 && !smt::engine_task_threads_last().resized && shrinks == 0,
@@ -298,10 +318,10 @@ int main(int argc, char** argv) {
 
     // Machines small and large. The stand-in answers the engine's core query as the engine computes it (4.6.1
     // 0x1d017e0: the larger of the physical cores and half the hardware threads). The engine's spawn starts that count
-    // less one with a floor of 4 before it subtracts, so never fewer than 3 workers; the hook grows the group to the
-    // threads less one, at most 31, and never shrinks it. On every machine of four hardware threads or fewer the
-    // engine's own count stays: the engine already runs at least as many workers as there are spare threads, so the
-    // feature changes nothing there.
+    // less one (raised first to 4 on 4.6.0 and 4.6.1, so never fewer than 3 workers there), and the group holds at least
+    // the constructor's 2; the hook grows the group to the threads less one, at most 31, and never shrinks it. Where the
+    // engine has the floor, every machine of four hardware threads or fewer keeps the engine's own count: it already
+    // runs at least as many workers as there are spare threads.
     struct Machine { std::uint32_t cores, threads; };
     const Machine machines[] = {{1, 1}, {1, 2}, {2, 2}, {2, 4}, {3, 3}, {4, 4}, {3, 6}, {6, 6}, {4, 8}, {6, 12},
                                 {8, 8}, {8, 16}, {12, 24}, {16, 16}, {16, 32}, {24, 32}, {32, 64}};
@@ -310,18 +330,19 @@ int main(int argc, char** argv) {
         smt::configure_engine_task_threads(image, *L, m.threads);
         const std::uint32_t query = std::max(m.cores, m.threads / 2);
         reset(query, 2);
-        const std::int32_t engine = static_cast<std::int32_t>(std::max<std::uint32_t>(query, 4) - 1);
+        const std::int32_t engine = engine_default(query), before = std::max(engine, 2);
         const std::int32_t target = smt::engine_task_threads_target(m.threads, L->capacity);
         char what[160];
         std::snprintf(what, sizeof what, "%u cores, %u threads: the engine's %d, the target %d", m.cores, m.threads, engine, target);
-        check(start_job_system(-1) && logged == engine && normal() == std::max(engine, target) && shrinks == 0, what);
+        check(start_job_system(-1) && logged == engine && normal() == std::max(before, target) && shrinks == 0, what);
         const auto got = smt::engine_task_threads_last();
-        check(got.before == engine && got.resized == (target > engine), what);
-        if (m.threads <= 4)
+        check(got.before == before && got.resized == (target > before), what);
+        if (floor_of_four && m.threads <= 4)
             check(!got.resized && normal() == engine && contains(smt::engine_task_threads_line(), "nothing to add"), what);
         (got.resized ? grown : kept) += 1;
     }
-    check(grown == 7 && kept == 10, "the table: seven machines grown, ten kept");
+    check(floor_of_four ? grown == 7 && kept == 10 : grown == 8 && kept == 9,
+          "the table: seven machines grown and ten kept with the engine's floor, eight and nine without");
 
     // No pool published, and a count outside the slots: nothing is called.
     pool_global = nullptr;
@@ -351,8 +372,10 @@ int main(int argc, char** argv) {
 
     check(MH_DisableHook(image + L->spawn.rva) == MH_OK && MH_Uninitialize() == MH_OK, "unhook");
     std::printf("engine task threads: the engine's spawn, publish and resize over a model pool; 3 grown to 7 on 4 cores "
-                "and 8 threads, kept where nothing is spare, capped at 31, 17 machines from 1 to 64 threads (7 grown, 10 "
-                "kept, every one of 4 threads or fewer kept), a launch option, a second start, an injected start, no "
-                "pool, a count outside the slots, the wrong group; passed\n");
+                "and 8 threads, kept where nothing is spare, capped at 31, 17 machines from 1 to 64 threads (%d grown, %d "
+                "kept; %s), a launch option, a second start, an injected start, no pool, a count outside the slots, the "
+                "wrong group; passed\n", grown, kept,
+                floor_of_four ? "the engine starts at least 3, every one of 4 threads or fewer kept"
+                              : "the engine starts the cores less one, small machines grown too");
     return 0;
 }

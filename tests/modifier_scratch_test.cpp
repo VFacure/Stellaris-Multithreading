@@ -40,6 +40,9 @@ constexpr Harness harnesses[]={
     // 4.6.1: the 548-byte getter with its per-thread offsets moved 0x10 in place; every patch point is the same.
     {"be8a3e339e6bd9191ef719778d0dbab690044236406c15537b40ec71a69288b1",548,
      0x13,0x49,0x78,0x7f,0xb7,0,{0xc4,0x100,0x120},0xdc,0x13f,0x188,0x1c6,0x21f,0x10,0x1d0},
+    // 4.6.2: 4.6.1's getter with only its references moved; the same per-thread offsets and patch points.
+    {"8243ddc4b738b214b1794bd0e68c58a203b30f704b42d62774f64131af2e0bad",548,
+     0x13,0x49,0x78,0x7f,0xb7,0,{0xc4,0x100,0x120},0xdc,0x13f,0x188,0x1c6,0x21f,0x10,0x1d0},
 };
 static smt::ModifierScratchLayout layout{};
 static const Harness* harness=nullptr;

@@ -14,6 +14,7 @@
 #include "build_guard.hpp"
 #include "relocated_routine.hpp"
 #include "smt_api.hpp"
+#include "engine_layout.hpp"
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
@@ -58,8 +59,10 @@ template <class Value> static Value get(const unsigned char* at) { Value value; 
 static const smt::AiWeightLayout* scope_layout = nullptr;
 // Fields of the engine's own routines that the hooks do not read. They are in the fixture's instructions.
 constexpr std::size_t rule_trigger = 0x8, rule_evaluate_slot = 0x10;
-constexpr std::size_t ai_active = 0x378, ai_enabled = 0x379, country_owner = 0x2ee8, owner_flags = 0xc4, country_slot = 0x38;
-constexpr std::size_t scope_size = 0x200, ai_size = 0x600, country_size = 0x3600;
+constexpr std::size_t ai_active = 0x378, ai_enabled = 0x379, owner_flags = 0xc4, country_slot = 0x38;
+const std::size_t country_owner = country_field(0x2ee8);
+// The country stand-in holds every field the update reads on each build (human players at +0x361c on 4.6.2).
+constexpr std::size_t scope_size = 0x200, ai_size = 0x600, country_size = 0x3700;
 // A tooltip mode for which the evaluator builds no tooltip whatever the answer: the instructions build one for modes
 // 0 (rule fails), 1 (rule holds) and 2.
 constexpr std::uint8_t quiet_mode = 3;

@@ -15,7 +15,7 @@ Rules, checked on the executable:
 
 - The serial ship update is the routine holding the reviewed manifest's chunk (fleet_hibernate.serial_update, which
   tools/fleet_hibernate.py proves); it has one direct caller, and the routine holding that call is the daily update, of its reviewed shape
-  whose ship loop has its reviewed shape (LOOP_SHAPE: every register, offset and constant fixed; only the globals
+  whose ship loop has a reviewed shape (LOOP_SHAPES: every register, offset and constant fixed; only the globals
   and callees may differ between builds; the rest of the routine is checked by its hash alone).
 - REVIEWED_LINES are the ship loop's instructions the relay relies on: its place in rdi and count in r12, the list at
   [rbp + 0x4c0], the ship table lookup (slots at +0x18, capacity at +0x20, the object at +8 of 16-byte slots, the ship's
@@ -41,8 +41,14 @@ from combat_map_lean import root_of
 from strike_craft_speed import describe, direct_callers
 
 # The ship loop's instructions, normalized, from 0x6b before the call to 0x8b after it (the rest of the daily update
-# differs between builds; the loop does not).
-LOOP_SHAPE = '66ef1f98f23be2af7a31ed8d5b04e4c91cd1bd1fc5205bc9b5daaa5cfa0e0023'
+# differs between builds). Each reviewed loop shape, with the dead test's call in it: the part at the ship's +0x40
+# asked through its vtable. The relay never calls it; the loop's other instructions are the same on every build.
+LOOP_SHAPES = {
+    '66ef1f98f23be2af7a31ed8d5b04e4c91cd1bd1fc5205bc9b5daaa5cfa0e0023': 'call qword ptr [rax + 0x318]',  # 4.6.0, 4.6.1
+    # 4.6.2: the part's class lost two virtuals before the dead test, so its slot is 0x10 lower.
+    '75b0168e85932640f3e62fc3bdfa598b1bfc6a22a218cfc593ce7f4eb8dcca4e': 'call qword ptr [rax + 0x308]',
+}
+DEAD_TEST = 0x29a4
 LOOP_REGION = (0x2998 - 0x6b, 0x2998 + 0x8b)
 SHIP_CALL = 0x2998          # in the daily update: the ship loop's call of the ship's serial update
 SHIP_LOOP = (0x2940, 0x2a29)  # the loop's body, from its head to the instruction after its back edge
@@ -53,7 +59,7 @@ REVIEWED_LINES = (
     (0x2953, 'mov r8d, dword ptr [rax + rdi*4]'), (0x295a, 'and eax, 0xffffff'), (0x295f, 'cmp eax, dword ptr [rdx + 0x20]'),
     (0x2966, 'add rcx, rcx'), (0x2969, 'mov rax, qword ptr [rdx + 0x18]'), (0x296d, 'mov rbx, qword ptr [rax + rcx*8 + 8]'),
     (0x2977, 'cmp dword ptr [rbx + 0x18], r8d'), (0x2995, 'mov rcx, rbx'), (0x299d, 'lea rcx, [rbx + 0x40]'),
-    (0x29a4, 'call qword ptr [rax + 0x318]'), (0x2a1b, 'inc esi'), (0x2a1d, 'inc rdi'), (0x2a20, 'cmp rdi, r12'),
+    (0x2a1b, 'inc esi'), (0x2a1d, 'inc rdi'), (0x2a20, 'cmp rdi, r12'),
     (0x2a23, 'jl +0x2940'),
 )
 RDI = {x86.X86_REG_RDI, x86.X86_REG_EDI, x86.X86_REG_DI, x86.X86_REG_DIL}
@@ -74,18 +80,18 @@ def main_discovery(binary, manifest):
     day = span[0]
     lines, names, ins = reviewed(binary, day, span[1], None, 'daily update')
     region = {o - SHIP_CALL: text for o, text in lines.items() if LOOP_REGION[0] <= o <= LOOP_REGION[1]}
-    if shape(region) != LOOP_SHAPE:
+    if shape(region) not in LOOP_SHAPES:
         raise SystemExit(f'daily update: its ship loop does not have the reviewed shape ({shape(region)})')
     if callers[0] != day + SHIP_CALL:
         raise SystemExit(f'daily update: the ship update is called at +{callers[0] - day:#x}, reviewed +{SHIP_CALL:#x}')
-    for offset, expected in REVIEWED_LINES:
+    for offset, expected in REVIEWED_LINES + ((DEAD_TEST, LOOP_SHAPES[shape(region)]),):
         if lines.get(offset) != expected:
             raise SystemExit(f'day+{offset:#x}: reviewed `{expected}`, found `{lines.get(offset)}`')
     target = callee_at(lines, names, SHIP_CALL, 'day')
     if target != serial:
         raise SystemExit(f'day+{SHIP_CALL:#x}: calls {target:#x}, not the serial ship update')
     checked = prove_registers('daily update (ship loop)', day, ins, SHIP_LOOP, RDI, R12, RBP, STEP)
-    return dict(day=describe(binary, day, span[1] - day), shape=dict(ship_loop=LOOP_SHAPE), ship_call=hex(day + SHIP_CALL),
+    return dict(day=describe(binary, day, span[1] - day), shape=dict(ship_loop=shape(region)), ship_call=hex(day + SHIP_CALL),
                 ship_target=hex(serial), ship_table_global=hex(names['G182']), loop_instructions=checked)
 
 

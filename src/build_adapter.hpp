@@ -544,13 +544,15 @@ struct AuraApplySkipLayout {
 // where each run resumes (the loop and the exit after the fork run, the loop's next step and the exit after the end
 // run, the call or the instruction after it after the serve run, the next call after the check run); and the icon's
 // vtable, the planet table, the viewing country's holder and getter, the country table and the tables' allocator
-// vtable. tools/planet_icon_resources.py proves every value. Empty when not offered.
+// vtable; then the register the resources routine keeps the viewing country in. tools/planet_icon_resources.py proves
+// every value. Empty when not offered.
 struct PlanetIconResourcesLayout {
     Routine helper, resources;
     MidSite fork, end, serve, check;
     std::uintptr_t loop=0, exit=0, end_loop=0, call=0, after_call=0, check_resume=0;
     std::uintptr_t entry_vtable_rva=0, planet_table_global_rva=0, viewer_global_rva=0, viewer_getter_rva=0,
         country_table_global_rva=0, table_allocator_vtable_rva=0;
+    std::uint32_t viewer_register=0;   // the resources routine's viewing country, as a MidContext index
 };
 
 // Galaxy map off-screen skip (feature galaxy_offscreen_skip; galaxy_offscreen.hpp): the system entry's prepare

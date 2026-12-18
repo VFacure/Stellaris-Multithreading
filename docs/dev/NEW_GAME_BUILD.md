@@ -30,6 +30,7 @@ piece has one tool that derives it again:
 | The stable set | the manifest's `stable.features` | by hand, after the bench (step 9) |
 | The test fixtures (extracted routines, private) | `research/private/<id>/` | `port_new_build.py --fixtures`, `tools/refresh_build_fixtures.py` |
 | The addresses the fixture tests call | `tests/ported_addresses.json` | the porter |
+| The layouts of the fixture tests' stand-in objects (fields, virtual slots, type ids) | `tests/engine_layout.hpp` | by hand, from the routine diffs (step 5 of UPDATING.md) |
 | The feature table | `FEATURES.md` | `tools/features_table.py` |
 
 Some features read a struct offset as a constant (a `*_shape` namespace in the header), pinned by the tool's reviewed

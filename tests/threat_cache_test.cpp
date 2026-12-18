@@ -37,6 +37,7 @@
 #include <thread>
 #include <vector>
 #include "ported.hpp"
+#include "engine_layout.hpp"
 
 static void check(bool ok, const char* why) { if (!ok) { std::fprintf(stderr, "FAIL: %s\n", why); std::exit(1); } }
 
@@ -98,7 +99,8 @@ std::int64_t query(std::uintptr_t site_rva, void* system, void* country, std::in
 
 // ---- the world ---------------------------------------------------------------------------------------------------
 // Fields the engine's threat sum reads, from its instructions (the routine is hash-checked against the manifest):
-constexpr std::size_t country_ai = 0x3888, ai_ratio = 0x250, system_fleets = 0x1268, system_fleets_count = 0x1274,
+const std::size_t country_ai = country_field(0x3888);
+constexpr std::size_t ai_ratio = 0x250, system_fleets = 0x1268, system_fleets_count = 0x1274,
                       system_incoming = 0x12b0, system_incoming_count = 0x12bc, fleet_id_field = 0x30;
 const std::uintptr_t fleet_registry_rva = P(0x333e920), null_fleet_rva = P(0x333eea0);
 

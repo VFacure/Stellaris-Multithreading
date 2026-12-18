@@ -12,8 +12,9 @@ The three fixes are adopted from stellaris-engine-fixes by Anodarai (MIT, https:
 `colonizer_idle_days`, `constructor_idle_days`, `boss_threat_floor`) and re-derived here on the executable:
 
 - ai_colony_ships. CAIInteriorMinister::BuildColonizer walks the empire's colony fleets: for each one whose type byte is
-  2 it adds its ship count to the colony-ship total (r12d) and, when no order of type 0x2d14 (colonize) is in its order
-  list, to the idle total (r15d) with `mov eax,[rdi+SHIPS] ; add r15d,eax`. A ship for an order that never comes
+  2 it adds its ship count to the colony-ship total (r12d) and, when no order of type 0x2d14 (colonize; 0x2d15 on
+  4.6.2) is in its order list, to the idle total (r15d) with `mov eax,[rdi+SHIPS] ; add r15d,eax`. A ship for an
+  order that never comes
   (no reachable target) stays idle for ever and stops every later colony ship. The 6-byte `mov` is the hook's run;
   the `add` after it is also reached from the "has an order" path with eax = 0, so it is not replaced.
 - ai_construction_ships. BuildStation(minister, fleet, ...) asks two searches for a target, FindPlanetForStarbase and
@@ -98,18 +99,25 @@ def rip(binary, rva):
     return ins, ins.address + ins.size + ins.disp
 
 
+# The colonize order's type id per build: 0x2d14 on 4.6.0 and 4.6.1; 4.6.2 adds an order type below it, and every id
+# from there on is one more (0x2d14 -> 0x2d15 at the same six compares, 0x2d18 -> 0x2d19 at the same seven).
+COLONIZE_ORDERS = (0x2d14, 0x2d15)
+
+
 def colony(binary, text_rva, text):
     # cmp byte [rdi+TYPE],2 ; jne ; add r12d,[rdi+SHIPS] ; mov rbx,[rdi+ORDERS] ; ... the order walk ...
     # mov eax,[rdi+SHIPS] ; add r15d,eax
     p = one(text_rva, text, 'BuildColonizer idle count',
             '80bf00000000 02 75 00 4403a7 00000000 488b9f 00000000 488b03 488bcb ff5038 84c0 74 00 6690'
-            '817b18 142d0000 0f84 00000000 488b5b08 488b03 488bcb ff5038 84c0 75 e2 8b87 00000000 4403f8',
-            'xx????x x? xxx ???? xxx ???? xxx xxx xxx xx x? xx xxx xxxx xx ???? xxxx xxx xxx xxx xx x x xx ???? xxx')
+            '817b18 00000000 0f84 00000000 488b5b08 488b03 488bcb ff5038 84c0 75 e2 8b87 00000000 4403f8',
+            'xx????x x? xxx ???? xxx ???? xxx xxx xxx xx x? xx xxx ???? xx ???? xxxx xxx xxx xxx xx x x xx ???? xxx')
     ships = struct.unpack_from('<i', binary.read(p + 12, 4))[0]
     site = p + 68
     if struct.unpack_from('<i', binary.read(site + 2, 4))[0] != ships:
         raise SystemExit('ai_colony_ships: the idle count reads another field than the colony count')
     order_type = struct.unpack_from('<I', binary.read(p + 41, 4))[0]
+    if order_type not in COLONIZE_ORDERS:
+        raise SystemExit(f'ai_colony_ships: the walk looks for order type {order_type:#x}, not a reviewed colonize order')
     colonize_jump = p + 45 + 6 + struct.unpack_from('<i', binary.read(p + 47, 4))[0]
     # The "has a colonize order" path: mov eax,r13d (0 there) ; jmp to the add.
     tail = binary.read(colonize_jump, 8)

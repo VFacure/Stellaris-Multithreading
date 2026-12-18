@@ -17,7 +17,7 @@ The one catch is multiplayer, which is impossible with it. Multiplayer keeps eve
 game do exactly the same calculations. This mod changes what runs and when, so players would go out of sync every
 tick. It switches itself off in multiplayer until you restart.
 
-Windows, Steam, Stellaris 4.6.0 and 4.6.1.
+Windows, Steam, Stellaris 4.6.0, 4.6.1 and 4.6.2.
 
 ## Supported versions
 
@@ -25,7 +25,8 @@ It works with all mods. What it needs is a game build it knows.
 
 | Release | Stellaris | Store, platform | `stellaris.exe` SHA-256 | Verified |
 |---|---|---|---|---|
-| 1.0 | 4.6.1 (Corona Borealis, checksum 419c) | Steam, Windows | `9b78ebc2…948c8f` | by me |
+| 1.0.1 | 4.6.2 (Corona Borealis, checksum 9281) | Steam, Windows | `acacab22…710f38` | by me |
+| 1.0 | 4.6.1 (checksum 419c) | Steam, Windows | `9b78ebc2…948c8f` | by me |
 | 1.0 | 4.6.0 (checksum 3d1a) | Steam, Windows | `6b23d65a…f0971c` | by me |
 
 Every Stellaris patch is a new compile of the game, with a new `stellaris.exe` and a new hash, and the engine code

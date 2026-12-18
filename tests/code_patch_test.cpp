@@ -68,7 +68,8 @@ static std::vector<Fixture> read_fixture(const char* path) {
 // pool pointer in rax (+0x6c8: worker threads), the item count in esi, and writes tasks to [rbp+3Ch], chunk to [rbp+40h].
 struct GrainProbe { const char* sha256; std::uint32_t begin, end; };
 constexpr GrainProbe grain_probes[] = {{"8032a169ff13427fdc42f7bb421e2e7374c8240fcbfbf88dd36affa65681930e", 0x1fa, 0x232},   // 4.6.0
-                                         {"e71aa74bc697711785047966b26cce320e90b163d7b39912178f0a44aca2ed44", 0x1fa, 0x232}};  // 4.6.1: the same code, moved
+                                         {"e71aa74bc697711785047966b26cce320e90b163d7b39912178f0a44aca2ed44", 0x1fa, 0x232},   // 4.6.1: the same code, moved
+                                         {"30d2c5a6663e2529abca5131699557aeba250665437dfd950d43f3c47fb941e8", 0x1fa, 0x232}};  // 4.6.2: the same code, moved
 
 struct GrainFrame { std::uint8_t pad[0x3c]; std::int32_t tasks; std::int32_t chunk; std::uint8_t tail[0x40]; };
 using GrainRun = std::int32_t (*)(GrainFrame* frame, const void* pool, std::int32_t items);

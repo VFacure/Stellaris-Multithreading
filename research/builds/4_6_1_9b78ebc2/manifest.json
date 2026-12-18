@@ -42269,6 +42269,7 @@
     "tail_jump": "0x177565e",
     "entry_vtable": "0x2662078",
     "update": "0x179b730",
+    "viewer_register": 14,
     "planet_table_global": "0x334d160",
     "viewer_global": "0x334c990",
     "viewer_getter": "0x3029c0",

@@ -47,16 +47,56 @@ def fail(message):
     raise SystemExit(f'script_watch: {message}')
 
 
-def routine_record(binary, start, size):
+def routine_record(binary, start, size, lines):
+    """The routine's hash over all its bytes (switch tables included), and the external references of its code (the
+    instructions `decode` gave)."""
     code = binary.read(start, size)
+    scanned = code[:lines[-1].address + lines[-1].size - start]
     return dict(rva=hex(start), size=size, sha256=hashlib.sha256(code).hexdigest(),
-                externals=[dict(kind=k, offset=hex(o), target=hex(t)) for k, o, t in externals(binary, code, start)])
+                externals=[dict(kind=k, offset=hex(o), target=hex(t)) for k, o, t in externals(binary, scanned, start)])
+
+
+def switch_tables(lines, start, end):
+    """The image-relative tables the instructions index inside the routine (`[base + index*scale + table]`):
+    {table: scale}."""
+    found = {}
+    for i in lines:
+        for op in i.operands:
+            if op.type == capstone.CS_OP_MEM and op.mem.index and op.mem.base != x86.X86_REG_RIP and \
+                    start < op.mem.disp < end:
+                found[op.mem.disp] = op.mem.scale
+    return found
 
 
 def decode(binary, start, size):
+    """The routine's instructions. A routine may end in its switch's tables (the event run does: a table of 4-byte
+    RVAs of its own code and a byte table of indices into it, both read through the image base). Then the code must
+    decode exactly up to the first table, every table the code reads lies after it, each RVA lands in the code and each
+    index in the RVA table."""
+    end = start + size
     lines = list(binary.cs.disasm(binary.read(start, size), start))
-    if sum(i.size for i in lines) < size - 16:
-        fail(f'{start:#x}: incomplete decode')
+    # The first table is the lowest one the instructions before it index (bytes past it may decode as anything).
+    first = next((t for t in sorted(switch_tables(lines, start, end))
+                  if t in switch_tables([i for i in lines if i.address < t], start, end)), None)
+    if first is None:
+        if sum(i.size for i in lines) < size - 16:
+            fail(f'{start:#x}: incomplete decode')
+        return lines
+    lines = [i for i in lines if i.address < first]
+    tables = switch_tables(lines, start, end)
+    if not lines or lines[-1].address + lines[-1].size != first:
+        fail(f'{start:#x}: the code does not decode exactly up to its switch table at {first:#x}')
+    bounds = sorted(tables) + [end]
+    targets = 0
+    for k, table in enumerate(sorted(tables)):
+        if tables[table] == 4:
+            entries = struct.unpack('<%dI' % ((bounds[k + 1] - table) // 4), binary.read(table, bounds[k + 1] - table))
+            if any(not start <= e < first for e in entries):
+                fail(f'{start:#x}: the switch table at {table:#x} holds an RVA outside the routine\'s code')
+            targets = max(targets, len(entries))
+    for table, scale in tables.items():
+        if scale == 1 and any(b >= targets for b in binary.read(table, bounds[bounds.index(table) + 1] - table)):
+            fail(f'{start:#x}: the index table at {table:#x} names a case past the RVA table')
     return lines
 
 
@@ -84,7 +124,12 @@ def routines_loading(binary, text_rva, text, target):
         if not span:
             continue
         start, size = routine_of(binary, rva)
-        for ins in decode(binary, start, size):
+        # A candidate routine may end in a jump table (4.6.2's 0x9fe6f0 does): its code decodes up to the table, and
+        # the candidate must lie in the decoded part.
+        lines = list(binary.cs.disasm(binary.read(start, size), start))
+        if not lines or rva >= lines[-1].address + lines[-1].size:
+            fail(f'{start:#x}: the candidate reference at {rva:#x} lies past the decoded code')
+        for ins in lines:
             if ins.address <= rva < ins.address + ins.size and target in rip_targets(ins):
                 found.add((start, size))
     return sorted(found)
@@ -250,7 +295,7 @@ def discover(binary, manifest=None):
 
     # The trigger routine: the id's holder is handed over at rcx+HOLDER, rcx unchanged since entry, and the routine it
     # goes to reads an MSVC std::string at +STRING_IN_HOLDER inside it (capacity, then the size at +0x10 past that).
-    lines = decode(binary, t_start, t_size)
+    lines = t_lines = decode(binary, t_start, t_size)
     name_reads = [i for i in lines if i.mnemonic == 'lea' and len(i.operands) == 2 and i.operands[1].type == capstone.CS_OP_MEM
                   and i.reg_name(i.operands[1].mem.base) == 'rcx' and i.operands[1].mem.disp == HOLDER]
     if not name_reads or not kept(lines, 'rcx', name_reads[0].address):
@@ -272,7 +317,7 @@ def discover(binary, manifest=None):
     t_code = binary.read(t_start, t_size)
 
     # The run routine: this (rcx) kept in r14; the name read at r14-(RUN_THIS-NAME) before the ".immediate" node.
-    lines = decode(binary, r_start, r_size)
+    lines = r_lines = decode(binary, r_start, r_size)
     moves = [i for i in lines if writes(i, 'r14') and i.mnemonic != 'pop']   # the epilogue restores the caller's r14
     if not moves or f'{moves[0].mnemonic} {moves[0].op_str}' != 'mov r14, rcx' or len(moves) != 1 or not kept(lines, 'rcx', moves[0].address):
         fail('event run: `this` is not kept in r14 once, from the entry rcx')
@@ -293,7 +338,8 @@ def discover(binary, manifest=None):
     if not sso:
         fail('event run: the name is not read as a std::string (capacity check at +0x18)')
     return dict(note='Checked by tools/script_watch.py (static); see research/Script Watch.md.',
-                event_trigger=routine_record(binary, t_start, t_size), event_run=routine_record(binary, r_start, r_size),
+                event_trigger=routine_record(binary, t_start, t_size, t_lines),
+                event_run=routine_record(binary, r_start, r_size, r_lines),
                 trigger_name_offset=hex(NAME), run_name_offset=f'-{RUN_THIS - NAME:#x}',
                 **(dict(zip(('scripted_trigger_name_offset', 'on_action_name_offset'), sampled_names(binary, manifest)))
                    if manifest else {}),

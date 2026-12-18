@@ -19,14 +19,20 @@ Rules, checked on the executable:
   replaced by its order of appearance, hash to HELPER_SHAPE.
 - The icon's vtable: the constructor's `lea rax, [rip + X]` at CONSTRUCTOR_VTABLE_LOAD. Its slot 3 is the update the
   helper's loop calls (`call [rax + 0x18]`). The resources routine: the one direct callee of the update (all of its
-  unwind chunks) whose instructions hash to RESOURCES_SHAPE.
-- REVIEWED_LINES names the lines the feature's layout was read from, and each is compared.
+  unwind chunks) whose instructions hash to one of RESOURCES_SHAPES. 4.6.0 and 4.6.1 share one shape; 4.6.2 keeps the
+  viewing country in r15 (r14 before) and checks the planet's visibility with a direct call where the older builds
+  made a virtual one, so its code from there to the first table is 6 bytes shorter (3 after an alignment nop) and its
+  globals and callees are numbered one later from the country table on.
+- REVIEWED_LINES (the helper) and each shape's lines name the lines the feature's layout was read from, and each is
+  compared. The viewing country's register (viewer_register, as a MidContext index) is the shape's: it is loaded right
+  after the viewer getter, read by both runs, and no instruction between the load and the end of the check run writes
+  it.
 - The runs the mid-routine hooks replace are whole instructions, 5 to 16 bytes, do not move rsp, and no branch of
   their routine lands inside one:
     fork   helper     `movsxd rbx,[rbp+0x14] ; test rbx,rbx ; jle EXIT`: the serial loop's set-up, after the prepare job
     end    helper     `inc rsi ; cmp rsi,rbx ; jl LOOP`: the loop's step; it is also where an unshown entry jumps
-    serve  resources  `lea r8,[rbp+0xa8] ; mov rdx,r14 ; lea rcx,[r13+0x20]`: right before `call [rax+0xc8]`
-    check  resources  `lea rdx,[rbp] ; mov rcx,r14`: right after that call
+    serve  resources  `lea r8,[rbp+0xa8] ; mov rdx,VIEWER ; lea rcx,[r13+0x20]`: right before `call [rax+0xc8]`
+    check  resources  `lea rdx,[rbp] ; mov rcx,VIEWER`: right after that call
 - The call `call [rax + 0xc8]` is reached only from the `je` right after the four tables are made and zeroed.
 
 The fixture planet_icon_resources.bin holds the helper and the resources routine.
@@ -46,7 +52,6 @@ from extract_test_kernels import externals
 
 ICON_TYPE = b'planet_map_icon'
 HELPER_SHAPE = 'e24e47e554133baea1fa0b317e4061dd9a019df6aad2cdd94ca05fe580b8e4bd'
-RESOURCES_SHAPE = '4c15977aa45791b8ffc97ceaed513c1d21a8eec3c755da787ca1305f46fcd39f'
 HELPER_SIZE = 0x1e7
 CONSTRUCTOR_VTABLE_LOAD = 0x8b
 
@@ -55,11 +60,10 @@ HELPER_RUNS = dict(fork=(0x1b2, 9), end=(0x1d7, 8))
 HELPER_POINTS = dict(loop=0x1bb, exit=0x1df, end_loop=0x1c0)
 RESOURCES_RUNS = dict(serve=(0x3ca, 14), check=(0x3de, 7))
 RESOURCES_POINTS = dict(call=0x3d8, after_call=0x3de, check_resume=0x3e5)
-RESOURCES_GLOBALS = dict(planet_table_global='G0', viewer_global='G2', viewer_getter='E3',
-                         country_table_global='G7', table_allocator_vtable='G9')
 CALL_BLOCK, CALL_BRANCH = 0x3b9, 0x34e   # the call's block and the one branch to it
 
-# The lines the layout in src/planet_icon_resources.hpp was read from: (routine, offset, normalized instruction).
+# The lines the layout in src/planet_icon_resources.hpp was read from: (routine, offset, normalized instruction). The
+# helper's are the same on every build; the resources routine's are per shape (RESOURCES_SHAPES).
 REVIEWED_LINES = (
     # The helper: the entry list and its count, the shown byte, the update's slot, the loop and its exit.
     ('helper', 0x13, 'mov rbp, rcx'), ('helper', 0x1ad, 'call EXTE2'),
@@ -69,46 +73,78 @@ REVIEWED_LINES = (
     ('helper', 0x1cf, 'je +0x1d7'), ('helper', 0x1d1, 'mov rax, qword ptr [rcx]'),
     ('helper', 0x1d4, 'call qword ptr [rax + 0x18]'), ('helper', 0x1d7, 'inc rsi'), ('helper', 0x1da, 'cmp rsi, rbx'),
     ('helper', 0x1dd, 'jl +0x1c0'), ('helper', 0x1df, 'add rsp, 0x60'),
-    # The resources routine: the entry's planet through the planet table, the viewing country, the country count.
-    ('resources', 0x2b, 'mov rbx, rcx'), ('resources', 0x2e, 'mov rdx, qword ptr [G0]'),
-    ('resources', 0x3a, 'mov r8d, dword ptr [rcx + 0x708]'), ('resources', 0x41, 'mov eax, r8d'),
-    ('resources', 0x44, 'and eax, 0xffffff'), ('resources', 0x49, 'cmp eax, dword ptr [rdx + 0x20]'),
-    ('resources', 0x53, 'mov rax, qword ptr [rdx + 0x18]'), ('resources', 0x57, 'mov r13, qword ptr [rax + rcx*8 + 8]'),
-    ('resources', 0x61, 'cmp dword ptr [r13 + 0x18], r8d'), ('resources', 0x67, 'mov r13, qword ptr [G1]'),
-    ('resources', 0x6e, 'mov rcx, qword ptr [G2]'), ('resources', 0x75, 'call EXTE3'), ('resources', 0x7a, 'mov r14, rax'),
-    ('resources', 0x119, 'mov rdi, qword ptr [G7]'), ('resources', 0x120, 'movsxd r9, dword ptr [rdi + 0x64]'),
-    # The first table (r8 at the call): made over a zeroed alloca of the country count.
-    ('resources', 0x173, 'lea rax, [rbp + 0xb0]'), ('resources', 0x17a, 'mov qword ptr [rbp + 0xa8], rax'),
-    ('resources', 0x181, 'lea rax, [rbp + 0xc8]'), ('resources', 0x188, 'mov qword ptr [rbp + 0xc0], rax'),
-    ('resources', 0x18f, 'lea rax, [G9]'), ('resources', 0x196, 'mov qword ptr [rbp + 0xc8], rax'),
-    ('resources', 0x19d, 'mov qword ptr [rbp + 0xd0], rdx'), ('resources', 0x1a4, 'mov dword ptr [rbp + 0xd8], r9d'),
-    ('resources', 0x1ab, 'mov qword ptr [rbp + 0xb0], rdx'), ('resources', 0x1b2, 'mov dword ptr [rbp + 0xb8], r9d'),
-    ('resources', 0x1b9, 'mov dword ptr [rbp + 0xbc], r9d'),
-    # The second (r9).
-    ('resources', 0x20c, 'lea rax, [rbp + 0x40]'), ('resources', 0x210, 'mov qword ptr [rbp + 0x38], rax'),
-    ('resources', 0x214, 'lea rax, [rbp + 0x58]'), ('resources', 0x218, 'mov qword ptr [rbp + 0x50], rax'),
-    ('resources', 0x21c, 'lea rax, [G9]'), ('resources', 0x223, 'mov qword ptr [rbp + 0x58], rax'),
-    ('resources', 0x227, 'mov qword ptr [rbp + 0x60], rdx'), ('resources', 0x22b, 'mov dword ptr [rbp + 0x68], r8d'),
-    ('resources', 0x22f, 'mov qword ptr [rbp + 0x40], rdx'), ('resources', 0x233, 'mov dword ptr [rbp + 0x48], r8d'),
-    ('resources', 0x237, 'mov dword ptr [rbp + 0x4c], r8d'),
-    # The third (the fifth argument).
-    ('resources', 0x28c, 'lea rax, [rbp + 0x78]'), ('resources', 0x290, 'mov qword ptr [rbp + 0x70], rax'),
-    ('resources', 0x294, 'lea rax, [rbp + 0x90]'), ('resources', 0x29b, 'mov qword ptr [rbp + 0x88], rax'),
-    ('resources', 0x2a2, 'lea rax, [G9]'), ('resources', 0x2a9, 'mov qword ptr [rbp + 0x90], rax'),
-    ('resources', 0x2b0, 'mov qword ptr [rbp + 0x98], rdx'), ('resources', 0x2b7, 'mov dword ptr [rbp + 0xa0], r8d'),
-    ('resources', 0x2be, 'mov qword ptr [rbp + 0x78], rdx'), ('resources', 0x2c2, 'mov dword ptr [rbp + 0x80], r8d'),
-    ('resources', 0x2c9, 'mov dword ptr [rbp + 0x84], r8d'),
-    # The zeroing loops of the three allocas, and the branch to the call.
-    ('resources', 0x163, 'mov qword ptr [rdx + rax*8], r8'), ('resources', 0x200, 'mov qword ptr [rdx + rax*8], r9'),
-    ('resources', 0x280, 'mov qword ptr [rdx + rax*8], r9'), ('resources', 0x34b, 'test r12b, r12b'),
-    ('resources', 0x34e, 'je +0x3b9'),
-    # The call and the two runs around it.
-    ('resources', 0x3b9, 'mov rax, qword ptr [r13 + 0x20]'), ('resources', 0x3bd, 'lea rcx, [rbp + 0x70]'),
-    ('resources', 0x3c1, 'mov qword ptr [rsp + 0x20], rcx'), ('resources', 0x3c6, 'lea r9, [rbp + 0x38]'),
-    ('resources', 0x3ca, 'lea r8, [rbp + 0xa8]'), ('resources', 0x3d1, 'mov rdx, r14'),
-    ('resources', 0x3d4, 'lea rcx, [r13 + 0x20]'), ('resources', 0x3d8, 'call qword ptr [rax + 0xc8]'),
-    ('resources', 0x3de, 'lea rdx, [rbp]'), ('resources', 0x3e2, 'mov rcx, r14'), ('resources', 0x3e5, 'call EXTE10'),
 )
+# The resources routine's lines at the same offset on every shape: the entry's planet through the planet table, the
+# viewer getter, the second and third tables, their zeroing loops, the branch to the call and the call with its runs.
+# {viewer} is the shape's viewer register, {allocator} its name for the tables' allocator vtable, {check} for the
+# callee right after the check run.
+RESOURCES_COMMON = (
+    (0x2b, 'mov rbx, rcx'), (0x2e, 'mov rdx, qword ptr [G0]'),
+    (0x3a, 'mov r8d, dword ptr [rcx + 0x708]'), (0x41, 'mov eax, r8d'),
+    (0x44, 'and eax, 0xffffff'), (0x49, 'cmp eax, dword ptr [rdx + 0x20]'),
+    (0x53, 'mov rax, qword ptr [rdx + 0x18]'), (0x57, 'mov r13, qword ptr [rax + rcx*8 + 8]'),
+    (0x61, 'cmp dword ptr [r13 + 0x18], r8d'), (0x67, 'mov r13, qword ptr [G1]'),
+    (0x6e, 'mov rcx, qword ptr [G2]'), (0x75, 'call EXTE3'), (0x7a, 'mov {viewer}, rax'),
+    # The second table (r9 at the call).
+    (0x20c, 'lea rax, [rbp + 0x40]'), (0x210, 'mov qword ptr [rbp + 0x38], rax'),
+    (0x214, 'lea rax, [rbp + 0x58]'), (0x218, 'mov qword ptr [rbp + 0x50], rax'),
+    (0x21c, 'lea rax, [{allocator}]'), (0x223, 'mov qword ptr [rbp + 0x58], rax'),
+    (0x227, 'mov qword ptr [rbp + 0x60], rdx'), (0x22b, 'mov dword ptr [rbp + 0x68], r8d'),
+    (0x22f, 'mov qword ptr [rbp + 0x40], rdx'), (0x233, 'mov dword ptr [rbp + 0x48], r8d'),
+    (0x237, 'mov dword ptr [rbp + 0x4c], r8d'),
+    # The third (the fifth argument).
+    (0x28c, 'lea rax, [rbp + 0x78]'), (0x290, 'mov qword ptr [rbp + 0x70], rax'),
+    (0x294, 'lea rax, [rbp + 0x90]'), (0x29b, 'mov qword ptr [rbp + 0x88], rax'),
+    (0x2a2, 'lea rax, [{allocator}]'), (0x2a9, 'mov qword ptr [rbp + 0x90], rax'),
+    (0x2b0, 'mov qword ptr [rbp + 0x98], rdx'), (0x2b7, 'mov dword ptr [rbp + 0xa0], r8d'),
+    (0x2be, 'mov qword ptr [rbp + 0x78], rdx'), (0x2c2, 'mov dword ptr [rbp + 0x80], r8d'),
+    (0x2c9, 'mov dword ptr [rbp + 0x84], r8d'),
+    # The zeroing loops of the second and third allocas, and the branch to the call.
+    (0x200, 'mov qword ptr [rdx + rax*8], r9'), (0x280, 'mov qword ptr [rdx + rax*8], r9'),
+    (0x34b, 'test r12b, r12b'), (0x34e, 'je +0x3b9'),
+    # The call and the two runs around it.
+    (0x3b9, 'mov rax, qword ptr [r13 + 0x20]'), (0x3bd, 'lea rcx, [rbp + 0x70]'),
+    (0x3c1, 'mov qword ptr [rsp + 0x20], rcx'), (0x3c6, 'lea r9, [rbp + 0x38]'),
+    (0x3ca, 'lea r8, [rbp + 0xa8]'), (0x3d1, 'mov rdx, {viewer}'),
+    (0x3d4, 'lea rcx, [r13 + 0x20]'), (0x3d8, 'call qword ptr [rax + 0xc8]'),
+    (0x3de, 'lea rdx, [rbp]'), (0x3e2, 'mov rcx, {viewer}'), (0x3e5, 'call EXT{check}'),
+)
+
+
+def first_table(load, zero, table, country, allocator):
+    """The country count (loaded at `load`), the zeroing loop of the first alloca (its store at `zero`) and the first
+    table (r8 at the call) made over it (from `table` on)."""
+    return ((load, f'mov rdi, qword ptr [{country}]'), (load + 7, 'movsxd r9, dword ptr [rdi + 0x64]'),
+            (zero, 'mov qword ptr [rdx + rax*8], r8'),
+            (table, 'lea rax, [rbp + 0xb0]'), (table + 0x7, 'mov qword ptr [rbp + 0xa8], rax'),
+            (table + 0xe, 'lea rax, [rbp + 0xc8]'), (table + 0x15, 'mov qword ptr [rbp + 0xc0], rax'),
+            (table + 0x1c, f'lea rax, [{allocator}]'), (table + 0x23, 'mov qword ptr [rbp + 0xc8], rax'),
+            (table + 0x2a, 'mov qword ptr [rbp + 0xd0], rdx'), (table + 0x31, 'mov dword ptr [rbp + 0xd8], r9d'),
+            (table + 0x38, 'mov qword ptr [rbp + 0xb0], rdx'), (table + 0x3f, 'mov dword ptr [rbp + 0xb8], r9d'),
+            (table + 0x46, 'mov dword ptr [rbp + 0xbc], r9d'))
+
+
+def resources_variant(viewer, country, allocator, check, first):
+    names = dict(viewer=viewer, allocator=allocator, check=check)
+    lines = {offset: line.format(**names) for offset, line in RESOURCES_COMMON}
+    lines.update(first_table(*first, country, allocator))
+    return dict(viewer=viewer, lines=lines,
+                globals=dict(planet_table_global='G0', viewer_global='G2', viewer_getter='E3',
+                             country_table_global=country, table_allocator_vtable=allocator))
+
+
+# The reviewed shapes of the resources routine. The first table's block moved: 4.6.2's direct visibility call is 6
+# bytes shorter than the virtual call it replaced, and a 3-byte alignment nop before the first zeroing loop's body
+# takes half of that back, so from the second table on the offsets agree again.
+RESOURCES_SHAPES = {
+    # 4.6.0 and 4.6.1: the viewer in r14.
+    '4c15977aa45791b8ffc97ceaed513c1d21a8eec3c755da787ca1305f46fcd39f':
+        resources_variant('r14', country='G7', allocator='G9', check='E10', first=(0x119, 0x163, 0x173)),
+    # 4.6.2: the viewer in r15; the visibility call E7 names everything after it one later.
+    'ee19a628a2ee5a7608b3d8a413f2c0afa6306e1e2630265bd608a8ad8ffbb48c':
+        resources_variant('r15', country='G8', allocator='G10', check='E11', first=(0x113, 0x160, 0x170)),
+}
+REGISTER_NUMBER = dict(r14=14, r15=15)   # the shapes' viewer registers in MidContext's order (src/mid_hook.hpp)
 
 
 def rip_target(ins):
@@ -268,15 +304,26 @@ def main_discovery(binary):
         span = binary.enclosing(c)
         if span and span[0] == c:
             lines, names, ins = normalized(binary, span[0], span[1])
-            if shape(lines) == RESOURCES_SHAPE:
+            if shape(lines) in RESOURCES_SHAPES:
                 found.append((span[0], span[1], lines, names, ins))
     if len(found) != 1:
-        raise SystemExit(f'resources: {len(found)} direct callees of the update have the reviewed shape (expected 1)')
+        raise SystemExit(f'resources: {len(found)} direct callees of the update have a reviewed shape (expected 1)')
     resources, resources_end, rlines, rnames, rins = found[0]
-    for routine, offset, expected in REVIEWED_LINES:
+    resources_shape = shape(rlines)
+    variant = RESOURCES_SHAPES[resources_shape]
+    reviewed = list(REVIEWED_LINES) + [('resources', offset, line) for offset, line in sorted(variant['lines'].items())]
+    for routine, offset, expected in reviewed:
         got = (hlines if routine == 'helper' else rlines).get(offset)
         if got != expected:
             raise SystemExit(f'{routine}+{offset:#x}: reviewed `{expected}`, found `{got}`')
+    # The viewing country stays in its register from the load after the getter to the end of the check run.
+    viewer = variant['viewer']
+    load = next(offset for offset, line in variant['lines'].items() if line == f'mov {viewer}, rax')
+    widths = {viewer, viewer + 'd', viewer + 'w', viewer + 'b'}
+    for i in rins:
+        if load < i.address - resources < RESOURCES_POINTS['check_resume'] and \
+                widths & {i.reg_name(r) for r in i.regs_access()[1]}:
+            raise SystemExit(f'resources: {i.address:#x} writes the viewer register {viewer} before the check run ends')
     # The call's block is reached only from the branch right after the tables are made.
     into = [i for i in rins if (i.mnemonic.startswith('j') or i.mnemonic == 'call') and i.operands and
             i.operands[0].type == capstone.CS_OP_IMM and
@@ -285,10 +332,10 @@ def main_discovery(binary):
         raise SystemExit('resources: the call is reached from somewhere other than the branch after the tables')
     result = dict(helper=describe(binary, helper, HELPER_SIZE),
                   resources=describe(binary, resources, resources_end - resources),
-                  shape=dict(helper=HELPER_SHAPE, resources=RESOURCES_SHAPE),
+                  shape=dict(helper=HELPER_SHAPE, resources=resources_shape),
                   constructor=hex(constructor), maker=hex(maker), tail_jump=hex(jumps[0].address),
-                  entry_vtable=hex(vtable), update=hex(update))
-    for key, name in RESOURCES_GLOBALS.items():
+                  entry_vtable=hex(vtable), update=hex(update), viewer_register=REGISTER_NUMBER[viewer])
+    for key, name in variant['globals'].items():
         result[key] = hex(rnames[name])
     for key, (offset, length) in HELPER_RUNS.items():
         check_run(f'helper.{key}', helper, hlines, hins, offset, length)
@@ -310,8 +357,10 @@ def main_discovery(binary):
 
 KIND_CODES = dict(call=0, jump=1, rip=2, gs=3)
 FIXTURE_ROUTINES = ('helper', 'resources')
-REVIEWED_KEYS = ('shape', 'entry_vtable', 'update', *RESOURCES_GLOBALS, *HELPER_RUNS, *RESOURCES_RUNS, *HELPER_POINTS,
-                 *RESOURCES_POINTS)
+RESOURCES_GLOBALS = ('planet_table_global', 'viewer_global', 'viewer_getter', 'country_table_global',
+                     'table_allocator_vtable')
+REVIEWED_KEYS = ('shape', 'entry_vtable', 'update', 'viewer_register', *RESOURCES_GLOBALS, *HELPER_RUNS, *RESOURCES_RUNS,
+                 *HELPER_POINTS, *RESOURCES_POINTS)
 
 
 def fixture(binary, manifest_path, output):

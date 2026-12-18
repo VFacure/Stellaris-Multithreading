@@ -8,14 +8,14 @@ feature tech_scan (second mask word). Static only; the game is never launched.
 What the engine does (4.6.1; research/Offload Framework.md, *Item 6, decoded (run I)*):
 
 - The scan (4.6.1 0x8fe530, 4.6.0 0x8fcf40): the one routine naming technology_status.cpp whose instructions, with every
-  global and callee named by its order of appearance, hash to SCAN_SHAPE. Its arguments are the country's technology
+  global and callee named by its order of appearance, hash to one of SCAN_SHAPES. Its arguments are the country's technology
   status, an area and a reroll flag. When the area has too few alternatives left it builds the area's tech list, marks
   the current alternatives (0xff) in per-tech bytes on its stack, and loops over the list: a tech that is marked (unless
   the scan rerolls) or flagged never (bit 2) is passed over; for any other the loop asks the can-research check
   (CALL), then reads two of the status's lists, asks the weight (WEIGHT_CALL) and keeps the tech's index and weight in
   two more arrays on its stack. After the loop it draws the new alternatives with the shared random generator.
 - The check (4.6.1 0x85b090, 4.6.0 0x8599f0): the scan's callee at CALL, of CHECK_SHAPE. (tech, country, tooltip).
-- The daily refresh (4.6.1 0x8f9a70): the scan's direct caller of DAILY_SHAPE, which calls it at DAILY_CALL.
+- The daily refresh (4.6.1 0x8f9a70): the scan's direct caller of one of DAILY_SHAPES, which calls it at DAILY_CALL.
 
 Rules, checked on the executable:
 
@@ -58,9 +58,19 @@ from strike_craft_speed import check_run, describe, direct_callers, normalized, 
 
 SECTION = 'tech_scan'
 ANCHOR = 'C:\\mnt\\gsg\\stellaris\\augustus\\augustus\\source\\technology_status.cpp'
-SCAN_SHAPE = '3188c0a250928c43ce4d3a1ecaa71a74c69f3703ff4bcba8739a37c7ae19658d'
+SCAN_SHAPES = (
+    '3188c0a250928c43ce4d3a1ecaa71a74c69f3703ff4bcba8739a37c7ae19658d',   # 4.6.0, 4.6.1
+    # 4.6.2: the same instructions at the same offsets; the country grew 0x40 bytes, so the three reads of its
+    # technology lists outside the hooks' runs (+0x166, +0x17f, +0x2c3) are 0x40 higher, and one source line moved.
+    'a7c4eb0798eae5a08d1608cdf3032021273d57f8f76ed370efecea6d8bc8b1e3',
+)
 CHECK_SHAPE = '863622af5ed4c0622acbabc211cde5494663550afb7863c3a1e23d9615345894'
-DAILY_SHAPE = '14990b5a86f10d39a0685f9c762cf47ee399a287a93f4b7890eea4307e95e51f'
+DAILY_SHAPES = (
+    '14990b5a86f10d39a0685f9c762cf47ee399a287a93f4b7890eea4307e95e51f',   # 4.6.0, 4.6.1
+    # 4.6.2: the same instructions, the scan still called at DAILY_CALL; every read of the country's fields is 0x40
+    # higher (the country grew 0x40 bytes below 0x28f0).
+    'c3bd59f5987eca05cda779e63ed50845fc6efa865083e65c52c9aff8c09b138e',
+)
 
 # The scan.
 FORK, SERVE, CHECK = (0x209, 14), (0x25b, 10), (0x26a, 8)
@@ -242,7 +252,7 @@ def main_discovery(binary):
     scans = []
     for begin in users:
         lines, _, _ = normalized(binary, begin, extent(binary, begin))
-        if shape(lines) == SCAN_SHAPE:
+        if shape(lines) in SCAN_SHAPES:
             scans.append(begin)
     if len(scans) != 1:
         raise SystemExit(f'scan: {len(scans)} routines naming technology_status.cpp have the reviewed shape (expected 1)')
@@ -272,7 +282,7 @@ def main_discovery(binary):
     for site in direct_callers(binary, text_rva, text, scan):
         begin = binary.enclosing(site)[0]
         dlines, _, _ = normalized(binary, begin, extent(binary, begin))
-        if site - begin == DAILY_CALL and shape(dlines) == DAILY_SHAPE:
+        if site - begin == DAILY_CALL and shape(dlines) in DAILY_SHAPES:
             dailies.append((begin, shape(dlines)))
     if len(dailies) != 1:
         raise SystemExit(f'daily refresh: {len(dailies)} callers of the scan call it at +{DAILY_CALL:#x} with the reviewed shape')

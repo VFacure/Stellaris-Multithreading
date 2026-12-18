@@ -24,6 +24,7 @@
 #include "ai_weight_cache.hpp"
 #include "build_adapter.hpp"
 #include "component_weights.hpp"
+#include "engine_layout.hpp"
 #include "mid_hook.hpp"
 #include "offload.hpp"
 #include <algorithm>
@@ -197,8 +198,8 @@ static void build_world(std::uint64_t seed, int length) {
     token_holder = take(0x400);
     token_flags = take(0x80);                                  // +0x38 null: the token comes from the holder
     fifth = take(0x3900);
-    put<unsigned char*>(fifth + 0x3888, token_holder);
-    put<unsigned char*>(fifth + 0x3890, token_flags);
+    put<unsigned char*>(fifth + country_field(0x3888), token_holder);  // a country
+    put<unsigned char*>(fifth + country_field(0x3890), token_flags);
     put<std::uint32_t>(fifth + 0x20, 1);
     none_candidate = take(candidate_size);
     spare = take(0x400);

@@ -19,3 +19,4 @@ the fastest speed and compared with vanilla on the same window. The commit is th
 | Version | Commit | What changed | Bench result (canon save, 1 year) |
 |---|---|---|---|
 | 1.0 | 5e2f780 | The first release: 82 features in one package for 4.6.1 and 4.6.0, with no settings file; a start report (file and console) at every start; on an unknown build the mod starts only when it finds every piece of code it needs, exactly as reviewed; `tools/port.py` ports to a new build; contributor guides, pull request checklist and issue forms | The same feature set, benched on the last development build (run P): 299.2 ms/day on BENCH_2368 (2.28x vanilla's 681.5), process CPU 455%; AI health equal to vanilla |
+| 1.0.1 | this row's commit | Adds 4.6.2 (Corona Borealis v4.6.2, 9281): the same 82 features in one package for 4.6.2, 4.6.1 and 4.6.0 | Not benched again: the features are 1.0's |

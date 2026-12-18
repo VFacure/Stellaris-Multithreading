@@ -131,10 +131,10 @@ int main() {
     check(old_build && !old_build->stable_features && !old_build->stable_features2 &&
           smt::stable_start_refusal(old_build)==smt::unsupported_build,
           "the stable start refuses 4.4.6, which has no stable set, as an unsupported game version");
-    for(const char* id:{"4_6_1_9b78ebc2","4_6_0_6b23d65a"}) {
+    for(const char* id:{"4_6_2_acacab22","4_6_1_9b78ebc2","4_6_0_6b23d65a"}) {
         const auto* stable_build=smt::find_build_id(id);
         check(stable_build && (stable_build->stable_features || stable_build->stable_features2) &&
-              smt::stable_start_refusal(stable_build)==smt::ok,"the stable start goes on for 4.6.1 and 4.6.0");
+              smt::stable_start_refusal(stable_build)==smt::ok,"the stable start goes on for 4.6.2, 4.6.1 and 4.6.0");
     }
 
     // The reviewed decisions for the installed 4.6.0 build (research/builds/4_6_0_6b23d65a/manifest.json).

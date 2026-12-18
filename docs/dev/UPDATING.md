@@ -188,6 +188,13 @@ pwsh -File tools\test.ps1 -BuildId <previous id> -FixtureDirectory research\priv
 The suite must pass in full on the new build and on every build still supported. Keep `-ReportPath` as shown: the
 packager looks for each build's record at `research\private\<id>\validation_<build folder>.json`.
 
+A fixture test that fails only on the new build, with an access violation or an engine function it did not provide,
+usually builds a stand-in object with the old layout: a moved field, virtual slot or type id. Add the build's moves to
+`tests/engine_layout.hpp`, from its routine diffs (`research\private\<new id>\routine_diffs.md`), and have the test
+take the value through it. Check each moved value against the routine that reads it. Never change what a test
+expects just to make it pass: where the engine's behaviour changed, the test reads the new rule from the engine's own
+bytes, as `tests/engine_task_threads_test.cpp` does for the worker count.
+
 The suite reads each build's fixtures from `research\private\<build id>\`. A fresh clone has none for builds you didn't
 port yourself, so make them once from that build's executable. Run it in that build's game folder, with
 `common\defines` next to the executable; the tool reads only the public manifest:

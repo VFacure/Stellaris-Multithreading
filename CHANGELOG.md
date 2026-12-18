@@ -2,6 +2,11 @@
 
 The commit and bench result of each release are in [docs/dev/VERSIONING.md](docs/dev/VERSIONING.md).
 
+## 1.0.1 (2026-12-18)
+
+Adds Stellaris 4.6.2 (checksum 9281). The same two files work on 4.6.2, 4.6.1 and 4.6.0. Replace both with this
+release's.
+
 ## 1.0 (2026-12-11)
 
 The first release, for Stellaris 4.6.1 and 4.6.0 on Windows. Single player only. Install both DLLs from the same

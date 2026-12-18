@@ -64,6 +64,11 @@ static std::uint64_t external_at(int routine, std::uint32_t offset, std::uint32_
     check(false, "the routine has the external the test names");
     return 0;
 }
+static bool has_external(int routine, std::uint32_t offset, std::uint32_t kind) {
+    for (const auto& e : code[routine].externals)
+        if (e.offset == offset && (kind == 2 ? e.kind == 2 : e.kind <= 1)) return true;
+    return false;
+}
 
 // ---- the world: one arena, laid out again from the same seed for every run, so every run meets the same addresses ---
 constexpr std::size_t arena_size = 16u << 20;
@@ -372,7 +377,12 @@ int main(int argc, char** argv) {
     check(smt::planet_icon_resources_routines_match(image, *L), "the fake image holds the reviewed routines and runs");
 
     // Every direct callee is a trap, except the ones the model world answers. The stack probe keeps rax and rcx: a bare ret.
-    const std::uint64_t probe = external_at(resources_code, 0x148, 0), job = external_at(helper_code, 0x1ad, 0),
+    // The reviewed shapes differ before the first table: 4.6.2 asks whether the viewer knows the planet through a direct
+    // call at +0xc2 (rcx the planet's +0x20 subobject, as for the slot), where 4.6.0 and 4.6.1 call the planet's slot
+    // 0x198, and so its first stack probe is at +0x142 (+0x148 before).
+    const bool direct_known = has_external(resources_code, 0xc2, 0);
+    const std::uint64_t known = direct_known ? external_at(resources_code, 0xc2, 0) : 0;
+    const std::uint64_t probe = external_at(resources_code, direct_known ? 0x142 : 0x148, 0), job = external_at(helper_code, 0x1ad, 0),
                         visible = external_at(resources_code, 0xa4, 0), seen_other = external_at(resources_code, 0xb3, 0),
                         fourth = external_at(resources_code, 0x3e5, 0), resize = external_at(resources_code, 0x50d, 0),
                         copy = external_at(resources_code, 0x522, 0), records = external_at(resources_code, 0x637, 0),
@@ -391,6 +401,7 @@ int main(int argc, char** argv) {
                                  : e.target == L->viewer_getter_rva ? reinterpret_cast<const void*>(&stub_viewer)
                                  : e.target == visible ? reinterpret_cast<const void*>(&stub_visible)
                                  : e.target == seen_other ? reinterpret_cast<const void*>(&stub_zero)
+                                 : known && e.target == known ? reinterpret_cast<const void*>(&stub_known)
                                  : e.target == fourth ? reinterpret_cast<const void*>(&stub_fourth_table)
                                  : e.target == resize ? reinterpret_cast<const void*>(&stub_resize)
                                  : e.target == copy ? reinterpret_cast<const void*>(&stub_copy)

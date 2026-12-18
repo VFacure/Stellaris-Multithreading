@@ -154,7 +154,7 @@ def derive(image: Image, passes: tuple[int, int]) -> dict:
     for name, _ in ROUTINES:
         if name not in found:
             raise Problem(f'{name} not reached')
-        if shapes[name][0] != REVIEWED_SHAPES[name]:
+        if shapes[name][0] not in (REVIEWED_SHAPES[name], *SECOND_REVIEWED_SHAPES.get(name, ())):
             raise Problem(f'{name} at {found[name]:#x}: the instructions differ from the reviewed ones')
     # The globals, at their reviewed instructions.
     globals_ = {}
@@ -307,6 +307,14 @@ REVIEWED_SHAPES = {
     'record_value': '87bca63b328469d748ac2da8dd6556054df9c1f56198dba2e9d18f58bb768480',
     'record_add': 'fcb9b751052d24c5ece29b2c0831f300bd2ad99dc443edb3072c94bb3bac582b',
     'record_parent': 'd1432b4a576e0721332e200def606811811a57ae9338405bec9cd293269e28e4',
+}
+# Other reviewed shapes of a routine. 4.6.2's two passes differ in one instruction: the ship's scope getter, a virtual of
+# the ship's +0x40 part called before the step, is slot 0x340 where 4.6.0 and 4.6.1 call 0x350 (the game objects' vtable
+# lost two slots below it: every virtual call the reviewed routines make at slot 0x1c0 or above moved by -0x10). The
+# step call, its arguments and every routine below it are unchanged.
+SECOND_REVIEWED_SHAPES = {
+    'upkeep_pass': ('03ad8b511a2948e114ab6ed6b0418df6bc54220a7dfbbe23f75083d6867ada39',),
+    'second_pass': ('4bdbe161cac0d806841273b21fcefb0930a75bf8d140453ae3af6653405b91cf',),
 }
 REVIEWED_GLOBALS = {'resource_db': ('upkeep_step', 0xcb), 'modifier_definitions': ('modifier_lookup', 0x4e),
                     'clamp': ('upkeep_step', 0x2b0), 'all_categories': ('upkeep_parent_pass', 0x63),

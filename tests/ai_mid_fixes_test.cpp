@@ -40,6 +40,7 @@
 #include <thread>
 #include <vector>
 #include "ported.hpp"
+#include "engine_layout.hpp"
 
 static void check(bool ok, const char* why) { if (!ok) { std::fprintf(stderr, "FAIL: %s\n", why); std::exit(1); } }
 
@@ -206,7 +207,8 @@ void write_code(unsigned char* at, const void* bytes, std::size_t n) {
 
 // ---- colony fleets ------------------------------------------------------------------------------------------------
 constexpr std::size_t fleet_size = 0x1400, node_size = 0x40;
-constexpr std::uint32_t colonize = 0x2d14, other_order = 0x1111;
+const std::uint32_t colonize = type_id(0x2d14);  // the colonize order
+constexpr std::uint32_t other_order = 0x1111;
 bool node_real(void* node) { return *reinterpret_cast<std::uint32_t*>(static_cast<unsigned char*>(node) + 0x20) != 0; }
 void* node_vtable[16] = {};
 

@@ -18,7 +18,7 @@ body:
     id: version
     attributes:
       label: Game version
-      description: As the launcher or main menu shows it, for example "Corona Borealis v4.6.2".
+      description: As the launcher or main menu shows it, for example "Corona Borealis v4.6.3".
     validations:
       required: true
   - type: textarea

@@ -19,7 +19,7 @@ body:
     id: release
     attributes:
       label: Mod release
-      description: The release you installed, for example 1.0.
+      description: The release you installed, for example 1.0.1.
     validations:
       required: true
   - type: textarea

@@ -1572,6 +1572,11 @@ steady samples (a burst: four or more `day/countries` samples less than 120 ms a
   threads beyond the engine's count (3 cores and 6 threads: 3 to 5). `tests/engine_task_threads_test.cpp` runs the
   engine's spawn bytes for 17 machines from 1 to 64 threads: 7 grown, 10 kept, every one of four threads or fewer
   kept.
+- **4.6.2 removed the floor.** Its spawn starts the core query less one (`lea ebx,[rax-1]` in place of `mov ebx,4 ;
+  cmova ebx,eax ; dec ebx`); a launch option below 4 still becomes 4. It then adds that count less two, none below
+  zero, to the group its pool constructor built. On a two-core, four-thread machine its count is 1, so it adds
+  none, and the feature grows the group to 3, the threads less one. The test reads which form the build has from
+  the spawn's bytes; on 4.6.2 its table gives 8 grown and 9 kept.
 
 ### Other pools sized from the cores (4.6.1)
 

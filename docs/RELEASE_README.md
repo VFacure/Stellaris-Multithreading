@@ -4,7 +4,7 @@ A performance mod for single-player Stellaris. It makes the late game run faster
 across your CPU cores, having the AI re-plan less often, and skipping UI work you can't see. It doesn't touch your game
 files or mods. Everything happens in memory while the game runs.
 
-This is version 1.0. There are no settings. Every feature runs, or none do.
+This is version 1.0.1. There are no settings. Every feature runs, or none do.
 
 Source, issues and the full docs: <https://github.com/VFacure/Stellaris-Multithreading>
 
@@ -12,7 +12,8 @@ Source, issues and the full docs: <https://github.com/VFacure/Stellaris-Multithr
 
 | Stellaris | Store, platform | `stellaris.exe` SHA-256 | Verified |
 |---|---|---|---|
-| 4.6.1 (Corona Borealis, checksum 419c) | Steam, Windows | `9b78ebc26d2a11e08a9d19bd158cae23e3b01797eb96505c775311f375948c8f` | by me |
+| 4.6.2 (Corona Borealis, checksum 9281) | Steam, Windows | `acacab222b23eac42b350ce6f0eb951b036cde3c6f282625dee33b2b3e710f38` | by me |
+| 4.6.1 (checksum 419c) | Steam, Windows | `9b78ebc26d2a11e08a9d19bd158cae23e3b01797eb96505c775311f375948c8f` | by me |
 | 4.6.0 (checksum 3d1a) | Steam, Windows | `6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c` | by me |
 
 On any other build the mod looks for all the engine code it changes. If even one piece is different, it stays off, the

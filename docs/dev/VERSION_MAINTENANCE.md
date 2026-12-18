@@ -25,6 +25,7 @@ addresses, for example, point at unrelated code in 4.5.1.
 
 | Build id | Game | Store and platform | `stellaris.exe` SHA-256 | Status | Record |
 |---|---|---|---|---|---|
+| `4_6_2_acacab22` | Corona Borealis v4.6.2 (9281) | Steam, Windows 64-bit | `acacab222b23eac42b350ce6f0eb951b036cde3c6f282625dee33b2b3e710f38` | stable set, in 1.0.1 | [RECOVERY.md](../../research/builds/4_6_2_acacab22/RECOVERY.md) |
 | `4_6_1_9b78ebc2` | Corona Borealis v4.6.1 (419c) | Steam, Windows 64-bit | `9b78ebc26d2a11e08a9d19bd158cae23e3b01797eb96505c775311f375948c8f` | stable set, in 1.0 | [RECOVERY.md](../../research/builds/4_6_1_9b78ebc2/RECOVERY.md) |
 | `4_6_0_6b23d65a` | Corona Borealis v4.6.0 (3d1a) | Steam, Windows 64-bit | `6b23d65a93d2a96b1544fed649d1f383a23e84dbe31082ee25897ab4cef0971c` | stable set, in 1.0 | [RECOVERY.md](../../research/builds/4_6_0_6b23d65a/RECOVERY.md) |
 | `4_4_6_bc451c72` | Pegasus v4.4.6 (fdde) | Windows 64-bit | `bc451c72d9654c8901f1bb0bee1dd78d76f415465c2fbf746e9f98ade333173a` | prototype: the first features only, no stable set | none |

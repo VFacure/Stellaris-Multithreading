@@ -2340,6 +2340,9 @@ def check_planet_icon_resources(build, s):
         check_routine(f'{name}.{key}', s[key])
     for key in PLANET_POINTS + PLANET_GLOBALS:
         hexnum(s[key], f'{name}.{key}')
+    # The viewing country's register, as a MidContext index: r14 on 4.6.0 and 4.6.1, r15 on 4.6.2.
+    if s['viewer_register'] not in (14, 15) or isinstance(s['viewer_register'], bool):
+        raise SystemExit(f'{name}.viewer_register: r14 or r15 (14 or 15), the reviewed shapes\' registers')
     for key, owner in PLANET_RUNS:
         start = int(s[owner]['rva'], 16)
         site, original = hexnum(s[key]['site'], f'{name}.{key}.site'), bytes.fromhex(s[key]['original'])
@@ -2359,7 +2362,7 @@ def planet_icon_resources_literal(manifest, mask):
         return ('{' + routine(s[owner]) + f',{s[key]["site"]},{len(original)},{{' +
                 ','.join(f'0x{b:02x}' for b in original) + '}}')
     return ('{' + ','.join([routine(s['helper']), routine(s['resources'])] + [run(k, o) for k, o in PLANET_RUNS] +
-                           [s[k] for k in PLANET_POINTS + PLANET_GLOBALS]) + '}')
+                           [s[k] for k in PLANET_POINTS + PLANET_GLOBALS] + [str(s['viewer_register'])]) + '}')
 
 
 def resource_table_memo_literal(manifest, mask):

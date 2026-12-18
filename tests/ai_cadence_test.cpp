@@ -35,6 +35,7 @@
 #include <thread>
 #include <vector>
 #include "ported.hpp"
+#include "engine_layout.hpp"
 
 static void check(bool ok, const char* why) { if (!ok) { std::fprintf(stderr, "FAIL: %s\n", why); std::exit(1); } }
 
@@ -99,7 +100,8 @@ struct World {
 
 // ---- relation flags: the country's own table, or the diplomacy store ----------------------------------------------
 
-constexpr std::uint32_t own_table = 0x2c60, own_count = 0x2c6c, store_owner = 0x2f10, relation_value = 0x120;
+const std::uint32_t own_table = country_field(0x2c60), own_count = country_field(0x2c6c), store_owner = country_field(0x2f10);
+constexpr std::uint32_t relation_value = 0x120;
 
 struct Diplomacy {
     // A store object reached through [country + 0x2f10] (slot 0x88 true) or the global (slot 0x88 false).
@@ -277,7 +279,7 @@ int main(int argc, char** argv) {
             std::memcpy(d.values.back().data() + relation_value, &flags, 4);
         }
         for (auto& v : d.values) d.pointers.push_back(v.data());
-        auto* s = d.store.data() + 0x3000;
+        auto* s = d.store.data() + country_field(0x3000);  // a country: its sub-object moved with the country's fields
         void* self_marker = nullptr;
         std::memcpy(s + 8, &self_marker, 8);
         auto* ids = d.ids.data();

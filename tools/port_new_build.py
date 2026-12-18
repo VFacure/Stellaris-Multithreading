@@ -137,6 +137,8 @@ OTHER_FIXTURES = [
     ('extract_weekly_ai_fixtures', ['--exe', '{exe}', '--manifest', '{manifest}', '--output', '{out}']),
     # Reads the vanilla defines file beside the new executable.
     ('verify_define_tuning', ['--build-id', '{build_id}', '--manifest', '{manifest}', '--game', '{game}', '--output', '{out}']),
+    # The phase map and phase clock tests read phase_map.bin.
+    ('phase_map', ['--manifest', '{manifest}', '--exe', '{exe}', '--fixture', '--output', '{out}']),
 ]
 
 

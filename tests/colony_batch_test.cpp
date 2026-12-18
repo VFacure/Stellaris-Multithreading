@@ -13,6 +13,7 @@
 #include "build_guard.hpp"
 #include "colony_batch.hpp"
 #include "relocated_routine.hpp"
+#include "engine_layout.hpp"
 #include "smt_api.hpp"
 #include <cstdint>
 #include <cstdio>
@@ -571,8 +572,8 @@ int main(int argc, char** argv) {
     modifier_table[0x68 / 8] = reinterpret_cast<const void*>(&modifier_reset);
     carrier_table[0x20 / 8] = reinterpret_cast<const void*>(&carrier_no);
     carrier_table[0x58 / 8] = reinterpret_cast<const void*>(&carrier_id);
-    carrier_table[0x368 / 8] = reinterpret_cast<const void*>(&carrier_tail);
-    carrier_table[0x370 / 8] = reinterpret_cast<const void*>(&carrier_invalidate);
+    carrier_table[object_slot(0x368) / 8] = reinterpret_cast<const void*>(&carrier_tail);
+    carrier_table[object_slot(0x370) / 8] = reinterpret_cast<const void*>(&carrier_invalidate);
     put(null_group + object_validity, static_cast<const void*>(invalid_table));
     put(fallback_object + 0x18, static_cast<const void*>(invalid_table));
 

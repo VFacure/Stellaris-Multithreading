@@ -234,15 +234,16 @@ void end_run(MidContext& c) noexcept {
     c.continuation = 1;
 }
 
-// serve: r13 is the planet, r14 the viewing country, rbp the routine's frame; rax already holds the subobject's vtable.
-// A usable result fills the routine's three tables and skips the call.
+// serve: r13 is the planet, the layout's viewer register (r14 on 4.6.0 and 4.6.1, r15 on 4.6.2) the viewing country, rbp
+// the routine's frame; rax already holds the subobject's vtable. A usable result fills the routine's three tables and
+// skips the call.
 void serve_run(MidContext& c) noexcept {
     const auto* planet = reinterpret_cast<const unsigned char*>(c.gpr[MidContext::r13]);
-    const auto* viewer = reinterpret_cast<const unsigned char*>(c.gpr[MidContext::r14]);
+    const auto* viewer = reinterpret_cast<const unsigned char*>(c.gpr[bound.viewer_register]);
     const auto* frame = reinterpret_cast<const unsigned char*>(c.gpr[MidContext::rbp]);
-    // The replaced run: `lea r8,[rbp+first] ; mov rdx,r14 ; lea rcx,[r13+subobject]`.
+    // The replaced run: `lea r8,[rbp+first] ; mov rdx,VIEWER ; lea rcx,[r13+subobject]`.
     c.gpr[MidContext::r8] = c.gpr[MidContext::rbp] + frame_first;
-    c.gpr[MidContext::rdx] = c.gpr[MidContext::r14];
+    c.gpr[MidContext::rdx] = c.gpr[bound.viewer_register];
     c.gpr[MidContext::rcx] = c.gpr[MidContext::r13] + planet_resources;
     c.continuation = 0;
     pass.pending = static_cast<std::size_t>(-1);
@@ -265,10 +266,10 @@ void serve_run(MidContext& c) noexcept {
     c.continuation = 1;
 }
 
-// check: `lea rdx,[rbp] ; mov rcx,r14`. After an engine-checked call the routine's tables must equal the pass's.
+// check: `lea rdx,[rbp] ; mov rcx,VIEWER`. After an engine-checked call the routine's tables must equal the pass's.
 void check_run(MidContext& c) noexcept {
     c.gpr[MidContext::rdx] = c.gpr[MidContext::rbp];
-    c.gpr[MidContext::rcx] = c.gpr[MidContext::r14];
+    c.gpr[MidContext::rcx] = c.gpr[bound.viewer_register];
     c.continuation = 0;
     const std::size_t item = pass.pending;
     pass.pending = static_cast<std::size_t>(-1);
@@ -316,7 +317,8 @@ bool planet_icon_resources_routines_match(const unsigned char* base, const Plane
            l.end_loop > l.fork.site && l.end_loop < l.end.site && l.call == l.serve.site + l.serve.length &&
            l.after_call == l.check.site && l.check_resume == l.check.site + l.check.length && l.after_call > l.call &&
            l.entry_vtable_rva && l.planet_table_global_rva && l.viewer_global_rva && l.viewer_getter_rva &&
-           l.country_table_global_rva && l.table_allocator_vtable_rva;
+           l.country_table_global_rva && l.table_allocator_vtable_rva &&
+           (l.viewer_register == MidContext::r14 || l.viewer_register == MidContext::r15);   // the reviewed shapes'
 }
 
 void configure_planet_icon_resources(unsigned char* base, const PlanetIconResourcesLayout& layout) noexcept {

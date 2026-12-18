@@ -3,6 +3,7 @@
 #include "4_4_6_bc451c72/adapter.generated.hpp"
 #include "4_6_0_6b23d65a/adapter.generated.hpp"
 #include "4_6_1_9b78ebc2/adapter.generated.hpp"
+#include "4_6_2_acacab22/adapter.generated.hpp"
 namespace smt {
-inline constexpr const BuildAdapter* supported_builds[]={&adapters::build_4_4_6_bc451c72,&adapters::build_4_6_0_6b23d65a,&adapters::build_4_6_1_9b78ebc2};
+inline constexpr const BuildAdapter* supported_builds[]={&adapters::build_4_4_6_bc451c72,&adapters::build_4_6_0_6b23d65a,&adapters::build_4_6_1_9b78ebc2,&adapters::build_4_6_2_acacab22};
 }

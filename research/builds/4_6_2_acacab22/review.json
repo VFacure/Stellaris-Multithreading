@@ -1,0 +1,423 @@
+{
+  "set": {
+    "weekly_ai.human_players_offset": "0x361c",
+    "weekly_ai.at_war_offset": "0x307c",
+    "weekly_ai.country_ai_vtable_rva": "0x25bf310",
+    "country_write_watch.country_vtable_rva": "0x258c188",
+    "country_write_watch.country_size": "0x3c88",
+    "country_write_watch.candidates[name=projects].country_offset": "0x2930",
+    "country_write_watch.candidates[name=projects].size": 2336,
+    "country_write_watch.candidates[name=projects].sha256": "8c339b7abff907a56232609f4469c3c8dffef56a317b900dc4650b5722d49c0c",
+    "country_write_watch.globals[name=random_state].rva": "0x33660d8",
+    "colony_monthly_batch.cached_sites[0].routine.sha256": "b9dd0743f860c94e2419ba970efb571fb02b98e2b060c34032425196d494f83c",
+    "defines.values[name=TRIGGERED_MODIFIER_UPDATE_DELAY].thunk": {
+      "rva": "0x410820",
+      "size": 29,
+      "sha256": "4daf33cf7d5e2e927d754fbcb76bdccda4a6c80ac8a37e9353ed679095bd9107"
+    },
+    "defines.values[name=AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS].thunk": {
+      "rva": "0x417a20",
+      "size": 29,
+      "sha256": "5ff95bbec1a89dd0605ee36f78945ca7a00b69e5564e496a7807ac664fc67536"
+    },
+    "phase_map.idler_vtable_rva": "0x259dca0"
+  },
+  "notes": {
+    "weekly_ai.human_players_offset": "The country grew 0x40 bytes below its human-player count: the country update's `cmp dword ptr [rsi + 0x35dc], 0` and the is_ai evaluator's `cmp dword ptr [rax + 0x35dc], 0` both read 0x361c in 4.6.2 (routine_diffs.md).",
+    "weekly_ai.at_war_offset": "The is_at_war evaluator's `cmp dword ptr [rax + 0x303c], 0` reads 0x307c in 4.6.2 (the same 0x40 growth).",
+    "weekly_ai.country_ai_vtable_rva": "The AI constructor's first RIP reference (+0x23, `lea` of the vtable it stores) is 0x25bf310 in 4.6.2; its slot 8 is the country update (tools/extract_weekly_ai_fixtures.py).",
+    "write_tools": "Feature tools whose --write mode owns their section on 4.6.2; each re-derives every fact from the executable. tech_scan, component_weights and mega_scores accept their 4.6.2 shapes (the same instructions; only reads of the country, which grew 0x40 bytes, moved) after every reviewed line held.",
+    "planet_icon_resources": "4.6.2 changed the resources routine (0x17a3b30): the viewing country is kept in r15 (r14 before), and the visibility test before the call is a direct call (0x1151990, rcx the planet's +0x20 subobject, dl 2) where 4.6.1 called the subobject's slot 0x198. tools/planet_icon_resources.py now accepts both reviewed shapes, each with its own lines, and proves the viewer register (r15 here) is written only by the load after the getter before the check run ends. The layout gains viewer_register (MidContext index; 14 on 4.6.0 and 4.6.1, 15 here) and the serve and check handlers read the country through it. The section is the tool's discovery on 4.6.2.",
+    "fleet_ceiling": "fleet_ceiling --write: 4.6.2 adds one script token before the buildable_* tokens (each +1), and the used naval capacity moved with the country struct (0x33e8 -> 0x3428, +0x40). The execute routine and the ship size usage (+0x6a8) hold.",
+    "game_epoch": "game_epoch --write: the translation cut the load key handler short (8456 bytes); the tool keeps its whole extent (10120 bytes, as on 4.6.1) with no reference list, the same convention as 4.6.1.",
+    "spam_guard": "spam_guard --write (before spam_loops): the translation kept 4.6.1's entry_resume (0x7c0360) and took the neighbouring define thunk; the tool derives entry_resume 0x7c2f70 (entry_site + 5) and the ETHOS_MAX_POINTS registration thunk 0x412681 (its lea names ETHOS_MAX_POINTS; 0x412601 names PLANET_HEALTH_INCREASE_ARMY_DAMAGE). The cap global 0x335abdc and the rest of the section hold.",
+    "resource_table_memo": "resource_table_memo: 4.6.2's upkeep and second passes differ only in the ship's scope getter (a virtual of the ship's +0x40 part: slot 0x340, 0x350 on 4.6.1); the game objects' vtable lost two slots, and every virtual call at slot 0x1c0 or above in the reviewed routines moved by -0x10. The tool accepts the two 4.6.2 pass shapes (SECOND_REVIEWED_SHAPES); the steps and all 16 routines below them keep their reviewed shapes, and the written section equals the translation.",
+    "script_watch": "script_watch --write: 4.6.2's event run (0x9fe6f0) ends in its switch's tables (an RVA table and a byte index table, read through the image base), whose bytes no longer happen to decode as instructions (4.6.1's did). tools/script_watch.py now decodes such a routine up to its first table and proves the tables (every RVA in the routine's code, every index in the RVA table); the record keeps the whole routine (4396 bytes, tables included) as on 4.6.1, and its references come from the code part (on 4.6.1 the same 140). Candidate routines of the string search may end in jump tables too (only their decoded part is searched). The sampled names need pulse_spread's runner, which the review takes from discovery first.",
+    "ai_mid_fixes": "ai_mid_fixes is the tool's discovery on 4.6.2. BuildColonizer's walk compares the colonize order's type id 0x2d15 (0x2d14 on 4.6.1): 4.6.2 adds an order type below it and every id from there on is one more (the same six compares of 0x2d14 read 0x2d15, the seven of 0x2d18 read 0x2d19; declare_war 0x2d7e -> 0x2d7f the same way); the tool's pattern now masks the id and pins the reviewed ones (COLONIZE_ORDERS). The opportunist pass's country fields moved with the country struct (+0x40: war_count 0x307c, wars 0x3070, power 0x33f8, personality 0x38c8); the war plan's AI flags moved with CCountryAI (0x560 -> 0x580). The translation kept 4.6.1's refresh site and cut the war-plan factory short; discovery gives the refresh site 0x792b4c and the factory's whole extent (4610 bytes, as on 4.6.1).",
+    "pulse_spread": "pulse_spread: the country's type and daily argument moved with the country struct (+0x40: 0x2ee8 -> 0x2f28, 0x3b08 -> 0x3b48); the tool's daily-loop pattern now names each reviewed argument offset (DAILY_ARGUMENTS) and needs one hit in all. The translation kept 4.6.1's monthly resume; discovery gives 0x7c6c01 (the monthly site 0x7c6bfc + 5). Those three facts come from discovery; the rest of the section equals it. The random routine's two references to the random-state global follow discovery (0x33660d8; the translation kept 4.6.1's 0x3359fb8).",
+    "country_write_watch.country_vtable_rva": "The country destructor (0x7ac9d0) stores the vtable with its first instruction pair, lea rax,[rip+0x1ddf792] at 0x7ac9ef: 0x258c188 (its first slot is the deleting destructor 0x7ab690). The translation kept 4.6.1's 0x2580a38.",
+    "country_write_watch.country_size": "The deleting destructor (0x7ab690) frees 0x3c88 bytes (mov edx, 0x3c88): the country grew by 0x40 (0x3c48 on 4.6.1), as every country field from about 0x28f0 up moved by +0x40.",
+    "country_write_watch.candidates[name=projects].country_offset": "The projects candidate's call passes rdi+0x2930 (0x28f0 on 4.6.1; the country's +0x40 move).",
+    "country_write_watch.candidates[name=projects].size": "The projects candidate is one unwind entry of 2336 bytes (0x8e85b0..0x8e8ed0, as on 4.6.1); the translation trimmed it to its code before the jump table. tools/country_write_watch.py decodes up to the table.",
+    "country_write_watch.candidates[name=projects].sha256": "The sha256 of the whole 2336-byte entry (country_write_watch.py --describe).",
+    "country_write_watch.globals[name=random_state].rva": "The engine's random state: 0x33660d8 on 4.6.2. Its 17 users pair one to one with 4.6.1's 17 users of 0x3359fb8, in the same routines (e.g. 0x2e74e7 stores it right after random_last 0x339af80, as 0x2e6827 did on 4.6.1). The translation kept 4.6.1's address.",
+    "asset_read_ahead": "asset_read_ahead: 4.6.2 moved the read out of the texture load into a helper (0x1cfe4f0, given the holder and the buffer) that asks io->length through [[holder]]+0x30 the same way, sizes the buffer and calls the same read routine (0x1d2c260) with rcx = [[holder]], rdx = the buffer's data, r8d = the length; the close is now on a shared exit path rather than last. tools/asset_read_ahead.py proves both forms; the DLL's open/read/close calls are unchanged and the translated section equals discovery.",
+    "colony_monthly_batch.cached_sites[0].routine.sha256": "The first cached site's routine (0xed6398, 81 bytes) differs from 4.6.1's only in its tail jump, jmp [rax+0x358] (0x368 on 4.6.1): the game objects' vtable lost two slots (every virtual call at slot 0x1c0 or above moved by -0x10). The refresh around the call and its references hold; this is its 4.6.2 hash.",
+    "isqrt_exact": "isqrt_exact: the translation trimmed the routine of the site at 0x1898040 (0x1896df0) to 6764 bytes; discovery keeps its whole extent, 8453 bytes as on 4.6.1, and its hash. Every other site equals discovery.",
+    "colony_monthly_batch": "colony_monthly_batch: see the set note on cached_sites[0].routine.sha256; the other routines and sites hold their translated records.",
+    "path_cache": "path_cache from discovery: flags_object moved with the country struct (0x2ee8 -> 0x2f28); the fifth live routine of path_keep_days (0x823680, a leaf without unwind data) reads two country fields that moved the same way (0x2bd0/0x2bdc -> 0x2c10/0x2c1c), so its hash changed (the translation kept 4.6.1's); the load fixup keeps its whole extent (9560 bytes, as on 4.6.1; the translation trimmed it to 9536). The rest equals discovery.",
+    "save_sections": "save_sections from --write: the date section's run is lea rcx, [rbx+0x2cd0] (0x2c90 on 4.6.0 and 4.6.1); the game state grew 0x40 between its other sections (0x1e00 at most, all unchanged) and the date. The run is still 13 bytes with the same two ops, only the replayed displacement differs; the reviewed parallel flags are kept by site and are unchanged. Flagged file_clone_size 0xa0 (a moved constant elsewhere): every save_writer routine has the same instructions as on 4.6.1, the write routine still uses the memory file up to +0x9c and the layout fields are unchanged (save_writer: 50 facts hold), so the 0xa0 clone holds.",
+    "strike_angle_wrap": "strike_angle_wrap: the period global's static initializer is not in the build map, so the translation kept 4.6.1's period_writer; discovery finds the one writer of 0x3367260 at 0x1509d0 (mov qword ptr [period], 0x996b0; ret). The rest equals discovery.",
+    "ai_threat_day_cache": "ai_threat_day_cache: the site routine 0xd24000 (two AI call sites) is followed by the next routine's unwind entry with no padding, so its run took in that routine and its switch-table bytes happened to decode; tools/fleet_kernels.py's kernel_size now also cuts a run at its first indexed table when one of its branches lands inside an instruction, giving 2448 bytes as on 4.6.1 (4.6.0 and 4.6.1 discovery unchanged). Discovery's sites also carry the routine's string-literal references at their 4.6.2 addresses (the translation kept 4.6.1's; same strings). The rest equals discovery.",
+    "ai_build_plan": "ai_build_plan: the translation gave the create_plan record an externals list that the reviewed form does not carry (4.6.0, 4.6.1 and discovery hold rva, size and hash only); taken from discovery. Same rva, size and hash.",
+    "defines.values[name=TRIGGERED_MODIFIER_UPDATE_DELAY].thunk": "The registration thunk of NGameplay.TRIGGERED_MODIFIER_UPDATE_DELAY is 0x410820 (tools/defines_map.py, the five-instruction thunk naming the category, the key, global 0x335acec and the int32 reader 0x41e330); the translation's 0x4107a0 is a neighbouring define's thunk (VIVARIUM_BREEDING_RARITY_RARE).",
+    "defines.values[name=AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS].thunk": "The registration thunk of NGameplay.AUTOMATE_FLEET_SEARCH_COOLDOWN_DAYS is 0x417a20 (tools/defines_map.py; global 0x335a87c, the int32 reader 0x41e330); the translation kept 4.6.1's 0x416bf0.",
+    "tooltip_cache": "tooltip_cache: flagged handler_slot_offset 0x230 (a moved constant elsewhere); discovery derives the handler getter call at 0x114c306 as call [rax+0x230], unchanged, and every held field equals discovery.",
+    "logistics_class_cache": "logistics_class_cache: flagged modifier_container 0x10f8 (a moved constant elsewhere); the check re-derives the section from the instructions and it equals the translation, 0x10f8 included.",
+    "weekly_jobs": "weekly_jobs: flagged colony_host_offset 0x10f8 (a moved constant elsewhere); tools/extract_weekly_ai_fixtures.py reads the job collector's mov rcx, [rsi+0x10f8] from the 4.6.2 instructions, so it holds; every structural fact of weekly_ai and weekly_jobs matches.",
+    "phase_map.idler_vtable_rva": "The in-game idler's vtable is 0x259dca0: of the two vtables whose +0x110 slot is a routine that calls CheckTick (0xa44a00) directly, it is the one whose per-frame routine 0xa388c0 is 4.6.1's 0xa33b20 (3589 bytes, same prologue; 4.6.1's vtable 0x25926f8). The other (0x2597ed8, per-frame 0x9d0510) is 4.6.1's 0x258c8d8. Both share the frame routine 0x3cfb90 at +0x58, as on 4.6.1.",
+    "phase_map": "phase_map: idler_vtable_rva set (see its set note). The parallel-for sites are discovery's: the translation trimmed the caller 0x177bbb0 (two sites) to 2172 bytes; discovery keeps its whole extent, 2212 bytes as on 4.6.1. Every other phase equals discovery; the monthly update and the phases' changed routines were re-derived by --discover and verified by --verify."
+  },
+  "from_discovery": [
+    [
+      "planet_icon_resources",
+      "planet_icon_resources",
+      "planet_icon_resources"
+    ],
+    [
+      "ai_mid_fixes",
+      "colony",
+      "ai_mid_fixes.colony"
+    ],
+    [
+      "ai_mid_fixes",
+      "construction",
+      "ai_mid_fixes.construction"
+    ],
+    [
+      "ai_mid_fixes",
+      "boss",
+      "ai_mid_fixes.boss"
+    ],
+    [
+      "ai_mid_fixes",
+      "opportunist",
+      "ai_mid_fixes.opportunist"
+    ],
+    [
+      "ai_mid_fixes",
+      "war_plan",
+      "ai_mid_fixes.war_plan"
+    ],
+    [
+      "pulse_spread",
+      "country_type_offset",
+      "pulse_spread.country_type_offset"
+    ],
+    [
+      "pulse_spread",
+      "daily_argument_offset",
+      "pulse_spread.daily_argument_offset"
+    ],
+    [
+      "pulse_spread",
+      "monthly.resume",
+      "pulse_spread.monthly.resume"
+    ],
+    [
+      "isqrt_sites_discovery.json",
+      "isqrt_exact.sites[loop=0x1898040].routine",
+      "isqrt_exact.sites[loop=0x1898040].routine"
+    ],
+    [
+      "path_cache_verification.json",
+      "path_cache.flags_object",
+      "path_cache.flags_object"
+    ],
+    [
+      "path_cache_verification.json",
+      "path_cache.live",
+      "path_cache.live"
+    ],
+    [
+      "path_cache_verification.json",
+      "path_cache.load_fixup",
+      "path_cache.load_fixup"
+    ],
+    [
+      "strike_angle_wrap",
+      "strike_angle_wrap.period_writer",
+      "strike_angle_wrap.period_writer"
+    ],
+    [
+      "threat_cache",
+      "sites",
+      "ai_threat_day_cache.sites"
+    ],
+    [
+      "ai_build_plan",
+      "create_plan",
+      "ai_build_plan.create_plan"
+    ],
+    [
+      "phase_map_discovery.json",
+      "phases[name=parallel_for].sites",
+      "phase_map.phases[name=parallel_for].sites"
+    ],
+    [
+      "pulse_spread",
+      "random",
+      "pulse_spread.random"
+    ]
+  ],
+  "write_tools": [
+    "tech_scan",
+    "component_weights",
+    "mega_scores",
+    "daily_ship_prefetch",
+    "engine_task_threads",
+    "game_epoch",
+    "fleet_ceiling",
+    "spam_guard",
+    "spam_loops",
+    "map_end_guard",
+    "modifier_scan",
+    "resource_table_memo",
+    "script_watch",
+    "save_sections"
+  ],
+  "features": {
+    "planet_icon_resources": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: the resources routine keeps the viewing country in r15 (r14 before) and tests visibility with a direct call instead of the slot-0x198 virtual; the layout's new viewer_register carries the register (15), tools/planet_icon_resources.py proves it, and tests/planet_icon_resources_test.cpp stubs the direct call. Helper 0x177f140, resources 0x17a3b30, fork 0x177f2f2, end 0x177f317, serve 0x17a3efa, check 0x17a3f0e."
+    },
+    "fleet_trace": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Observer of entries only; the ship daily modifier check (646 bytes, 746 on 4.6.1) no longer recomputes the second flag bit from the owner, its range claim and empty exit are unchanged; every kernel re-derived, 0 problems."
+    },
+    "country_write_watch": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The country grew 0x40 at 0x28f0 (size 0x3c88); its vtable, size, the projects candidate (0x2930) and the random-state global re-derived; the check re-derives every fact (highest offset 0x3ad8, thread scratch 0x358)."
+    },
+    "define_tuning": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Two registration thunks re-derived from the defines map (the translation picked a neighbour's and kept an old one); the three globals, readers and vanilla values verified."
+    },
+    "weekly_ai": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The country fields from 0x28f0 moved +0x40 (human players 0x361c, at war 0x307c), the country AI fields from 0x478 +0x20 and its vtable re-derived; every structural fact re-derived by the fixture tool."
+    },
+    "fleet_parallel_grain": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Its patch is unchanged; the section's routines changed only in country fields from 0x28f0 moved +0x40; discovery equals the manifest."
+    },
+    "combat_no_copy": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Its patch is unchanged; the section's routines changed only in country fields from 0x28f0 moved +0x40; discovery equals the manifest."
+    },
+    "weekly_jobs": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Its routines are unchanged; colony_host_offset 0x10f8 read from the job collector; weekly_ai re-derived."
+    },
+    "research_cadence": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The modifier and the country daily update changed only in country fields from 0x28f0 moved +0x40; the check passes."
+    },
+    "fleet_power_cache": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: One site routine changed stack and country offsets, two only engine type ids (+1, an id inserted lower in the range); discovery equals the manifest."
+    },
+    "mega_afford_cache": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: CanAfford changed only in country fields from 0x28f0 moved +0x40; discovery equals the manifest."
+    },
+    "save_fast_writer": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The lexer rebuild's table bound grew; save_writer's check re-derives every fact (50 hold)."
+    },
+    "tick_batch": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: HandleTurnTick reads four fields of its object 8 bytes later; discovery equals the manifest."
+    },
+    "fleet_upgrade_cache": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: CanAffordUpgrade changed only in country fields from 0x28f0 moved +0x40, a site routine in engine type ids (+1); discovery equals the manifest."
+    },
+    "fleet_reinforce_throttle": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The site routine changed only in country fields from 0x28f0 moved +0x40; discovery equals the manifest."
+    },
+    "tooltip_cache": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Its routines are unchanged; the handler slot re-derived unchanged (+0x230); discovery equals the manifest."
+    },
+    "modifier_cascade_gate": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The site routine changed only in country fields from 0x28f0 moved +0x40; the check passes (6 facts)."
+    },
+    "cursor_path_cache": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The site routines changed only in engine type ids (+1) and a field offset (+8); discovery equals the manifest."
+    },
+    "mimalloc_heap": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The modifier link pass gained a choice of log text, a type id +1 and a size +8; heap_swap discovery equals the manifest."
+    },
+    "colony_monthly_batch": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The pass changed a source line and an offset, two routines a vtable slot (-0x10); the check re-derives 9 facts."
+    },
+    "ai_war_distance": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Its patch is unchanged; ai_code_patches discovery equals the manifest."
+    },
+    "ai_survey_monthly": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Its patch is unchanged; ai_code_patches discovery equals the manifest."
+    },
+    "ship_exp_idle": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The ship daily update reorders its flag-byte bookkeeping and calls slot 0x308 (0x318); the experience routine changed only in country fields from 0x28f0 moved +0x40; the check re-derives every fact."
+    },
+    "ai_ship_regen_weekly": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The ship daily update reorders its flag-byte bookkeeping and calls slot 0x308 (0x318); the check re-derives every fact, regen return 0xdb87e9."
+    },
+    "modifier_coalesce": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The gate's site changed only in country fields from 0x28f0 moved +0x40; the check finds the node at country + 0xa00 as before."
+    },
+    "ai_weight_cache": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The country update changed only in country (+0x40) and country AI (+0x20) offsets; the check passes."
+    },
+    "logistics_class_cache": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Its routines are unchanged; the check re-derives the section, modifier_container 0x10f8 included."
+    },
+    "path_day_cache": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: path_cache's routines changed in country offsets (+0x40, flags object 0x2f28), tokens and stack offsets; the check re-derives the section."
+    },
+    "cursor_eta_throttle": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: path_cache's ETA site routine changed only in stack offsets; the check re-derives the section."
+    },
+    "ai_unmet_monthly": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: weekly_ai's facts re-derived (see weekly_ai)."
+    },
+    "rule_cache": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: ai_update_caches and ai_weight_cache checks pass; weekly_ai re-derived."
+    },
+    "ai_colony_ships": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The colonize order id is 0x2d15 (+1) and the country fields from 0x28f0 moved +0x40; ai_mid_fixes discovery (6 runs proven) equals the manifest."
+    },
+    "ai_construction_ships": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Country (+0x40) and country AI (+0x20) offsets, engine type ids (+1) and a vtable slot (-0x10) changed; ai_mid_fixes discovery equals the manifest."
+    },
+    "ai_boss_threat_floor": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The routine changed only in country fields from 0x28f0 moved +0x40; ai_mid_fixes discovery equals the manifest."
+    },
+    "ai_opportunist_wars": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Wars 0x3070, war count 0x307c and personality 0x38c8 (+0x40); ai_mid_fixes discovery equals the manifest."
+    },
+    "ai_war_plan_check": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The declare-war order id is 0x2d7f (+1) and the country fields from 0x28f0 moved +0x40; ai_mid_fixes discovery equals the manifest."
+    },
+    "ai_build_plan_keep": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The walk changed only in country fields from 0x28f0 moved +0x40, create_plan only in registers; discovery (2 runs proven) equals the manifest."
+    },
+    "ai_build_plan_skip": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The walk changed only in country fields from 0x28f0 moved +0x40, create_plan only in registers; discovery (2 runs proven) equals the manifest."
+    },
+    "pulse_spread": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Country type 0x2f28 and the daily argument 0x3b48 (+0x40), the monthly resume and the random-state global re-derived; discovery equals the manifest."
+    },
+    "ai_threat_day_cache": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The threat sum changed only in a country offset (+0x40), the sites in country AI offsets and tokens; one site routine cut at its tables as on 4.6.1; discovery equals the manifest."
+    },
+    "scripted_trigger_cache": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Its routines are unchanged; ai_weight_cache and weekly_ai re-derived; discovery equals the manifest."
+    },
+    "ai_decisions_weekly": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Planner and caller changed only in country fields from 0x28f0 moved +0x40; the country vtable re-derived; the check passes."
+    },
+    "path_keep_days": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: One live routine reads two country fields +0x40, so its record follows discovery; the check re-derives the section."
+    },
+    "save_split": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The date section replays [rbx+0x2cd0] (the game state grew 0x40 before it); the memory-file routines are unchanged, so the 0xa0 clone holds; save_sections and save_writer re-derive every fact."
+    },
+    "phase_clock": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The idler vtable re-derived (0x259dca0); the phases' routines changed in offsets, slots and source lines; --verify: 21 phases and 175 sites match."
+    },
+    "route_line_throttle": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: path_cache's route sites re-derived by its check; see path_day_cache."
+    },
+    "freed_block_guard": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: See mimalloc_heap: heap_swap discovery equals the manifest."
+    },
+    "spam_guard": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The ethics repair caller and a loop changed only in country fields from 0x28f0 moved +0x40; the ETHOS_MAX_POINTS thunk re-derived (0x412681); the write re-derives the section."
+    },
+    "script_watch": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The event routine now ends in switch tables (the tool decodes them) and its tokens moved +1; the write re-derives the section."
+    },
+    "fleet_ceiling": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Used naval capacity at 0x3428 and the capacity reads moved +0x40, tokens +1; the write re-derives the section."
+    },
+    "fleet_hibernate": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The ship update reorders its flag-byte bookkeeping and calls slot 0x308; the check re-derives every fact (fleet flags 0x1268 bit 9)."
+    },
+    "isqrt_exact": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Site routines changed in country offsets, engine type ids (+1), vtable slots and stack offsets; all 62 loops re-derived; one routine keeps its whole extent."
+    },
+    "asset_read_ahead": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The read moved into a helper the texture load calls; the tool proves both forms; open, read and close are the same routines."
+    },
+    "resource_table_memo": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Both passes call the scope getter at slot 0x340 (0x350); a second reviewed shape; the check passes on every build."
+    },
+    "war_front_cadence": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Its sections (weekly_ai, ship_daily, logistics_class_cache) re-derived; see them."
+    },
+    "engine_task_threads": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The engine's spawn no longer raises its worker count to at least 4 (hardware threads minus one); the check re-derives spawn, pool and resize."
+    },
+    "pass_grain": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Its split sites sit in routines changed only in offsets; the check re-derives 75 split calls, 44 allowed."
+    },
+    "component_weights": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The best-component routine changed only in country fields from 0x28f0 moved +0x40; a second reviewed shape; the check passes on every build."
+    },
+    "tech_scan": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The scan changed only in country fields from 0x28f0 moved +0x40 and a source line; a second reviewed shape; discovery equals the manifest on every build."
+    },
+    "strike_angle_wrap": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The period writer re-derived (0x1509d0); body and site unchanged."
+    },
+    "fixed_sine": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: Two callers sit in a routine changed only in offsets; discovery equals the manifest."
+    },
+    "daily_ship_prefetch": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: The day loop's dead test calls slot 0x308 (0x318) and the country fields from 0x28f0 moved +0x40; a second reviewed loop shape."
+    },
+    "mega_scores": {
+      "state": "standalone passed",
+      "note": "4.6.2, reviewed: can_queue changed only in country fields from 0x28f0 moved +0x40; a second reviewed shape; the check passes on every build."
+    }
+  }
+}

@@ -23,6 +23,7 @@
 #include <thread>
 #include <vector>
 #include "ported.hpp"
+#include "engine_layout.hpp"
 
 static void check(bool ok, const char* message) {
     if (!ok) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(1); }
@@ -54,7 +55,8 @@ static Routine read_routine(FILE* input) {
 const std::uint64_t rva_resources = P(0x333e858), rva_chkstk = P(0x21dafd0), rva_cost = P(0x79f560), rva_cost_why = P(0x836950),
                         rva_fallback = P(0x333fab8);
 constexpr int resource_count = 4;
-constexpr std::size_t country_id_offset = 0x20, country_resources_offset = 0x2f00;
+constexpr std::size_t country_id_offset = 0x20;
+const std::size_t country_resources_offset = country_field(0x2f00);
 
 struct Country { std::uint32_t id; std::int64_t stock[resource_count]; };
 static Country countries[3] = {{11, {500, 300, 0, 50}}, {22, {50, 50, 50, 50}}, {33, {10000, 10000, 10000, 10000}}};

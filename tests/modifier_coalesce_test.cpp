@@ -11,6 +11,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "build_adapter.hpp"
+#include "engine_layout.hpp"
 #include "game_epoch.hpp"
 #include "modifier_cascade_gate.hpp"
 #include "modifier_coalesce.hpp"
@@ -164,11 +165,12 @@ int main(int argc, char** argv) {
         check(routine != nullptr, "the gate's fixture holds the site routine");
         std::memcpy(commit(site.routine.rva, site.routine.size, PAGE_EXECUTE_READWRITE), routine->code.data(), site.routine.size);
     }
-    // Pure decoding on the engine's bytes: 0x35e0 (lea rbx,[rcx+35E0h]) and 0xa00 (add rbx,0A00h).
+    // Pure decoding on the engine's bytes: the country's node, 0x35e0 on 4.6.0 (lea rbx,[rcx+35E0h]), and 0xa00
+    // (add rbx,0A00h).
     const std::size_t offsets[2] = {
         smt::coalesce_node_offset(base + gate.sites[0].routine.rva, gate.sites[0].routine.size, gate.sites[0].site - gate.sites[0].routine.rva),
         smt::coalesce_node_offset(base + gate.sites[1].routine.rva, gate.sites[1].routine.size, gate.sites[1].site - gate.sites[1].routine.rva)};
-    check(offsets[0] == 0x35e0 && offsets[1] == 0xa00, "node offsets read from the engine's site routines");
+    check(offsets[0] == country_field(0x35e0) && offsets[1] == 0xa00, "node offsets read from the engine's site routines");
     {   // Mutations of the decoder's input: no `mov rcx,rbx` before the call, a call that is not one, too far back.
         std::vector<unsigned char> code(base + gate.sites[0].routine.rva, base + gate.sites[0].routine.rva + gate.sites[0].routine.size);
         const std::size_t at = gate.sites[0].site - gate.sites[0].routine.rva;

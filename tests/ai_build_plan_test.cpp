@@ -135,7 +135,7 @@ void* plan_owner_vtable[4] = {nullptr, reinterpret_cast<void*>(&has_plan)};
 void* queue_owner_vtable[8] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, reinterpret_cast<void*>(&queue_of)};
 struct Minister {
     unsigned char bytes[0x100]{};
-    unsigned char strategy[0x100]{};
+    unsigned char strategy[0x200]{};  // the walk reads a flag and a second array, zero here, up to +0x120 (4.6.2)
     void* plan_owner = plan_owner_vtable;
     void* queue_owner = queue_owner_vtable;
     std::vector<Item> data;

@@ -47,8 +47,14 @@ NOTE = ('The ship designer\'s best-component search (best), the component weight
         'three runs its mid-routine hooks replace, where they resume, the script profiler\'s flag and the engine\'s '
         'parallel-for. Proven by tools/component_weights.py.')
 LITERALS = (b'component_template.', b'.ai_weight')
-# The routines' instructions, globals and callees named by order (normalized below); the same on 4.6.0 and 4.6.1.
-REVIEWED_BEST_SHAPE = '9b7f3b418fa0e33a21eecb371767ea64b635e7e47517228abdac09685beccfe1'
+# The routines' instructions, globals and callees named by order (normalized below). The weight's is the same on
+# every build; the search's is one of REVIEWED_BEST_SHAPES.
+REVIEWED_BEST_SHAPES = (
+    '9b7f3b418fa0e33a21eecb371767ea64b635e7e47517228abdac09685beccfe1',   # 4.6.0, 4.6.1
+    # 4.6.2: the same instructions at the same offsets; the country grew 0x40 bytes, so the search's four reads of
+    # it before the loop (+0x66, +0x6d, +0x8a, +0x91) are 0x40 higher. No reviewed line names them.
+    'a5a3ecd5d9796106b1016e3f64f7024a149f5289d3ba70077fb5e21391c7a119',
+)
 REVIEWED_WEIGHT_SHAPE = '5750d519c3a6afae798e72c6d7e0addb7ffe1efcfb6f79a14d2dc7fdab8d47a4'
 BEST_RUNS = dict(fork=(0x188, 14), serve=(0x1af, 11), check=(0x1bf, 11))
 BEST_POINTS = dict(fork_resume=0x196, weight_call=0x1ba, after_call=0x1bf, check_next=0x1ca, check_skip=0x79a)
@@ -210,7 +216,7 @@ def discover(binary, manifest):
     for c in calls:
         span = binary.enclosing(c)
         lines, names, ins = normalized(binary, span[0], span[1])
-        if shape(lines) == REVIEWED_BEST_SHAPE:
+        if shape(lines) in REVIEWED_BEST_SHAPES:
             found.append((span, lines, names, ins, c))
     if len(found) != 1:
         raise SystemExit(f'best: {len(found)} callers of the weight have the reviewed shape (expected 1)')
@@ -222,7 +228,7 @@ def discover(binary, manifest):
     if call != best + BEST_POINTS['weight_call'] or [c for c in calls if best <= c < best_end] != [call]:
         raise SystemExit('best: the weight is called other than once, at the reviewed place')
     shapes = dict(best=shape(blines), weight=shape(wlines))
-    if (shapes['best'], shapes['weight']) != (REVIEWED_BEST_SHAPE, REVIEWED_WEIGHT_SHAPE):
+    if shapes['best'] not in REVIEWED_BEST_SHAPES or shapes['weight'] != REVIEWED_WEIGHT_SHAPE:
         raise SystemExit('the routines do not have the reviewed shape; review tools/component_weights.py')
     # The weight block's call on the profiler's clear path, and nothing else the weight reaches on that path.
     block_call = next(i for i in wins if i.address == weight + 0x16e)

@@ -15,7 +15,9 @@ What the engine does (4.6.1):
 - The resize routine sets one group's worker count: (pool, count, group), group 2 above normal, 1 normal, 0 below
   normal. Growing tail-calls the routine that adds workers; the add routine creates each worker in the group's next slot.
   The engine's own console command `Threading.TaskThreadCount` calls it with the pool global, for the normal group
-  and then the below normal group. Nothing clamps the count there.
+  and then the below normal group. Nothing clamps the count there. In 4.6.2 the compiler inlined the normal group's
+  call: the command reads the normal count from the pool and calls the add routine (or the shrink) with group 1
+  itself, and calls the resize routine for the below normal group only. The resize routine is the same code.
 - The engine's parallel passes size their tasks from the normal group's count: the templated parallel-for and the
   AI dispatcher read the pool global, then the normal group's count, add one for the calling thread, and make that
   many tasks at most. The count lies right after the group's 64 worker slots.
@@ -149,8 +151,17 @@ def discover(binary, manifest):
                 d.operands[0].type == 2):
             pool, resize = rip_target(c), d.operands[0].imm
             break
+    inlined = False
     if pool is None:
-        raise SystemExit('console command: no call of the resize routine for the normal group')
+        # 4.6.2: the normal group's resize is inlined into the command (checked below, once the add routine and the
+        # normal count are known); the pool global and the resize routine come from the below-normal call.
+        calls = [(rip_target(ops[i + 2]), ops[i + 3].operands[0].imm) for i in range(len(ops) - 3)
+                 if text_of(ops[i]) == 'xor r8d, r8d' and re.fullmatch(r'mov edx, r\d+d|mov edx, e[a-z]x', text_of(ops[i + 1]))
+                 and re.fullmatch(r'mov rcx, qword ptr \[rip \+ 0x[0-9a-f]+\]', text_of(ops[i + 2]))
+                 and ops[i + 3].mnemonic == 'call' and ops[i + 3].operands[0].type == 2]
+        if len(calls) != 1:
+            raise SystemExit('console command: no call of the resize routine for the normal group')
+        (pool, resize), inlined = calls[0], True
     below = [i for i in range(len(ops) - 3) if text_of(ops[i]) == 'xor r8d, r8d' and
              re.fullmatch(r'mov edx, e[a-z]x|mov edx, r\d+d', text_of(ops[i + 1])) and rip_target(ops[i + 2]) == pool and
              ops[i + 3].mnemonic == 'call' and ops[i + 3].operands[0].type == 2 and ops[i + 3].operands[0].imm == resize]
@@ -208,6 +219,19 @@ def discover(binary, manifest):
     spawn_calls = {x.operands[0].imm for x in spawn_ops if x.mnemonic == 'call' and x.operands[0].type == 2}
     add = one(adds & spawn_calls, 'add routine (a resize tail call the spawn routine also calls)')
     shrink = one(adds - {add}, 'shrink routine')
+    if inlined:
+        # The command loads the same pool global, reads its normal count (the resize routine's group-1 constant) and,
+        # when the new count is larger, calls the add routine with the difference and group 1, as the resize would.
+        loads = [i for i in range(len(ops) - 1) if re.fullmatch(r'mov rcx, qword ptr \[rip \+ 0x[0-9a-f]+\]', text_of(ops[i]))
+                 and rip_target(ops[i]) == pool and
+                 re.fullmatch(rf'mov r\d+d, dword ptr \[rcx \+ {normal_count:#x}\]', text_of(ops[i + 1]))]
+        grows = [i for i in range(2, len(ops)) if ops[i].mnemonic == 'call' and ops[i].operands[0].type == 2 and
+                 ops[i].operands[0].imm == add and text_of(ops[i - 2]) == f'mov r8d, {NORMAL}']
+        shrinks = [i for i in range(1, len(ops)) if ops[i].mnemonic == 'call' and ops[i].operands[0].type == 2 and
+                   ops[i].operands[0].imm == shrink and text_of(ops[i - 1]) == f'mov r8d, {NORMAL}']
+        if len(loads) != 1 or len(grows) != 1 or len(shrinks) != 1 or not loads[0] < grows[0]:
+            raise SystemExit('console command: the inlined normal-group resize is not the reviewed one '
+                             f'({len(loads)} count reads, {len(grows)} adds, {len(shrinks)} shrinks with group 1)')
     # The add routine creates each worker in the group's next slot: its create callee sets, for the normal group,
     # the slots base and reads the count; the slots run from there to the count, 8 bytes each.
     aops = instructions(binary, add)
